@@ -36,6 +36,7 @@ import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
 import com.nuvio.app.core.diagnostics.DebugReportHost
 import com.nuvio.app.core.diagnostics.DesktopDebugReport
 import com.nuvio.app.core.diagnostics.SentryInitializer
+import com.nuvio.app.core.storage.DesktopJnaBootstrap
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -94,6 +95,7 @@ fun main(args: Array<String>) {
     }
     applyDesktopRendererPreference()
     SentryInitializer.start()
+    DesktopJnaBootstrap.configure()
     DebugReportHost.available = true
     DebugReportHost.send = { DesktopDebugReport.send() }
     configureDesktopQuickJsLibrary()
