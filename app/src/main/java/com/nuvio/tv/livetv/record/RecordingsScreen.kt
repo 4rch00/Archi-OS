@@ -265,6 +265,16 @@ fun RecordingsScreen(
     }
     var seriesMenu by remember { mutableStateOf<SeriesRule?>(null) }
     var seriesKeepMenu by remember { mutableStateOf<SeriesRule?>(null) }
+    // A series' Backup Channels (by id, so ticking a copy shows at once).
+    var seriesBackupMenu by remember { mutableStateOf<String?>(null) }
+    // A series' own extra time: which one is being picked ("pre" / "post").
+    var seriesPadMenu by remember { mutableStateOf<Pair<SeriesRule, String>?>(null) }
+    val liveSettings by viewModel.look.collectAsStateWithLifecycle()
+    fun minLabel(m: Int): String = if (m <= 0) "Off" else "$m min"
+    fun padLine(r: SeriesRule): String? = if (!r.hasOwnTimes) null else listOfNotNull(
+        r.preMin.takeIf { it >= 0 }?.let { if (it == 0) "No early start" else "+$it min before" },
+        r.postMin.takeIf { it >= 0 }?.let { if (it == 0) "No extra after" else "+$it min after" }
+    ).joinToString(" · ")
     var repeatMenu by remember { mutableStateOf<RepeatRule?>(null) }
     // Which playlist each recording uses: shown on the cards when there's more than one (handy
     // with a one-connection login: don't watch that playlist while it records).
@@ -577,25 +587,48 @@ fun RecordingsScreen(
     // A series: stop it, or choose how many episodes to keep (its own list, so Stop is never
     // pushed off the bottom by the keep choices).
     seriesMenu?.let { r ->
+        val ruleDetail = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_rule_detail, r.channel.name)
+            else (if (r.newOnly) "Only airings the guide marks as NEW on " else "Every episode on ") + r.channel.name +
+                " (repeats of episodes already recorded are skipped). Stopping it also cancels the airings it set that haven't started; what's recorded is kept."
+        val stopLabel = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_stop) else "Stop Recording Series"
+        val keepLabel = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_keep) else "Episodes to Keep"
+        // Backup channels: the same channel in other playlists, for when catch-up fails here.
+        var backupCopies by remember(r.id) { mutableStateOf<List<SeriesBackupCopy>?>(null) }
+        LaunchedEffect(r) { if (!r.matchKeyword) backupCopies = runCatching { viewModel.scheduler.backupCopies(r) }.getOrNull() }
+        val usableBackups = backupCopies.orEmpty().filter { it.usable && !it.skipped }
+        val backupState = when {
+            r.backupsOff -> recContext.getString(R.string.iptv_series_backup_off)
+            backupCopies == null -> recContext.getString(R.string.iptv_series_backup_automatic)
+            usableBackups.isEmpty() -> recContext.getString(R.string.iptv_series_backup_none)
+            else -> recContext.getString(R.string.iptv_series_backup_automatic_count, usableBackups.size)
+        }
+        val backupLine = when {
+            r.matchKeyword -> null
+            r.backupsOff -> recContext.getString(R.string.iptv_series_backup_detail_off)
+            usableBackups.isNotEmpty() -> recContext.getString(R.string.iptv_series_backup_detail, usableBackups.first().playlistName)
+            else -> null
+        }
         RecordingActionDialog(
             title = r.title,
-            detail = (playlistOf(r.channel.sourceId)?.let { stringResource(R.string.iptv_rec_recording_from_playlist, it) + "\n" } ?: "") +
-                stringResource(
-                    if (r.newOnly) R.string.iptv_rec_series_detail_new_only else R.string.iptv_rec_series_detail_all,
-                    r.channel.name
-                ),
-            actions = listOf(
-                stringResource(R.string.iptv_rec_stop_series) to { seriesMenu = null; viewModel.scheduler.removeSeries(r.id) },
-                stringResource(if (r.newOnly) R.string.iptv_rec_record_all else R.string.iptv_rec_record_new_only) to {
+            detail = (playlistOf(r.channel.sourceId)?.let { "Recording from playlist: $it\n" } ?: "") + ruleDetail +
+                (backupLine?.let { "\n$it" } ?: ""),
+            actions = buildList {
+                add(stopLabel to { seriesMenu = null; viewModel.scheduler.removeSeries(r.id) })
+                if (!r.matchKeyword) add(("Record: " + (if (r.newOnly) "New Episodes Only" else "All Episodes")) to {
                     seriesMenu = null; viewModel.scheduler.setNewOnly(r.id, !r.newOnly)
-                },
-                stringResource(
-                    R.string.iptv_rec_episodes_to_keep_value,
-                    if (r.keepLast == 0) stringResource(R.string.iptv_rec_keep_all)
-                    else stringResource(R.string.iptv_rec_keep_last, r.keepLast)
-                ) to { seriesMenu = null; seriesKeepMenu = r },
-                stringResource(R.string.action_close) to { seriesMenu = null }
-            ),
+                })
+                add(("$keepLabel: " + (if (r.keepLast == 0) "All" else "Last ${r.keepLast}")) to { seriesMenu = null; seriesKeepMenu = r })
+                add(("Start Recording Early: " + (if (r.preMin < 0) "Default (${minLabel(liveSettings.recordPreMinutes)})" else minLabel(r.preMin))) to {
+                    seriesMenu = null; seriesPadMenu = r to "pre"
+                })
+                add(("Keep Recording After: " + (if (r.postMin < 0) "Default (${minLabel(liveSettings.recordPostMinutes)})" else minLabel(r.postMin))) to {
+                    seriesMenu = null; seriesPadMenu = r to "post"
+                })
+                if (!r.matchKeyword) add(recContext.getString(R.string.iptv_series_backup_row, backupState) to {
+                    seriesMenu = null; seriesBackupMenu = r.id
+                })
+                add("Close" to { seriesMenu = null })
+            },
             onDismiss = { seriesMenu = null }
         )
     }
@@ -609,6 +642,68 @@ fun RecordingsScreen(
                 stringResource(R.string.action_close) to { repeatMenu = null }
             ),
             onDismiss = { repeatMenu = null }
+        )
+    }
+    val backupRule = seriesBackupMenu?.let { id -> seriesRules.firstOrNull { it.id == id } }
+    if (seriesBackupMenu != null && backupRule == null) LaunchedEffect(seriesBackupMenu) { seriesBackupMenu = null }
+    backupRule?.let { r ->
+        val id = r.id
+        var copies by remember(id) { mutableStateOf<List<SeriesBackupCopy>?>(null) }
+        // Again after each tick, so the list shows what's used now.
+        LaunchedEffect(r) { copies = runCatching { viewModel.scheduler.backupCopies(r) }.getOrDefault(emptyList()) }
+        val check = "  ✓"
+        RecordingActionDialog(
+            title = recContext.getString(R.string.iptv_series_backup_title),
+            detail = recContext.getString(R.string.iptv_series_backup_help, r.title, playlistOf(r.channel.sourceId) ?: r.channel.name),
+            actions = buildList {
+                add((recContext.getString(R.string.iptv_series_backup_automatic) + if (!r.backupsOff) check else "") to {
+                    viewModel.scheduler.setBackupsOff(r.id, false)
+                })
+                add((recContext.getString(R.string.iptv_series_backup_off) + if (r.backupsOff) check else "") to {
+                    viewModel.scheduler.setBackupsOff(r.id, true)
+                })
+                val list = copies
+                if (list != null && list.isEmpty()) {
+                    add(recContext.getString(R.string.iptv_series_backup_none_found) to {})
+                }
+                var n = 0
+                list.orEmpty().forEach { c ->
+                    val name = c.channel.name + " · " + c.playlistName
+                    if (c.usable) {
+                        n++
+                        val used = !r.backupsOff && !c.skipped
+                        add(("$n. $name" + if (used) check else "") to {
+                            viewModel.scheduler.setBackupUsed(r.id, com.nuvio.tv.livetv.model.ChannelPlacement.baseKeyOf(c.channel.key), !used)
+                        })
+                    } else {
+                        add(recContext.getString(R.string.iptv_series_backup_no_catchup, name) to {
+                            LiveTvNotice.show(recContext.getString(R.string.iptv_series_backup_no_catchup_notice))
+                        })
+                    }
+                }
+                add(recContext.getString(R.string.iptv_series_backup_close) to { seriesBackupMenu = null })
+            },
+            onDismiss = { seriesBackupMenu = null }
+        )
+    }
+    seriesPadMenu?.let { (r, which) ->
+        val pre = which == "pre"
+        val current = if (pre) r.preMin else r.postMin
+        val default = if (pre) liveSettings.recordPreMinutes else liveSettings.recordPostMinutes
+        val choices = if (pre) listOf(0, 1, 2, 5, 10, 15, 30) else listOf(0, 2, 5, 10, 15, 20, 30, 45, 60)
+        RecordingActionDialog(
+            title = if (pre) "Start Recording Early" else "Keep Recording After",
+            detail = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_padding_help)
+                else r.title + ": " + (if (pre) "starts this long before each episode." else "keeps going this long after each episode, for shows that often run over.") +
+                    " Episodes already set change too. Default follows Settings › Live TV › Recordings.",
+            actions = (listOf(-1) + choices).map { m ->
+                val label = (if (m < 0) "Default (${minLabel(default)})" else minLabel(m)) + if (current == m) "  ✓" else ""
+                label to {
+                    seriesPadMenu = null
+                    if (pre) viewModel.scheduler.setPadding(r.id, m, r.postMin) else viewModel.scheduler.setPadding(r.id, r.preMin, m)
+                }
+            },
+            onDismiss = { seriesPadMenu = null }
         )
     }
     seriesKeepMenu?.let { r ->
