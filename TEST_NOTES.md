@@ -25,6 +25,8 @@ headings as changes land on dev. Typing in the box uses the box instead and leav
 ## Sports
 - Score bar, game card, Game button and goal pop-ups now work on streams from sports add-ons (HighFly, Pengu…) and on channels with no guide when they're opened from a game; a guide-less channel opened from the guide also shows its game when Sports lists it under only one live game
 
+- Multiview and Sports: what's picked or playing in a pane is now filled with your theme colour, so the remote's outline highlight no longer looks the same (Multiview tabs and sport chips, games in panes, the game list while watching, Follow picker, Tables league buttons)
+
 ## Other
 - Downloads: Move To (hold OK on a saved movie or episode) and Move All in a show's folder move downloads to another folder, USB stick or drive, with progress and Stop Moving; checks space and FAT32's 4 GB file limit first; downloads on a stick that isn't plugged in show "Not connected"
 - Downloaded row on Home: the top of the screen now shows the movie or show's backdrop, logo, description and details like other rows
