@@ -1967,6 +1967,21 @@ class LiveTvViewModel @Inject constructor(
         prefs.markOwnOrder(groupId)
     }
 
+    /** "Sort by name (A–Z)" on Favorites / your own group: saves that order as the list's own. */
+    fun sortListByName(groupId: String) = viewModelScope.launch {
+        if (!isOwnList(groupId)) return@launch
+        // Shown Favorites keys are translated back to saved favorite keys (search stubs show
+        // as their pulled-in copy), so sorting never drops a stubbed favorite to the end.
+        val user = userState.value
+        val keys = ChannelNameSort.sort(channelsInGroup(groupId)).map { ch ->
+            if (groupId == ChannelGroup.FAVORITES) {
+                com.nuvio.tv.livetv.data.favoriteAliasKey(user.favorites, user.favoriteStubs, ch) ?: ch.key
+            } else ch.key
+        }
+        if (groupId == ChannelGroup.FAVORITES) prefs.setFavoritesOrder(keys) else prefs.setCustomGroupOrder(groupId, keys)
+        prefs.markOwnOrder(groupId)
+    }
+
     fun saveOrder(groupId: String, keys: List<String>) = viewModelScope.launch {
         if (isOwnList(groupId) && settings.value.channelSort != ChannelSort.PLAYLIST) prefs.markOwnOrder(groupId)
         when {

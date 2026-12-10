@@ -84,4 +84,5 @@
     <string name="iptv_guide_no_guide_available">"No hay guía de programas disponible"</string>
     <string name="iptv_guide_add_favorite_group">"Añadir a grupos favoritos"</string>
     <string name="iptv_guide_remove_favorite_group">"Quitar de grupos favoritos"</string>
+    <string name="iptv_guide_sort_a_z">"Ordenar por nombre (A–Z)"</string>
 </resources>

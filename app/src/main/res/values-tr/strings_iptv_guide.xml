@@ -84,4 +84,5 @@
     <string name="iptv_guide_no_guide_available">"Program Rehberi Mevcut Değil"</string>
     <string name="iptv_guide_add_favorite_group">"Favori gruplara ekle"</string>
     <string name="iptv_guide_remove_favorite_group">"Favori gruplardan çıkar"</string>
+    <string name="iptv_guide_sort_a_z">"Ada göre sırala (A–Z)"</string>
 </resources>
