@@ -2106,7 +2106,13 @@ internal fun buildUi(
     val visible = visibility.visible
     val byKey = visible.associateBy { it.key }
     // What your own groups can show: also channels whose playlist group is hidden.
-    val customPool = notHidden.filter { it.groupId !in lockedIds }.associateBy { it.key }
+    // Built lazily: on huge playlists this lookup is a full extra copy of the channel
+    // list, and most builds never need it (no custom groups to fill).
+    val customPool by lazy(LazyThreadSafetyMode.NONE) {
+        HashMap<String, LiveChannel>().also { m ->
+            notHidden.forEach { if (it.groupId !in lockedIds) m[it.key] = it }
+        }
+    }
     val favorites = user.favorites.mapNotNull { byKey[it] }
     val recent = user.recent.mapNotNull { byKey[it] }
 

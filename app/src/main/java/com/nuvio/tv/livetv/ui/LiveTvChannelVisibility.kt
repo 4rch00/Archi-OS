@@ -27,26 +27,42 @@ internal fun liveTvChannelVisibility(
     val kept = user.keptChannelKeys
     val tagMatcher = user.groupTagFilters.takeIf { it.isNotEmpty() }
         ?.let { com.nuvio.tv.livetv.model.LiveTvGroupTags.Matcher(it) }
-    val notHidden = channels.filter {
+    val notHidden = channels.filterOrSame {
         it.key !in user.hiddenChannels && !user.hidesPlaylistOf(it) &&
             (tagMatcher == null || it.key in kept || !tagMatcher.matches(it.group))
     }
     // Older setups (and the Drive backup) keep plain group names; match those too.
-    val shown = notHidden.filter {
-        it.groupId !in user.hiddenGroups &&
-            it.group !in user.hiddenGroups &&
-            it.groupId.substringAfter("::") !in user.hiddenGroups
+    val shown = if (user.hiddenGroups.isEmpty()) {
+        notHidden
+    } else {
+        notHidden.filterOrSame {
+            it.groupId !in user.hiddenGroups &&
+                it.group !in user.hiddenGroups &&
+                it.groupId.substringAfter("::") !in user.hiddenGroups
+        }
     }
     val lockedIds = HashSet<String>()
-    notHidden.distinctBy { it.groupId }.forEach { channel ->
-        if (ParentalControls.isLocked(channel.groupId, channel.group, settings, user.lockedGroups)) {
+    val seenGroups = HashSet<String>()
+    notHidden.forEach { channel ->
+        if (seenGroups.add(channel.groupId) && ParentalControls.isLocked(channel.groupId, channel.group, settings, user.lockedGroups)) {
             lockedIds += channel.groupId
         }
     }
     user.customGroups.forEach { group ->
         if (ParentalControls.isLocked(group.id, group.name, settings, user.lockedGroups)) lockedIds += group.id
     }
-    return LiveTvChannelVisibility(notHidden, shown, lockedIds, shown.filter { it.groupId !in lockedIds })
+    val visible = if (lockedIds.isEmpty()) shown else shown.filterOrSame { it.groupId !in lockedIds }
+    return LiveTvChannelVisibility(notHidden, shown, lockedIds, visible)
+}
+
+/** [filter], but the list itself when every item passes (no copy of a huge channel list). */
+internal inline fun <T> List<T>.filterOrSame(keep: (T) -> Boolean): List<T> {
+    val firstOut = indexOfFirst { !keep(it) }
+    if (firstOut < 0) return this
+    val out = ArrayList<T>(size - 1)
+    for (i in 0 until firstOut) out += this[i]
+    for (i in firstOut + 1 until size) this[i].let { if (keep(it)) out += it }
+    return out
 }
 
 internal fun sortLiveTvChannels(channels: List<LiveChannel>, sort: ChannelSort): List<LiveChannel> = when (sort) {
