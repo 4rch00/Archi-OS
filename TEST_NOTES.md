@@ -14,6 +14,7 @@ headings as changes land on dev. Typing in the box uses the box instead and leav
 - Catch-up no longer gets stuck loading slowly on some providers until the app's data is cleared: one failed replay no longer switches a provider to its slower kind of link for good, and the app keeps trying the faster kind. Each playlist's menu in Settings has a new Catch-up format option (Automatic / Always HLS / Always TS), and switching Prefer HLS for Catch-Up on makes every playlist try HLS again
 
 - Backups now find copies of a channel even when playlists space its name differently (e.g. "itv1" and "itv 1"); also used for series recording backup channels
+- Multiview opened from the play bar while watching a game's add-on stream keeps that stream playing in the first pane (it used to stop and leave the panes empty)
 
 ## Rewind Anytime
 
