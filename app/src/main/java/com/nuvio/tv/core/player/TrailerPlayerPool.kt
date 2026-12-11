@@ -337,8 +337,11 @@ class TrailerPlayerPool @Inject constructor(
             .setBufferDurationsMs(
                 /* minBufferMs = */ 30_000,
                 /* maxBufferMs = */ 120_000,
-                /* bufferForPlaybackMs = */ 5_000,
-                /* bufferForPlaybackAfterRebufferMs = */ 10_000
+                // A trailer preview should move within a second or so of its first
+                // frame being possible; 5s of pre-buffer made the start feel stalled
+                // on slower networks, then pop. Rebuffer tolerance stays modest too.
+                /* bufferForPlaybackMs = */ 1_200,
+                /* bufferForPlaybackAfterRebufferMs = */ 3_000
             )
             .setTargetBufferBytes(targetBufferMb * 1024 * 1024)
             // The byte cap must hold even before minBufferMs is reached, or a high-bitrate
@@ -359,7 +362,9 @@ class TrailerPlayerPool @Inject constructor(
                 buildUponParameters()
                     .setMaxVideoSizeSd()
                     .clearVideoSizeConstraints()
-                    .setForceHighestSupportedBitrate(true)
+                    // Low-RAM sticks start from the bandwidth estimate instead of forcing
+                    // the top rendition: first frame lands sooner, adaptive takes over after.
+                    .setForceHighestSupportedBitrate(!MemoryBudget.isLowRamTier)
                     .setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE)
             )
         }
@@ -385,7 +390,9 @@ class TrailerPlayerPool @Inject constructor(
             .setTrackSelector(trackSelector)
             .setBandwidthMeter(
                 DefaultBandwidthMeter.Builder(context)
-                    .setInitialBitrateEstimate(50_000_000L) // 50 Mbps – force highest HLS variant from start
+                    // Low-RAM sticks start mid-rendition (~720p) and adapt up; the 50 Mbps
+                    // estimate forced the top variant (and its slow first frame) everywhere.
+                    .setInitialBitrateEstimate(if (MemoryBudget.isLowRamTier) 10_000_000L else 50_000_000L)
                     .build()
             )
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)

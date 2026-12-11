@@ -6,7 +6,7 @@ import kotlin.math.abs
 
 object LetterboxDetector {
 
-    const val SAMPLE_INTERVAL_MS = 400L
+    const val SAMPLE_INTERVAL_MS = 250L
     private const val SAMPLE_WINDOW_FRACTION = 0.2f
 
     const val SAMPLE_WIDTH = 64
@@ -94,7 +94,7 @@ class LetterboxTracker {
     }
 
     private companion object {
-        const val STABLE_SAMPLES = 4
+        const val STABLE_SAMPLES = 3
         const val STABLE_TOLERANCE = 0.015f
     }
 }

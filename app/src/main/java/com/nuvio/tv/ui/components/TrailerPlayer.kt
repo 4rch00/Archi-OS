@@ -100,8 +100,8 @@ fun TrailerPlayer(
     autoCropLetterbox: Boolean = false,
     detectLetterbox: Boolean = false,
     modifier: Modifier = Modifier,
-    enter: EnterTransition = fadeIn(animationSpec = tween(800)),
-    exit: ExitTransition = fadeOut(animationSpec = tween(500)),
+    enter: EnterTransition = fadeIn(animationSpec = tween(250)),
+    exit: ExitTransition = fadeOut(animationSpec = tween(250)),
     trailerPlayerPool: TrailerPlayerPool? = null
 ) {
     val context = LocalContext.current
@@ -130,17 +130,30 @@ fun TrailerPlayer(
         resolvedPool?.subtitleStyle ?: MutableStateFlow(SubtitleStyleSettings())
     }.collectAsState()
     val subtitleTypeface = rememberSubtitleTypeface(subtitleStyle.fontId)
+    var letterboxZoom by remember(trailerUrl) { mutableFloatStateOf(incomingHandoff?.letterboxZoom ?: 1f) }
+    var letterboxZoomLocked by remember(trailerUrl) { mutableStateOf(incomingHandoff?.letterboxZoom != null) }
+    val letterboxDetectionEnabled = autoCropLetterbox || detectLetterbox
+    // The trailer fades in already at its locked framing: holding the fade until the
+    // letterbox zoom locks (or ~1s elapses) removes the visible mid-intro zoom jump.
+    // The poster/backdrop underneath stays put meanwhile, so nothing flashes black.
+    var trailerRevealReady by remember(trailerUrl) { mutableStateOf(false) }
+    LaunchedEffect(hasRenderedFirstFrame, letterboxDetectionEnabled, trailerUrl) {
+        if (hasRenderedFirstFrame && letterboxDetectionEnabled && !letterboxZoomLocked) {
+            delay(950L)
+            trailerRevealReady = true
+        }
+    }
     val playerAlphaState = animateFloatAsState(
-        targetValue = if (isPlaying && hasRenderedFirstFrame) 1f else 0f,
+        targetValue = if (isPlaying && hasRenderedFirstFrame &&
+            (!letterboxDetectionEnabled || letterboxZoomLocked || trailerRevealReady)
+        ) 1f else 0f,
         animationSpec = tween(durationMillis = 300),
         label = "trailerFirstFrameAlpha"
     )
     val playerViewRef = remember { mutableStateOf<PlayerView?>(null) }
-    var letterboxZoom by remember(trailerUrl) { mutableFloatStateOf(incomingHandoff?.letterboxZoom ?: 1f) }
-    var letterboxZoomLocked by remember(trailerUrl) { mutableStateOf(incomingHandoff?.letterboxZoom != null) }
     val letterboxZoomState = animateFloatAsState(
         targetValue = if (autoCropLetterbox) letterboxZoom else 1f,
-        animationSpec = tween(durationMillis = 400),
+        animationSpec = tween(durationMillis = 250),
         label = "trailerLetterboxZoom"
     )
     val lastBounds = remember { arrayOfNulls<Rect>(1) }
@@ -183,7 +196,17 @@ fun TrailerPlayer(
                 return@LaunchedEffect
             }
             hasRenderedFirstFrame = false
-            val subtitle = resolvedPool?.subtitleFor(trailerUrl)
+            // Bounded subtitle fetch: with subtitles enabled the caption-list round-trip
+            // used to stall prepare() for its full duration. 400ms is plenty for the
+            // (normally much faster) list call when it succeeds; on timeout the trailer
+            // simply starts without that track. Disabled subtitles return immediately.
+            val subtitle = try {
+                kotlinx.coroutines.withTimeoutOrNull(400L) { resolvedPool?.subtitleFor(trailerUrl) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
             subtitleTrack = subtitle
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setPreferredTextLanguage(subtitle?.languageCode)
@@ -224,7 +247,6 @@ fun TrailerPlayer(
         }
     }
 
-    val letterboxDetectionEnabled = autoCropLetterbox || detectLetterbox
     LaunchedEffect(letterboxDetectionEnabled, hasRenderedFirstFrame, trailerPlayer) {
         if (letterboxZoomLocked) return@LaunchedEffect
         letterboxZoom = 1f
@@ -240,6 +262,7 @@ fun TrailerPlayer(
                 val textureView = playerViewRef.value?.videoSurfaceView as? TextureView ?: continue
                 val bar = sampler.sample(textureView) ?: continue
                 letterboxZoom = tracker.onSample(bar) ?: continue
+                letterboxZoomLocked = true
                 resolvedPool?.onLetterboxZoomChanged(ownerToken, letterboxZoom)
                 break
             }

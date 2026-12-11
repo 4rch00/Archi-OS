@@ -489,6 +489,16 @@ open class MainActivity : ComponentActivity() {
         // Live TV fork: Home drawn (see AppSettled): Sports' first scores round and the Calendar's
         // first look-ups wait for it, so they don't land while Home is still loading.
         runCatching { fullyDrawnReporter.addOnReportDrawnListener { com.nuvio.tv.livetv.startup.AppSettled.markDrawn() } }
+        // Create the shared trailer ExoPlayer during the post-draw lull: building it at
+        // the first trailer focus used to stall that first frame on the main thread.
+        runCatching {
+            fullyDrawnReporter.addOnReportDrawnListener {
+                lifecycleScope.launch {
+                    delay(2_000L)
+                    runCatching { trailerPlayerPool.acquire() }
+                }
+            }
+        }
         // Live TV fork: "Open the App On" kept where the first screen can read it instantly.
         // On IO: reaching sportsRepository here must not construct its graph on the main thread.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
