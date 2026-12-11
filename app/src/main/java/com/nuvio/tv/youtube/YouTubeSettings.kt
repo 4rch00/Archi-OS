@@ -20,6 +20,7 @@ enum class OneTubeControl(val label: String) {
     CHANNEL("Channel"),
     HIDE_CHANNEL("Hide this channel"),
     SAVE_PLAYLIST("Save to playlist"),
+    CHAPTERS("Chapters"),
 }
 
 /** Your YouTube choices, kept on this device. */

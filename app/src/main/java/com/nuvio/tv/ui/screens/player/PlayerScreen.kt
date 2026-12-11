@@ -3303,8 +3303,6 @@ private fun PlayerControlsOverlay(
     val customEpisodesPainter = rememberRawSvgPainter(R.raw.ic_player_episodes)
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
     var showMarkDeadLinkConfirm by remember { mutableStateOf(false) }
-    // OneTube: the bottom row's debug button opens the report dialog (Cancel / Send, ID stays up after).
-    var showYouTubeDebugReport by remember { mutableStateOf(false) }
     // Long-press Speed snaps back to 1x; long-pressing again restores the last chosen speed.
     var lastNonNormalSpeed by remember { mutableFloatStateOf(1.25f) }
     LaunchedEffect(uiState.playbackSpeed) {
@@ -3670,7 +3668,10 @@ private fun PlayerControlsOverlay(
                             onFocused = onResetHideTimer,
                             onClick = onPlayPause,
                             forceLive = youtubeLive,
-                            infoText = playbackInfo
+                            infoText = playbackInfo,
+                            showChaptersButton = showYouTubeButton && uiState.chapters.isNotEmpty() &&
+                                !isLivePlayback && oneTubeShown(OneTubeControl.CHAPTERS),
+                            onShowChapters = onShowChaptersPanel
                         )
                     }
                 }
@@ -3808,7 +3809,7 @@ private fun PlayerControlsOverlay(
                             }
 
                             PlayerControlButton.CHAPTERS -> {
-                                if (uiState.chapters.isNotEmpty() && !isLivePlayback && PlayerControlButton.CHAPTERS !in hiddenControls) {
+                                if (!showYouTubeButton && uiState.chapters.isNotEmpty() && !isLivePlayback && PlayerControlButton.CHAPTERS !in hiddenControls) {
                                     ControlButton(
                                         icon = Icons.AutoMirrored.Filled.Toc,
                                         contentDescription = stringResource(R.string.player_chapters),
@@ -3897,14 +3898,9 @@ private fun PlayerControlsOverlay(
                                         onFocused = onResetHideTimer
                                     )
                                 }
-                                ControlButton(
-                                    icon = Icons.Default.BugReport,
-                                    contentDescription = stringResource(R.string.onetube_send_debug_report),
-                                    onClick = { showYouTubeDebugReport = true },
-                                    upFocusRequester = progressUpTarget,
-                                    onDownKey = onMainDown,
-                                    onFocused = onResetHideTimer
-                                )
+                                // Issue reporting is the generic report button at the row's
+                                // end — a second bug button here only duplicated it. Chapters
+                                // live under the play bar (see the progress-bar host).
                             } else {
                                 ControlButton(
                                     icon = Icons.Default.AspectRatio,
@@ -4030,10 +4026,6 @@ private fun PlayerControlsOverlay(
             }
             }
         }
-    }
-
-    if (showYouTubeDebugReport) {
-        DebugReportDialog(onDismiss = { showYouTubeDebugReport = false })
     }
 
     if (showEngineSwitchConfirm) {
@@ -4163,9 +4155,13 @@ private fun PlayerControlsProgressBarHost(
     /** YouTube live: show the live bar even when the player doesn't report the stream as live. */
     forceLive: Boolean = false,
     /** Speed and format text shown on the right, on the same line as the time. */
-    infoText: String? = null
+    infoText: String? = null,
+    /** OneTube: a chapters button under the bar (the top control row stays uncrowded). */
+    showChaptersButton: Boolean = false,
+    onShowChapters: (() -> Unit)? = null
 ) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
+    val chaptersFocusRequester = remember { FocusRequester() }
     val seekPreviewEnabled = rememberSeekPreviewEnabled(viewModel)
     val (previewController, scrubPosition) = rememberScrubPreview(
         viewModel,
@@ -4191,7 +4187,7 @@ private fun PlayerControlsProgressBarHost(
                 },
                 focusRequester = focusRequester,
                 upFocusRequester = upFocusRequester,
-                downFocusRequester = downFocusRequester,
+                downFocusRequester = if (showChaptersButton) chaptersFocusRequester else downFocusRequester,
                 onUpKey = onUpKey,
                 onFocused = onFocused,
                 onClick = onClick,
@@ -4211,15 +4207,31 @@ private fun PlayerControlsProgressBarHost(
     val timeText = if (live) null else
         "${formatTime(playbackTimeline.currentPosition)} / ${formatTime(playbackTimeline.duration)}"
     val underBar = listOfNotNull(infoText?.takeIf { it.isNotBlank() }, timeText).joinToString("   ")
-    if (underBar.isNotEmpty()) {
-        Text(
-            text = underBar,
+    if (underBar.isNotEmpty() || showChaptersButton) {
+        Row(
             modifier = Modifier.fillMaxWidth().padding(top = NuvioTheme.spacing.xs),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.9f),
-            textAlign = TextAlign.End,
-            maxLines = 1
-        )
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showChaptersButton) {
+                ControlButton(
+                    icon = Icons.AutoMirrored.Filled.Toc,
+                    contentDescription = stringResource(R.string.player_chapters),
+                    onClick = { onShowChapters?.invoke() },
+                    focusRequester = chaptersFocusRequester,
+                    upFocusRequester = focusRequester,
+                    onDownKey = { downFocusRequester?.requestFocus() },
+                    onFocused = onFocused
+                )
+            }
+            Text(
+                text = underBar,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.9f),
+                textAlign = TextAlign.End,
+                maxLines = 1
+            )
+        }
     }
     }
 }
