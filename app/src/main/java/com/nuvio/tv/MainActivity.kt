@@ -748,14 +748,20 @@ open class MainActivity : ComponentActivity() {
             // moments later (usually to identical values, so nothing visibly changes).
             val snapshotSharedPrefs = remember { context.getSharedPreferences("main_ui_prefs_snapshot", Context.MODE_PRIVATE) }
             val snapshotHasChosenLayout = remember(snapshotSharedPrefs) {
-                if (snapshotSharedPrefs.contains("hasChosenLayout")) {
-                    snapshotSharedPrefs.getBoolean("hasChosenLayout", false)
-                } else {
-                    null
-                }
+                // A snapshot value of the wrong type (corrupt prefs, older build writing
+                // differently) must seed defaults, never crash first composition.
+                runCatching {
+                    if (snapshotSharedPrefs.contains("hasChosenLayout")) {
+                        snapshotSharedPrefs.getBoolean("hasChosenLayout", false)
+                    } else {
+                        null
+                    }
+                }.getOrNull()
             }
             val snapshotExperienceModeLoaded = remember(snapshotSharedPrefs) {
-                snapshotSharedPrefs.getBoolean("experienceModeLoaded", false)
+                runCatching {
+                    snapshotSharedPrefs.getBoolean("experienceModeLoaded", false)
+                }.getOrDefault(false)
             }
             val snapshotExperienceMode = remember(snapshotSharedPrefs) {
                 runCatching {
@@ -763,10 +769,14 @@ open class MainActivity : ComponentActivity() {
                 }.getOrNull()
             }
             val snapshotAddonSetupSkipped = remember(snapshotSharedPrefs) {
-                snapshotSharedPrefs.getBoolean("addonSetupSkipped", false)
+                runCatching {
+                    snapshotSharedPrefs.getBoolean("addonSetupSkipped", false)
+                }.getOrDefault(false)
             }
             val snapshotAddonsKnown = remember(snapshotSharedPrefs) {
-                snapshotSharedPrefs.getBoolean("addonsKnown", false)
+                runCatching {
+                    snapshotSharedPrefs.getBoolean("addonsKnown", false)
+                }.getOrDefault(false)
             }
             val mainUiPrefs by key(activeProfileId, startupSession) {
                 mainUiPrefsFlow.collectAsState(
