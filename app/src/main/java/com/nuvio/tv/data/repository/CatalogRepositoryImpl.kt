@@ -29,6 +29,34 @@ import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Names to delete (oldest first) so [entries] fit [maxFiles]/[maxBytes], never [justWritten].
+ * [entries] are (name, lastModified, length) snapshots taken before sorting: sorting by live
+ * filesystem stats instead let a concurrent write shift values mid-sort (TimSort contract
+ * violation), and the old loop tested the fixed list size, so past the cap it deleted everything.
+ */
+internal fun catalogCacheDeletions(
+    entries: List<Triple<String, Long, Long>>,
+    justWritten: String,
+    maxFiles: Int,
+    maxBytes: Long
+): List<String> {
+    val sorted = entries.sortedWith(
+        compareByDescending<Triple<String, Long, Long>> { it.second }.thenBy { it.first }
+    )
+    var count = sorted.size
+    var bytes = sorted.sumOf { it.third }
+    val out = ArrayList<String>()
+    for ((name, _, size) in sorted.asReversed()) {
+        if (count <= maxFiles && bytes <= maxBytes) break
+        if (name == justWritten) continue
+        out.add(name)
+        count--
+        bytes -= size
+    }
+    return out
+}
+
 @Singleton
 class CatalogRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -112,15 +140,13 @@ class CatalogRepositoryImpl @Inject constructor(
                 tmp.copyTo(dest, overwrite = true)
                 tmp.delete()
             }
-            // Bound the cache: drop the oldest pages first.
-            val files = dir.listFiles()?.filter { it.name.endsWith(".json") }
-                ?.sortedByDescending { it.lastModified() }.orEmpty()
-            var bytes = files.sumOf { it.length() }
-            for (oldest in files.asReversed()) {
-                if (files.size <= CATALOG_CACHE_MAX_FILES && bytes <= CATALOG_CACHE_MAX_BYTES) break
-                bytes -= oldest.length()
-                oldest.delete()
-            }
+            // Bound the cache: drop the oldest pages first (never the page just written).
+            // Stats are snapped up front, before sorting, so a concurrent write can't
+            // change values mid-sort.
+            val entries = dir.listFiles()?.filter { it.name.endsWith(".json") }
+                ?.map { Triple(it.name, it.lastModified(), it.length()) }.orEmpty()
+            catalogCacheDeletions(entries, dest.name, CATALOG_CACHE_MAX_FILES, CATALOG_CACHE_MAX_BYTES)
+                .forEach { name -> runCatching { File(dir, name).delete() } }
         }.onFailure { Log.w(TAG, "catalog cache write failed", it) }
     }
 
