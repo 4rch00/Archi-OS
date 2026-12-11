@@ -2236,6 +2236,7 @@ fun PlayerRuntimeController.onEvent(
             mpvEofSeenClear = false
             exoEndOverrunHandled = false
             hasRetriedCurrentStreamAfter416 = false
+            hasRenewedYouTubeStreamAfter403 = false
             playbackIssueReportRequestVersion.incrementAndGet()
             resetErrorRetryState()
             lastPlaybackIssueError = null

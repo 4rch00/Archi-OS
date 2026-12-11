@@ -13,4 +13,16 @@ class OneTubeStartupBufferPolicyTest {
         assertEquals(1, OneTubeStartupBufferPolicy.initialBufferMs(0))
         assertEquals(1, OneTubeStartupBufferPolicy.initialBufferMs(-10))
     }
+
+    @Test fun `caps the steady-state buffer window and byte target`() {
+        assertEquals(20_000, OneTubeStartupBufferPolicy.maxBufferMs(50_000))
+        assertEquals(15_000, OneTubeStartupBufferPolicy.maxBufferMs(15_000))
+        assertEquals(1, OneTubeStartupBufferPolicy.maxBufferMs(0))
+        assertEquals(
+            OneTubeStartupBufferPolicy.MAX_TARGET_BUFFER_BYTES.toLong(),
+            OneTubeStartupBufferPolicy.targetBufferBytes(200L * 1024 * 1024)
+        )
+        assertEquals(1_000_000L, OneTubeStartupBufferPolicy.targetBufferBytes(1_000_000L))
+        assertEquals(1L, OneTubeStartupBufferPolicy.targetBufferBytes(0L))
+    }
 }

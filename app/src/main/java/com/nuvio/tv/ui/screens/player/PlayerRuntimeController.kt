@@ -743,6 +743,8 @@ class PlayerRuntimeController(
         }
     internal var pendingResumeProgress: WatchProgress? = null
     internal var hasRetriedCurrentStreamAfter416: Boolean = false
+    /** OneTube links are renewed at most once after an HTTP 403; reset when the source changes. */
+    internal var hasRenewedYouTubeStreamAfter403: Boolean = false
     internal var isReleasingPlayer: Boolean = false
     internal var cachedDecoderPriority: Int = 1
     internal var hasTriedAudioPcmFallback: Boolean = false

@@ -9,6 +9,8 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer
 import com.nuvio.tv.R
 import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.data.local.InternalPlayerEngine
+import com.nuvio.tv.youtube.OneTubeStreamRefresher
+import com.nuvio.tv.youtube.YouTubeProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -188,6 +190,76 @@ internal fun PlayerRuntimeController.trySoftwareVideoDecoderFallback(
         allowEngineFailover = false,
         startPaused = paused
     )
+    return true
+}
+
+/**
+ * OneTube playback can be rejected by googlevideo with HTTP 403 part-way through a video
+ * (for example when playback resumes into the middle, so the first segment request jumps far
+ * into the file, or when the signed links stop being accepted). The links are renewed once
+ * through OneTube and playback resumes at the position it had reached; the error screen only
+ * appears when the renewal also fails.
+ */
+internal fun PlayerRuntimeController.tryRenewYouTubeStreamAfter403(
+    error: PlaybackException,
+    paused: Boolean,
+    errorMessage: String
+): Boolean {
+    if (currentInternalPlayerEngine != InternalPlayerEngine.EXOPLAYER) return false
+    if (hasRenewedYouTubeStreamAfter403) return false
+    val videoId = contentId
+        ?.takeIf { YouTubeProgress.isYouTubeId(it) }
+        ?.removePrefix(YouTubeProgress.ID_PREFIX)
+        ?.takeIf { it.isNotBlank() }
+        ?: return false
+    val responseCode = error.findCause<HttpDataSource.InvalidResponseCodeException>()?.responseCode
+    if (responseCode != 403) return false
+    if (!OneTubeStreamRefresher.isRegistered) {
+        Log.w(
+            PlayerRuntimeController.TAG,
+            "OneTube HTTP 403 for video=$videoId but no stream refresher is registered; not renewing"
+        )
+        return false
+    }
+    hasRenewedYouTubeStreamAfter403 = true
+    Log.i(
+        PlayerRuntimeController.TAG,
+        "OneTube_HTTP_403_RENEW: video=$videoId renewing stream links and resuming at the saved position"
+    )
+    errorRetryJob?.cancel()
+    errorRetryJob = scope.launch {
+        showRecoveryOverlay()
+        val fresh = runCatching {
+            OneTubeStreamRefresher.refresh(videoId, _uiState.value.title)
+        }.onFailure {
+            Log.w(PlayerRuntimeController.TAG, "OneTube stream renewal failed for video=$videoId", it)
+        }.getOrNull()
+        if (fresh == null) {
+            Log.w(PlayerRuntimeController.TAG, "OneTube_HTTP_403_RENEW_FAILED: no fresh links for video=$videoId")
+            showErrorUnlessSourceFallback(errorMessage)
+            return@launch
+        }
+        // Capture the position before the rebuild so a mid-video renewal resumes where
+        // the viewer was, instead of throwing the place away.
+        val resumePositionMs = runCatching { exoPlayer?.currentPosition ?: 0L }.getOrDefault(0L)
+        Log.i(
+            PlayerRuntimeController.TAG,
+            "OneTube_HTTP_403_RENEWED: video=$videoId restarting playback with fresh links " +
+                "at position=$resumePositionMs"
+        )
+        currentStreamUrl = fresh.url
+        currentHeaders = fresh.headers
+        pendingResumeProgress = null
+        _uiState.update { it.copy(pendingSeekPosition = resumePositionMs.takeIf { it > 0L }) }
+        releasePlayer(flushPlaybackState = false)
+        initializePlayer(
+            url = fresh.url,
+            headers = fresh.headers,
+            overrideInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER,
+            allowEngineFailover = false,
+            startPaused = paused
+        )
+    }
     return true
 }
 

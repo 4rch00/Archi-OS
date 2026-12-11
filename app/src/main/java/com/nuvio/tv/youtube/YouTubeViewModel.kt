@@ -270,6 +270,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     init {
+        OneTubeStreamRefresher.register(this)
         YouTubeMpdServer.attach(context.cacheDir)
         // A killed process can leave sprite sheets behind; they are only useful while a
         // player is open, so sweep them before a new one starts.
@@ -1339,6 +1340,21 @@ class YouTubeViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        OneTubeStreamRefresher.unregister(this)
+        super.onCleared()
+    }
+
+    /**
+     * Forgets the cached links for [videoId] and resolves the video again, so the player can
+     * recover when YouTube rejects the links it has (HTTP 403). Returns null when the retry fails.
+     */
+    suspend fun refreshPlayable(videoId: String, title: String): YtPlayable? {
+        resolved.remove(videoId)
+        inflight.remove(videoId)
+        return lookupById(videoId, title, null).await().getOrNull()
     }
 
     suspend fun previewVideo(item: YtItem): YtPlayable? = lookup(item).await().getOrNull()
