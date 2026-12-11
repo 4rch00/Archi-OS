@@ -964,6 +964,10 @@ private fun HomePosterOptionsDialog(
         title = title,
         subtitle = stringResource(R.string.home_poster_dialog_subtitle)
     ) {
+        if (showRate) {
+            MenuRateButton(currentRating = currentRating, onRate = onRate)
+        }
+
         Button(
             onClick = onDetails,
             modifier = Modifier
@@ -1042,10 +1046,6 @@ private fun HomePosterOptionsDialog(
                     stringResource(R.string.hero_mark_watched)
                 }
             )
-        }
-
-        if (showRate) {
-            MenuRateButton(currentRating = currentRating, onRate = onRate)
         }
     }
 }
