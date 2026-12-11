@@ -215,6 +215,12 @@ fun SportsSettingsContent(
                         s.scoringAlerts,
                         { update { it.copy(scoringAlerts = !it.scoringAlerts) } }
                     )
+                    SettingsToggleRow(
+                        "Tap a Game Opens Its Info",
+                        "Tap (OK) a game to open its info page, hold OK to watch it in the video window. Off: tap watches, hold OK opens info",
+                        s.tapOpensGameInfo,
+                        { update { it.copy(tapOpensGameInfo = !it.tapOpensGameInfo) } }
+                    )
                 }
             }
             item(key = "channels") {

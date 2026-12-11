@@ -1463,8 +1463,8 @@ private fun GameList(
                                 hideScores = settings.hideScores,
                                 playing = playing(ev),
                                 modifier = Modifier.weight(1f).then(if (i == 0) rowFirst else Modifier).focusRequester(requesterFor(ev.id)),
-                                onClick = { onPlay(ev) },
-                                onLongClick = { onOpen(ev) }
+                                onClick = { if (settings.tapOpensGameInfo) onOpen(ev) else onPlay(ev) },
+                                onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpen(ev) }
                             )
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1497,8 +1497,8 @@ private fun GameList(
                                 use24h = use24h,
                                 playing = playing(ev),
                                 modifier = Modifier.weight(1f).then(if (i == 0) rowFirst else Modifier).focusRequester(requesterFor(ev.id)),
-                                onClick = { onPlay(ev) },
-                                onLongClick = { onOpen(ev) }
+                                onClick = { if (settings.tapOpensGameInfo) onOpen(ev) else onPlay(ev) },
+                                onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpen(ev) }
                             )
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

@@ -200,6 +200,8 @@ data class SportsSettings(
     /** When a reminder goes off: switch to the game by itself, about a minute before it starts. */
     val autoSwitch: Boolean = false,
     val scoringAlerts: Boolean = false,
+    /** Tap (OK) a game opens its info page and hold OK watches it in the window; off: tap watches, hold opens info. */
+    val tapOpensGameInfo: Boolean = false,
     /** Leave out games none of your channels show (games of teams you follow always show). */
     val onlyOnMyChannels: Boolean = false,
     /** The video window on the Sports page (games play there; off: the full-width layout). */
@@ -246,6 +248,7 @@ data class SportsSettings(
         .put("remindMinutes", remindMinutes)
         .put("autoSwitch", autoSwitch)
         .put("scoringAlerts", scoringAlerts)
+        .put("tapOpensGameInfo", tapOpensGameInfo)
         .put("onlyMyChannels", onlyOnMyChannels)
         .put("videoWindow", videoWindow)
         .put("hiddenLeagues", JSONArray(hiddenLeagues.toList()))
@@ -282,6 +285,7 @@ data class SportsSettings(
                     remindMinutes = o.optInt("remindMinutes", d.remindMinutes),
                     autoSwitch = o.optBoolean("autoSwitch", d.autoSwitch),
                     scoringAlerts = o.optBoolean("scoringAlerts", d.scoringAlerts),
+                    tapOpensGameInfo = o.optBoolean("tapOpensGameInfo", d.tapOpensGameInfo),
                     // Saved under a new name: the old one was on for everyone by default, so it starts off.
                     onlyOnMyChannels = o.optBoolean("onlyMyChannels", d.onlyOnMyChannels),
                     videoWindow = o.optBoolean("videoWindow", d.videoWindow),
