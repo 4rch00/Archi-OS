@@ -47,7 +47,7 @@ class LiveTvPlaylistStreamingTest {
         coEvery { prefs.updatePlaylists(any()) } coAnswers {
             playlists = firstArg<(List<PlaylistSource>) -> List<PlaylistSource>>().invoke(playlists)
         }
-        return LiveTvRepository(RuntimeEnvironment.getApplication(), prefs, mockk(relaxed = true), mockk(relaxed = true))
+        return LiveTvRepository(RuntimeEnvironment.getApplication(), prefs, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
     }
 
     private suspend fun build(repo: LiveTvRepository): Unit = suspendCoroutineUninterceptedOrReturn { continuation ->

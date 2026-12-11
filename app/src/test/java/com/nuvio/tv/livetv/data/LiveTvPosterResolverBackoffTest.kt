@@ -75,7 +75,7 @@ class LiveTvPosterResolverBackoffTest {
         var answer: suspend (String, String) -> NetworkResult<CatalogRow> = { base, query -> success(base, query) }
         override fun getCatalog(addonBaseUrl: String, addonId: String, addonName: String, catalogId: String,
             catalogName: String, type: String, skip: Int, skipStep: Int, extraArgs: Map<String, String>,
-            supportsSkip: Boolean, posterScreen: CustomPosterScreen): Flow<NetworkResult<CatalogRow>> = flow {
+            supportsSkip: Boolean, posterScreen: CustomPosterScreen, forceRefresh: Boolean): Flow<NetworkResult<CatalogRow>> = flow {
             requests++
             emit(answer(addonBaseUrl, extraArgs.getValue("search")))
         }

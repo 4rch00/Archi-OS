@@ -136,7 +136,7 @@ class LiveTvDownloadContentTest {
         } finally { directory.deleteRecursively() }
     }
 
-    private fun repository() = LiveTvRepository(RuntimeEnvironment.getApplication(), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+    private fun repository() = LiveTvRepository(RuntimeEnvironment.getApplication(), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
 
     private suspend fun download(repo: LiveTvRepository, url: String, file: File, full: Boolean = false): Boolean =
         suspendCoroutineUninterceptedOrReturn { continuation ->

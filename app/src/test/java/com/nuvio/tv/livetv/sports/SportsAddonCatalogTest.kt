@@ -39,7 +39,7 @@ class SportsAddonCatalogTest {
             val stream = StreamDto(name = id, url = "$base/$id.m3u8")
             coEvery { api.getStreams("$base/stream/sport/$id.json") } returns Response.success(StreamResponseDto(listOf(stream)))
         }
-        val source = SportsAddonSource(mockk(), api, installed)
+        val source = SportsAddonSource(mockk(), api, installed, mockk(relaxed = true))
         val ordinary = source.find(game)
         assertEquals(listOf("$base/replays.m3u8"), ordinary.vod.map { it.channel.url })
         assertTrue(ordinary.live.isEmpty())

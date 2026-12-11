@@ -43,11 +43,14 @@ class CatalogRepositoryImpl @Inject constructor(
         private const val CATALOG_CACHE_DIR = "catalog_cache"
         private const val CATALOG_CACHE_MAX_FILES = 400
         private const val CATALOG_CACHE_MAX_BYTES = 64L * 1024 * 1024
+        /** Cache file schema. Bump on any CatalogCacheEntry/CatalogRow shape change:
+         *  older files are discarded on read instead of being half-parsed. */
+        private const val CATALOG_CACHE_ENTRY_VERSION = 1
     }
 
     private val catalogCacheGson = Gson()
 
-    private class CatalogCacheEntry(val atMs: Long, val row: CatalogRow)
+    private class CatalogCacheEntry(val atMs: Long, val row: CatalogRow, val v: Int = 0)
 
     private fun catalogCacheKey(
         addonBaseUrl: String,
@@ -71,11 +74,25 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     private suspend fun readCatalogCache(key: String): CatalogCacheEntry? = withContext(Dispatchers.IO) {
+        val file = File(File(context.cacheDir, CATALOG_CACHE_DIR), "$key.json")
         runCatching {
-            val file = File(File(context.cacheDir, CATALOG_CACHE_DIR), "$key.json")
             if (!file.exists()) return@runCatching null
-            catalogCacheGson.fromJson(file.readText(), CatalogCacheEntry::class.java)
-        }.onFailure { Log.w(TAG, "catalog cache read failed", it) }.getOrNull()
+            val entry = catalogCacheGson.fromJson(file.readText(), CatalogCacheEntry::class.java)
+                ?: return@runCatching null
+            // Gson can leave Kotlin non-null fields null when keys are missing, and
+            // files from another schema version must never be served half-parsed:
+            // validate, and drop the file so the add-on is asked again below.
+            val row: CatalogRow? = entry.row
+            val items = row?.items
+            if (entry.v != CATALOG_CACHE_ENTRY_VERSION || row == null || items == null) {
+                runCatching { file.delete() }
+                return@runCatching null
+            }
+            entry
+        }.onFailure {
+            Log.w(TAG, "catalog cache read failed", it)
+            runCatching { file.delete() }
+        }.getOrNull()
     }
 
     private suspend fun writeCatalogCache(key: String, row: CatalogRow) = withContext(Dispatchers.IO) {
@@ -84,7 +101,11 @@ class CatalogRepositoryImpl @Inject constructor(
             if (!dir.exists()) dir.mkdirs()
             val tmp = File(dir, "$key.tmp")
             val dest = File(dir, "$key.json")
-            tmp.writeText(catalogCacheGson.toJson(CatalogCacheEntry(System.currentTimeMillis(), row)))
+            tmp.writeText(
+                catalogCacheGson.toJson(
+                    CatalogCacheEntry(System.currentTimeMillis(), row, CATALOG_CACHE_ENTRY_VERSION)
+                )
+            )
             if (!tmp.renameTo(dest)) {
                 tmp.copyTo(dest, overwrite = true)
                 tmp.delete()
