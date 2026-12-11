@@ -136,8 +136,6 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.tv.livetv.data.VpnReportLines.start()
         // The DNS setting (Live TV settings), before any Live TV or player request.
         com.nuvio.tv.livetv.data.ForkDns.init(this)
-        // Sports scores' name lookups, over the device's own network (not the VPN's).
-        com.nuvio.tv.core.network.VpnBypassDns.init(this)
         // Constructed and started off the main thread: TV channel sync is a periodic
         // background job, and the media-server projection only feeds server screens —
         // neither belongs in the first-frame window.

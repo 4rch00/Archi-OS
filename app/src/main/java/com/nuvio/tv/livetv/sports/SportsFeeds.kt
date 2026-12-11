@@ -22,10 +22,9 @@ data class ScoringPlay(val clock: String, val teamAbbr: String?, val text: Strin
 internal class SportsFeeds {
 
     private val http: OkHttpClient = ForkHttp.builder()
-        // Scores come from the device's own address, not the VPN's, which the score sites refuse.
-        .socketFactory(com.nuvio.tv.core.network.VpnBypassSocketFactory())
-        // Names are looked up over the device's own network too, so the VPN isn't used for scores at all.
-        .dns(com.nuvio.tv.core.network.VpnBypassDns)
+        // Outside the app's VPN (the same bypass OneTube uses; it never throws): ESPN turns many
+        // VPN addresses away (HTTP 403), and scores aren't private.
+        .socketFactory(com.nuvio.vpn.android.VpnBypassSockets.factory(com.nuvio.tv.core.network.NoDelaySocketFactory))
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(40, TimeUnit.SECONDS)
@@ -35,6 +34,9 @@ internal class SportsFeeds {
 
     /** True while ESPN is refusing this device (see [get]): callers use the shared file instead. */
     fun espnRefusedRecently(): Boolean = System.currentTimeMillis() < espnRefusedUntil
+
+    /** The HTTP code ESPN last refused with, for error messages. */
+    fun espnRefusalCode(): Int = espnRefusedCode
 
     private fun get(url: String): String {
         val fromEspn = url.startsWith(ESPN)
@@ -47,7 +49,8 @@ internal class SportsFeeds {
             // but don't connect like it (HTTP 403 for every league in some countries).
             .build()
         http.newCall(req).execute().use { r ->
-            if (fromEspn && (r.code == 403 || r.code == 429)) {
+            if (fromEspn && (r.code == 401 || r.code == 403 || r.code == 429 || r.code == 451)) {
+                espnRefusedCode = r.code
                 val now = System.currentTimeMillis()
                 if (espnRefusedAt == 0L) {
                     espnRefusedAt = now
@@ -198,8 +201,11 @@ internal class SportsFeeds {
         }.getOrDefault(emptyMap())
     }
 
-    /** What [espnSharedRead] found: the days' scoreboards, or [unchanged] when it's the same as last time. */
-    class SharedDays(val raws: Map<String, String>, val unchanged: Boolean)
+    /**
+     * What [espnSharedRead] found: the days' scoreboards, or [unchanged] when it's the same as last
+     * time. [problem] says why the shared copy couldn't be had (null when it could).
+     */
+    class SharedDays(val raws: Map<String, String>, val unchanged: Boolean, val problem: String? = null)
 
     /** The last full read of a league's shared file, per window ("day" / "week"). */
     private class SharedMemo(val etag: String, val stamps: Map<String, Long>, val days: List<String>)
@@ -233,7 +239,8 @@ internal class SportsFeeds {
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) {
                     reportSharedFailure("Shared scores file (${safeFileId(leagueId)}): HTTP ${r.code}")
-                    return@runCatching null
+                    return@runCatching SharedDays(emptyMap(), false,
+                        if (r.code == 404) "this league isn't in the shared copy" else "the shared copy answered HTTP ${r.code}")
                 }
                 val body = r.body?.string() ?: return@runCatching null
                 val all = runCatching { JSONObject(body).optJSONObject("days") }.getOrNull()
@@ -250,9 +257,17 @@ internal class SportsFeeds {
                 // Only remembered when every day wanted was there: otherwise next time reads it again.
                 if (etag != null && out.size == days.size) sharedMemo[key] = SharedMemo(etag, stamps, days)
                 else sharedMemo.remove(key)
-                SharedDays(out, false)
+                SharedDays(out, false, if (out.isEmpty()) "the shared copy is out of date" else null)
             }
-        }.getOrNull()
+        }.getOrElse { e ->
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            val why = when (e) {
+                is java.net.UnknownHostException -> "address not found"
+                is java.net.SocketTimeoutException -> "timed out"
+                else -> e.message?.take(60)?.ifBlank { null } ?: e.javaClass.simpleName
+            }
+            SharedDays(emptyMap(), false, "the shared copy couldn't be reached ($why)")
+        }
     }
 
     /** Says a shared file (or the index) couldn't be had, at most once every 30 minutes. */
@@ -361,6 +376,8 @@ internal class SportsFeeds {
         @Volatile private var espnRefusedUntil = 0L
         /** When the current run of ESPN refusals began (0 when ESPN is answering). */
         @Volatile private var espnRefusedAt = 0L
+        /** The HTTP code ESPN last refused with (for error messages). */
+        @Volatile private var espnRefusedCode = 403
         /** Last time a failed ready-made index or shared file was reported (at most every 30 min). */
         @Volatile private var sharedFailureLoggedAt = 0L
         const val DATA_URL = "https://raw.githubusercontent.com/zoga2o3-ops/nuvioone-sports-data/data/"
