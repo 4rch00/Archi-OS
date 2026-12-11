@@ -3559,6 +3559,12 @@ object SportsLive {
         if (alerts.value == a) alerts.value = waiting.removeFirstOrNull()
     }
 
+    /** Drops the current and waiting alerts (scoring alerts just switched off). */
+    fun clearAlerts() = synchronized(waiting) {
+        alerts.value = null
+        waiting.clear()
+    }
+
     /** Games pinned to the corner (event ids, oldest first). Kept in memory only: a new start clears them. */
     val pins = MutableStateFlow<List<String>>(emptyList())
     /** The full-screen player sets this while its panel, channel list or a menu covers the corner. */

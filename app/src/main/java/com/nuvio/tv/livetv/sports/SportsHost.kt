@@ -213,6 +213,11 @@ fun SportsHost(navController: NavController) {
 
     // ---- scoring alerts (still shown when the Sports page itself is off)
     val alert by SportsLive.alerts.collectAsState()
+    // Switching scoring alerts off also drops alerts already queued: the producer
+    // stops, but cards queued while it was on used to keep popping up one by one.
+    LaunchedEffect(settings.scoringAlerts) {
+        if (!settings.scoringAlerts) SportsLive.clearAlerts()
+    }
     LaunchedEffect(alert) {
         val a = alert ?: return@LaunchedEffect
         delay(7_000)
@@ -220,7 +225,7 @@ fun SportsHost(navController: NavController) {
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         AnimatedVisibility(
-            visible = alert != null && !settings.hideScores,
+            visible = alert != null && settings.scoringAlerts && !settings.hideScores,
             enter = slideInHorizontally { it } + fadeIn(),
             exit = slideOutHorizontally { it } + fadeOut()
         ) {
