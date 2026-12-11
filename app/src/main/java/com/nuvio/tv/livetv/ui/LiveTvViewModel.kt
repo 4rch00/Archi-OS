@@ -510,6 +510,8 @@ class LiveTvViewModel @Inject constructor(
                 withTimeoutOrNull(120_000) {
                     com.nuvio.tv.livetv.data.AddonChannels.searchCatalogChannels(addons, query, known) { found ->
                         addonSearchChannels.value = found
+                        // Favorites saved before stubs existed heal themselves here.
+                        viewModelScope.launch { prefs.saveFavoriteStubsFromSearch(found) }
                     }
                 }
             } catch (e: CancellationException) {
@@ -1155,7 +1157,7 @@ class LiveTvViewModel @Inject constructor(
         playback.play(channel)
     }
 
-    fun toggleFavorite(channel: LiveChannel) = viewModelScope.launch { prefs.toggleFavorite(channel.key) }
+    fun toggleFavorite(channel: LiveChannel) = viewModelScope.launch { prefs.toggleFavorite(channel) }
     fun moveFavorite(channel: LiveChannel, delta: Int) = viewModelScope.launch { prefs.moveFavorite(channel.key, delta) }
 
     /** A group's channels as the guide shows them (for Pick favorites from the group menu). */
@@ -1164,7 +1166,16 @@ class LiveTvViewModel @Inject constructor(
 
     /** Saves Pick favorites: of [inList], exactly [chosen] are favorites. */
     fun saveFavorites(inList: List<LiveChannel>, chosen: Set<String>) = viewModelScope.launch {
-        prefs.setFavoritesIn(inList.map { it.key }, chosen)
+        // A pulled-in copy picked/unpicked here acts on the stub favorite it shows as (same
+        // add-on identity, different key), so translate both sides through the alias.
+        val user = userState.value
+        fun aliasFor(ch: LiveChannel) =
+            com.nuvio.tv.livetv.data.favoriteAliasKey(user.favorites, user.favoriteStubs, ch)
+        val translatedChosen = chosen.flatMap { key ->
+            val alias = inList.firstOrNull { it.key == key }?.let { aliasFor(it) }
+            if (alias != null) listOf(alias) else listOf(key)
+        }.toSet()
+        prefs.setFavoritesIn(inList.map { aliasFor(it) ?: it.key }, translatedChosen)
     }
     fun hideChannel(channel: LiveChannel) = viewModelScope.launch { prefs.setChannelHidden(channel.key, true) }
     fun hideGroup(groupId: String) = viewModelScope.launch {
@@ -1739,7 +1750,11 @@ class LiveTvViewModel @Inject constructor(
     }
 
     fun channelByKey(key: String?): LiveChannel? =
-        key?.let { k -> channelKeyLookup.find(displayChannels.value, k) ?: playback.playingChannel?.takeIf { it.key == k } }
+        key?.let { k ->
+            channelKeyLookup.find(displayChannels.value, k)
+                ?: playback.playingChannel?.takeIf { it.key == k }
+                ?: userState.value.favoriteStubs[k]
+        }
 
     /**
      * The channel as the current group shows it, for on-screen labels: with "Number channels
@@ -2076,7 +2091,7 @@ internal fun stationNote(name: String): String? =
 
 /** The parts of the saved user state that [buildUi] reads; keep in step with it. */
 internal fun sameForLiveTvLists(a: LiveUserState, b: LiveUserState): Boolean =
-    a.favorites == b.favorites && a.recent == b.recent &&
+    a.favorites == b.favorites && a.favoriteStubs == b.favoriteStubs && a.recent == b.recent &&
         a.hiddenChannels == b.hiddenChannels && a.hiddenGroups == b.hiddenGroups &&
         a.hiddenPlaylists == b.hiddenPlaylists &&
         a.lockedGroups == b.lockedGroups && a.customGroups == b.customGroups &&
@@ -2113,7 +2128,38 @@ internal fun buildUi(
             notHidden.forEach { if (it.groupId !in lockedIds) m[it.key] = it }
         }
     }
-    val favorites = user.favorites.mapNotNull { byKey[it] }
+    // Pulled-in add-on channels by add-on identity, built only if a favorited search stub
+    // needs it: a stub whose channel has since been pulled into a list shows that copy.
+    val importedByIdentity by lazy(LazyThreadSafetyMode.NONE) {
+        val m = HashMap<String, LiveChannel>()
+        for (ch in visible) {
+            val identity = com.nuvio.tv.livetv.data.addonIdentityOf(ch)
+            if (identity != null && identity !in m) m[identity] = ch
+        }
+        m
+    }
+    // Identities whose pulled-in copy is hidden or in a locked group: a stub for one of those
+    // must not resurrect it in Favorites under its search group id.
+    val suppressedIdentities by lazy(LazyThreadSafetyMode.NONE) {
+        val s = HashSet<String>()
+        for (ch in channels) {
+            if (ch.key in user.hiddenChannels || ch.groupId in lockedIds) {
+                com.nuvio.tv.livetv.data.addonIdentityOf(ch)?.let { s.add(it) }
+            }
+        }
+        s
+    }
+    val favorites = user.favorites.mapNotNull { key ->
+        byKey[key] ?: user.favoriteStubs[key]?.let { stub ->
+            if (key in user.hiddenChannels) return@let null
+            val identity = com.nuvio.tv.livetv.data.AddonChannels.refIdentity(stub.url)
+            when {
+                identity == null -> stub
+                identity in suppressedIdentities -> null
+                else -> importedByIdentity[identity] ?: stub
+            }
+        }
+    }.distinctBy { it.key }
     val recent = user.recent.mapNotNull { byKey[it] }
 
     fun sorted(list: List<LiveChannel>): List<LiveChannel> = sortLiveTvChannels(list, s.channelSort)
@@ -2273,7 +2319,15 @@ internal fun buildUi(
 
 internal fun channelInGroup(channel: LiveChannel, groupId: String, user: LiveUserState): Boolean = when {
     groupId == ChannelGroup.ALL -> true
-    groupId == ChannelGroup.FAVORITES -> channel.key in user.favorites
+    groupId == ChannelGroup.FAVORITES -> channel.key in user.favorites || run {
+        // A pulled-in copy of a favorited search stub counts as the favorite it shows as.
+        // Only stubs whose key is actually favorited count (an orphan stub shows nowhere).
+        val identity = com.nuvio.tv.livetv.data.addonIdentityOf(channel) ?: return@run false
+        val favs = user.favorites.toSet()
+        user.favoriteStubs.values.any { stub ->
+            stub.key in favs && com.nuvio.tv.livetv.data.AddonChannels.refIdentity(stub.url) == identity
+        }
+    }
     groupId == ChannelGroup.RECENT -> channel.key in user.recent
     groupId.startsWith(ChannelGroup.CUSTOM_PREFIX) ->
         user.customGroups.firstOrNull { it.id == groupId }?.channelKeys?.contains(channel.key) == true

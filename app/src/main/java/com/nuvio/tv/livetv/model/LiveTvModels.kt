@@ -921,7 +921,13 @@ data class LiveUserState(
     /** On Demand Tidy View: parts switched off ("part:trend", "part:genres"…) and hidden genres / directors (folder ids). */
     val vodTidyHidden: Set<String> = emptySet(),
     /** Playlists this profile doesn't show (their ids): no channels, On Demand or Sports from them. */
-    val hiddenPlaylists: Set<String> = emptySet()
+    val hiddenPlaylists: Set<String> = emptySet(),
+    /**
+     * Search-only add-on channels favorited from Live TV search (key -> the channel as search
+     * found it). They aren't in any pulled playlist, so this stub is how they show in Favorites;
+     * a pulled-in copy of the same channel (same add-on identity) is shown instead when there is one.
+     */
+    val favoriteStubs: Map<String, LiveChannel> = emptyMap()
 ) {
     /** An On Demand category (uid "movie:<playlist>:<category>") hidden here, on its own or with its playlist. */
     fun hidesVodCategory(uid: String): Boolean =

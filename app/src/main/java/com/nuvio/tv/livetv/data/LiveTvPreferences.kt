@@ -16,6 +16,7 @@ import com.nuvio.tv.livetv.model.ChannelSort
 import com.nuvio.tv.livetv.model.matchFrameRate
 import com.nuvio.tv.livetv.model.CustomGroup
 import com.nuvio.tv.livetv.model.EpgSource
+import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.model.LiveTvSettings
 import com.nuvio.tv.livetv.model.LiveUserState
 import com.nuvio.tv.livetv.model.PlaylistSource
@@ -37,6 +38,37 @@ import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * The add-on identity of [channel] (base | type | id, normalized), or null when it isn't an
+ * add-on channel. A search-found copy and a pulled-in copy of the same channel share this
+ * identity even though their keys differ.
+ */
+internal fun addonIdentityOf(channel: LiveChannel): String? = when {
+    channel.addon != null -> AddonChannels.refIdentity(
+        channel.addon.addonBaseUrl, channel.addon.channelType, channel.addon.channelId
+    )
+    AddonChannels.isRef(channel.url) -> AddonChannels.refIdentity(channel.url)
+    else -> null
+}
+
+/**
+ * The favorite key a search stub holds for [channel]'s add-on identity, when that stub key is
+ * in [favorites] and differs from [channel]'s own key: favoriting/unfavoriting the pulled-in
+ * copy must act on the stub favorite it shows as. Null when there is no such alias.
+ */
+internal fun favoriteAliasKey(
+    favorites: List<String>,
+    stubs: Map<String, LiveChannel>,
+    channel: LiveChannel
+): String? {
+    if (stubs.isEmpty()) return null
+    val identity = addonIdentityOf(channel) ?: return null
+    val favs = favorites.toSet()
+    return stubs.entries.firstOrNull { (key, stub) ->
+        key != channel.key && key in favs && AddonChannels.refIdentity(stub.url) == identity
+    }?.key
+}
 
 @Singleton
 class LiveTvPreferences @Inject constructor(
@@ -266,6 +298,8 @@ class LiveTvPreferences @Inject constructor(
         val hiddenPlaylists = stringSetPreferencesKey("hidden_playlists")
         val groupTagFilters = stringSetPreferencesKey("group_tag_filters")
         val favorites = stringPreferencesKey("favorites")
+        /** Favorited search-only add-on channels (key -> channel JSON): they aren't in any playlist. */
+        val favoriteStubs = stringPreferencesKey("favorite_stubs")
         val recent = stringPreferencesKey("recent")
         /** Recently watched channel -> the group it was opened from, as JSON. */
         val recentGroups = stringPreferencesKey("recent_groups")
@@ -299,7 +333,7 @@ class LiveTvPreferences @Inject constructor(
     val currentProfile: Int get() = profileManager.activeProfileId.value
 
     private val personalStringKeys: List<Preferences.Key<String>> = listOf(
-        Keys.favorites, Keys.recent, Keys.recentGroups, Keys.lastChannel, Keys.previousChannel, Keys.lastGroup,
+        Keys.favorites, Keys.favoriteStubs, Keys.recent, Keys.recentGroups, Keys.lastChannel, Keys.previousChannel, Keys.lastGroup,
         Keys.groupOrder, Keys.customGroups, Keys.channelOrder, Keys.channelCopies, Keys.reminders,
         Keys.vodGroupOrder, Keys.vodSorts, Keys.sportsMine, Keys.homeRows
     )
@@ -399,7 +433,7 @@ class LiveTvPreferences @Inject constructor(
 
     /** What "Copy Settings" carries from one profile to another (history and reminders stay). */
     private val copiedStringKeys: List<Preferences.Key<String>> = listOf(
-        Keys.favorites, Keys.groupOrder, Keys.customGroups, Keys.channelOrder, Keys.channelCopies,
+        Keys.favorites, Keys.favoriteStubs, Keys.groupOrder, Keys.customGroups, Keys.channelOrder, Keys.channelCopies,
         Keys.vodGroupOrder, Keys.vodSorts, Keys.sportsMine, Keys.homeRows
     )
     private val copiedCalendarKeys: List<Preferences.Key<String>> = listOf(
@@ -864,6 +898,7 @@ class LiveTvPreferences @Inject constructor(
             hiddenPlaylists = p[Keys.hiddenPlaylists] ?: emptySet(),
             groupTagFilters = p[Keys.groupTagFilters] ?: emptySet(),
             favorites = decodeStringList(p[Keys.favorites]),
+            favoriteStubs = decodeFavoriteStubs(p[Keys.favoriteStubs]),
             recent = decodeStringList(p[Keys.recent]),
             recentGroups = decodeStringMap(p[Keys.recentGroups]),
             lastChannelKey = p[Keys.lastChannel],
@@ -1822,7 +1857,69 @@ class LiveTvPreferences @Inject constructor(
     suspend fun toggleFavorite(key: String) {
         store.edit { p ->
             val cur = decodeStringList(p[my(Keys.favorites)])
-            p[my(Keys.favorites)] = encodeStringList(if (key in cur) cur - key else cur + key)
+            val adding = key !in cur
+            p[my(Keys.favorites)] = encodeStringList(if (adding) cur + key else cur - key)
+            if (!adding) {
+                val stubs = decodeFavoriteStubs(p[my(Keys.favoriteStubs)])
+                if (key in stubs) p[my(Keys.favoriteStubs)] = encodeFavoriteStubs(stubs - key)
+            }
+        }
+    }
+
+    /**
+     * Favorite/unfavorite with the channel in hand: a search-only add-on channel (found in Live
+     * TV search, never pulled into a playlist) also saves its stub, so it can still show in
+     * Favorites; unfavoriting drops the stub again.
+     */
+    suspend fun toggleFavorite(channel: LiveChannel) {
+        store.edit { p ->
+            val cur = decodeStringList(p[my(Keys.favorites)])
+            val stubs = decodeFavoriteStubs(p[my(Keys.favoriteStubs)])
+            // Toggling a pulled-in copy whose search copy is the favorite (same add-on
+            // identity, different key) unfavorites that stub instead of adding a second key.
+            val alias = if (channel.key in cur) null else favoriteAliasKey(cur, stubs, channel)
+            when {
+                channel.key in cur -> {
+                    p[my(Keys.favorites)] = encodeStringList(cur - channel.key)
+                    if (channel.key in stubs) p[my(Keys.favoriteStubs)] = encodeFavoriteStubs(stubs - channel.key)
+                }
+                alias != null -> {
+                    p[my(Keys.favorites)] = encodeStringList(cur - alias)
+                    p[my(Keys.favoriteStubs)] = encodeFavoriteStubs(stubs - alias)
+                }
+                else -> {
+                    p[my(Keys.favorites)] = encodeStringList(cur + channel.key)
+                    if (channel.key.contains("|addonsearch|") && AddonChannels.isRef(channel.url)) {
+                        p[my(Keys.favoriteStubs)] = encodeFavoriteStubs(stubs + (channel.key to channel))
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Save/refresh stubs for favorited search channels from search results: backfills stubs for
+     * favorites saved before stubs existed, and overwrites a stub whose link, name or logo the
+     * add-on has since changed (so the favorite doesn't play a stale link forever).
+     * Writes only on an actual difference.
+     */
+    suspend fun saveFavoriteStubsFromSearch(channels: List<LiveChannel>) {
+        val candidates = channels.filter {
+            it.key.contains("|addonsearch|") && AddonChannels.isRef(it.url)
+        }
+        if (candidates.isEmpty()) return
+        store.edit { p ->
+            val favs = decodeStringList(p[my(Keys.favorites)]).toSet()
+            val favorited = candidates.filter { it.key in favs }
+            if (favorited.isEmpty()) return@edit
+            val stubs = decodeFavoriteStubs(p[my(Keys.favoriteStubs)])
+            val changed = favorited.filter { c ->
+                val stub = stubs[c.key]
+                stub == null || stub.url != c.url || stub.name != c.name || stub.logo != c.logo
+            }
+            if (changed.isNotEmpty()) {
+                p[my(Keys.favoriteStubs)] = encodeFavoriteStubs(stubs + changed.associateBy { it.key })
+            }
         }
     }
 
@@ -1836,6 +1933,10 @@ class LiveTvPreferences @Inject constructor(
             val inSet = inList.toHashSet()
             val kept = cur.filter { it !in inSet || it in chosen }
             val keptSet = kept.toHashSet()
+            // Stubs of channels picked away here go with them.
+            val stubs = decodeFavoriteStubs(p[my(Keys.favoriteStubs)])
+            val keptStubs = stubs.filterKeys { it !in inSet || it in chosen }
+            if (keptStubs.size != stubs.size) p[my(Keys.favoriteStubs)] = encodeFavoriteStubs(keptStubs)
             p[my(Keys.favorites)] = encodeStringList(kept + inList.filter { it in chosen && it !in keptSet }.distinct())
         }
     }
@@ -1853,7 +1954,10 @@ class LiveTvPreferences @Inject constructor(
     }
 
     suspend fun clearFavorites() {
-        store.edit { it[my(Keys.favorites)] = encodeStringList(emptyList()) }
+        store.edit {
+            it[my(Keys.favorites)] = encodeStringList(emptyList())
+            it[my(Keys.favoriteStubs)] = encodeFavoriteStubs(emptyMap())
+        }
     }
 
     // ---------- Channels renamed in the playlist ----------
@@ -2339,6 +2443,53 @@ class LiveTvPreferences @Inject constructor(
     }
 
     private fun encodeStringList(list: List<String>): String = JSONArray(list).toString()
+
+    /**
+     * Favorited search-only channels as a JSON array (hand-built, like everywhere else here).
+     * Only the fields search found them with: the add-on link in [LiveChannel.url] is what plays.
+     */
+    private fun encodeFavoriteStubs(stubs: Map<String, LiveChannel>): String {
+        val arr = JSONArray()
+        stubs.values.forEach { c ->
+            arr.put(
+                JSONObject()
+                    .put("k", c.key).put("sid", c.sourceId).put("sname", c.sourceName)
+                    .put("name", c.name).put("tvgId", c.tvgId ?: "").put("tvgName", c.tvgName ?: "")
+                    .put("logo", c.logo ?: "").put("gid", c.groupId).put("group", c.group)
+                    .put("num", c.number).put("url", c.url)
+            )
+        }
+        return arr.toString()
+    }
+
+    /** Bad entries are dropped one by one; an unreadable whole gives no stubs (favorites just hide them). */
+    private fun decodeFavoriteStubs(raw: String?): Map<String, LiveChannel> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                runCatching {
+                    val o = arr.getJSONObject(i)
+                    val key = o.optString("k").takeIf { it.isNotBlank() } ?: return@runCatching null
+                    val name = o.optString("name").takeIf { it.isNotBlank() } ?: return@runCatching null
+                    val url = o.optString("url").takeIf { it.isNotBlank() } ?: return@runCatching null
+                    key to LiveChannel(
+                        key = key,
+                        sourceId = o.optString("sid"),
+                        sourceName = o.optString("sname"),
+                        name = name,
+                        tvgId = o.optString("tvgId").ifBlank { null },
+                        tvgName = o.optString("tvgName").ifBlank { null },
+                        logo = o.optString("logo").ifBlank { null },
+                        groupId = o.optString("gid").ifBlank { key },
+                        group = o.optString("group").ifBlank { name },
+                        number = o.optInt("num"),
+                        url = url
+                    )
+                }.getOrNull()
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
 
     private companion object {
         const val EPG_SEP = "\u0001"
