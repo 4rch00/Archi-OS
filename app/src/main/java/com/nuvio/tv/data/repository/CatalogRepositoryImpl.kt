@@ -74,10 +74,12 @@ class CatalogRepositoryImpl @Inject constructor(
     }
 
     private suspend fun readCatalogCache(key: String): CatalogCacheEntry? = withContext(Dispatchers.IO) {
-        val file = File(File(context.cacheDir, CATALOG_CACHE_DIR), "$key.json")
+        var file: File? = null
         runCatching {
-            if (!file.exists()) return@runCatching null
-            val entry = catalogCacheGson.fromJson(file.readText(), CatalogCacheEntry::class.java)
+            val f = File(File(context.cacheDir, CATALOG_CACHE_DIR), "$key.json")
+            file = f
+            if (!f.exists()) return@runCatching null
+            val entry = catalogCacheGson.fromJson(f.readText(), CatalogCacheEntry::class.java)
                 ?: return@runCatching null
             // Gson can leave Kotlin non-null fields null when keys are missing, and
             // files from another schema version must never be served half-parsed:
@@ -85,13 +87,13 @@ class CatalogRepositoryImpl @Inject constructor(
             val row: CatalogRow? = entry.row
             val items = row?.items
             if (entry.v != CATALOG_CACHE_ENTRY_VERSION || row == null || items == null) {
-                runCatching { file.delete() }
+                runCatching { f.delete() }
                 return@runCatching null
             }
             entry
         }.onFailure {
             Log.w(TAG, "catalog cache read failed", it)
-            runCatching { file.delete() }
+            file?.let { runCatching { it.delete() } }
         }.getOrNull()
     }
 
