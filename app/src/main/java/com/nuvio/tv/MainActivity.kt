@@ -237,6 +237,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 val LocalSidebarExpanded = compositionLocalOf { false }
@@ -314,29 +315,58 @@ private data class MainUiPrefs(
     val alwaysBackdropWithLogo: Boolean = false
 )
 
+/**
+ * Singletons MainActivity accesses lazily instead of by field injection: injecting all
+ * ~29 fields built their transitive graphs (and started their eager DataStore
+ * collectors) inside super.onCreate on the main thread — measured at ~3.4s on a
+ * Fire TV Stick before the first frame. These are only touched on navigation,
+ * interaction, or after a short post-start delay, so they are fetched on first use.
+ */
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+internal interface MainActivityEntryPoint {
+    fun onDemandRepository(): com.nuvio.tv.livetv.ondemand.OnDemandRepository
+    fun liveTvRecorder(): com.nuvio.tv.livetv.record.LiveTvRecorder
+    fun liveTvRecordingScheduler(): com.nuvio.tv.livetv.record.LiveTvRecordingScheduler
+    fun sportsRepository(): com.nuvio.tv.livetv.sports.SportsRepository
+    fun calendarRepository(): com.nuvio.tv.livetv.calendar.CalendarRepository
+    fun trackingProgressRefreshCoordinator(): TrackingProgressRefreshCoordinator
+    fun startupSyncService(): StartupSyncService
+    fun androidTvChannelSyncService(): com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService
+    fun profileSyncService(): ProfileSyncService
+    fun deviceSessionRegistration(): DeviceSessionRegistration
+    fun avatarRepository(): AvatarRepository
+    fun profileBackgroundRepository(): com.nuvio.tv.data.remote.supabase.ProfileBackgroundRepository
+    fun deepLinkHandler(): DeepLinkHandler
+    fun trackingAddonConsentController(): TrackingAddonConsentController
+}
+
 @AndroidEntryPoint
 open class MainActivity : ComponentActivity() {
+
+    private fun mainEntryPoint(): MainActivityEntryPoint =
+        dagger.hilt.android.EntryPointAccessors.fromApplication(application, MainActivityEntryPoint::class.java)
+
+    private val onDemandRepository: com.nuvio.tv.livetv.ondemand.OnDemandRepository by lazy { mainEntryPoint().onDemandRepository() }
+    private val liveTvRecorder: com.nuvio.tv.livetv.record.LiveTvRecorder by lazy { mainEntryPoint().liveTvRecorder() }
+    private val liveTvRecordingScheduler: com.nuvio.tv.livetv.record.LiveTvRecordingScheduler by lazy { mainEntryPoint().liveTvRecordingScheduler() }
+    private val sportsRepository: com.nuvio.tv.livetv.sports.SportsRepository by lazy { mainEntryPoint().sportsRepository() }
+    private val calendarRepository: com.nuvio.tv.livetv.calendar.CalendarRepository by lazy { mainEntryPoint().calendarRepository() }
+    private val trackingProgressRefreshCoordinator: TrackingProgressRefreshCoordinator by lazy { mainEntryPoint().trackingProgressRefreshCoordinator() }
+    private val startupSyncService: StartupSyncService by lazy { mainEntryPoint().startupSyncService() }
+    private val androidTvChannelSyncService: com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService by lazy { mainEntryPoint().androidTvChannelSyncService() }
+    private val profileSyncService: ProfileSyncService by lazy { mainEntryPoint().profileSyncService() }
+    private val deviceSessionRegistration: DeviceSessionRegistration by lazy { mainEntryPoint().deviceSessionRegistration() }
+    private val avatarRepository: AvatarRepository by lazy { mainEntryPoint().avatarRepository() }
+    private val profileBackgroundRepository: com.nuvio.tv.data.remote.supabase.ProfileBackgroundRepository by lazy { mainEntryPoint().profileBackgroundRepository() }
+    private val deepLinkHandler: DeepLinkHandler by lazy { mainEntryPoint().deepLinkHandler() }
+    private val trackingAddonConsentController: TrackingAddonConsentController by lazy { mainEntryPoint().trackingAddonConsentController() }
 
     @Inject
     lateinit var themeDataStore: ThemeDataStore
 
     @Inject
     lateinit var liveTvPreferences: com.nuvio.tv.livetv.data.LiveTvPreferences
-
-    @Inject
-    lateinit var onDemandRepository: com.nuvio.tv.livetv.ondemand.OnDemandRepository
-
-    @Inject
-    lateinit var liveTvRecorder: com.nuvio.tv.livetv.record.LiveTvRecorder
-
-    @Inject
-    lateinit var liveTvRecordingScheduler: com.nuvio.tv.livetv.record.LiveTvRecordingScheduler
-
-    @Inject
-    lateinit var sportsRepository: com.nuvio.tv.livetv.sports.SportsRepository
-
-    @Inject
-    lateinit var calendarRepository: com.nuvio.tv.livetv.calendar.CalendarRepository
 
     // Live TV fork: set up with the app, so the Live TV player's settings and callbacks are in
     // place whatever screen starts a channel (Home, Sports, the Calendar…).
@@ -356,37 +386,16 @@ open class MainActivity : ComponentActivity() {
     lateinit var addonRepository: AddonRepository
 
     @Inject
-    lateinit var trackingProgressRefreshCoordinator: TrackingProgressRefreshCoordinator
-
-    @Inject
-    lateinit var startupSyncService: StartupSyncService
-
-    @Inject
-    lateinit var androidTvChannelSyncService: com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService
-
-    @Inject
-    lateinit var profileSyncService: ProfileSyncService
-
-    @Inject
     lateinit var profileManager: ProfileManager
 
     @Inject
     lateinit var authManager: AuthManager
 
     @Inject
-    lateinit var deviceSessionRegistration: DeviceSessionRegistration
-
-    @Inject
     lateinit var authSessionNoticeDataStore: AuthSessionNoticeDataStore
 
     @Inject
     lateinit var appOnboardingDataStore: AppOnboardingDataStore
-
-    @Inject
-    lateinit var avatarRepository: AvatarRepository
-
-    @Inject
-    lateinit var profileBackgroundRepository: com.nuvio.tv.data.remote.supabase.ProfileBackgroundRepository
 
     @Inject
     lateinit var trailerPlayerPool: com.nuvio.tv.core.player.TrailerPlayerPool
@@ -396,12 +405,6 @@ open class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var externalPlaybackTracker: com.nuvio.tv.core.player.ExternalPlaybackTracker
-
-    @Inject
-    lateinit var deepLinkHandler: DeepLinkHandler
-
-    @Inject
-    lateinit var trackingAddonConsentController: TrackingAddonConsentController
 
     @Inject
     lateinit var partyRepository: PartyRepository
@@ -487,7 +490,8 @@ open class MainActivity : ComponentActivity() {
         // first look-ups wait for it, so they don't land while Home is still loading.
         runCatching { fullyDrawnReporter.addOnReportDrawnListener { com.nuvio.tv.livetv.startup.AppSettled.markDrawn() } }
         // Live TV fork: "Open the App On" kept where the first screen can read it instantly.
-        lifecycleScope.launch {
+        // On IO: reaching sportsRepository here must not construct its graph on the main thread.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 kotlinx.coroutines.flow.combine(liveTvPreferences.settings, sportsRepository.settings) { st, sp -> st to sp.showInSidebar }
                     .collect { (st, sportsOn) ->
@@ -495,12 +499,15 @@ open class MainActivity : ComponentActivity() {
                     }
             }
         }
-        // Live TV fork: scheduled recordings (sets their alarms; series look for new airings).
-        runCatching { liveTvRecordingScheduler.start() }
-        // Live TV fork: the Calendar (your shows' new episodes, for Home and the Calendar page).
-        runCatching {
-            com.nuvio.tv.livetv.calendar.CalendarHomeFeed.init(this)
-            calendarRepository.start()
+        // Live TV fork: scheduled recordings (sets their alarms; series look for new airings)
+        // and the Calendar (your shows' new episodes, for Home and the Calendar page).
+        // Both start off the main thread: their graphs used to be constructed inside onCreate.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { liveTvRecordingScheduler.start() }
+            runCatching {
+                com.nuvio.tv.livetv.calendar.CalendarHomeFeed.init(this@MainActivity)
+                calendarRepository.start()
+            }
         }
         isFirstResumeAfterCreate = true
         window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
@@ -605,12 +612,17 @@ open class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(shouldAutoSelectProfile) {
                 if (shouldAutoSelectProfile) {
-                    if (authManager.authState.value is AuthState.FullAccount) {
-                        startupSyncService.requestSyncNow()
-                    }
-                    // Preload profile background catalog so the splash can show it
-                    activeProfile?.profileBackgroundId?.let {
-                        profileBackgroundRepository.loadSelectedAndPreload(it)
+                    // Past the first frame, and constructed off the main thread: sync +
+                    // background preload are invisible if they land a couple of seconds in.
+                    delay(2_000L)
+                    withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        if (authManager.authState.value is AuthState.FullAccount) {
+                            runCatching { startupSyncService.requestSyncNow() }
+                        }
+                        // Preload profile background catalog so the splash can show it
+                        activeProfile?.profileBackgroundId?.let {
+                            runCatching { profileBackgroundRepository.loadSelectedAndPreload(it) }
+                        }
                     }
                 }
             }
@@ -729,13 +741,65 @@ open class MainActivity : ComponentActivity() {
                     )
                 }
             }
+            // Last session's gate values, persisted whenever the real flows emit. The
+            // prefs combine below took seconds to apply on a slow box even after every
+            // value had arrived, holding the splash the whole time; seeding the gate
+            // from the snapshot opens it on the first frame, and the flows correct it
+            // moments later (usually to identical values, so nothing visibly changes).
+            val snapshotSharedPrefs = remember { context.getSharedPreferences("main_ui_prefs_snapshot", Context.MODE_PRIVATE) }
+            val snapshotHasChosenLayout = remember(snapshotSharedPrefs) {
+                if (snapshotSharedPrefs.contains("hasChosenLayout")) {
+                    snapshotSharedPrefs.getBoolean("hasChosenLayout", false)
+                } else {
+                    null
+                }
+            }
+            val snapshotExperienceModeLoaded = remember(snapshotSharedPrefs) {
+                snapshotSharedPrefs.getBoolean("experienceModeLoaded", false)
+            }
+            val snapshotExperienceMode = remember(snapshotSharedPrefs) {
+                runCatching {
+                    snapshotSharedPrefs.getString("experienceMode", null)?.let { ExperienceMode.valueOf(it) }
+                }.getOrNull()
+            }
+            val snapshotAddonSetupSkipped = remember(snapshotSharedPrefs) {
+                snapshotSharedPrefs.getBoolean("addonSetupSkipped", false)
+            }
+            val snapshotAddonsKnown = remember(snapshotSharedPrefs) {
+                snapshotSharedPrefs.getBoolean("addonsKnown", false)
+            }
             val mainUiPrefs by key(activeProfileId, startupSession) {
-                mainUiPrefsFlow.collectAsState(initial = MainUiPrefs(hasChosenLayout = null))
+                mainUiPrefsFlow.collectAsState(
+                    initial = MainUiPrefs(
+                        hasChosenLayout = snapshotHasChosenLayout,
+                        experienceModeLoaded = snapshotExperienceModeLoaded,
+                        experienceMode = snapshotExperienceMode,
+                        addonSetupSkipped = snapshotAddonSetupSkipped
+                    )
+                )
             }
             val installedAddons by key(activeProfileId, startupSession) {
                 remember(addonRepository) {
                     addonRepository.getInstalledAddons()
-                }.collectAsState(initial = null)
+                }.collectAsState(initial = if (snapshotAddonsKnown) emptyList() else null)
+            }
+            LaunchedEffect(
+                mainUiPrefs.hasChosenLayout, mainUiPrefs.experienceModeLoaded,
+                mainUiPrefs.experienceMode, mainUiPrefs.addonSetupSkipped
+            ) {
+                if (mainUiPrefs.hasChosenLayout != null && mainUiPrefs.experienceModeLoaded) {
+                    snapshotSharedPrefs.edit()
+                        .putBoolean("hasChosenLayout", mainUiPrefs.hasChosenLayout == true)
+                        .putBoolean("experienceModeLoaded", true)
+                        .putString("experienceMode", mainUiPrefs.experienceMode?.name)
+                        .putBoolean("addonSetupSkipped", mainUiPrefs.addonSetupSkipped)
+                        .apply()
+                }
+            }
+            LaunchedEffect(installedAddons) {
+                if (installedAddons != null) {
+                    snapshotSharedPrefs.edit().putBoolean("addonsKnown", true).apply()
+                }
             }
             val discoverLocation = mainUiPrefs.discoverLocation
 
@@ -1239,36 +1303,81 @@ open class MainActivity : ComponentActivity() {
                         .collectAsState(initial = com.nuvio.tv.livetv.model.LiveTvSettings())
                         .value
                     val liveTvInSidebar = liveTvSettingsNow.showInSidebar
+                    // Sidebar badges (On Demand/recordings/sports/calendar visibility) read
+                    // lazily-built repositories; collecting them in the first frame used to
+                    // construct those graphs inside the splash window. They switch on just
+                    // after it — the menu items simply appear a moment later.
+                    val badgesReady = remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(800L)
+                        // Build the lazy graphs here, on IO: first touching them during
+                        // composition (when the gate flips) stalled the main thread.
+                        withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { onDemandRepository }
+                            runCatching { liveTvRecorder }
+                            runCatching { liveTvRecordingScheduler }
+                            runCatching { sportsRepository }
+                            runCatching { calendarRepository }
+                        }
+                        badgesReady.value = true
+                    }
                     // Live TV fork: On Demand shows in the menu only when a provider's movies or
                     // series are imported.
-                    val onDemandHasContent = remember { onDemandRepository.also { it.start() }.hasContent }
-                        .collectAsState().value
+                    val onDemandHasContent = if (badgesReady.value) {
+                        remember { onDemandRepository.also { it.start() }.hasContent }.collectAsState().value
+                    } else {
+                        false
+                    }
                     val onDemandInSidebar = onDemandHasContent && liveTvSettingsNow.onDemandEnabled && liveTvSettingsNow.onDemandInSidebar
                     // Live TV fork: Recordings, in the menu once anything is recorded or set to record
                     // (switched off in Settings → Menu & Features it only leaves the menu: recording
                     // still works, and it's always in Live TV by the guide's ⚙).
-                    val allRecordings = liveTvRecorder.recordings.collectAsState().value
+                    val allRecordings = if (badgesReady.value) {
+                        liveTvRecorder.recordings.collectAsState().value
+                    } else {
+                        emptyList()
+                    }
                     val recordingNow = allRecordings.any {
                         it.status == com.nuvio.tv.livetv.record.RecordingStatus.RECORDING
                     }
                     // Always read both lists: reading them only when the switches above are on made
                     // the screen under the menu rebuild (Settings lost its place) when one changed.
-                    val hasSchedules = liveTvRecordingScheduler.schedules.collectAsState().value.isNotEmpty()
-                    val hasSeries = liveTvRecordingScheduler.series.collectAsState().value.isNotEmpty()
+                    val hasSchedules = if (badgesReady.value) {
+                        liveTvRecordingScheduler.schedules.collectAsState().value.isNotEmpty()
+                    } else {
+                        false
+                    }
+                    val hasSeries = if (badgesReady.value) {
+                        liveTvRecordingScheduler.series.collectAsState().value.isNotEmpty()
+                    } else {
+                        false
+                    }
                     val recordingsInSidebar = liveTvSettingsNow.recordingsInSidebar && liveTvInSidebar &&
                         (allRecordings.isNotEmpty() || hasSchedules || hasSeries)
                     // Opened from the guide's ● button, Back goes back to the guide; from the menu it's a menu page.
                     val recordingsFromGuide = currentRoute == Screen.Recordings.route &&
                         navController.previousBackStackEntry?.destination?.route == Screen.LiveTv.route
                     // Live TV fork: the Sports page (on unless switched off in Settings → Menu & Features).
-                    val sportsInSidebar = sportsRepository.settings.collectAsState().value.showInSidebar
+                    val sportsInSidebar = if (badgesReady.value) {
+                        sportsRepository.settings.collectAsState().value.showInSidebar
+                    } else {
+                        true
+                    }
                     // Live TV fork: the Calendar shows in the menu once a show's bell is rung (or
                     // when switched on in Settings → Menu & Features).
-                    val calendarFollowCount = calendarRepository.follows.collectAsState().value.size
+                    val calendarFollowCount = if (badgesReady.value) {
+                        calendarRepository.follows.collectAsState().value.size
+                    } else {
+                        0
+                    }
                     val calendarOff = com.nuvio.tv.livetv.calendar.SideMenuPages.CALENDAR in
                         com.nuvio.tv.livetv.calendar.SideMenuPages.hidden(liveTvSettingsNow.sideMenuHidden)
                     // ...or once your shows (watch history, Library) have episodes on it.
-                    val calendarHasShows = calendarRepository.hasShows.collectAsState().value
+                    val calendarHasShows = if (badgesReady.value) {
+                        calendarRepository.hasShows.collectAsState().value
+                    } else {
+                        false
+                    }
                     val calendarInSidebar = !calendarOff && (calendarFollowCount > 0 || calendarHasShows || liveTvSettingsNow.calendarInMenu)
                     // Live TV fork: Home can be taken off the menu once the app opens on another page.
                     // Anything that would go back to Home then goes to that page instead.
@@ -1603,18 +1712,20 @@ open class MainActivity : ComponentActivity() {
         ambientIdleController.dismiss()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = true
         memberAccessRepository.refreshIfStale()
-        lifecycleScope.launch {
-            deviceSessionRegistration.requestForegroundRegistration()
-            startupSyncService.requestForegroundSync()
+        // Off-main: touching these lazily-built graphs on the main thread during the
+        // first resume used to stall the splash exit.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { deviceSessionRegistration.requestForegroundRegistration() }
+            runCatching { startupSyncService.requestForegroundSync() }
         }
-        lifecycleScope.launch {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val refreshIntent = if (isFirstResumeAfterCreate) {
                 isFirstResumeAfterCreate = false
                 TrackingRefreshIntent.INVALIDATED
             } else {
                 TrackingRefreshIntent.AUTOMATIC
             }
-            trackingProgressRefreshCoordinator.refreshConnected(refreshIntent)
+            runCatching { trackingProgressRefreshCoordinator.refreshConnected(refreshIntent) }
         }
     }
 
