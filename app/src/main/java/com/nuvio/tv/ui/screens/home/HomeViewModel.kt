@@ -529,6 +529,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun clearAllCwInMemoryCaches() {
+        runCatching { CwMetaStore.clear(appContext, viewModelScope) }
         cwMetaCache.clear()
         cwMetaNegativeCacheTimestamps.clear()
         cwBadgeEpisodeCache.clear()

@@ -2669,6 +2669,17 @@ private suspend fun HomeViewModel.resolveMetaForProgress(
         }
     }
 
+    // Persistent store: a summary saved by an earlier launch (same profile/locale/mode,
+    // not yet expired) answers here instead of another round of add-on meta requests.
+    val storeContext = "${profileManager.activeProfileId.value}|" +
+        "${Locale.getDefault().toLanguageTag()}|$externalMetaPrefetchEnabled"
+    CwMetaStore.loadOnce(appContext)
+    CwMetaStore.get(cacheKey, storeContext)?.let { stored ->
+        synchronized(metaCache) { metaCache[cacheKey] = stored }
+        debug?.recordMetaCacheHit(progress)
+        return stored
+    }
+
     val idCandidates = buildList {
         add(progress.contentId)
         if (progress.contentId.startsWith("tmdb:")) add(progress.contentId.substringAfter(':'))
@@ -2768,6 +2779,13 @@ private suspend fun HomeViewModel.resolveMetaForProgress(
         } else {
             cwMetaNegativeCacheTimestamps.remove(cacheKey)
         }
+    }
+    if (resolved != null) {
+        CwMetaStore.put(
+            cacheKey, storeContext, resolved,
+            cwMetaExpiryMs(progress.contentType, resolved),
+            viewModelScope, appContext
+        )
     }
     shuffleHomeRefresh.update { it.copy(metadata = it.metadata + 1) }
     return resolved
