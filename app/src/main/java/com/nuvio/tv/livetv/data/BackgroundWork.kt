@@ -147,10 +147,31 @@ object BackgroundWork {
     /** The 20 s hold at app start has been used up (it only happens once per app launch). */
     @Volatile var launchHoldDone = false
 
-    /** Waits while Nuvio's player is open, or while the start-in-full-screen hold is on. */
+    /**
+     * Waits while Nuvio's player is open, or while the start-in-full-screen hold is on.
+     * Capped like [awaitNoHeavy]: if a player exit path ever fails to clear a hold,
+     * background waves must not starve until process death — after the ceiling the
+     * caller proceeds anyway (and the timeout is logged so it stays visible).
+     */
     suspend fun awaitIdle() {
         if (nuvioPlaying.value || liveHold.value) {
-            kotlinx.coroutines.flow.combine(nuvioPlaying, liveHold) { a, b -> !a && !b }.first { it }
+            val idle = kotlinx.coroutines.withTimeoutOrNull(10 * 60_000L) {
+                kotlinx.coroutines.flow.combine(nuvioPlaying, liveHold) { a, b -> !a && !b }.first { it }
+            }
+            if (idle == null) {
+                runCatching {
+                    android.util.Log.w(
+                        "BackgroundWork",
+                        "awaitIdle exceeded 10 minutes (playing=${nuvioPlaying.value}, " +
+                            "liveHold=${liveHold.value}); proceeding anyway"
+                    )
+                }
+                runCatching {
+                    com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
+                        "BackgroundWork awaitIdle timed out after 10 minutes; proceeding anyway"
+                    )
+                }
+            }
         }
     }
 
