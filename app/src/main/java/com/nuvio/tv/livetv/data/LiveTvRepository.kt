@@ -954,10 +954,10 @@ class LiveTvRepository @Inject constructor(
                 setStatus(loading = true, message = statusText(R.string.iptv_repository_status_updating_playlist, pl.name))
                 val before = if (file.exists()) file.length() to file.lastModified() else null
                 val result = runCatching {
-                    if (pl.hasCatalog || pl.isAddon || pl.isSeries) {
+                    if (pl.hasCatalog || pl.isAddon || pl.isSeries || pl.sourceType == PlaylistSource.SERIES_TYPE) {
                         val old = if (file.exists()) File(file.parentFile, file.name + ".prev").also { file.copyTo(it, overwrite = true) } else null
                         when {
-                            pl.isSeries -> downloadSeriesList(pl, file)
+                            pl.isSeries || pl.sourceType == PlaylistSource.SERIES_TYPE -> downloadSeriesList(pl, file)
                             pl.isAddon -> downloadAddonList(pl, file)
                             pl.isStalker -> downloadStalker(pl, file)
                             else -> downloadXtream(pl, file)
@@ -4436,6 +4436,13 @@ class LiveTvRepository @Inject constructor(
         // its own saved schedule (keyed by the series' deterministic id). An entry whose schedule
         // can't be read or fetched is skipped this refresh and retried next time.
         val entries = SeriesChannels.parseEntries(pl.seriesEntries)
+        // Nothing registered (e.g. entries lost to an older sync): keep the file we
+        // have instead of failing the update or wiping the channels it lists. With no
+        // file yet there is nothing to keep, so fall through to the explicit error below.
+        if (entries.isEmpty() && pl.seriesId.isBlank() && target.exists()) {
+            LIVE_REPORT.add("24/7 playlist \"${pl.name}\" has no registered series; kept existing channels")
+            return
+        }
         val text: String = if (entries.isNotEmpty()) {
             val sb = StringBuilder("#EXTM3U\n")
             var written = 0
