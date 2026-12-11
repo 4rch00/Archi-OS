@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.player
 
+import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 
@@ -16,7 +17,7 @@ internal data class ResolvedBufferDurations(
  * Single place that turns raw buffer settings (user preferences, engine defaults,
  * feature caps) into load-control values Media3's constructor validation accepts.
  *
- * Media3 requires max >= min and playback/rebuffer within [0, max]; its stock
+ * Media3 requires max >= min and playback/rebuffer within [0, min]; its stock
  * minimum is 50s, so a naive "cap the maximum at 20s" throws on every start in the
  * branches that pass the stock minimum through. Two regimes:
  * - Uncapped: user/engine values win — the maximum is *raised* to at least the
@@ -43,7 +44,16 @@ internal object LoadControlPolicy {
             maxOf(maxBufferMs, rawMin)
         }
         val effectiveMin = if (capMaxMs != null) minOf(rawMin, effectiveMax) else rawMin
-        val target = if (capTargetBytes != null) {
+        // Media3 also requires the start-playback values to fit under the *minimum*
+        // buffer, not just the maximum — clamp to effectiveMin, or construction throws
+        // and the caller falls back to stock buffering (losing any cap in force).
+        val playback = bufferForPlaybackMs.coerceIn(0, effectiveMin)
+        val rebuffer = bufferForPlaybackAfterRebufferMs.coerceIn(0, effectiveMin)
+        // A non-positive target means "decide for me" (Media3's LENGTH_UNSET), not a
+        // 1-byte budget that would stop loading as soon as the minimum is reached.
+        val target = if (targetBufferBytes <= 0L) {
+            C.LENGTH_UNSET.toLong()
+        } else if (capTargetBytes != null) {
             minOf(targetBufferBytes, capTargetBytes)
         } else {
             targetBufferBytes
@@ -51,9 +61,9 @@ internal object LoadControlPolicy {
         return ResolvedBufferDurations(
             minBufferMs = effectiveMin,
             maxBufferMs = effectiveMax,
-            bufferForPlaybackMs = bufferForPlaybackMs.coerceIn(0, effectiveMax),
-            bufferForPlaybackAfterRebufferMs = bufferForPlaybackAfterRebufferMs.coerceIn(0, effectiveMax),
-            targetBufferBytes = target.coerceAtLeast(1L),
+            bufferForPlaybackMs = playback,
+            bufferForPlaybackAfterRebufferMs = rebuffer,
+            targetBufferBytes = target,
         )
     }
 

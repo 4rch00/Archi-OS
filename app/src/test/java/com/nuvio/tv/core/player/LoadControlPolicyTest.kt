@@ -133,6 +133,42 @@ class LoadControlPolicyTest {
     }
 
     @Test
+    fun `playback above the minimum clamps to the minimum when capped`() {
+        val resolved = LoadControlPolicy.resolve(
+            minBufferMs = DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+            maxBufferMs = DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+            bufferForPlaybackMs = 45_000,
+            bufferForPlaybackAfterRebufferMs = 45_000,
+            targetBufferBytes = 24L * 1024 * 1024,
+            capMaxMs = 20_000,
+            capTargetBytes = 24L * 1024 * 1024,
+        )
+        assertEquals(20_000, resolved.minBufferMs)
+        assertEquals(20_000, resolved.bufferForPlaybackMs)
+        assertEquals(20_000, resolved.bufferForPlaybackAfterRebufferMs)
+        assertNotNull(LoadControlPolicy.buildDefaultControl(resolved, backBufferMs = 1_500))
+    }
+
+    @Test
+    fun `playback above a small uncapped minimum clamps to the minimum`() {
+        val resolved = LoadControlPolicy.resolve(
+            minBufferMs = 2_000,
+            maxBufferMs = 60_000,
+            bufferForPlaybackMs = 30_000,
+            bufferForPlaybackAfterRebufferMs = 30_000,
+            targetBufferBytes = 100L * 1024 * 1024,
+        )
+        assertEquals(2_000, resolved.bufferForPlaybackMs)
+        assertEquals(2_000, resolved.bufferForPlaybackAfterRebufferMs)
+        assertNotNull(
+            LoadControlPolicy.buildBitrateAwareControl(
+                resolved, backBufferMs = 1_500,
+                prioritizeTimeOverSizeThresholds = true, allocator = allocator()
+            )
+        )
+    }
+
+    @Test
     fun `zero and negative inputs still produce a constructible control`() {
         val resolved = LoadControlPolicy.resolve(
             minBufferMs = -5,
@@ -143,7 +179,7 @@ class LoadControlPolicyTest {
         )
         assertEquals(0, resolved.minBufferMs)
         assertEquals(0, resolved.maxBufferMs)
-        assertEquals(1L, resolved.targetBufferBytes)
+        assertEquals(-1L, resolved.targetBufferBytes)
         assertNotNull(LoadControlPolicy.buildDefaultControl(resolved, backBufferMs = 0))
     }
 }
