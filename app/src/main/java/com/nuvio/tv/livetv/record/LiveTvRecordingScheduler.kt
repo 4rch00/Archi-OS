@@ -44,6 +44,14 @@ import java.text.Normalizer
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Whether a recording is saved from catch-up: only when the channel offers catch-up, and
+ * either the user allows catch-up recordings or the show has already aired (catch-up is the
+ * only way to get those). Future/current shows with the setting off record live instead.
+ */
+internal fun recordingUseCatchup(canCatchup: Boolean, recordFromCatchup: Boolean, programEnded: Boolean): Boolean =
+    canCatchup && (recordFromCatchup || programEnded)
+
 /** The channel a recording is set for, saved with it so it can start without loading Live TV. */
 data class ChannelSnapshot(
     val key: String,
@@ -295,6 +303,8 @@ class LiveTvRecordingScheduler @Inject constructor(
     /** Extra time before and after recordings (Settings → Live TV → Recordings), kept up to date. */
     @Volatile private var padPreMs = PRE_MS
     @Volatile private var padPostMs = POST_MS
+    /** Settings → Pause & Catch-Up: save recordings from catch-up (default) or record live. */
+    @Volatile private var recordFromCatchup = true
 
     /** Loads the schedules and sets their alarms (called when the app starts, or by an alarm). */
     @OptIn(FlowPreview::class)
@@ -305,6 +315,7 @@ class LiveTvRecordingScheduler @Inject constructor(
             prefs.settings.collect { st ->
                 padPreMs = st.recordPreMinutes.coerceAtLeast(0) * 60_000L
                 padPostMs = st.recordPostMinutes.coerceAtLeast(0) * 60_000L
+                recordFromCatchup = st.recordFromCatchup
             }
         }
         scope.launch {
@@ -444,9 +455,10 @@ class LiveTvRecordingScheduler @Inject constructor(
             return null to "Series channels can't be recorded. Download the episode from its series page instead."
         }
         val now = System.currentTimeMillis()
-        val useCatchup = channel.catchup != null && (channel.catchup.days > 0) &&
+        val canCatchup = channel.catchup != null && (channel.catchup.days > 0) &&
             (channel.stalkerRef == null || (!program.providerProgramId.isNullOrBlank() &&
                 program.providerSourceIdentity == channel.stalkerRef.sourceIdentity))
+        val useCatchup = recordingUseCatchup(canCatchup, recordFromCatchup, program.stopMs <= now)
         val title = cleanTitle(program.title)
         val (padPre, padPost) = paddingFor(seriesId)
         if (program.stopMs <= now && !useCatchup) return null to "That show has already been on"

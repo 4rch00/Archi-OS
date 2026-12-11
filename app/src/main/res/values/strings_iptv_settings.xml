@@ -342,6 +342,8 @@
     <string name="iptv_settings_saves_a_replay_to_the_device_while_you">"Saves a replay to the device while you watch it, so rewinding and skipping ahead are instant instead of reloading. Uses about 35 MB a minute, deleted when you stop watching."</string>
     <string name="iptv_settings_prefer_hls_for_catch_up">"Prefer HLS for Catch-Up"</string>
     <string name="iptv_settings_asks_xtream_providers_for_replays_in_hls_m3u8">"Asks Xtream providers for replays in HLS (m3u8) first, so the seek bar works. Falls back to TS if the provider doesn\'t offer it."</string>
+    <string name="iptv_settings_save_recordings_from_catch_up">"Save recordings from catch-up"</string>
+    <string name="iptv_settings_when_on_shows_set_to_record_on">"When on, shows set to record on catch-up channels are saved from catch-up after they end. When off, future shows are recorded live as they air. Shows that already aired can still be saved from catch-up."</string>
     <string name="iptv_settings_prefer_subtitled_sources">"Prefer sources with subtitles"</string>
     <string name="iptv_settings_247_sources_with_subtitle_tracks_first">"24/7 series channels: choose streams that carry subtitles first, and load subtitles from your subtitle add-ons when the stream has none."</string>
     <string name="iptv_settings_catch_up_time_shift_is_set_for_each">"Catch-up time shift is set for each playlist: Playlists, then choose one."</string>

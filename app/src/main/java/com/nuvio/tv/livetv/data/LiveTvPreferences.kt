@@ -169,6 +169,7 @@ class LiveTvPreferences @Inject constructor(
         val launcherCardShape = stringPreferencesKey("launcher_card_shape")
         val logoSourcesOff = stringPreferencesKey("logo_sources_off")
         val catchupPreferHls = booleanPreferencesKey("catchup_prefer_hls")
+        val recordFromCatchup = booleanPreferencesKey("record_from_catchup")
         val catchupShift = intPreferencesKey("catchup_shift_minutes")
         val parentalPin = stringPreferencesKey("parental_pin")
         val lockAdultContent = booleanPreferencesKey("lock_adult_content")
@@ -745,6 +746,7 @@ class LiveTvPreferences @Inject constructor(
             launcherCardShape = p[Keys.launcherCardShape] ?: d.launcherCardShape,
             logoSourcesOff = p[Keys.logoSourcesOff] ?: d.logoSourcesOff,
             catchupPreferHls = p[Keys.catchupPreferHls] ?: d.catchupPreferHls,
+            recordFromCatchup = p[Keys.recordFromCatchup] ?: d.recordFromCatchup,
             catchupShiftMinutes = p[Keys.catchupShift] ?: d.catchupShiftMinutes,
             parentalPin = p[Keys.parentalPin] ?: d.parentalPin,
             lockAdultContent = p[Keys.lockAdultContent] ?: d.lockAdultContent,
@@ -1203,6 +1205,7 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.launcherCardShape] = s.launcherCardShape
         p[Keys.logoSourcesOff] = s.logoSourcesOff
         p[Keys.catchupPreferHls] = s.catchupPreferHls
+        p[Keys.recordFromCatchup] = s.recordFromCatchup
         p[Keys.catchupShift] = s.catchupShiftMinutes
         p[own(Keys.parentalPin, profileId)] = s.parentalPin
         p[if (profileId <= 1) Keys.lockAdultContent else booleanPreferencesKey("${Keys.lockAdultContent.name}_p$profileId")] = s.lockAdultContent

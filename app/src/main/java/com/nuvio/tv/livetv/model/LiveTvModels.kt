@@ -630,6 +630,12 @@ data class LiveTvSettings(
     /** Xtream catch-up: ask for HLS (.m3u8) first, which gives replays a length for seeking. */
     val catchupPreferHls: Boolean = true,
     /**
+     * Recordings on catch-up channels are saved from catch-up after the show ends (the reliable
+     * full-copy path). Off: future/current shows are recorded live as they air instead.
+     * Shows that already aired can still be saved from catch-up either way.
+     */
+    val recordFromCatchup: Boolean = true,
+    /**
      * The old Catch-Up Time Shift for every playlist. No longer offered: moved onto each playlist
      * on loading (see LiveTvPreferences.moveTimeShiftsToSources), then set back to 0.
      */

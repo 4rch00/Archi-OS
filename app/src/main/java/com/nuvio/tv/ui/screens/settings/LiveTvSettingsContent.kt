@@ -1430,6 +1430,12 @@ internal fun LiveTvSettingsContent(
                         { update { it.copy(catchupPreferHls = !it.catchupPreferHls) } }
                     )
                     SettingsToggleRow(
+                        context.getString(R.string.iptv_settings_save_recordings_from_catch_up),
+                        context.getString(R.string.iptv_settings_when_on_shows_set_to_record_on),
+                        s.recordFromCatchup,
+                        { update { it.copy(recordFromCatchup = !it.recordFromCatchup) } }
+                    )
+                    SettingsToggleRow(
                         context.getString(R.string.iptv_settings_prefer_subtitled_sources),
                         context.getString(R.string.iptv_settings_247_sources_with_subtitle_tracks_first),
                         s.preferSubtitledSources,
