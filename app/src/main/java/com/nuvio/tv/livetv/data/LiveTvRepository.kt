@@ -2251,10 +2251,6 @@ class LiveTvRepository @Inject constructor(
      */
     private fun addShows(cur: List<EpgProgram>?, list: List<EpgProgram>): List<EpgProgram> = mergeGuideShows(cur, list)
 
-    private val MIN_GUIDE_FOR_COLLAPSE_CHECK = 50
-    private val GUIDE_COLLAPSE_ACCEPT_AFTER = 3
-    private val GUIDE_COLLAPSE_FILE = "guide_collapse_check"
-
     /** The last guide read that was kept back for losing most of its channels: its fingerprint and how many downloads in a row did. */
     private fun readGuideCollapse(): Pair<String, Int>? = runCatching {
         val lines = File(baseDir, GUIDE_COLLAPSE_FILE).takeIf { it.exists() }?.readLines() ?: return null
@@ -2982,9 +2978,6 @@ class LiveTvRepository @Inject constructor(
      */
     private suspend fun buildProgramsInner(settings: LiveTvSettings, targets: List<EpgTarget>, forceRead: Boolean = false) = withContext(BackgroundWork.cpu()) {
         val all = _channels.value
-        // What the guide is pointed at right now, before this read replaces it. How many of these
-        // channels the new read matches decides whether the new result is worth storing at all.
-        val matchesBefore = _autoMatches.value
         if (all.isEmpty()) {
             rangeMutex.withLock {
                 guideShowing.incrementAndGet()
@@ -3479,7 +3472,7 @@ class LiveTvRepository @Inject constructor(
                 val fp = guideFingerprint(settings, targets)
                 val last = readGuideCollapse()
                 val seen = if (last?.first == fp) last.second else (last?.second ?: 0) + 1
-                if (seen < GUIDE_COLLAPSE_ACCEPT_AFTER) {
+                if (guideReadCollapsed(before, after, seen)) {
                     writeGuideCollapse(fp, seen)
                     LIVE_REPORT.add(
                         "Guide: kept the stored guide — this read matched $after channels against the $before it had " +
@@ -3520,38 +3513,6 @@ class LiveTvRepository @Inject constructor(
         val links = HashMap<String, EpgDatabase.GuideLink>(auto.size + overrides.size)
         auto.forEach { (key, a) -> links[key] = EpgDatabase.GuideLink(a.sourceId, a.xmltvId, tvgShifts[key] ?: 0L) }
         overrides.forEach { (key, a) -> if (!a.isNone) links[key] = EpgDatabase.GuideLink(a.sourceId, a.xmltvId, tvgShifts[key] ?: 0L) }
-        // A re-read must never leave the guide worse off than it already was.
-        //
-        // A guide file whose listings have not arrived yet — a provider still filling in its
-        // schedule, or a read that only sees part of it — matches almost nothing, where the copy
-        // already stored matched thousands. Storing that result wiped a working guide and left it
-        // empty, and the next update read the same incomplete file and wiped it again, so it never
-        // came back. Keeping the copy we have is always better than replacing it with less.
-        //
-        // Only a collapse is refused, and only for guides still switched on:
-        //  * more than half the coverage lost is a file that is still filling in, never a real
-        //    change — a playlist edit or a guide losing a few channels is stored as before.
-        //  * channels that are gone from the playlist are not counted, so deleting channels or a
-        //    playlist never trips this.
-        //  * removing or disabling a guide leaves its channels out of the count for the same
-        //    reason: taking its listings away is what was asked for.
-        val liveGuideFiles = reads.values.mapTo(HashSet()) { it.target.fileId }
-        val sourceOf = channels.associate { it.key to it.sourceId }
-        val previousLinks = matchesBefore.count { (key, match) ->
-            key in sourceOf && key !in overrides && match.sourceId in liveGuideFiles
-        }
-        val newCoverage = auto.size
-        if (guideReadCollapsed(previousLinks, newCoverage)) {
-            LIVE_REPORT.add(
-                "Guide: kept the guide already stored — this read matched $newCoverage channels " +
-                    "against the ${previousLinks} it had before. The file is probably still " +
-                    "filling in, so nothing was replaced."
-            )
-            // Nothing is stored and nothing on screen is touched: the guide that already works
-            // stays exactly as it is, and the next update tries the file again.
-            return@withContext
-        }
-
         val storeStart = System.currentTimeMillis()
         val stored = runCatching {
             val fp = guideFingerprint(settings, targets)
@@ -5091,10 +5052,19 @@ class LiveTvRepository @Inject constructor(
 
     companion object {
 
-        /** A guide that lost most of its links is a bad download, not the new truth. */
-        internal fun guideReadCollapsed(previousLinks: Int, newCoverage: Int): Boolean =
-            previousLinks > 2 && newCoverage * 2 < previousLinks
         private const val TAG = "LiveTvRepository"
+        private const val MIN_GUIDE_FOR_COLLAPSE_CHECK = 50
+        private const val GUIDE_COLLAPSE_ACCEPT_AFTER = 3
+        private const val GUIDE_COLLAPSE_FILE = "guide_collapse_check"
+
+        /**
+         * Whether this read collapsed badly enough, on a big enough guide, on an early enough
+         * download in a row, that the stored guide must be kept instead of replaced. A guide
+         * that really did shrink is accepted on the [GUIDE_COLLAPSE_ACCEPT_AFTER]rd download
+         * in a row that finds it the same way.
+         */
+        internal fun guideReadCollapsed(before: Int, after: Int, seen: Int): Boolean =
+            before >= MIN_GUIDE_FOR_COLLAPSE_CHECK && after * 2 < before && seen < GUIDE_COLLAPSE_ACCEPT_AFTER
         private const val HOUR = 60L * 60L * 1000L
         /** A server time zone lookup that failed is tried again after this long. */
         private const val ZONE_RETRY_MS = 2L * 60L * 1000L
