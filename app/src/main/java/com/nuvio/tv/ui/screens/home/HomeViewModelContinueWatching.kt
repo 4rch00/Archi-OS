@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.player.PlayerSessionTracker
+import com.nuvio.tv.livetv.data.BackgroundWork
 import com.nuvio.tv.core.util.isEpisodeReleaseAired
 import com.nuvio.tv.core.util.parseEpisodeReleaseInstant
 import com.nuvio.tv.core.util.selectEpisodeReleaseValue
@@ -766,9 +767,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 launch(Dispatchers.IO) {
                     // Live badge lookups wait out the startup grace: cached CW rows are
                     // already on screen, and these meta fetches otherwise ran on top of
-                    // the first catalog/poster load.
+                    // the first catalog/poster load. They also pause for playback.
                     val grace = remainingStartupGraceMs()
                     if (grace > 0) delay(grace)
+                    BackgroundWork.awaitIdle()
                     val allWatchedEpisodes = watchProgressRepository.getWatchedShowEpisodes()
 
                     // Skip badge evaluation if watched episodes haven't changed since
@@ -918,6 +920,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             launch(Dispatchers.IO) {
                                 val grace = remainingStartupGraceMs()
                                 if (grace > 0) delay(grace)
+                                BackgroundWork.awaitIdle()
                                 // Process sequentially with yielding to avoid CPU/GC spikes.
                                 // Emit partial updates every few resolved items so user sees
                                 // new CW entries appearing progressively.
@@ -1469,9 +1472,11 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
     onPartialUpdate: suspend (List<ContinueWatchingItem.NextUp>) -> Unit = {}
 ): List<ContinueWatchingItem.NextUp> = coroutineScope {
     // Live next-up lookups wait out the startup grace (cached CW rows are already shown);
-    // they otherwise ran a 4-wide meta-fetch wave over the first poster decodes.
+    // they otherwise ran a 4-wide meta-fetch wave over the first poster decodes. They
+    // also pause while a movie/episode plays.
     val grace = remainingStartupGraceMs()
     if (grace > 0) delay(grace)
+    BackgroundWork.awaitIdle()
     // Move seed filtering/grouping/sorting off the main thread.
     val noNextUpBefore = cwNoNextUpSeeds.toMap()
     val skippedNoNextUpIds = mutableSetOf<String>()
@@ -1729,6 +1734,7 @@ private suspend fun HomeViewModel.enrichVisibleContinueWatchingItems(
     pipelineProfileId: Int
 ): Boolean = coroutineScope {
     if (finalItems.isEmpty()) return@coroutineScope false
+    BackgroundWork.awaitIdle()
 
     val metaCache = cwMetaCache
     val enrichmentSemaphore = Semaphore(CW_MAX_ENRICHMENT_CONCURRENCY)

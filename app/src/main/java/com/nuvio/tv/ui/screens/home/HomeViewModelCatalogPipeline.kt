@@ -1013,6 +1013,8 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             // not run on top of the first poster decodes. The unenriched hero is already shown.
             val grace = remainingStartupGraceMs()
             if (grace > 0) delay(grace)
+            // And not into first playback either.
+            com.nuvio.tv.livetv.data.BackgroundWork.awaitIdle()
             val enrichmentSignature = heroEnrichmentSignaturePipeline(baseHeroItems, tmdbSettings)
             if (lastHeroEnrichmentSignature == enrichmentSignature) {
                 val cached = lastHeroEnrichedItems
@@ -1337,9 +1339,14 @@ internal fun HomeViewModel.startCatalogSweepPipeline() {
         delay(5_000L)
         while (isActive) {
             if (generation != catalogLoadGeneration) return@launch
+            // Never sweep into playback or into a heavy job (guide build, Sports channel
+            // search): those are exactly the moments the user feels competition for CPU.
+            com.nuvio.tv.livetv.data.BackgroundWork.awaitIdle()
             val nextKey = synchronized(catalogStateLock) { pendingLazyCatalogs.keys.firstOrNull() }
                 ?: return@launch
-            if (catalogLoadInFlightKeys.size >= 2) {
+            if (catalogLoadInFlightKeys.size >= 2 ||
+                com.nuvio.tv.livetv.data.BackgroundWork.heavyJobs.value > 0
+            ) {
                 delay(200L)
                 continue
             }
@@ -1380,7 +1387,10 @@ internal fun HomeViewModel.observeCurioHomePipeline() {
     // loading: each catalog that arrives restarted a full ranking pass, on a slow box that made Home stutter.
     viewModelScope.launch {
         com.nuvio.tv.livetv.startup.AppSettled.awaitDrawn(maxWaitMs = 30_000)
-        kotlinx.coroutines.delay(10_000)
+        kotlinx.coroutines.delay(4_000)
+        // Pauses while a movie/episode plays, like the other background waves: starting
+        // the ranking pass into first playback was part of the early jank.
+        com.nuvio.tv.livetv.data.BackgroundWork.awaitIdle()
         picks.start(viewModelScope)
     }
     viewModelScope.launch {

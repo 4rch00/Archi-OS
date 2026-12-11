@@ -46,8 +46,12 @@ object LiveTvPreload {
         if (startRoute == com.nuvio.tv.ui.navigation.Screen.LiveTv.route) {
             kotlinx.coroutines.delay(300)
         } else {
+            // Shortly after Home draws, not long after: the load itself runs on the
+            // quiet threads and pauses for playback (see BackgroundWork), so there is
+            // no need to hold it back 10s — that only moved the jank into the first
+            // tab switch or first playback instead.
             AppSettled.awaitDrawn(maxWaitMs = 30_000)
-            kotlinx.coroutines.delay(10_000)
+            kotlinx.coroutines.delay(2_000)
         }
         val prefs = entry.liveTvPreferences()
         val settings = prefs.settings.first()

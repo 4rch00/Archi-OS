@@ -3489,14 +3489,16 @@ class SportsRepository @Inject constructor(
         private const val MINUTE = 60_000L
         private const val HOUR = 60 * MINUTE
         private const val SUMMARY_CACHE_SIZE = 50
-        /** The rest of the saved scores (not the page's own): this long after Home is drawn… */
-        private const val DEFERRED_READ_AFTER_HOME = 180_000L
+        /** The rest of the saved scores (not the page's own): this long after Home is drawn.
+         *  Kept off the first seconds (the read is on the quiet threads), but not minutes
+         *  back: landing at ~3 minutes made the app feel unwell for its first minutes. */
+        private const val DEFERRED_READ_AFTER_HOME = 60_000L
         /** …or this long after the app started, when Home never shows. */
-        private const val DEFERRED_READ_FALLBACK = 240_000L
+        private const val DEFERRED_READ_FALLBACK = 90_000L
         /** Sports' first scores round: this long after Home is drawn… */
-        private const val FIRST_ROUND_AFTER_HOME = 35_000L
+        private const val FIRST_ROUND_AFTER_HOME = 10_000L
         /** …or this long after the app started, when Home never shows. */
-        private const val FIRST_ROUND_FALLBACK = 55_000L
+        private const val FIRST_ROUND_FALLBACK = 25_000L
         /** The safety-net round: this long after the last one. */
         private const val SAFETY_ROUND = 4 * HOUR
         /** Full channel searches (they read the whole guide) at most this often, except a channel pick. */
