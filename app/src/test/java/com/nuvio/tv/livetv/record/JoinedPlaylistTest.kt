@@ -48,7 +48,13 @@ class JoinedPlaylistTest {
         assertTrue("player needs a version", text.contains("#EXT-X-VERSION"))
         assertTrue("says it is a finished recording", text.contains("#EXT-X-PLAYLIST-TYPE:VOD"))
         assertTrue("no player should treat it as live", text.contains("#EXT-X-ENDLIST"))
-        assertTrue("it must name the one file", text.contains("The King of Queens - 2026-11-30 21.24.ts"))
+        assertTrue(
+            "it must name the one file",
+            text.lines().any {
+                runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) ==
+                    "The King of Queens - 2026-11-30 21.24.ts"
+            }
+        )
     }
 
     @Test

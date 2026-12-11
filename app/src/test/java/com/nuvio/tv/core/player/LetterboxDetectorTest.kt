@@ -63,7 +63,8 @@ class LetterboxDetectorTest {
         val tracker = LetterboxTracker()
         val zooms = (List(6) { 0f } + List(4) { 0.135f }).map(tracker::onSample)
 
-        assertEquals(List(9) { null }, zooms.dropLast(1))
+        assertEquals(List(8) { null }, zooms.dropLast(2))
+        assertEquals(LetterboxDetector.zoomFor(0.135f), zooms[8]!!, 0.0001f)
         assertEquals(LetterboxDetector.zoomFor(0.135f), zooms.last()!!, 0.0001f)
     }
 
