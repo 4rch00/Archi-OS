@@ -197,6 +197,10 @@
 # still optimised), so a crash or freeze report names the real screen and function instead
 # of scrambled letters like "za.q2.f".
 -keep,allowshrinking,allowoptimization class com.nuvio.tv.** { *; }
+# The catalog disk cache is read back by Gson reflection, and its schema-version field
+# was optimized away entirely under the broad rule above (reads folded to the written
+# constant). Keep this one class unoptimized so the version check stays real.
+-keep class com.nuvio.tv.data.repository.CatalogRepositoryImpl$CatalogCacheEntry { *; }
 
 # ── Live TV fork: recording to a network folder (smbj) ────────────────────────
 # smbj's event bus (mbassador) finds its listeners by their @Handler annotation, so keep both
