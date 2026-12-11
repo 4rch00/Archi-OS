@@ -31,10 +31,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import com.nuvio.tv.core.util.filterReleasedItems
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
 private data class CatalogUpdateResult(
@@ -334,7 +336,11 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
         // placeholder shimmer rows — all content must be available upfront.
         // Wait for layout preferences if not yet ready, to avoid wrong eager/lazy split.
         if (!_uiState.value.layoutPreferencesReady) {
-            _uiState.first { it.layoutPreferencesReady }
+            // Bounded wait: the full layout-prefs combine (17 DataStore flows behind a
+            // debounce) took ~3.7s on the test TV, during which no catalog could start.
+            // Past the bound, load with what's known; the prefs pipeline corrects the
+            // eager/lazy split and hero keys when it lands.
+            withTimeoutOrNull(700L) { _uiState.first { it.layoutPreferencesReady } }
         }
         val isGridLayout = _uiState.value.homeLayout == HomeLayout.GRID
         val eagerHomeCatalogs = if (isGridLayout) catalogsToLoad else catalogsToLoad.take(eagerCatalogLoadCount)
@@ -461,6 +467,8 @@ internal fun HomeViewModel.loadCatalogPipeline(
     forceReplace: Boolean = false
 ) {
     val loadJob = viewModelScope.launch {
+        val loadKey = catalogKey(addonId = addon.id, type = catalog.apiType, catalogId = catalog.id)
+        catalogLoadInFlightKeys += loadKey
         var hasCountedCompletion = false
         // The permit covers only the network fetch: it's released as soon as the response is in, so the
         // next catalog's request runs while this one's rows are drawn. The queue keeps the addon order.
@@ -493,7 +501,9 @@ internal fun HomeViewModel.loadCatalogPipeline(
                 type = catalog.apiType,
                 skip = 0,
                 skipStep = skipStep,
-                supportsSkip = supportsSkip
+                supportsSkip = supportsSkip,
+                // A manual refresh always reaches the add-on past the disk cache.
+                forceRefresh = requestedByUser && isRefresh
             ).collect { result ->
                 // The response is in (or failed): the next catalog may start its request now.
                 if (result !is NetworkResult.Loading) releasePermit()
@@ -508,6 +518,8 @@ internal fun HomeViewModel.loadCatalogPipeline(
                         if (!isRefresh || !mergeRefreshedCatalogRow(key, result.data, requestedByUser, forceReplace)) {
                             replaceCatalogRow(key, result.data)
                         }
+                        catalogLastFetchedAtMs[key] = android.os.SystemClock.elapsedRealtime()
+                        failedCatalogKeys -= key
                         // Trigger MDBList batch for newly loaded catalog data.
                         onCatalogRowItemsChanged(key)
                         // Remove placeholder descriptor now that real data is available
@@ -544,6 +556,7 @@ internal fun HomeViewModel.loadCatalogPipeline(
                                 delay(400L)
                                 scheduleUpdateCatalogRows()
                             }
+                            startCatalogSweepPipeline()
                         }
                     }
                     is NetworkResult.Error -> {
@@ -571,6 +584,8 @@ internal fun HomeViewModel.loadCatalogPipeline(
                         // even while other catalogs are still loading. Waiting for the last
                         // one left gray cards on screen when an addon never answered.
                         scheduleUpdateCatalogRows()
+                        failedCatalogKeys += errorKey
+                        scheduleFailedCatalogRetryPipeline()
                     }
                     NetworkResult.Loading -> {
                         /* Handled by individual row */
@@ -578,6 +593,7 @@ internal fun HomeViewModel.loadCatalogPipeline(
                 }
             }
         } finally {
+            catalogLoadInFlightKeys -= loadKey
             releasePermit()
         }
     }
@@ -993,6 +1009,10 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     if (shouldUseEnrichedHeroItems && baseHeroItems.isNotEmpty()) {
         heroEnrichmentJob?.cancel()
         heroEnrichmentJob = viewModelScope.launch {
+            // Same grace the focus enrichment obeys: TMDB/MDBList lookups per hero item must
+            // not run on top of the first poster decodes. The unenriched hero is already shown.
+            val grace = remainingStartupGraceMs()
+            if (grace > 0) delay(grace)
             val enrichmentSignature = heroEnrichmentSignaturePipeline(baseHeroItems, tmdbSettings)
             if (lastHeroEnrichmentSignature == enrichmentSignature) {
                 val cached = lastHeroEnrichedItems
@@ -1272,6 +1292,16 @@ internal fun HomeViewModel.refreshVisibleCatalogsPipeline(requestedByUser: Boole
     val loadedKeys = synchronized(catalogStateLock) { catalogsMap.keys.toSet() }
     if (loadedKeys.isEmpty()) return
 
+    // Background triggers (resume, a settings flow settling at startup) must not re-fetch
+    // catalogs fetched moments ago — that doubled the eager load's network and rating work
+    // right on top of it. A manual refresh (requestedByUser) always goes through.
+    val now = android.os.SystemClock.elapsedRealtime()
+    val usableKeys = if (requestedByUser) loadedKeys else loadedKeys.filter { key ->
+        val at = catalogLastFetchedAtMs[key]
+        at == null || now - at >= HomeViewModel.CATALOG_REFRESH_MIN_INTERVAL_MS
+    }.toSet()
+    if (usableKeys.isEmpty()) return
+
     val toRefresh = addonsCache.flatMap { addon ->
         addon.catalogs
             .filter { catalog ->
@@ -1279,7 +1309,7 @@ internal fun HomeViewModel.refreshVisibleCatalogsPipeline(requestedByUser: Boole
                     addonId = addon.id,
                     type = catalog.apiType,
                     catalogId = catalog.id
-                ) in loadedKeys
+                ) in usableKeys
             }
             .map { catalog -> addon to catalog }
     }
@@ -1290,6 +1320,53 @@ internal fun HomeViewModel.refreshVisibleCatalogsPipeline(requestedByUser: Boole
     pendingCatalogLoads += toRefresh.size
     toRefresh.forEach { (addon, catalog) ->
         loadCatalogPipeline(addon, catalog, generation, isRefresh = true, requestedByUser = requestedByUser, forceReplace = forceReplace)
+    }
+}
+
+/**
+ * Background sweep of the lazy catalogs, started once the eager batch lands: drains the
+ * pending queue in display order at low concurrency (max 2 in flight, paused entirely
+ * while the user-triggered loads are running), so scrolling almost never has to wait on
+ * a catalog fetch. Pre-warming every row up front instead is what caused the jank this
+ * replaces; the 5s head start keeps it clear of the first frame too.
+ */
+internal fun HomeViewModel.startCatalogSweepPipeline() {
+    if (catalogSweepJob?.isActive == true) return
+    val generation = catalogLoadGeneration
+    catalogSweepJob = viewModelScope.launch {
+        delay(5_000L)
+        while (isActive) {
+            if (generation != catalogLoadGeneration) return@launch
+            val nextKey = synchronized(catalogStateLock) { pendingLazyCatalogs.keys.firstOrNull() }
+                ?: return@launch
+            if (catalogLoadInFlightKeys.size >= 2) {
+                delay(200L)
+                continue
+            }
+            requestLazyCatalogLoad(nextKey)
+            delay(120L)
+        }
+    }
+}
+
+/** One delayed retry of catalogs whose load failed (network still waking up, addon juggling). */
+internal fun HomeViewModel.scheduleFailedCatalogRetryPipeline() {
+    if (failedCatalogRetryJob?.isActive == true) return
+    failedCatalogRetryJob = viewModelScope.launch {
+        delay(30_000L)
+        val failed = failedCatalogKeys.toList()
+        failedCatalogKeys.clear()
+        if (failed.isEmpty()) return@launch
+        val generation = catalogLoadGeneration
+        failed.forEach { key ->
+            val pair = addonsCache.firstNotNullOfOrNull { addon ->
+                addon.catalogs.firstOrNull { catalog ->
+                    catalogKey(addon.id, catalog.apiType, catalog.id) == key
+                }?.let { catalog -> addon to catalog }
+            } ?: return@forEach
+            pendingCatalogLoads++
+            loadCatalogPipeline(pair.first, pair.second, generation)
+        }
     }
 }
 

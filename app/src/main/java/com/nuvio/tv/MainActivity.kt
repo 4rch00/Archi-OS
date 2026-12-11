@@ -510,11 +510,6 @@ open class MainActivity : ComponentActivity() {
 
         PluginRuntimeHooks.onActivityCreate(this)
 
-        window?.decorView?.post {
-            val snapshot = com.nuvio.tv.core.player.DisplayCapabilities.detect(this)
-            com.nuvio.tv.core.player.DisplayCapabilities.logSummary(snapshot)
-        }
-
         // Extract extras set by the Continue Watching launcher channel preview programs.
         val isFreshLaunch = isFreshLaunchIntent(
             hasSavedInstanceState = savedInstanceState != null,

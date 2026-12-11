@@ -12,6 +12,7 @@ import com.nuvio.tv.data.remote.api.AddonApi
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.repository.AddonRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.sync.AddonSyncService
 import javax.inject.Inject
@@ -83,7 +85,8 @@ class AddonRepositoryImpl(
         private const val MANIFEST_CACHE_KEY = "manifests_v2"
         private const val LEGACY_MANIFEST_CACHE_KEY = "manifests"
         private const val MANIFEST_SUFFIX = "/manifest.json"
-        private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L 
+        private const val MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
+        private const val ADDON_REQUEST_TIMEOUT_MS = 20_000L
     }
 
     private val syncScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -133,9 +136,17 @@ class AddonRepositoryImpl(
     private var lastManifestRefreshAttemptTime = 0L
     private var manifestRefreshJob: Job? = null
     private val manifestRefreshLock = Any()
+    /** Completed once the disk manifest cache has been read (or failed to). */
+    private val diskCacheLoaded = CompletableDeferred<Unit>()
 
     init {
-        syncScope.launch { loadManifestCacheFromDisk() }
+        syncScope.launch {
+            try {
+                loadManifestCacheFromDisk()
+            } finally {
+                diskCacheLoaded.complete(Unit)
+            }
+        }
     }
 
     private fun isCacheStale(): Boolean =
@@ -169,6 +180,12 @@ class AddonRepositoryImpl(
             // Re-checked under the lock: the caller tested this before we got here.
             if (!isCacheStale()) return
             lastManifestRefreshAttemptTime = clock()
+            // Persisted: the clock otherwise restarts at each process start, so every
+            // cold start re-fetched every manifest in parallel behind Home's back.
+            runCatching {
+                context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE)
+                    .edit().putLong("last_refresh_attempt_ms", lastManifestRefreshAttemptTime).apply()
+            }
             manifestRefreshJob = syncScope.launch {
                 val refreshed = urls.map { url ->
                     async {
@@ -195,6 +212,7 @@ class AddonRepositoryImpl(
     private suspend fun loadManifestCacheFromDisk() = kotlinx.coroutines.withContext(dispatcher) {
         try {
             val prefs = context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE)
+            lastManifestRefreshAttemptTime = prefs.getLong("last_refresh_attempt_ms", 0L)
             if (prefs.contains(LEGACY_MANIFEST_CACHE_KEY)) {
                 prefs.edit().remove(LEGACY_MANIFEST_CACHE_KEY).apply()
             }
@@ -233,6 +251,10 @@ class AddonRepositoryImpl(
         ) { urls, names, enabledStates, _ -> Triple(urls, names, enabledStates) }
         .flatMapLatest { (urls, userNames, enabledStates) ->
             flow {
+                // Wait (briefly) for the disk cache before judging misses: evaluating
+                // against an empty in-memory cache used to re-fetch every manifest in
+                // parallel on each cold start, racing the disk read it should have used.
+                withTimeoutOrNull(5_000L) { diskCacheLoaded.await() }
                 if (urls.isEmpty()) {
                     emit(emptyList())
                     return@flow
@@ -302,7 +324,11 @@ class AddonRepositoryImpl(
         val baseQuery = if (queryStart >= 0) cleanBaseUrl.substring(queryStart) else ""
         val manifestUrl = "$basePath/manifest.json$baseQuery"
 
-        return when (val result = safeApiCall(context) { api.getManifest(manifestUrl) }) {
+        val result = withTimeoutOrNull(ADDON_REQUEST_TIMEOUT_MS) {
+            safeApiCall(context) { api.getManifest(manifestUrl) }
+        } ?: return NetworkResult.Error("Manifest request timed out", code = 408)
+
+        return when (result) {
             is NetworkResult.Success -> {
                 val addon = result.data.toDomain(cleanBaseUrl)
                 if (putCachedManifestIfChanged(cleanBaseUrl, addon)) {

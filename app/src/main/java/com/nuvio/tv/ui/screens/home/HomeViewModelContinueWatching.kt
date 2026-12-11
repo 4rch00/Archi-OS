@@ -764,6 +764,11 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 // Resolve meta for all series with watched episodes and evaluate badges.
                 // Uses getWatchedShowEpisodes() as the single source of truth.
                 launch(Dispatchers.IO) {
+                    // Live badge lookups wait out the startup grace: cached CW rows are
+                    // already on screen, and these meta fetches otherwise ran on top of
+                    // the first catalog/poster load.
+                    val grace = remainingStartupGraceMs()
+                    if (grace > 0) delay(grace)
                     val allWatchedEpisodes = watchProgressRepository.getWatchedShowEpisodes()
 
                     // Skip badge evaluation if watched episodes haven't changed since
@@ -911,6 +916,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             .mapNotNull { (_, items) -> choosePreferredNextUpSeed(items, nextUpFromFurthestEpisode) }
                         if (uncachedSeeds.isNotEmpty()) {
                             launch(Dispatchers.IO) {
+                                val grace = remainingStartupGraceMs()
+                                if (grace > 0) delay(grace)
                                 // Process sequentially with yielding to avoid CPU/GC spikes.
                                 // Emit partial updates every few resolved items so user sees
                                 // new CW entries appearing progressively.
@@ -1461,6 +1468,10 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
     debug: CwDebugSession? = null,
     onPartialUpdate: suspend (List<ContinueWatchingItem.NextUp>) -> Unit = {}
 ): List<ContinueWatchingItem.NextUp> = coroutineScope {
+    // Live next-up lookups wait out the startup grace (cached CW rows are already shown);
+    // they otherwise ran a 4-wide meta-fetch wave over the first poster decodes.
+    val grace = remainingStartupGraceMs()
+    if (grace > 0) delay(grace)
     // Move seed filtering/grouping/sorting off the main thread.
     val noNextUpBefore = cwNoNextUpSeeds.toMap()
     val skippedNoNextUpIds = mutableSetOf<String>()

@@ -383,7 +383,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 // Use a longer debounce while catalogs are still loading to
                 // avoid repeated expensive presentation builds during the
                 // initial burst of catalog arrivals.
-                if (catalogsLoadInProgress) 300L else 80L
+                if (catalogsLoadInProgress) 600L else 80L
             }
             .collectLatest { input ->
                 val shouldWarmStart = _modernHomePresentation.value.rows.list.isEmpty()
@@ -402,6 +402,10 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     if (_modernHomePresentation.value != warmStartPresentation) {
                         _modernHomePresentation.value = warmStartPresentation
                     }
+                    // Let the warm-started rows draw and their posters start decoding before
+                    // the full build (every row + placeholder) takes the CPU. A newer input
+                    // cancels this delay and rebuilds then, as before.
+                    delay(700L)
                 }
 
                 val presentation = withContext(Dispatchers.Default) {

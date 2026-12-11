@@ -117,7 +117,9 @@ class HomeViewModel @Inject constructor(
         private const val MAX_RECENT_PROGRESS_ITEMS = 300
         private const val MAX_NEXT_UP_LOOKUPS = 24
         private const val MAX_NEXT_UP_CONCURRENCY = 4
-        private const val MAX_CATALOG_LOAD_CONCURRENCY = 3
+        private const val MAX_CATALOG_LOAD_CONCURRENCY = 5
+        /** A catalog fetched within this window is not re-fetched by a background refresh. */
+        internal const val CATALOG_REFRESH_MIN_INTERVAL_MS = 120_000L
 
         /** How long a home catalog is left alone before a return to Home re-requests it. */
         private const val HOME_CATALOG_REFRESH_TTL_MS = 15L * 60L * 1000L
@@ -259,8 +261,16 @@ class HomeViewModel @Inject constructor(
     internal var customCatalogTitles: Map<String, String> = emptyMap()
     internal var currentHeroCatalogKeys: List<String> = emptyList()
     internal var catalogUpdateJob: Job? = null
+    internal var catalogSweepJob: Job? = null
+    internal var failedCatalogRetryJob: Job? = null
+    /** Catalogs whose last load failed; retried once after a delay (see pipeline). */
+    internal val failedCatalogKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal var hasRenderedFirstCatalog = false
     internal val catalogLoadSemaphore = Semaphore(MAX_CATALOG_LOAD_CONCURRENCY)
+    /** Catalog keys with a load currently running (duplicate-fetch guard). */
+    internal val catalogLoadInFlightKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** When each catalog was last fetched successfully (background-refresh guard). */
+    internal val catalogLastFetchedAtMs = ConcurrentHashMap<String, Long>()
     internal var pendingCatalogLoads = 0
     internal val activeCatalogLoadJobs = mutableSetOf<Job>()
     internal var activeCatalogLoadSignature: String? = null
@@ -298,6 +308,7 @@ class HomeViewModel @Inject constructor(
     internal val enrichmentMergedIds: MutableSet<String> = Collections.newSetFromMap(createLruMap(MAX_PREFETCH_CACHE_SIZE))
 
     internal val mdbBatchNegativeIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val mdbBatchInFlightIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal var mdbBatchRowFocusJob: Job? = null
     @Volatile internal var mdbBatchHasFired: Boolean = false
     internal val cwMetaCache: MutableMap<String, CwMetaSummary?> = createLruMap(MAX_CW_CACHE_SIZE)
@@ -431,6 +442,9 @@ class HomeViewModel @Inject constructor(
             observeContinueWatchingReleases()
             observeOnDemandContinueWatching()
             observeYouTubeContinueWatching()
+            // Catalogs start here, not after loadFromDisk(): that read used to delay the
+            // whole chain by however long its DataStore file took, on every cold start.
+            observeInstalledAddons()
             watchedSeriesStateHolder.loadFromDisk()
             observeExternalMetaPrefetchPreference()
             observeContinueWatchingSortMode()
@@ -444,7 +458,6 @@ class HomeViewModel @Inject constructor(
             observeBlurUnwatchedEpisodes()
             observeProgressSourceChanges()
             observeCollections()
-            observeInstalledAddons()
             observeCurioHomePipeline()
             observeManualAddonRefresh()
 
@@ -999,10 +1012,12 @@ class HomeViewModel @Inject constructor(
                     150L
                 }
                 // During bulk loading, batch aggressively — placeholders are
-                // already visible so the user won't notice the delay.
-                pendingCatalogLoads > 8 -> 300L
-                pendingCatalogLoads > 3 -> 250L
-                pendingCatalogLoads > 0 -> 200L
+                // already visible so the user won't notice the delay. The longer
+                // windows keep a burst of arrivals (scroll-triggered lazy loads)
+                // from rebuilding every row a few times a second.
+                pendingCatalogLoads > 8 -> 800L
+                pendingCatalogLoads > 3 -> 600L
+                pendingCatalogLoads > 0 -> 400L
                 else -> 80L
             }
             delay(debounceMs)
@@ -1015,6 +1030,13 @@ class HomeViewModel @Inject constructor(
      */
     fun requestLazyCatalogLoad(catalogKey: String) {
         if (catalogKey in lazyLoadRequestedKeys) {
+            return
+        }
+        // Already loaded or loading: a placeholder composed before its eager load landed
+        // used to fall through to the re-find below and fetch the same catalog twice.
+        if (catalogKey in catalogLoadInFlightKeys || readCatalogRow(catalogKey) != null) {
+            synchronized(catalogStateLock) { pendingLazyCatalogs.remove(catalogKey) }
+            lazyLoadRequestedKeys += catalogKey
             return
         }
         // A lazy catalog is waiting in pendingLazyCatalogs. A row whose eager load was

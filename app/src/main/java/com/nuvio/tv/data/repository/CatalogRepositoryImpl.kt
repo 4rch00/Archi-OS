@@ -10,10 +10,14 @@ import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.data.mediaserver.messageRes
 import com.nuvio.tv.data.mediaserver.serverFailure
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
+import com.google.gson.Gson
 import com.nuvio.tv.data.remote.api.AddonApi
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.repository.CatalogRepository
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.withContext
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +38,67 @@ class CatalogRepositoryImpl @Inject constructor(
 ) : CatalogRepository {
     companion object {
         private const val TAG = "CatalogRepository"
+        /** How long a catalog page is served from disk without asking the add-on again. */
+        private const val CATALOG_CACHE_TTL_MS = 15 * 60 * 1000L
+        private const val CATALOG_CACHE_DIR = "catalog_cache"
+        private const val CATALOG_CACHE_MAX_FILES = 400
+        private const val CATALOG_CACHE_MAX_BYTES = 64L * 1024 * 1024
+    }
+
+    private val catalogCacheGson = Gson()
+
+    private class CatalogCacheEntry(val atMs: Long, val row: CatalogRow)
+
+    private fun catalogCacheKey(
+        addonBaseUrl: String,
+        type: String,
+        catalogId: String,
+        skip: Int,
+        extraArgs: Map<String, String>,
+        posterPattern: String,
+        posterScreens: String,
+        posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen
+    ): String {
+        val raw = buildString {
+            append(addonBaseUrl); append('|'); append(type); append('|'); append(catalogId)
+            append('|'); append(skip); append('|')
+            extraArgs.entries.sortedBy { it.key }.joinTo(this, "&") { "${it.key}=${it.value}" }
+            append('|'); append(posterPattern); append('|'); append(posterScreens); append('|')
+            append(posterScreen.name)
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(40)
+    }
+
+    private suspend fun readCatalogCache(key: String): CatalogCacheEntry? = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = File(File(context.cacheDir, CATALOG_CACHE_DIR), "$key.json")
+            if (!file.exists()) return@runCatching null
+            catalogCacheGson.fromJson(file.readText(), CatalogCacheEntry::class.java)
+        }.onFailure { Log.w(TAG, "catalog cache read failed", it) }.getOrNull()
+    }
+
+    private suspend fun writeCatalogCache(key: String, row: CatalogRow) = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = File(context.cacheDir, CATALOG_CACHE_DIR)
+            if (!dir.exists()) dir.mkdirs()
+            val tmp = File(dir, "$key.tmp")
+            val dest = File(dir, "$key.json")
+            tmp.writeText(catalogCacheGson.toJson(CatalogCacheEntry(System.currentTimeMillis(), row)))
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+            // Bound the cache: drop the oldest pages first.
+            val files = dir.listFiles()?.filter { it.name.endsWith(".json") }
+                ?.sortedByDescending { it.lastModified() }.orEmpty()
+            var bytes = files.sumOf { it.length() }
+            for (oldest in files.asReversed()) {
+                if (files.size <= CATALOG_CACHE_MAX_FILES && bytes <= CATALOG_CACHE_MAX_BYTES) break
+                bytes -= oldest.length()
+                oldest.delete()
+            }
+        }.onFailure { Log.w(TAG, "catalog cache write failed", it) }
     }
 
     override fun getCatalog(
@@ -47,7 +112,8 @@ class CatalogRepositoryImpl @Inject constructor(
         skipStep: Int,
         extraArgs: Map<String, String>,
         supportsSkip: Boolean,
-        posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen
+        posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen,
+        forceRefresh: Boolean
     ): Flow<NetworkResult<CatalogRow>> = flow {
         emit(NetworkResult.Loading)
 
@@ -77,12 +143,31 @@ class CatalogRepositoryImpl @Inject constructor(
             "Fetching catalog addonId=$addonId addonName=$addonName type=$type catalogId=$catalogId skip=$skip skipStep=$skipStep supportsSkip=$supportsSkip url=$url"
         )
 
+        // Disk cache, stale-while-revalidate: a cold start used to wait on every add-on's
+        // network before Home could show a single poster (one slow catalog held the eager
+        // batch for ~8s on the test TV). A fresh entry is served as-is; a stale one is
+        // shown immediately and replaced when the add-on answers. Manual refreshes
+        // (forceRefresh) always ask the add-on.
+        val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+        val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+        val cacheKey = catalogCacheKey(
+            addonBaseUrl, type, catalogId, skip, extraArgs,
+            posterPattern, enabledScreens.joinToString(","), posterScreen
+        )
+        val cached = if (forceRefresh) null else readCatalogCache(cacheKey)
+        val cachedRow = cached?.row
+        val staleRow = cachedRow
+        if (cached != null && staleRow != null && System.currentTimeMillis() - cached.atMs < CATALOG_CACHE_TTL_MS) {
+            emit(NetworkResult.Success(staleRow))
+            return@flow
+        }
+        if (staleRow != null) {
+            emit(NetworkResult.Success(staleRow))
+        }
+
         when (val result = safeApiCall(context) { api.getCatalog(url) }) {
             is NetworkResult.Success -> {
                 val rawItemCount = result.data.metas.size
-                val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern
-                    .let { flow -> flow.first() }
-                val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
 
                 val items = result.data.metas
                     .mapNotNull { it?.toDomainOrNull(type, addonBaseUrl) }
@@ -113,13 +198,15 @@ class CatalogRepositoryImpl @Inject constructor(
                     extraArgs = extraArgs
                 )
                 emit(NetworkResult.Success(catalogRow))
+                writeCatalogCache(cacheKey, catalogRow)
             }
             is NetworkResult.Error -> {
                 Log.w(
                     TAG,
                     "Catalog fetch failed addonId=$addonId type=$type catalogId=$catalogId code=${result.code} message=${result.message} url=$url"
                 )
-                emit(result)
+                // With a stale cached row already shown, a failed refresh changes nothing.
+                if (cachedRow == null) emit(result)
             }
             NetworkResult.Loading -> { /* Already emitted */ }
         }

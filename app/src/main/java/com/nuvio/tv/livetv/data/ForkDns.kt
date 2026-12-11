@@ -41,8 +41,37 @@ object ForkDns {
     private const val VPN_CHECK_MS = 5_000L
 
     @Volatile private var prefs: SharedPreferences? = null
+    @Volatile private var choiceLoaded = false
+
+    /**
+     * The saved DNS choice. The prefs file is read on first access (a lookup runs on an
+     * OkHttp thread), not in [init] on the main thread during app start.
+     */
     @Volatile var choice: DnsChoice = DnsChoice.SYSTEM
-        private set
+        get() {
+            loadChoiceOnce()
+            return field
+        }
+        private set(value) {
+            field = value
+        }
+
+    private fun loadChoiceOnce() {
+        if (choiceLoaded) return
+        synchronized(this) {
+            if (choiceLoaded) return
+            // Mark loaded first and work through a local: reading `choice` here goes
+            // through the getter, which re-enters this function (synchronized is
+            // reentrant) and recursed until the stack overflowed.
+            choiceLoaded = true
+            val p = prefs ?: return
+            val loaded = p.getString(KEY, null)
+                ?.let { runCatching { DnsChoice.valueOf(it) }.getOrNull() }
+                ?: DnsChoice.SYSTEM
+            choice = loaded
+            if (loaded != DnsChoice.SYSTEM) LiveTvLoadReport.add("DNS: ${label(loaded)}")
+        }
+    }
 
     private class Answer(val addresses: List<InetAddress>, val expiresAt: Long)
     private val cache = ConcurrentHashMap<String, Answer>()
@@ -52,10 +81,9 @@ object ForkDns {
     @Volatile private var vpnCheckedAt = 0L
 
     fun init(context: Context) {
-        val p = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        prefs = p
-        choice = p.getString(KEY, null)?.let { runCatching { DnsChoice.valueOf(it) }.getOrNull() } ?: DnsChoice.SYSTEM
-        if (choice != DnsChoice.SYSTEM) LiveTvLoadReport.add("DNS: ${label(choice)}")
+        // Handle only: reading it here forced the prefs file's load onto the main thread
+        // at app start. The saved choice is read on first use (see [loadChoiceOnce]).
+        prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     }
 
     fun set(context: Context, value: DnsChoice) {

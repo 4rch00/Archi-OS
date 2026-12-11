@@ -28,7 +28,8 @@ object UiSoundPlayer {
     @Volatile private var soundId: Int = 0
     @Volatile private var current: UiSound = UiSound.DEFAULT
 
-    private var pool: SoundPool? = null
+    @Volatile private var pool: SoundPool? = null
+    @Volatile private var appContext: Context? = null
     private val ready = AtomicBoolean(false)
     /** When something last played, so a burst of held-key repeats can't turn into a rattle. */
     @Volatile private var lastPlayedAt = 0L
@@ -37,34 +38,48 @@ object UiSoundPlayer {
     private const val MIN_GAP_MS = 45L
 
     fun init(context: Context) {
-        if (ready.get()) return
-        val app = context.applicationContext
-        runCatching {
-            val p = SoundPool.Builder()
-                .setMaxStreams(MAX_STREAMS)
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        // SONIFICATION: the system mixes these with media and never takes focus.
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                .build()
-            pool = p
-            current = UiSound.DEFAULT
-            soundId = p.load(app, current.resId, 1)
-            p.setOnLoadCompleteListener { _, sampleId, status ->
-                if (status == 0 && sampleId == soundId) ready.set(true)
-                else if (status != 0) Log.w(TAG, "sound $sampleId failed to load: $status")
-            }
-        }.onFailure { Log.w(TAG, "couldn't start the sound pool", it) }
+        // Handle only: building the pool (and loading a sound into it) at app start ran
+        // during the first-frame window even with navigation sounds switched off. The
+        // pool is built on first use instead (see [ensurePool]).
+        appContext = context.applicationContext
+    }
+
+    private fun ensurePool(): SoundPool? {
+        pool?.let { return it }
+        val app = appContext ?: return null
+        synchronized(this) {
+            pool?.let { return it }
+            var built: SoundPool? = null
+            runCatching {
+                val p = SoundPool.Builder()
+                    .setMaxStreams(MAX_STREAMS)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            // SONIFICATION: the system mixes these with media and never takes focus.
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .build()
+                built = p
+                pool = p
+                soundId = p.load(app, current.resId, 1)
+                p.setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0 && sampleId == soundId) ready.set(true)
+                    else if (status != 0) Log.w(TAG, "sound $sampleId failed to load: $status")
+                }
+            }.onFailure { Log.w(TAG, "couldn't start the sound pool", it) }
+            return built
+        }
     }
 
     /** The sound chosen in settings changed: load the new one. */
     fun setSound(context: Context, sound: UiSound) {
         if (sound == current && ready.get()) return
         current = sound
-        val p = pool ?: return
+        // With sounds off there is no pool to load into; [ensurePool] loads `current`
+        // when the first sound actually plays (or sounds are switched on).
+        val p = pool ?: if (enabled) ensurePool() ?: return else return
         runCatching {
             // Loading is async; the previous sound keeps working until this one is ready.
             soundId = p.load(context.applicationContext, sound.resId, 1)
@@ -74,7 +89,7 @@ object UiSoundPlayer {
     /** Plays the chosen sound, if sounds are on. Safe to call on every focus change. */
     fun play() {
         if (!enabled) return
-        val p = pool ?: return
+        val p = pool ?: ensurePool() ?: return
         val id = soundId
         if (id == 0 || !ready.get()) return
         val now = android.os.SystemClock.elapsedRealtime()
@@ -88,7 +103,7 @@ object UiSoundPlayer {
      * Used by the picker in Settings so each option can be heard before choosing it.
      */
     fun preview(context: Context, sound: UiSound, volume: Float = this.volume) {
-        val p = pool ?: return
+        val p = pool ?: ensurePool() ?: return
         runCatching {
             val id = p.load(context.applicationContext, sound.resId, 1)
             p.setOnLoadCompleteListener { sp, sampleId, status ->

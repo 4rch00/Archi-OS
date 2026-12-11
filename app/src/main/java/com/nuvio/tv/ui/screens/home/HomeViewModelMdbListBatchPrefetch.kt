@@ -10,6 +10,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 private const val ROW_FOCUS_DEBOUNCE_MS = 250L
 
@@ -30,6 +32,9 @@ internal fun HomeViewModel.onCatalogRowItemsChanged(rowKey: String) {
     if (!isMdbBatchPrefetchEnabled()) return
 
     viewModelScope.launch(Dispatchers.IO) {
+        // Ratings are garnish: never let them compete with the first posters/decodes.
+        val grace = remainingStartupGraceMs()
+        if (grace > 0) delay(grace)
         val row = readCatalogRow(rowKey) ?: return@launch
         val newItems = row.items.filter { it.mdbListRatings == null && it.id !in mdbBatchNegativeIds }
         if (newItems.isEmpty()) return@launch
@@ -80,30 +85,41 @@ private suspend fun HomeViewModel.batchFetchRatingsForRowAndNext(focusedRowKey: 
 private suspend fun HomeViewModel.batchFetchRatingsForItems(items: List<MetaPreview>) {
     if (items.isEmpty()) return
 
+    // One fetch per item at a time across all batches, and only a few at once: a whole row
+    // arriving used to fire a request per item, all at once, on top of poster decoding.
+    val freshItems = items.filter {
+        it.id !in mdbBatchNegativeIds && mdbBatchInFlightIds.add(it.id)
+    }
+    if (freshItems.isEmpty()) return
+    val gate = Semaphore(4)
     try {
         coroutineScope {
-            items.map { item ->
+            freshItems.map { item ->
                 async(Dispatchers.IO) {
-                    try {
-                        val result = mdbListRepository.getRatingsForMeta(
-                            meta = item.toMdbMeta(),
-                            fallbackItemId = item.id,
-                            fallbackItemType = item.apiType
-                        )
-                        if (result != null) {
-                            updateCatalogItemMdbListRatings(item.id, result.ratings)
-                        } else {
-                            mdbBatchNegativeIds.add(item.id)
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) { }
+                    gate.withPermit {
+                        try {
+                            val result = mdbListRepository.getRatingsForMeta(
+                                meta = item.toMdbMeta(),
+                                fallbackItemId = item.id,
+                                fallbackItemType = item.apiType
+                            )
+                            if (result != null) {
+                                updateCatalogItemMdbListRatings(item.id, result.ratings)
+                            } else {
+                                mdbBatchNegativeIds.add(item.id)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) { }
+                    }
                 }
             }.awaitAll()
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) { }
+    } catch (_: Exception) { } finally {
+        freshItems.forEach { mdbBatchInFlightIds.remove(it.id) }
+    }
 }
 
 private fun HomeViewModel.isMdbBatchPrefetchEnabled(): Boolean {
