@@ -171,7 +171,8 @@ internal object CwMetaStore {
         summary.description?.let { addProperty("description", it) }
         add("genres", JsonArray().apply { summary.genres.forEach { add(it) } })
         summary.releaseInfo?.let { addProperty("releaseInfo", it) }
-        summary.imdbRating?.let { addProperty("imdbRating", it) }
+        // Gson refuses NaN/Infinity on write, which would silently fail every save.
+        summary.imdbRating?.takeIf { it.isFinite() }?.let { addProperty("imdbRating", it) }
         summary.language?.let { addProperty("language", it) }
         summary.country?.let { addProperty("country", it) }
         add("videos", JsonArray().apply {
@@ -185,7 +186,7 @@ internal object CwMetaStore {
                     video.episode?.let { addProperty("episode", it) }
                     video.overview?.let { addProperty("overview", it) }
                     video.available?.let { addProperty("available", it) }
-                    video.rating?.let { addProperty("rating", it) }
+                    video.rating?.takeIf { it.isFinite() }?.let { addProperty("rating", it) }
                 })
             }
         })

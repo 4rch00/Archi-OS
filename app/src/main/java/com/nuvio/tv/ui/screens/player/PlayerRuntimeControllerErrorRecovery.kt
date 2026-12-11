@@ -229,6 +229,8 @@ internal fun PlayerRuntimeController.tryRenewYouTubeStreamAfter403(
     errorRetryJob?.cancel()
     errorRetryJob = scope.launch {
         showRecoveryOverlay()
+        // Capture before the refresh suspends: the player may be released/rebuilt by then.
+        val resumePositionMs = runCatching { exoPlayer?.currentPosition ?: 0L }.getOrDefault(0L)
         val fresh = runCatching {
             OneTubeStreamRefresher.refresh(videoId, _uiState.value.title)
         }.onFailure {
@@ -239,9 +241,6 @@ internal fun PlayerRuntimeController.tryRenewYouTubeStreamAfter403(
             showErrorUnlessSourceFallback(errorMessage)
             return@launch
         }
-        // Capture the position before the rebuild so a mid-video renewal resumes where
-        // the viewer was, instead of throwing the place away.
-        val resumePositionMs = runCatching { exoPlayer?.currentPosition ?: 0L }.getOrDefault(0L)
         Log.i(
             PlayerRuntimeController.TAG,
             "OneTube_HTTP_403_RENEWED: video=$videoId restarting playback with fresh links " +

@@ -84,6 +84,22 @@ class CwMetaStoreTest {
     }
 
     @Test
+    fun `non-finite ratings are skipped instead of failing the save`() {
+        val broken = summary().copy(
+            imdbRating = Float.NaN,
+            videos = listOf(summary().videos[0].copy(rating = Double.POSITIVE_INFINITY))
+        )
+        val entry = CwMetaStore.Entry("ctx", nowMs + 60_000, broken)
+        val parsed = CwMetaStore.parseEntries(
+            CwMetaStore.serializeEntries(mapOf("tt1234567" to entry)), nowMs
+        )
+        val restored = parsed["tt1234567"]?.summary
+        assertEquals(null, restored?.imdbRating)
+        assertEquals(null, restored?.videos?.first()?.rating)
+        assertEquals("tt1234567", restored?.id)
+    }
+
+    @Test
     fun `entry with a blank summary id is dropped`() {
         val json = """{"v":1,"entries":{"k":{"context":"ctx","expiresAtMs":${nowMs + 60_000},""" +
             """"summary":{"id":" ","name":"X","genres":[],"videos":[]}}}}"""
