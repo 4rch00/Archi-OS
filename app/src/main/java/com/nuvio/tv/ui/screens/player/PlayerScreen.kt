@@ -3673,7 +3673,7 @@ private fun PlayerControlsOverlay(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
             } else {
                 Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
             }
@@ -3808,9 +3808,12 @@ private fun PlayerControlsOverlay(
                             PlayerControlButton.CHAPTERS -> {
                                 // OneTube chapters sits in this bottom row too (gated by its own
                                 // CHAPTERS toggle), not in the top action row or floating under the bar.
-                                val showOneTubeChapters = showYouTubeButton && uiState.chapters.isNotEmpty() &&
-                                    !isLivePlayback && oneTubeShown(OneTubeControl.CHAPTERS)
-                                if (showOneTubeChapters || (!showYouTubeButton && uiState.chapters.isNotEmpty() && !isLivePlayback && PlayerControlButton.CHAPTERS !in hiddenControls)) {
+                                // Gate on actual YouTube playback, not showYouTubeButton: that flag
+                                // needs an up-next video queued, so search playback would hide it.
+                                val showChapters = uiState.chapters.isNotEmpty() && !isLivePlayback &&
+                                    if (viewModel.isYouTubePlayback()) oneTubeShown(OneTubeControl.CHAPTERS)
+                                    else PlayerControlButton.CHAPTERS !in hiddenControls
+                                if (showChapters) {
                                     ControlButton(
                                         icon = Icons.AutoMirrored.Filled.Toc,
                                         contentDescription = stringResource(R.string.player_chapters),
