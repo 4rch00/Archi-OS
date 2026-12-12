@@ -890,6 +890,8 @@ private fun CurioPosterMenu(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Rate first, above Details (like the other poster popups); initial focus stays on Details.
+                MenuRateButton(currentRating = currentRating, onRate = onRate)
                 GlassChip(
                     label = stringResource(R.string.curio_menu_details),
                     selected = false,
@@ -919,7 +921,6 @@ private fun CurioPosterMenu(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                MenuRateButton(currentRating = currentRating, onRate = onRate)
             }
         }
     }
