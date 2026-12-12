@@ -54,6 +54,17 @@ internal class SyncParts(private val store: SharedPreferences) {
         if (allOn()) return data
         val out = JSONObject()
         data.keys().forEach { k -> if (keyIsOn(k)) out.put(k, data.get(k)) }
+        // The manifest travels always, but must not claim off-part keys as known-and-absent.
+        val entry = out.optJSONObject(com.nuvio.tv.livetv.data.SyncManifest.KEY)
+        if (entry != null) {
+            val parsed = com.nuvio.tv.livetv.data.SyncManifest.parse(JSONObject().put(com.nuvio.tv.livetv.data.SyncManifest.KEY, entry))
+            if (parsed != null) {
+                val kept = parsed.keys.filter { keyIsOn(it) }
+                val filtered = com.nuvio.tv.livetv.data.SyncManifest.entry(kept, parsed.playlistFields)
+                if (filtered != null) out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, filtered)
+                else out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
+            }
+        }
         return out
     }
 
@@ -125,7 +136,7 @@ internal class SyncParts(private val store: SharedPreferences) {
         )
 
         /** Always synced, whatever is switched off: the parental lock and the profile set-up marker. */
-        private val ALWAYS_KEYS = setOf("parental_pin", "lock_adult_content", "profile_seeded", "profile_match_groups")
+        private val ALWAYS_KEYS = setOf("parental_pin", "lock_adult_content", "profile_seeded", "profile_match_groups", com.nuvio.tv.livetv.data.SyncManifest.KEY)
 
         /** Which part a stored key belongs to, or null when it is always synced. Everything not named above is "Look and layout". */
         fun partOf(key: String): SyncPart? {

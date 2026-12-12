@@ -70,6 +70,54 @@ internal fun favoriteAliasKey(
     }?.key
 }
 
+/**
+ * The sender-known-keys manifest riding inside a sync snapshot (`_sync_known_keys`): which
+ * top-level keys, and which playlist fields, this build can write. Receivers only delete a
+ * local key the sender knew about and has now dropped — an older sender's snapshot (no
+ * manifest) deletes nothing, so newer keys (e.g. `favorite_stubs`) survive a round trip
+ * through an old build instead of being wiped. Absent/garbled manifest = preserve-only.
+ */
+internal object SyncManifest {
+    const val KEY = "_sync_known_keys"
+
+    /** Playlist fields an older encoder omits: absent in a sender's row means "can't write", not "cleared". */
+    val SERIES_FIELDS = setOf("seriesId", "seriesType", "seriesPoster", "seriesAnchorMs", "seriesEntries")
+
+    /** Every field our encodePlaylists can emit. */
+    val PLAYLIST_FIELDS: Set<String> = setOf(
+        "id", "name", "url", "enabled", "enabledAt", "userAgent", "fallbackUserAgent", "useEmbeddedEpg",
+        "xtreamServer", "xtreamUsername", "xtreamPassword", "linkServer", "linkUsername", "linkPassword",
+        "vodInPlaylist", "catchupFormat", "dispatcharr", "lastUpdatedMs", "lastError", "channelCount",
+        "importVod", "importLive", "streamFormat", "serverTimezone", "catchupTimezone", "catchupNoHlsSince",
+        "logoSource", "guideShiftMinutes", "catchupShiftMinutes", "guidesOff", "sourceType", "addonType",
+        "addonCatalog", "seriesId", "seriesType", "seriesPoster", "seriesAnchorMs", "seriesEntries", "stalkerConfig"
+    )
+
+    data class Parsed(val keys: Set<String>, val playlistFields: Set<String>)
+
+    fun entry(keys: Collection<String>, playlistFields: Collection<String>): JSONObject? {
+        val sortedKeys = keys.toSortedSet()
+        if (sortedKeys.isEmpty()) return null
+        val payload = JSONObject().put("v", 1)
+            .put("keys", JSONArray(sortedKeys.toList()))
+            .put("playlistFields", JSONArray(playlistFields.toSortedSet().toList()))
+        return JSONObject().put("t", "str").put("v", payload.toString())
+    }
+
+    fun parse(data: JSONObject?): Parsed? {
+        val e = data?.optJSONObject(KEY) ?: return null
+        if (e.optString("t") != "str") return null
+        val payload = runCatching { JSONObject(e.optString("v")) }.getOrNull() ?: return null
+        val arr = payload.optJSONArray("keys") ?: return null
+        val keys = (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+        if (keys.isEmpty()) return null
+        val fieldsArr = payload.optJSONArray("playlistFields")
+        val fields = if (fieldsArr == null) emptySet()
+        else (0 until fieldsArr.length()).map { fieldsArr.optString(it) }.filter { it.isNotBlank() }.toSet()
+        return Parsed(keys, fields)
+    }
+}
+
 @Singleton
 class LiveTvPreferences @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -2131,6 +2179,22 @@ class LiveTvPreferences @Inject constructor(
         return if (profileId == null) owner == null || owner !in profilesWithOwnDriveSync else owner == profileId
     }
 
+    /** Base names of every key this build knows (synced or not), minus the never-synced ones. */
+    private fun knownSyncBaseKeys(): Set<String> {
+        val names = HashSet<String>()
+        runCatching {
+            Keys::class.java.declaredFields.forEach { f ->
+                f.isAccessible = true
+                val v = f.get(Keys) ?: return@forEach
+                if (v is Preferences.Key<*>) names += v.name
+            }
+        }
+        names += setOf("addon_enabled_by_tv", com.nuvio.vpn.android.VpnBackup.KEY, "profile_seeded")
+        names.removeAll(SYNC_EXCLUDED_BASE)
+        names.remove(SyncManifest.KEY)
+        return names
+    }
+
     /**
      * Everything worth carrying to another TV, as JSON: sources, settings, favorites, hidden
      * channels, groups, renames and EPG assignments. Left out: what this TV last watched, and
@@ -2177,6 +2241,9 @@ class LiveTvPreferences @Inject constructor(
         out.keys().asSequence().toList().filter { it.replace(PROFILE_SUFFIX, "") == Keys.playlists.name }.forEach { k ->
             out.put(TvAddonEnabled.keyFor(k), TvAddonEnabled.entry(TvAddonEnabled.fromPlaylists(out.optJSONObject(k)?.optString("v"))))
         }
+        // Which keys (and playlist fields) this build knows, so receivers only delete
+        // keys a sender actually knew about (see SyncManifest).
+        SyncManifest.entry(knownSyncBaseKeys(), SyncManifest.PLAYLIST_FIELDS)?.let { out.put(SyncManifest.KEY, it) }
         // A single profile's own backup carries that profile's keys only, never the device's VPN setup.
         if (profileId != null) return out
         val vpnKey = stringPreferencesKey(com.nuvio.vpn.android.VpnBackup.KEY)
@@ -2213,15 +2280,22 @@ class LiveTvPreferences @Inject constructor(
         }
         // Playlists whose address or login changed: they need downloading again.
         val changed = HashSet<String>()
+        val manifest = SyncManifest.parse(data)
         store.edit { p ->
             val localAddons = decodeAddonChannels(p[Keys.addonChannels]).associateBy { it.id }
-            // Remove synced keys the other TV doesn't have, then write everything it does.
-            p.asMap().keys.filter { it.name !in SYNC_EXCLUDED && !data.has(it.name) && inSyncScope(it.name, profileId) }.forEach {
+            // Remove synced keys the other TV doesn't have — but only keys that TV's build
+            // knew about (its manifest): a snapshot from an older build must not delete
+            // keys it never had (e.g. favorite_stubs). No manifest = delete nothing.
+            p.asMap().keys.filter {
+                it.name !in SYNC_EXCLUDED && it.name != SyncManifest.KEY && manifest != null &&
+                    it.name.replace(PROFILE_SUFFIX, "") in manifest.keys &&
+                    !data.has(it.name) && inSyncScope(it.name, profileId)
+            }.forEach {
                 @Suppress("UNCHECKED_CAST")
                 p.remove(it as Preferences.Key<Any>)
             }
             data.keys().forEach { name ->
-                if (name in SYNC_EXCLUDED || name == com.nuvio.vpn.android.VpnBackup.KEY) return@forEach
+                if (name in SYNC_EXCLUDED || name == SyncManifest.KEY || name == com.nuvio.vpn.android.VpnBackup.KEY) return@forEach
                 // The add-on on/off map is written from this TV's own lists on every save, never stored.
                 if (TvAddonEnabled.isKey(name)) return@forEach
                 if (!inSyncScope(name, profileId)) return@forEach
@@ -2242,14 +2316,22 @@ class LiveTvPreferences @Inject constructor(
                             val localPlaylists = decodePlaylists(p[stringPreferencesKey(name)]).associateBy { it.id }
                             v = encodePlaylists(decodePlaylists(v).map { r ->
                                 localPlaylists[r.id]?.let { l ->
-                                    if (l.url != r.url || l.xtreamServer != r.xtreamServer || l.xtreamUsername != r.xtreamUsername ||
-                                        l.xtreamPassword != r.xtreamPassword || l.sourceType != r.sourceType || l.stalkerConfig != r.stalkerConfig || l.userAgent != r.userAgent || l.streamFormat != r.streamFormat ||
-                                        l.seriesId != r.seriesId || l.seriesAnchorMs != r.seriesAnchorMs || l.seriesType != r.seriesType || l.seriesEntries != r.seriesEntries
+                                    // A sender that can't write series fields (older/mobile encoder)
+                                    // must not blank this TV's 24/7 entries: keep the local ones.
+                                    val base = if ((manifest == null || "seriesEntries" !in manifest.playlistFields) && l.seriesEntries.isNotBlank()) {
+                                        r.copy(
+                                            seriesId = l.seriesId, seriesType = l.seriesType, seriesPoster = l.seriesPoster,
+                                            seriesAnchorMs = l.seriesAnchorMs, seriesEntries = l.seriesEntries
+                                        )
+                                    } else r
+                                    if (l.url != base.url || l.xtreamServer != base.xtreamServer || l.xtreamUsername != base.xtreamUsername ||
+                                        l.xtreamPassword != base.xtreamPassword || l.sourceType != base.sourceType || l.stalkerConfig != base.stalkerConfig || l.userAgent != base.userAgent || l.streamFormat != base.streamFormat ||
+                                        l.seriesId != base.seriesId || l.seriesAnchorMs != base.seriesAnchorMs || l.seriesType != base.seriesType || l.seriesEntries != base.seriesEntries
                                     ) changed += r.id
-                                    r.copy(
+                                    base.copy(
                                         lastUpdatedMs = l.lastUpdatedMs, lastError = l.lastError, channelCount = l.channelCount,
                                         serverTimezone = l.serverTimezone, catchupNoHlsSince = l.catchupNoHlsSince,
-                                        fallbackUserAgent = l.fallbackUserAgent.ifBlank { r.fallbackUserAgent }
+                                        fallbackUserAgent = l.fallbackUserAgent.ifBlank { base.fallbackUserAgent }
                                     )
                                 } ?: r
                             })

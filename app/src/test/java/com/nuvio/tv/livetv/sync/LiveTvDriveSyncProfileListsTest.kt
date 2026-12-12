@@ -1,6 +1,7 @@
 package com.nuvio.tv.livetv.sync
 
 import android.content.Context
+import com.nuvio.tv.livetv.data.SyncManifest
 import io.mockk.every
 import io.mockk.mockk
 import org.json.JSONArray
@@ -67,7 +68,71 @@ class LiveTvDriveSyncProfileListsTest {
         assertEquals(emptySet<String>(), ids(merged, "playlists_p2"))
     }
 
+    @Test
+    fun `a sender that cannot write series fields does not clear them in a base merge`() {
+        val base = payload("playlists" to listOf(seriesSource("one", "base", series = true)))
+        val local = payload("playlists" to listOf(seriesSource("one", "base", series = true)))
+        val remote = withManifest(
+            payload("playlists" to listOf(seriesSource("one", "remote", series = false))),
+            keys = setOf("playlists"), fields = emptySet()
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val row = mergedRow(merged, "one")
+        org.junit.Assert.assertEquals("remote", row.getString("name"))
+        org.junit.Assert.assertEquals("guide-a", row.getString("seriesEntries"))
+        org.junit.Assert.assertEquals("show-a", row.getString("seriesId"))
+    }
+
+    @Test
+    fun `a sender that can write series fields still clears them when they are gone`() {
+        val base = payload("playlists" to listOf(seriesSource("one", "base", series = true)))
+        val local = payload("playlists" to listOf(seriesSource("one", "local", series = true)))
+        val remote = withManifest(
+            payload("playlists" to listOf(seriesSource("one", "remote", series = false))),
+            keys = setOf("playlists"), fields = SyncManifest.PLAYLIST_FIELDS
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val row = mergedRow(merged, "one")
+        org.junit.Assert.assertFalse(row.has("seriesEntries"))
+    }
+
+    @Test
+    fun `merged output carries the union of both manifests`() {
+        val local = withManifest(payload("playlists" to listOf(source("one"))), keys = setOf("playlists", "favorites"), fields = emptySet())
+        val remote = withManifest(payload("playlists" to listOf(source("one"))), keys = setOf("playlists", "favorite_stubs"), fields = setOf("seriesEntries"))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = true, removedHere = emptySet())
+
+        val manifest = SyncManifest.parse(merged)
+        org.junit.Assert.assertTrue(manifest != null)
+        org.junit.Assert.assertEquals(setOf("playlists", "favorites", "favorite_stubs"), manifest!!.keys)
+        org.junit.Assert.assertEquals(setOf("seriesEntries"), manifest.playlistFields)
+    }
+
     private fun source(id: String) = JSONObject().put("id", id).put("name", id)
+
+    private fun seriesSource(id: String, name: String, series: Boolean): JSONObject =
+        JSONObject().put("id", id).put("name", name).apply {
+            if (series) {
+                put("seriesId", "show-a")
+                put("seriesType", "channel")
+                put("seriesPoster", "https://example.invalid/poster.png")
+                put("seriesAnchorMs", 123L)
+                put("seriesEntries", "guide-a")
+            }
+        }
+
+    private fun withManifest(data: JSONObject, keys: Set<String>, fields: Set<String>): JSONObject =
+        data.put(SyncManifest.KEY, SyncManifest.entry(keys, fields))
+
+    private fun mergedRow(data: JSONObject, id: String): JSONObject {
+        val arr = JSONArray(data.getJSONObject("playlists").getString("v"))
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.first { it.getString("id") == id }
+    }
 
     private fun payload(vararg lists: Pair<String, List<JSONObject>>): JSONObject = JSONObject().apply {
         lists.forEach { (key, sources) ->

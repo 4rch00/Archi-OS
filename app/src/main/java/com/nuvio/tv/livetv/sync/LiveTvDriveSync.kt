@@ -488,6 +488,12 @@ class LiveTvDriveSync @Inject constructor(
         removedHere: Set<String>,
         report: com.nuvio.tv.livetv.data.AddonMergeReport? = null
     ): JSONObject {
+        val localManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(local)
+        val remoteManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(remote)
+        val unionManifest = com.nuvio.tv.livetv.data.SyncManifest.entry(
+            localManifest?.keys.orEmpty() + remoteManifest?.keys.orEmpty(),
+            localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
+        )
         if (base == null) {
             // Nothing synced on this TV yet (or since an older version): one side's settings win,
             // but playlists and guides from both are kept. Taking one TV's whole list lost the
@@ -500,15 +506,25 @@ class LiveTvDriveSync @Inject constructor(
                 if (b == null) continue
                 if (a == null) {
                     val merged = runCatching {
-                        unionSources("[]", b.optString("v"), removedForKey(k, removedHere))
+                        unionSources(
+                            "[]", b.optString("v"), removedForKey(k, removedHere),
+                            (if (localWinsWithoutBase) remoteManifest else localManifest)?.playlistFields ?: emptySet()
+                        )
                     }.getOrNull()
                     out.put(k, JSONObject(b.toString()).put("v", merged ?: b.optString("v")))
                     continue
                 }
-                runCatching { unionSources(a.optString("v"), b.optString("v"), removedForKey(k, removedHere)) }.getOrNull()
+                runCatching {
+                    unionSources(
+                        a.optString("v"), b.optString("v"), removedForKey(k, removedHere),
+                        (if (localWinsWithoutBase) localManifest else remoteManifest)?.playlistFields ?: emptySet()
+                    )
+                }.getOrNull()
                     ?.let { out.put(k, JSONObject(a.toString()).put("v", it)) }
             }
             applyTvAddonRules(out, local, remote, report)
+            out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
+            unionManifest?.let { out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it) }
             return out
         }
         val out = JSONObject(remote.toString())
@@ -516,10 +532,15 @@ class LiveTvDriveSync @Inject constructor(
             local.keys().forEach { add(it) }
             base.keys().forEach { add(it) }
         }
+        keys.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
         keys.forEach { k ->
             val l = local.opt(k)?.toString()
             val b = base.opt(k)?.toString()
-            if (l != b) {
+            // Unchanged here since the last sync, but the other TV's encoder can't write the
+            // series fields: its copy looks like they were cleared. Merge anyway so they survive.
+            val needsSeriesGuard = l == b && isSourceListKey(k) && local.has(k) && remote.has(k) &&
+                com.nuvio.tv.livetv.data.SyncManifest.SERIES_FIELDS.any { it !in (remoteManifest?.playlistFields ?: emptySet()) }
+            if (l != b || needsSeriesGuard) {
                 // Playlists and guides are lists: combine them source by source, setting by
                 // setting. Taking this TV's whole list whenever anything in it had changed (a
                 // playlist switched off, the server's time zone learned) threw away the other
@@ -531,7 +552,8 @@ class LiveTvDriveSync @Inject constructor(
                             base.optJSONObject(k)?.optString("v"),
                             local.optJSONObject(k)?.optString("v") ?: "[]",
                             remote.optJSONObject(k)?.optString("v") ?: "[]",
-                            removedForKey(k, removedHere)
+                            removedForKey(k, removedHere),
+                            remoteManifest?.playlistFields ?: emptySet()
                         )
                     }.getOrNull()
                 } else null
@@ -549,6 +571,8 @@ class LiveTvDriveSync @Inject constructor(
                 }
             }
         }
+        out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
+        unionManifest?.let { out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it) }
         applyTvAddonRules(out, local, remote, report)
         return out
     }
@@ -621,7 +645,8 @@ class LiveTvDriveSync @Inject constructor(
         baseRaw: String?,
         localRaw: String,
         remoteRaw: String,
-        removedHere: Set<String>
+        removedHere: Set<String>,
+        remotePlaylistFields: Set<String> = emptySet()
     ): String {
         fun read(raw: String?) = readSources(raw)
         val base = read(baseRaw)
@@ -638,7 +663,13 @@ class LiveTvDriveSync @Inject constructor(
                 // Missing here but never removed here (this TV didn't get it yet, or lost it):
                 // kept. Only a removal someone actually made takes a source off the other TVs.
                 l == null -> merged[id] = r
-                b == null -> merged[id] = r // On both TVs but new to the last sync: the other TV's.
+                b == null -> { // On both TVs but new to the last sync: the other TV's.
+                    val m = JSONObject(r.toString())
+                    for (f in com.nuvio.tv.livetv.data.SyncManifest.SERIES_FIELDS) {
+                        if (!m.has(f) && f !in remotePlaylistFields && l.has(f)) m.put(f, l.get(f))
+                    }
+                    merged[id] = m
+                }
                 else -> {
                     val m = JSONObject(r.toString())
                     l.keys().forEach { f ->
@@ -648,6 +679,10 @@ class LiveTvDriveSync @Inject constructor(
                     // they're set (a playlist's switched-off guides: turning the last one back on
                     // leaves nothing saved), so the other TV's old value kept coming back.
                     b.keys().forEach { f -> if (!l.has(f)) m.remove(f) }
+                    // Series fields the other TV can't write aren't cleared by its silence.
+                    for (f in com.nuvio.tv.livetv.data.SyncManifest.SERIES_FIELDS) {
+                        if (!m.has(f) && f !in remotePlaylistFields && l.has(f)) m.put(f, l.get(f))
+                    }
                     merged[id] = m
                 }
             }
@@ -763,12 +798,25 @@ class LiveTvDriveSync @Inject constructor(
      * Two source lists combined with nothing synced to compare against: every source in [firstRaw]
      * (its versions win), then those only in [secondRaw], except ones removed on this TV.
      */
-    private fun unionSources(firstRaw: String, secondRaw: String, removedHere: Set<String>): String {
+    private fun unionSources(
+        firstRaw: String, secondRaw: String, removedHere: Set<String>,
+        winnerPlaylistFields: Set<String> = emptySet()
+    ): String {
         val first = readSources(firstRaw)
+        val second = readSources(secondRaw)
         val result = org.json.JSONArray()
         first.values.forEach { result.put(it) }
-        for ((id, o) in readSources(secondRaw)) {
+        for ((id, o) in second) {
             if (id !in first && id !in removedHere) result.put(o)
+        }
+        // Series fields the winning side can't write aren't lost: take them from the other row.
+        for (i in 0 until result.length()) {
+            val row = result.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            val loser = if (first.containsKey(id)) second[id] else first[id]
+            for (f in com.nuvio.tv.livetv.data.SyncManifest.SERIES_FIELDS) {
+                if (!row.has(f) && f !in winnerPlaylistFields) loser?.opt(f)?.let { row.put(f, it) }
+            }
         }
         return result.toString()
     }
