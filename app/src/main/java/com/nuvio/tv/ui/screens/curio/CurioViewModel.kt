@@ -115,6 +115,8 @@ class CurioViewModel @Inject constructor(
     /** Whether Curio's trailers play muted, from Curio settings. */
     val trailersMuted: StateFlow<Boolean> = store.trailersMuted
     private var trailerJob: Job? = null
+    /** True once a history load has completed, so rebuilds before that wait instead of showing empty. */
+    @Volatile private var historyLoaded = false
     private var libraryJob: Job? = null
     private var logoJob: Job? = null
     private val logoCache = HashMap<String, String>()
@@ -394,6 +396,7 @@ class CurioViewModel @Inject constructor(
         episodesWatched = episodes.entries.associate { (id, watched) ->
             id.trim().lowercase() to watched.size
         }
+        historyLoaded = true
         rebuild()
     }
 
@@ -578,12 +581,16 @@ class CurioViewModel @Inject constructor(
         val rows = filterRows + catalogRows
         // Rated titles count as taste too, so a rating alone can fill the shelf before anything is watched.
         val history = history + curioRatedHistory(catalogRows, store.state.value.reactions(), history)
-        if (rows.isEmpty() || history.isEmpty()) {
+        if (history.isEmpty()) {
+            // History still loading: keep the spinner up instead of flashing the empty
+            // message. (Empty catalog rows alone no longer bail out either: the builder
+            // below also ranks mood pools and recommendations, so the shelf can fill
+            // before Home's catalog feed lands.)
+            val waiting = !historyLoaded
             _uiState.value = _uiState.value.copy(
-                loading = false,
-                deck = CurioDeck(),
-                emptyReason = if (history.isEmpty()) CurioUiState.EmptyReason.NO_HISTORY
-                else CurioUiState.EmptyReason.NO_MATCHES,
+                loading = waiting,
+                deck = if (waiting) _uiState.value.deck else CurioDeck(),
+                emptyReason = if (waiting) null else CurioUiState.EmptyReason.NO_HISTORY,
             )
             return
         }
