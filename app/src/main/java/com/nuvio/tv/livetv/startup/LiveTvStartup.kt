@@ -54,6 +54,12 @@ object LiveTvPreload {
             kotlinx.coroutines.delay(2_000)
         }
         val prefs = entry.liveTvPreferences()
+        // Where you'd got to in recordings follows you between TVs and phones (account sync).
+        runCatching {
+            com.nuvio.tv.livetv.record.RecordingResume.startSync(
+                context.applicationContext, prefs.recordingWatched, prefs::editRecordingWatched
+            )
+        }
         val settings = prefs.settings.first()
         val playlists = prefs.playlists.first()
         if (!settings.showInSidebar || playlists.none { it.liveEnabled }) return

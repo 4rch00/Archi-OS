@@ -254,6 +254,7 @@ class LiveTvPreferences @Inject constructor(
         val calendarChannelPicks = stringPreferencesKey("calendar_channel_picks")
         val networkFolder = stringPreferencesKey("network_folder")
         val titleMatchFixes = stringPreferencesKey("title_match_fixes")
+        val recordingWatched = stringPreferencesKey("recording_watched")
         val vodPlaylist = stringPreferencesKey("vod_playlist")
         val vodTidy = stringPreferencesKey("vod_tidy")
         val favoriteGroups = stringSetPreferencesKey("favorite_groups")
@@ -2673,6 +2674,17 @@ class LiveTvPreferences @Inject constructor(
 
     suspend fun editTitleMatchFixes(transform: (String) -> String) {
         store.edit { it[Keys.titleMatchFixes] = transform(it[Keys.titleMatchFixes] ?: "") }
+    }
+
+    /** Where you'd got to in each recording (JSON object), kept the same on every TV and phone by account sync. */
+    val recordingWatched: Flow<String> = store.data.map { it[Keys.recordingWatched] ?: "" }.distinctUntilChanged()
+
+    suspend fun editRecordingWatched(transform: (String) -> String) {
+        store.edit {
+            val before = it[Keys.recordingWatched] ?: ""
+            val after = transform(before)
+            if (after != before) it[Keys.recordingWatched] = after
+        }
     }
 
     /** The logo picked for a channel ("Change Logo"); null puts its own back. */

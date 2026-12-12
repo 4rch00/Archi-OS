@@ -112,7 +112,7 @@ internal class SyncParts(private val store: SharedPreferences) {
         private val FAVORITE_KEYS = setOf(
             "favorites", "favorite_stubs", "own_order_lists", "hidden_channels", "hidden_groups", "hidden_playlists", "channel_names", "channel_logos", "channel_numbers",
             "group_names", "group_order", "custom_groups", "channel_order", "channel_copies", "channel_audio",
-            "picture_shapes", "locked_groups", "name_removals", "reminders",
+            "picture_shapes", "locked_groups", "name_removals", "reminders", "recording_watched",
             "vod_hidden_categories", "vod_group_order", "vod_group_names", "vod_hidden_home"
         )
         private val SPORTS_KEYS = setOf("sports", "sports_mine")

@@ -113,6 +113,24 @@ class LiveTvDriveSyncProfileListsTest {
         org.junit.Assert.assertEquals(setOf("seriesEntries"), manifest.playlistFields)
     }
 
+    @Test
+    fun `recording watched spots merge per recording, newest change wins`() {
+        fun watchedOf(vararg entries: Pair<String, String>): Pair<String, JSONObject> {
+            val o = JSONObject()
+            entries.forEach { o.put(it.first, it.second) }
+            return "recording_watched" to JSONObject().put("t", "str").put("v", o.toString())
+        }
+        val base = JSONObject().put(watchedOf("a" to "100,1000,10", "b" to "W,10").first, watchedOf("a" to "100,1000,10", "b" to "W,10").second)
+        val local = JSONObject().put(watchedOf("a" to "200,1000,20", "b" to "W,10").first, watchedOf("a" to "200,1000,20", "b" to "W,10").second)
+        val remote = JSONObject().put(watchedOf("a" to "150,1000,15", "b" to "W,30").first, watchedOf("a" to "150,1000,15", "b" to "W,30").second)
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val spots = JSONObject(merged.getJSONObject("recording_watched").getString("v"))
+        org.junit.Assert.assertEquals("200,1000,20", spots.getString("a"))
+        org.junit.Assert.assertEquals("W,30", spots.getString("b"))
+    }
+
     private fun source(id: String) = JSONObject().put("id", id).put("name", id)
 
     private fun seriesSource(id: String, name: String, series: Boolean): JSONObject =
