@@ -679,7 +679,8 @@ internal fun PlayerRuntimeController.attachAddonSubtitleViaMediaReload(subtitle:
             responseHeaders = currentStreamResponseHeaders,
             mimeTypeOverride = currentStreamMimeType,
             audioDelayUsProvider = audioDelayUs::get,
-            cacheKey = currentStreamCacheKey
+            cacheKey = currentStreamCacheKey,
+            clearKeys = currentClearKeys
         ),
         currentPosition
     )
@@ -819,3 +820,4 @@ internal fun PlayerRuntimeController.captureCurrentAudioSelectionForSubtitleRefr
     }
     return null
 }
+

@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player
 
 import androidx.lifecycle.SavedStateHandle
+import com.nuvio.tv.domain.model.toStreamClearKeys
 import org.json.JSONArray
 import java.net.URLDecoder
 
@@ -45,7 +46,9 @@ internal data class PlayerNavigationArgs(
     /** A saved download playing from disk. Only then is the engine chosen by file type. */
     val localDownload: Boolean = false,
     /** The source was picked by auto source selection (or reused from the link cache). */
-    val autoPlayNav: Boolean = false
+    val autoPlayNav: Boolean = false,
+    val streamType: String? = null,
+    val clearKeys: String? = null
 ) {
     val torrentTrackers: List<String>
         get() {
@@ -124,7 +127,10 @@ internal data class PlayerNavigationArgs(
                 youtubeLive = savedStateHandle.get<String>("youtubeLive")?.toBooleanStrictOrNull() == true,
                 fromLinkCache = savedStateHandle.get<String>("fromLinkCache")?.toBooleanStrictOrNull() == true,
                 localDownload = savedStateHandle.get<String>("localDownload")?.toBooleanStrictOrNull() == true,
-                autoPlayNav = savedStateHandle.get<String>("autoPlayNav")?.toBooleanStrictOrNull() == true
+                autoPlayNav = savedStateHandle.get<String>("autoPlayNav")?.toBooleanStrictOrNull() == true,
+                streamType = decodedOrNull("streamType"),
+                // Re-normalized: the route is restored from saved state.
+                clearKeys = decodedOrNull("clearKeys").toStreamClearKeys()
             )
         }
     }

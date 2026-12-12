@@ -17,6 +17,7 @@ import com.nuvio.tv.domain.model.StreamClientResolveRaw
 import com.nuvio.tv.domain.model.StreamClientResolveStream
 import com.nuvio.tv.domain.model.toStreamAudioDelayLanguage
 import com.nuvio.tv.domain.model.toStreamAudioDelayMs
+import com.nuvio.tv.domain.model.toStreamClearKeys
 
 fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
     name = name,
@@ -34,6 +35,7 @@ fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
     addonName = addonName,
     addonLogo = addonLogo,
     sources = sources,
+    declaredType = type,
     clientResolve = clientResolve?.toDomain(),
     subtitles = subtitles.orEmpty().mapNotNull { dto ->
         val url = dto.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -119,7 +121,8 @@ fun BehaviorHintsDto.toDomain(): StreamBehaviorHints = StreamBehaviorHints(
     videoSize = videoSize,
     filename = filename,
     audioDelayMs = audioDelayMs.toStreamAudioDelayMs(),
-    audioDelayLanguage = audioDelayLanguage.toStreamAudioDelayLanguage()
+    audioDelayLanguage = audioDelayLanguage.toStreamAudioDelayLanguage(),
+    clearKeys = clearKeys.toStreamClearKeys()
 )
 
 fun ProxyHeadersDto.toDomain(): ProxyHeaders = ProxyHeaders(

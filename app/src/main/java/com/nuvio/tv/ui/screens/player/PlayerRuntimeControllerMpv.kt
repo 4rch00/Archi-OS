@@ -34,6 +34,7 @@ internal fun PlayerRuntimeController.attachMpvView(view: NuvioMpvSurfaceView?) {
             )
         )
         registerMpvEventRelay(view)
+        view.applyClearKeys(currentClearKeys)
         view.setMedia(currentStreamUrl, currentHeaders)
         view.setRepeatFile(repeatOneRequested)
         view.setPlaybackSpeed(_uiState.value.playbackSpeed)
@@ -144,6 +145,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
             .takeIf { it > 0L }
             ?: (_uiState.value.pendingSeekPosition?.coerceAtLeast(0L) ?: 0L)
         playbackAnalyticsDiagnostics.setStartupStartPosition(initialResumePosition)
+        view.applyClearKeys(currentClearKeys)
         view.setMedia(url, headers, initialResumePosition)
         view.setRepeatFile(repeatOneRequested)
         playbackAnalyticsDiagnostics.recordRawEventLine(
