@@ -950,6 +950,16 @@ class LiveTvRepository @Inject constructor(
             val stale = !file.exists() ||
                 now - file.lastModified() > settings.playlistRefreshHours.coerceAtLeast(1) * HOUR
             if (forcePlaylists || stale || pl.id in forceIds) {
+                // 24/7 series playlists are generated on this device (schedules saved at
+                // creation): an automatic refresh must not re-read/rebuild them — with
+                // schedules missing it fetches episode lists one by one (30s each) and
+                // looks stuck endlessly. Manual updates (forced) and first generation
+                // (no file yet) still run; creating/removing a series channel forces by id.
+                if ((pl.isSeries || pl.sourceType == PlaylistSource.SERIES_TYPE) && file.exists() &&
+                    !forcePlaylists && pl.id !in forceIds) {
+                    LIVE_REPORT.add("Playlist \"${pl.name}\": 24/7 series kept as-is on automatic update")
+                    continue
+                }
                 LIVE_REPORT.add("Checking playlist \"${pl.name}\" for updates")
                 setStatus(loading = true, message = statusText(R.string.iptv_repository_status_updating_playlist, pl.name))
                 val before = if (file.exists()) file.length() to file.lastModified() else null
