@@ -6,11 +6,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,6 +24,33 @@ class SportsProbeQueueTest {
     )
     private fun working(width: Int = 1920) = SportsProbeResult(SportsProbeStatus.WORKING, width, 1080)
 
+    @Test fun autoplayTimeoutReleasesTheProbeAndLeavesTheNextStreamAvailable() = runTest {
+        val slow = channel("slow")
+        val next = channel("next")
+        val cache = SportsProbeCache()
+        var released = false
+        val queue = SportsProbeQueue(
+            backgroundScope,
+            SportsChannelProbe { candidate ->
+                if (candidate == slow) {
+                    try { awaitCancellation() } finally { released = true }
+                }
+                assertTrue(released)
+                working()
+            },
+            { true }, { false }, now = { 100L }, cache = cache,
+        )
+        queue.open("game", listOf(slow, next), automatic = true, probeTimeoutMs = 4_000L)
+        runCurrent()
+        assertEquals(SportsProbeStatus.CHECKING, queue.results.value.getValue(slow.key).status)
+        advanceTimeBy(4_001)
+        runCurrent()
+        assertTrue(released)
+        assertEquals(SportsProbeStatus.UNVERIFIED, queue.results.value.getValue(slow.key).status)
+        assertEquals(SportsProbeStatus.WORKING, queue.results.value.getValue(next.key).status)
+        assertNull(cache.find(SportsProbeCache.key(0, slow), 100L))
+        queue.close()
+    }
     @Test fun `rapid replacements wait for cancelled cleanup and only start the newest game`() = runTest {
         val started = mutableListOf<String>()
         val cleanup = CompletableDeferred<Unit>()
