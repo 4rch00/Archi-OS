@@ -552,10 +552,14 @@ class OnDemandViewModel @Inject constructor(
         val uid = VodHomeIds.uidOf(metaId) ?: return
         viewModelScope.launch {
             if (VodHomeIds.isContinue(metaId)) {
-                watchProgressRepository.removeProgress(VodHomeIds.metaId(uid))
+                val contentId = continueAt[uid]?.contentId ?: VodHomeIds.metaId(uid)
+                runCatching { watchProgressRepository.removeProgress(contentId) }
             } else {
                 prefs.hideVodOnHome(uid)
-                homeItems.keys.filter { it.startsWith("homerow:") }.forEach { key ->
+                val continueRowKeys = homeRowSpecs
+                    .filter { it.source == com.nuvio.tv.livetv.home.HomeLiveRow.VOD_CONTINUE }
+                    .mapTo(HashSet()) { homeScreenRowKey(it.rowId) }
+                homeItems.keys.filter { it.startsWith("homerow:") && it !in continueRowKeys }.forEach { key ->
                     homeItems[key] = homeItems[key].orEmpty().filterNot { it.uid == uid }
                 }
                 publishHomeScreenRows()

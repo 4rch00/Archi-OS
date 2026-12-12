@@ -82,6 +82,14 @@ class HomeLiveRowsViewModel @Inject constructor(
     val rows: StateFlow<List<HomeLiveRow>> = homeRows.shownRows
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    init {
+        viewModelScope.launch {
+            // A Sports row lists games from every league: their saved scores are wanted now.
+            rows.first { list -> list.any { it.kind == HomeLiveRow.KIND_SPORTS } }
+            sportsRepo.wantAllSavedScores()
+        }
+    }
+
     val playbackState: StateFlow<LivePlaybackState> = playback.state
     val use24h: StateFlow<Boolean> = settings.map { it.use24HourClock }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)

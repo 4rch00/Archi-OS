@@ -962,13 +962,10 @@ class SportsRepository @Inject constructor(
                 }
             }
             val tFirst = System.currentTimeMillis()
-            // The other ~175 leagues' saved scores are read when the Sports page opens, or a few
-            // minutes after Home is drawn, not at start-up (that read took the CPU and memory Home needed).
-            while (viewers.value == 0 &&
-                !com.nuvio.tv.livetv.startup.AppSettled.settledFor(DEFERRED_READ_AFTER_HOME, DEFERRED_READ_FALLBACK)
-            ) {
-                withTimeoutOrNull(1_000) { viewers.first { it > 0 } }
-            }
+            // The other ~175 leagues' saved scores are read when something needs them (the
+            // Sports page, a Home Sports row, a followed game, a pin) or a few minutes
+            // after Home is drawn, not at start-up (that read took the CPU/memory Home needed).
+            awaitOtherLeaguesWanted()
             withContext(com.nuvio.tv.livetv.data.BackgroundWork.quiet) { runCatching { loadCache(skip = first) } }
             cacheLoaded.value = true
             LiveTvLoadReport.add(
@@ -995,6 +992,19 @@ class SportsRepository @Inject constructor(
             withTimeoutOrNull(1_000) { viewers.first { it > 0 } }
         }
         LiveTvLoadReport.add("Sports: first update ${(System.currentTimeMillis() - t0) / 1000} s after the saved scores")
+    }
+
+    /** A Home Sports row is shown: it lists games from every league, so their saved scores are read now. */
+    fun wantAllSavedScores() { otherLeaguesWanted.value = true }
+
+    private val otherLeaguesWanted = MutableStateFlow(false)
+
+    private suspend fun awaitOtherLeaguesWanted() {
+        while (viewers.value == 0 && !otherLeaguesWanted.value && !followedGameOn() && SportsLive.pins.value.isEmpty() &&
+            !com.nuvio.tv.livetv.startup.AppSettled.settledFor(DEFERRED_READ_AFTER_HOME, DEFERRED_READ_FALLBACK)
+        ) {
+            withTimeoutOrNull(1_000) { combine(viewers, otherLeaguesWanted) { v, w -> v > 0 || w }.first { it } }
+        }
     }
 
     /** A followed team's game on now (by the clock, from the saved scores), with Scoring Alerts on. */
