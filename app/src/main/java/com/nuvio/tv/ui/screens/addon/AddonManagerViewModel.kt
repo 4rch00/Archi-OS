@@ -34,6 +34,9 @@ import com.nuvio.tv.core.server.TraktSourceSearchResultInfo
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.nuvio.tv.core.trakt.TraktPublicListSourceResolver
+import com.nuvio.tv.core.usenet.BuiltInUsenetOrder
+import com.nuvio.tv.core.usenet.UsenetSourceConfiguration
+import com.nuvio.tv.core.usenet.UsenetSourceSettings
 import com.nuvio.tv.core.util.readAppLogoBytes
 import com.nuvio.tv.data.local.CollectionsDataStore
 import com.nuvio.tv.data.repository.TrackingAddonConsentController
@@ -59,6 +62,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +86,7 @@ class AddonManagerViewModel @Inject constructor(
     private val profileManager: ProfileManager,
     private val tmdbCollectionSourceResolver: TmdbCollectionSourceResolver,
     private val traktPublicListSourceResolver: TraktPublicListSourceResolver,
+    private val usenetSourceSettings: UsenetSourceSettings,
     private val trackingAddonConsentController: TrackingAddonConsentController,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -115,6 +121,7 @@ class AddonManagerViewModel @Inject constructor(
 
     init {
         observeInstalledAddons()
+        observeBuiltInUsenet()
         observeCatalogPreferences()
         observeCollections()
     }
@@ -242,6 +249,63 @@ class AddonManagerViewModel @Inject constructor(
         addonMoveBaseline = current
         addonDraftOrder = current.map { it.baseUrl }
         _uiState.update { it.copy(movingAddonKey = baseUrl) }
+    }
+
+    fun moveAddonUp(baseUrl: String) {
+        if (_uiState.value.builtInUsenet != null) moveWithBuiltInUsenet(baseUrl, -1) else reorderAddon(baseUrl, -1)
+    }
+
+    fun moveAddonDown(baseUrl: String) {
+        if (_uiState.value.builtInUsenet != null) moveWithBuiltInUsenet(baseUrl, 1) else reorderAddon(baseUrl, 1)
+    }
+
+    fun moveBuiltInUsenetUp() = moveWithBuiltInUsenet(null, -1)
+
+    fun moveBuiltInUsenetDown() = moveWithBuiltInUsenet(null, 1)
+
+    /** The screen shows the first-use notice before switching on, so switching on accepts it. */
+    fun setBuiltInUsenetEnabled(enabled: Boolean) =
+        updateBuiltInUsenet { it.copy(enabled = enabled, firstUseAccepted = it.firstUseAccepted || enabled) }
+
+    /** Moves an addon, or built-in Usenet when [baseUrl] is null, in the list that shows both. */
+    private fun moveWithBuiltInUsenet(baseUrl: String?, direction: Int) {
+        val state = _uiState.value
+        val usenetIndex = state.builtInUsenetIndex ?: return
+        val urls = state.installedAddons.map { it.baseUrl }
+        val move = BuiltInUsenetOrder.move(urls, usenetIndex, baseUrl, direction) ?: return
+        if (move.addonUrls != urls) {
+            viewModelScope.launch { addonRepository.setAddonOrder(move.addonUrls) }
+        } else {
+            updateBuiltInUsenet { it.copy(addonsAbove = move.addonsAbove) }
+        }
+    }
+
+    /** Synchronous so that quick successive moves never build on a stale configuration. */
+    private fun updateBuiltInUsenet(change: (UsenetSourceConfiguration) -> UsenetSourceConfiguration) {
+        if (isReadOnly) return
+        runCatching {
+            val updated = change(usenetSourceSettings.read())
+            usenetSourceSettings.update(updated)
+            _uiState.update { it.copy(builtInUsenet = BuiltInUsenetRow(updated.enabled, updated.addonsAbove, updated.firstUseAccepted)) }
+        }
+    }
+
+    private fun reorderAddon(baseUrl: String, direction: Int) {
+        val current = _uiState.value.installedAddons
+        val index = current.indexOfFirst { it.baseUrl == baseUrl }
+        if (index == -1) return
+
+        val newIndex = index + direction
+        if (newIndex !in current.indices) return
+
+        val reordered = current.toMutableList().apply {
+            val item = removeAt(index)
+            add(newIndex, item)
+        }
+
+        viewModelScope.launch {
+            addonRepository.setAddonOrder(reordered.map { it.baseUrl })
+        }
     }
 
     fun moveAddonDuringDrag(baseUrl: String, direction: Int): Int? {
@@ -953,6 +1017,15 @@ class AddonManagerViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    private fun observeBuiltInUsenet() {
+        viewModelScope.launch {
+            usenetSourceSettings.snapshots.flowOn(Dispatchers.IO).collectLatest { (_, result) ->
+                val row = result.getOrNull()?.takeIf { it.configured }?.let { BuiltInUsenetRow(it.enabled, it.addonsAbove, it.firstUseAccepted) }
+                _uiState.update { it.copy(builtInUsenet = row) }
+            }
         }
     }
 

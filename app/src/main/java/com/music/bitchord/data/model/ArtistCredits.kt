@@ -23,13 +23,17 @@ import java.util.concurrent.ConcurrentHashMap
  */
 fun normalizedArtistName(raw: String): String =
     Normalizer.normalize(raw, Normalizer.Form.NFD)
-        .replace(COMBINING_MARKS, "")
+        .filterNot { char ->
+            // Combining marks (dropped after NFD decomposition) without a regex property:
+            // Android's regex engine rejects \p{In...} block syntax.
+            val type = Character.getType(char)
+            type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt()
+        }
         .lowercase(Locale.ROOT)
         .replace(REPEATED_SPACE, " ")
         .trim()
-
-/** The marks a locale puts on its letters, which do not change who wrote them. */
-private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
 
 private val REPEATED_SPACE = Regex("\\s+")
 

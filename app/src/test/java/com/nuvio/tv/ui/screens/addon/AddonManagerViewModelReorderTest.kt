@@ -79,6 +79,7 @@ class AddonManagerViewModelReorderTest {
             tmdbCollectionSourceResolver = mockk<TmdbCollectionSourceResolver>(relaxed = true),
             traktPublicListSourceResolver = mockk<TraktPublicListSourceResolver>(relaxed = true),
             trackingAddonConsentController = mockk<TrackingAddonConsentController>(relaxed = true),
+            usenetSourceSettings = mockk<com.nuvio.tv.core.usenet.UsenetSourceSettings>(relaxed = true),
             context = mockk<Context>(relaxed = true)
         )
         return vm to addonRepository

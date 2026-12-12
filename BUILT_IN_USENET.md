@@ -109,57 +109,6 @@ disabled, deleted, reprioritized or reordered. Credentials are stored as AES-GCM
 ciphertext protected by Android Keystore, separately for each profile. They
 are device-local and are not included in account/profile synchronization.
 
-### Tune connections
-
-A saved provider's options include **Tune connections**. It runs only when
-started there; playback never measures anything and only uses the saved port
-and connection allowance. Nothing is saved until **Apply**. A run takes about
-two minutes and has three steps:
-
-1. **Connection limit.** It signs in eight connections at a time and keeps
-   them open until the provider refuses one, up to 100 connections (or the
-   allowance, when higher, up to 200). The connections that signed in are the
-   account's limit at that moment, so other devices using the account lower it.
-   After a partial batch it tries one more sign-in with the successful sessions
-   still open. Only a repeated provider refusal confirms a limit. A transport
-   failure leaves the limit unknown. A failed first batch is reported like
-   **Test provider**.
-2. **Port.** It measures the download speed with eight connections on the
-   current port and, for a TLS provider, on 563 and 443. TLS providers are
-   never moved to a plain port. Another port must be 10% faster than the current
-   one to replace it. If ports opened different numbers of connections, the
-   tuner compares them again at the lowest successful count.
-3. **Connections.** On that port it measures 4, 8, 12, 16, 24, 32, 48, … up to
-   the limit less a tenth (at least one), and stops after two steps that add
-   less than 3%. It also measures the saved allowance when within the usable
-   range. Before raising it, the tuner repeats the saved and proposed counts
-   and requires a speed gain in both comparisons; readings are averaged. When
-   no raise is possible (the proposed count is not above the saved one, or the
-   saved one was not measured), nothing is repeated, since the result would be
-   the same.
-
-The recommended allowance is the current one, lowered to the limit less a
-tenth when a limit was found and the allowance is above that, or raised when more connections measured clearly
-faster (the fewest connections within 95% of the best speed). It is not lowered
-otherwise: unused allowance costs nothing and gives seeks and slow periods
-room.
-
-The test data are the articles of a public 1 GB test NZB that SABnzbd keeps
-for speed tests, downloaded from sabnzbd.org while the limit is checked. Each
-step downloads for 8 seconds after a 1.5-second warm-up, with as many pipelined
-requests per connection as the engine uses for the chosen performance profile
-(2 for Low memory, otherwise 4). A step on a fast line ends early after 250 MB
-once 3 seconds were measured. At the end of a step each connection sends QUIT
-and reads the replies still due before it closes, for up to twice the time
-they should take at the measured speed (3 to 15 seconds; 3 after **Stop**).
-Some servers keep counting a connection closed in the middle of a reply for
-minutes, so the next step or a rerun would be refused. The 2.5-second pause
-between steps runs during that wait. A run downloads about 1 GB on a line of
-about 100 Mbps. On a fast line with a high limit it can download several GB,
-because each step reaches the 250 MB mark and the ladder climbs further. This
-counts against a block account; the result shows how much. A provider that lacks the
-test articles cannot be measured, and the run says so.
-
 Searches use advertised movie/TV capabilities, preferring IMDb, then TVDB (TV
 only, looked up through TMDB) and TMDB IDs.
 Title searches are used when the indexer does not support an available ID, and
@@ -188,24 +137,6 @@ specials. Contradictory episode filenames are removed; season packs remain
 playable through the engine's episode selection. Unsupported media identifiers
 without a TMDB mapping cannot be searched.
 
-Anime catalog ids (`kitsu:`, `mal:`, `anilist:`, `anidb:`) are searched by an
-IMDb id and numbering, taken from the first of these that gives them:
-
-1. The title's own id, when it is an IMDb id (a title whose episodes carry
-   catalog ids), with the episode's numbering on that title.
-2. The meta's `imdb_id` with its `imdbSeason` and `imdbEpisode`, from the meta
-   the details page loaded or, when it is no longer held, from the catalog's
-   addon (up to 5 s).
-3. Simkl's mapping of the catalog id: the meta's IMDb id, or Simkl's, and the
-   episode's TVDB season and episode (up to 5 s; only with Simkl set up).
-
-The catalog's own numbers are never used with an IMDb id: they restart with each
-season's entry or run past a thousand, so an episode none of these maps is not
-searched rather than searched as another one. The release keeps the numbering
-it was searched by, and the engine picks its file in a pack by it, also when
-the release is reused as the last link. IMDb and TMDB video ids are searched as
-before and never look at the meta or Simkl.
-
 The **Built-in Usenet** result group appears once every indexer answered,
 independently of addon/plugin searches; if an indexer is slow, it shows what came
 after 5 seconds and fills in from there. **Show results as each indexer answers**
@@ -227,34 +158,14 @@ and the maximum size filter and size sorting use it. The list never waits for
 the count; it is arranged again when the count comes, and without it the whole
 size is used.
 
-Searches have a 25-second timeout per request. **Default fetch limit** starts
-at **200** results per query. In an indexer's **Edit** form on the TV or phone,
-**Fetch limit** can inherit that setting or select **100**, **200**, **500**,
-**1000**, or **Unlimited**. A saved global fetch value is retained;
-settings without a saved choice now use 200. The optional global **Auto** mode
-retains its previous behavior: at least 200, matching **Maximum results** when
-higher, or 1000 when the display limit is disabled.
-
-The fetch limit applies separately to each query (including episode, season,
-and fallback queries) before matching, filtering, and sorting. **Maximum
-results** is the combined display limit after those steps, still **50** by
-default. Changing it does not affect an explicit fetch limit. NZBHydra2 counts
-as one indexer: Nuvio pages through its combined results, not separately through
-each upstream indexer. Unlimited can therefore expose releases beyond Hydra's
-first 200 results for Nuvio to filter and rank.
-
-Pages request up to 100 items, respecting the indexer's smaller advertised page
-size and the remaining finite allowance. Each page is an API request to that
-endpoint; Hydra's caching determines whether it needs more upstream requests.
-A short page does not end a search while the indexer reports more. Without a
-reported total, a short page ends it. Empty or repeated pages also stop fetching,
-and a later request failure retains the results already read. Unlimited has no
-configured result cap; it can use more API requests, memory, and time, and can
-be cancelled. Changing a fetch limit also changes the season cache key.
-
-NZBs are fetched only when the existing playback or opt-in prefetch path needs
-them. Failed indexers do not cancel successful sources. Configuration changes
-invalidate the stream search session cache.
+Searches have a 25-second timeout per request and read 200 results per
+indexer, or as many as **Maximum results** when it is higher (500); with no
+limit, up to 1000. More results than are listed are read so the filters and
+the sort choose among them. A page with fewer results than asked does not end
+a search while the indexer reports more; each page is one API hit. NZBs are
+fetched only when the existing playback or
+opt-in prefetch path needs them. Failed indexers do not cancel successful
+sources. Configuration changes invalidate the stream search session cache.
 
 ### Unplayable and available releases
 
@@ -296,10 +207,7 @@ messages keep only their host.
   2 hours, in memory only: it finds the season packs, which episode searches
   do not return. Only explicitly numbered releases (`S01E02`, `1x02`, season
   packs) are taken from it, since an obfuscated name could be any episode. An
-  indexer that rejects season-only searches (Newznab 200-203, or an HTTP 4xx
-  other than 401, 403, 408 and 429) is not asked again for 2 hours. Any other
-  failure, such as a timeout, an unreachable indexer or a server error, only
-  leaves the packs out of that search; the next episode asks again.
+  indexer that rejects season-only searches is not asked again for 2 hours.
 - **Capabilities** (`t=caps`) are stored on the device for 7 days and survive
   restarts. An edited URL or API key fetches them again. When a refresh fails,
   the expired copy is used. **Test indexer** always makes a live request.

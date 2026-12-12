@@ -127,6 +127,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.liskovsoft.sharedutils.okhttp.OkHttpManager.setSocketFactory(
             com.nuvio.vpn.android.VpnBypassSockets.factory(javax.net.SocketFactory.getDefault())
         )
+        registerActivityLifecycleCallbacks(com.nuvio.tv.core.usenet.UsenetAppLifecycle())
         SentryInitializer.start(this, startupEntryPoint().sentrySettingsDataStore())
         PluginRuntimeHooks.onApplicationCreate(this)
         // Live TV fork: VPN progress lines go into the start-up report.
