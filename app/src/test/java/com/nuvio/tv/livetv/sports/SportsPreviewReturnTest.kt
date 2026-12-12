@@ -7,14 +7,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SportsPreviewReturnTest {
-    @Test fun `another Sports page cannot consume the original preview`() {
+    @Test fun `another Sports page can consume the shared preview`() {
+        // The pending return is app-wide now (it survives page/VM recreation), so a fresh
+        // Sports page instance consumes the original page's saved channel.
         val original = SportsPreviewReturn()
         original.prepare(1, "channel-a", "game-a")
         val request = original.pending.value!!
         val gamePage = SportsPreviewReturn()
-        assertFalse(gamePage.finish(request, 1))
-        assertEquals(request, original.pending.value)
-        assertTrue(original.finish(request, 1))
+        assertTrue(gamePage.finish(request, 1))
         assertNull(original.pending.value)
         assertFalse(original.finish(request, 1))
     }
