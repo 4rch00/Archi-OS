@@ -7,6 +7,8 @@ import com.nuvio.tv.core.tracking.TrackingMutationResult
 import com.nuvio.tv.core.tracking.TrackingProviderId
 import com.nuvio.tv.core.tracking.TrackingRatingProvider
 import com.nuvio.tv.data.remote.api.TraktApi
+import com.nuvio.tv.data.remote.dto.trakt.TraktHistoryAddNotFoundDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktHistoryRemoveNotFoundDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktIdsDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktRatingMediaDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktRatingsRequestDto
@@ -60,10 +62,29 @@ class TraktPersonalRatings @Inject constructor(
         } else {
             TraktRatingsRequestDto(shows = listOf(item))
         }
-        val response = auth.executeAuthorizedRequest { header ->
-            if (rating == null) api.removeRatings(header, body) else api.addRatings(header, body)
-        } ?: throw IllegalStateException("Trakt is not signed in")
-        if (!response.isSuccessful) throw IllegalStateException("Trakt: HTTP ${response.code()}")
+        if (rating == null) {
+            val response = auth.executeAuthorizedRequest { header -> api.removeRatings(header, body) }
+                ?: throw IllegalStateException("Trakt is not signed in")
+            if (!response.isSuccessful || !response.body()?.notFound.isEmpty()) {
+                throw IllegalStateException("Trakt did not remove the rating")
+            }
+        } else {
+            val response = auth.executeAuthorizedRequest { header -> api.addRatings(header, body) }
+                ?: throw IllegalStateException("Trakt is not signed in")
+            val added = response.body()?.added
+            val addedCount = (added?.movies ?: 0) + (added?.shows ?: 0) + (added?.episodes ?: 0)
+            // HTTP 201 with an empty "added" and a populated "not_found" means Trakt did not
+            // recognise the ID: reporting that as saved leaves a star that exists only here.
+            if (!response.isSuccessful || !response.body()?.notFound.isEmpty() || addedCount == 0) {
+                throw IllegalStateException("Trakt did not accept the rating")
+            }
+        }
+    }
+
+    /** A different Trakt account must not inherit this one's cached stars. */
+    fun clear() {
+        ratings.clear()
+        revision.value++
     }
 
     fun remember(media: TrackingMediaReference, rating: Int?) {
@@ -75,3 +96,9 @@ class TraktPersonalRatings @Inject constructor(
     private fun cacheKey(media: TrackingMediaReference): String =
         "${profiles.activeProfileId.value}:${media.stableKey}"
 }
+
+private fun TraktHistoryAddNotFoundDto?.isEmpty(): Boolean =
+    this == null || movies.isNullOrEmpty() && shows.isNullOrEmpty() && seasons.isNullOrEmpty() && episodes.isNullOrEmpty()
+
+private fun TraktHistoryRemoveNotFoundDto?.isEmpty(): Boolean =
+    this == null || movies.isNullOrEmpty() && shows.isNullOrEmpty() && seasons.isNullOrEmpty() && episodes.isNullOrEmpty()

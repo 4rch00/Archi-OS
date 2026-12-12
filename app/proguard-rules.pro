@@ -215,3 +215,8 @@
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# Read by reflection to build the sync manifest (SyncManifest.knownSyncBaseKeys): allowing the
+# optimizer to remove or fold these fields would shrink the manifest in release builds.
+-keep class com.nuvio.tv.livetv.data.LiveTvPreferences$Keys { *; }
+

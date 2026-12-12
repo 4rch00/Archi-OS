@@ -490,10 +490,8 @@ class LiveTvDriveSync @Inject constructor(
     ): JSONObject {
         val localManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(local)
         val remoteManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(remote)
-        val unionManifest = com.nuvio.tv.livetv.data.SyncManifest.entry(
-            localManifest?.keys.orEmpty() + remoteManifest?.keys.orEmpty(),
-            localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
-        )
+        val manifestFields = localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
+        fun baseNameOf(key: String) = key.replace(PROFILE_SUFFIX, "")
         if (base == null) {
             // Nothing synced on this TV yet (or since an older version): one side's settings win,
             // but playlists and guides from both are kept. Taking one TV's whole list lost the
@@ -524,7 +522,15 @@ class LiveTvDriveSync @Inject constructor(
             }
             applyTvAddonRules(out, local, remote, report)
             out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
-            unionManifest?.let { out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it) }
+            // This copy is the winning side's settings plus both sides' source lists: a key only
+            // the losing side had is not a deletion. Claim only the keys it actually carries, or
+            // a device that pushes before its first pull would have every other device delete them.
+            if (localManifest != null || remoteManifest != null) {
+                val present = out.keys().asSequence().map(::baseNameOf).toSet()
+                com.nuvio.tv.livetv.data.SyncManifest.entry(present, manifestFields)?.let {
+                    out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it)
+                }
+            }
             return out
         }
         val out = JSONObject(remote.toString())
@@ -536,6 +542,15 @@ class LiveTvDriveSync @Inject constructor(
         keys.forEach { k ->
             val l = local.opt(k)?.toString()
             val b = base.opt(k)?.toString()
+            // A value only this device has, on a build that cannot claim the key (an older app,
+            // a phone) is not a deletion: without this the merged copy dropped it and the
+            // manifest then made every device delete it.
+            val remoteClaimsKey = remoteManifest?.keys?.contains(baseNameOf(k)) == true
+            val keyBlind = local.has(k) && !remote.has(k) && !remoteClaimsKey
+            if (keyBlind) {
+                out.put(k, local.get(k))
+                return@forEach
+            }
             // Unchanged here since the last sync, but the other TV's encoder can't write the
             // series fields: its copy looks like they were cleared. Merge anyway so they survive.
             val needsSeriesGuard = l == b && isSourceListKey(k) && local.has(k) && remote.has(k) &&
@@ -572,8 +587,22 @@ class LiveTvDriveSync @Inject constructor(
             }
         }
         out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
-        unionManifest?.let { out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it) }
         applyTvAddonRules(out, local, remote, report)
+        // The merged copy may claim a key only when it carries it (harmless), when this device
+        // deleted it since the last sync, or when the sender's own build claimed it and its copy
+        // lacks it (a real deletion). Anything else would turn "never had it here" into "delete
+        // it everywhere".
+        if (localManifest != null || remoteManifest != null) {
+            val claims = HashSet<String>()
+            out.keys().forEach { claims += baseNameOf(it) }
+            val localNames = local.keys().asSequence().map(::baseNameOf).toSet()
+            base.keys().forEach { if (baseNameOf(it) !in localNames) claims += baseNameOf(it) }
+            val remoteNames = remote.keys().asSequence().map(::baseNameOf).toSet()
+            remoteManifest?.keys.orEmpty().forEach { if (it !in remoteNames) claims += it }
+            com.nuvio.tv.livetv.data.SyncManifest.entry(claims, manifestFields)?.let {
+                out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it)
+            }
+        }
         return out
     }
 
@@ -748,9 +777,12 @@ class LiveTvDriveSync @Inject constructor(
                     return if (p.size >= needed) p[needed - 1].toLongOrNull() ?: 0L else 0L
                 }
                 val lm = map(l); val rm = map(r)
+                val now = System.currentTimeMillis()
                 val out = JSONObject()
                 (lm.keys().asSequence() + rm.keys().asSequence()).toSet().forEach { id ->
-                    val lv = lm.optString(id); val rv = rm.optString(id)
+                    // A wildly future stamp is a wrong device clock: compare it as if it were now.
+                    val lv = lm.optString(id).takeIf { it.isNotBlank() }?.let { com.nuvio.tv.livetv.record.RecordingResume.canonical(it, now) }.orEmpty()
+                    val rv = rm.optString(id).takeIf { it.isNotBlank() }?.let { com.nuvio.tv.livetv.record.RecordingResume.canonical(it, now) }.orEmpty()
                     out.put(id, if (rv.isBlank() || (lv.isNotBlank() && stamp(lv) > stamp(rv))) lv else rv)
                 }
                 shell.put("v", out.toString())

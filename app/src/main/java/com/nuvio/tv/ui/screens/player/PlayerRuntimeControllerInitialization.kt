@@ -306,6 +306,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                 effectiveInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
             }
             if (clearKeysNeedExoPlayer) effectiveInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
+            // This fork also offers libVLC, which cannot decrypt ClearKey at all (mpv can, for
+            // DASH/MP4). Keep every ClearKey stream on ExoPlayer when VLC is the chosen engine.
+            if (currentClearKeys != null && effectiveInternalPlayerEngine == InternalPlayerEngine.VLC_PLAYER) {
+                effectiveInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
+            }
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = if (isStalker) InternalPlayerEngine.EXOPLAYER else resolveAutoInternalPlayerEngine()
             }
@@ -652,7 +657,8 @@ internal fun PlayerRuntimeController.initializePlayer(
             val resolvedStreamMime = currentStreamMimeType ?: PlayerMediaSourceFactory.inferMimeType(
                 url = url,
                 filename = currentFilename,
-                responseHeaders = currentStreamResponseHeaders
+                responseHeaders = currentStreamResponseHeaders,
+                declaredType = navigationArgs.streamType
             )
             val isHlsStream = isHls || resolvedStreamMime == MimeTypes.APPLICATION_M3U8
             val isDashStream = resolvedStreamMime == MimeTypes.APPLICATION_MPD

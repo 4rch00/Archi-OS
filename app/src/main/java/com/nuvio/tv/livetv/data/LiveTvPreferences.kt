@@ -2319,7 +2319,11 @@ class LiveTvPreferences @Inject constructor(
                                 localPlaylists[r.id]?.let { l ->
                                     // A sender that can't write series fields (older/mobile encoder)
                                     // must not blank this TV's 24/7 entries: keep the local ones.
-                                    val base = if ((manifest == null || "seriesEntries" !in manifest.playlistFields) && l.seriesEntries.isNotBlank()) {
+                                    // Legacy single-series rows have seriesId set and seriesEntries
+                                    // blank, so the test is isSeries, not an entry list.
+                                    val senderWritesSeries = manifest != null &&
+                                        SyncManifest.SERIES_FIELDS.all { it in manifest.playlistFields }
+                                    val base = if (!senderWritesSeries && l.isSeries) {
                                         r.copy(
                                             seriesId = l.seriesId, seriesType = l.seriesType, seriesPoster = l.seriesPoster,
                                             seriesAnchorMs = l.seriesAnchorMs, seriesEntries = l.seriesEntries

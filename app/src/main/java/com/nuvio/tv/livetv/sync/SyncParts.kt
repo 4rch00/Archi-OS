@@ -112,7 +112,7 @@ internal class SyncParts(private val store: SharedPreferences) {
         private val FAVORITE_KEYS = setOf(
             "favorites", "favorite_stubs", "own_order_lists", "hidden_channels", "hidden_groups", "hidden_playlists", "channel_names", "channel_logos", "channel_numbers",
             "group_names", "group_order", "custom_groups", "channel_order", "channel_copies", "channel_audio",
-            "picture_shapes", "locked_groups", "name_removals", "reminders", "recording_watched",
+            "picture_shapes", "locked_groups", "name_removals", "reminders",
             "vod_hidden_categories", "vod_group_order", "vod_group_names", "vod_hidden_home"
         )
         private val SPORTS_KEYS = setOf("sports", "sports_mine")
@@ -135,8 +135,14 @@ internal class SyncParts(private val store: SharedPreferences) {
             "on_demand_in_streams", "on_demand_play_direct"
         )
 
-        /** Always synced, whatever is switched off: the parental lock and the profile set-up marker. */
-        private val ALWAYS_KEYS = setOf("parental_pin", "lock_adult_content", "profile_seeded", "profile_match_groups", com.nuvio.tv.livetv.data.SyncManifest.KEY)
+        /**
+         * Always synced, whatever is switched off: the parental lock, the profile set-up marker,
+         * and where you got to in recordings (turning off favorites must not silently stop it).
+         */
+        private val ALWAYS_KEYS = setOf(
+            "parental_pin", "lock_adult_content", "profile_seeded", "profile_match_groups",
+            "recording_watched", com.nuvio.tv.livetv.data.SyncManifest.KEY
+        )
 
         /** Which part a stored key belongs to, or null when it is always synced. Everything not named above is "Look and layout". */
         fun partOf(key: String): SyncPart? {

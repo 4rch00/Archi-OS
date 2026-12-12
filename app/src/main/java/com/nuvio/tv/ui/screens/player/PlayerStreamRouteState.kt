@@ -50,6 +50,9 @@ internal fun playerStreamRouteValues(
         "audioDelayMs" to hints?.audioDelayMs?.toString().orEmpty(),
         "audioDelayLanguage" to encoded(hints?.audioDelayLanguage),
         "clearKeys" to encoded(hints?.clearKeys),
+        // The add-on's declared kind survives an in-player switch and process restore, so an
+        // extensionless DASH/HLS stream keeps its MIME (and ClearKey HLS its ExoPlayer engine).
+        "streamType" to encoded(stream.declaredType),
         // The new stream resumes from its saved progress, whatever the first one was opened with.
         "startFromBeginning" to "false"
     )

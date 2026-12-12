@@ -412,14 +412,11 @@ fun SportsScreen(
         if (SportsLaunch.takeOpenPicker() || viewModel.isFirstVisit()) picker = true
     }
 
-    // Hold OK can wait for the game's first channel in the background.
-    var pendingPlay by remember { mutableStateOf<SportsEvent?>(null) }
     val autoplayPickSource = stringResource(R.string.iptv_sports_autoplay_pick_source)
     data class WatchRequest(val event: SportsEvent, val mode: SportsAutoplayMode, val matches: List<ChannelMatch>)
     var watchRequest by remember { mutableStateOf<WatchRequest?>(null) }
 
     fun watchNow(event: SportsEvent, visibleMatches: List<ChannelMatch> = matches[event.id].orEmpty()) {
-        pendingPlay = null
         watchRequest = WatchRequest(event, settings.gameAutoplay, visibleMatches)
     }
 
@@ -438,15 +435,35 @@ fun SportsScreen(
     LaunchedEffect(watchRequest) {
         val request = watchRequest ?: return@LaunchedEffect
         val candidates = request.matches.ifEmpty {
-            viewModel.repo.findChannelsForGame(request.event)
+            // A guide/profile revision during the scan throws by design; a Watch press must not
+            // crash the screen for it. The matches flow below still gets a chance to deliver.
+            try {
+                viewModel.repo.findChannelsForGame(request.event)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
             withTimeoutOrNull(6_000L) {
                 viewModel.matches.first { !it[request.event.id].isNullOrEmpty() }[request.event.id].orEmpty()
             }.orEmpty()
         }
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            watchRequest = null
+            return@LaunchedEffect
+        }
         val selected = viewModel.autoplaySource(request.event, candidates, request.mode, settings.gameAutoplayChecks)
+        // The check can outlive a Home press: starting playback or navigating while stopped
+        // would tune a channel in the background and open Live TV behind the launcher.
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            watchRequest = null
+            return@LaunchedEffect
+        }
         val started = selected != null && viewModel.startAutoplay(request.event, selected)
         watchRequest = null
         if (started) onOpenLive() else {
+            // The Tables page wins the `when` before `openId`: without clearing it the failure
+            // would leave that page up with a "choose a stream" notice and no channel list.
+            tableReq = null
             openId = request.event.id
             if (selected == null) LiveTvNotice.show(autoplayPickSource)
         }
@@ -601,7 +618,7 @@ fun SportsScreen(
                     request = tableReq,
                     focusTable = true,
                     onOpen = { ev -> tableReq = null; openGame(ev) },
-                    onQuickWatch = { ev -> if (ev.state == GameState.POST) quickWatch(ev) else watchNow(ev) }
+                    onQuickWatch = ::quickWatch
                 )
             }
             opened != null -> GamePage(
@@ -626,7 +643,7 @@ fun SportsScreen(
                 onFix = { fixFor = opened },
                 onTable = { tableReq = TableRequest(opened.leagueId, opened.sides.map { it.team.id }.toSet()) },
                 onOpenGame = ::openGame,
-                onQuickWatch = { ev -> if (ev.state == GameState.POST) quickWatch(ev) else watchNow(ev) },
+                onQuickWatch = ::quickWatch,
                 backLabel = fromLabel ?: "Sports",
                 others = remember(known, opened.id, opened.startMs) {
                     val day = java.util.Calendar.getInstance().apply {
@@ -2016,7 +2033,7 @@ private fun GamePage(
     // Back from watching one of these channels: the highlight goes back on it, wherever the
     // checks have moved it in the list (not on the top row).
     val playingRow = remember(ev.id) { FocusRequester() }
-    LaunchedEffect(ev.id, settings.autoCheckChannels) {
+    LaunchedEffect(ev.id, settings.autoCheckChannels, showWatch) {
         delay(120)
         if (matches.isNotEmpty() && ev.state != GameState.POST) {
             val playing = latestPlayingRow.value
@@ -2036,7 +2053,9 @@ private fun GamePage(
                 }
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
                     pendingPlay?.cancel()
-                    viewModel.closeChannelChecks(ev.id)
+                    // An autoplay check owns the lease; closing it here (e.g. PRE→LIVE while the
+                    // "Checking streams…" dialog is up) would leave that wait with no results.
+                    if (!suspendChecks) viewModel.closeChannelChecks(ev.id)
                 }
                 else -> Unit
             }
@@ -3126,3 +3145,4 @@ private fun rememberScoringPlays(ev: SportsEvent, hideScores: Boolean, viewModel
     }
     return if (hideScores) emptyList() else plays
 }
+

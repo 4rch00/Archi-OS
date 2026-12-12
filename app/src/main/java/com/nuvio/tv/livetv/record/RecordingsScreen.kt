@@ -1164,8 +1164,13 @@ internal fun RecordedCard(
             else listOfNotNull(
                 shortDayLabel(context, rec.programStartMs.takeIf { it > 0 } ?: rec.startedAtMs),
                 // Started but not finished: how much is left, instead of the full length.
-                resumeFraction?.takeIf { rec.durationSec > 0 && !watched }
-                    ?.let { f -> "${(((1f - f) * rec.durationSec) / 60f).toInt().coerceAtLeast(1)} min left" }
+                resumeFraction?.takeIf { it > 0f && rec.durationSec > 0 && !watched }
+                    ?.let { f ->
+                        stringResource(
+                            R.string.iptv_player_min_left,
+                            (((1f - f) * rec.durationSec) / 60f).toInt().coerceAtLeast(1)
+                        )
+                    }
                     ?: durationLabel(rec.durationSec).takeIf { rec.durationSec > 0 },
                 sizeLabel(rec.sizeBytes).takeIf { rec.sizeBytes > 0 }
             ).joinToString(" · ") + (rec.problem?.let { " · $it" } ?: ""),

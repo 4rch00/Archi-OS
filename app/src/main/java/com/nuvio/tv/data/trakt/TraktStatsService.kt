@@ -24,7 +24,8 @@ class TraktStatsService @Inject constructor(
 internal fun TraktSyncSnapshot.toStats(): TraktCachedStats {
     val movies = watchedMovies.filter { it.plays > 0 }
     val shows = watchedShows.mapNotNull { show ->
-        val episodes = show.episodes.filter { it.plays > 0 }
+        // Progress reset in Trakt keeps the old plays in the response; reset_at marks the cut.
+        val episodes = show.countedEpisodes()
         episodes.takeIf { it.isNotEmpty() }?.let { show to it }
     }
     val minutes = movies.sumOf { movie -> (movie.media.runtimeMinutes ?: 0).toLong() * movie.plays } +

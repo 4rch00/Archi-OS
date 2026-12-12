@@ -781,7 +781,16 @@ internal fun PlayerRuntimeController.tryParsingErrorProbeFallback(
             }
             reinitializeCurrentStream(startPaused = paused)
         } else if (previousMimeType == androidx.media3.common.MimeTypes.APPLICATION_M3U8) {
-            currentStreamMimeType = null
+            // Keep a ClearKey HLS stream on ExoPlayer: the declared kind (or the URL) still says
+            // HLS, and nulling the MIME would drop the clearKeysNeedExoPlayer guard on retry.
+            currentStreamMimeType = if (currentClearKeys != null) {
+                PlayerMediaSourceFactory.inferMimeType(
+                    url = currentStreamUrl,
+                    filename = currentFilename,
+                    responseHeaders = emptyMap(),
+                    declaredType = currentDeclaredType
+                )
+            } else null
             currentStreamResponseHeaders = emptyMap()
             releasePlayer(flushPlaybackState = false)
             if (savedPosition > 0L) {

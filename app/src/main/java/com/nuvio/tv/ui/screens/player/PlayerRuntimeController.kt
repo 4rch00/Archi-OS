@@ -247,6 +247,9 @@ class PlayerRuntimeController(
     internal var currentHeaders: Map<String, String>
     // ClearKey DRM pairs of the current stream (`kid:key,kid:key`, hex).
     internal var currentClearKeys: String? = navigationArgs.clearKeys
+    // The add-on's declared kind for the current stream ("hls"/"dash"), kept across in-player
+    // switches so cache saves and restoration keep the MIME an extensionless URL needs.
+    internal var currentDeclaredType: String? = navigationArgs.streamType
 
     // libmpv decrypts ClearKey DASH and MP4 through FFmpeg, but FFmpeg's HLS demuxer takes no keys.
     internal val clearKeysNeedExoPlayer: Boolean
@@ -262,6 +265,7 @@ class PlayerRuntimeController(
         currentStreamMimeType = PlayerMediaSourceFactory.inferMimeType(
             url = initialPlaybackRequest.url,
             filename = currentFilename,
+            declaredType = navigationArgs.streamType,
             responseHeaders = currentStreamResponseHeaders
         )
         currentHeaders = initialPlaybackRequest.headers

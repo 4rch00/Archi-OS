@@ -101,7 +101,7 @@ class LiveTvDriveSyncProfileListsTest {
     }
 
     @Test
-    fun `merged output carries the union of both manifests`() {
+    fun `a merged copy claims only keys it actually carries`() {
         val local = withManifest(payload("playlists" to listOf(source("one"))), keys = setOf("playlists", "favorites"), fields = emptySet())
         val remote = withManifest(payload("playlists" to listOf(source("one"))), keys = setOf("playlists", "favorite_stubs"), fields = setOf("seriesEntries"))
 
@@ -109,8 +109,57 @@ class LiveTvDriveSyncProfileListsTest {
 
         val manifest = SyncManifest.parse(merged)
         org.junit.Assert.assertTrue(manifest != null)
-        org.junit.Assert.assertEquals(setOf("playlists", "favorites", "favorite_stubs"), manifest!!.keys)
+        // Neither favorites nor favorite_stubs is in the copy: claiming them would make every
+        // other device delete its own values.
+        org.junit.Assert.assertTrue("playlists" in manifest!!.keys)
+        org.junit.Assert.assertFalse("favorites" in manifest.keys)
+        org.junit.Assert.assertFalse("favorite_stubs" in manifest.keys)
         org.junit.Assert.assertEquals(setOf("seriesEntries"), manifest.playlistFields)
+    }
+
+    @Test
+    fun `a blind remote does not drop a key only this device has`() {
+        val base = payload("playlists" to listOf(source("one")), "favorite_stubs" to listOf(source("KAYU")))
+        val local = withManifest(
+            payload("playlists" to listOf(source("one")), "favorite_stubs" to listOf(source("KAYU"))),
+            keys = setOf("playlists", "favorite_stubs"), fields = emptySet()
+        )
+        // An older build or a phone: no manifest, and its copy never carried favorite_stubs.
+        val remote = payload("playlists" to listOf(source("one")))
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        org.junit.Assert.assertTrue(merged.has("favorite_stubs"))
+        org.junit.Assert.assertTrue("favorite_stubs" in SyncManifest.parse(merged)!!.keys)
+    }
+
+    @Test
+    fun `a blind remote does not drop the playlists list`() {
+        val base = payload("playlists" to listOf(source("one")), "epg_sources" to listOf(source("guide")))
+        val local = withManifest(
+            payload("playlists" to listOf(source("one")), "epg_sources" to listOf(source("guide"))),
+            keys = setOf("playlists", "epg_sources"), fields = emptySet()
+        )
+        val remote = payload("epg_sources" to listOf(source("guide")))
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        org.junit.Assert.assertEquals(setOf("one"), ids(merged, "playlists"))
+    }
+
+    @Test
+    fun `a key the sender knowingly deleted is not resurrected`() {
+        val base = payload("playlists" to listOf(source("one")), "favorite_stubs" to listOf(source("KAYU")))
+        val local = payload("playlists" to listOf(source("one")), "favorite_stubs" to listOf(source("KAYU")))
+        val remote = withManifest(
+            payload("playlists" to listOf(source("one"))),
+            keys = setOf("playlists", "favorite_stubs"), fields = emptySet()
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        org.junit.Assert.assertFalse(merged.has("favorite_stubs"))
+        org.junit.Assert.assertTrue("favorite_stubs" in SyncManifest.parse(merged)!!.keys)
     }
 
     @Test

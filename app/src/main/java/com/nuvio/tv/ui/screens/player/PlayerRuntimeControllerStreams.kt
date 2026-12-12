@@ -655,10 +655,12 @@ private fun PlayerRuntimeController.applySelectedStreamState(
     currentClearKeys = stream.behaviorHints?.clearKeys
     currentFilename = stream.behaviorHints?.filename ?: streamFilenameFromUrl(playbackRequest.url)
     currentStreamResponseHeaders = stream.behaviorHints?.proxyHeaders?.response.orEmpty()
+    currentDeclaredType = stream.declaredType
     currentStreamMimeType = PlayerMediaSourceFactory.inferMimeType(
         url = playbackRequest.url,
         filename = currentFilename,
-        responseHeaders = currentStreamResponseHeaders
+        responseHeaders = currentStreamResponseHeaders,
+        declaredType = stream.declaredType
     )
     // A source switch mints a new debrid link for the same file, and without a file index a
     // multi-file torrent could hand one file's bytes to another, so that case keys on the url.
@@ -803,6 +805,7 @@ private fun PlayerRuntimeController.persistSelectedStreamForReuse(
             audioDelayMs = stream.behaviorHints?.audioDelayMs,
             audioDelayLanguage = stream.behaviorHints?.audioDelayLanguage,
             clearKeys = stream.behaviorHints?.clearKeys,
+            declaredType = stream.declaredType,
             addonName = stream.addonName,
             addonLogo = stream.addonLogo,
             streamDescription = stream.description
@@ -836,6 +839,7 @@ private fun PlayerRuntimeController.persistTorrentStreamForReuse(stream: Stream)
             audioDelayMs = stream.behaviorHints?.audioDelayMs,
             audioDelayLanguage = stream.behaviorHints?.audioDelayLanguage,
             clearKeys = stream.behaviorHints?.clearKeys,
+            declaredType = stream.declaredType,
             addonName = stream.addonName,
             addonLogo = stream.addonLogo,
             streamDescription = stream.description

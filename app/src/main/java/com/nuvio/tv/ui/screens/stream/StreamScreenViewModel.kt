@@ -778,6 +778,7 @@ class StreamScreenViewModel @Inject constructor(
                                 audioDelayMs = cached.audioDelayMs,
                                 audioDelayLanguage = cached.audioDelayLanguage,
                                 clearKeys = cached.clearKeys,
+                                streamType = cached.declaredType,
                                 addonName = cached.addonName,
                                 addonLogo = cached.addonLogo,
                                 streamDescription = cached.streamDescription,
@@ -812,7 +813,9 @@ class StreamScreenViewModel @Inject constructor(
             }
             val sourceOrder = com.nuvio.tv.core.usenet.BuiltInUsenetOrder.sourceOrder(installedAddons, usenetAddonsAbove)
             autoPlayInstalledAddonNames = installedAddonOrder.toSet()
-            addonOrderNames = installedAddonOrder
+            // Includes built-in Usenet at its configured add-on position: the list body groups by
+            // this same order, and unknown names rank last.
+            addonOrderNames = sourceOrder
             val directDebridSourceNames = emptyList<String>()
             val directDebridAvailable = false
             val persistedBingeGroup = if (playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode &&
@@ -1611,19 +1614,21 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     private fun arrangeUsenetOutcomes(unplayable: com.nuvio.tv.core.usenet.UnplayableReleases) {
-        val availableFirst = usenetSourceSettings.read().availableFirst
+        // Reading the encrypted sources can fail after a restore or a lost keystore key; this
+        // collector runs on the main thread, so an uncaught throw would crash the app.
+        val availableFirst = runCatching { usenetSourceSettings.read().availableFirst }.getOrDefault(false)
+        var changed = false
         updateUiStateIfChanged { state ->
             val groups = com.nuvio.tv.core.usenet.BuiltInUsenetService.arrangeOutcomes(state.addonStreams, unplayable::contains,
                 unplayable::played, availableFirst, unplayable::sibling)
             if (groups == state.addonStreams) return@updateUiStateIfChanged state
-            val allStreams = groups.flatMap { it.streams }
-            val fullFiltered = state.selectedAddonFilter?.let { filter -> allStreams.filter { it.addonName == filter } } ?: allStreams
-            streamFilterFullList = fullFiltered
-            val pageEnd = state.filteredStreams.size.coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
-                .coerceAtMost(fullFiltered.size)
-            state.copy(addonStreams = groups, allStreams = allStreams,
-                filteredStreams = if (pageEnd >= fullFiltered.size) fullFiltered else fullFiltered.subList(0, pageEnd))
+            changed = true
+            // Only the source data changes here. Rebuild the view through the normal path, or a
+            // failed release would resurrect links hidden by Filters/Instant only/BadStreamLinks
+            // and drop the chosen sort.
+            state.copy(addonStreams = groups, allStreams = groups.flatMap { it.streams })
         }
+        if (changed) rebuildViewAsync()
     }
 
     private fun filterByAddon(addonName: String?) {
@@ -1887,7 +1892,12 @@ class StreamScreenViewModel @Inject constructor(
         com.nuvio.tv.core.usenet.UsenetSidecar.peek()?.release(url)
     }
 
-    fun abandonPendingUsenetPlayback() = pendingUsenetPlayback.release()
+    fun abandonPendingUsenetPlayback() {
+        pendingUsenetPlayback.release()
+        // A dismissed player-choice dialog must not leave the screen believing a Usenet
+        // selection still owns the prefetch.
+        usenetSelectionStarted = false
+    }
 
 
     suspend fun resolveStreamForPlayback(stream: Stream, saveLastLink: Boolean = true): StreamPlaybackInfo? {
@@ -1977,9 +1987,12 @@ class StreamScreenViewModel @Inject constructor(
      * the downloads screen reports. HLS and other segmented sources are refused up front, so the
      * Download action is not offered for them at all.
      */
-    fun canDownload(info: StreamPlaybackInfo, settings: LiveTvSettings?): Boolean = VodDownloads.canDownload(
-        downloadRequest(info, settings)
-    )
+    fun canDownload(info: StreamPlaybackInfo, settings: LiveTvSettings?): Boolean {
+        // A Usenet release is served by a sidecar session that ends with this screen (and with
+        // the player): the download would lose its source when that session is released.
+        if (com.nuvio.tv.core.usenet.UsenetSidecar.isSessionUrl(info.url.orEmpty())) return false
+        return VodDownloads.canDownload(downloadRequest(info, settings))
+    }
 
     /** Starts saving a resolved source, to [destinationId]. Returns false when it can't be saved. */
     fun startDownload(
@@ -1987,13 +2000,17 @@ class StreamScreenViewModel @Inject constructor(
         destinationId: String,
         permissionConfirmed: Boolean,
         settings: LiveTvSettings?
-    ): Boolean = VodDownloads.start(
-        context,
-        downloadRequest(info, settings),
-        destinationId,
-        permissionConfirmed
-    ) { url, headers, method, connectTimeout, readTimeout ->
-        PlayerPlaybackNetworking.openConnection(url, headers, method, connectTimeout, readTimeout)
+    ): Boolean {
+        // A sidecar session URL is not a durable source; see canDownload.
+        if (com.nuvio.tv.core.usenet.UsenetSidecar.isSessionUrl(info.url.orEmpty())) return false
+        return VodDownloads.start(
+            context,
+            downloadRequest(info, settings),
+            destinationId,
+            permissionConfirmed
+        ) { url, headers, method, connectTimeout, readTimeout ->
+            PlayerPlaybackNetworking.openConnection(url, headers, method, connectTimeout, readTimeout)
+        }
     }
 
     /** The download setting pair, read once by the screen: they decide where the poster goes. */
@@ -2337,11 +2354,21 @@ class StreamScreenViewModel @Inject constructor(
 
     private fun prefetchTopUsenet(streams: List<Stream> = _uiState.value.allStreams) {
         if (usenetSelectionStarted || !hostInForeground.value) return
-        streams.firstOrNull { it.isUsenet() }?.let {
-            val sidecar = com.nuvio.tv.core.usenet.UsenetSidecar.get(context)
-            sidecar.prewarmForSources()
-            sidecar.prefetch(usenetPrefetchOwner, it, season, episode, playbackProfileId)
-        }
+        val settings = currentViewSettings()
+        // Only a link the user can actually see: a hidden or marked-bad release must not open
+        // NNTP connections. Prefetch is also off by default: don't start the 100+ MB sidecar on
+        // browsing alone, only when a release is opened.
+        val candidate = streams.firstOrNull {
+            it.isUsenet() && !com.nuvio.tv.data.local.BadStreamLinks.isBad(it) &&
+                (!settings.instantOnly || com.nuvio.tv.core.debrid.DirectDebridStreamFilter.isInstantCandidate(it)) &&
+                settings.filters.matches(it)
+        } ?: return
+        val prefetchEnabled = runCatching { com.nuvio.tv.core.usenet.UsenetSettings.read(context).prefetchResults }
+            .getOrDefault(false)
+        if (!prefetchEnabled) return
+        val sidecar = com.nuvio.tv.core.usenet.UsenetSidecar.get(context)
+        sidecar.prewarmForSources()
+        sidecar.prefetch(usenetPrefetchOwner, candidate, season, episode, playbackProfileId)
     }
     private var externalOverlayHideJob: kotlinx.coroutines.Job? = null
 
@@ -2479,6 +2506,7 @@ class StreamScreenViewModel @Inject constructor(
                     audioDelayMs = playbackInfo.audioDelayMs,
                     audioDelayLanguage = playbackInfo.audioDelayLanguage,
                     clearKeys = playbackInfo.clearKeys,
+                    declaredType = playbackInfo.streamType,
                     addonName = playbackInfo.addonName,
                     addonLogo = playbackInfo.addonLogo,
                     streamDescription = playbackInfo.streamDescription

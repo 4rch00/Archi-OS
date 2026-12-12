@@ -32,6 +32,8 @@ data class CachedStreamLink(
     val audioDelayMs: Int? = null,
     val audioDelayLanguage: String? = null,
     val clearKeys: String? = null,
+    /** The add-on's declared kind ("hls"/"dash"), when the URL itself does not say. */
+    val declaredType: String? = null,
     val addonName: String? = null,
     val addonLogo: String? = null,
     val streamDescription: String? = null
@@ -70,6 +72,7 @@ class StreamLinkCacheDataStore @Inject constructor(
         audioDelayMs: Int? = null,
         audioDelayLanguage: String? = null,
         clearKeys: String? = null,
+        declaredType: String? = null,
         addonName: String? = null,
         addonLogo: String? = null,
         streamDescription: String? = null
@@ -96,6 +99,7 @@ class StreamLinkCacheDataStore @Inject constructor(
             audioDelayMs?.let { put("audioDelayMs", it) }
             audioDelayLanguage?.let { put("audioDelayLanguage", it) }
             clearKeys?.let { put("clearKeys", it) }
+            declaredType?.let { put("declaredType", it) }
             addonName?.let { put("addonName", it) }
             addonLogo?.let { put("addonLogo", it) }
             streamDescription?.let { put("streamDescription", it) }
@@ -166,6 +170,7 @@ class StreamLinkCacheDataStore @Inject constructor(
                 audioDelayMs = if (json.has("audioDelayMs")) json.optInt("audioDelayMs") else null,
                 audioDelayLanguage = json.optString("audioDelayLanguage", "").ifBlank { null },
                 clearKeys = json.optString("clearKeys", "").ifBlank { null },
+                declaredType = json.optString("declaredType", "").ifBlank { null },
                 addonName = json.optString("addonName", "").ifBlank { null },
                 addonLogo = json.optString("addonLogo", "").ifBlank { null },
                 streamDescription = json.optString("streamDescription", "").ifBlank { null }

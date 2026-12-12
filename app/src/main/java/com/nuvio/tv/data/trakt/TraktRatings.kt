@@ -68,6 +68,9 @@ class TraktRatings @Inject constructor(
         val syncIds = ids.toSyncIds() ?: return notFound()
         val type = media.ratingType()
         val episode = if (type == TraktRatingType.EPISODE) resolveTraktEpisode(media) else null
+        // Resolving an episode takes network work: a profile switch meanwhile must not write
+        // this profile's rating through the newly active profile's Trakt account.
+        if (profileId != profiles.activeProfileId.value) return notFound()
         val body = ratingRequest(type, ids, rating, episode)
         val succeeded = if (rating == null) {
             val response = authService.executeAuthorizedWriteRequest { auth -> api.removeRatings(auth, body) }
@@ -80,6 +83,7 @@ class TraktRatings @Inject constructor(
                 (added?.movies ?: 0) + (added?.shows ?: 0) + (added?.episodes ?: 0) > 0
         }
         if (!succeeded) return notFound()
+        if (profileId != profiles.activeProfileId.value) return notFound()
         syncRepository.commit(
             TraktMutationReceipt.RatingChanged(
                 type = type,

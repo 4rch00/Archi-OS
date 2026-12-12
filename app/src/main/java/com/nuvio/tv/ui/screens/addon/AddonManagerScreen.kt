@@ -479,6 +479,10 @@ fun AddonManagerScreen(
 
     val addonOrderScrollState = rememberScrollState()
     val addonOrderMovingIndex = uiState.installedAddons.indexOfFirst { it.baseUrl == uiState.movingAddonKey }
+    // The built-in Usenet row moves between list items, so its node is recreated: one stable
+    // requester lets focus follow it instead of being lost after each move.
+    val usenetCardFocus = remember { FocusRequester() }
+    val usenetCardScope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
@@ -755,9 +759,9 @@ fun AddonManagerScreen(
                                     if (enabled && uiState.builtInUsenet?.firstUseAccepted == false) usenetNotice = true
                                     else viewModel.setBuiltInUsenetEnabled(enabled)
                                 },
-                                isReadOnly = viewModel.isReadOnly,
+                                isReadOnly = viewModel.isReadOnly || uiState.movingAddonKey != null,
                                 showReorder = !isEssential,
-                                toggleFocusRequester = null
+                                toggleFocusRequester = usenetCardFocus
                             )
                         }
                     }
@@ -773,15 +777,28 @@ fun AddonManagerScreen(
                         enabled = uiState.builtInUsenet?.enabled == true,
                         canMoveUp = (usenetIndex ?: 0) > 0,
                         canMoveDown = (usenetIndex ?: 0) < uiState.installedAddons.size,
-                        onMoveUp = { viewModel.moveBuiltInUsenetUp() },
-                        onMoveDown = { viewModel.moveBuiltInUsenetDown() },
+                        onMoveUp = {
+                            viewModel.moveBuiltInUsenetUp()
+                            usenetCardScope.launch {
+                                kotlinx.coroutines.delay(120)
+                                runCatching { usenetCardFocus.requestFocus() }
+                            }
+                        },
+                        onMoveDown = {
+                            viewModel.moveBuiltInUsenetDown()
+                            usenetCardScope.launch {
+                                kotlinx.coroutines.delay(120)
+                                runCatching { usenetCardFocus.requestFocus() }
+                            }
+                        },
                         onEnabledChange = { enabled ->
                             if (enabled && uiState.builtInUsenet?.firstUseAccepted == false) usenetNotice = true
                             else viewModel.setBuiltInUsenetEnabled(enabled)
                         },
-                        isReadOnly = viewModel.isReadOnly,
+                        // An add-on move owns OK: the row must not take focus or confirm the move.
+                        isReadOnly = viewModel.isReadOnly || uiState.movingAddonKey != null,
                         showReorder = !isEssential,
-                        toggleFocusRequester = null
+                        toggleFocusRequester = usenetCardFocus
                     )
                 }
                 if (usenetIndex != null && addonIdx == usenetIndex) renderUsenetCard()

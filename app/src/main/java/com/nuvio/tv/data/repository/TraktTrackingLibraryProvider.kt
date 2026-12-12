@@ -56,6 +56,9 @@ class TraktTrackingLibraryProvider @Inject constructor(
     override fun observeMembership(itemId: String, itemType: String) =
         service.observeMembership(itemId, itemType)
 
+    /** The service resolves the entry's aliases (IMDb/TMDB/Trakt), not just its stored id. */
+    override fun observeMembershipLookup() = service.observeMembershipLookup()
+
     override val defaultToggleIsWatchlist: Boolean get() = true
 
     override fun toggledDefaultMembership(

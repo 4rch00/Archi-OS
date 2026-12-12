@@ -222,6 +222,22 @@ object RecordingResume {
         return if (p.size >= needed) p[needed - 1].toLongOrNull() ?: 0L else 0L
     }
 
+    /** A stamp further ahead than this is a wrong device clock, not a newer change. */
+    private const val CLOCK_AHEAD_TOLERANCE_MS = 5L * 60 * 1000
+
+    /**
+     * [v] with a wildly future change time replaced by [now]: a TV whose clock runs ahead must
+     * not pin a "watched"/"cleared" mark for days in the synced copy.
+     */
+    internal fun canonical(v: String, now: Long = System.currentTimeMillis()): String {
+        val p = v.split(',')
+        val needed = if (p[0] == WATCHED || p[0] == CLEARED) 2 else 3
+        if (p.size < needed) return v
+        val at = p[needed - 1].toLongOrNull() ?: return v
+        if (at <= now + CLOCK_AHEAD_TOLERANCE_MS) return v
+        return (p.take(needed - 1) + now.toString()).joinToString(",")
+    }
+
     fun contentIdFor(recordingId: String) = PREFIX + recordingId
     /** YouTube fork: YouTube videos use the same path: own resume point, never Continue Watching, history or Trakt. */
     const val YOUTUBE_CONTENT_TYPE = "youtube"
@@ -296,8 +312,9 @@ object RecordingResume {
         val remote = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return false
         val p = prefs(context)
         var edit: android.content.SharedPreferences.Editor? = null
+        val now = System.currentTimeMillis()
         remote.keys().forEach { id ->
-            val r = remote.optString(id).takeIf { it.isNotBlank() } ?: return@forEach
+            val r = remote.optString(id).takeIf { it.isNotBlank() }?.let { canonical(it, now) } ?: return@forEach
             val l = p.getString(id, null)
             if (stamp(r) > stamp(l) && r != l) {
                 if (edit == null) edit = p.edit()
@@ -314,23 +331,37 @@ object RecordingResume {
         val p = prefs(context)
         val now = System.currentTimeMillis()
         var upgraded: android.content.SharedPreferences.Editor? = null
+        val forgotten = ArrayList<String>()
         p.all.forEach { (id, any) ->
             var v = any as? String ?: return@forEach
+            v = canonical(v, now)
             if (stamp(v) == 0L) {
-                // Saved before times were kept: it counts as changed now, so it syncs up once.
+                // Saved before times were kept: it carries no time at all. It may be pushed once
+                // only when the account has nothing for this recording; stamping it "now" over a
+                // newer synced spot would un-watch it on every device.
                 v = "$v,$now"
+                if (upgraded == null) upgraded = p.edit()
+                upgraded!!.putString(id, v)
+                if (!out.has(id)) out.put(id, v)
+                return@forEach
+            }
+            if (v != any) {
                 if (upgraded == null) upgraded = p.edit()
                 upgraded!!.putString(id, v)
             }
             if (stamp(v) > stamp(out.optString(id))) out.put(id, v)
+            if (v.substringBefore(',') == CLEARED && now - stamp(v) > FORGET_CLEARED_AFTER_MS) forgotten += id
         }
         upgraded?.apply()
+        if (forgotten.isNotEmpty()) p.edit().also { edit -> forgotten.forEach { edit.remove(it) } }.apply()
         // Cleared entries stop being kept after a while (they only exist so the clearing syncs).
         out.keys().asSequence().toList().forEach { id ->
             val v = out.optString(id)
             if (v.substringBefore(',') == CLEARED && now - stamp(v) > FORGET_CLEARED_AFTER_MS) out.remove(id)
         }
-        return out.toString()
+        // Nothing to sync yet: leave the key unset rather than writing an empty blob that makes
+        // the whole Live TV setup look changed on the first start after the update.
+        return if (out.length() == 0 && current.isBlank()) current else out.toString()
     }
 
     /** Puts [id]'s entry in the synced copy: at once for watched/cleared, within a minute for a position. */
@@ -344,7 +375,7 @@ object RecordingResume {
             if (!now) kotlinx.coroutines.delay(MIRROR_DELAY_MS)
             synchronized(mirrorLock) { mirrorPending.remove(id) }
             runCatching {
-                val value = prefs(app).getString(id, null) ?: return@launch
+                val value = prefs(app).getString(id, null)?.let { canonical(it) } ?: return@launch
                 writeSynced?.invoke { current ->
                     val o = runCatching { org.json.JSONObject(current.ifBlank { "{}" }) }.getOrDefault(org.json.JSONObject())
                     if (stamp(value) > stamp(o.optString(id))) o.put(id, value)

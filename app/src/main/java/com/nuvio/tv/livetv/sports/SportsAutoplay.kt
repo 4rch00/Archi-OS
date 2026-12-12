@@ -8,12 +8,17 @@ enum class SportsAutoplayMode { OFF, IMMEDIATE, CHECK }
 
 internal object SportsAutoplay {
     const val DEFAULT_CHECKS = 3
-    const val PER_STREAM_MS = 7_000L
+    // The queue-side budget is a backstop: the fork's probe engine already bounds a check at
+    // 7 s (15 s for add-on sources), so a shorter queue timer would throw away its results.
+    const val PER_STREAM_MS = 15_000L
     val checkChoices = listOf(1, 2, 3, 4, 5)
 
     fun checkCount(count: Int): Int = count.takeIf { it in checkChoices } ?: DEFAULT_CHECKS
 
-    fun checkWindow(count: Int): Long = minOf(20_000L, PER_STREAM_MS * count.coerceIn(1, checkChoices.last()) + 1_000L)
+    // Sequential checks: each can take its full budget plus cleanup. The old 20 s cap cut the
+    // third check of the default 3 and made 4/5 unusable.
+    fun checkWindow(count: Int): Long =
+        minOf(60_000L, PER_STREAM_MS * count.coerceIn(1, checkChoices.last()) + 5_000L)
 
     fun candidates(matches: List<ChannelMatch>, sort: SportsChannelSort): List<ChannelMatch> =
         sort.ordered(matches.distinctBy { it.channel.key }) { 0 }

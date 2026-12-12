@@ -17,7 +17,6 @@ import com.nuvio.tv.data.trakt.TraktSyncRemote
 import com.nuvio.tv.data.trakt.TraktSyncStorage
 import com.nuvio.tv.data.repository.TraktTrackingLibraryProvider
 import com.nuvio.tv.data.repository.TraktTrackingProvider
-import com.nuvio.tv.data.repository.TraktPersonalRatings
 import com.nuvio.tv.data.simkl.SimklLibraryService
 import com.nuvio.tv.core.tracking.TrackingHistoryWriter
 import com.nuvio.tv.core.tracking.TrackingProgressProvider
@@ -70,10 +69,6 @@ abstract class TrackingModule {
     @Binds
     @IntoSet
     abstract fun bindTraktRatings(provider: TraktRatings): TrackingRatingProvider
-
-    @Binds
-    @IntoSet
-    abstract fun bindTraktPersonalRatings(provider: TraktPersonalRatings): TrackingRatingProvider
 
     @Binds
     @Singleton

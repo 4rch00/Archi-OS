@@ -137,15 +137,20 @@ internal class SportsProbeQueue(
         val next = channels.distinctBy { it.key }.associateByTo(linkedMapOf()) { it.key }
         val newPage = event != eventId
         val changedChannels = this.channels != next
-        val changedAutomatic = this.automatic != automatic || this.probeTimeoutMs != probeTimeoutMs
-        if (newPage || changedChannels || changedAutomatic) {
-            cancelCurrent()
-            completed.clear()
+        val changedAutomatic = this.automatic != automatic
+        // A shorter timeout for an autoplay check is not a new lease: it must not cancel a
+        // running manual recheck or drop the results already gathered.
+        val changedBudget = this.probeTimeoutMs != probeTimeoutMs
+        if (newPage || changedChannels || changedAutomatic || changedBudget) {
+            if (newPage || changedChannels || changedAutomatic) {
+                cancelCurrent()
+                completed.clear()
+            }
             if (newPage) priority = emptyList()
             if (newPage || changedAutomatic) {
                 pendingRecheck.clear()
                 requested = automatic
-            } else {
+            } else if (changedChannels) {
                 pendingRecheck.removeAll { key -> this.channels[key] != next[key] }
             }
             event = eventId
@@ -181,6 +186,7 @@ internal class SportsProbeQueue(
         historyKeys = emptyMap()
         priority = emptyList()
         requested = false
+        probeTimeoutMs = null
         pendingRecheck.clear()
         completed.clear()
         seed()
@@ -213,6 +219,7 @@ internal class SportsProbeQueue(
 
     fun stop() {
         requested = false
+        probeTimeoutMs = null
         pendingRecheck.clear()
         cancelCurrent()
         seed()

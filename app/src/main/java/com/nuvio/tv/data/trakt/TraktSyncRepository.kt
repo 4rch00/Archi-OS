@@ -11,6 +11,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,11 +48,33 @@ class TraktSyncRepository @Inject constructor(
         scope.launch {
             profileManager.activeProfileId.collect { profileId ->
                 if (loadedProfileId != profileId) {
+                    val previousProfile = loadedProfileId
                     profileGeneration += 1L
                     loadedProfileId = null
                     _state.value = TraktSyncState()
                     _projection.value = TraktSnapshotProjection.Empty
                     loadProfile(profileId)
+                    // Only a change of profile: startup refresh already comes from the progress
+                    // provider's load-on-start. A profile with no snapshot yet is pulled at once,
+                    // so switching to it does not show an empty Continue Watching until resume;
+                    // one with a stored snapshot serves it and refreshes on the next resume.
+                    if (previousProfile != null && !_state.value.snapshot.isInitialized) {
+                        refreshAsync(TrackingRefreshIntent.INVALIDATED)
+                    }
+                }
+            }
+        }
+        // The old progress service polled every minute. A TV can sit on Home for hours, so
+        // progress changes made elsewhere must still arrive without a resume or a write. The
+        // refresh gate's own interval policy decides when this actually fetches.
+        scope.launch {
+            while (isActive) {
+                delay(60_000)
+                try {
+                    refresh(TrackingRefreshIntent.AUTOMATIC)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
                 }
             }
         }

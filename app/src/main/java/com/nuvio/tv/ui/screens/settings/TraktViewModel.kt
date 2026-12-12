@@ -64,6 +64,8 @@ class TraktViewModel @Inject constructor(
     private val traktSyncRepository: TraktSyncRepository,
     private val traktStatsService: TraktStatsService,
     private val traktLibraryService: TraktLibraryService,
+    private val traktPersonalRatings: com.nuvio.tv.data.repository.TraktPersonalRatings,
+    private val trackingRatings: com.nuvio.tv.core.tracking.TrackingRatings,
     private val traktSettingsDataStore: TraktSettingsDataStore,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -204,6 +206,8 @@ class TraktViewModel @Inject constructor(
             traktAuthService.revokeAndLogout()
             traktLibraryService.clearCurrentProfile()
             traktSyncRepository.clearCurrentProfile()
+            traktPersonalRatings.clear()
+            trackingRatings.clear()
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -329,6 +333,14 @@ class TraktViewModel @Inject constructor(
         }
 
         if (mode == TraktConnectionMode.CONNECTED && connectedIdentityChanged) {
+            // A different Trakt account on this profile: the old account's library, progress
+            // snapshots and remembered stars must not be served under the new one.
+            viewModelScope.launch {
+                traktLibraryService.clearCurrentProfile()
+                traktSyncRepository.clearCurrentProfile()
+            }
+            traktPersonalRatings.clear()
+            trackingRatings.clear()
             loadConnectedStats()
         } else if (mode == TraktConnectionMode.CONNECTED && lastMode == null) {
             loadConnectedStats()
@@ -460,7 +472,10 @@ class TraktViewModel @Inject constructor(
                     }
 
                     is TraktTokenPollResult.Approved -> {
+                        traktLibraryService.clearCurrentProfile()
                         traktSyncRepository.clearCurrentProfile()
+                        traktPersonalRatings.clear()
+                        trackingRatings.clear()
                         traktSyncRepository.refreshAsync(TrackingRefreshIntent.INVALIDATED)
                         _uiState.update {
                             it.copy(

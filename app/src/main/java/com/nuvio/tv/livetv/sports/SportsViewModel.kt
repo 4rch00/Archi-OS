@@ -194,6 +194,10 @@ class SportsViewModel @Inject constructor(
         val candidates = SportsAutoplay.candidates(matches, sort)
         if (candidates.isEmpty()) return null
         if (mode != SportsAutoplayMode.CHECK) return candidates.firstOrNull { channelProbeHost.playbackGuard(it.channel)() }
+        // An explicit Watch press wins over a preview already in the window: while it renders the
+        // queue defers every candidate ("Video playing"), and the check would fall back instantly.
+        playback.stop()
+        channelProbeHost.stopAndJoin()
         // Keep the playback guard tied to the current profile, even if the check page has closed.
         val checks = channelProbeHost.checkForAutoplay(event.id, candidates.take(SportsAutoplay.checkCount(limit)).map { it.channel })
         return SportsAutoplay.pick(candidates, checks, sort) { channelProbeHost.playbackGuard(it.channel)() }

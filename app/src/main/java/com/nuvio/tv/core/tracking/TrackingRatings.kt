@@ -47,6 +47,17 @@ class TrackingRatings @Inject constructor(
     private val providersById = providers.associateBy(TrackingRatingProvider::providerId)
     private val recent = MutableStateFlow<Map<String, Double?>>(emptyMap())
 
+    init {
+        // A duplicated provider id would silently drop one implementation (associateBy keeps the
+        // last), leaving ratings served by whichever binding happened to come last.
+        require(providersById.size == providers.size) { "Duplicate tracking rating provider id" }
+    }
+
+    /** Drop optimistic/remembered stars, e.g. after connecting a different account. */
+    fun clear() {
+        recent.value = emptyMap()
+    }
+
     val source: StateFlow<TrackingProviderId?> = settings.ratingSource
 
     fun observe(media: TrackingMediaReference): Flow<TrackingRatingState> =

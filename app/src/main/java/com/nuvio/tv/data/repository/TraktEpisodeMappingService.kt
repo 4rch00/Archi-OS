@@ -209,53 +209,64 @@ class TraktEpisodeMappingService @Inject constructor(
             return try { other?.await() ?: emptyList() } catch (_: Exception) { emptyList() }
         }
 
-        val seasonsResponse = traktAuthService.executeAuthorizedRequest { authHeader ->
-            traktApi.getShowSeasons(
-                authorization = authHeader,
-                id = showLookupId,
-                extended = "full,episodes"
-            )
-        } ?: run {
-            cleanupTraktFlight(showLookupId)
-            return emptyList()
-        }
-        if (!seasonsResponse.isSuccessful) {
-            Log.w(
-                TAG,
-                "getTraktEpisodes: seasons request failed code=${seasonsResponse.code()} id=$showLookupId"
-            )
-            cleanupTraktFlight(showLookupId)
-            return emptyList()
-        }
-
-        val traktEpisodes = seasonsResponse.body()
-            .orEmpty()
-            .asSequence()
-            .filter { (it.number ?: 0) > 0 }
-            .sortedBy { it.number }
-            .flatMap { seasonDto ->
-                seasonDto.episodes.orEmpty().asSequence()
-                    .mapNotNull { episodeDto ->
-                        val seasonNumber = episodeDto.season ?: seasonDto.number ?: return@mapNotNull null
-                        val episodeNumber = episodeDto.number ?: return@mapNotNull null
-                        EpisodeMappingEntry(
-                            season = seasonNumber,
-                            episode = episodeNumber,
-                            title = episodeDto.title,
-                            airedAtMs = parseEpisodeAiredAtMs(episodeDto.firstAired)
-                        )
-                    }
+        try {
+            val seasonsResponse = traktAuthService.executeAuthorizedRequest { authHeader ->
+                traktApi.getShowSeasons(
+                    authorization = authHeader,
+                    id = showLookupId,
+                    extended = "full,episodes"
+                )
+            } ?: run {
+                deferred.complete(emptyList())
+                return emptyList()
             }
-            .toList()
-
-        if (traktEpisodes.isNotEmpty()) {
-            cacheMutex.withLock {
-                traktEpisodesCache[showLookupId] = traktEpisodes
+            if (!seasonsResponse.isSuccessful) {
+                Log.w(
+                    TAG,
+                    "getTraktEpisodes: seasons request failed code=${seasonsResponse.code()} id=$showLookupId"
+                )
+                deferred.complete(emptyList())
+                return emptyList()
             }
+
+            val traktEpisodes = seasonsResponse.body()
+                .orEmpty()
+                .asSequence()
+                .filter { (it.number ?: 0) > 0 }
+                .sortedBy { it.number }
+                .flatMap { seasonDto ->
+                    seasonDto.episodes.orEmpty().asSequence()
+                        .mapNotNull { episodeDto ->
+                            val seasonNumber = episodeDto.season ?: seasonDto.number ?: return@mapNotNull null
+                            val episodeNumber = episodeDto.number ?: return@mapNotNull null
+                            EpisodeMappingEntry(
+                                season = seasonNumber,
+                                episode = episodeNumber,
+                                title = episodeDto.title,
+                                airedAtMs = parseEpisodeAiredAtMs(episodeDto.firstAired)
+                            )
+                        }
+                }
+                .toList()
+
+            if (traktEpisodes.isNotEmpty()) {
+                cacheMutex.withLock {
+                    traktEpisodesCache[showLookupId] = traktEpisodes
+                }
+            }
+            deferred.complete(traktEpisodes)
+            return traktEpisodes
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Waiters must not be left awaiting a flight whose owner went away (navigation or a
+            // cancelled rating), or every later lookup for this show hangs on that deferred.
+            deferred.complete(emptyList())
+            throw cancelled
+        } catch (error: Throwable) {
+            deferred.completeExceptionally(error)
+            throw error
+        } finally {
+            cleanupTraktFlight(showLookupId)
         }
-        deferred.complete(traktEpisodes)
-        cleanupTraktFlight(showLookupId)
-        return traktEpisodes
     }
 
     private suspend fun cleanupTraktFlight(showLookupId: String) {

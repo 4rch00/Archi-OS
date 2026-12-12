@@ -17,7 +17,11 @@ internal fun episodeNumbers(videoId: String): Pair<Int?, Int?> {
 internal fun builtInUsenetCanSearch(type: String, videoId: String): Boolean {
     val kind = type.lowercase()
     if (kind !in BUILT_IN_USENET_TYPES) return false
-    if (kind == "movie") return true
+    // The indexers are searched by IMDb/TMDb id. A media-server or other provider id (plex:,
+    // jellyfin:, kitsu:) has no release to find and must not offer Play on its own.
+    val searchableId = videoId.startsWith("tt") || videoId.startsWith("tmdb:")
+    if (kind == "movie") return searchableId
+    if (!searchableId) return false
     val (season, episode) = episodeNumbers(videoId)
     return season != null && season >= 0 && episode != null && episode >= 1
 }

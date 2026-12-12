@@ -95,6 +95,7 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
                         contentLanguage = contentLanguage,
                         year = year,
                         clearKeys = currentClearKeys,
+                        declaredType = currentDeclaredType,
                         addonName = currentAddonName,
                         addonLogo = currentAddonLogo,
                         streamDescription = currentStreamDescription
@@ -321,10 +322,12 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
             val wasRememberingAudioDelayPerDevice = rememberAudioDelayPerDeviceEnabled
             rememberAudioDelayPerDeviceEnabled = settings.rememberAudioDelayPerDevice
             // A ClearKey HLS stream plays on ExoPlayer whatever the setting: see initializePlayer.
-            val resolvedInternalPlayerEngine = if (clearKeysNeedExoPlayer) {
-                InternalPlayerEngine.EXOPLAYER
-            } else {
-                runtimeInternalPlayerEngineOverride ?: resolvedAutoPlayerEngine ?: settings.internalPlayerEngine
+            // This fork's libVLC cannot decrypt ClearKey at all, so it is skipped for those too.
+            val chosenEngine = runtimeInternalPlayerEngineOverride ?: resolvedAutoPlayerEngine ?: settings.internalPlayerEngine
+            val resolvedInternalPlayerEngine = when {
+                clearKeysNeedExoPlayer -> InternalPlayerEngine.EXOPLAYER
+                currentClearKeys != null && chosenEngine == InternalPlayerEngine.VLC_PLAYER -> InternalPlayerEngine.EXOPLAYER
+                else -> chosenEngine
             }
             val resolvedAudioAmplificationDb = when {
                 !hasInitializedAudioAmplificationForSession -> {

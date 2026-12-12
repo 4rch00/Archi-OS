@@ -60,6 +60,9 @@ internal fun PlayerRuntimeController.startInitialPlaybackIfNeeded() {
                 Log.d("PlayerStartup", "Torrent stream ready: $localUrl")
                 currentStreamUrl = localUrl
                 currentHeaders = emptyMap()
+                // A local torrent URL is never DRM-protected, even if the route carried keys.
+                currentClearKeys = null
+                currentDeclaredType = null
                 recordDistinctPluginPlay(
                     bingeGroup = navigationArgs.bingeGroup,
                     playbackIdentity = infoHash
