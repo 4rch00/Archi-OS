@@ -781,10 +781,10 @@ private fun PosterCard(
                 },
             // No zoom on focus: the halo alone marks the focused poster.
             scale = androidx.tv.material3.CardDefaults.scale(focusedScale = 1f, pressedScale = 1f),
-            // No grey outline on focus: the glow alone marks the focused poster.
+            // Halo plus a real outline: the glow alone vanishes over bright artwork.
             border = androidx.tv.material3.CardDefaults.border(
                 focusedBorder = androidx.tv.material3.Border(
-                    border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent),
+                    border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
                 ),
             ),
         ) {
@@ -829,7 +829,7 @@ private fun CurioPosterMenu(
     // choice. Only a fresh press (a DOWN that is not a repeat) and its release count.
     var freshPress by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        withFrameNanos { }
+        delay(60)
         runCatching { firstChoice.requestFocus() }
     }
     Dialog(
@@ -940,7 +940,7 @@ internal fun MenuRateButton(currentRating: CurioReaction?, onRate: (CurioReactio
     // Focus moves onto the first rating when the card opens, and back onto this button when it closes.
     LaunchedEffect(cardOpen) {
         if (cardOpen) {
-            withFrameNanos { }
+            delay(60)
             runCatching { firstChoice.requestFocus() }
         }
     }
@@ -1124,7 +1124,7 @@ internal fun CurioBackdrop() {
 }
 
 /** The height of a header choice, the same as the mood focus rectangle. */
-private val GlassChipHeight = 34.dp
+private val GlassChipHeight = 48.dp
 
 /**
  * A rectangle for the header choices, drawn the same way as the mood focus: a frosted white sheen with a

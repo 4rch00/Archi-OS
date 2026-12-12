@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
@@ -650,7 +651,14 @@ internal fun LiveTvSettingsContent(
                             subtitle = "Custom 24/7 channel",
                             value = "Remove",
                             leadingIcon = Icons.Default.LiveTv,
-                            onClick = { viewModel.removeSeriesChannel(seriesId) }
+                            trailingIcon = Icons.Default.Delete,
+                            onClick = {
+                                confirm(
+                                    "Remove this 24/7 channel?",
+                                    "\"${name.ifBlank { seriesId }}\" will be taken out of Live TV. Its recordings stay.",
+                                    "Remove"
+                                ) { viewModel.removeSeriesChannel(seriesId) }
+                            }
                         )
                     }
                     SettingsActionRow(
