@@ -2211,6 +2211,9 @@ class LiveTvRepository @Inject constructor(
             .getOrNull()?.takeIf { it.isNotEmpty() } ?: _programs.value[channelKey].orEmpty()
     }
 
+    // No placement tags in this fork: listings are keyed by the channel key as-is.
+    private fun guideKeyFor(key: String): String = key
+
     /** A channel's stored listings between [fromMs] and [toMs] (a series' backup copy looks for its airing). */
     suspend fun listingsBetween(channelKey: String, fromMs: Long, toMs: Long): List<EpgProgram> = withContext(Dispatchers.IO) {
         val key = guideKeyFor(channelKey)
