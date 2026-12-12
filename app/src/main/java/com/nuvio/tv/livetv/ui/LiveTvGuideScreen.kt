@@ -494,6 +494,8 @@ private fun LiveTvGuideScreenBody(
     val groupsListState = rememberLazyListState()
     val playlistListState = rememberLazyListState()
     var menuTarget by remember { mutableStateOf<MenuTarget?>(null) }
+    // Grouped channel whose copies are being picked (hold-OK menu "Choose stream").
+    var stationPickerFor by remember { mutableStateOf<LiveChannel?>(null) }
     var guideGearOpen by remember { mutableStateOf(false) }
     var guideFiltersOpen by remember { mutableStateOf(false) }
     val guideGearFocus = remember { FocusRequester() }
@@ -2363,6 +2365,8 @@ private fun LiveTvGuideScreenBody(
         menuTarget?.let { target ->
             ChannelContextMenu(
                 target = target,
+                streamCount = ui.alternatives(target.channel.key).size,
+                onChooseStream = { menuTarget = null; stationPickerFor = target.channel },
                 channelName = guideChannelName(target.channel),
                 englishEvent = target.channel.key in presentation.eventLabels,
                 reminderSet = target.block?.program?.let { p -> user.reminders.any { it.channelKey == target.channel.key && it.startMs == p.startMs } } == true,
@@ -2486,6 +2490,21 @@ private fun LiveTvGuideScreenBody(
                 onRefresh = { menuTarget = null; viewModel.refresh() },
                 onGuideDisplay = { menuTarget = null; guideGearOpen = true },
                 onSettings = { menuTarget = null; onOpenSettings() }
+            )
+        }
+        // "Choose stream": the grouped station's copies; picking one plays that copy.
+        stationPickerFor?.let { pickerChannel ->
+            val copies = ui.alternatives(pickerChannel.key)
+            ActionMenuDialog(
+                title = pickerChannel.name,
+                actions = copies.map { alt ->
+                    val source = playlistNames[alt.sourceId] ?: alt.sourceName
+                    (if (source.isNotBlank()) "${alt.name} · $source" else alt.name) to {
+                        stationPickerFor = null
+                        playChannel(alt)
+                    }
+                } + ("Close" to { stationPickerFor = null }),
+                onDismiss = { stationPickerFor = null }
             )
         }
         if (guideGearOpen && guideFiltersOpen) {
@@ -4207,6 +4226,9 @@ private fun ChannelContextMenu(
     onRestart: () -> Unit = {},
     /** Record a time you pick (channels with no listings: PPV events…). */
     onScheduleRecording: () -> Unit = {},
+    /** Copies grouped into this station (group duplicate channels); 2+ offers Choose stream. */
+    streamCount: Int = 0,
+    onChooseStream: () -> Unit = {},
     onSearch: () -> Unit,
     onRefresh: () -> Unit,
     onGuideDisplay: () -> Unit,
@@ -4228,6 +4250,7 @@ private fun ChannelContextMenu(
             item { MenuHeader("Watch", first = true) }
             item { MenuItem("Watch full screen", Modifier.focusRequester(first), onWatch) }
             item { MenuItem("Add to Multiview", onClick = { com.nuvio.tv.livetv.multiview.MultiviewQueue.addAndAnnounce(ch.key); onDismiss() }) }
+            if (streamCount > 1) item { MenuItem("Choose stream · $streamCount streams", onClick = onChooseStream) }
             // On now, with catch-up or a recording running: start it over (right under Watch).
             if (!generated && canRestart && (program == null || (now >= program.startMs && now < program.stopMs))) item {
                 MenuItem(restartLabel, onClick = onRestart)
