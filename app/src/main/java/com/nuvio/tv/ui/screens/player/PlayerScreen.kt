@@ -3668,10 +3668,7 @@ private fun PlayerControlsOverlay(
                             onFocused = onResetHideTimer,
                             onClick = onPlayPause,
                             forceLive = youtubeLive,
-                            infoText = playbackInfo,
-                            showChaptersButton = showYouTubeButton && uiState.chapters.isNotEmpty() &&
-                                !isLivePlayback && oneTubeShown(OneTubeControl.CHAPTERS),
-                            onShowChapters = onShowChaptersPanel
+                            infoText = playbackInfo
                         )
                     }
                 }
@@ -3809,7 +3806,11 @@ private fun PlayerControlsOverlay(
                             }
 
                             PlayerControlButton.CHAPTERS -> {
-                                if (!showYouTubeButton && uiState.chapters.isNotEmpty() && !isLivePlayback && PlayerControlButton.CHAPTERS !in hiddenControls) {
+                                // OneTube chapters sits in this bottom row too (gated by its own
+                                // CHAPTERS toggle), not in the top action row or floating under the bar.
+                                val showOneTubeChapters = showYouTubeButton && uiState.chapters.isNotEmpty() &&
+                                    !isLivePlayback && oneTubeShown(OneTubeControl.CHAPTERS)
+                                if (showOneTubeChapters || (!showYouTubeButton && uiState.chapters.isNotEmpty() && !isLivePlayback && PlayerControlButton.CHAPTERS !in hiddenControls)) {
                                     ControlButton(
                                         icon = Icons.AutoMirrored.Filled.Toc,
                                         contentDescription = stringResource(R.string.player_chapters),
@@ -4155,13 +4156,9 @@ private fun PlayerControlsProgressBarHost(
     /** YouTube live: show the live bar even when the player doesn't report the stream as live. */
     forceLive: Boolean = false,
     /** Speed and format text shown on the right, on the same line as the time. */
-    infoText: String? = null,
-    /** OneTube: a chapters button under the bar (the top control row stays uncrowded). */
-    showChaptersButton: Boolean = false,
-    onShowChapters: (() -> Unit)? = null
+    infoText: String? = null
 ) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
-    val chaptersFocusRequester = remember { FocusRequester() }
     val seekPreviewEnabled = rememberSeekPreviewEnabled(viewModel)
     val (previewController, scrubPosition) = rememberScrubPreview(
         viewModel,
@@ -4187,7 +4184,7 @@ private fun PlayerControlsProgressBarHost(
                 },
                 focusRequester = focusRequester,
                 upFocusRequester = upFocusRequester,
-                downFocusRequester = if (showChaptersButton) chaptersFocusRequester else downFocusRequester,
+                downFocusRequester = downFocusRequester,
                 onUpKey = onUpKey,
                 onFocused = onFocused,
                 onClick = onClick,
@@ -4207,22 +4204,11 @@ private fun PlayerControlsProgressBarHost(
     val timeText = if (live) null else
         "${formatTime(playbackTimeline.currentPosition)} / ${formatTime(playbackTimeline.duration)}"
     val underBar = listOfNotNull(infoText?.takeIf { it.isNotBlank() }, timeText).joinToString("   ")
-    if (underBar.isNotEmpty() || showChaptersButton) {
+    if (underBar.isNotEmpty()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = NuvioTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (showChaptersButton) {
-                ControlButton(
-                    icon = Icons.AutoMirrored.Filled.Toc,
-                    contentDescription = stringResource(R.string.player_chapters),
-                    onClick = { onShowChapters?.invoke() },
-                    focusRequester = chaptersFocusRequester,
-                    upFocusRequester = focusRequester,
-                    onDownKey = { downFocusRequester?.requestFocus() },
-                    onFocused = onFocused
-                )
-            }
             Text(
                 text = underBar,
                 modifier = Modifier.weight(1f),
