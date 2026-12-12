@@ -169,7 +169,20 @@ internal fun Modifier.sportsFrame(
             val topLeft = Offset(w / 2, w / 2)
             val box = Size(size.width - w, size.height - w)
             val corner = CornerRadius((radius.toPx() - w / 2).coerceAtLeast(0f))
-            if (focused) drawRoundRect(ring, topLeft = topLeft, size = box, cornerRadius = corner, style = Stroke(w))
+            if (focused) {
+                drawRoundRect(ring, topLeft = topLeft, size = box, cornerRadius = corner, style = Stroke(w))
+                // On a filled (Secondary) card the ring alone can vanish (White/custom themes):
+                // back it with a contrasting inner stroke chosen by fill luminance.
+                val contrast = if (fill.luminance() > 0.45f) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.9f)
+                val inset = w / 2 + 2.dp.toPx()
+                drawRoundRect(
+                    contrast,
+                    topLeft = Offset(topLeft.x + inset, topLeft.y + inset),
+                    size = Size(box.width - inset * 2, box.height - inset * 2),
+                    cornerRadius = CornerRadius((corner.x - inset).coerceAtLeast(0f)),
+                    style = Stroke(1.dp.toPx())
+                )
+            }
             else drawRoundRect(if (playing) accent else SportsLook.Border, topLeft = topLeft, size = box, cornerRadius = corner, style = Stroke(w))
         }
 }

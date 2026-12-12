@@ -3323,8 +3323,10 @@ private fun PlayerControlsOverlay(
     }
     val progressUpTarget = when {
         // YouTube's action row sits above the seek bar; Up should always reach it, including
-        // on live streams where the seek bar itself is not a focus stop.
-        showYouTubeButton -> youtubeActionsFocusRequester
+        // on live streams where the seek bar itself is not a focus stop. The actions
+        // requester is attached to the Like button, so only aim there when Like is shown.
+        showYouTubeButton && onYouTubeLike != null && oneTubeShown(OneTubeControl.LIKE) -> youtubeActionsFocusRequester
+        showYouTubeButton -> progressBarFocusRequester
         isLivePlayback -> progressBarUpFocusRequester ?: playPauseFocusRequester
         else -> progressBarFocusRequester
     }
@@ -4366,10 +4368,9 @@ private fun ControlButton(
                     keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&
                     keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_UP
                 ) {
-                    try {
-                        upFocusRequester.requestFocus()
-                    } catch (_: Exception) {}
-                    true
+                    // Only consume the key when the target actually took focus; otherwise
+                    // fall through to default focus search (dead-Up fix).
+                    runCatching { upFocusRequester.requestFocus() }.isSuccess
                 } else if (
                     downFocusRequester != null &&
                     keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN &&

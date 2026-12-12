@@ -337,8 +337,8 @@ fun SportsSettingsContent(
                     color = NuvioTheme.colors.TextSecondary, size = 13.sp, maxLines = 3
                 )
                 Spacer(Modifier.height(12.dp))
-                MenuItem("Forget Them", Modifier.focusRequester(first)) { viewModel.repo.clearFixes(); close() }
-                MenuItem("Cancel") { close() }
+                MenuItem("Forget Them") { viewModel.repo.clearFixes(); close() }
+                MenuItem("Cancel", Modifier.focusRequester(first)) { close() }
             }
             LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
         }
