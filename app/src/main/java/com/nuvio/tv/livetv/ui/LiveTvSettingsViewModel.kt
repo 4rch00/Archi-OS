@@ -117,6 +117,11 @@ class LiveTvSettingsViewModel @Inject constructor(
         }
     }
 
+    /** Custom 24/7 settings: take a series channel back out of Live TV. */
+    fun removeSeriesChannel(seriesId: String) {
+        viewModelScope.launch { repository.removeSeriesChannel(setOf(seriesId)) }
+    }
+
     /** "Hide Stray Entries": the channel list is made again once the switch is saved. */
     fun toggleHideStrayEntries() {
         viewModelScope.launch {

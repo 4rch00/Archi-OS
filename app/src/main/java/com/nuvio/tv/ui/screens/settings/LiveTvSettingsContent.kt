@@ -591,7 +591,9 @@ internal fun LiveTvSettingsContent(
                         onClick = { dialog = LiveDialog.AddFromPhone }
                     )
                     if (status.loading) LoadingLine(status.message ?: context.getString(R.string.iptv_settings_updating))
-                    playlists.forEach { pl ->
+                    // 24/7 series playlists are managed under Custom 24/7 below, not here.
+                    val shownPlaylists = playlists.filter { !it.isSeries }
+                    shownPlaylists.forEach { pl ->
                         val account = accounts[pl.id]
                         val expiring = pl.enabled && account?.expiringSoon() == true
                         SettingsActionRow(
@@ -613,13 +615,42 @@ internal fun LiveTvSettingsContent(
                             onClick = { dialog = LiveDialog.PlaylistActions(pl) }
                         )
                     }
-                    if (playlists.isNotEmpty()) {
+                    if (shownPlaylists.isNotEmpty()) {
                         SettingsActionRow(
                             title = context.getString(R.string.iptv_settings_each_profile_has_its_own_playlists),
                             subtitle = context.getString(R.string.iptv_settings_deleting_one_here_only_removes_it),
-                            value = playlists.size.toString(),
+                            value = shownPlaylists.size.toString(),
                             leadingIcon = Icons.Default.Visibility,
                             onClick = {}
+                        )
+                    }
+                    SubHeading("Custom 24/7")
+                    // Series channels made with the 24/7 option on a series page. They are
+                    // generated on this device and never refreshed with the playlists above.
+                    val customSeries = buildList {
+                        playlists.firstOrNull { it.id == com.nuvio.tv.livetv.data.SeriesChannels.AGGREGATE_ID }?.let { agg ->
+                            com.nuvio.tv.livetv.data.SeriesChannels.parseEntries(agg.seriesEntries)
+                                .forEach { e -> add(e.seriesId to e.name) }
+                        }
+                        playlists.filter { it.isSeries && it.id != com.nuvio.tv.livetv.data.SeriesChannels.AGGREGATE_ID && it.seriesId.isNotBlank() }
+                            .forEach { add(it.seriesId to it.name) }
+                    }
+                    if (customSeries.isEmpty()) {
+                        SettingsActionRow(
+                            title = "None yet",
+                            subtitle = "Add one from a series page with the 24/7 channel option.",
+                            leadingIcon = Icons.Default.LiveTv,
+                            enabled = false,
+                            onClick = {}
+                        )
+                    }
+                    customSeries.forEach { (seriesId, name) ->
+                        SettingsActionRow(
+                            title = name.ifBlank { seriesId },
+                            subtitle = "Custom 24/7 channel",
+                            value = "Remove",
+                            leadingIcon = Icons.Default.LiveTv,
+                            onClick = { viewModel.removeSeriesChannel(seriesId) }
                         )
                     }
                     SettingsActionRow(

@@ -1672,6 +1672,11 @@ class LiveTvViewModel @Inject constructor(
         .map { list -> list.associate { it.id to it.name } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    /** Series playlists (managed under Custom 24/7 settings, not the guide's playlist column). */
+    val seriesPlaylistIds: StateFlow<Set<String>> = prefs.playlists
+        .map { list -> list.filter { it.isSeries }.mapTo(HashSet()) { it.id } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     /** Add-on channel lists (id → whether guide matching by name is on), for their heading's menu. */
     val addonPlaylists: StateFlow<Map<String, Boolean>> = prefs.playlists
         .map { list -> list.filter { it.isAddon }.associate { it.id to it.guideNameMatch } }

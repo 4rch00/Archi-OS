@@ -474,6 +474,7 @@ private fun LiveTvGuideScreenBody(
     var pinWrong by remember { mutableStateOf(false) }
     var pinRemovesLock by remember { mutableStateOf(false) }
     val playlistNames by viewModel.playlistNames.collectAsStateWithLifecycle()
+    val seriesPlaylistIds by viewModel.seriesPlaylistIds.collectAsStateWithLifecycle()
     val addonPlaylists by viewModel.addonPlaylists.collectAsStateWithLifecycle()
     val collapsedPlaylists by viewModel.collapsedPlaylists.collectAsStateWithLifecycle()
     val selectedPlaylistId by viewModel.selectedPlaylistId.collectAsStateWithLifecycle()
@@ -534,8 +535,9 @@ private fun LiveTvGuideScreenBody(
     // "Unassigned channels" (from the Assign EPG panel): only channels with no guide data.
     var epgUnassignedOnly by remember { mutableStateOf(false) }
     // The playlists the column offers: those with a group of their own, named.
-    val playlistChoices = remember(ui.groups, playlistNames) {
+    val playlistChoices = remember(ui.groups, playlistNames, seriesPlaylistIds) {
         ui.groups.mapNotNull { it.sourceId }.distinct()
+            .filter { it !in seriesPlaylistIds }
             .map { id -> id to (playlistNames[id] ?: id) }
             .filter { it.second.isNotBlank() }
             .sortedBy { it.second.lowercase() }
