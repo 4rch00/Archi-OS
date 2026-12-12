@@ -903,6 +903,8 @@ data class LiveUserState(
     val lockedGroups: Set<String> = emptySet(),
     /** Groups you starred ("Add to favorite groups"): listed first, above every playlist. */
     val favoriteGroups: Set<String> = emptySet(),
+    /** Favorites / your own groups arranged by hand while Name or Number sort is on (they keep that order). */
+    val ownOrderLists: Set<String> = emptySet(),
     /** Shows you asked to be reminded about. */
     val reminders: List<Reminder> = emptyList(),
     /** Channel key -> picture quality seen when it last played ("4K", "FHD", "HD", "SD"). */
