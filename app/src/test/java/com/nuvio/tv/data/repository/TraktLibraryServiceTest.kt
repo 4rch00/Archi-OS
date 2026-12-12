@@ -89,7 +89,11 @@ class TraktLibraryServiceTest {
             appContext = appContext,
             traktApi = traktApi,
             traktAuthService = traktAuthService,
-            profileManager = profileManager
+            profileManager = profileManager,
+            storage = FakeTraktLibraryStorage(),
+            syncRepository = mockk(relaxed = true) {
+                every { state } returns kotlinx.coroutines.flow.MutableStateFlow(com.nuvio.tv.data.trakt.TraktSyncState())
+            }
         )
 
         withTimeout(2_000) { fetchStarted.await() }

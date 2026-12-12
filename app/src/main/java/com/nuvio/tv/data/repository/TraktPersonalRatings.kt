@@ -8,7 +8,7 @@ import com.nuvio.tv.core.tracking.TrackingProviderId
 import com.nuvio.tv.core.tracking.TrackingRatingProvider
 import com.nuvio.tv.data.remote.api.TraktApi
 import com.nuvio.tv.data.remote.dto.trakt.TraktIdsDto
-import com.nuvio.tv.data.remote.dto.trakt.TraktRatingItemDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktRatingMediaDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktRatingsRequestDto
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -54,7 +54,7 @@ class TraktPersonalRatings @Inject constructor(
             trakt = media.ids.trakt?.toInt(),
             tvdb = media.ids.tvdb?.toIntOrNull()
         )
-        val item = TraktRatingItemDto(ids = ids, rating = rating)
+        val item = TraktRatingMediaDto(ids = ids, rating = rating)
         val body = if (media.kind == TrackingMediaKind.MOVIE) {
             TraktRatingsRequestDto(movies = listOf(item))
         } else {

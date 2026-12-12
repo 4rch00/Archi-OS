@@ -273,6 +273,7 @@ fun TrackingSettingsContent(
                 state = traktState,
                 onStartConnection = traktViewModel::onConnectClick,
                 onRetryPolling = traktViewModel::onRetryPolling,
+                onSync = traktViewModel::onSyncNow,
                 onDisconnect = {
                     activeProvider = null
                     dismissOnConnected = null
@@ -969,7 +970,7 @@ private fun ratingSourceDescription(source: TrackingProviderId): String? = when 
     TrackingProviderId.SIMKL -> stringResource(R.string.tracking_ratings_simkl_description)
     TrackingProviderId.MDBLIST -> stringResource(R.string.tracking_ratings_mdblist_description)
     TrackingProviderId.WETRAKR, TrackingProviderId.ANILIST -> null
-    TrackingProviderId.TRAKT -> null
+    TrackingProviderId.TRAKT -> stringResource(R.string.tracking_ratings_trakt_description)
 }
 
 @Composable
