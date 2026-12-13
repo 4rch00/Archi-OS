@@ -24,6 +24,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -745,6 +746,62 @@ class YouTubeViewModel @Inject constructor(
 
     private fun grid(group: MediaGroup?): Feed = if (group == null) Feed.Nothing else Feed.Grid(group)
 
+    // ---- Published dates the feed leaves out (History) ----
+
+    private val publishedDates = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val dateLookups = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val maxDateLookups = 24
+
+    /**
+     * History (and some other feeds) only carries the channel and view count. The watch-next
+     * metadata has the upload date, so look it up for the cards on screen — a few at a time, and
+     * only once per video — and drop it in when it arrives.
+     */
+    private fun enrichMissingDates(items: List<YtItem>) {
+        val missing = items.asSequence()
+            .filter { it.kind == YtKind.VIDEO && it.videoId != null && it.postTime.isNullOrBlank() }
+            .mapNotNull { it.videoId }
+            .distinct()
+            .filter { publishedDates[it] == null && dateLookups.add(it) }
+            .take(maxDateLookups)
+            .toList()
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            for (chunk in missing.chunked(3)) {
+                val found = kotlinx.coroutines.coroutineScope {
+                    chunk.map { id -> async { id to fetchPublishedDate(id) } }.awaitAll()
+                }
+                val dated = found.mapNotNull { (id, date) -> date?.let { id to it } }.toMap()
+                if (dated.isEmpty()) continue
+                publishedDates.putAll(dated)
+                applyPublishedDates(dated)
+            }
+        }
+    }
+
+    private suspend fun fetchPublishedDate(videoId: String): String? = withContext(Dispatchers.IO) {
+        kotlinx.coroutines.withTimeoutOrNull(8_000) {
+            runCatching { service.mediaItemService.getMetadata(videoId)?.publishedDate }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun applyPublishedDates(dates: Map<String, String>) {
+        fun YtItem.withDate(): YtItem {
+            val id = videoId ?: return this
+            if (kind != YtKind.VIDEO || !postTime.isNullOrBlank()) return this
+            return dates[id]?.let { copy(postTime = it) } ?: this
+        }
+        _state.update { s ->
+            s.copy(
+                grid = s.grid.map { it.withDate() },
+                rows = s.rows.map { row -> row.copy(items = row.items.map { it.withDate() }) },
+            )
+        }
+        _preview.update { p -> p.copy(items = p.items.map { it.withDate() }) }
+    }
+
     private fun load(label: String, fetch: () -> Feed) {
         refreshHidden()
         loadJob?.cancel()
@@ -761,17 +818,20 @@ class YouTubeViewModel @Inject constructor(
                             // The first lookup after the app starts is slow (YouTube's player scripts
                             // load then), so do it now, while you're still choosing.
                             feed.rows.firstOrNull()?.items?.firstOrNull { it.kind == YtKind.VIDEO }?.let { lookup(it) }
+                            enrichMissingDates(feed.rows.flatMap { it.items })
                         }
                         is Feed.Grid -> {
                             currentGroup = feed.group
+                            val items = toItems(feed.group)
                             _state.update {
                                 it.copy(
                                     loading = false,
                                     rows = emptyList(),
-                                    grid = toItems(feed.group),
+                                    grid = items,
                                     canLoadMore = feed.group.nextPageKey != null
                                 )
                             }
+                            enrichMissingDates(items)
                         }
                     }
                     fetchDeArrow()

@@ -9,6 +9,8 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.WatchProgress
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,8 +28,9 @@ class CurioTmdbRecommendations @Inject constructor(
 ) {
     private class Kept(val at: Long, val items: List<MetaPreview>)
 
-    private val kept = HashMap<String, Kept>()
-    private val genreNames = HashMap<String, Map<Int, String>>()
+    // Written from the parallel seed lookups.
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, Kept>()
+    private val genreNames = java.util.concurrent.ConcurrentHashMap<String, Map<Int, String>>()
 
     /** Watched title name -> TMDB's recommendations for it, for the most recently watched titles. */
     suspend fun forHistory(history: List<WatchProgress>): Map<String, List<MetaPreview>> {
@@ -39,14 +42,23 @@ class CurioTmdbRecommendations @Inject constructor(
             .sortedByDescending { it.lastWatched }
             .take(SEEDS)
         val now = System.currentTimeMillis()
-        val out = LinkedHashMap<String, List<MetaPreview>>()
-        for (seed in seeds) {
-            val mediaType = if (seed.contentType.equals("movie", ignoreCase = true)) "movie" else "series"
-            val cacheKey = "${seed.contentId}:$mediaType"
-            val cached = kept[cacheKey]?.takeIf { now - it.at < DAY_MS }
-            val items = cached?.items ?: fetch(seed.contentId, mediaType, key)?.also { kept[cacheKey] = Kept(now, it) } ?: continue
-            if (items.isNotEmpty()) out[seed.name] = items
+        // The seeds are independent: ask about all of them at once. Sequential lookups made the
+        // first Curio visit wait for five titles' worth of id lookup, genre list and recommendations.
+        val fetched = coroutineScope {
+            seeds.map { seed ->
+                async {
+                    val mediaType = if (seed.contentType.equals("movie", ignoreCase = true)) "movie" else "series"
+                    val cacheKey = "${seed.contentId}:$mediaType"
+                    val cached = kept[cacheKey]?.takeIf { now - it.at < DAY_MS }
+                    val items = cached?.items
+                        ?: fetch(seed.contentId, mediaType, key)?.also { kept[cacheKey] = Kept(now, it) }
+                        ?: return@async null
+                    items.takeIf { it.isNotEmpty() }?.let { seed.name to it }
+                }
+            }.map { it.await() }
         }
+        val out = LinkedHashMap<String, List<MetaPreview>>()
+        fetched.filterNotNull().forEach { (name, items) -> out[name] = items }
         return out
     }
 

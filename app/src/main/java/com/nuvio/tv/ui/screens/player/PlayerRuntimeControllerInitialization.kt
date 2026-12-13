@@ -202,7 +202,10 @@ internal fun PlayerRuntimeController.initializePlayer(
         val diagnosticHost = if (isStalker) "stalker" else url.safeHost()
         if (prepared != null) {
             currentStreamMimeType = prepared.mimeType ?: PlayerMediaSourceFactory.inferMimeType(
-                url = url, filename = currentFilename, responseHeaders = currentStreamResponseHeaders
+                url = url,
+                filename = currentFilename,
+                responseHeaders = currentStreamResponseHeaders,
+                declaredType = currentDeclaredType
             )
         }
         try {
@@ -658,7 +661,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 url = url,
                 filename = currentFilename,
                 responseHeaders = currentStreamResponseHeaders,
-                declaredType = navigationArgs.streamType
+                declaredType = currentDeclaredType
             )
             val isHlsStream = isHls || resolvedStreamMime == MimeTypes.APPLICATION_M3U8
             val isDashStream = resolvedStreamMime == MimeTypes.APPLICATION_MPD

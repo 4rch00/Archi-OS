@@ -25,6 +25,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -369,16 +371,35 @@ class CurioViewModel @Inject constructor(
     }
 
     private suspend fun loadHistory() {
-        val watchedMovies = runCatching { watchProgressRepository.observeWatchedMovieIds().first() }
-            .getOrDefault(emptySet())
-        val seeds = runCatching { watchProgressRepository.observeNextUpSeeds().first() }
-            .getOrDefault(emptyList())
-        val episodes = runCatching { watchProgressRepository.getWatchedShowEpisodes() }
-            .getOrDefault(emptyMap())
-        // Every progress entry, started or finished. Titles watched past CURIO_TASTE_THRESHOLD count as
-        // taste too, so skipping the credits is fine.
-        val allProgress = runCatching { watchProgressRepository.allProgress.first() }
-            .getOrDefault(emptyList())
+        // Four independent reads; run them together so Curio waits for the slowest, not their sum.
+        val watchedMovies: Set<String>
+        val seeds: List<WatchProgress>
+        val episodes: Map<String, Set<Pair<Int, Int>>>
+        val allProgress: List<WatchProgress>
+        coroutineScope {
+            val watched = async {
+                runCatching { watchProgressRepository.observeWatchedMovieIds().first() }
+                    .getOrDefault(emptySet())
+            }
+            val nextUpSeeds = async {
+                runCatching { watchProgressRepository.observeNextUpSeeds().first() }
+                    .getOrDefault(emptyList())
+            }
+            val watchedEpisodes = async {
+                runCatching { watchProgressRepository.getWatchedShowEpisodes() }
+                    .getOrDefault(emptyMap())
+            }
+            // Every progress entry, started or finished. Titles watched past CURIO_TASTE_THRESHOLD count as
+            // taste too, so skipping the credits is fine.
+            val progress = async {
+                runCatching { watchProgressRepository.allProgress.first() }
+                    .getOrDefault(emptyList())
+            }
+            watchedMovies = watched.await()
+            seeds = nextUpSeeds.await()
+            episodes = watchedEpisodes.await()
+            allProgress = progress.await()
+        }
         val enough = allProgress.filter { it.progressPercentage >= CURIO_TASTE_THRESHOLD }
 
         fun keyOf(p: WatchProgress): String {
@@ -599,7 +620,39 @@ class CurioViewModel @Inject constructor(
         val episodes = episodesWatched
         val state = _uiState.value
         rebuildJob = viewModelScope.launch {
-            // TMDB's recommendations for the recent watched titles, kept a day, so the shelf does not wait on them twice.
+            // Each mood's saved list, read from the device rather than fetched on the visit.
+            val pools = withContext(Dispatchers.IO) { moodLists.pools() }
+            val build: suspend (Map<String, List<MetaPreview>>) -> CurioDeck = { recommendationCandidates ->
+                withContext(Dispatchers.Default) {
+                    val reactions = store.state.value.reactions()
+                    CurioDeckBuilder.build(
+                        recommendations = recommendationCandidates,
+                        moodPools = pools,
+                        catalogRows = rows,
+                        history = history,
+                        watchedKeys = watched,
+                        inProgressKeys = inProgress,
+                        reactions = reactions,
+                        dismissed = reactions.hidden,
+                        // Documentary and Anime have no mood row, so they are ranked as For you whatever mood was last chosen.
+                        mood = if (state.filter != null) CurioMood.ForYou else state.mood,
+                        filter = state.filter,
+                        rotationSeed = visitSeed,
+                        nowYear = Calendar.getInstance().get(Calendar.YEAR),
+                        episodesWatched = episodes,
+                    )
+                }
+            }
+            // Mood pools and the catalogs Home already has are local: paint them now. TMDB's
+            // recommendations are network calls (five seeds, several requests each), so they
+            // must not hold the first shelf on a black screen.
+            val immediate = build(emptyMap())
+            if (immediate.isEmpty) {
+                _uiState.value = _uiState.value.copy(loading = true, deck = CurioDeck(), emptyReason = null)
+            } else {
+                _uiState.value = _uiState.value.copy(loading = false, deck = immediate, emptyReason = null)
+            }
+            // TMDB's recommendations for the recent watched titles, kept for the session.
             val recommended = try {
                 tmdbRecommendations.forHistory(history)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -607,27 +660,16 @@ class CurioViewModel @Inject constructor(
             } catch (_: Exception) {
                 emptyMap()
             }
-            // Each mood's saved list, read from the device rather than fetched on the visit.
-            val pools = withContext(Dispatchers.IO) { moodLists.pools() }
-            val built = withContext(Dispatchers.Default) {
-                val reactions = store.state.value.reactions()
-                CurioDeckBuilder.build(
-                    recommendations = recommended,
-                    moodPools = pools,
-                    catalogRows = rows,
-                    history = history,
-                    watchedKeys = watched,
-                    inProgressKeys = inProgress,
-                    reactions = reactions,
-                    dismissed = reactions.hidden,
-                    // Documentary and Anime have no mood row, so they are ranked as For you whatever mood was last chosen.
-                    mood = if (state.filter != null) CurioMood.ForYou else state.mood,
-                    filter = state.filter,
-                    rotationSeed = visitSeed,
-                    nowYear = Calendar.getInstance().get(Calendar.YEAR),
-                    episodesWatched = episodes,
-                )
+            if (recommended.isEmpty()) {
+                if (immediate.isEmpty) {
+                    _uiState.value = _uiState.value.copy(
+                        loading = false,
+                        emptyReason = CurioUiState.EmptyReason.NO_MATCHES,
+                    )
+                }
+                return@launch
             }
+            val built = build(recommended)
             _uiState.value = _uiState.value.copy(
                 loading = false,
                 deck = built,

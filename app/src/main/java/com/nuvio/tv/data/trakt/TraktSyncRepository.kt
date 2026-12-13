@@ -65,20 +65,27 @@ class TraktSyncRepository @Inject constructor(
             }
         }
         // The old progress service polled every minute. A TV can sit on Home for hours, so
-        // progress changes made elsewhere must still arrive without a resume or a write. The
-        // refresh gate's own interval policy decides when this actually fetches.
+        // progress changes made elsewhere must still arrive without a resume or a write. Only
+        // while the app is visible, and with backoff after failures, so an offline or signed-out
+        // box does not call Trakt every minute in the background.
         scope.launch {
             while (isActive) {
-                delay(60_000)
-                try {
+                delay(traktTickerDelayMs(tickerFailures))
+                if (!com.nuvio.tv.core.AppForeground.isForeground) continue
+                val failed = try {
                     refresh(TrackingRefreshIntent.AUTOMATIC)
+                    _state.value.failedAtEpochMs != null
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
+                    true
                 }
+                tickerFailures = if (failed) tickerFailures + 1 else 0
             }
         }
     }
+
+    private var tickerFailures = 0
 
     suspend fun ensureLoaded() = withContext(Dispatchers.IO) {
         val profileId = profileManager.activeProfileId.value

@@ -193,6 +193,10 @@ class LiveTvPreferences @Inject constructor(
         val hideStrayEntries = booleanPreferencesKey("hide_stray_entries")
         val catchupCache = booleanPreferencesKey("catchup_cache")
         val preferSubtitledSources = booleanPreferencesKey("prefer_subtitled_sources")
+        val backupGroupBy = stringPreferencesKey("backup_group_by")
+        val backupSourceOrder = stringPreferencesKey("backup_source_order")
+        val backupQualityOrder = stringPreferencesKey("backup_quality_order")
+        val backupGroupOrder = stringPreferencesKey("backup_group_order")
         val channelSort = stringPreferencesKey("channel_sort")
         val solidHighlight = booleanPreferencesKey("solid_highlight")
         val showInSearch = booleanPreferencesKey("show_in_search")
@@ -772,6 +776,10 @@ class LiveTvPreferences @Inject constructor(
             hideStrayEntries = p[Keys.hideStrayEntries] ?: d.hideStrayEntries,
             catchupCache = p[Keys.catchupCache] ?: d.catchupCache,
             preferSubtitledSources = p[Keys.preferSubtitledSources] ?: d.preferSubtitledSources,
+            backupGroupBy = p[Keys.backupGroupBy] ?: d.backupGroupBy,
+            backupSourceOrder = p[Keys.backupSourceOrder] ?: d.backupSourceOrder,
+            backupQualityOrder = p[Keys.backupQualityOrder] ?: d.backupQualityOrder,
+            backupGroupOrder = p[Keys.backupGroupOrder] ?: d.backupGroupOrder,
             channelSort = p[Keys.channelSort]?.let { runCatching { ChannelSort.valueOf(it) }.getOrNull() } ?: d.channelSort,
             solidHighlight = p[Keys.solidHighlight] ?: d.solidHighlight,
             showInSearch = p[Keys.showInSearch] ?: d.showInSearch,
@@ -1233,6 +1241,10 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.hideStrayEntries] = s.hideStrayEntries
         p[Keys.catchupCache] = s.catchupCache
         p[Keys.preferSubtitledSources] = s.preferSubtitledSources
+        p[Keys.backupGroupBy] = s.backupGroupBy
+        p[Keys.backupSourceOrder] = s.backupSourceOrder
+        p[Keys.backupQualityOrder] = s.backupQualityOrder
+        p[Keys.backupGroupOrder] = s.backupGroupOrder
         p[Keys.channelSort] = s.channelSort.name
         p[Keys.solidHighlight] = s.solidHighlight
         p[Keys.showInSearch] = s.showInSearch
@@ -2180,6 +2192,23 @@ class LiveTvPreferences @Inject constructor(
         return if (profileId == null) owner == null || owner !in profilesWithOwnDriveSync else owner == profileId
     }
 
+    /**
+     * The keys this build can write for the sync being run. A full sync claims the shared names
+     * plus each profile's copies that travel with it; a profile's own backup claims only its
+     * copies, so carrying "playlists" can never claim another profile's "playlists_p2".
+     */
+    private fun knownSyncKeys(profileId: Int?): Set<String> {
+        val bases = knownSyncBaseKeys()
+        if (profileId != null) return bases.mapTo(HashSet()) { "${it}_p$profileId" }
+        val names = HashSet(bases)
+        val ids = runCatching { profileManager.profiles.value.map { it.id } }.getOrDefault(emptyList())
+        for (id in ids) {
+            if (id <= 1 || id in profilesWithOwnDriveSync) continue
+            bases.forEach { names += "${it}_p$id" }
+        }
+        return names
+    }
+
     /** Base names of every key this build knows (synced or not), minus the never-synced ones. */
     private fun knownSyncBaseKeys(): Set<String> {
         val names = HashSet<String>()
@@ -2243,8 +2272,9 @@ class LiveTvPreferences @Inject constructor(
             out.put(TvAddonEnabled.keyFor(k), TvAddonEnabled.entry(TvAddonEnabled.fromPlaylists(out.optJSONObject(k)?.optString("v"))))
         }
         // Which keys (and playlist fields) this build knows, so receivers only delete
-        // keys a sender actually knew about (see SyncManifest).
-        SyncManifest.entry(knownSyncBaseKeys(), SyncManifest.PLAYLIST_FIELDS)?.let { out.put(SyncManifest.KEY, it) }
+        // keys a sender actually knew about (see SyncManifest). Profile copies are claimed
+        // per profile: "playlists" is profile 1's, "playlists_p2" is profile 2's.
+        SyncManifest.entry(knownSyncKeys(profileId), SyncManifest.PLAYLIST_FIELDS)?.let { out.put(SyncManifest.KEY, it) }
         // A single profile's own backup carries that profile's keys only, never the device's VPN setup.
         if (profileId != null) return out
         val vpnKey = stringPreferencesKey(com.nuvio.vpn.android.VpnBackup.KEY)
@@ -2289,7 +2319,8 @@ class LiveTvPreferences @Inject constructor(
             // keys it never had (e.g. favorite_stubs). No manifest = delete nothing.
             p.asMap().keys.filter {
                 it.name !in SYNC_EXCLUDED && it.name != SyncManifest.KEY && manifest != null &&
-                    it.name.replace(PROFILE_SUFFIX, "") in manifest.keys &&
+                    // Exact match: a shared "playlists" claim does not cover "playlists_p2".
+                    it.name in manifest.keys &&
                     !data.has(it.name) && inSyncScope(it.name, profileId)
             }.forEach {
                 @Suppress("UNCHECKED_CAST")

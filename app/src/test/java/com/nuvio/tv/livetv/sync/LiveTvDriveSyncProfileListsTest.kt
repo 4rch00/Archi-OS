@@ -10,10 +10,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LiveTvDriveSyncProfileListsTest {
+    private val prefs = mockk<com.nuvio.tv.livetv.data.LiveTvPreferences>(relaxed = true)
     private val sync by lazy {
         val context = mockk<Context>(relaxed = true)
         every { context.applicationContext } returns context
-        LiveTvDriveSync(context, mockk(relaxed = true), mockk(relaxed = true))
+        LiveTvDriveSync(context, prefs, mockk(relaxed = true))
     }
 
     @Test
@@ -66,6 +67,43 @@ class LiveTvDriveSyncProfileListsTest {
 
         assertEquals(setOf("shared-id"), ids(merged, "playlists"))
         assertEquals(emptySet<String>(), ids(merged, "playlists_p2"))
+    }
+
+    @Test
+    fun `a profile with its own drive keeps the copy the main sync does not carry`() {
+        every { prefs.profilesWithOwnDriveSync } returns setOf(2)
+        val base = payload(
+            "playlists" to listOf(source("one")),
+            "playlists_p2" to listOf(source("two"))
+        )
+        val local = payload("playlists" to listOf(source("one")))
+        val remote = payload(
+            "playlists" to listOf(source("one")),
+            "playlists_p2" to listOf(source("two"))
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        assertEquals(setOf("two"), ids(merged, "playlists_p2"))
+    }
+
+    @Test
+    fun `the main merge does not claim another profile's key as deleted`() {
+        every { prefs.profilesWithOwnDriveSync } returns setOf(2)
+        val base = payload(
+            "playlists" to listOf(source("one")),
+            "playlists_p2" to listOf(source("two"))
+        )
+        val local = withManifest(payload("playlists" to listOf(source("one"))), keys = setOf("playlists"), fields = emptySet())
+        val remote = withManifest(payload("playlists" to listOf(source("one"))), keys = setOf("playlists"), fields = emptySet())
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        org.junit.Assert.assertFalse(merged.has("playlists_p2"))
+        val manifest = SyncManifest.parse(merged)
+        org.junit.Assert.assertTrue(manifest != null)
+        org.junit.Assert.assertFalse("playlists_p2" in manifest!!.keys)
+        org.junit.Assert.assertTrue("playlists" in manifest.keys)
     }
 
     @Test

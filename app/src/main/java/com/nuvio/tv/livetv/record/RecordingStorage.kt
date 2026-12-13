@@ -207,6 +207,10 @@ object RecordingResume {
     private const val CLEARED = "X"
     private const val MIRROR_DELAY_MS = 60_000L
     private const val FORGET_CLEARED_AFTER_MS = 90L * 24 * 3600 * 1000
+    /** Positions and watched marks older than this stop being carried between devices. */
+    private const val FORGET_POSITION_AFTER_MS = 180L * 24 * 3600 * 1000
+    /** Anything before this cannot be a real "last changed" time; never age it out on a guess. */
+    private const val MIN_VALID_STAMP_MS = 1_577_836_800_000L
 
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private val mirrorLock = Any()
@@ -307,7 +311,7 @@ object RecordingResume {
     }
 
     /** Takes in the synced copy: whatever changed later than this device's own entry wins. */
-    private fun applySynced(context: Context, raw: String): Boolean {
+    internal fun applySynced(context: Context, raw: String): Boolean {
         if (raw.isBlank()) return false
         val remote = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return false
         val p = prefs(context)
@@ -315,7 +319,14 @@ object RecordingResume {
         val now = System.currentTimeMillis()
         remote.keys().forEach { id ->
             val r = remote.optString(id).takeIf { it.isNotBlank() }?.let { canonical(it, now) } ?: return@forEach
-            val l = p.getString(id, null)
+            val stored = p.getString(id, null)
+            val l = stored?.let { canonical(it, now) }
+            if (stored != null && l != null && l != stored) {
+                // A stamp from a device with a fast clock is stored back clamped, so it can only
+                // win once, not for as long as the wrong timestamp is in the future.
+                if (edit == null) edit = p.edit()
+                edit!!.putString(id, l)
+            }
             if (stamp(r) > stamp(l) && r != l) {
                 if (edit == null) edit = p.edit()
                 edit!!.putString(id, r)
@@ -325,39 +336,66 @@ object RecordingResume {
         return edit != null
     }
 
-    /** The synced copy [current] with this device's newer entries added (old entries get a time now). */
-    private fun merged(context: Context, current: String): String {
+    /** The synced copy [current] with this device's newer entries added. */
+    internal fun merged(context: Context, current: String): String {
         val out = runCatching { org.json.JSONObject(current.ifBlank { "{}" }) }.getOrDefault(org.json.JSONObject())
         val p = prefs(context)
         val now = System.currentTimeMillis()
         var upgraded: android.content.SharedPreferences.Editor? = null
+        fun writeLocal(id: String, value: String) {
+            if (upgraded == null) upgraded = p.edit()
+            upgraded!!.putString(id, value)
+        }
         val forgotten = ArrayList<String>()
         p.all.forEach { (id, any) ->
             var v = any as? String ?: return@forEach
             v = canonical(v, now)
+            val accountRaw = out.optString(id)
+            val account = accountRaw.takeIf { it.isNotBlank() }?.let { canonical(it, now) }
+            if (account != null && account != accountRaw) out.put(id, account)
+
             if (stamp(v) == 0L) {
                 // Saved before times were kept: it carries no time at all. It may be pushed once
-                // only when the account has nothing for this recording; stamping it "now" over a
-                // newer synced spot would un-watch it on every device.
-                v = "$v,$now"
-                if (upgraded == null) upgraded = p.edit()
-                upgraded!!.putString(id, v)
-                if (!out.has(id)) out.put(id, v)
+                // only when the account has nothing for this recording. If the account does have
+                // one, its value is the newer state and is adopted here; never stamp the legacy
+                // spot with "now", or it would overwrite the account on the next sync.
+                if (account != null) {
+                    writeLocal(id, account)
+                    return@forEach
+                }
+                v = "$v,1"
+                writeLocal(id, v)
+                out.put(id, v)
                 return@forEach
             }
-            if (v != any) {
-                if (upgraded == null) upgraded = p.edit()
-                upgraded!!.putString(id, v)
+
+            val kind = v.substringBefore(',')
+            val at = stamp(v)
+            if (account == null && kind != CLEARED && at >= MIN_VALID_STAMP_MS &&
+                now - at > FORGET_POSITION_AFTER_MS
+            ) {
+                // Long-abandoned spot: stop carrying it (and every YouTube video ever started)
+                // in the synced blob forever.
+                forgotten += id
+                return@forEach
             }
-            if (stamp(v) > stamp(out.optString(id))) out.put(id, v)
-            if (v.substringBefore(',') == CLEARED && now - stamp(v) > FORGET_CLEARED_AFTER_MS) forgotten += id
+            if (v != any) writeLocal(id, v)
+            if (at > stamp(account)) out.put(id, v)
+            if (kind == CLEARED && now - at > FORGET_CLEARED_AFTER_MS) forgotten += id
         }
         upgraded?.apply()
         if (forgotten.isNotEmpty()) p.edit().also { edit -> forgotten.forEach { edit.remove(it) } }.apply()
-        // Cleared entries stop being kept after a while (they only exist so the clearing syncs).
+        // Cleared entries only exist so the clearing syncs; old spots age out too.
         out.keys().asSequence().toList().forEach { id ->
-            val v = out.optString(id)
-            if (v.substringBefore(',') == CLEARED && now - stamp(v) > FORGET_CLEARED_AFTER_MS) out.remove(id)
+            val stored = out.optString(id)
+            val v = canonical(stored, now)
+            if (v != stored) out.put(id, v)
+            val kind = v.substringBefore(',')
+            val at = stamp(v)
+            when {
+                kind == CLEARED && now - at > FORGET_CLEARED_AFTER_MS -> out.remove(id)
+                kind != CLEARED && at >= MIN_VALID_STAMP_MS && now - at > FORGET_POSITION_AFTER_MS -> out.remove(id)
+            }
         }
         // Nothing to sync yet: leave the key unset rather than writing an empty blob that makes
         // the whole Live TV setup look changed on the first start after the update.
@@ -375,10 +413,15 @@ object RecordingResume {
             if (!now) kotlinx.coroutines.delay(MIRROR_DELAY_MS)
             synchronized(mirrorLock) { mirrorPending.remove(id) }
             runCatching {
-                val value = prefs(app).getString(id, null)?.let { canonical(it) } ?: return@launch
+                val stored = prefs(app).getString(id, null) ?: return@launch
+                val value = canonical(stored)
+                if (value != stored) prefs(app).edit().putString(id, value).apply()
                 writeSynced?.invoke { current ->
                     val o = runCatching { org.json.JSONObject(current.ifBlank { "{}" }) }.getOrDefault(org.json.JSONObject())
-                    if (stamp(value) > stamp(o.optString(id))) o.put(id, value)
+                    val remoteRaw = o.optString(id)
+                    val remote = remoteRaw.takeIf { it.isNotBlank() }?.let { canonical(it) }
+                    if (remote != null && remote != remoteRaw) o.put(id, remote)
+                    if (stamp(value) > stamp(remote)) o.put(id, value)
                     o.toString()
                 }
             }

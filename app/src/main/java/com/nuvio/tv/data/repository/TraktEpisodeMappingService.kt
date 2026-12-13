@@ -3,6 +3,7 @@ package com.nuvio.tv.data.repository
 import android.util.Log
 import com.nuvio.tv.data.remote.api.TraktApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -265,12 +266,24 @@ class TraktEpisodeMappingService @Inject constructor(
             deferred.completeExceptionally(error)
             throw error
         } finally {
-            cleanupTraktFlight(showLookupId)
+            cleanupTraktFlight(showLookupId, deferred)
         }
     }
 
-    private suspend fun cleanupTraktFlight(showLookupId: String) {
-        cacheMutex.withLock { traktEpisodesInFlight.remove(showLookupId) }
+    private suspend fun cleanupTraktFlight(
+        showLookupId: String,
+        deferred: CompletableDeferred<List<EpisodeMappingEntry>>
+    ) {
+        // Cleanup runs even when the caller is being cancelled (navigation). Locking a contended
+        // mutex from a cancelled coroutine throws, leaving this flight mapped to a completed
+        // deferred and every later lookup for the show empty.
+        withContext(kotlinx.coroutines.NonCancellable) {
+            cacheMutex.withLock {
+                if (traktEpisodesInFlight[showLookupId] === deferred) {
+                    traktEpisodesInFlight.remove(showLookupId)
+                }
+            }
+        }
     }
 
     private fun cacheKey(

@@ -14,6 +14,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
@@ -80,12 +81,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -198,12 +201,20 @@ fun YouTubeScreen(
     val searchIconFocus = remember { FocusRequester() }
     // Down from any tab should land on the first video card, not whichever card happens
     // to sit underneath that tab.
+    // Down from any tab should land back in the first feed row, even after it has been
+    // scrolled sideways past its first card. Point at the row itself: its focus restorer
+    // then picks the card that had focus.
     val firstCardFocus = remember { FocusRequester() }
+    val firstRowFocus = remember { FocusRequester() }
     var feedScrollToTopTick by remember { mutableIntStateOf(0) }
     val focusFeedFromTabs = {
         if (state.rows.isNotEmpty() || state.grid.isNotEmpty()) feedScrollToTopTick++
     }
-    val tabsDownFocus = if (state.rows.isNotEmpty() || state.grid.isNotEmpty()) firstCardFocus else null
+    val tabsDownFocus = when {
+        state.rows.isNotEmpty() -> firstRowFocus
+        state.grid.isNotEmpty() -> firstCardFocus
+        else -> null
+    }
     // Down from the header should land on the tab you're actually on, not whichever tab
     // happens to sit underneath the search icon.
     val headerDownFocus = if (state.subTitle == null) selectedTabFocus else null
@@ -718,6 +729,7 @@ fun YouTubeScreen(
             // has no selected tab, so there is nothing to point at then.
             tabsFocus = if (!headerHidden && state.subTitle == null) selectedTabFocus else null,
             firstCardFocus = firstCardFocus,
+            firstRowFocus = firstRowFocus,
             feedScrollToTopTick = feedScrollToTopTick,
             onScrollPosition = { index, offset ->
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -787,6 +799,7 @@ private fun rowKeys(rows: List<YtRow>): List<String> {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Content(
     state: YtUiState,
@@ -803,6 +816,7 @@ private fun Content(
     pageEndInset: androidx.compose.ui.unit.Dp,
     tabsFocus: FocusRequester? = null,
     firstCardFocus: FocusRequester? = null,
+    firstRowFocus: FocusRequester? = null,
     feedScrollToTopTick: Int = 0,
     onScrollPosition: (Int, Int) -> Unit = { _, _ -> }
 ) {
@@ -838,12 +852,8 @@ private fun Content(
     val restoredGridIndex = state.grid.indexOfFirst { it.kind == YtKind.VIDEO && it.videoId == restoreId }
     val targetGridIndex = if (restoredGridIndex >= 0) restoredGridIndex else state.grid.indexOfFirst { it.kind == YtKind.VIDEO }
     // Down from the tabs always goes to the first row on the page, even when that row is not
-    // made of videos (Gaming's "Top live games", for example). Use its first video if it has
-    // one, otherwise its first card.
+    // made of videos (Gaming's "Top live games", for example).
     val firstRowIndex = state.rows.indexOfFirst { it.items.isNotEmpty() }.takeIf { it >= 0 } ?: 0
-    val firstRowCardIndex = state.rows.getOrNull(firstRowIndex)?.items?.let { items ->
-        items.indexOfFirst { it.kind == YtKind.VIDEO }.takeIf { it >= 0 } ?: 0
-    } ?: -1
     val firstGridCardIndex = state.grid.indexOfFirst { it.kind == YtKind.VIDEO }.takeIf { it >= 0 }
         ?: if (state.grid.isNotEmpty()) 0 else -1
     when {
@@ -897,6 +907,11 @@ private fun Content(
         state.rows.isNotEmpty() -> {
           val rowsState = rememberLazyListState()
           val rowsScope = rememberCoroutineScope()
+          // Each row remembers its card, so entering a new row starts on its first card and
+          // coming back up returns to the card you left, instead of the same screen column.
+          val rowFocusRequesters = remember(state.tab, state.subTitle) { mutableMapOf<String, FocusRequester>() }
+          val rowFocusedIndexes = remember(state.tab, state.subTitle) { mutableMapOf<String, androidx.compose.runtime.MutableIntState>() }
+          val rowItemRequesters = remember(state.tab, state.subTitle) { mutableMapOf<String, MutableMap<Int, FocusRequester>>() }
           LaunchedEffect(state.subTitle) {
               if (state.subTitle != null && state.rows.isNotEmpty()) rowsState.scrollToItem(0)
           }
@@ -907,7 +922,7 @@ private fun Content(
               if (feedScrollToTopTick > 0) {
                   rowsState.scrollToItem(0)
                   delay(80)
-                  firstCardFocus?.let { runCatching { it.requestFocus() } }
+                  firstRowFocus?.let { runCatching { it.requestFocus() } }
               }
           }
           LaunchedEffect(rowsState) {
@@ -924,6 +939,10 @@ private fun Content(
           ) {
             itemsIndexed(state.rows, key = { i, _ -> feedRowKeys[i] }) { rowIndex, row ->
                 val rowState = rememberLazyListState()
+                val rowKey = feedRowKeys[rowIndex]
+                val rowFocus = rowFocusRequesters.getOrPut(rowKey) { FocusRequester() }
+                val rowFocusedIndex = rowFocusedIndexes.getOrPut(rowKey) { mutableIntStateOf(0) }
+                val itemRequesters = rowItemRequesters.getOrPut(rowKey) { mutableMapOf() }
                 LaunchedEffect(needsInitialFocus, targetRow, targetRowVideo) {
                     if (needsInitialFocus && rowIndex == targetRow && targetRowVideo >= 0) rowState.scrollToItem(targetRowVideo)
                 }
@@ -939,10 +958,26 @@ private fun Content(
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         LazyRow(
                             state = rowState,
+                            modifier = Modifier
+                                .then(
+                                    if (rowIndex == firstRowIndex && firstRowFocus != null) {
+                                        Modifier.focusRequester(firstRowFocus)
+                                    } else {
+                                        Modifier.focusRequester(rowFocus)
+                                    }
+                                )
+                                .focusRestorer {
+                                    val requesters = rowItemRequesters[rowKey]
+                                    val index = rowFocusedIndexes[rowKey]?.intValue ?: 0
+                                    requesters?.get(index) ?: requesters?.get(0) ?: FocusRequester.Default
+                                }
+                                .focusGroup(),
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             itemsIndexed(row.items, key = { _, v -> itemKey(v) }) { i, v ->
-                                ItemCard(v, viewModel, Modifier.width(rowCardWidth), requestInitialFocus = canRequestInitialFocus && rowIndex == targetRow && i == targetRowVideo, upFocusRequester = if (rowIndex == 0) tabsFocus else null, externalFocusRequester = if (rowIndex == firstRowIndex && i == firstRowCardIndex) firstCardFocus else null, onInitialFocus = { needsInitialFocus = false }, onFocused = {
+                                val cardRequester = itemRequesters.getOrPut(i) { FocusRequester() }
+                                ItemCard(v, viewModel, Modifier.width(rowCardWidth), requestInitialFocus = canRequestInitialFocus && rowIndex == targetRow && i == targetRowVideo, upFocusRequester = if (rowIndex == 0) tabsFocus else null, externalFocusRequester = cardRequester, onInitialFocus = { needsInitialFocus = false }, onFocused = {
+                                    rowFocusedIndex.intValue = i
                                     viewModel.prefetch(v)
                                     // Bring the row the user just entered to the top once, not on
                                     // every horizontal focus change within it.
@@ -1666,35 +1701,74 @@ private fun MenuRow(
     )
 }
 
-/** Separators YouTube puts between the parts of a card's second line. */
-private val YOUTUBE_INFO_SEPARATOR = Regex("\\s+[.·•|]\\s+|\\s*[•·|]\\s*|\\n")
+/** Separators YouTube puts between the channel, its handle, the count and the date. */
+private val YOUTUBE_CARD_SEPARATOR = Regex("\\s*[·•|]\\s*|\\n")
 
-/** Bidi and zero-width marks the engine wraps around these parts; they stop "@" checks matching. */
-private val YOUTUBE_INVISIBLE = Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C\\uFEFF]")
+/** Bidi and zero-width marks the engine wraps around these parts. */
+private val YOUTUBE_CARD_INVISIBLE = Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C\\uFEFF]")
 
-private fun String.cleanYouTubeText(): String = replace(YOUTUBE_INVISIBLE, "").trim()
+private val YOUTUBE_CARD_HANDLE = Regex("@[A-Za-z0-9._\\-]+")
 
-private fun youtubeInfoSegments(meta: String): List<String> =
-    meta.split(YOUTUBE_INFO_SEPARATOR).map { it.cleanYouTubeText() }.filter { it.isNotBlank() }
+/** "134K views", "1.2M views", "No views". */
+private val YOUTUBE_CARD_VIEWS = Regex(
+    "\\b(?:no|\\d+(?:[.,]\\d+)?\\s*[KMB]?)\\s*(?:views?|watches)\\b",
+    RegexOption.IGNORE_CASE
+)
 
-/** Case and spacing don't matter when deciding whether two info parts are the same channel. */
-private fun youtubeInfoKey(value: String): String =
-    value.lowercase().filter { it.isLetterOrDigit() }
+/** A bare amount like "134K", used when the feed leaves the word out. */
+private val YOUTUBE_CARD_VIEWS_SHORT = Regex("\\b\\d+(?:[.,]\\d+)?\\s*[KMB]\\b", RegexOption.IGNORE_CASE)
 
-/** A views line rather than a channel name. */
-private fun looksLikeYouTubeCount(value: String): Boolean =
-    value.any { it.isDigit() } && (
-        value.contains("view", ignoreCase = true) ||
-            value.contains("watch", ignoreCase = true) ||
-            Regex("\\b\\d+(\\.\\d+)?\\s*[KMB]\\b", RegexOption.IGNORE_CASE).containsMatchIn(value)
-        )
+private val YOUTUBE_CARD_TIMES = listOf(
+    // "2 days ago", and History's shorthand "3d ago", "2h ago".
+    Regex(
+        "\\b\\d+\\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks|mo|mos|month|months|y|yr|yrs|year|years)\\s+ago\\b",
+        RegexOption.IGNORE_CASE
+    ),
+    Regex("\\b(?:yesterday|today)\\b", RegexOption.IGNORE_CASE),
+    Regex("\\b\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\\s+\\d{4})?\\b", RegexOption.IGNORE_CASE),
+    Regex("\\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?\\b", RegexOption.IGNORE_CASE),
+    Regex("\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b"),
+    Regex("\\b(?:19|20)\\d{2}\\b"),
+)
 
-/** Whether a segment is a posted-time phrase rather than a count or channel. */
-private fun looksLikeYouTubeTime(value: String): Boolean =
-    value.contains("ago", ignoreCase = true) ||
-        value.contains("yesterday", ignoreCase = true) ||
-        value.contains("today", ignoreCase = true) ||
-        Regex("\\b(19|20)\\d{2}\\b").containsMatchIn(value)
+private fun String.cardText(): String = replace(YOUTUBE_CARD_INVISIBLE, "").trim()
+
+private fun youtubeCardParts(vararg values: String?): List<String> =
+    values.filterNotNull().flatMap { it.split(YOUTUBE_CARD_SEPARATOR) }
+        .map { it.cardText() }
+        .filter { it.isNotBlank() }
+
+private fun youtubeCardTime(value: String): String? =
+    YOUTUBE_CARD_TIMES.firstNotNullOfOrNull { it.find(value)?.value }
+
+/** What is left of a part once the handle, view count and date are taken out. */
+private fun String.withoutCardExtras(): String {
+    var text = this
+    YOUTUBE_CARD_VIEWS.findAll(text).toList().asReversed().forEach { text = text.removeRange(it.range) }
+    YOUTUBE_CARD_VIEWS_SHORT.findAll(text).toList().asReversed().forEach { text = text.removeRange(it.range) }
+    youtubeCardTime(text)?.let { time -> text = text.replace(time, "") }
+    return YOUTUBE_CARD_HANDLE.replace(text, "")
+        .replace(YOUTUBE_CARD_SEPARATOR, " ")
+        .trim(' ', '-', '.', '·', '•', '|')
+}
+
+/** The channel's own name: no @handle, count or date. */
+private fun youtubeChannelName(vararg values: String?): String? =
+    youtubeCardParts(*values)
+        .map { it.withoutCardExtras() }
+        .firstOrNull { it.isNotBlank() && !it.startsWith("@") }
+
+/** The view count, or a bare amount the feed left the word off. */
+private fun youtubeViews(vararg values: String?): String? {
+    val parts = youtubeCardParts(*values)
+    parts.firstNotNullOfOrNull { YOUTUBE_CARD_VIEWS.find(it)?.value }?.let { return it }
+    parts.firstNotNullOfOrNull { YOUTUBE_CARD_VIEWS_SHORT.find(it)?.value }?.let { return "$it views" }
+    return null
+}
+
+/** The posted date, from the engine's date field or the same metadata line. */
+private fun youtubePostedTime(vararg values: String?): String? =
+    youtubeCardParts(*values).firstNotNullOfOrNull { youtubeCardTime(it) }
 
 /** Small edge chevrons, so a row with more cards off-screen says so without a stringResource(R.string.onetube_see_all) button. */
 @Composable
@@ -1902,40 +1976,18 @@ private fun ItemCard(item: YtItem, viewModel: YouTubeViewModel, modifier: Modifi
                     modifier = if (focused) Modifier.basicMarquee(velocity = 60.dp) else Modifier
                 )
             }
-            // Two info lines: the channel, then views and post time. Some feeds put the whole
-            // "channel . @handle . channel . views" string in one field and add invisible bidi
-            // marks around the parts, so clean and split both fields together.
-            val infoSegments = buildList {
-                item.author?.let { addAll(youtubeInfoSegments(it)) }
-                item.meta?.let { addAll(youtubeInfoSegments(it)) }
+            // Title, channel name, then views and posted time. The engine also puts an @handle
+            // in these fields; it does not belong on the card.
+            val channel = youtubeChannelName(item.author, item.meta)
+            val details = listOfNotNull(
+                youtubeViews(item.meta, item.author),
+                youtubePostedTime(item.postTime, item.meta, item.author),
+            ).distinct().joinToString("  ·  ")
+            if (channel != null) {
+                Text(channel, color = Color(0xFF9A9AA5), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            val channel = infoSegments.firstOrNull { !it.startsWith("@") && !looksLikeYouTubeCount(it) }
-            val channelKey = channel?.let(::youtubeInfoKey)
-            val details = infoSegments
-                .filter { !it.startsWith("@") }
-                .filter { channelKey == null || youtubeInfoKey(it) != channelKey }
-                .distinctBy { youtubeInfoKey(it) }
-            val channelText = channel
-            // History/Subscriptions and Music sometimes leave the post time or count out of the
-            // second line; the engine's production date text still has them.
-            val fallback = item.postTime
-                ?.let(::youtubeInfoSegments)
-                .orEmpty()
-                .filter { !it.startsWith("@") && (looksLikeYouTubeTime(it) || looksLikeYouTubeCount(it)) }
-                .filter { channelKey == null || youtubeInfoKey(it) != channelKey }
-            val detailText = (details + fallback)
-                .distinctBy { youtubeInfoKey(it) }
-                .joinToString("  ·  ")
-            if (!channelText.isNullOrBlank()) {
-                Text(channelText, color = Color(0xFF9A9AA5), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                // Keep the two-line info block even when the feed has no channel line.
-                Spacer(Modifier.height(16.dp))
-            }
-            if (detailText.isNotBlank()) {
-                Text(detailText, color = Color(0xFF7E7E8A), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                Spacer(Modifier.height(16.dp))
+            if (details.isNotBlank()) {
+                Text(details, color = Color(0xFF7E7E8A), fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

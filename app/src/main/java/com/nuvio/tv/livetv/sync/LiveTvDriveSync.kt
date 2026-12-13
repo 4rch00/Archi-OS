@@ -486,12 +486,20 @@ class LiveTvDriveSync @Inject constructor(
         remote: JSONObject,
         localWinsWithoutBase: Boolean,
         removedHere: Set<String>,
-        report: com.nuvio.tv.livetv.data.AddonMergeReport? = null
+        report: com.nuvio.tv.livetv.data.AddonMergeReport? = null,
+        /** The profile whose own Drive backup this is, or null for the main sync. */
+        syncProfileId: Int? = null
     ): JSONObject {
         val localManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(local)
         val remoteManifest = com.nuvio.tv.livetv.data.SyncManifest.parse(remote)
         val manifestFields = localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
-        fun baseNameOf(key: String) = key.replace(PROFILE_SUFFIX, "")
+        // A profile with its own Drive backup is not part of the main sync: its keys are absent
+        // from this device's export without meaning they were deleted.
+        fun ownerOutOfScope(key: String): Boolean {
+            if (syncProfileId != null) return false
+            val owner = PROFILE_SUFFIX.find(key)?.value?.removePrefix("_p")?.toIntOrNull() ?: return false
+            return owner != 1 && owner in prefs.profilesWithOwnDriveSync
+        }
         if (base == null) {
             // Nothing synced on this TV yet (or since an older version): one side's settings win,
             // but playlists and guides from both are kept. Taking one TV's whole list lost the
@@ -526,7 +534,8 @@ class LiveTvDriveSync @Inject constructor(
             // the losing side had is not a deletion. Claim only the keys it actually carries, or
             // a device that pushes before its first pull would have every other device delete them.
             if (localManifest != null || remoteManifest != null) {
-                val present = out.keys().asSequence().map(::baseNameOf).toSet()
+                // Exact key names: a shared "playlists" claim must not cover "playlists_p2".
+                val present = out.keys().asSequence().toSet()
                 com.nuvio.tv.livetv.data.SyncManifest.entry(present, manifestFields)?.let {
                     out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it)
                 }
@@ -542,10 +551,15 @@ class LiveTvDriveSync @Inject constructor(
         keys.forEach { k ->
             val l = local.opt(k)?.toString()
             val b = base.opt(k)?.toString()
+            if (l == null && ownerOutOfScope(k)) {
+                // Another profile's own-Drive key that this sync doesn't carry: keep the copy we
+                // already have instead of treating the export's silence as a deletion.
+                return@forEach
+            }
             // A value only this device has, on a build that cannot claim the key (an older app,
             // a phone) is not a deletion: without this the merged copy dropped it and the
             // manifest then made every device delete it.
-            val remoteClaimsKey = remoteManifest?.keys?.contains(baseNameOf(k)) == true
+            val remoteClaimsKey = remoteManifest?.keys?.contains(k) == true
             val keyBlind = local.has(k) && !remote.has(k) && !remoteClaimsKey
             if (keyBlind) {
                 out.put(k, local.get(k))
@@ -593,12 +607,16 @@ class LiveTvDriveSync @Inject constructor(
         // lacks it (a real deletion). Anything else would turn "never had it here" into "delete
         // it everywhere".
         if (localManifest != null || remoteManifest != null) {
+            // Claims use exact key names. A shared key only ever claims itself, and a key that
+            // belongs to another profile's own Drive sync is not claimed at all.
             val claims = HashSet<String>()
-            out.keys().forEach { claims += baseNameOf(it) }
-            val localNames = local.keys().asSequence().map(::baseNameOf).toSet()
-            base.keys().forEach { if (baseNameOf(it) !in localNames) claims += baseNameOf(it) }
-            val remoteNames = remote.keys().asSequence().map(::baseNameOf).toSet()
-            remoteManifest?.keys.orEmpty().forEach { if (it !in remoteNames) claims += it }
+            out.keys().forEach { claims += it }
+            val localNames = local.keys().asSequence().toSet()
+            base.keys().forEach { if (it !in localNames && !ownerOutOfScope(it)) claims += it }
+            val remoteNames = remote.keys().asSequence().toSet()
+            remoteManifest?.keys.orEmpty().forEach {
+                if (it !in remoteNames && !ownerOutOfScope(it)) claims += it
+            }
             com.nuvio.tv.livetv.data.SyncManifest.entry(claims, manifestFields)?.let {
                 out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it)
             }

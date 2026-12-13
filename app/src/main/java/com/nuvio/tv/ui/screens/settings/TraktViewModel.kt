@@ -334,14 +334,16 @@ class TraktViewModel @Inject constructor(
 
         if (mode == TraktConnectionMode.CONNECTED && connectedIdentityChanged) {
             // A different Trakt account on this profile: the old account's library, progress
-            // snapshots and remembered stars must not be served under the new one.
+            // snapshots and remembered stars must not be served under the new one. Fetch the new
+            // account's progress here, and only then read stats, so neither is the old one's.
             viewModelScope.launch {
                 traktLibraryService.clearCurrentProfile()
                 traktSyncRepository.clearCurrentProfile()
+                traktPersonalRatings.clear()
+                trackingRatings.clear()
+                runCatching { traktSyncRepository.refresh(TrackingRefreshIntent.INVALIDATED) }
+                loadConnectedStats()
             }
-            traktPersonalRatings.clear()
-            trackingRatings.clear()
-            loadConnectedStats()
         } else if (mode == TraktConnectionMode.CONNECTED && lastMode == null) {
             loadConnectedStats()
         } else if (mode == TraktConnectionMode.CONNECTED &&

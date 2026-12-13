@@ -61,6 +61,16 @@ class LiveTvSyncManifestTest {
     }
 
     @Test
+    fun `a profile backup claims only that profile's copies`() = runTest {
+        val backup = preferences.exportForSync(profileId = 2)
+
+        val manifest = SyncManifest.parse(backup)
+        assertTrue(manifest != null)
+        assertTrue("show_import_progress_p2" in manifest!!.keys)
+        assertFalse("show_import_progress" in manifest.keys)
+    }
+
+    @Test
     fun `an old snapshot without a manifest deletes nothing`() = runTest {
         preferences.updateSettings { it.copy(showImportProgress = false) }
         val backup = JSONObject(preferences.exportForSync().toString())

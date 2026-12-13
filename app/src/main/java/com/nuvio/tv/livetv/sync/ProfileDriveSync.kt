@@ -279,7 +279,7 @@ class ProfileDriveSync internal constructor(
                 val base = readBase()
                 if (remoteData != null && remoteData.toString() != base?.toString()) {
                     val report = com.nuvio.tv.livetv.data.AddonMergeReport()
-                    val merged = merger.merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere, report = report)
+                    val merged = merger.merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere, report = report, syncProfileId = profileId)
                     merger.noteDuplicatesRemoved(report)
                     if (merged.toString() != data.toString()) applyLocally(merged)
                     data = merged
@@ -368,7 +368,8 @@ class ProfileDriveSync internal constructor(
                 remote = remoteData,
                 localWinsWithoutBase = false,
                 removedHere = prefs.removedSourceIds(profileId),
-                report = report
+                report = report,
+                syncProfileId = profileId
             )
             merger.noteDuplicatesRemoved(report)
             applyLocally(data)

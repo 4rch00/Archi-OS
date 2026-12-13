@@ -2063,7 +2063,9 @@ private fun GamePage(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            viewModel.closeChannelChecks(ev.id)
+            // The effect is also rebuilt when the game turns PRE→LIVE: the autoplay check owns
+            // the lease then, and closing it would leave that wait with no results.
+            if (!suspendChecks) viewModel.closeChannelChecks(ev.id)
         }
     }
     // Candidate changes update the same lease; they must not undo a playback handoff's stop.

@@ -2349,8 +2349,10 @@ internal fun buildUi(
     // Search shows every copy (stations would collapse duplicates to one representative).
     val guideList = if (groupId == ChannelGroup.SEARCH) rawList else selectedRows?.channels ?: rawList
     val allRows = if (rawList === sortedVisible) selectedRows else stations?.rows(sortedVisible)
-    // TiviMate's number override: 1, 2, 3… in the order the group shows them.
-    val list = if (s.sequentialNumbers && groupId != ChannelGroup.SEARCH) {
+    // TiviMate's number override: 1, 2, 3… in the order the group shows them. Favorites always
+    // number this way: the playlist number is meaningless once a favorite is moved up or down.
+    val sequential = s.sequentialNumbers || groupId == ChannelGroup.FAVORITES
+    val list = if (sequential && groupId != ChannelGroup.SEARCH) {
         guideList.mapIndexed { i, c -> c.copy(number = i + 1) }
     } else guideList
     return LiveTvUiState(

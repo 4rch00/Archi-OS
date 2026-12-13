@@ -212,6 +212,9 @@ class SportsProbeHost @Inject constructor(
     }
 
     internal fun close(id: String) {
+        // checkForAutoplay closes its own lease when it finishes; another owner (a state change
+        // rebuilding the page) must not pull the results out from under its wait.
+        if (checkingAutoplay && gameId == id) return
         if (gameId != id) return
         gameId = null
         guideCandidates = emptyList()

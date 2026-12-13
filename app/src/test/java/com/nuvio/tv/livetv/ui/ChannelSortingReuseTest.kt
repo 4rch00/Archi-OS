@@ -126,6 +126,20 @@ class ChannelSortingReuseTest {
     }
 
     @Test
+    fun `Favorites always number from one in their displayed order`() {
+        val a = channel("a", "Alpha", 40)
+        val b = channel("b", "Beta", 10)
+        val input = listOf(b, a)
+        val user = LiveUserState(favorites = listOf("b", "a"))
+        val ui = buildUi(input, user, LiveTvSettings(sequentialNumbers = false),
+            ChannelGroup.FAVORITES, "", true, exactGroup = true)
+        assertEquals(listOf("b", "a"), keys(ui.channels))
+        assertEquals(listOf(1, 2), ui.channels.map { it.number })
+        // The shared pool keeps the playlist numbers.
+        assertEquals(listOf(10, 40), ui.allVisibleChannels.map { it.number })
+    }
+
+    @Test
     fun `hidden and locked channels stay excluded from both All outputs`() {
         val input = listOf(channel("hidden"), channel("hidden-group", group = "hidden-group"),
             channel("locked", group = "sort-reuse-locked"), channel("shown-b", "Beta", 2), channel("shown-a", "Alpha", 1))
