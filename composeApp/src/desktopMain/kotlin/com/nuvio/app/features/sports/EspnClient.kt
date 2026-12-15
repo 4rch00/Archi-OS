@@ -11,6 +11,7 @@ import java.net.URL
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Free, keyless ESPN scoreboard fallback.
@@ -135,6 +136,8 @@ internal object EspnClient {
             leaders = leaders(root),
             scoring = scoringPlays(root, sport),
             quarters = quarterScores(home, away, sport),
+            videos = videos(root),
+            standouts = standouts(root),
         )
     }
 
@@ -188,7 +191,48 @@ internal object EspnClient {
             .take(12)
     }
 
+    /** "54.2%", "24:12", "4-11", "331" -> a number for the bars (the first one in "4-11"). */
+    private fun leaderNumber(v: String?): Double? {
+        val t = v?.trim()?.removeSuffix("%") ?: return null
+        Regex("""^(\d+):(\d{2})$""").find(t)?.let { m ->
+            return m.groupValues[1].toDouble() * 60 + m.groupValues[2].toDouble()
+        }
+        return Regex("""^-?\d+(?:\.\d+)?""").find(t)?.value?.toDoubleOrNull()
+    }
+
     private fun leaders(root: JsonObject): List<SportsLeader> {
+        // [{team, leaders: [{displayName, leaders: [{displayValue, value, athlete}]}]}], one per team.
+        val perTeam = root.arr("leaders").orEmpty().mapNotNull { it as? JsonObject }
+        if (perTeam.isNotEmpty()) {
+            val byTeam = perTeam.map { teamNode ->
+                val team = teamNode.obj("team")
+                val teamName = team?.str("displayName") ?: team?.str("shortDisplayName") ?: ""
+                teamNode.arr("leaders").orEmpty().mapNotNull { element ->
+                    val cat = element as? JsonObject ?: return@mapNotNull null
+                    val top = cat.arr("leaders")?.firstOrNull() as? JsonObject ?: return@mapNotNull null
+                    val athlete = top.obj("athlete") ?: return@mapNotNull null
+                    val name = athlete.str("displayName") ?: athlete.str("shortName") ?: return@mapNotNull null
+                    val shown = top.str("displayValue") ?: ""
+                    SportsLeader(
+                        team = teamName,
+                        category = (cat.str("shortDisplayName") ?: cat.str("displayName") ?: cat.str("name") ?: "")
+                            .uppercase(Locale.US).replace(" YARDS", "").replace("YARDS", "").trim(),
+                        player = name,
+                        statLine = shown,
+                        photoUrl = athlete.obj("headshot")?.str("href"),
+                        jersey = athlete.str("jersey"),
+                        position = athlete.obj("position")?.let { it.str("abbreviation") ?: it.str("displayName") },
+                        value = top.number("value") ?: leaderNumber(shown),
+                        athleteId = athlete.str("id"),
+                    )
+                }.distinctBy { it.category }.take(5)
+            }
+            val out = ArrayList<SportsLeader>()
+            for (i in 0 until 5) for (list in byTeam) list.getOrNull(i)?.let { out += it }
+            val distinct = out.distinctBy { it.player + it.category }
+            if (distinct.isNotEmpty()) return distinct
+        }
+        // Fallback: boxscore player groups (first listed athlete per group).
         val out = mutableListOf<SportsLeader>()
         root.obj("boxscore")?.arr("players").orEmpty()
             .mapNotNull { it as? JsonObject }
@@ -201,23 +245,99 @@ internal object EspnClient {
                         val category = group.str("text") ?: group.str("name") ?: return@forEach
                         val labels = group.arr("labels").orEmpty()
                             .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull }
-                        val athlete = group.arr("athletes").orEmpty()
+                        val athleteRow = group.arr("athletes").orEmpty()
                             .firstOrNull() as? JsonObject ?: return@forEach
-                        val name = athlete.obj("athlete")?.str("displayName") ?: return@forEach
-                        val values = athlete.arr("stats").orEmpty()
+                        val athlete = athleteRow.obj("athlete") ?: return@forEach
+                        val name = athlete.str("displayName") ?: return@forEach
+                        val values = athleteRow.arr("stats").orEmpty()
                             .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull }
                         val line = labels.zip(values)
                             .take(4)
                             .joinToString("  ") { "${it.first} ${it.second}" }
                         out += SportsLeader(
                             team = team,
-                            category = category,
+                            category = category.uppercase(Locale.US),
                             player = name,
                             statLine = line,
+                            photoUrl = athlete.obj("headshot")?.str("href"),
+                            jersey = athlete.str("jersey"),
+                            position = athlete.obj("position")?.let { it.str("abbreviation") ?: it.str("displayName") },
+                            value = values.firstOrNull()?.toDoubleOrNull(),
+                            athleteId = athlete.str("id"),
                         )
                     }
             }
         return out.take(6)
+    }
+
+    private fun standouts(root: JsonObject): List<SportsStandout> {
+        data class Scored(val standout: SportsStandout, val points: Double)
+        val rows = root.obj("boxscore")?.arr("players").orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .flatMap { teamNode ->
+                val teamName = teamNode.obj("team")?.str("displayName") ?: ""
+                val group = teamNode.arr("statistics")?.firstOrNull() as? JsonObject ?: return@flatMap emptyList()
+                val labels = (group.arr("labels") ?: group.arr("names")).orEmpty()
+                    .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.uppercase(Locale.US) }
+                val pointsIndex = labels.indexOf("PTS").takeIf { it >= 0 } ?: return@flatMap emptyList()
+                val shown = listOf("PTS", "REB", "AST").map { it to labels.indexOf(it) }.filter { it.second >= 0 }
+                group.arr("athletes").orEmpty().mapNotNull { element ->
+                    val row = element as? JsonObject ?: return@mapNotNull null
+                    val didNotPlay = (row["didNotPlay"] as? kotlinx.serialization.json.JsonPrimitive)
+                        ?.contentOrNull?.toBooleanStrictOrNull() == true
+                    if (didNotPlay) return@mapNotNull null
+                    val stats = row.arr("stats")?.mapNotNull {
+                        (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+                    } ?: return@mapNotNull null
+                    val athlete = row.obj("athlete") ?: return@mapNotNull null
+                    val name = athlete.str("displayName") ?: athlete.str("shortName") ?: return@mapNotNull null
+                    val points = leaderNumber(stats.getOrNull(pointsIndex)) ?: return@mapNotNull null
+                    val line = shown.mapNotNull { (label, index) ->
+                        stats.getOrNull(index)?.takeIf { it.isNotBlank() && it != "--" }?.let { "$it $label" }
+                    }.joinToString(" · ")
+                    Scored(
+                        SportsStandout(
+                            name = name,
+                            line = line,
+                            team = teamName,
+                            photoUrl = athlete.obj("headshot")?.str("href"),
+                            jersey = athlete.str("jersey"),
+                            position = athlete.obj("position")?.let { it.str("abbreviation") ?: it.str("displayName") },
+                        ),
+                        points,
+                    )
+                }
+            }
+        return rows.sortedByDescending { it.points }.map { it.standout }.take(8)
+    }
+
+    private fun videos(root: JsonObject): List<SportsHighlightVideo> {
+        val array = root.arr("videos") ?: return emptyList()
+        return array.mapNotNull { element ->
+            val v = element as? JsonObject ?: return@mapNotNull null
+            val title = v.str("headline")?.trim().orEmpty()
+            if (title.isBlank()) return@mapNotNull null
+            val links = v.obj("links")?.obj("source")
+            val url = links?.obj("HLS")?.str("href")?.takeIf { it.startsWith("https://") }
+                ?: links?.obj("HD")?.str("href")?.takeIf { it.startsWith("https://") }
+                ?: links?.str("href")?.takeIf { it.startsWith("https://") }
+                ?: return@mapNotNull null
+            val coverage = v.obj("tracking")?.str("coverageType").orEmpty()
+            val kind = when {
+                title.contains("condensed", true) -> "CONDENSED"
+                title.contains("recap", true) -> "RECAP"
+                coverage.contains("Game Highlight", true) || title.contains("Game Highlights", true) -> "HIGHLIGHTS"
+                else -> "PLAY"
+            }
+            SportsHighlightVideo(
+                id = "espn:" + (v.str("id") ?: url),
+                title = title,
+                kind = kind,
+                source = "ESPN",
+                seconds = v.int("duration")?.takeIf { it > 0 },
+                url = url,
+            )
+        }
     }
 
     private fun scoringPlays(root: JsonObject, sport: String): List<SportsScoringPlay> =
@@ -335,7 +455,7 @@ internal object EspnClient {
         else -> null
     }
 
-    private suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
+    internal suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 6_000
             readTimeout = 8_000

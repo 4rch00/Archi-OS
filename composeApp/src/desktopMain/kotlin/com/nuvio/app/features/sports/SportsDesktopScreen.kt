@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -67,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,8 +104,10 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val SportsBackground: Color get() = SectionPalette.background
 private val SportsPanel: Color get() = SectionPalette.surface
@@ -122,6 +126,7 @@ internal fun SportsDesktopScreen(
     onWatch: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val sectionNavigation = com.nuvio.app.LocalDesktopSectionNavigation.current
     var enabledSports by remember { mutableStateOf(SportsSettings.enabledSports()) }
     val visibleSports = SportsCatalog.sports.filter { it.apiName in enabledSports }
     var sport by remember { mutableStateOf(visibleSports.first()) }
@@ -543,6 +548,52 @@ internal fun SportsDesktopScreen(
                         onRecord = { recordEvent = it },
                         onCancelRecord = { SportsDvrScheduler.cancel(it.id) },
                         onPlayGame = ::playGame,
+                        onPlayHighlight = { video ->
+                            scope.launch {
+                                com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+                                    "highlight play clicked id=${video.id} source=${video.source} yt=${video.youtubeId}",
+                                )
+                                val source = SportsHighlights.playablePlayback(video)
+                                if (source == null) {
+                                    // Inline extraction gave up: hand YouTube highlights to the
+                                    // OneTube section player, which resolves them its own way.
+                                    val ytId = video.youtubeId
+                                    if (ytId != null) {
+                                        sectionNavigation?.openYouTubeVideo?.invoke(
+                                            com.nuvio.app.features.home.HomeYouTubeContinueWatchingItem(
+                                                videoId = ytId,
+                                                title = video.title,
+                                                author = null,
+                                                thumbnailUrl = "https://i.ytimg.com/vi/$ytId/hqdefault.jpg",
+                                                positionMs = 0L,
+                                                durationMs = (video.seconds ?: 0).toLong() * 1000L,
+                                                progressFraction = 0f,
+                                            ),
+                                        )
+                                    }
+                                    return@launch
+                                }
+                                com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+                                    "highlight play source=${video.source} kind=${video.kind} url=${source.videoUrl.take(90)} audio=${source.audioUrl != null}",
+                                )
+                                inlineChannel = LiveChannel(
+                                    key = "video:" + video.id,
+                                    sourceId = SportsHighlights.SOURCE_ID,
+                                    sourceName = video.source,
+                                    name = video.title,
+                                    tvgId = null,
+                                    tvgName = null,
+                                    logo = video.youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" },
+                                    group = video.source,
+                                    number = 0,
+                                    url = source.videoUrl,
+                                    headers = source.headers,
+                                    catchup = null,
+                                    drm = null,
+                                    audioUrl = source.audioUrl,
+                                )
+                            }
+                        },
                         onBack = {
                             mode = when {
                                 teamId != null && teamData != null -> SportsMode.TEAM
@@ -567,7 +618,10 @@ internal fun SportsDesktopScreen(
     }
 
     // The video windows sit above Compose, so they hide while a dialog is open over them.
-    CoverNativeVideo(covering = showSettings || channelFixEvent != null || recordEvent != null)
+    CoverNativeVideo(
+        covering = showSettings || channelFixEvent != null || recordEvent != null ||
+            dueReminder != null || switchCountdown != null,
+    )
     if (showSettings) {
         SportsSettingsDialog(
             hideScores = hideScores,
@@ -1362,16 +1416,47 @@ private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifi
 
     LaunchedEffect(controller, streamUrl) {
         if (streamUrl.isBlank()) return@LaunchedEffect
+        // YouTube adaptive streams starve as one long mpv download; the trailer player feeds
+        // them through the local ranged proxy instead. Non-YouTube URLs pass through unchanged.
+        val proxiedVideoUrl = com.nuvio.app.features.youtube.YouTubeStreamProxy.wrap(streamUrl, channel.headers) ?: streamUrl
+        val proxiedAudioUrl = channel.audioUrl?.let {
+            com.nuvio.app.features.youtube.YouTubeStreamProxy.wrap(it, channel.headers) ?: it
+        }
         controller.attach(
-            sourceUrl = streamUrl,
+            sourceUrl = proxiedVideoUrl,
             sourceHeaders = channel.headers,
-            sourceAudioUrl = null,
+            sourceAudioUrl = proxiedAudioUrl,
             playWhenReady = true,
             initialPositionMs = 0L,
             decoderPriority = playerSettings.decoderPriority,
             nvidiaRtxSuperResolutionEnabled = playerSettings.nvidiaRtxSuperResolutionEnabled,
-            onError = {},
+            onError = { message ->
+                com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+                    "sportsInlinePlayer error channel=${channel.key} url=${streamUrl.take(90)} error=$message",
+                )
+            },
         )
+    }
+
+    // Diagnostics: a highlight that stays black prints why here (no handle yet, still loading,
+    // playing at some size, or shrunk to 1dp behind a cover) instead of failing silently.
+    LaunchedEffect(controller, streamUrl) {
+        com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+            "sportsInlinePlayer attach channel=${channel.key} url=${streamUrl.take(90)} " +
+                "cover=${com.nuvio.app.core.ui.NativeVideoCover.active} " +
+                "hostDisplayable=${host.isDisplayable} hostSize=${host.width}x${host.height}",
+        )
+        for (waitMs in listOf(2_000L, 4_000L, 6_000L, 13_000L)) {
+            delay(waitMs)
+            val snapshot = withContext(Dispatchers.IO) {
+                runCatching { controller.snapshot().toString() + " " + controller.debugStats() }
+                    .getOrDefault("snapshot-failed")
+            }
+            com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+                "sportsInlinePlayer poll channel=${channel.key} cover=${com.nuvio.app.core.ui.NativeVideoCover.active} " +
+                    "hostDisplayable=${host.isDisplayable} hostSize=${host.width}x${host.height} $snapshot",
+            )
+        }
     }
 
     CompositionLocalProvider(LocalDensity provides platformDensity) {
@@ -2785,12 +2870,23 @@ private fun EventPane(
     onRecord: (SportsEvent) -> Unit,
     onCancelRecord: (SportsEvent) -> Unit,
     onPlayGame: (SportsEvent) -> Unit,
+    onPlayHighlight: (SportsHighlightVideo) -> Unit = {},
     onBack: () -> Unit,
     onOpenTeam: (String) -> Unit,
 ) {
     val event = data?.event
     val homeColor = sportsTeamColor(event?.homeTeam.orEmpty(), event?.homeColor, event?.homeAltColor)
     val awayColor = sportsTeamColor(event?.awayTeam.orEmpty(), event?.awayColor, event?.awayAltColor)
+
+    var highlights by remember(event?.id) { mutableStateOf<List<SportsHighlightVideo>>(emptyList()) }
+    var highlightsLoading by remember(event?.id) { mutableStateOf(false) }
+    LaunchedEffect(event?.id) {
+        val current = event ?: return@LaunchedEffect
+        if (!current.isFinished) return@LaunchedEffect
+        highlightsLoading = true
+        highlights = runCatching { SportsHighlights.load(current, data?.videos.orEmpty()) }.getOrDefault(emptyList())
+        highlightsLoading = false
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 1050.dp
@@ -2840,7 +2936,11 @@ private fun EventPane(
                                 }
                                 if (data.leaders.isNotEmpty()) {
                                     SectionHeader("TOP PERFORMERS", "${data.leaders.size}")
-                                    LeadersPanel(data.leaders.take(4))
+                                    if (data.leaders.any { it.value != null || it.photoUrl != null }) {
+                                        TopPlayersPanel(data.leaders, data.standouts, event, onOpenTeam)
+                                    } else {
+                                        LeadersPanel(data.leaders.take(4))
+                                    }
                                 }
                             }
                         } else {
@@ -2849,6 +2949,10 @@ private fun EventPane(
                             Spacer(Modifier.weight(1f))
                         }
                     }
+                }
+                if (event?.isFinished == true) {
+                    SectionHeader("HIGHLIGHTS", "${highlights.size}")
+                    HighlightsPanel(highlights, highlightsLoading, onPlayHighlight)
                 }
                 event?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, fontSize = 11.5.sp, color = SportsMuted, maxLines = 8, overflow = TextOverflow.Ellipsis)
@@ -2884,8 +2988,16 @@ private fun EventPane(
                     }
                     if (data.leaders.isNotEmpty()) {
                         SectionHeader("TOP PERFORMERS", "${data.leaders.size}")
-                        LeadersPanel(data.leaders.take(4))
+                        if (data.leaders.any { it.value != null || it.photoUrl != null }) {
+                            TopPlayersPanel(data.leaders, data.standouts, event, onOpenTeam)
+                        } else {
+                            LeadersPanel(data.leaders.take(4))
+                        }
                     }
+                }
+                if (event?.isFinished == true) {
+                    SectionHeader("HIGHLIGHTS", "${highlights.size}")
+                    HighlightsPanel(highlights, highlightsLoading, onPlayHighlight)
                 }
                 event?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, fontSize = 11.5.sp, color = SportsMuted, maxLines = 8, overflow = TextOverflow.Ellipsis)
@@ -3184,6 +3296,454 @@ private fun LeadersPanel(leaders: List<SportsLeader>) {
                     maxLines = 2,
                     modifier = Modifier.width(180.dp),
                 )
+            }
+        }
+    }
+}
+
+private fun isNumberText(s: String): Boolean = s.trim().matches(Regex("^-?[0-9]+([.][0-9]+)?$"))
+
+private fun leaderShortLabel(category: String): String = when (category.uppercase(Locale.US)) {
+    "POINTS" -> "PTS"
+    "REBOUNDS" -> "REB"
+    "ASSISTS" -> "AST"
+    "STEALS" -> "STL"
+    "BLOCKS" -> "BLK"
+    "GOALS" -> "G"
+    "SAVES" -> "SV"
+    "HITS" -> "H"
+    "HOME RUNS" -> "HR"
+    "STRIKEOUTS" -> "K"
+    else -> category.uppercase(Locale.US)
+}
+
+private fun playerInitials(name: String): String = name.split(' ')
+    .filter { it.isNotBlank() && it.first().isLetter() }
+    .let { words ->
+        (words.firstOrNull()?.take(1).orEmpty() + if (words.size > 1) words.last().take(1) else "")
+            .uppercase(Locale.US)
+    }
+
+@Composable
+private fun PlayerPhoto(url: String?, name: String, color: Color, size: Dp, dim: Boolean = false) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.95f), color.copy(alpha = 0.55f))))
+            .border(2.dp, Color.White.copy(alpha = if (dim) 0.18f else 0.35f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            playerInitials(name),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = (size.value * 0.32f).sp,
+            fontWeight = FontWeight.Black,
+        )
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.size(size).clip(CircleShape).alpha(if (dim) 0.7f else 1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerProfileDialog(
+    name: String,
+    team: String,
+    photo: String?,
+    jersey: String?,
+    position: String?,
+    thisGame: String,
+    color: Color,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PlayerPhoto(photo, name, color, 52.dp)
+                Column {
+                    Text(name, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text(
+                        listOfNotNull(team.takeIf { it.isNotBlank() }, position, jersey?.let { "#$it" }).joinToString(" · "),
+                        fontSize = 11.5.sp,
+                        color = SportsMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
+        },
+        text = {
+            if (thisGame.isNotBlank()) {
+                Column {
+                    Text("THIS GAME", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = SportsDim)
+                    Spacer(Modifier.height(4.dp))
+                    Text(thisGame, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Back") }
+        },
+    )
+}
+
+/** The game's best player on a raised card, then each stat kind face to face (TV Top Players parity). */
+@Composable
+private fun TopPlayersPanel(
+    leaders: List<SportsLeader>,
+    standouts: List<SportsStandout>,
+    event: SportsEvent?,
+    onOpenTeam: (String) -> Unit,
+) {
+    val homeName = event?.homeTeam.orEmpty()
+    val awayName = event?.awayTeam.orEmpty()
+    val homeColor = sportsTeamColor(homeName, event?.homeColor, event?.homeAltColor)
+    val awayColor = sportsTeamColor(awayName, event?.awayColor, event?.awayAltColor)
+    fun isHomeTeam(team: String): Boolean =
+        team.equals(homeName, true) ||
+            (homeName.isNotBlank() && team.isNotBlank() && (team.contains(homeName, true) || homeName.contains(team, true)))
+    fun colorOf(home: Boolean) = if (home) homeColor else awayColor
+    fun gameLineOf(name: String, team: String): String = leaders
+        .filter { it.player == name && it.team == team }
+        .joinToString(" · ") { q ->
+            if (isNumberText(q.statLine)) {
+                "${q.statLine} ${leaderShortLabel(q.category)}"
+            } else {
+                "${q.category.lowercase(Locale.US).replaceFirstChar { it.uppercase() }} ${q.statLine}"
+            }
+        }
+
+    var pickedLeader by remember { mutableStateOf<SportsLeader?>(null) }
+    var pickedStandout by remember { mutableStateOf<SportsStandout?>(null) }
+    // The profile dialog must never render behind the native video surface.
+    CoverNativeVideo(covering = pickedLeader != null || pickedStandout != null)
+
+    val categories = leaders.map { it.category }.distinct()
+    val homeWinning = (event?.homeScore ?: 0) > (event?.awayScore ?: 0) &&
+        (event?.homeScore ?: 0) != (event?.awayScore ?: 0)
+    val hero = categories.firstOrNull()?.let { cat ->
+        leaders.filter { it.category == cat }
+            .maxWithOrNull(
+                compareByDescending<SportsLeader> { it.value ?: -1.0 }
+                    .thenBy { if (isHomeTeam(it.team) && homeWinning) 1 else 0 },
+            )
+    }
+    val shownNames = leaders.map { it.player }.toSet()
+    val shownStandouts = standouts.filter { it.name !in shownNames }.take(3)
+
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SportsPanel)
+            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(homeColor))
+                Text(homeName.ifBlank { "Home" }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("LEADERS", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = SportsDim)
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            ) {
+                Text(
+                    awayName.ifBlank { "Away" },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Box(Modifier.size(8.dp).clip(CircleShape).background(awayColor))
+            }
+        }
+
+        if (hero != null) {
+            val heroHome = isHomeTeam(hero.team)
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(SportsPanelRaised)
+                    .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
+                    .clickable { pickedLeader = hero }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PlayerPhoto(hero.photoUrl, hero.player, colorOf(heroHome), 56.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (event?.isLive == true) "TOP PLAYER SO FAR" else "PLAYER OF THE GAME",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp,
+                        color = SportsAccent,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(hero.player, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text(
+                        listOfNotNull(
+                            teamNameFor(event, heroHome),
+                            hero.position,
+                            hero.jersey?.let { "#$it" },
+                        ).joinToString(" · "),
+                        fontSize = 11.sp,
+                        color = SportsMuted,
+                        maxLines = 1,
+                    )
+                }
+                val numbers = leaders.filter { it.player == hero.player && it.team == hero.team && isNumberText(it.statLine) }.take(3)
+                if (numbers.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        numbers.forEach { q ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(q.statLine, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                Text(leaderShortLabel(q.category), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = SportsMuted)
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        hero.statLine,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.End,
+                        maxLines = 2,
+                        modifier = Modifier.widthIn(max = 140.dp),
+                    )
+                }
+            }
+        }
+
+        categories.forEach { cat ->
+            val left = leaders.firstOrNull { it.category == cat && isHomeTeam(it.team) }
+            val right = leaders.firstOrNull { it.category == cat && !isHomeTeam(it.team) }
+            val lv = left?.value
+            val rv = right?.value
+            val lBright = lv == null || rv == null || lv >= rv
+            val rBright = lv == null || rv == null || rv >= lv
+            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
+                LeaderSideRow(left, mirrored = false, bright = lBright, color = colorOf(true), modifier = Modifier.weight(1f)) {
+                    left?.let { pickedLeader = it }
+                }
+                Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(cat, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = SportsDim, textAlign = TextAlign.Center, maxLines = 1)
+                    Spacer(Modifier.height(4.dp))
+                    val total = (lv ?: 0.0) + (rv ?: 0.0)
+                    val lw = if (total > 0) ((lv ?: 0.0) / total).toFloat().coerceIn(0.05f, 0.95f) else 0.5f
+                    Row(Modifier.width(64.dp).height(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Box(
+                            Modifier.weight(lw).fillMaxHeight().clip(RoundedCornerShape(2.dp))
+                                .background(homeColor.copy(alpha = if (lBright) 1f else 0.45f)),
+                        )
+                        Box(
+                            Modifier.weight(1f - lw).fillMaxHeight().clip(RoundedCornerShape(2.dp))
+                                .background(awayColor.copy(alpha = if (rBright) 1f else 0.45f)),
+                        )
+                    }
+                    if (lv != null && rv != null && lv == rv) {
+                        Text("tied", fontSize = 8.sp, color = SportsDim, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                LeaderSideRow(right, mirrored = true, bright = rBright, color = colorOf(false), modifier = Modifier.weight(1f)) {
+                    right?.let { pickedLeader = it }
+                }
+            }
+        }
+
+        if (shownStandouts.isNotEmpty()) {
+            Text("ALSO STOOD OUT", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = SportsDim)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                shownStandouts.forEach { standout ->
+                    val standoutHome = isHomeTeam(standout.team)
+                    Row(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SportsPanelRaised)
+                            .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
+                            .clickable { pickedStandout = standout }
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PlayerPhoto(standout.photoUrl, standout.name, colorOf(standoutHome), 32.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(standout.name, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(standout.line, fontSize = 9.5.sp, color = SportsMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                repeat(3 - shownStandouts.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+
+    pickedLeader?.let { p ->
+        PlayerProfileDialog(
+            name = p.player,
+            team = p.team,
+            photo = p.photoUrl,
+            jersey = p.jersey,
+            position = p.position,
+            thisGame = gameLineOf(p.player, p.team),
+            color = colorOf(isHomeTeam(p.team)),
+        ) { pickedLeader = null }
+    }
+    pickedStandout?.let { s ->
+        PlayerProfileDialog(
+            name = s.name,
+            team = s.team,
+            photo = s.photoUrl,
+            jersey = s.jersey,
+            position = s.position,
+            thisGame = s.line,
+            color = colorOf(isHomeTeam(s.team)),
+        ) { pickedStandout = null }
+    }
+}
+
+private fun teamNameFor(event: SportsEvent?, home: Boolean): String? =
+    (if (home) event?.homeTeam else event?.awayTeam)?.takeIf { it.isNotBlank() }
+
+@Composable
+private fun LeaderSideRow(
+    p: SportsLeader?,
+    mirrored: Boolean,
+    bright: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    if (p == null) {
+        Box(modifier.fillMaxHeight(), contentAlignment = if (mirrored) Alignment.CenterEnd else Alignment.CenterStart) {
+            Text("-", fontSize = 18.sp, fontWeight = FontWeight.Black, color = SportsDim, modifier = Modifier.padding(horizontal = 14.dp))
+        }
+        return
+    }
+    val big = if (isNumberText(p.statLine)) {
+        p.statLine
+    } else {
+        p.value?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""
+    }
+    val sub = if (isNumberText(p.statLine) || p.statLine.isBlank()) {
+        listOfNotNull(p.position, p.jersey?.let { "#$it" }).joinToString(" · ")
+    } else {
+        p.statLine
+    }
+    Row(
+        modifier.fillMaxHeight()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val textCol: @Composable (Modifier) -> Unit = { m ->
+            Column(m, horizontalAlignment = if (mirrored) Alignment.End else Alignment.Start) {
+                Text(p.player, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotBlank()) {
+                    Text(sub, fontSize = 9.5.sp, color = SportsMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        val num: @Composable () -> Unit = {
+            Text(big, fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (bright) Color.White else Color.White.copy(alpha = 0.5f))
+        }
+        if (!mirrored) {
+            PlayerPhoto(p.photoUrl, p.player, color, 38.dp, dim = !bright)
+            textCol(Modifier.weight(1f))
+            num()
+        } else {
+            num()
+            textCol(Modifier.weight(1f))
+            PlayerPhoto(p.photoUrl, p.player, color, 38.dp, dim = !bright)
+        }
+    }
+}
+
+/** Condensed/recap/highlight/play rows for a finished game, each playing in the inline player. */
+@Composable
+private fun HighlightsPanel(
+    videos: List<SportsHighlightVideo>,
+    loading: Boolean,
+    onPlay: (SportsHighlightVideo) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SportsPanel)
+            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (loading && videos.isEmpty()) {
+            Row(
+                Modifier.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), color = SportsAccent, strokeWidth = 2.dp)
+                Text("Loading highlights…", fontSize = 11.5.sp, color = SportsMuted)
+            }
+        } else if (videos.isEmpty()) {
+            Text("No highlights found for this game.", fontSize = 11.5.sp, color = SportsMuted, modifier = Modifier.padding(6.dp))
+        } else {
+            videos.forEach { video ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onPlay(video) }
+                        .padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        Modifier.width(92.dp).height(52.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(SportsPanelRaised),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (video.youtubeId != null) {
+                            AsyncImage(
+                                model = "https://i.ytimg.com/vi/${video.youtubeId}/hqdefault.jpg",
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(video.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(SportsHighlights.detail(video), fontSize = 10.5.sp, color = SportsMuted, maxLines = 1)
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(999.dp))
+                            .background(SportsAccent)
+                            .clickable { onPlay(video) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text("Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF07101C))
+                    }
+                }
             }
         }
     }

@@ -30,6 +30,21 @@ import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerResizeMode
 
 /**
+ * Controls for a live channel's player, with the pop-out (picture-in-picture) button on —
+ * the same labels the movie and OneTube players carry, so the floating window works here too.
+ */
+internal fun livePlayerControlsState(title: String, isArchive: Boolean): PlayerControlsState =
+    PlayerControlsState(
+        hideBackButton = true,
+        isLiveStream = !isArchive,
+        title = title,
+        pipLabel = "Picture in picture",
+        pipPlaceholderTitle = "Playing in picture in picture",
+        pipRestoreLabel = "Back to the player",
+        pipWindowTitle = title,
+    )
+
+/**
  * The video surface for the Live tab, plus the idle state shown when nothing is playing.
  *
  * Kept out of `IptvDesktopScreen` so the tab body stays readable; the player is recreated
@@ -48,6 +63,7 @@ internal fun IptvPlayerSurface(
     onLivePlayerReady: (PlayerEngineController) -> Unit,
     onReconnect: (String?) -> Unit,
     onPickChannel: () -> Unit,
+    onPlayerControlsEvent: (String, Double) -> Boolean = { _, _ -> false },
 ) {
     val target = playing
     if (target != null) {
@@ -57,13 +73,17 @@ internal fun IptvPlayerSurface(
                 sourceHeaders = target.headers,
                 modifier = if (hideForDialog) Modifier.size(1.dp) else modifier,
                 useNativeController = true,
-                playerControlsState = PlayerControlsState(hideBackButton = true, isLiveStream = !target.isArchive),
+                playerControlsState = livePlayerControlsState(
+                    title = target.title.ifBlank { selected?.name.orEmpty() },
+                    isArchive = target.isArchive,
+                ),
                 resizeMode = when (settings.aspectMode) {
                     "fill" -> PlayerResizeMode.Fill
                     "zoom" -> PlayerResizeMode.Zoom
                     else -> PlayerResizeMode.Fit
                 },
                 onControllerReady = onLivePlayerReady,
+                onPlayerControlsEvent = onPlayerControlsEvent,
                 onSnapshot = {},
                 onError = onReconnect,
             )

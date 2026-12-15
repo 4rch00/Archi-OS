@@ -69,6 +69,14 @@ import nuvio.composeapp.generated.resources.compose_nav_settings
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
+/**
+ * True while the Live TV player occupies the full window. The desktop sidebar makes way for
+ * it in that state only — plain F11 browsing keeps the menu available.
+ */
+internal object PlayerFullscreenPlaybackState {
+    val active = mutableStateOf(false)
+}
+
 @Composable
 internal fun MainTabsDestination(
     selectedTab: AppScreenTab,
@@ -93,6 +101,7 @@ internal fun MainTabsDestination(
     val activeSection = sectionNavigation?.active
     val sectionOpen = isDesktop && activeSection != null
     val appFullscreen = isDesktop && isFullscreenActionActive()
+    val playerFullscreenPlayback = PlayerFullscreenPlaybackState.active.value
     val selectMainTab: (AppScreenTab) -> Unit = { tab ->
         sectionNavigation?.close?.invoke()
         onTabSelected(tab)
@@ -110,7 +119,7 @@ internal fun MainTabsDestination(
         val useDesktopSidebar = isDesktop &&
             isTabletLayout &&
             !useNativeBottomTabs &&
-            !appFullscreen &&
+            !(appFullscreen && playerFullscreenPlayback) &&
             desktopNavigationLayout == DesktopNavigationLayout.Sidebar
         val useDesktopTopBar = isDesktop &&
             !appFullscreen &&

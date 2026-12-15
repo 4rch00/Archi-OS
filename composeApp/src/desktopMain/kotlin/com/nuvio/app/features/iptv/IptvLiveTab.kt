@@ -30,7 +30,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -113,6 +117,10 @@ internal fun IptvLiveTab(
     replaying: EpgProgram? = null,
     // The selected channel is the one playing live.
     livePlaying: Boolean = false,
+    /** Window full screen: the same player fills the window, the rail/info/guide make way. */
+    fullscreen: Boolean = false,
+    /** Leaves window full screen (the player's × button); playback itself keeps going. */
+    onExitFullscreen: () -> Unit = {},
     player: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -128,7 +136,8 @@ internal fun IptvLiveTab(
             IptvPlaylistRail(
                 items = railItems,
                 selectedGroup = selectedGroup,
-                width = layout.railWidth,
+                // Zero width (not removed) in full screen: the player below keeps its slot.
+                width = if (fullscreen) 0.dp else layout.railWidth,
                 iconOnly = layout.iconOnlyRail,
                 sourceCount = sourceCount,
                 showCounts = settings.showGroupCounts,
@@ -140,16 +149,42 @@ internal fun IptvLiveTab(
                 onMoveGroup = onMoveGroup,
                 onManageSources = onManageSources,
             )
-            Spacer(Modifier.width(1.dp).fillMaxHeight().background(IptvBorderSoft))
+            Spacer(Modifier.width(if (fullscreen) 0.dp else 1.dp).fillMaxHeight().background(IptvBorderSoft))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth().height(playerHeight)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    if (fullscreen) {
+                        Modifier.fillMaxWidth().fillMaxHeight()
+                    } else {
+                        Modifier.fillMaxWidth().height(playerHeight)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    },
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) { player(Modifier.fillMaxSize()) }
-                    if (layout.infoPanelWidth > 0.dp) {
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (fullscreen) {
+                            // The native video surface covers Compose overlays inside its bounds,
+                            // so the exit button lives in its own strip above the player.
+                            Row(
+                                Modifier.fillMaxWidth().height(48.dp).background(Color.Black),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(onClick = onExitFullscreen, modifier = Modifier.padding(end = 8.dp)) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Exit full screen",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            player(Modifier.fillMaxSize())
+                        }
+                    }
+                    if (!fullscreen && layout.infoPanelWidth > 0.dp) {
                         ChannelInfoPanel(
                             channel = selectedChannel,
                             movie = selectedMovie,
@@ -179,7 +214,7 @@ internal fun IptvLiveTab(
                         )
                     }
                 }
-                if (!onDemand) {
+                if (!fullscreen && !onDemand) {
                     // Drag up to give the schedule more room, down to give the picture more.
                     EpgSplitHandle(
                         onDrag = { dragPx ->
@@ -193,14 +228,14 @@ internal fun IptvLiveTab(
                         },
                     )
                 }
-                if (onDemand) {
+                if (!fullscreen && onDemand) {
                     Text(
                         "Choose a title from the list.",
                         color = IptvDim,
                         fontSize = 12.5.sp,
                         modifier = Modifier.padding(24.dp),
                     )
-                } else {
+                } else if (!fullscreen) {
                     IptvEpgPane(
                         channels = channels,
                         programs = programs,

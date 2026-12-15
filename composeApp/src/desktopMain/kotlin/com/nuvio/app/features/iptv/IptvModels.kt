@@ -94,6 +94,8 @@ data class LiveChannel(
     val addonManifestUrl: String? = null,
     val addonType: String? = null,
     val addonItemId: String? = null,
+    /** Separate audio stream for adaptive sources (for example resolved YouTube highlights). */
+    val audioUrl: String? = null,
 )
 
 /** A movie or series episode listed in an M3U playlist, or a title from the Xtream VOD API. */
@@ -119,7 +121,44 @@ data class VodItem(
     val seriesId: String = "",
     /** Episodes already fetched for a series, or empty when they still have to be asked for. */
     val episodes: List<VodEpisode> = emptyList(),
-)
+    /** The provider's category id (Xtream `category_id`); for M3U entries the group title. */
+    val categoryId: String = "",
+    /** Release year as the provider reports it, or read from the name. */
+    val year: Int? = null,
+    /** Provider rating (0–10 scale, as Xtream sends it). */
+    val rating: Double? = null,
+    /** Provider genres as sent ("Action, Comedy"). */
+    val genre: String? = null,
+    /** TMDB id when the provider sends one. */
+    val tmdbId: String = "",
+    /** IMDb id when the provider sends one. */
+    val imdbId: String = "",
+    /** When the provider added the title (epoch seconds; 0 = unknown). */
+    val addedEpochSec: Long = 0L,
+    /** Wide artwork when the provider sends it (series `backdrop_path`). */
+    val backdrop: String? = null,
+    /** Provider synopsis when it sends one. */
+    val plot: String? = null,
+    /** How many copies merge into this title (set while merging duplicates). */
+    val copies: Int = 1,
+) {
+    /**
+     * The group this title belongs to, in the TV app's category id form
+     * ("movie:<playlist>:<category>") — the key its hidden/order/names/sorts settings use.
+     */
+    fun categoryUid(): String =
+        "${if (kind == VodKind.SERIES) "series" else "movie"}:$sourceId:${categoryId.ifBlank { group }}"
+}
+
+/**
+ * A provider TMDB id worth using. Panels often send "0" (or junk) for every title — treating
+ * that as a real id merges a whole catalogue category into one "title" and shares one metadata
+ * cache entry across all of it, so only a positive number counts.
+ */
+internal fun String?.validTmdbId(): String {
+    val value = this?.trim().orEmpty()
+    return if (value.toIntOrNull()?.let { it > 0 } == true) value else ""
+}
 
 /** Which on-demand catalogue a [VodItem] belongs to. */
 @Serializable
@@ -133,6 +172,10 @@ data class VodEpisode(
     val title: String,
     val url: String,
     val durationSeconds: Int? = null,
+    /** Provider synopsis for the episode, when sent. */
+    val plot: String? = null,
+    /** Provider still image for the episode, when sent. */
+    val image: String? = null,
 )
 
 @Serializable

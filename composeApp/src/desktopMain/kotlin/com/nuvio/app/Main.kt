@@ -114,6 +114,8 @@ fun main(args: Array<String>) {
     // Live TV sync (Google Drive and Nuvio account), shared with the TV apps.
     com.nuvio.app.features.iptv.sync.LiveTvDriveSync.start()
     com.nuvio.app.features.iptv.sync.LiveTvCloudSync.start()
+    // Provider copies join the standard stream lists as "On Demand" streams.
+    com.nuvio.app.features.iptv.IptvVodStreams.register()
 
     application {
         val appIconState by AppIconRepository.state.collectAsState()
@@ -367,6 +369,9 @@ fun main(args: Array<String>) {
                                                     initialSearch = iptvSearchRequest,
                                                     favoriteChannelRequest = iptvFavoriteChannelRequest,
                                                     onFavoriteChannelHandled = { iptvFavoriteChannelRequest = null },
+                                                    onOpenMeta = { preview ->
+                                                        DesktopMetaNavigation.openMetaHandler?.invoke(preview)
+                                                    },
                                                 )
                                             DesktopSection.SPORTS ->
                                                 SportsDesktopScreen(

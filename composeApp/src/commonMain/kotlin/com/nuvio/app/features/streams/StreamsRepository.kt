@@ -68,6 +68,17 @@ object StreamsRepository {
         )
     }
 
+    private fun onDemandQualityRank(stream: StreamItem): Int {
+        val haystack = "${stream.name} ${stream.description}".uppercase()
+        return when {
+            "2160" in haystack || "4K" in haystack -> 4
+            "1080" in haystack || "FHD" in haystack -> 3
+            "720" in haystack -> 2
+            "HD" in haystack -> 1
+            else -> 0
+        }
+    }
+
     private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, forceRefresh: Boolean) {
         val pluginUiState = if (AppFeaturePolicy.pluginsEnabled) {
             PluginRepository.initialize()
@@ -383,6 +394,40 @@ object StreamsRepository {
 
             updateAutoPlayAfterStreamsChanged()
 
+            // On Demand provider copies play directly (the TV behaviour): when the provider
+            // carries this title, settle on its best copy instead of loading every addon
+            // source. Play taps arrive with manualSelection = false; the Sources button
+            // passes true and keeps the full list. The lookup is time-capped so a cold
+            // catalogue can never stall Play.
+            if (!manualSelection) {
+                val onDemandGroup = ExtraStreamGroups.provider?.let { provider ->
+                    runCatching {
+                        kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                            provider(type, videoId, season, episode)
+                        }
+                    }.getOrNull()
+                }?.firstOrNull { it.addonId == ExtraStreamGroups.ON_DEMAND_ADDON_ID && it.streams.isNotEmpty() }
+                if (onDemandGroup != null) {
+                    val presented = presentStreamGroup(onDemandGroup.copy(isLoading = false))
+                    val ordered = presented.streams.sortedByDescending { onDemandQualityRank(it) }
+                    val best = ordered.firstOrNull()
+                    if (best != null) {
+                        _uiState.update { current ->
+                            current.copy(
+                                groups = listOf(presented.copy(streams = ordered)),
+                                activeAddonIds = setOf(presented.addonId),
+                                isAnyLoading = false,
+                                emptyStateReason = null,
+                                isDirectAutoPlayFlow = true,
+                                showDirectAutoPlayOverlay = false,
+                            )
+                        }
+                        settleAutoPlay(StreamAutoPlayEvaluation(best, ordered))
+                        return@launch
+                    }
+                }
+            }
+
             val timeoutJob = if (isDirectAutoPlayFlow) {
                 val timeoutSeconds = playerSettings.streamAutoPlayTimeoutSeconds
                 val isUnlimitedTimeout = timeoutSeconds == Int.MAX_VALUE
@@ -481,6 +526,19 @@ object StreamsRepository {
                         updateAutoPlayAfterStreamsChanged()
                     }
 
+                }
+            }
+
+            // Provider copies (desktop Live TV On Demand) ride along as their own group.
+            ExtraStreamGroups.provider?.let { provider ->
+                val extras = runCatching { provider(type, videoId, season, episode) }
+                    .getOrDefault(emptyList())
+                extras.filter { it.streams.isNotEmpty() }.forEach { group ->
+                    val presented = presentStreamGroup(group)
+                    _uiState.update { current ->
+                        if (current.groups.any { it.addonId == presented.addonId }) current
+                        else current.copy(groups = current.groups + presented, emptyStateReason = null)
+                    }
                 }
             }
 

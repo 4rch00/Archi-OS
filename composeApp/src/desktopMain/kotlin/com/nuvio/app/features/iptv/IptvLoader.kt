@@ -402,6 +402,9 @@ internal object IptvLoader {
                                     headers = entry.headers,
                                     drm = entry.drm,
                                     durationSeconds = entry.durationSeconds,
+                                    // An M3U has no category ids: the group title is the id, as on the TV.
+                                    categoryId = entry.group?.trim().orEmpty(),
+                                    year = yearInName(entry.name),
                                 )
                             }
                         }
@@ -638,6 +641,13 @@ internal object IptvLoader {
         val formats = runCatching { xtreamOutputFormats(source) }.getOrDefault(emptyList())
         return runCatching { IptvXtreamVod.episodes(source, seriesId, formats, ::open) }
             .getOrDefault(emptyList())
+    }
+
+    /** [base] with what `get_series_info` reports about the series, filled in. Never throws. */
+    fun loadSeriesDetails(source: IptvSource, seriesId: String, base: VodItem): VodItem {
+        if (seriesId.isBlank()) return base
+        return runCatching { IptvXtreamVod.seriesDetails(source, seriesId, base, ::open) }
+            .getOrDefault(base)
     }
 
     private fun open(rawUrl: String, onLength: (Long) -> Unit = {}): InputStream {

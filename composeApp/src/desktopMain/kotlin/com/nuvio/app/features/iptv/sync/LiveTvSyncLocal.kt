@@ -161,6 +161,42 @@ internal object LiveTvSyncLocal {
             shadow?.get(KEY_GROUP_NAMES)?.let { out[KEY_GROUP_NAMES] = it }
         }
 
+        // On Demand groups, under the TVs' names. Desktop group ids are already the TVs' category
+        // ids ("movie:<playlist>:<category>"), so they travel as they are. Empty here keeps the
+        // shared choice, like the group order above: it never clears the TVs' groups.
+        if (settings.vodHiddenCategories.isNotEmpty()) {
+            out[KEY_VOD_HIDDEN] = keepIfSame(
+                shadow, KEY_VOD_HIDDEN,
+                typed("s", JsonArray(settings.vodHiddenCategories.map(::JsonPrimitive))),
+            )
+        } else {
+            shadow?.get(KEY_VOD_HIDDEN)?.let { out[KEY_VOD_HIDDEN] = it }
+        }
+        if (settings.vodGroupOrder.isNotEmpty()) {
+            out[KEY_VOD_ORDER] = keepIfSame(
+                shadow, KEY_VOD_ORDER,
+                strEntry(JsonArray(settings.vodGroupOrder.map(::JsonPrimitive)).toString()),
+            )
+        } else {
+            shadow?.get(KEY_VOD_ORDER)?.let { out[KEY_VOD_ORDER] = it }
+        }
+        if (settings.vodGroupNames.isNotEmpty()) {
+            val names = LinkedHashMap<String, JsonElement>()
+            settings.vodGroupNames.forEach { (id, name) -> names[id] = JsonPrimitive(name) }
+            out[KEY_VOD_NAMES] = keepIfSame(shadow, KEY_VOD_NAMES, strEntry(JsonObject(names).toString()))
+        } else {
+            shadow?.get(KEY_VOD_NAMES)?.let { out[KEY_VOD_NAMES] = it }
+        }
+        if (settings.vodGroupSorts.isNotEmpty()) {
+            val sorts = LinkedHashMap<String, JsonElement>()
+            settings.vodGroupSorts.forEach { (id, sort) -> sorts[id] = JsonPrimitive(sort) }
+            out[KEY_VOD_SORTS] = keepIfSame(shadow, KEY_VOD_SORTS, strEntry(JsonObject(sorts).toString()))
+        } else {
+            shadow?.get(KEY_VOD_SORTS)?.let { out[KEY_VOD_SORTS] = it }
+        }
+        // The default sort rides along as the TVs' "vod_default_sort" too (its values are the same).
+        out[KEY_VOD_DEFAULT_SORT] = keepIfSame(shadow, KEY_VOD_DEFAULT_SORT, strEntry(settings.vodDefaultSort))
+
         // Favourites in the TVs' form (the first profile's list). An empty list here passes the
         // shared one through, like the group order: it never clears the TVs' favourites.
         val tvFavorites = com.nuvio.app.features.iptv.IptvTvFavorites.load()
@@ -282,6 +318,38 @@ internal object LiveTvSyncLocal {
                     if (byTitle != settings.groupNames) settings = settings.copy(groupNames = byTitle)
                 }
             }
+            // On Demand groups under the TVs' names (exact ids here, so even an empty choice —
+            // a reset there — is applied as it stands).
+            (data[KEY_VOD_HIDDEN] as? JsonObject)?.get("v")?.let { v ->
+                if (v is JsonArray) settings = settings.copy(vodHiddenCategories = stringsOf(v))
+            }
+            (data[KEY_VOD_ORDER] as? JsonObject)?.str("v")?.let { raw ->
+                runCatching { json.parseToJsonElement(raw) }.getOrNull()
+                    ?.let { settings = settings.copy(vodGroupOrder = stringsOf(it)) }
+            }
+            (data[KEY_VOD_NAMES] as? JsonObject)?.str("v")?.let { raw ->
+                runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                    ?.let { names ->
+                        val map = LinkedHashMap<String, String>()
+                        names.forEach { (id, v) ->
+                            (v as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { map[id] = it }
+                        }
+                        settings = settings.copy(vodGroupNames = map)
+                    }
+            }
+            (data[KEY_VOD_SORTS] as? JsonObject)?.str("v")?.let { raw ->
+                runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                    ?.let { sorts ->
+                        val map = LinkedHashMap<String, String>()
+                        sorts.forEach { (id, v) ->
+                            (v as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { map[id] = it }
+                        }
+                        settings = settings.copy(vodGroupSorts = map)
+                    }
+            }
+            (data[KEY_VOD_DEFAULT_SORT] as? JsonObject)?.str("v")?.takeIf { it.isNotBlank() }
+                ?.let { settings = settings.copy(vodDefaultSort = it) }
+
             if (settings != local) {
                 IptvSettingsStore.save(settings)
                 changed = true
@@ -563,6 +631,7 @@ internal object LiveTvSyncLocal {
         "show_all_group" -> s.copy(showAllGroup = v)
         "sequential_numbers" -> s.copy(sequentialNumbers = v)
         "clean_group_names" -> s.copy(cleanGroupNames = v)
+        "vod_merge_duplicates" -> s.copy(vodMergeDuplicates = v)
         else -> s
     }
 
@@ -594,6 +663,7 @@ internal object LiveTvSyncLocal {
         "show_all_group" to { it.showAllGroup },
         "sequential_numbers" to { it.sequentialNumbers },
         "clean_group_names" to { it.cleanGroupNames },
+        "vod_merge_duplicates" to { it.vodMergeDuplicates },
     )
 
     private val INT_KEYS: List<Pair<String, (IptvSettings) -> Int>> = listOf(
@@ -612,6 +682,11 @@ internal object LiveTvSyncLocal {
     private const val KEY_GROUP_ORDER = "group_order"
     private const val KEY_GROUP_NAMES = "group_names"
     private const val KEY_FAVORITES = "favorites"
+    private const val KEY_VOD_HIDDEN = "vod_hidden_categories"
+    private const val KEY_VOD_ORDER = "vod_group_order"
+    private const val KEY_VOD_NAMES = "vod_group_names"
+    private const val KEY_VOD_SORTS = "vod_sorts"
+    private const val KEY_VOD_DEFAULT_SORT = "vod_default_sort"
     private const val DESKTOP_PREFIX = "desktop_"
     private const val KEY_DESKTOP_SETTINGS = "desktop_settings"
     private const val KEY_DESKTOP_FAVORITES = "desktop_favorites"
@@ -619,7 +694,7 @@ internal object LiveTvSyncLocal {
     private val PER_DEVICE_SETTINGS = setOf("last_channel", "recent_channels", "country_guides")
 
     private val MAPPED_KEYS: Set<String> =
-        setOf(KEY_PLAYLISTS, KEY_EPGS, KEY_ADDON_CHANNELS, KEY_HIDDEN_GROUPS, KEY_GROUP_ORDER, KEY_GROUP_NAMES, KEY_FAVORITES) + BOOL_KEYS.map { it.first } + INT_KEYS.map { it.first } +
+        setOf(KEY_PLAYLISTS, KEY_EPGS, KEY_ADDON_CHANNELS, KEY_HIDDEN_GROUPS, KEY_GROUP_ORDER, KEY_GROUP_NAMES, KEY_FAVORITES, KEY_VOD_HIDDEN, KEY_VOD_ORDER, KEY_VOD_NAMES, KEY_VOD_SORTS, KEY_VOD_DEFAULT_SORT) + BOOL_KEYS.map { it.first } + INT_KEYS.map { it.first } +
             LiveTvMusicSync.KEYS
 
     private val DEFAULT_PLAYLIST: Map<String, JsonElement> = linkedMapOf(

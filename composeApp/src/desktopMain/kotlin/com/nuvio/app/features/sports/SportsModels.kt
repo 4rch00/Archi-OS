@@ -181,6 +181,8 @@ internal data class EventPageData(
     val leaders: List<SportsLeader> = emptyList(),
     val scoring: List<SportsScoringPlay> = emptyList(),
     val quarters: List<SportsQuarterScore> = emptyList(),
+    val videos: List<SportsHighlightVideo> = emptyList(),
+    val standouts: List<SportsStandout> = emptyList(),
     val errors: List<String> = emptyList(),
 )
 
@@ -195,7 +197,47 @@ internal data class SportsLeader(
     val category: String,
     val player: String,
     val statLine: String,
+    val photoUrl: String? = null,
+    val jersey: String? = null,
+    val position: String? = null,
+    val value: Double? = null,
+    val athleteId: String? = null,
 )
+
+/** A player who stood out in the box score, beyond the feed's named leaders. */
+internal data class SportsStandout(
+    val name: String,
+    val line: String,
+    val team: String,
+    val photoUrl: String? = null,
+    val jersey: String? = null,
+    val position: String? = null,
+)
+
+/** A replay, condensed game, recap or highlight for a finished game (TV parity). */
+internal data class SportsHighlightVideo(
+    val id: String,
+    val title: String,
+    val kind: String,
+    val source: String,
+    val seconds: Int?,
+    val url: String,
+) {
+    val kindLabel: String get() = when (kind) {
+        "CONDENSED" -> "Condensed game"
+        "RECAP" -> "Recap"
+        "HIGHLIGHTS" -> "Highlights"
+        else -> "Play"
+    }
+    val youtubeId: String? get() = YouTubeId.find(url)?.groupValues?.get(1)
+    val needsNhlResolve: Boolean get() = url.startsWith(NHL_SCHEME)
+
+    companion object {
+        private val YouTubeId =
+            Regex("""(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})""")
+        internal const val NHL_SCHEME = "nhlvideo:"
+    }
+}
 
 internal data class SportsScoringPlay(
     val period: String,
@@ -216,6 +258,8 @@ internal data class SportsGameDetails(
     val leaders: List<SportsLeader> = emptyList(),
     val scoring: List<SportsScoringPlay> = emptyList(),
     val quarters: List<SportsQuarterScore> = emptyList(),
+    val videos: List<SportsHighlightVideo> = emptyList(),
+    val standouts: List<SportsStandout> = emptyList(),
 )
 
 internal class SportsApiException(

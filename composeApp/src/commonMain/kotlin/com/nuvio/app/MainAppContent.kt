@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -251,6 +252,9 @@ internal fun MainAppContent(
                 onLocalPop = if (posterNavigationEnabled) posterNavigation::clear else null,
             )
         }
+        // Desktop sections (Live TV On Demand) open matched titles on the standard details page.
+        val openMeta = rememberOpenMeta(navController)
+        SideEffect { DesktopMetaNavigation.openMetaHandler = openMeta }
         val appUpdaterController = rememberAppUpdaterController()
         val hapticFeedback = LocalHapticFeedback.current
         val focusManager = LocalFocusManager.current

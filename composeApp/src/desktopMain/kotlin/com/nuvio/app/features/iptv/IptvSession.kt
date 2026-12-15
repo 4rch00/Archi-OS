@@ -166,6 +166,17 @@ internal object IptvSession {
         loadCount += 1
     }
 
+    /** Keeps a series' provider details (poster, synopsis, ids…) next to its episodes. */
+    fun addSeriesDetails(series: VodItem) {
+        val movies = guide.movies
+        val index = movies.indexOfFirst { it.key == series.key }
+        if (index < 0) return
+        val updated = movies.toMutableList()
+        updated[index] = series.copy(episodes = updated[index].episodes)
+        guide = guide.copy(movies = updated)
+        loadCount += 1
+    }
+
     /**
      * No sources left (all removed): nothing to show. Without this the last list stayed on
      * screen, because loading returns straight away when there is nothing to load.

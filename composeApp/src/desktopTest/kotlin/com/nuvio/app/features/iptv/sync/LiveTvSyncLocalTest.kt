@@ -185,6 +185,53 @@ class LiveTvSyncLocalTest {
         assertTrue(IptvSourceStore.load().none { it.id == "tvfile" })
     }
 
+    /** The TV's On Demand group choices, under their sync keys. */
+    private fun tvVodCopy(): JsonObject = LiveTvMerge.parse(
+        """{"playlists":{"t":"str","v":${quote(playlistsV)}},""" +
+            """"vod_hidden_categories":{"t":"s","v":["movie:pl1:11"]},""" +
+            """"vod_group_order":{"t":"str","v":"[\"movie:pl1:12\",\"movie:pl1:11\"]"},""" +
+            """"vod_group_names":{"t":"str","v":"{\"movie:pl1:11\":\"Action!\"}"},""" +
+            """"vod_sorts":{"t":"str","v":"{\"movie:pl1:11\":\"NEWEST\"}"},""" +
+            """"vod_default_sort":{"t":"str","v":"NAME_AZ"},""" +
+            """"vod_merge_duplicates":{"t":"b","v":false}}""",
+    )!!
+
+    @Test
+    fun vodGroupChoicesTravelBothWays() {
+        val tv = tvVodCopy()
+        LiveTvSyncLocal.importFromSync(tv)
+        var settings = IptvSettingsStore.load()
+        assertEquals(listOf("movie:pl1:11"), settings.vodHiddenCategories)
+        assertEquals(listOf("movie:pl1:12", "movie:pl1:11"), settings.vodGroupOrder)
+        assertEquals(mapOf("movie:pl1:11" to "Action!"), settings.vodGroupNames)
+        assertEquals(mapOf("movie:pl1:11" to "NEWEST"), settings.vodGroupSorts)
+        assertEquals("NAME_AZ", settings.vodDefaultSort)
+        assertFalse(settings.vodMergeDuplicates)
+
+        // Sending it back changes nothing the TV cares about.
+        val back = LiveTvSyncLocal.exportForSync()
+        for (key in tv.keys) assertEquals(tv[key].toString(), back[key].toString(), "TV setting $key came back changed")
+
+        // A choice made here reaches the same keys.
+        settings = IptvSettingsStore.load().copy(
+            vodHiddenCategories = listOf("series:pl1:21"),
+            vodGroupNames = mapOf("movie:pl1:12" to "Comedy!"),
+        )
+        IptvSettingsStore.save(settings)
+        val changed = LiveTvSyncLocal.exportForSync()
+        assertTrue("series:pl1:21" in (changed["vod_hidden_categories"] as JsonObject)["v"].toString())
+        assertTrue("Comedy!" in (changed["vod_group_names"] as JsonObject).str("v").orEmpty())
+
+        // An empty choice here never wipes the TVs' groups (the shadow value travels instead)…
+        IptvSettingsStore.save(IptvSettingsStore.load().copy(vodHiddenCategories = emptyList()))
+        val kept = LiveTvSyncLocal.exportForSync()
+        assertTrue("movie:pl1:11" in (kept["vod_hidden_categories"] as JsonObject)["v"].toString())
+        // …but a reset arriving from a TV (empty value, key present) is applied as it stands.
+        val reset = JsonObject(tv + ("vod_hidden_categories" to LiveTvMerge.parse("""{"t":"s","v":[]}""")!!))
+        LiveTvSyncLocal.importFromSync(reset)
+        assertTrue(IptvSettingsStore.load().vodHiddenCategories.isEmpty())
+    }
+
     @Test
     fun desktopOnlySettingsTravelBetweenDesktops() {
         LiveTvSyncLocal.importFromSync(tvCopy())

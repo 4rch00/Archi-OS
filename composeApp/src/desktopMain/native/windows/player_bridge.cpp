@@ -2554,7 +2554,7 @@ private:
                                                     )
                                                 ) {
                                                     args->put_Handled(TRUE);
-                                                    acceleratorSelf->sendPlayerEvent("toggleFullscreen", 0.0);
+                                                    acceleratorSelf->sendPlayerEvent("toggleWindowFullscreen", 0.0);
                                                 }
                                                 return S_OK;
                                             }
@@ -3292,7 +3292,7 @@ LRESULT CALLBACK containerWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPA
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN:
             if (wParam == VK_F11) {
-                if (player) player->sendPlayerEvent("toggleFullscreen", 0.0);
+                if (player) player->sendPlayerEvent("toggleWindowFullscreen", 0.0);
                 return 0;
             }
             return DefWindowProcW(hwnd, message, wParam, lParam);

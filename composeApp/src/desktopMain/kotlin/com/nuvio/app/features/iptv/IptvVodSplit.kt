@@ -88,6 +88,9 @@ internal object IptvVodSplit {
                     kind = VodKind.SERIES,
                     seriesId = "",
                     episodes = listOf(entry),
+                    categoryId = item.categoryId.ifBlank { item.group },
+                    year = item.year ?: yearInName(episode.show),
+                    genre = item.genre,
                 )
             } else {
                 existing.copy(episodes = existing.episodes + entry)

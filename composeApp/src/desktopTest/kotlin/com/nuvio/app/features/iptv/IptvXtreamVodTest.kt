@@ -151,6 +151,65 @@ class IptvXtreamVodTest {
         }
     }
 
+    /** The catalogue rows carry the facts the cards and detail page show; they must be kept. */
+    @Test
+    fun `movie and series metadata from the provider is kept`() = runBlocking {
+        val api = Api(
+            movieCategories = """[{"category_id":"2","category_name":"Action"}]""",
+            movies = """
+                [{"stream_id":77,"name":"Rich Movie","stream_icon":"http://poster","category_id":"2",
+                  "rating":"8.4","releasedate":"2024-03-01","genre":"Action, Drama","tmdb_id":"12345",
+                  "added":"1700000000","duration":"1:52:00","duration_secs":"6720","container_extension":"mkv"}]
+            """.trimIndent(),
+            seriesCategories = """[{"category_id":"9","category_name":"Drama"}]""",
+            series = """
+                [{"series_id":501,"name":"Rich Show","cover":"http://cover","category_id":"9",
+                  "genre":"Drama","rating":"9.1","releasedate":"2019-09-01","tmdb_id":678,
+                  "backdrop_path":["http://wide1","http://wide2"],"plot":"A show about things."}]
+            """.trimIndent(),
+            seriesInfo = """
+                {"info":{"name":"Rich Show","cover":"http://cover2","plot":"A show about things, updated.",
+                          "genre":"Drama, Mystery","rating":"9.2","releaseDate":"2019-09-01",
+                          "tmdb_id":"678","imdb_id":"tt999","backdrop_path":"http://wide9"},
+                 "episodes":{"1":[{"id":11,"episode_num":1,"title":"Pilot","season":1,
+                                     "container_extension":"mp4",
+                                     "info":{"duration":"00:45:00","movie_image":"http://still","plot":"The start."}}]}}
+            """.trimIndent(),
+        )
+        withServer(api) { base, _ ->
+            val guide = IptvLoader.load(listOf(xtreamSource(base)))
+            val movie = guide.movies.single { it.kind == VodKind.MOVIE }
+            assertEquals("2", movie.categoryId)
+            assertEquals("movie:prov:2", movie.categoryUid())
+            assertEquals(2024, movie.year)
+            assertEquals(8.4, movie.rating)
+            assertEquals("Action, Drama", movie.genre)
+            assertEquals("12345", movie.tmdbId)
+            assertEquals(1_700_000_000L, movie.addedEpochSec)
+            assertEquals(6720, movie.durationSeconds)
+
+            val show = guide.movies.single { it.kind == VodKind.SERIES }
+            assertEquals("678", show.tmdbId)
+            assertEquals("http://wide1", show.backdrop)
+            assertEquals("A show about things.", show.plot)
+            assertEquals(2019, show.year)
+
+            // The series' own info object fills in the rest when it is opened.
+            val detailed = IptvLoader.loadSeriesDetails(xtreamSource(base), "501", show)
+            assertEquals("http://cover2", detailed.logo)
+            assertEquals("Drama, Mystery", detailed.genre)
+            assertEquals(9.2, detailed.rating)
+            assertEquals("tt999", detailed.imdbId)
+            assertEquals("http://wide9", detailed.backdrop)
+            assertEquals("A show about things, updated.", detailed.plot)
+
+            val episodes = IptvLoader.loadSeriesEpisodes(xtreamSource(base), "501")
+            assertEquals(2700, episodes.single().durationSeconds)
+            assertEquals("http://still", episodes.single().image)
+            assertEquals("The start.", episodes.single().plot)
+        }
+    }
+
     @Test
     fun `episodes are flattened and sorted`() = runBlocking {
         val api = Api(

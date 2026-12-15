@@ -58,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +67,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,6 +144,9 @@ onBack: () -> Unit,
 initialSearch: String? = null,
 favoriteChannelRequest: String? = null,
 onFavoriteChannelHandled: () -> Unit = {
+},
+/** Opens a matched movie on the standard details page (Home's), or null when unavailable. */
+onOpenMeta: (com.nuvio.app.features.home.MetaPreview) -> Unit = {
 },) {
 val sources = remember {
     mutableStateListOf<IptvSource>().apply {
@@ -150,30 +155,38 @@ val scope = rememberCoroutineScope()
 val mainScroll = rememberScrollState()
 val guide = IptvSession.guide
 val loading = IptvSession.loading
-var onDemand by remember {
+// Saveable, not remembered: opening a matched title's details page unmounts this screen
+// (the nav stack keeps its saveable state), and coming back must land on the same tab,
+// group and search — the library spot you left, not the Live tab.
+var onDemand by rememberSaveable {
     mutableStateOf(false) }
-var seriesOnly by remember {
+var seriesOnly by rememberSaveable {
     mutableStateOf(false) }
-var activeTab by remember {
+var activeTab by rememberSaveable {
     mutableStateOf("live") }
-var selectedGroup by remember {
+var selectedGroup by rememberSaveable {
     mutableStateOf("All") }
-var selectedKey by remember {
+var selectedKey by rememberSaveable {
     mutableStateOf<String?>(null) }
-var selectedMovieKey by remember {
+var selectedMovieKey by rememberSaveable {
     mutableStateOf<String?>(null) }
 /** The channel whose guide is being chosen by hand, if any. */
 var guidePickerFor by remember {
     mutableStateOf<LiveChannel?>(null) }
-/** The series whose episode list is open, if any. */
-var openSeriesState by remember {
-    mutableStateOf<VodItem?>(null) }
+/** The series whose episode list is open, if any (by key, so it survives the details page). */
+var openSeriesKey by rememberSaveable {
+    mutableStateOf<String?>(null) }
+val openSeriesState = openSeriesKey?.let { key -> guide.movies.firstOrNull { it.key == key } }
 var seriesLoading by remember {
     mutableStateOf(false) }
+/** The movie whose own page is open, if any (by key, like the series). */
+var openMovieKey by rememberSaveable {
+    mutableStateOf<String?>(null) }
+val openMovieState = openMovieKey?.let { key -> guide.movies.firstOrNull { it.key == key } }
 val collapsedIptvSources = remember {
     mutableStateListOf<String>() }
 val channelListState = rememberLazyListState()
-var search by remember {
+var search by rememberSaveable(initialSearch) {
     mutableStateOf(initialSearch.orEmpty()) }
 var showAddSource by remember {
     mutableStateOf(false) }
@@ -184,6 +197,9 @@ var editingSource by remember {
     mutableStateOf<IptvSource?>(null) }
 var playing by remember {
     mutableStateOf<PlaybackTarget?>(null) }
+// Player-only full screen (expand button / double-click on the video): fills the window
+// content and hides the Live TV chrome, but never touches the OS window — that is F11's job.
+var playerFullscreen by rememberSaveable { mutableStateOf(false) }
 // The programme a replay is playing, with the key of its channel (null when playing live).
 var replaying by remember {
     mutableStateOf<Pair<String, EpgProgram>?>(null) }
@@ -634,15 +650,10 @@ visibleMovies.filter {
     (search.isBlank() || movie.name.contains(search, ignoreCase = true))
 }
 }
-val moviesForPage = remember(visibleMovies, search) {
+// Both catalogues together, for the group lists the Movies and Series pages share (Manage VOD groups).
+val vodItems = remember(visibleMovies, search) {
     visibleMovies.filter {
-        it.kind == VodKind.MOVIE && (search.isBlank() || it.name.contains(search, ignoreCase = true))
-    }
-}
-val seriesMovies = remember(visibleMovies, search) {
-    visibleMovies.filter {
-        it.kind == VodKind.SERIES && (search.isBlank() || it.name.contains(search, ignoreCase = true))
-    }
+        search.isBlank() || it.name.contains(search, ignoreCase = true) }
 }
 val groupCounts = remember(groups, visibleChannels, favorites, visibleMovies, filteredMovies, onDemand, settings.recentChannelKeys) {
     if (onDemand) {
@@ -712,7 +723,7 @@ fun play(channel: LiveChannel) {
         playing = PlaybackTarget(channel.url, playbackHeaders(channel.headers, channel.drm), channel.name)
     }
     // The "Open channels full screen" switch: go full screen as the channel starts.
-    if (settings.openChannelsFullScreen && !isDesktopAppFullscreen()) toggleFullscreenAction()
+    if (settings.openChannelsFullScreen) playerFullscreen = true
     // Settings → Recent group: newest first, last 30 channels.
     val recent = (listOf(channel.key) + settings.recentChannelKeys.filter {
         it != channel.key }).take(30)
@@ -734,7 +745,7 @@ LaunchedEffect(favoriteChannelRequest, IptvSession.loadCount) {
 /**     * Opens a series' episode list. A series has no link of its own, so its episodes are fetched     * the first time it is opened and kept for the next time.     */
 fun openSeries(series: VodItem) {
     selectedMovieKey = series.key
-    openSeriesState = series
+    openSeriesKey = series.key
     if (series.episodes.isNotEmpty()) return
     val source = sources.firstOrNull {
         it.id == series.sourceId }
@@ -744,10 +755,12 @@ fun openSeries(series: VodItem) {
         val episodes = withContext(Dispatchers.IO) {
             IptvLoader.loadSeriesEpisodes(source, series.seriesId)
         }
-    IptvSession.addEpisodes(series.key, episodes)
-    if (openSeriesState?.key == series.key) {
-        openSeriesState = series.copy(episodes = episodes)
+    val detailed = withContext(Dispatchers.IO) {
+        IptvLoader.loadSeriesDetails(source, series.seriesId, series.copy(episodes = episodes))
     }
+    IptvSession.addEpisodes(series.key, episodes)
+    IptvSession.addSeriesDetails(detailed)
+    // The open series is looked up by key, so the guide update above is enough.
 seriesLoading = false
 }
 }
@@ -784,7 +797,10 @@ fun goTab(tab: String) {
         mainScroll.animateScrollTo(0) }
 }
 val appFullscreen = isFullscreenActionActive()
-val fullscreenTarget = playing
+    DisposableEffect(playerFullscreen, playing) {
+        com.nuvio.app.PlayerFullscreenPlaybackState.active.value = playerFullscreen && playing != null
+        onDispose { com.nuvio.app.PlayerFullscreenPlaybackState.active.value = false }
+    }
 val multiFull = multiview
 if (appFullscreen && multiFull != null) {
     Box(Modifier.fillMaxSize().background(Color.Black).padding(8.dp)) {
@@ -802,43 +818,6 @@ if (appFullscreen && multiFull != null) {
     }
 return
 }
-if (appFullscreen && fullscreenTarget != null) {
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        key(fullscreenTarget.url, playRetry) {
-            PlatformPlayerSurface(
-            sourceUrl = fullscreenTarget.url,
-            sourceHeaders = fullscreenTarget.headers,
-            modifier = Modifier.fillMaxSize(),
-            useNativeController = true,
-            playerControlsState = PlayerControlsState(hideBackButton = true, isLiveStream = !fullscreenTarget.isArchive),
-            resizeMode = when (settings.aspectMode) {
-                "fill" -> PlayerResizeMode.Fill
-                "zoom" -> PlayerResizeMode.Zoom
-                "stretch" -> PlayerResizeMode.Stretch
-                else -> PlayerResizeMode.Fit
-            },
-        onControllerReady = ::onLivePlayerReady,
-        onSnapshot = {
-        },
-    onError = {
-        message ->
-        if (settings.autoReconnect && !reconnecting) {
-            reconnecting = true
-            scope.launch {
-                delay(2_000)
-                playRetry += 1
-                reconnecting = false
-            }
-    }
-else {
-    playbackError = message
-}
-},
-)
-}
-}
-return
-}
 Surface(color = IptvBackground, contentColor = IptvText) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Column(
@@ -854,18 +833,20 @@ Surface(color = IptvBackground, contentColor = IptvText) {
             }
         },
     ) {
-        LiveTvHeader(
-        activeTab = activeTab,
-        search = search,
-        clockText = timeFormat(now),
-        dayText = dayLabel(now),
-        onTab = ::goTab,
-        onSearch = {
-            search = it },
-    onSettings = {
-        showSettings = true },
-    )
-    HorizontalDivider(color = IptvBorderSoft)
+        if (!(playerFullscreen && playing != null)) {
+            LiveTvHeader(
+                activeTab = activeTab,
+                search = search,
+                clockText = timeFormat(now),
+                dayText = dayLabel(now),
+                onTab = ::goTab,
+                onSearch = {
+                    search = it },
+                onSettings = {
+                    showSettings = true },
+            )
+            HorizontalDivider(color = IptvBorderSoft)
+        }
     IptvCalendarScheduler.notice?.let {
         message ->
         androidx.compose.runtime.LaunchedEffect(message) {
@@ -950,15 +931,51 @@ else if (selected != null) {
 }
 },
 )
-"movies" -> IptvVodGridPane(
-title = "Movies",
-subtitle = "On-demand titles from your playlists",
-movies = moviesForPage,
-emptyMessage = "No movies found in your playlists.",
-onPlay = ::playMovie,
-sort = settings.vodDefaultSort,
-merge = settings.vodMergeDuplicates,
-)
+"movies" -> {
+    val open = openMovieState
+    if (open != null) {
+        val copies = if (settings.vodMergeDuplicates) {
+            vodItems.filter {
+                it.kind == VodKind.MOVIE && IptvVodOrder.dupKey(it) == IptvVodOrder.dupKey(open) }
+        } else {
+            listOf(open)
+        }
+        IptvVodDetailPane(
+            item = open,
+            copies = copies.ifEmpty { listOf(open) },
+            onBack = { openMovieKey = null },
+            onPlay = ::playMovie,
+        )
+    } else {
+        IptvVodHomePane(
+            title = "Movies",
+            subtitle = "On-demand titles from your playlists",
+            kind = VodKind.MOVIE,
+            items = vodItems,
+            settings = settings,
+            emptyMessage = "No movies found in your playlists.",
+            onSettingsChange = {
+                settings = it
+                IptvSettingsStore.save(it)
+            },
+            onOpen = { item ->
+                selectedMovieKey = item.key
+                scope.launch {
+                    // Matched to Nuvio's own metadata? Open the standard details page (its
+                    // stream list includes this provider's copy as "On Demand"); otherwise
+                    // the provider's own page.
+                    val meta = IptvVodMetadata.metaFor(item)
+                    val preview = meta?.let { IptvVodMetadata.matchedPreview(item, it) }
+                    if (preview != null) {
+                        onOpenMeta(preview)
+                    } else {
+                        openMovieKey = item.key
+                    }
+                }
+            },
+        )
+    }
+}
 "series" -> {
     val open = openSeriesState
     if (open != null) {
@@ -966,7 +983,7 @@ merge = settings.vodMergeDuplicates,
         series = open,
         loading = seriesLoading,
         onBack = {
-            openSeriesState = null },
+            openSeriesKey = null },
         onPlayEpisode = {
             episode ->
             playing = PlaybackTarget(episode.url, emptyMap(), "${open.name} · ${episode.title}")
@@ -976,14 +993,18 @@ merge = settings.vodMergeDuplicates,
     )
 }
 else {
-    IptvVodGridPane(
-    title = "Series",
-    subtitle = "Shows from your provider's series catalogue",
-    movies = seriesMovies,
-    emptyMessage = "No series found. Your provider may not publish a series catalogue.",
-    onPlay = ::openSeries,
-    sort = settings.vodDefaultSort,
-    merge = settings.vodMergeDuplicates,
+    IptvVodHomePane(
+        title = "Series",
+        subtitle = "Shows from your provider's series catalogue",
+        kind = VodKind.SERIES,
+        items = vodItems,
+        settings = settings,
+        emptyMessage = "No series found. Your provider may not publish a series catalogue.",
+        onSettingsChange = {
+            settings = it
+            IptvSettingsStore.save(it)
+        },
+        onOpen = ::openSeries,
     )
 }
 }
@@ -1120,6 +1141,8 @@ else -> {
         selectedChannel = selected,
         selectedMovie = selectedMovie,
         onDemand = onDemand,
+        fullscreen = playerFullscreen && playing != null,
+        onExitFullscreen = { playerFullscreen = false },
         currentProgram = currentProgram,
         nextProgram = nextProgram,
         now = now,
@@ -1293,6 +1316,14 @@ else -> {
                 }
             },
             onPickChannel = { selected?.let { play(it) } },
+            onPlayerControlsEvent = { type, _ ->
+                if (type == "toggleFullscreen") {
+                    playerFullscreen = !playerFullscreen
+                    true
+                } else {
+                    false
+                }
+            },
         )
     }
 }
@@ -2758,8 +2789,21 @@ existing: IptvSource? = null,) {
         mutableStateOf(existing?.username.orEmpty()) }
     var password by remember(existing?.id) {
         mutableStateOf(existing?.password.orEmpty()) }
-    val valid = url.startsWith("https://") || url.startsWith("http://") ||
-    (kind == "m3u" && url.startsWith("file://"))
+    // Pasted URLs often carry a leading space or no scheme at all (copied out of a chat
+    // message, say); accept those instead of leaving Add greyed out with no explanation.
+    val cleanedUrl = url.trim().let { trimmed ->
+        when {
+            trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("file://", ignoreCase = true) -> trimmed
+            trimmed.contains('/') && trimmed.contains('.') && trimmed.none { it.isWhitespace() } ->
+                "https://$trimmed"
+            else -> trimmed
+        }
+    }
+    val valid = cleanedUrl.startsWith("https://", ignoreCase = true) ||
+        cleanedUrl.startsWith("http://", ignoreCase = true) ||
+        (kind == "m3u" && cleanedUrl.startsWith("file://", ignoreCase = true))
     AlertDialog(
     onDismissRequest = onDismiss,
     title = {
@@ -2792,6 +2836,12 @@ existing: IptvSource? = null,) {
             Text(if (kind == "xtream") "Server URL" else "Playlist URL") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
+        isError = url.isNotBlank() && !valid,
+        supportingText = {
+            if (url.isNotBlank() && !valid) {
+                Text("Enter a URL starting with https:// — or choose a file below.")
+            }
+        },
         )
         if (kind != "xtream") {
             Row(
@@ -2869,9 +2919,9 @@ confirmButton = {
         onAdd(
         IptvSource(
         existing?.id ?: UUID.randomUUID().toString(),
-        name.ifBlank {
+        name.trim().ifBlank {
             "Playlist" },
-        url.trim(),
+        cleanedUrl,
         epgUrl.trim(),
         kind,
         username.trim(),

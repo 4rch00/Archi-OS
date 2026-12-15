@@ -855,17 +855,59 @@ private fun OnDemandTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
         subtitle = "How each movie and series page is sorted unless you pick another order",
         value = IptvVodOrder.label(settings.vodDefaultSort),
         choices = IptvVodOrder.sortChoices,
-    ) { onChange(settings.copy(vodDefaultSort = it)) }
+    ) { onChange(settings.copy(vodDefaultSort = IptvVodOrder.encode(it))) }
     ToggleRow(
         "Merge duplicates",
         "Shows each movie or series once, even when several playlists have it",
         settings.vodMergeDuplicates,
     ) { onChange(settings.copy(vodMergeDuplicates = it)) }
+    SectionTitle("Groups")
+    VodGroupsRow(settings = settings, onChange = onChange)
     SyncNote(
-        "Not on desktop yet: newest or oldest release, recently added and highest rated orders, " +
-            "per-provider movie and series switches, hidden categories, posters from add-ons, " +
-            "and Continue Watching on Home. Those need on-demand data the desktop doesn't keep.",
+        "Not on desktop yet: per-provider movie and series switches, posters from add-ons, " +
+            "and Continue Watching on Home.",
     )
+}
+
+/** "Manage VOD groups" row: opens the same dialog as the Manage groups button on the Movies and Series pages. */
+@Composable
+private fun VodGroupsRow(settings: IptvSettings, onChange: (IptvSettings) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val hiddenCount = settings.vodHiddenCategories.size
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { open = true }
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Manage VOD groups", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "Show or hide, rename and reorder your movie and series groups",
+                fontSize = 11.sp,
+                color = IptvDim,
+            )
+        }
+        Text(
+            if (hiddenCount == 0) "All shown" else "$hiddenCount hidden",
+            fontSize = 12.sp,
+            color = IptvMuted,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("Edit", fontSize = 12.sp, color = IptvMuted)
+    }
+    if (open) {
+        IptvVodGroupsDialog(
+            items = IptvSession.guide.movies,
+            settings = settings,
+            onDismiss = { open = false },
+            onSave = {
+                onChange(it)
+                open = false
+            },
+        )
+    }
 }
 
 @Composable

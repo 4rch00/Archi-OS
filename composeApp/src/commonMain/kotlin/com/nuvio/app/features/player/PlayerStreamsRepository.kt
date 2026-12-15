@@ -13,6 +13,7 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.AddonStreamGroup
+import com.nuvio.app.features.streams.ExtraStreamGroups
 import com.nuvio.app.features.streams.InstalledStreamAddonTarget
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamBadgePresentation
@@ -416,6 +417,19 @@ object PlayerStreamsRepository {
                                 emptyStateReason = updated.toEmptyStateReason(anyLoading),
                             )
                         }
+                    }
+                }
+            }
+
+            // Provider copies (desktop Live TV On Demand) ride along as their own group.
+            ExtraStreamGroups.provider?.let { provider ->
+                val extras = runCatching { provider(type, videoId, season, episode) }
+                    .getOrDefault(emptyList())
+                extras.filter { it.streams.isNotEmpty() }.forEach { group ->
+                    val presented = presentStreamGroup(group)
+                    stateFlow.update { current ->
+                        if (current.groups.any { it.addonId == presented.addonId }) current
+                        else current.copy(groups = current.groups + presented, emptyStateReason = null)
                     }
                 }
             }

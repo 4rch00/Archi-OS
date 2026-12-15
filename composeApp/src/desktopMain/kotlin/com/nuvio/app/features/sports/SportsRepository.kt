@@ -295,6 +295,8 @@ internal object SportsRepository {
                 leaders = details?.leaders.orEmpty(),
                 scoring = details?.scoring.orEmpty(),
                 quarters = details?.quarters.orEmpty(),
+                videos = details?.videos.orEmpty(),
+                standouts = details?.standouts.orEmpty(),
             )
         }
         if (eventId.any { !it.isDigit() }) {

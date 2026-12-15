@@ -197,6 +197,9 @@ internal class DesktopAppFullscreenController {
         val previousPlacement = windowState.placement
 
         val hwnd = AwtNativeViewResolver.resolveNativeViewPointer(window)
+        com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+            "enterWindowsFullscreen hwnd=$hwnd bounds=$screenBounds scale=$scaleX,$scaleY",
+        )
         NativePlayerBridge.setWindowBorderlessFullscreen(
             windowHwnd = hwnd,
             fullscreen = true,
@@ -218,8 +221,33 @@ internal class DesktopAppFullscreenController {
         )
         window.revalidate()
         window.repaint()
+        // A borderless window alone still sits under the taskbar shell window; stay on top
+        // while fullscreen so nothing (taskbar included) draws over the video.
+        if (window is Frame) {
+            window.setAlwaysOnTop(true)
+        }
+        // Exclusive fullscreen as well: a borderless topmost window can still lose to the
+        // taskbar shell window, which raises itself over it. Owning the display mode is the
+        // only state where nothing draws over the video.
+        runCatching { gc.device.fullScreenWindow = window }
+        com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+            "exclusive=${gc.device.fullScreenWindow === window} alwaysOnTop=${(window as? Frame)?.isAlwaysOnTop}",
+        )
         window.toFront()
         window.requestFocus()
+        // The placement write above can make Compose/AWT hand exclusive ownership back a
+        // beat later; re-assert once things have settled so the taskbar stays covered.
+        Timer(200) {
+            if (windowsFullscreenState?.window === window) {
+                if (window is Frame) {
+                    window.setAlwaysOnTop(true)
+                }
+                runCatching { gc.device.fullScreenWindow = window }
+                com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+                    "reassert exclusive=${gc.device.fullScreenWindow === window}",
+                )
+            }
+        }.apply { isRepeats = false }.start()
     }
 
     private fun exitWindowsFullscreen(window: Window, windowState: WindowState? = null) {
@@ -234,6 +262,10 @@ internal class DesktopAppFullscreenController {
         )
         val wasMaximized = fullscreenState.wasMaximized
         windowsFullscreenState = null
+        runCatching { window.graphicsConfiguration?.device?.fullScreenWindow = null }
+        if (window is Frame) {
+            window.setAlwaysOnTop(false)
+        }
 
         if (window is Frame) {
             if (wasMaximized) {
@@ -283,6 +315,10 @@ internal fun applyMacosComposeFullscreenExit(
 
 internal fun installDesktopAppFullscreenShortcuts(window: Window): () -> Unit {
     val dispatcher = KeyEventDispatcher { event ->
+        // Keyboard media keys drive whichever native player is active right now.
+        if (event.id == KeyEvent.KEY_PRESSED && MediaKeyRouter.handle(event.keyCode)) {
+            return@KeyEventDispatcher true
+        }
         // Escape leaves full screen while the window is full screen.
         if (event.id == KeyEvent.KEY_PRESSED && event.keyCode == KeyEvent.VK_ESCAPE && isDesktopAppFullscreen(window)) {
             toggleDesktopAppFullscreen(window)

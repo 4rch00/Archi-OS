@@ -677,9 +677,29 @@ private fun GuideLivePreview(channel: LiveChannel, modifier: Modifier) {
     val host = remember(channel.key) { com.nuvio.app.features.player.desktop.NativePlayerHost() }
     val controller = remember(host) { com.nuvio.app.features.player.desktop.NativePlayerController(host) }
 
-    androidx.compose.runtime.DisposableEffect(controller) {
-        onDispose { controller.dispose() }
+    // Pop-out (picture-in-picture) like the main player: this bare controller registers with the
+    // same coordinator the movie player uses, and a floating window keeps it after this tab goes.
+    androidx.compose.runtime.DisposableEffect(host) {
+        com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.setHost(host)
+        com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.setController(controller)
+        onDispose { com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.pageLeft() }
     }
+
+    androidx.compose.runtime.DisposableEffect(controller) {
+        onDispose {
+            if (!com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.keepsController()) {
+                controller.dispose()
+            }
+        }
+    }
+
+    LaunchedEffect(controller, channel.key) {
+        controller.updateControls(livePlayerControlsState(title = channel.name, isArchive = false))
+        com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.setWindowTitle(channel.name)
+    }
+
+    val pipChanges by com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.changes.collectAsState()
+    val inPip = pipChanges >= 0 && com.nuvio.app.features.player.desktop.DesktopPlayerPictureInPicture.isEnabled
 
     LaunchedEffect(controller, channel.url) {
         controller.attach(
@@ -701,7 +721,7 @@ private fun GuideLivePreview(channel: LiveChannel, modifier: Modifier) {
         androidx.compose.foundation.layout.Box(modifier.background(Color.Black)) {
             androidx.compose.ui.awt.SwingPanel(
                 factory = { host },
-                modifier = if (com.nuvio.app.core.ui.NativeVideoCover.active) {
+                modifier = if (inPip || com.nuvio.app.core.ui.NativeVideoCover.active) {
                     Modifier.align(androidx.compose.ui.Alignment.BottomEnd).requiredSize(1.dp)
                 } else {
                     Modifier.fillMaxSize()

@@ -85,6 +85,14 @@ internal data class IptvSettings(
     val vodDefaultSort: String = "DEFAULT",
     /** Shows each movie or series once, even when several playlists have it. */
     val vodMergeDuplicates: Boolean = true,
+    /** VOD groups hidden in Manage VOD Groups (TV category ids, "movie:<playlist>:<category>"). */
+    val vodHiddenCategories: List<String> = emptyList(),
+    /** VOD groups in your order (TV category ids). Empty = provider order. */
+    val vodGroupOrder: List<String> = emptyList(),
+    /** VOD group id -> the name you gave it. */
+    val vodGroupNames: Map<String, String> = emptyMap(),
+    /** VOD group id -> its sort (a VodSort name, "SHUFFLE:<seed>" allowed), or absent for the default. */
+    val vodGroupSorts: Map<String, String> = emptyMap(),
 )
 
 internal object IptvSettingsStore {
@@ -163,6 +171,10 @@ internal object IptvSettingsStore {
             catchupHistoryHours = o.int("catchup_history_hours") ?: defaults.catchupHistoryHours,
             vodDefaultSort = o.str("vod_default_sort") ?: defaults.vodDefaultSort,
             vodMergeDuplicates = o.bool("vod_merge_duplicates") ?: defaults.vodMergeDuplicates,
+            vodHiddenCategories = o.stringList("vod_hidden_categories"),
+            vodGroupOrder = o.stringList("vod_group_order"),
+            vodGroupNames = o.stringMap("vod_group_names"),
+            vodGroupSorts = o.stringMap("vod_sorts"),
         )
     }
 
@@ -230,6 +242,14 @@ internal object IptvSettingsStore {
                 put("catchup_history_hours", JsonPrimitive(settings.catchupHistoryHours))
                 put("vod_default_sort", JsonPrimitive(settings.vodDefaultSort))
                 put("vod_merge_duplicates", JsonPrimitive(settings.vodMergeDuplicates))
+                put("vod_hidden_categories", buildJsonArray { settings.vodHiddenCategories.forEach { add(JsonPrimitive(it)) } })
+                put("vod_group_order", buildJsonArray { settings.vodGroupOrder.forEach { add(JsonPrimitive(it)) } })
+                put("vod_group_names", buildJsonObject {
+                    settings.vodGroupNames.forEach { (id, name) -> put(id, JsonPrimitive(name)) }
+                })
+                put("vod_sorts", buildJsonObject {
+                    settings.vodGroupSorts.forEach { (id, sort) -> put(id, JsonPrimitive(sort)) }
+                })
             }
 
     private fun JsonObject.bool(key: String): Boolean? = this[key]?.jsonPrimitive?.booleanOrNull

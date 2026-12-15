@@ -162,6 +162,7 @@ internal class NativePlayerController(
         nvidiaRtxHdrEnabled: Boolean = false,
         onError: (String?) -> Unit,
     ) {
+        MediaKeyRouter.register(this)
         val pending = PendingSource(
             sourceUrl = sourceUrl,
             sourceAudioUrl = sourceAudioUrl,
@@ -695,8 +696,16 @@ internal class NativePlayerController(
                     seekTo(value.toLong())
                 }
             }
+            "toggleWindowFullscreen" -> {
+                if (DesktopPlayerPictureInPicture.isEnabled) {
+                    DesktopPlayerPictureInPicture.toggle()
+                } else {
+                    toggleDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
+                    onDesktopFullscreenChanged()
+                }
+            }
             "toggleFullscreen" -> {
-                if (onEvent(type, value)) 
+                if (onEvent(type, value))
                     return
                 if (DesktopPlayerPictureInPicture.isEnabled) {
                     DesktopPlayerPictureInPicture.toggle()
@@ -1037,6 +1046,7 @@ internal class NativePlayerController(
     }
 
     fun dispose() {
+        MediaKeyRouter.unregister(this)
         host.resetCursorVisibility()
         val accepted = synchronized(lifecycleLock) {
             if (releaseRequested) {
@@ -1154,6 +1164,11 @@ internal class NativePlayerController(
             startTrackedDisposeLocked(current)
         }
     }
+
+    /** State for the global media-key router. */
+    val mediaIsPlaying: Boolean get() = controlsState.isPlaying
+
+    val mediaVolumeLevel: Float get() = controlsState.volumeLevel ?: 0f
 
     override fun play() {
         log.d { "play handle=$handle" }

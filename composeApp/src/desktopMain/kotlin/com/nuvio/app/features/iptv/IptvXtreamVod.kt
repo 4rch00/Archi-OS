@@ -61,21 +61,39 @@ internal object IptvXtreamVod {
                 ?: return@forEachIndexed
             val id = if (kind == VodKind.MOVIE) row.str("stream_id") else row.str("series_id")
             val idValue = id ?: return@forEachIndexed
+            val categoryId = row.str("category_id") ?: ""
             items += VodItem(
                 key = source.id + ":xtream:" + IptvLoader.stableId("vod|$kind|$idValue"),
                 sourceId = source.id,
                 sourceName = source.name,
                 name = name,
                 logo = row.str("stream_icon") ?: row.str("cover"),
-                group = row.str("category_id")?.let(categories::get) ?: "Other",
+                group = categoryId.let(categories::get) ?: "Other",
                 number = index + 1,
                 // A series has no single URL; its episodes carry the links. Keeping the extension
                 // here would make the series play as if it were a movie.
                 url = if (kind == VodKind.MOVIE) streamUrl(source, idValue, extension, series = false) else "",
                 headers = emptyMap(),
                 drm = null,
+                // Movies carry their length in the row; a series' episodes carry theirs.
+                durationSeconds = if (kind == VodKind.MOVIE) {
+                    row.str("duration_secs")?.toIntOrNull()
+                        ?: row.str("duration")?.toEpisodeSeconds()
+                } else {
+                    null
+                },
                 kind = kind,
                 seriesId = if (kind == VodKind.SERIES) idValue else "",
+                categoryId = categoryId,
+                year = yearInText(row.str("releasedate") ?: row.str("releaseDate") ?: row.str("released"))
+                    ?: yearInName(name),
+                rating = row.str("rating")?.toDoubleOrNull(),
+                genre = row.str("genre"),
+                tmdbId = (row.str("tmdb_id") ?: row.str("tmdbId") ?: "").validTmdbId(),
+                imdbId = row.str("imdb_id") ?: row.str("imdbId") ?: "",
+                addedEpochSec = row.str("added")?.toLongOrNull() ?: 0L,
+                backdrop = backdropOf(row),
+                plot = row.str("plot")?.trim()?.ifBlank { null },
             )
         }
         return items
@@ -110,12 +128,17 @@ internal object IptvXtreamVod {
                 val number = entry.str("episode_num")?.toIntOrNull() ?: (index + 1)
                 val title = entry.str("title")?.trim()?.ifBlank { null } ?: "Episode $number"
                 val ext = entry.str("container_extension") ?: extension
+                val info = (entry as? JsonObject)?.get("info") as? JsonObject
                 episodes += VodEpisode(
                     season = season,
                     number = number,
                     title = title,
                     url = streamUrl(source, id, ext, series = true),
-                    durationSeconds = entry.str("duration")?.toEpisodeSeconds(),
+                    durationSeconds = info?.str("duration")?.toEpisodeSeconds()
+                        ?: entry.str("duration")?.toEpisodeSeconds(),
+                    plot = info?.str("plot")?.trim()?.ifBlank { null }
+                        ?: entry.str("plot")?.trim()?.ifBlank { null },
+                    image = info?.str("movie_image") ?: entry.str("image"),
                 )
             }
         }
@@ -173,7 +196,58 @@ internal object IptvXtreamVod {
     private fun JsonElement.str(key: String): String? =
         ((this as? JsonObject)?.get(key) as? JsonPrimitive)
             ?.content?.takeIf { it.isNotBlank() && it != "null" }
+
+    /**
+     * [base] with what `get_series_info`'s own "info" object reports about the series, filled in
+     * where the catalogue row had nothing (poster, backdrop, synopsis, ids…). Returns [base]
+     * unchanged when the provider answers nothing usable.
+     */
+    fun seriesDetails(
+        source: IptvSource,
+        seriesId: String,
+        base: VodItem,
+        open: (String) -> InputStream,
+    ): VodItem {
+        val baseUrl = baseUrl(source) ?: return base
+        val encodedId = URLEncoder.encode(seriesId, StandardCharsets.UTF_8)
+        val root = fetch(open, "$baseUrl&action=get_series_info&series_id=$encodedId") as? JsonObject
+            ?: return base
+        val info = root["info"] as? JsonObject ?: return base
+        return base.copy(
+            name = info.str("name") ?: info.str("title") ?: base.name,
+            logo = info.str("cover") ?: base.logo,
+            year = yearInText(info.str("releasedate") ?: info.str("releaseDate") ?: info.str("released"))
+                ?: base.year,
+            rating = info.str("rating")?.toDoubleOrNull() ?: base.rating,
+            genre = info.str("genre") ?: base.genre,
+            tmdbId = info.str("tmdb_id").validTmdbId().takeIf { it.isNotBlank() } ?: base.tmdbId.validTmdbId(),
+            imdbId = info.str("imdb_id")?.takeIf { it.isNotBlank() } ?: base.imdbId,
+            backdrop = backdropOf(info) ?: base.backdrop,
+            plot = info.str("plot")?.trim()?.ifBlank { null } ?: base.plot,
+        )
+    }
+
+    /** A release year at the start of a date ("2024-03-01"), or null when there is none. */
+    internal fun yearInText(text: String?): Int? {
+        val year = text?.trim()?.take(4)?.takeIf { it.all(Char::isDigit) }?.toIntOrNull() ?: return null
+        return year.takeIf { it in 1900..2100 }
+    }
+
+    /** Wide artwork: a series row's `backdrop_path` is a string on some panels, an array on others. */
+    private fun backdropOf(row: JsonElement): String? = when (val value = (row as? JsonObject)?.get("backdrop_path")) {
+        is JsonPrimitive -> value.content.takeIf { it.isNotBlank() && it != "null" }
+        is JsonArray -> value.firstNotNullOfOrNull {
+            (it as? JsonPrimitive)?.content?.takeIf { url -> url.isNotBlank() && url != "null" }
+        }
+        else -> null
+    }
 }
+
+private val yearInNamePattern = Regex("""\b(19\d{2}|20\d{2})\b""")
+
+/** The release year in a provider title ("Movie (2024) 4K" → 2024), or null when there is none. */
+internal fun yearInName(name: String): Int? =
+    yearInNamePattern.findAll(name).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
 
 /** Xtream reports durations as seconds, as "HH:MM:SS", or as "00:45:00". */
 private fun String.toEpisodeSeconds(): Int? {
