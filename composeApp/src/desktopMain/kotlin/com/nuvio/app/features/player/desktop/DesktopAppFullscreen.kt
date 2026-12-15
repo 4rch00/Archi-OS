@@ -223,31 +223,34 @@ internal class DesktopAppFullscreenController {
         window.repaint()
         // A borderless window alone still sits under the taskbar shell window; stay on top
         // while fullscreen so nothing (taskbar included) draws over the video.
+        // Deliberately no exclusive fullscreen (device.fullScreenWindow): Windows minimizes
+        // an exclusive fullscreen window as soon as another program takes focus, so clicking
+        // a window on another monitor collapsed the whole app (issue #8). Borderless +
+        // topmost keeps the taskbar covered while this window is active, without that.
         if (window is Frame) {
             window.setAlwaysOnTop(true)
         }
-        // Exclusive fullscreen as well: a borderless topmost window can still lose to the
-        // taskbar shell window, which raises itself over it. Owning the display mode is the
-        // only state where nothing draws over the video.
-        runCatching { gc.device.fullScreenWindow = window }
         com.nuvio.app.features.youtube.OneTubeDebugLog.line(
-            "exclusive=${gc.device.fullScreenWindow === window} alwaysOnTop=${(window as? Frame)?.isAlwaysOnTop}",
+            "alwaysOnTop=${(window as? Frame)?.isAlwaysOnTop}",
         )
         window.toFront()
         window.requestFocus()
-        // The placement write above can make Compose/AWT hand exclusive ownership back a
-        // beat later; re-assert once things have settled so the taskbar stays covered.
-        Timer(200) {
-            if (windowsFullscreenState?.window === window) {
-                if (window is Frame) {
-                    window.setAlwaysOnTop(true)
-                }
-                runCatching { gc.device.fullScreenWindow = window }
-                com.nuvio.app.features.youtube.OneTubeDebugLog.line(
-                    "reassert exclusive=${gc.device.fullScreenWindow === window}",
-                )
+        // The placement write above can make Compose/AWT drop topmost a beat later; re-assert
+        // it while this window is the active one. Never re-front an inactive window: that
+        // would steal focus back from whatever the user just clicked.
+        Timer(1000) { event ->
+            val timer = event.source as? Timer
+            if (windowsFullscreenState?.window !== window) {
+                timer?.stop()
+                return@Timer
             }
-        }.apply { isRepeats = false }.start()
+            if (window.isActive && window is Frame) {
+                window.setAlwaysOnTop(true)
+            }
+        }.apply {
+            initialDelay = 200
+            isRepeats = true
+        }.start()
     }
 
     private fun exitWindowsFullscreen(window: Window, windowState: WindowState? = null) {
