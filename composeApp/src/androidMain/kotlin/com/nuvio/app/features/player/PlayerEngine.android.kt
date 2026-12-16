@@ -105,6 +105,7 @@ import com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator
 import com.nuvio.app.R
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.streams.normalizeStreamType
+import com.nuvio.app.youtube.findInvalidResponseCodeException
 import `is`.xyz.mpv.BaseMPVView
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
@@ -819,6 +820,10 @@ private fun ExoPlayerSurface(
             exoPlayer.pause()
         }
 
+        // OneTube videos play through the app's own loopback manifest; its id drives the link
+        // refresh below. Any other source returns null and is left alone.
+        val oneTubeVideoId = com.nuvio.app.youtube.oneTubeVideoIdFromSourceUrl(sourceUrl)
+
         fun reportPlayerError(error: PlaybackException) {
             if (
                 playerSettings.decoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON &&
@@ -845,7 +850,10 @@ private fun ExoPlayerSurface(
                 "Playback error code=${error.errorCodeName} message=${error.localizedMessage ?: error.message ?: "unknown"} " +
                     "cause=${error.cause?.let(InAppLogger::throwableSummary) ?: "none"}",
             )
-            latestOnError.value(error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) })
+            // Name the OneTube client that served the failed links, so a screenshot says which one failed.
+            val message = error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) }
+            val clientDetail = oneTubeVideoId?.let { com.nuvio.app.youtube.OneTubeStreamRefresh.errorDetail(it) }
+            latestOnError.value(if (clientDetail != null) "$message\n\n$clientDetail" else message)
         }
 
         val listener = object : Player.Listener {
@@ -868,6 +876,45 @@ private fun ExoPlayerSurface(
                         "causeChain=${diagnosticThrowableChain(error)}",
                     error,
                 )
+
+                // OneTube: any playback error drops the cached links so opening the video again
+                // asks YouTube anew; a refused stream (HTTP 403) gets fresh links from another
+                // client right away and carries on from where it stopped (twice per ten minutes).
+                if (oneTubeVideoId != null) {
+                    com.nuvio.app.youtube.OneTubeStreamRefresh.forget(oneTubeVideoId)
+                    if (
+                        error.findInvalidResponseCodeException()?.responseCode == 403 &&
+                        com.nuvio.app.youtube.OneTubeStreamRefresh.takeAttempt(oneTubeVideoId)
+                    ) {
+                        val savedPosition = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        val failedClient = com.nuvio.app.youtube.OneTubeStreamRefresh.clientFor(oneTubeVideoId)
+                        Log.i(
+                            TAG,
+                            "OneTube $oneTubeVideoId got 403 from client=$failedClient at ${savedPosition}ms; fetching new links",
+                        )
+                        InAppLogger.info(
+                            "ExoPlayer/Android",
+                            "OneTube $oneTubeVideoId got 403 from client=$failedClient at ${savedPosition}ms; fetching new links",
+                        )
+                        coroutineScope.launch {
+                            val fresh = com.nuvio.app.youtube.OneTubeStreamRefresh.refresh(oneTubeVideoId)
+                            if (fresh == null) {
+                                Log.w(TAG, "OneTube $oneTubeVideoId: no new links")
+                                reportPlayerError(error)
+                                return@launch
+                            }
+                            Log.i(
+                                TAG,
+                                "OneTube $oneTubeVideoId: new links from client=" +
+                                    com.nuvio.app.youtube.OneTubeStreamRefresh.clientFor(oneTubeVideoId),
+                            )
+                            exoPlayer.setPlaybackMediaItem(resolvedMediaItem, savedPosition.takeIf { it > 0L })
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                        }
+                        return
+                    }
+                }
 
                 val isSourceError = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
                         error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||

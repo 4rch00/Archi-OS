@@ -114,6 +114,10 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.nuvio.app.features.youtube.WatchFullscreenState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -999,13 +1003,47 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     var onEnded: (() -> Unit)? = null
     var errorMessage by mutableStateOf<String?>(null)
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) onEnded?.invoke()
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            errorMessage = error.message ?: error.errorCodeName
+            val videoId = loadedVideoId
+            // Any OneTube playback error drops the cached links, so opening the video again
+            // asks YouTube anew instead of failing the same way at once.
+            if (videoId != null) OneTubeStreamRefresh.forget(videoId)
+            val refused = error.findInvalidResponseCodeException()?.responseCode == 403
+            if (videoId != null && refused && OneTubeStreamRefresh.takeAttempt(videoId)) {
+                val savedPosition = player.currentPosition.coerceAtLeast(0L)
+                android.util.Log.i(
+                    "OneTubeWatch",
+                    "video $videoId got 403 from client=${OneTubeStreamRefresh.clientFor(videoId)} " +
+                        "at ${savedPosition}ms; fetching new links",
+                )
+                errorMessage = "Stream links expired. Looking the video up again…"
+                scope.launch {
+                    val fresh = OneTubeStreamRefresh.refresh(videoId)
+                    if (fresh == null) {
+                        android.util.Log.w("OneTubeWatch", "video $videoId: no new links")
+                        errorMessage = oneTubeErrorMessage(error.message ?: error.errorCodeName, videoId)
+                        return@launch
+                    }
+                    android.util.Log.i(
+                        "OneTubeWatch",
+                        "video $videoId: new links from client=${OneTubeStreamRefresh.clientFor(videoId)}",
+                    )
+                    if (loadedVideoId == videoId) {
+                        // Only a finished video resumes at its old position; a live stream starts live.
+                        val resumeAt = if (oneTubeVideoIdFromSourceUrl(fresh.url) != null) savedPosition else 0L
+                        play(fresh, startAtMs = resumeAt)
+                    }
+                }
+                return
+            }
+            errorMessage = oneTubeErrorMessage(error.message ?: error.errorCodeName, videoId)
         }
     }
 
@@ -1015,16 +1053,17 @@ internal class WatchPlayerHolder(context: android.content.Context) {
 
     private var loadedVideoId: String? = null
 
-    fun play(playable: YtPlayable) {
+    fun play(playable: YtPlayable, startAtMs: Long? = null) {
         // Reopening the same video (miniplayer expand) resumes in place instead of restarting.
-        if (playable.videoId == loadedVideoId && player.playbackState != Player.STATE_IDLE) {
+        if (startAtMs == null && playable.videoId == loadedVideoId && player.playbackState != Player.STATE_IDLE) {
             player.playWhenReady = true
             return
         }
         loadedVideoId = playable.videoId
         errorMessage = null
         player.setMediaItem(MediaItem.fromUri(playable.url))
-        if (playable.startPositionMs > 0L) player.seekTo(playable.startPositionMs)
+        val startMs = startAtMs ?: playable.startPositionMs
+        if (startMs > 0L) player.seekTo(startMs)
         player.prepare()
         player.playWhenReady = true
     }
@@ -1037,10 +1076,15 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     }
 
     fun release() {
+        scope.cancel()
         player.removeListener(listener)
         player.release()
     }
 }
+
+/** Adds the OneTube client to an error message, so a screenshot of it says which client failed. */
+private fun oneTubeErrorMessage(message: String, videoId: String?): String =
+    videoId?.let { OneTubeStreamRefresh.errorDetail(it) }?.let { "$message\n\n$it" } ?: message
 
 /**
  * The floating miniplayer the watch page shrinks into (official app behavior): the video keeps

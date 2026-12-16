@@ -14,6 +14,8 @@ public interface ServiceManager {
     void switchNextClient();
     void switchNextClientNow();
     void resetPlaybackClient();
+    /** Forgets the stream links kept for the last video, so its next lookup asks YouTube again. */
+    void invalidatePlaybackCache();
     void switchNextSubsFormat();
     void reloadPlayerResponse(String videoId, String reloadPlaybackToken);
 }

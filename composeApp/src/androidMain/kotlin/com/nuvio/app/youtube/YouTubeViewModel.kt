@@ -161,7 +161,35 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     val canGoBack: Boolean get() = backStack.isNotEmpty()
 
-    init { selectTab(YouTubeSettings.lastTab(context)) }
+    // Declared before init, which registers it: new links when YouTube refuses the playing ones.
+    private val streamRefreshSource = object : OneTubeStreamRefresh.Source {
+        // The engine keeps the last video's links too; drop both, or the next lookup gets them back.
+        override fun forget(videoId: String) {
+            resolved.remove(videoId)
+            runCatching { service.invalidatePlaybackCache() }
+        }
+
+        override suspend fun refresh(videoId: String): YtPlayable? {
+            val old = resolved.remove(videoId)
+            inflight.remove(videoId)?.cancel()
+            runCatching { service.invalidatePlaybackCache() }
+            return withContext(Dispatchers.IO) {
+                runCatching { resolveBlocking(videoId, old?.title.orEmpty(), old?.poster) }
+                    .onFailure { Log.w(TAG, "refresh $videoId failed", it) }
+                    .getOrNull()
+            }?.also { resolved[videoId] = it }
+        }
+    }
+
+    init {
+        OneTubeStreamRefresh.register(streamRefreshSource)
+        selectTab(YouTubeSettings.lastTab(context))
+    }
+
+    override fun onCleared() {
+        OneTubeStreamRefresh.unregister(streamRefreshSource)
+        super.onCleared()
+    }
 
     // ---- feeds ----
 
@@ -623,9 +651,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private var prefetchJob: Job? = null
     private val inflight = java.util.concurrent.ConcurrentHashMap<String, Deferred<Result<YtPlayable>>>()
 
-    /** Looks up the stream details for [video]; slow (several requests), so call off the main thread. */
-    private fun resolveBlocking(video: YtItem): YtPlayable {
-        val videoId = video.videoId ?: error("Not a video")
+    /** Looks up the stream details for [videoId]; slow (several requests), so call off the main thread. */
+    private fun resolveBlocking(videoId: String, title: String, thumbnail: String?): YtPlayable {
         val startedAt = android.os.SystemClock.elapsedRealtime()
         val deadline = startedAt + LOOKUP_BUDGET_MS
         fun since() = android.os.SystemClock.elapsedRealtime() - startedAt
@@ -702,11 +729,12 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         info.urlFormats?.filter { !it.url.isNullOrBlank() && (it.mimeType ?: "").startsWith("video/mp4") }
             ?.maxByOrNull { it.height }?.url?.let { YouTubeMpdServer.registerCast(url, it) }
         Log.i(TAG, "ready $videoId after ${since()}ms")
+        OneTubeStreamRefresh.noteClient(videoId, info.clientInfo?.clientName)
         // Stream URLs are tied to the client that asked for them, so the player has to present
         // the same user-agent.
         val headers = info.clientInfo?.userAgent?.takeIf { it.isNotBlank() }
             ?.let { mapOf("User-Agent" to it) }.orEmpty()
-        return YtPlayable(url, video.title, video.thumbnail, videoId, headers)
+        return YtPlayable(url, title, thumbnail, videoId, headers)
     }
 
     /** RxJava wraps the checked TimeoutException, so walk the cause chain. */
@@ -725,7 +753,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         resolved[id]?.takeIf { it.isFresh }?.let { return CompletableDeferred(Result.success(it)) }
         return inflight.getOrPut(id) {
             viewModelScope.async(Dispatchers.IO) {
-                runCatching { resolveBlocking(video) }.also { r ->
+                runCatching { resolveBlocking(id, video.title, video.thumbnail) }.also { r ->
                     r.getOrNull()?.let {
                         if (resolved.size >= MAX_CACHED) resolved.clear()
                         resolved[id] = it
@@ -926,8 +954,12 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         }
     }
 
-    private fun playable(info: MediaItemFormatInfo): Boolean =
-        !info.isUnplayable && (info.containsDashFormats() || (info.isLive && info.containsHlsUrl()))
+    private fun playable(info: MediaItemFormatInfo): Boolean {
+        if (info.isUnplayable) return false
+        // YouTube refused this client's links earlier in the session (see OneTubeStreamRefresh).
+        if (!info.isLive && OneTubeStreamRefresh.isRefused(info.clientInfo?.clientName)) return false
+        return info.containsDashFormats() || (info.isLive && info.containsHlsUrl())
+    }
 
     private fun dashUrl(videoId: String, info: MediaItemFormatInfo): String? {
         if (!info.containsDashFormats()) return null
