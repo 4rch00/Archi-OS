@@ -356,10 +356,12 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                 if (generation != feedGeneration) s else s.copy(rows = s.rows.map { r ->
                     if (r.group === group) {
                         val merged = (r.items + more).distinctBy { item -> item.uniqueKey() }
+                        val nextKey = next?.nextPageKey
                         r.copy(
                             items = merged,
                             group = next ?: group,
-                            canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && merged.size < MAX_ROW_ITEMS
+                            canLoadMore = nextKey != null && nextKey != group.nextPageKey &&
+                                merged.size > r.items.size && merged.size < MAX_ROW_ITEMS
                         )
                     } else r
                 })
@@ -417,10 +419,12 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             }
             val more = next?.let(::toItems).orEmpty()
             val mergedItems = (cur.items + more).distinctBy { item -> item.uniqueKey() }
+            val nextKey = next?.nextPageKey
             val merged = cur.copy(
                 items = mergedItems,
                 loading = false,
-                canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && mergedItems.size < MAX_ROW_ITEMS,
+                canLoadMore = nextKey != null && nextKey != group.nextPageKey &&
+                    mergedItems.size > cur.items.size && mergedItems.size < MAX_ROW_ITEMS,
                 group = next ?: group
             )
             previews[cur.title] = merged
@@ -446,10 +450,15 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                 if (generation != feedGeneration) it else {
                     // Continuation pages can repeat cards already shown (playlists do); keep one each.
                     val merged = (it.grid + more).distinctBy { item -> item.uniqueKey() }
+                    val added = merged.size - it.grid.size
+                    val nextKey = next?.nextPageKey
                     it.copy(
                         grid = merged,
                         loadingMore = false,
-                        canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && merged.size < MAX_GRID_ITEMS
+                        // A page that brought nothing new, or handed back the same token, is the end:
+                        // stop so the bottom spinner goes away instead of fetching repeats forever.
+                        canLoadMore = nextKey != null && nextKey != group.nextPageKey &&
+                            added > 0 && merged.size < MAX_GRID_ITEMS
                     )
                 }
             }
