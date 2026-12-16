@@ -1,3 +1,12 @@
+# Nuvio One 1.2.0-beta.5.10
+
+## Hotfix
+- OneTube videos and Music tracks recover when YouTube refuses a stream's links partway through (HTTP 403): fresh links are fetched from another client and playback carries on from where it stopped (up to twice per video/track in ten minutes).
+- Any OneTube playback error drops the cached links, so opening the video again asks YouTube anew instead of failing the same way at once.
+- When a OneTube video still fails, the error screen names the YouTube client that served the links, so a screenshot shows which one failed.
+- Music's Play button works again after an error (on screen or from the remote/system controls) by looking the track up with fresh links.
+- YouTube hosts (googlevideo.com / youtube.com) no longer go through the HTTP/2 retry on a 403, so live streams start without the wait and later requests keep the client's own user agent.
+
 # Nuvio One 1.2.0-beta.5.9
 
 ## Highlights

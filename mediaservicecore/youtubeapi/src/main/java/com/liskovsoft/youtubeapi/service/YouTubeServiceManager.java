@@ -114,6 +114,11 @@ public class YouTubeServiceManager implements ServiceManager {
     }
 
     @Override
+    public void invalidatePlaybackCache() {
+        FormatInfoWrapper.invalidateCache();
+    }
+
+    @Override
     public void switchNextSubsFormat() {
         FormatInfoWrapper.invalidateCache();
         getVideoInfoService().switchNextSubtitle();

@@ -1978,13 +1978,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                             return
                         }
 
-                        // OneTube links rejected by googlevideo (403) are renewed once with fresh
-                        // links instead of failing playback outright.
-                        if (youtubeVod &&
-                            tryRenewYouTubeStreamAfter403(error, userPausedManually, detailedError)
-                        ) {
-                            return
-                        }
+                        if (tryOneTubeStreamRefresh(error, userFacingError)) return
 
                         if (tryParsingErrorProbeFallback(
                             error = error,
@@ -2087,7 +2081,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                              error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)
                         _uiState.update {
                             it.copy(
-                                error = userFacingError,
+                                error = oneTubeErrorMessage(userFacingError),
                                 showSwitchToMpvErrorAction = canSwitchToMpvOnFatal,
                                 showLoadingOverlay = false,
                                 showPauseOverlay = false,
