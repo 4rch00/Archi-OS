@@ -7,6 +7,7 @@ import platform.UIKit.UIUserInterfaceIdiomPhone
 
 private const val liquidGlassNativeTabBarEnabledKey = "NuvioLiquidGlassNativeTabBarEnabled"
 private const val nativeTabBarVisibleKey = "NuvioNativeTabBarVisible"
+private const val nativeTabBarBehaviorKey = "NuvioNativeTabBarBehavior"
 private const val nativeSelectedTabKey = "NuvioNativeSelectedTab"
 private const val nativeTabAccentColorKey = "NuvioNativeTabAccentColor"
 private const val nativeTabTitleHomeKey = "NuvioNativeTabTitleHome"
@@ -30,6 +31,11 @@ internal actual fun publishLiquidGlassNativeTabBarEnabled(enabled: Boolean) {
 
 internal actual fun publishNativeTabBarVisible(visible: Boolean) {
     publishBool(nativeTabBarVisibleKey, visible)
+}
+
+internal actual fun publishNativeTabBarBehavior(behaviorKey: String) {
+    NSUserDefaults.standardUserDefaults.setObject(behaviorKey, forKey = nativeTabBarBehaviorKey)
+    notifyNativeTabChromeChanged()
 }
 
 internal actual fun publishNativeSelectedTab(tabName: String) {
