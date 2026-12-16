@@ -1091,8 +1091,7 @@ internal fun WatchMiniPlayer(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            useController = false
+                        (android.view.LayoutInflater.from(ctx).inflate(com.nuvio.app.R.layout.player_view_texture, null) as PlayerView).apply {
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setShutterBackgroundColor(android.graphics.Color.BLACK)
                             player = holder.player
@@ -1253,8 +1252,10 @@ private fun WatchPlayerSurface(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
+                (android.view.LayoutInflater.from(ctx).inflate(com.nuvio.app.R.layout.player_view_texture, null) as PlayerView).apply {
+                    // TextureView (layout attr), not SurfaceView: this surface churns on
+                    // fullscreen/rotation transitions, and SurfaceView layer transactions race
+                    // their destruction into a native crash on some devices.
                     // Keep the video's own aspect (letterbox/pillarbox) instead of stretching to fill.
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     setShutterBackgroundColor(android.graphics.Color.BLACK)

@@ -77,7 +77,11 @@ fun SportsVideoWindow(channel: LiveChannel, onFullScreen: () -> Unit, onClose: (
 
     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 480.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black).aspectRatio(16f / 9f)) {
         AndroidView(
-            factory = { c -> PlayerView(c).apply { useController = false; this.player = player } },
+            factory = {
+                c -> (android.view.LayoutInflater.from(c).inflate(com.nuvio.app.R.layout.player_view_texture, null) as PlayerView).apply {
+                    this.player = player
+                }
+            },
             update = { it.player = player },
             modifier = Modifier.fillMaxSize(),
         )
