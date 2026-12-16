@@ -4105,6 +4105,8 @@
     <string name="youtube_continue_watching">متابعة المشاهدة على YouTube</string>
     <string name="youtube_settings_continue_watching">إظهار في الرئيسية</string>
     <string name="youtube_settings_continue_watching_description">أضف مقاطع الفيديو التي بدأتها في OneTube إلى صف &quot;متابعة المشاهدة&quot; في الرئيسية.</string>
+    <string name="youtube_settings_legacy_watch">صفحة المشاهدة القديمة</string>
+    <string name="youtube_settings_legacy_watch_description">فتح الفيديوهات في المشغل الكامل بدلاً من صفحة المشاهدة المضمنة</string>
     <string name="youtube_continue_unavailable">لا يمكن استئناف هذا الفيديو الآن.</string>
     <string name="live_tv_ui_save_recordings_to_smb">حفظ التسجيلات على SMB</string>
     <string name="live_tv_ui_smb_mirror_description">انسخ التسجيلات الجديدة إلى مشاركة شبكية أثناء إنشائها.</string>

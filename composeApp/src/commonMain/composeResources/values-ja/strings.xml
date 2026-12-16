@@ -4099,6 +4099,8 @@
     <string name="youtube_continue_watching">YouTubeで続きを見る</string>
     <string name="youtube_settings_continue_watching">ホームに表示</string>
     <string name="youtube_settings_continue_watching_description">OneTubeで再生を始めた動画を、ホームの「続きを見る」行に追加します。</string>
+    <string name="youtube_settings_legacy_watch">旧い視聴ページ</string>
+    <string name="youtube_settings_legacy_watch_description">埋め込み視聴ページではなくフルプレーヤーで動画を開く</string>
     <string name="youtube_continue_unavailable">この動画は現在再開できません。</string>
     <string name="live_tv_ui_save_recordings_to_smb">録画をSMBに保存</string>
     <string name="live_tv_ui_smb_mirror_description">新しい録画を、作成中にネットワーク共有へコピーします。</string>

@@ -4068,6 +4068,8 @@
     <string name="youtube_continue_watching">Продолжить просмотр на YouTube</string>
     <string name="youtube_settings_continue_watching">Показывать на главной</string>
     <string name="youtube_settings_continue_watching_description">Добавлять видео, начатые в OneTube, в строку «Продолжить просмотр» на главном экране.</string>
+    <string name="youtube_settings_legacy_watch">Старая страница просмотра</string>
+    <string name="youtube_settings_legacy_watch_description">Открывать видео в полном плеере вместо встроенной страницы</string>
     <string name="youtube_continue_unavailable">Сейчас это видео нельзя продолжить.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Сохранять записи на SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Копировать новые записи в сетевую папку по мере их создания.</string>

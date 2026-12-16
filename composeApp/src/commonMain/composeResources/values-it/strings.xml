@@ -4100,6 +4100,8 @@
     <string name="youtube_continue_watching">Continua a guardare su YouTube</string>
     <string name="youtube_settings_continue_watching">Mostra nella Home</string>
     <string name="youtube_settings_continue_watching_description">Aggiungi i video iniziati in OneTube a una riga &quot;Continua a guardare&quot; nella Home.</string>
+    <string name="youtube_settings_legacy_watch">Vecchia pagina di riproduzione</string>
+    <string name="youtube_settings_legacy_watch_description">Apri i video nel player completo invece che nella pagina integrata</string>
     <string name="youtube_continue_unavailable">Impossibile riprendere questo video al momento.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Salva registrazioni su SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Copia le nuove registrazioni su una condivisione di rete mentre vengono create.</string>

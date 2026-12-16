@@ -3163,6 +3163,8 @@
 <string name="youtube_continue_watching">Continue watching on YouTube</string>
 <string name="youtube_settings_continue_watching">Show on Home</string>
 <string name="youtube_settings_continue_watching_description">Add videos you started in OneTube to a Continue Watching row on Home.</string>
+<string name="youtube_settings_legacy_watch">Old watch page</string>
+<string name="youtube_settings_legacy_watch_description">Open videos in the full player instead of the inline watch page</string>
 <string name="youtube_continue_unavailable">This video can't be resumed right now.</string>
 <string name="youtube_settings_start_at">Start at</string>
 <string name="youtube_settings_preferred_codec">Preferred codec</string>

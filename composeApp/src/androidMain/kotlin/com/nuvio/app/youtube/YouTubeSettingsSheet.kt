@@ -187,6 +187,13 @@ private fun YouTubeSettingsBody() {
                 }
             }
             SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.youtube_settings_legacy_watch),
+                description = stringResource(Res.string.youtube_settings_legacy_watch_description),
+                checked = YouTubeSettings.legacyWatchPage(context),
+                isTablet = isTablet,
+            ) { changed { YouTubeSettings.setLegacyWatchPage(context, it) } }
+            SettingsGroupDivider(isTablet)
             SettingsNavigationRow(
                 title = stringResource(Res.string.youtube_settings_start_at),
                 description = null,

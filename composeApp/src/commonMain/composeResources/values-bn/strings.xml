@@ -4100,6 +4100,8 @@
     <string name="youtube_continue_watching">YouTube-এ দেখা চালিয়ে যান</string>
     <string name="youtube_settings_continue_watching">হোমে দেখান</string>
     <string name="youtube_settings_continue_watching_description">OneTube-এ শুরু করা ভিডিওগুলো হোমের &quot;দেখা চালিয়ে যান&quot; সারিতে যোগ করুন।</string>
+    <string name="youtube_settings_legacy_watch">পুরোনো দেখার পৃষ্ঠা</string>
+    <string name="youtube_settings_legacy_watch_description">ইনলাইন দেখার পৃষ্ঠার বদলে পুরো প্লেয়ারে ভিডিও খুলুন</string>
     <string name="youtube_continue_unavailable">এই ভিডিওটি এখন চালিয়ে যাওয়া যাচ্ছে না।</string>
     <string name="live_tv_ui_save_recordings_to_smb">রেকর্ডিং SMB-তে সংরক্ষণ করুন</string>
     <string name="live_tv_ui_smb_mirror_description">নতুন রেকর্ডিং তৈরি হওয়ার সময়ই তা একটি নেটওয়ার্ক শেয়ারে কপি করুন।</string>

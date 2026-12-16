@@ -2548,6 +2548,8 @@
     <string name="youtube_continue_watching">在 YouTube 上继续观看</string>
     <string name="youtube_settings_continue_watching">在首页显示</string>
     <string name="youtube_settings_continue_watching_description">将你在 OneTube 中开始观看的视频添加到首页的“继续观看”行。</string>
+    <string name="youtube_settings_legacy_watch">旧版播放页面</string>
+    <string name="youtube_settings_legacy_watch_description">在完整播放器中打开视频，而不是内嵌播放页面</string>
     <string name="youtube_continue_unavailable">目前无法继续播放此视频。</string>
     <string name="live_tv_ui_save_recordings_to_smb">将录制保存到 SMB</string>
     <string name="live_tv_ui_smb_mirror_description">录制时同步将新录制内容镜像到网络共享。</string>

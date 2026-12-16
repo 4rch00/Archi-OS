@@ -4109,6 +4109,8 @@
     <string name="youtube_continue_watching">המשך צפייה ב-YouTube</string>
     <string name="youtube_settings_continue_watching">הצג במסך הבית</string>
     <string name="youtube_settings_continue_watching_description">הוסף סרטונים שהתחלת ב-OneTube לשורת &quot;המשך צפייה&quot; במסך הבית.</string>
+    <string name="youtube_settings_legacy_watch">דף הצפייה הישן</string>
+    <string name="youtube_settings_legacy_watch_description">פתיחת סרטונים בנגן המלא במקום דף הצפייה המוטמע</string>
     <string name="youtube_continue_unavailable">לא ניתן להמשיך את הסרטון הזה כרגע.</string>
     <string name="live_tv_ui_save_recordings_to_smb">שמור הקלטות ב-SMB</string>
     <string name="live_tv_ui_smb_mirror_description">שכפל הקלטות חדשות לשיתוף רשת בזמן ההקלטה.</string>

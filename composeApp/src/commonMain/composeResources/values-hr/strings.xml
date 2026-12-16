@@ -4091,6 +4091,8 @@
     <string name="youtube_continue_watching">Nastavi gledati na YouTubeu</string>
     <string name="youtube_settings_continue_watching">Prikaži na početnom zaslonu</string>
     <string name="youtube_settings_continue_watching_description">Dodaj videozapise započete u OneTubeu u redak „Nastavi gledati“ na početnom zaslonu.</string>
+    <string name="youtube_settings_legacy_watch">Stara stranica za gledanje</string>
+    <string name="youtube_settings_legacy_watch_description">Otvaraj videozapise u punom playeru umjesto na ugrađenoj stranici</string>
     <string name="youtube_continue_unavailable">Ovaj se videozapis trenutačno ne može nastaviti.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Spremi snimke na SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Kopiraj nove snimke na mrežni resurs tijekom snimanja.</string>

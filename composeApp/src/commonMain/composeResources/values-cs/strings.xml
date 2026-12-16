@@ -4063,6 +4063,8 @@
     <string name="youtube_continue_watching">Pokračovat ve sledování na YouTube</string>
     <string name="youtube_settings_continue_watching">Zobrazit na domovské obrazovce</string>
     <string name="youtube_settings_continue_watching_description">Přidávejte videa spuštěná v OneTube do řady „Pokračovat ve sledování“ na domovské obrazovce.</string>
+    <string name="youtube_settings_legacy_watch">Stará stránka přehrávání</string>
+    <string name="youtube_settings_legacy_watch_description">Otevírat videa v plném přehrávači místo vložené stránky přehrávání</string>
     <string name="youtube_continue_unavailable">V tomto videu teď nelze pokračovat.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Ukládat nahrávky do SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Kopírovat nové nahrávky na síťové úložiště už při jejich vytváření.</string>
