@@ -1,3 +1,69 @@
+# Nuvio One 1.2.0-beta.5.9
+
+## Highlights
+- Brand-new Music interface: redesigned shell and pages, hold-OK menus, pins, and a rebuilt Now Playing.
+- Build your own 24/7 channels from any series or movie, with season picking and shuffle order.
+- Dual subtitles: a second subtitle track with its own size, colour and position.
+- Watch Stats now match the phone app's numbers.
+- Catch-up limit setting caps how far back restart and catch-up work.
+- Fire TV shortcut icon fixed.
+
+## Music
+- New Music interface across Home, Discover, Explore, Library, Search, Local, Servers and Settings, plus artist, album and playlist pages.
+- Hold OK on songs and cards for Play next, Add to queue, Pin to Home and more; pinned items lead the Home row.
+- Now Playing: tilted cover, Lyrics/Queue/Info tabs, reorderable and hideable buttons, lyrics size/alignment/width, lyrics over the music video, and full-screen Up Next.
+- Audio visualizer that reads the song's own audio inside the player (no microphone), with an ambient animation until readings arrive.
+- Search by remote mic key, on-screen keyboard, or your phone via QR code.
+- Follow artists from detail pages (a sign-in sheet opens when signed out); the Servers tab shows only when a music server is connected.
+- Dislike a song and it leaves the queue, radio and future picks — across all versions by that artist.
+- Song matching is accent-insensitive; synced lyrics decode escaped punctuation; the sleep timer fades out over its last 30 seconds.
+- The Menu key jumps straight to the player bar from anywhere in Music.
+
+## Live TV
+- Tidy View is back in On Demand: a switch in the top bar arranges movies and shows into tidy collections and folders you can browse in the Classic, Grid or Modern layouts (adult folders ask for the parental PIN).
+- Your own 24/7 channels: pick whole seasons of a series or a movie from the title page or poster menu, name the channel, and optionally shuffle the order so everything plays once before repeats. Channel definitions sync to your other TVs automatically.
+- Custom channel add/edit/remove in Settings no longer re-reads playlists or re-matches the guide in the background.
+- Catch-up limit setting (provider default, or 1–7 days) caps how far back restart and catch-up work.
+- Playlist style chooser in settings: collapsed foldable playlist headings inside groups, or a separate playlist column.
+- 24/7 tuning is much more reliable: partial stream results are kept instead of discarded, waits for subtitles, language and debrid are capped, bad and sample/trailer links are excluded, and the whole pick gives up to a reconnect after 45 seconds instead of hanging.
+- SMB "delete oldest" stops with about 500MB free instead of deleting every finished recording.
+- Removing a half-watched episode from Continue Watching no longer brings it back as Next Up.
+- Channel-name matching folds unicode lookalikes (including tiny-letter tags) before cleaning.
+- Sports follow search opens the keyboard on OK instead of when the row is focused.
+- Sports channel rows match the upcoming-row layout, with channel counts in the headings.
+- Sports OK/hold hints follow your swap setting everywhere, and a held OK no longer carries through into full screen.
+- "Only games on my channels" now explains that it matches channels from your Live TV playlists in the guide, not stream sources.
+- Live TV subtitle look now actually applies: bold, outline, text colour and background choices in the gear panel are saved and used (previously they were saved but ignored).
+- Multiview panes no longer freeze on the extra panes after a focus change (frame-by-frame feeding on all boxes, not just Amlogic).
+- Open a title from Live TV search or the guide straight on its Nuvio page, episode focused; Back returns to the guide.
+- "Find & stream" from the guide or player now searches Nuvio's catalogs and On Demand (not Live TV channels).
+
+## Playback & subtitles
+- VPN profile restores never interrupt playback: with protection off they skip entirely, and while a restore runs, playback ignores settings restarts instead of failing or restarting the video.
+- DRM lines with the `drm_legacy` alias and Kodi ClearKey `keyids` JSON now play.
+- Dual subtitles on ExoPlayer: pick a second add-on subtitle to show above the main line or at the top, with its own size, colour and position, saved per profile.
+- Home rows no longer sit shifted left after a refresh.
+- The playback bug-report button asks for confirmation first, and the report ID stays visible until dismissed.
+- OneTube tabs no longer refresh themselves unless you turn auto-refresh back on in settings.
+- OneTube seek-bar thumbnails now have their own switch in OneTube settings, separate from the main player's.
+- OneTube starts faster on videos with many caption tracks (linear manifest scan instead of a whole-manifest regex).
+
+## Curio & stats
+- Watch Stats use the phone app's calculation exactly: per-activity maximum of tracked time and estimated runtime, with real runtimes hydrated in the background — TV and phone totals now agree.
+- Type balance, episode counts and taste segments ported from mobile.
+- Watch Stats layout no longer clips at 1080p.
+
+## Performance, memory & startup
+- The account client is built on a background startup thread so cold start no longer blocks the first frame on it.
+- Nothing decodes larger than the screen (Coil bitmap cap), cutting oversized logo and backdrop decode cost.
+- The details hero gradient draws only its visible portion.
+- The auth diagnostics queue is read once and rewritten only when something was sent or added.
+- MDBList ratings already in cache now show with the detail page's first frame instead of a layout-shifting moment later.
+- Fixed a credential-sync failure on every launch (the device-local Gemini key is no longer sent to a server that rejects it) and stopped sync errors from logging auth headers.
+
+## Other fixes
+- The Fire TV home-screen and app-launcher icon now appears (artwork moved to the drawable folders Fire's launcher reads).
+
 # Nuvio One 1.2.0-beta.5.8
 
 ## Highlights

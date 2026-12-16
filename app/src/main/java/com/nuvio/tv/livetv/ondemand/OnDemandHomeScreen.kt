@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -113,6 +114,8 @@ fun OnDemandHomeScreen(
     var focusState by remember { mutableStateOf(OnDemandReturnState.focusState) }
     var gridFocusState by remember { mutableStateOf(OnDemandReturnState.gridFocusState) }
     var seeAllUid by remember { mutableStateOf(OnDemandReturnState.seeAllUid) }
+    // Tidy View folder being browsed (a genre's or director's rows), or null for the page itself.
+    var folderId by remember { mutableStateOf<String?>(null) }
 
     // Leaving this page (Back, the menu, opening a title): stop the trailer straight away, before
     // the switch animates. Tearing the trailer's player down mid-switch, while Home starts up its
@@ -167,7 +170,24 @@ fun OnDemandHomeScreen(
         else -> kind
     }
     val wantedType = if (shownKind == VodKind.SERIES) com.nuvio.tv.domain.model.ContentType.SERIES else com.nuvio.tv.domain.model.ContentType.MOVIE
-    val rows = remember(state.rows, wantedType) { state.rows.filter { it.type == wantedType } }
+    // Tidy View: its Trending, Popular and Top Rated rows (movies, then series), then its collections.
+    val tidyOn = state.tidy
+    LaunchedEffect(tidyOn) { if (!tidyOn) folderId = null }
+    val inFolder = tidyOn && folderId != null
+    val folderRowIds = remember(folderId, state.rows) { folderId?.let { viewModel.tidyFolderRows(it) }.orEmpty() }
+    // A folder that went away (nothing left in it): back to the page.
+    LaunchedEffect(folderId, state.collections) {
+        val id = folderId ?: return@LaunchedEffect
+        if (folderRowIds.isEmpty()) folderId = null
+    }
+    val rows = remember(state.rows, wantedType, tidyOn, folderRowIds) {
+        when {
+            inFolder -> folderRowIds.mapNotNull { uid -> state.rows.firstOrNull { it.catalogId == uid } }
+            tidyOn -> state.rows.filter { TidyIds.isListUid(it.catalogId) }
+            else -> state.rows.filter { it.type == wantedType }
+        }
+    }
+    val collections = if (tidyOn && !inFolder) state.collections else emptyList()
     fun switchTo(k: VodKind) {
         if (k == kind) return
         kind = k
@@ -191,8 +211,8 @@ fun OnDemandHomeScreen(
         OnDemandReturnState.seeAllUid = uid
         seeAllUid = uid
     }
-    val homeRows = remember(rows) { rows.map { HomeRow.Catalog(it) } }
-    val gridItems = remember(rows) {
+    val homeRows = remember(rows, collections) { rows.map { HomeRow.Catalog(it) } + collections.map { HomeRow.CollectionRow(it) } }
+    val gridItems = remember(rows, collections) {
         buildList {
             rows.forEach { r ->
                 add(GridItem.SectionDivider(r.catalogName, r.catalogId, r.addonBaseUrl, r.addonId, r.apiType))
@@ -202,10 +222,14 @@ fun OnDemandHomeScreen(
                 // the rest of the group couldn't be reached. Any group that may not fit gets one.
                 if (r.hasMore || r.items.size > 6) add(GridItem.SeeAll(r.catalogId, r.addonId, r.addonBaseUrl, r.apiType))
             }
+            collections.forEach { c ->
+                add(GridItem.CollectionHeader(c.id, c.title))
+                c.folders.forEach { f -> add(GridItem.CollectionFolder(c.id, c.title, c.focusGlowEnabled, f)) }
+            }
         }
     }
     val modernCache = remember { ModernCarouselRowBuildCache() }
-    val modernPresentation by produceState(ModernHomePresentationState(), rows, base.homeLayout) {
+    val modernPresentation by produceState(ModernHomePresentationState(), rows, collections, base.homeLayout) {
         if (base.homeLayout != HomeLayout.MODERN) return@produceState
         value = withContext(Dispatchers.Default) {
             buildModernHomePresentation(
@@ -306,6 +330,29 @@ fun OnDemandHomeScreen(
     }
     val onCatalogLongPress: (MetaPreview, String) -> Unit = { card, _ -> longPress(card) }
 
+    // The locked Adult card: the parental PIN first; once right, the page redraws with the
+    // Adult rows and the folder opens by itself.
+    var adultPin by remember { mutableStateOf(false) }
+    var adultPinWrong by remember { mutableStateOf(false) }
+    var pendingFolder by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingFolder, state.collections) {
+        val id = pendingFolder ?: return@LaunchedEffect
+        if (!viewModel.isTidyFolderLocked(id) && viewModel.tidyFolderRows(id).isNotEmpty()) {
+            pendingFolder = null
+            folderId = id
+        }
+    }
+    // A Genres or Directors folder: its own page (a genre's movies and series rows, trending first).
+    val openFolder: (String, String) -> Unit = { collectionId, id ->
+        if (collectionId == TidyIds.GENRES && viewModel.isTidyFolderLocked(id)) {
+            adultPinWrong = false
+            adultPin = true
+        } else if ((collectionId == TidyIds.GENRES || collectionId == TidyIds.DIRECTORS) && viewModel.tidyFolderRows(id).isNotEmpty()) {
+            // (The first-time "Sorting into genres" / "Finding directors" cards have nothing to open.)
+            folderId = id
+        }
+    }
+
     // Trailers: On Demand's own (found with Nuvio's trailer service), following Nuvio's trailer
     // settings through the layout, and never shared with Home.
     val trailerUrls: Map<String, String> = if (trailersActive) viewModel.trailerUrls else emptyMap()
@@ -324,6 +371,8 @@ fun OnDemandHomeScreen(
     val topFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val topContentFocus = com.nuvio.tv.LocalContentFocusRequester.current
     androidx.activity.compose.BackHandler(enabled = !sidebarOpen) { openNuvioSidebar() }
+    // In a folder's page: Back returns to Tidy View (See all over it handles its own Back).
+    androidx.activity.compose.BackHandler(enabled = inFolder && seeAllUid == null) { folderId = null }
 
     androidx.compose.runtime.CompositionLocalProvider(com.nuvio.tv.core.player.LocalTrailerPlayerPool provides ownPool) {
     Box(
@@ -340,8 +389,8 @@ fun OnDemandHomeScreen(
             }
     ) {
         when {
-            state.loading && rows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            rows.isEmpty() -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            state.loading && rows.isEmpty() && collections.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            rows.isEmpty() && collections.isEmpty() -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 LiveText(stringResource(R.string.iptv_od_nothing), size = 20.sp, weight = FontWeight.SemiBold, color = NuvioTheme.colors.TextPrimary)
                 Spacer(Modifier.height(6.dp))
                 LiveText(
@@ -368,9 +417,10 @@ fun OnDemandHomeScreen(
                         seeAllUid = null
                         OnDemandReturnState.seeAllUid = null
                     },
-                    // The group's own sort, else Default Sort Order.
+                    // The group's own sort, else Default Sort Order. Tidy View rows aren't groups:
+                    // their saved sort lives in the ViewModel.
                     sortLabel = seeAllUid?.let { uid ->
-                        sortLabel(state.groups.firstOrNull { it.uid == uid }?.sort) ?: viewModel.defaultSortLabel()
+                        sortLabel(viewModel.savedSort(uid) ?: state.groups.firstOrNull { it.uid == uid }?.sort) ?: viewModel.defaultSortLabel()
                     },
                     onSort = { sortingUid = seeAllUid },
                     isWatched = isWatched,
@@ -397,7 +447,7 @@ fun OnDemandHomeScreen(
                     onContinueWatchingPlayManually = {},
                     showContinueWatchingManualPlayOption = false,
                     onNavigateToCatalogSeeAll = { catalogId, _, _ -> openSeeAll(catalogId) },
-                    onNavigateToFolderDetail = { _, _ -> },
+                    onNavigateToFolderDetail = openFolder,
                     onRemoveContinueWatching = { _, _, _, _ -> },
                     isCatalogItemWatched = isWatched,
                     onCatalogItemLongPress = onCatalogLongPress,
@@ -425,14 +475,14 @@ fun OnDemandHomeScreen(
                     onContinueWatchingPlayManually = {},
                     showContinueWatchingManualPlayOption = false,
                     onNavigateToCatalogSeeAll = { catalogId, _, _ -> openSeeAll(catalogId) },
-                    onNavigateToFolderDetail = { _, _ -> },
                     onRemoveContinueWatching = { _, _, _, _ -> },
                     isCatalogItemWatched = isWatched,
                     onCatalogItemLongPress = onCatalogLongPress,
+                    onNavigateToFolderDetail = openFolder,
                     posterCardStyle = posterCardStyle,
                     onItemFocus = onItemFocus,
                     catalogSeeAllLabel = stringResource(R.string.iptv_od_see_all),
-                    stickyTitle = homeHeader,
+                    stickyTitle = if (inFolder) folderId?.let { viewModel.tidyFolderName(it) } ?: homeHeader else homeHeader,
                     onSaveGridFocusState = { vi, vo, _ ->
                         gridFocusState = gridFocusState.copy(verticalScrollIndex = vi, verticalScrollOffset = vo, hasSavedFocus = true)
                         OnDemandReturnState.gridFocusState = gridFocusState
@@ -460,7 +510,7 @@ fun OnDemandHomeScreen(
                     onRemoveContinueWatching = { _, _, _, _ -> },
                     isCatalogItemWatched = isWatched,
                     onCatalogItemLongPress = onCatalogLongPress,
-                    onNavigateToFolderDetail = { _, _ -> },
+                    onNavigateToFolderDetail = openFolder,
                     onItemFocus = onItemFocus,
                     onPreloadAdjacentItem = {},
                     onSaveFocusState = { vi, vo, rk, ikm, m, ma, ri, ii ->
@@ -494,7 +544,9 @@ fun OnDemandHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (hasMovies && hasSeries) {
+            TidySwitch(on = tidyOn) { viewModel.setTidy(!tidyOn) }
+            Spacer(Modifier.size(6.dp))
+            if (hasMovies && hasSeries && !tidyOn) {
                 KindTab("Movies", selected = shownKind == VodKind.MOVIE) { switchTo(VodKind.MOVIE) }
                 KindTab("Series", selected = shownKind == VodKind.SERIES) { switchTo(VodKind.SERIES) }
                 Spacer(Modifier.size(6.dp))
@@ -504,6 +556,24 @@ fun OnDemandHomeScreen(
         }
     }
 
+    }
+
+    if (adultPin) {
+        com.nuvio.tv.livetv.ui.TextInputDialog(
+            title = if (adultPinWrong) stringResource(R.string.account_error_incorrect_pin)
+                else stringResource(R.string.profile_pin_unlock_title, stringResource(R.string.iptv_od_adult)),
+            initial = "",
+            hint = stringResource(R.string.iptv_od_pin),
+            confirmLabel = stringResource(R.string.iptv_od_unlock),
+            numeric = true,
+            onDismiss = { adultPin = false },
+            onConfirm = { pin ->
+                if (viewModel.unlockAdult(pin)) {
+                    adultPin = false
+                    pendingFolder = TidyIds.ADULT_FOLDER
+                } else adultPinWrong = true
+            }
+        )
     }
 
     sortingUid?.let { uid ->
@@ -653,6 +723,41 @@ private fun KindTab(label: String, selected: Boolean, onClick: () -> Unit) {
             label, size = 15.sp, weight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (focused) colors.Background else colors.TextPrimary
         )
+    }
+}
+
+/** "Tidy View" with a small on/off switch: Trending rows and Genres / Directors instead of the groups. */
+@Composable
+private fun TidySwitch(on: Boolean, onClick: () -> Unit) {
+    val colors = NuvioTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(if (focused) colors.FocusRing else Color.Black.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = if (focused) 0f else 0.18f), shape)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .padding(start = 18.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        LiveText(stringResource(R.string.iptv_od_tidy_view), size = 15.sp, weight = FontWeight.SemiBold, color = if (focused) colors.Background else colors.TextPrimary, maxLines = 1)
+        // The switch: filled with the theme's accent when on.
+        val track = if (on) colors.Secondary else Color.White.copy(alpha = 0.22f)
+        Box(
+            Modifier
+                .width(38.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(track)
+                .padding(3.dp),
+            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(Modifier.size(16.dp).clip(RoundedCornerShape(8.dp)).background(Color.White))
+        }
     }
 }
 

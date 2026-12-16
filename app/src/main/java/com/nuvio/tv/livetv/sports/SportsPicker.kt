@@ -90,6 +90,9 @@ fun SportsPicker(viewModel: SportsViewModel, onClose: () -> Unit) {
     var leagueId by rememberSaveable(sport) { mutableStateOf(leagues.firstOrNull()?.id) }
     val league = leagues.firstOrNull { it.id == leagueId } ?: leagues.firstOrNull()
     var query by rememberSaveable { mutableStateOf("") }
+    // The keyboard only opens from this dialog (OK on the search pill): a live text field here
+    // grabbed focus and popped the keyboard while travelling across the top buttons.
+    var showSearch by remember { mutableStateOf(false) }
     var askWord by remember { mutableStateOf(false) }
     var showExclusions by rememberSaveable { mutableStateOf(false) }
     // Leagues and competitions whose name (or short name, or how guides name them) matches.
@@ -168,13 +171,25 @@ fun SportsPicker(viewModel: SportsViewModel, onClose: () -> Unit) {
                         color = colors.TextSecondary, size = 13.sp
                     )
                 }
-                Box(Modifier.width(280.dp)) {
-                    LiveTextField(value = query, onValueChange = { query = it }, hint = "Search teams and leagues", focusRequester = searchReq)
-                }
+                SportsAction(
+                    text = if (query.isBlank()) "Search teams and leagues" else query,
+                    modifier = Modifier.width(280.dp).focusRequester(searchReq),
+                    onClick = { showSearch = true }
+                )
                 Spacer(Modifier.width(12.dp))
                 SportsAction("↕  Arrange", onClick = { arrange = true })
                 Spacer(Modifier.width(8.dp))
                 SportsAction("✓  Done", selected = true, onClick = onClose)
+            }
+            if (showSearch) {
+                com.nuvio.tv.livetv.ui.TextInputDialog(
+                    title = "Search teams and leagues",
+                    initial = query,
+                    hint = "Search teams and leagues",
+                    confirmLabel = "Search",
+                    onDismiss = { showSearch = false },
+                    onConfirm = { text -> query = text; showSearch = false }
+                )
             }
             Spacer(Modifier.height(12.dp))
             FollowingBar(follows, viewModel, firstReq = followFirst, fallback = firstSport)

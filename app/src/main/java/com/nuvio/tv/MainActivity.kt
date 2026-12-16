@@ -1890,7 +1890,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         val music = com.nuvio.tv.music.MusicPlayer.state.value
-        if (!com.nuvio.tv.music.MusicSettings.keepPlayingWhileBrowsing.value &&
+        if (!com.nuvio.tv.music.MusicSettings.keepPlayingInBackground.value &&
             (music.isPlaying || music.isBuffering)
         ) {
             com.nuvio.tv.music.MusicPlayer.pause()

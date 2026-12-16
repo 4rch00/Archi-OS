@@ -89,9 +89,10 @@ private const val UP_NEXT_SECONDS = 10
 
 private const val DOUBLE_RIGHT_MS = 400L
 
-/** The picture size saved in settings, as one of Nuvio's own player modes. */
+/** The picture size saved in settings, as one of Nuvio's own player modes. Live TV has no
+ *  custom crop (that is the VOD player's fine-adjust card), so CUSTOM reads as fit here. */
 internal fun aspectModeOf(name: String): com.nuvio.tv.ui.screens.player.AspectMode =
-    com.nuvio.tv.ui.screens.player.AspectMode.entries.firstOrNull { it.name == name }
+    com.nuvio.tv.ui.screens.player.AspectMode.entries.firstOrNull { it.name == name && it != com.nuvio.tv.ui.screens.player.AspectMode.CUSTOM }
         ?: com.nuvio.tv.ui.screens.player.AspectMode.ORIGINAL
 
 @Composable
@@ -903,7 +904,7 @@ fun LiveTvPlayerScreen(
                         else if (shiftStartedAt != null || (ownTimeline && viewModel.playback.shiftIsBehind())) PanelMode.SHIFT
                         else PanelMode.LIVE
                     val paused = playback.userPaused
-                    val list = panelControls(mode, paused, canSkip = archive || viewModel.playback.shiftCanSeek(), bell = bellInBar, pin = pinGame != null, backups = anyBackups, sports = multiviewEligible, game = gameButton, nextEpisode = com.nuvio.tv.livetv.data.SeriesChannels.isRef(current?.url))
+                    val list = panelControls(mode, paused, canSkip = archive || viewModel.playback.shiftCanSeek(), bell = bellInBar, pin = pinGame != null, backups = anyBackups, sports = multiviewEligible, game = gameButton, nextEpisode = com.nuvio.tv.livetv.data.SeriesChannels.is24Ref(current?.url))
                     if (e.type == KeyEventType.KeyUp) return@onPreviewKeyEvent isOk || e.key == Key.Back
                     showBanner()
                     val buttons = list.filter { it != PanelControl.TIMELINE }
@@ -1453,7 +1454,7 @@ fun LiveTvPlayerScreen(
                     showPosters = settings.showPosters,
                     timeline = timeline,
                     paused = paused,
-                    controls = panelControls(mode, paused, canSkip = archive || viewModel.playback.shiftCanSeek(), bell = bellInBar, pin = pinGame != null, backups = anyBackups, sports = multiviewEligible, game = gameButton, nextEpisode = com.nuvio.tv.livetv.data.SeriesChannels.isRef(current?.url)),
+                    controls = panelControls(mode, paused, canSkip = archive || viewModel.playback.shiftCanSeek(), bell = bellInBar, pin = pinGame != null, backups = anyBackups, sports = multiviewEligible, game = gameButton, nextEpisode = com.nuvio.tv.livetv.data.SeriesChannels.is24Ref(current?.url)),
                     focused = controlFocus,
                     captionsOn = captionsOn,
                     audioLabel = remember(playback.channelKey, bannerVisible) { viewModel.playback.audioLabel() },
@@ -1761,12 +1762,15 @@ fun LiveTvPlayerScreen(
                 audioLabel = viewModel.playback.audioLabel(),
                 captionsOn = captionsOn,
                 sizeLabel = context.getString(aspectModeOf(settings.aspectMode).labelResId),
-                sizeOptions = com.nuvio.tv.ui.screens.player.AspectMode.entries.map {
-                    context.getString(it.labelResId) to (it == aspectModeOf(settings.aspectMode))
-                },
+                sizeOptions = com.nuvio.tv.ui.screens.player.AspectMode.entries
+                    .filter { it != com.nuvio.tv.ui.screens.player.AspectMode.CUSTOM }
+                    .map {
+                        context.getString(it.labelResId) to (it == aspectModeOf(settings.aspectMode))
+                    },
                 onPickSize = { i ->
                     // Remembered for every channel, until you change it again.
-                    val mode = com.nuvio.tv.ui.screens.player.AspectMode.entries[i]
+                    val mode = com.nuvio.tv.ui.screens.player.AspectMode.entries
+                        .filter { it != com.nuvio.tv.ui.screens.player.AspectMode.CUSTOM }[i]
                     viewModel.updateSettings { it.copy(aspectMode = mode.name) }
                 },
                 sleepLabel = sleepAt?.let { "${((it - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left" } ?: "Off",
@@ -2158,7 +2162,9 @@ private fun ScreenSizeDialog(
         LiveText("Screen size", size = 20.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            com.nuvio.tv.ui.screens.player.AspectMode.entries.forEach { mode ->
+            com.nuvio.tv.ui.screens.player.AspectMode.entries
+                .filter { it != com.nuvio.tv.ui.screens.player.AspectMode.CUSTOM }
+                .forEach { mode ->
                 val isSelected = mode == selected
                 LiveFocusRow(
                     modifier = Modifier.fillMaxWidth().then(if (isSelected) Modifier.focusRequester(first) else Modifier),

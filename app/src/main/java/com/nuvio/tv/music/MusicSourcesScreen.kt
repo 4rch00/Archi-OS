@@ -62,12 +62,37 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun MusicSourcesScreen(onClose: () -> Unit) {
+    val closeFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { closeFocus.requestFocus() }
+    }
+    BackHandler(onBack = onClose)
+    StageOverlayPage(
+        title = stringResource(R.string.music_integrations_sources),
+        subtitle = stringResource(R.string.music_sources_subtitle),
+        onClose = onClose,
+        washSeed = "sources",
+        closeFocus = closeFocus
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = StageFrameX)
+        ) {
+            MusicSourcesPanel()
+        }
+    }
+}
+
+@Composable
+internal fun MusicSourcesPanel() {
     val context = LocalContext.current
     val addons by MusicAddonRegistry.configs.collectAsState()
     val lossless by MusicLosslessOutput.state.collectAsState()
     val preferAddons by MusicSettings.preferAddonSources.collectAsState()
     val scope = rememberCoroutineScope()
-    val closeFocus = remember { FocusRequester() }
     val addFocus = remember { FocusRequester() }
 
     var url by remember { mutableStateOf("") }
@@ -81,67 +106,25 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
         MusicLosslessOutput.init(context)
         MusicLosslessOutput.refresh()
         MusicSettings.init(context)
-        withFrameNanos { }
-        runCatching { closeFocus.requestFocus() }
     }
-    BackHandler(onBack = onClose)
-
     fun report(text: String, error: Boolean = false) {
         message = text
         messageIsError = error
     }
 
-    Box(Modifier.fillMaxSize().background(MusicPalette.background)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                SourceCloseButton(
-                    modifier = Modifier.focusRequester(closeFocus),
-                    onClick = onClose
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.music_integrations_sources),
-                        color = MusicPalette.text,
-                        fontFamily = MusicDisplay,
-                        fontSize = 34.sp,
-                        lineHeight = 37.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.music_sources_subtitle),
-                        color = MusicPalette.textMuted,
-                        fontSize = 13.sp
-                    )
-                }
-                Text(
-                    text = if (addons.isEmpty()) stringResource(R.string.music_sources_none_added)
-                    else stringResource(R.string.music_sources_added_count, addons.size),
-                    color = MusicPalette.textMuted,
-                    fontSize = 12.sp
-                )
-            }
-
+    Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = lossless.label,
                 color = if (lossless.capable) MusicPalette.accentTeal else MusicPalette.textMuted,
-                fontSize = 10.sp,
+                fontSize = 21.msp,
                 modifier = Modifier.padding(start = 4.dp)
             )
 
             Spacer(Modifier.height(14.dp))
 
             Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp),
+                Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SourceCard(
@@ -150,16 +133,12 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                     title = stringResource(R.string.music_sources_add_title),
                     subtitle = stringResource(R.string.music_sources_add_subtitle)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         MusicTextField(
                             label = stringResource(R.string.music_sources_addon_url),
                             value = url,
                             placeholder = "https://example.com/addon/",
                             onValueChange = { url = it },
-                            modifier = Modifier.weight(1f),
                             downFocus = addFocus
                         )
                         SourcePill(
@@ -201,8 +180,8 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                     Text(
                         text = stringResource(R.string.music_sources_protocol_help),
                         color = MusicPalette.textMuted,
-                        fontSize = 10.sp,
-                        lineHeight = 14.sp
+                        fontSize = 21.msp,
+                        lineHeight = 27.msp
                     )
                 }
 
@@ -235,8 +214,8 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                     Text(
                         text = stringResource(R.string.music_sources_prefer_help),
                         color = MusicPalette.textMuted,
-                        fontSize = 10.sp,
-                        lineHeight = 14.sp
+                        fontSize = 21.msp,
+                        lineHeight = 27.msp
                     )
                 }
 
@@ -250,7 +229,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                         Text(
                             text = stringResource(R.string.music_sources_none_help),
                             color = MusicPalette.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = 23.msp,
                             lineHeight = 17.sp
                         )
                     }
@@ -262,10 +241,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                             title = addon.name,
                             subtitle = addon.baseUrl
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 addon.qualities.takeIf { it.size > 1 }?.let { options ->
                                     val currentIndex = options
                                         .indexOfFirst { it.value == addon.quality }
@@ -356,7 +332,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                                 Text(
                                     text = stringResource(R.string.music_sources_skipped),
                                     color = MusicPalette.textMuted,
-                                    fontSize = 10.sp
+                                    fontSize = 21.msp
                                 )
                             }
                             if (addon.requiresLossless) {
@@ -369,7 +345,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                                     },
                                     color = if (lossless.capable) MusicPalette.textMuted
                                     else MusicPalette.error,
-                                    fontSize = 10.sp
+                                    fontSize = 21.msp
                                 )
                             }
                         }
@@ -380,12 +356,11 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                     Text(
                         text = text,
                         color = if (messageIsError) MusicPalette.error else MusicPalette.accentTeal,
-                        fontSize = 12.sp,
+                        fontSize = 23.msp,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
             }
-        }
     }
 }
 
@@ -396,45 +371,7 @@ internal fun SourceCard(
     title: String,
     subtitle: String,
     content: @Composable () -> Unit
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MusicPalette.surface)
-            .border(1.dp, MusicPalette.border, RoundedCornerShape(18.dp))
-            .padding(18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-            }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = MusicPalette.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = subtitle,
-                    color = MusicPalette.textSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 2
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        content()
-    }
-}
+) = StagePanelCard(icon, tint, title, subtitle, content)
 
 @Composable
 internal fun SourcePill(
@@ -444,76 +381,4 @@ internal fun SourcePill(
     primary: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                when {
-                    focused && enabled -> MusicPalette.text
-                    primary -> MusicPalette.accent
-                    else -> MusicPalette.surfaceRaised
-                }
-            )
-            .border(
-                2.dp,
-                if (focused && enabled) MusicPalette.text else MusicPalette.border,
-                RoundedCornerShape(50)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = when {
-                !enabled -> MusicPalette.textMuted
-                focused -> MusicPalette.background
-                primary -> MusicPalette.background
-                else -> MusicPalette.text
-            },
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = label,
-            color = when {
-                !enabled -> MusicPalette.textMuted
-                focused -> MusicPalette.background
-                primary -> MusicPalette.background
-                else -> MusicPalette.text
-            },
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun SourceCloseButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                CircleShape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(R.string.action_close),
-            tint = if (focused) MusicPalette.background else MusicPalette.text,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
+) = StagePill(icon, label, modifier, primary, enabled, onClick)

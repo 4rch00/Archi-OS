@@ -24,6 +24,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Favorite
@@ -68,14 +70,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Last.fm scrobbling, Spotify playlist import and WebDAV in one place. */
+private enum class IntegrationSection { NAVIDROME, EMBY, WEBDAV, SOURCES, LASTFM, SPOTIFY, GEMINI }
+
+/** Where your music comes from: a side sheet of services, each opening its own settings. */
 @Composable
 internal fun MusicIntegrationsScreen(
     onClose: () -> Unit,
     onOpenWebDav: () -> Unit,
     onOpenNavidrome: () -> Unit,
     onOpenEmby: () -> Unit,
-    onOpenSources: () -> Unit
+    onOpenSources: () -> Unit,
+    onOpenAccount: () -> Unit,
+    accountStatus: String
 ) {
     val context = LocalContext.current
     val lastFm by MusicScrobbler.config.collectAsState()
@@ -125,95 +131,149 @@ internal fun MusicIntegrationsScreen(
         runCatching { closeFocus.requestFocus() }
     }
 
-    BackHandler(onBack = onClose)
 
-    Box(Modifier.fillMaxSize().background(MusicPalette.background)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                IntegrationCloseButton(
+    var section by remember { mutableStateOf<IntegrationSection?>(null) }
+    LaunchedEffect(section) {
+        phoneTarget = null
+        withFrameNanos { }
+        runCatching { closeFocus.requestFocus() }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        StageSheet(
+            title = when (section) {
+                IntegrationSection.NAVIDROME -> stringResource(R.string.music_integrations_navidrome)
+                IntegrationSection.EMBY -> "Emby / Jellyfin"
+                IntegrationSection.WEBDAV -> stringResource(R.string.music_integrations_webdav)
+                IntegrationSection.SOURCES -> stringResource(R.string.music_integrations_sources)
+                IntegrationSection.LASTFM -> stringResource(R.string.music_integrations_lastfm)
+                IntegrationSection.SPOTIFY -> stringResource(R.string.music_integrations_spotify)
+                IntegrationSection.GEMINI -> stringResource(R.string.music_gemini_picks_title)
+                null -> stringResource(R.string.music_integrations_title)
+            },
+            subtitle = if (section == null) stringResource(R.string.music_sheet_integrations_sub) else null,
+            onClose = { if (section != null) section = null else onClose() },
+            initialFocus = closeFocus
+        ) {
+            if (section == null) {
+                StageSheetRow(
+                    title = stringResource(R.string.music_sheet_youtube_music),
+                    detail = accountStatus,
+                    icon = Icons.Default.MusicNote,
+                    chevron = true,
                     modifier = Modifier.focusRequester(closeFocus),
-                    onClick = onClose
+                    onClick = onOpenAccount
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.music_integrations_title),
-                        color = MusicPalette.text,
-                        fontFamily = MusicDisplay,
-                        fontSize = 34.sp,
-                        lineHeight = 37.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.music_integrations_subtitle),
-                        color = MusicPalette.textMuted,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                IntegrationCard(
-                    icon = Icons.Default.Album,
-                    tint = MusicPalette.accentTeal,
+                StageSheetRow(
                     title = stringResource(R.string.music_integrations_navidrome),
-                    subtitle = if (navidrome.configured) {
+                    detail = if (navidrome.configured) {
                         stringResource(R.string.music_integrations_connected_to, navidrome.url)
                     } else {
-                        stringResource(R.string.music_integrations_navidrome_help)
-                    }
-                ) {
-                    IntegrationPill(
-                        icon = Icons.Default.Album,
-                        label = if (navidrome.configured) stringResource(R.string.music_integrations_open_navidrome)
-                        else stringResource(R.string.music_integrations_link_navidrome),
-                        primary = !navidrome.configured,
-                        onClick = onOpenNavidrome
-                    )
-                }
-
-                // Emby / Jellyfin music. The app already browses these servers for video; this
-                // adds their music libraries, which were previously ignored entirely.
-                IntegrationCard(
+                        stringResource(R.string.music_sheet_not_set_up)
+                    },
                     icon = Icons.Default.Album,
-                    tint = MusicPalette.accentTeal,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.NAVIDROME }
+                )
+                StageSheetRow(
                     title = "Emby / Jellyfin",
-                    subtitle = if (emby.configured) {
-                        "Connected to ${emby.server}" + if (emby.isJellyfin) " (Jellyfin)" else " (Emby)"
+                    detail = if (emby.configured) {
+                        stringResource(R.string.music_integrations_connected_to, emby.server)
                     } else {
-                        "Your music on an Emby or Jellyfin server. The video side of these servers " +
-                            "is under Sources; this adds their music."
-                    }
-                ) {
-                    IntegrationPill(
-                        icon = Icons.Default.Album,
-                        label = if (emby.configured) "Open" else "Connect",
-                        primary = !emby.configured,
-                        onClick = { if (emby.configured) onOpenEmby() else showEmbySetup = true }
-                    )
-                    if (emby.configured) {
-                        IntegrationPill(
-                            icon = Icons.Default.Album,
-                            label = "Setup",
-                            primary = false,
-                            onClick = { showEmbySetup = true }
+                        stringResource(R.string.music_sheet_not_set_up)
+                    },
+                    icon = Icons.Default.Cloud,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.EMBY }
+                )
+                StageSheetRow(
+                    title = stringResource(R.string.music_integrations_webdav),
+                    detail = if (webDav.configured) {
+                        stringResource(R.string.music_integrations_connected_to, webDav.url)
+                    } else {
+                        stringResource(R.string.music_sheet_not_set_up)
+                    },
+                    icon = Icons.Default.Link,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.WEBDAV }
+                )
+                StageSheetRow(
+                    title = stringResource(R.string.music_integrations_spotify),
+                    detail = if (spotifyWeb.connected) {
+                        stringResource(
+                            R.string.music_p2_connected_as,
+                            spotifyWeb.accountName ?: stringResource(R.string.music_integrations_spotify_account)
                         )
-                    }
-                }
-
+                    } else {
+                        stringResource(R.string.music_sheet_spotify_detail)
+                    },
+                    icon = Icons.Default.Sync,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.SPOTIFY }
+                )
+                StageSheetRow(
+                    title = stringResource(R.string.music_integrations_lastfm),
+                    detail = when {
+                        lastFm.configured && lastFm.enabled ->
+                            stringResource(R.string.music_integrations_scrobbling_as, lastFm.username)
+                        lastFm.configured ->
+                            stringResource(R.string.music_integrations_signed_in_off, lastFm.username)
+                        else -> stringResource(R.string.music_sheet_not_set_up)
+                    },
+                    icon = Icons.Default.Favorite,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.LASTFM }
+                )
+                StageSheetRow(
+                    title = stringResource(R.string.music_gemini_picks_title),
+                    detail = when {
+                        !gemini.configured -> stringResource(R.string.music_sheet_not_set_up)
+                        gemini.enabled -> stringResource(R.string.music_sheet_on)
+                        else -> stringResource(R.string.music_sheet_off)
+                    },
+                    icon = Icons.Default.AutoAwesome,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.GEMINI }
+                )
+                StageSheetRow(
+                    title = stringResource(R.string.music_integrations_sources),
+                    detail = when {
+                        addons.isEmpty() -> stringResource(R.string.music_sheet_not_set_up)
+                        else -> context.getString(R.string.music_integrations_addons_connected, addons.count { it.enabled })
+                    },
+                    icon = Icons.Default.FolderOpen,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.SOURCES }
+                )
+            } else {
+                StageSheetRow(
+                    title = stringResource(R.string.music_p2_back),
+                    detail = null,
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    modifier = Modifier.focusRequester(closeFocus),
+                    onClick = { section = null }
+                )
+            }
+            // The phone link: a code to scan, shown above the section it fills in.
+            phoneTarget?.let { SheetPhoneLink(target = it, onClose = { phoneTarget = null }) }
+            val phoneOffer = when (section) {
+                IntegrationSection.EMBY -> MusicPhoneTarget.EMBY.takeIf { !emby.configured }
+                IntegrationSection.WEBDAV -> MusicPhoneTarget.WEBDAV.takeIf { !webDav.configured }
+                IntegrationSection.SOURCES -> MusicPhoneTarget.SOURCES
+                IntegrationSection.GEMINI -> MusicPhoneTarget.GEMINI
+                else -> null
+            }
+            if (phoneOffer != null && phoneTarget == null) {
+                StagePill(
+                    icon = Icons.Default.QrCode2,
+                    label = stringResource(R.string.music_link_with_phone)
+                ) { phoneTarget = phoneOffer }
+            }
+            if (section == IntegrationSection.NAVIDROME) NavidromeSheetPanel(onOpenLibrary = onOpenNavidrome)
+            if (section == IntegrationSection.EMBY) EmbySheetPanel(onOpenLibrary = onOpenEmby)
+            if (section == IntegrationSection.WEBDAV) WebDavSheetPanel(onOpenLibrary = onOpenWebDav)
+            if (section == IntegrationSection.SOURCES) MusicSourcesPanel()
+            if (section == IntegrationSection.LASTFM) {
                 IntegrationCard(
                     icon = Icons.Default.Favorite,
                     tint = MusicPalette.accentCoral,
@@ -229,7 +289,7 @@ internal fun MusicIntegrationsScreen(
                         Text(
                             text = stringResource(R.string.music_integrations_signed_in_as, lastFm.username),
                             color = MusicPalette.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 23.msp
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -282,8 +342,8 @@ internal fun MusicIntegrationsScreen(
                         Text(
                             text = stringResource(R.string.music_integrations_lastfm_privacy),
                             color = MusicPalette.textMuted,
-                            fontSize = 10.sp,
-                            lineHeight = 14.sp
+                            fontSize = 21.msp,
+                            lineHeight = 27.msp
                         )
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -326,33 +386,15 @@ internal fun MusicIntegrationsScreen(
                     }
                     lastFmMessage?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 22.msp)
                     }
                     lastFmError?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.error, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.error, fontSize = 22.msp)
                     }
                 }
-
-                IntegrationCard(
-                    icon = Icons.Default.Cloud,
-                    tint = MusicPalette.accent,
-                    title = stringResource(R.string.music_integrations_sources),
-                    subtitle = when {
-                        addons.isEmpty() -> stringResource(R.string.music_integrations_addons_help)
-                        addons.count { it.enabled } == 0 -> context.getString(R.string.music_integrations_addons_off, addons.size)
-                        else -> context.getString(R.string.music_integrations_addons_connected, addons.count { it.enabled })
-                    }
-                ) {
-                    IntegrationPill(
-                        icon = Icons.Default.Cloud,
-                        label = if (addons.isEmpty()) stringResource(R.string.music_integrations_add_source)
-                        else stringResource(R.string.music_integrations_manage_sources),
-                        primary = addons.isEmpty(),
-                        onClick = onOpenSources
-                    )
-                }
-
+            }
+            if (section == IntegrationSection.GEMINI) {
                 MusicGeminiCard(
                     state = gemini,
                     onSaveKey = geminiViewModel::saveKey,
@@ -366,7 +408,8 @@ internal fun MusicIntegrationsScreen(
                     onShareRecents = geminiViewModel::setShareRecents,
                     onSharePlaylists = geminiViewModel::setSharePlaylists,
                 )
-
+            }
+            if (section == IntegrationSection.SPOTIFY) {
                 IntegrationCard(
                     icon = Icons.Default.MusicNote,
                     tint = MusicPalette.accentTeal,
@@ -430,31 +473,31 @@ internal fun MusicIntegrationsScreen(
                         Text(
                             text = stringResource(R.string.music_integrations_spotify_sign_in_help),
                             color = MusicPalette.textMuted,
-                            fontSize = 10.sp,
-                            lineHeight = 14.sp
+                            fontSize = 21.msp,
+                            lineHeight = 27.msp
                         )
                     }
                     spotifyWebMessage?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 22.msp)
                     }
                     webSync.progress?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.textSecondary, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.textSecondary, fontSize = 22.msp)
                     }
                     webSync.result?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 22.msp)
                     }
                     webSync.error?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.error, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.error, fontSize = 22.msp)
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.music_integrations_or_import),
                         color = MusicPalette.textMuted,
-                        fontSize = 10.sp
+                        fontSize = 21.msp
                     )
                     Spacer(Modifier.height(6.dp))
                     IntegrationField(
@@ -523,39 +566,18 @@ internal fun MusicIntegrationsScreen(
                     }
                     importProgress?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.textSecondary, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.textSecondary, fontSize = 22.msp)
                     }
                     importResult?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.accentTeal, fontSize = 22.msp)
                     }
                     importError?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(text = it, color = MusicPalette.error, fontSize = 11.sp)
+                        Text(text = it, color = MusicPalette.error, fontSize = 22.msp)
                     }
-                }
-
-                IntegrationCard(
-                    icon = Icons.Default.Cloud,
-                    tint = MusicPalette.accent,
-                    title = stringResource(R.string.music_integrations_webdav),
-                    subtitle = if (webDav.configured) {
-                        stringResource(R.string.music_integrations_connected_to, webDav.url)
-                    } else {
-                        stringResource(R.string.music_integrations_webdav_help)
-                    }
-                ) {
-                    IntegrationPill(
-                        icon = Icons.Default.Cloud,
-                        label = if (webDav.configured) stringResource(R.string.music_integrations_open_webdav)
-                        else stringResource(R.string.music_integrations_setup_webdav),
-                        onClick = onOpenWebDav
-                    )
                 }
             }
-        }
-        phoneTarget?.let {
-            MusicPhoneLinkPanel(target = it, onClose = { phoneTarget = null })
         }
         if (showEmbySetup) {
             EmbyMusicSetupDialog(initial = emby, onDismiss = { showEmbySetup = false })
@@ -570,40 +592,7 @@ private fun IntegrationCard(
     title: String,
     subtitle: String,
     content: @Composable () -> Unit
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MusicPalette.surface)
-            .border(1.dp, MusicPalette.border, RoundedCornerShape(18.dp))
-            .padding(18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-            }
-            Spacer(Modifier.width(11.dp))
-            Column {
-                Text(
-                    text = title,
-                    color = MusicPalette.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(text = subtitle, color = MusicPalette.textSecondary, fontSize = 11.sp)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        content()
-    }
-}
+) = StagePanelCard(icon, tint, title, subtitle, content)
 
 @Composable
 private fun IntegrationField(
@@ -634,76 +623,4 @@ private fun IntegrationPill(
     primary: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                when {
-                    focused && enabled -> MusicPalette.text
-                    primary -> MusicPalette.accent
-                    else -> MusicPalette.surfaceRaised
-                }
-            )
-            .border(
-                2.dp,
-                if (focused && enabled) MusicPalette.text else MusicPalette.border,
-                RoundedCornerShape(50)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = when {
-                !enabled -> MusicPalette.textMuted
-                focused -> MusicPalette.background
-                primary -> MusicPalette.background
-                else -> MusicPalette.text
-            },
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = label,
-            color = when {
-                !enabled -> MusicPalette.textMuted
-                focused -> MusicPalette.background
-                primary -> MusicPalette.background
-                else -> MusicPalette.text
-            },
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun IntegrationCloseButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                CircleShape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = stringResource(R.string.music_integrations_close),
-            tint = if (focused) MusicPalette.background else MusicPalette.text,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
+) = StagePill(icon, label, modifier, primary, enabled, onClick)

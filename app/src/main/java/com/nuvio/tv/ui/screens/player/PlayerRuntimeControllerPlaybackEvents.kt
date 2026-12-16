@@ -1885,6 +1885,7 @@ fun PlayerRuntimeController.onEvent(
             cancelAutomaticSubtitleSync() // AutoSync hook
             rememberSubtitleDisabled()
             disableSubtitles()
+            stopSecondAddonSubtitle()
             if (hasBurnedInServerSubtitle) clearServerSubtitle()
             _uiState.update {
                 it.copy(
@@ -1917,6 +1918,18 @@ fun PlayerRuntimeController.onEvent(
                     showControls = false
                 )
             }
+        }
+        is PlayerEvent.OnSelectSecondAddonSubtitle -> {
+            // Dual subtitles: the second track runs on its own ticker (Exo only).
+            selectSecondAddonSubtitle(event.subtitle)
+        }
+        is PlayerEvent.OnSetSecondSubtitleStyle -> {
+            val next = event.change(_uiState.value.secondSubtitleStyle)
+            _uiState.update { it.copy(secondSubtitleStyle = next) }
+            scope.launch { playerSettingsDataStore.setSecondSubtitleStyle(next) }
+            lastSecondCueSignature = null
+            relayoutSecondSubtitle()
+            renderSecondCuesAtCurrentPosition()
         }
         is PlayerEvent.OnSetPlaybackSpeed -> {
             if (partyBlocksControl()) return
@@ -2294,7 +2307,21 @@ fun PlayerRuntimeController.onEvent(
             }
         }
         PlayerEvent.OnReportPlaybackIssue -> {
+            // Ask first: a stray press on the bug button used to send a report straight away.
+            val state = _uiState.value
+            if (state.playbackIssueReportsEnabled &&
+                state.playbackIssueReportStatus != PlaybackIssueReportStatus.Sending &&
+                state.playbackIssueReportStatus != PlaybackIssueReportStatus.Sent
+            ) {
+                _uiState.update { it.copy(showReportConfirm = true) }
+            }
+        }
+        PlayerEvent.OnConfirmPlaybackIssueReport -> {
+            _uiState.update { it.copy(showReportConfirm = false) }
             submitPlaybackIssueReport()
+        }
+        PlayerEvent.OnDismissPlaybackIssueReport -> {
+            _uiState.update { it.copy(showReportConfirm = false) }
         }
         PlayerEvent.OnParentalGuideHide -> {
             _uiState.update { it.copy(showParentalGuide = false) }
@@ -2430,7 +2457,7 @@ fun PlayerRuntimeController.onEvent(
                 )
             }
             if (isUsingVlcEngine()) {
-                vlcView?.setAspectMode(newMode)
+                vlcView?.setAspectMode(newMode, state.customAspectCrop)
             }
             scope.launch {
                 Log.d(PlayerRuntimeController.TAG, "Persisting aspect mode: $newMode")
@@ -2440,6 +2467,43 @@ fun PlayerRuntimeController.onEvent(
             hideAspectRatioIndicatorJob = scope.launch {
                 delay(1500)
                 _uiState.update { it.copy(showAspectRatioIndicator = false) }
+            }
+        }
+        is PlayerEvent.OnCustomAspectCropChanged -> {
+            val crop = event.crop.clamped()
+            Log.i(
+                PlayerRuntimeController.TAG,
+                "Custom aspect crop: $crop (tunneling=${_uiState.value.tunnelingEnabled}, vlc=${isUsingVlcEngine()})"
+            )
+            _uiState.update {
+                it.copy(
+                    aspectMode = AspectMode.CUSTOM,
+                    customAspectCrop = crop,
+                    showAspectRatioIndicator = false
+                )
+            }
+            if (isUsingVlcEngine()) {
+                vlcView?.setAspectMode(AspectMode.CUSTOM, crop)
+            }
+            scope.launch {
+                deviceLocalPlayerPreferences.setAspectMode(AspectMode.CUSTOM)
+                deviceLocalPlayerPreferences.setCustomAspectCrop(crop)
+            }
+        }
+        PlayerEvent.OnResetAspectCustom -> {
+            _uiState.update {
+                it.copy(
+                    aspectMode = AspectMode.ORIGINAL,
+                    customAspectCrop = AspectCrop.Zero,
+                    showAspectRatioIndicator = false
+                )
+            }
+            if (isUsingVlcEngine()) {
+                vlcView?.setAspectMode(AspectMode.ORIGINAL, AspectCrop.Zero)
+            }
+            scope.launch {
+                deviceLocalPlayerPreferences.setAspectMode(AspectMode.ORIGINAL)
+                deviceLocalPlayerPreferences.setCustomAspectCrop(AspectCrop.Zero)
             }
         }
         PlayerEvent.OnSwitchInternalPlayerEngine -> {

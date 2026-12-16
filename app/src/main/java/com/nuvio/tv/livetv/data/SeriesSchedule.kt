@@ -2,33 +2,53 @@ package com.nuvio.tv.livetv.data
 
 import com.nuvio.tv.livetv.model.EpgProgram
 import java.util.Locale
+import kotlin.random.Random
 
 /**
- * A series channel's playout loop: its episodes in order, repeating from [anchorMs]. The
- * channel is always "showing" the episode the loop has reached by the wall clock, so a
- * channel tuned in late joins mid-episode and every device agrees on what is on.
+ * A 24/7 channel's playout loop: its items in order, repeating from [anchorMs]. The channel is
+ * always "showing" the item the loop has reached by the wall clock, so a channel tuned in late
+ * joins mid-item and every device agrees on what is on.
+ *
+ * With [shuffle] on (custom channels built from several titles), each pass through the loop is a
+ * shuffle bag: every item plays exactly once per pass in a seeded order, so the loop length never
+ * changes, every device computes the same order for the same pass, and the guide can still say
+ * what is on later. The seed is stable per channel (see SeriesChannels.writeSchedule).
  */
 data class SeriesSchedule(
     val anchorMs: Long,
     val episodes: List<SeriesEpisode>,
     /** The series' original language (ISO code, "" when unknown): its episodes' default audio. */
-    val language: String = ""
+    val language: String = "",
+    /** Shuffle-bag playout instead of plain order (custom channels). */
+    val shuffle: Boolean = false,
+    /** Stable per-channel seed for the shuffle bags. */
+    val seed: Long = 0L
 ) {
     val totalMs: Long get() = episodes.sumOf { it.durationMs }
+
+    /** Entry order for one pass through the loop: plain order, or that pass's shuffle bag. */
+    private fun orderForCycle(cycle: Long): List<Int> {
+        val indices = episodes.indices.toList()
+        if (!shuffle || indices.size < 2) return indices
+        return indices.shuffled(Random(seed * 31L + cycle))
+    }
 
     /** The slot covering [timeMs], or null when there is nothing to play. */
     fun at(timeMs: Long): SeriesSlot? {
         val total = totalMs
         if (episodes.isEmpty() || total <= 0L) return null
-        var into = Math.floorMod(timeMs - anchorMs, total)
-        val cycleStart = timeMs - into
-        for ((index, ep) in episodes.withIndex()) {
+        val elapsed = timeMs - anchorMs
+        val cycle = Math.floorDiv(elapsed, total)
+        val intoCycle = Math.floorMod(elapsed, total)
+        val cycleStart = anchorMs + cycle * total
+        var acc = 0L
+        for (index in orderForCycle(cycle)) {
+            val ep = episodes[index]
             if (ep.durationMs <= 0L) continue
-            if (into < ep.durationMs) {
-                val startsMs = cycleStart + episodes.take(index).sumOf { it.durationMs }
-                return SeriesSlot(ep, index, into, startsMs)
+            if (intoCycle < acc + ep.durationMs) {
+                return SeriesSlot(ep, index, intoCycle - acc, cycleStart + acc)
             }
-            into -= ep.durationMs
+            acc += ep.durationMs
         }
         return null
     }
@@ -36,29 +56,34 @@ data class SeriesSchedule(
     /** Guide listings for the loop between [fromMs] and [toMs], titled with the channel's show. */
     fun programsInWindow(fromMs: Long, toMs: Long, seriesName: String): List<EpgProgram> {
         if (episodes.isEmpty() || totalMs <= 0L || toMs <= fromMs) return emptyList()
+        val total = totalMs
         val first = at(fromMs) ?: return emptyList()
         val out = ArrayList<EpgProgram>()
-        var index = first.index
+        var cycle = Math.floorDiv(first.startsMs - anchorMs, total)
+        var order = orderForCycle(cycle)
+        var position = order.indexOf(first.index)
+        if (position < 0) return emptyList()
         var start = first.startsMs
         var guard = 0
         while (start < toMs && guard++ < MAX_PROGRAMS) {
-            val ep = episodes[index]
+            val ep = episodes[order[position]]
             if (ep.durationMs > 0L) {
+                val title = ep.parentTitle.ifBlank { seriesName }
                 out += EpgProgram(
                     startMs = start,
                     stopMs = start + ep.durationMs,
-                    title = seriesName.ifBlank { ep.title },
-                    description = ep.title.takeIf { it.isNotBlank() && it != seriesName },
+                    title = title,
+                    description = ep.title.takeIf { it.isNotBlank() && it != title },
                     episode = episodeLabel(ep.season, ep.episode)
                 )
+                start += ep.durationMs
             }
-            start += ep.durationMs
-            index = (index + 1) % episodes.size
-            var hops = 0
-            while (episodes[index].durationMs <= 0L && hops++ < episodes.size) {
-                index = (index + 1) % episodes.size
+            position++
+            if (position >= order.size) {
+                cycle++
+                order = orderForCycle(cycle)
+                position = 0
             }
-            if (hops >= episodes.size) break
         }
         return out
     }

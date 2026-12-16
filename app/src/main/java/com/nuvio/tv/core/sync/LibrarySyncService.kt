@@ -45,7 +45,7 @@ class LibrarySyncService @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Log.e(TAG, "Failed to push library mutations for profile $profileId", error)
+                Log.e(TAG, "Failed to push library mutations for profile $profileId: ${sanitizeSyncError(error)}")
                 Result.failure(error)
             }
         }
@@ -119,7 +119,7 @@ class LibrarySyncService @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Log.e(TAG, "Failed to sync library for profile $profileId", error)
+                Log.e(TAG, "Failed to sync library for profile $profileId: ${sanitizeSyncError(error)}")
                 Result.failure(error)
             }
         }

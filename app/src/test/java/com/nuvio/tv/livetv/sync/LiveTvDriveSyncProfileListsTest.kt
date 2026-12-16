@@ -218,6 +218,61 @@ class LiveTvDriveSyncProfileListsTest {
         org.junit.Assert.assertEquals("W,30", spots.getString("b"))
     }
 
+    @Test
+    fun `a sender claiming group order but carrying none does not reset it`() {
+        fun orderOf(vararg ids: String): Pair<String, JSONObject> =
+            "group_order" to JSONObject().put("t", "str").put("v", JSONArray(ids.toList()).toString())
+        fun orderIn(data: JSONObject): List<String> =
+            JSONArray(data.getJSONObject("group_order").getString("v")).let { a ->
+                (0 until a.length()).map { a.getString(it) }
+            }
+        val base = JSONObject().put(orderOf("a", "b", "c").first, orderOf("a", "b", "c").second)
+        val local = JSONObject().put(orderOf("a", "b", "c").first, orderOf("a", "b", "c").second)
+        // The other TV never set an order of its own, but its build claims the key.
+        val remote = withManifest(
+            JSONObject().put("playlists", JSONObject().put("t", "str").put("v", "[]")),
+            keys = setOf("playlists", "group_order"), fields = emptySet()
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        assertEquals(listOf("a", "b", "c"), orderIn(merged))
+    }
+
+    @Test
+    fun `a local group reorder wins and keeps the other side's additions after it`() {
+        fun orderOf(vararg ids: String): Pair<String, JSONObject> =
+            "group_order" to JSONObject().put("t", "str").put("v", JSONArray(ids.toList()).toString())
+        fun orderIn(data: JSONObject): List<String> =
+            JSONArray(data.getJSONObject("group_order").getString("v")).let { a ->
+                (0 until a.length()).map { a.getString(it) }
+            }
+        val base = JSONObject().put(orderOf("a", "b", "c").first, orderOf("a", "b", "c").second)
+        val local = JSONObject().put(orderOf("c", "a", "b").first, orderOf("c", "a", "b").second)
+        val remote = withManifest(
+            JSONObject()
+                .put(orderOf("a", "b", "c", "d").first, orderOf("a", "b", "c", "d").second),
+            keys = setOf("group_order"), fields = emptySet()
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        assertEquals(listOf("c", "a", "b", "d"), orderIn(merged))
+    }
+
+    @Test
+    fun `a first sync keeps the losing side's group order when the winner has none`() {
+        fun orderOf(vararg ids: String): Pair<String, JSONObject> =
+            "group_order_p2" to JSONObject().put("t", "str").put("v", JSONArray(ids.toList()).toString())
+        val local = JSONObject().put(orderOf("a", "b").first, orderOf("a", "b").second)
+        val remote = payload("playlists" to listOf(source("one")))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val order = JSONArray(merged.getJSONObject("group_order_p2").getString("v"))
+        assertEquals(listOf("a", "b"), (0 until order.length()).map { order.getString(it) })
+    }
+
     private fun source(id: String) = JSONObject().put("id", id).put("name", id)
 
     private fun seriesSource(id: String, name: String, series: Boolean): JSONObject =

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,7 @@ internal fun MusicEmbyScreen(
     onPlay: (List<Song>, Int) -> Unit,
     playbackSongId: String? = null,
 ) {
+    StageWashEffect("emby") { "emby" }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val config by MusicEmby.config.collectAsState()
@@ -215,7 +217,7 @@ private fun AlbumGrid(
             "No music albums on this server. Check that the library is shared with your user."
         )
         else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
+            columns = GridCells.Adaptive(240.mpx),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
@@ -227,35 +229,12 @@ private fun AlbumGrid(
 
 @Composable
 private fun AlbumCard(album: EmbyAlbum, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        Modifier
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .background(if (focused) MusicPalette.surfaceRaised else Color.Transparent)
-            .clickable { onClick() }
-            .onFocusChanged { focused = it.isFocused }
-            .padding(6.dp),
-    ) {
-        AsyncImage(
-            model = MusicEmby.imageUrl(album),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                .background(MusicPalette.surfaceRaised),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            album.name,
-            color = MusicPalette.text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-        Text(album.artist, color = MusicPalette.textMuted, fontSize = 11.sp, maxLines = 1)
-    }
+    StageCard(
+        title = album.name,
+        subtitle = album.artist,
+        artUrl = MusicEmby.imageUrl(album),
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -275,32 +254,14 @@ private fun AlbumTracks(
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(songs, key = { _, song -> song.videoId }) { index, song ->
-                val playing = song.videoId == playbackSongId
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                        .background(if (playing) MusicPalette.surfaceRaised else Color.Transparent)
-                        .clickable { onPlay(index) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${index + 1}",
-                        color = if (playing) MusicPalette.accentTeal else MusicPalette.textMuted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.width(30.dp),
-                    )
-                    Text(
-                        song.title,
-                        color = if (playing) MusicPalette.accentTeal else MusicPalette.text,
-                        fontSize = 13.sp,
-                        fontWeight = if (playing) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                    )
-                    Text(song.durationText.orEmpty(), color = MusicPalette.textMuted, fontSize = 11.sp)
-                }
+                StageTrackRow(
+                    title = song.title,
+                    artist = song.artist,
+                    artUrl = song.thumbnailUrl,
+                    right = song.durationText,
+                    playing = song.videoId == playbackSongId,
+                    onClick = { onPlay(index) }
+                )
             }
         }
     }
@@ -319,13 +280,6 @@ private fun CenteredMessage(text: String, isError: Boolean = false) {
 
 @Composable
 private fun PillButton(label: String, onClick: () -> Unit) {
-    androidx.tv.material3.Button(
-        onClick = onClick,
-        colors = androidx.tv.material3.ButtonDefaults.colors(
-            containerColor = MusicPalette.surfaceRaised,
-            contentColor = MusicPalette.text,
-        ),
-    ) {
-        Text(label, fontSize = 12.sp)
-    }
+    StagePill(icon = Icons.Default.Refresh, label = label, onClick = onClick)
 }
+

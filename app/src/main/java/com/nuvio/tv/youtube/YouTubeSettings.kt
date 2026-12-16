@@ -49,6 +49,9 @@ object YouTubeSettings {
     private const val KEY_COMPATIBILITY = "compatibility_mode"
     private const val KEY_AUTO_SUBTITLES = "auto_subtitles"
     private const val KEY_VIDEO_PREVIEWS = "video_previews"
+    /** OneTube's own seek-bar thumbnail switch, separate from the global player's. */
+    private const val KEY_SEEK_PREVIEW = "onetube_seek_preview"
+    private const val KEY_AUTO_REFRESH = "auto_refresh_tabs"
     private const val KEY_CONTENT_REGION = "content_region"
     private const val KEY_POSTER_COLUMNS = "poster_columns"
     private const val KEY_SHOW_CLOCK = "show_clock"
@@ -88,6 +91,14 @@ object YouTubeSettings {
 
     fun videoPreviews(context: Context) = prefs(context).getBoolean(KEY_VIDEO_PREVIEWS, true)
     fun setVideoPreviews(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_VIDEO_PREVIEWS, on).apply()
+
+    /** Show a storyboard thumbnail above the seek bar while scrubbing a OneTube video. */
+    fun seekPreviewEnabled(context: Context) = prefs(context).getBoolean(KEY_SEEK_PREVIEW, true)
+    fun setSeekPreviewEnabled(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_SEEK_PREVIEW, on).apply()
+
+    /** Reload a tab's feed after an hour away; off keeps the loaded rows until a manual refresh. */
+    fun autoRefreshTabs(context: Context) = prefs(context).getBoolean(KEY_AUTO_REFRESH, true)
+    fun setAutoRefreshTabs(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_AUTO_REFRESH, on).apply()
 
     fun autoSubtitles(context: Context) = prefs(context).getBoolean(KEY_AUTO_SUBTITLES, true)
     fun setAutoSubtitles(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_AUTO_SUBTITLES, on).apply()

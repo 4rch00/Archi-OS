@@ -156,7 +156,7 @@
     <string name="iptv_settings_the_group_with_every_channel_in_it">"The group with every channel in it"</string>
     <string name="iptv_settings_the_list">"The List"</string>
     <string name="iptv_settings_group_by_playlist">"Group by Playlist"</string>
-    <string name="iptv_settings_with_more_than_one_playlist_each_playlist_s">"With more than one playlist, each playlist\'s groups sit under its own heading, which you can fold away"</string>
+    <string name="iptv_settings_with_more_than_one_playlist_each_playlist_s">"With more than one playlist, each playlist\'s groups sit under its own foldable heading instead of the separate playlist column"</string>
     <string name="iptv_settings_show_channel_counts">"Show Channel Counts"</string>
     <string name="iptv_settings_the_number_of_channels_next_to_each_group">"The number of channels next to each group"</string>
     <string name="iptv_settings_group_order">"Group Order"</string>

@@ -36,6 +36,21 @@ internal class LiveTvPlayerView @JvmOverloads constructor(
     private fun layoutSubtitles() {
         val subtitles = subtitleView ?: return
         subtitles.setApplyEmbeddedFontSizes(appearance.sizePercent == defaultAppearance.sizePercent)
+        // The look (colours, outline, bold), like the main player's subtitle style. Embedded
+        // broadcast styling is ignored while a custom look is chosen; the defaults match the
+        // usual caption look, so untouched setups render as before.
+        subtitles.setApplyEmbeddedStyles(appearance == defaultAppearance)
+        subtitles.setStyle(
+            androidx.media3.ui.CaptionStyleCompat(
+                appearance.textColor,
+                appearance.backgroundColor,
+                android.graphics.Color.TRANSPARENT,
+                if (appearance.outlineEnabled) androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                else androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE,
+                appearance.outlineColor,
+                if (appearance.bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+            )
+        )
         if (appearance == defaultAppearance) {
             subtitles.updatePadding(top = 0, bottom = 0)
             subtitles.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)

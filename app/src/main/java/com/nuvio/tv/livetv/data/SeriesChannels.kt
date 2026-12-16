@@ -4,6 +4,7 @@ import android.util.Log
 import com.nuvio.tv.core.debrid.DirectDebridPlayableResult
 import com.nuvio.tv.core.debrid.DirectDebridResolver
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.data.local.BadStreamLinks
 import com.nuvio.tv.domain.model.AddonStreams
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Stream
@@ -13,9 +14,10 @@ import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.model.PlaylistSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,14 +37,29 @@ import java.security.MessageDigest
  */
 object SeriesChannels {
     private const val PREFIX = "series-ref:"
+    private const val CUSTOM_PREFIX = "custom-ref:"
+    // Hard cap on waiting for stream add-ons when nothing playable has arrived yet.
     private const val STREAM_WAIT_MS = 20_000L
+    // Once a direct link has arrived, give the other add-ons only this long to beat it.
+    private const val DIRECT_SETTLE_MS = 3_000L
+    // How long playback may wait for subtitle add-ons after a link is already chosen.
+    private const val SUBTITLE_AWAIT_MS = 2_000L
+    // Caps for the debrid resolving loop: longer when it is the only way to play at all.
+    private const val DEBRID_NEEDED_WAIT_MS = 20_000L
+    private const val DEBRID_SUBS_WAIT_MS = 6_000L
     private const val META_WAIT_MS = 30_000L
+    // A sample or trailer file is never the episode, however good its label sounds.
+    private val NON_EPISODE_LABEL = Regex("""\b(sample|trailer)\b""")
 
     const val AGGREGATE_ID = "nuvio_one_247"
     const val AGGREGATE_NAME = "Nuvio One 24/7"
     private const val MAX_DEBRID_RESOLVES = 8
 
     fun isRef(url: String?): Boolean = url?.startsWith(PREFIX) == true
+
+    /** Any placeholder 24/7 link (a series channel's or a custom channel's): the player, guide
+     *  and recording gates treat both alike, only the schedule behind them differs. */
+    fun is24Ref(url: String?): Boolean = isRef(url) || isCustomRef(url)
 
     /** The series' own id when it has an IMDb one, else the id it was asked by. */
     fun canonicalId(id: String, imdbId: String?): String =
@@ -74,6 +91,21 @@ object SeriesChannels {
     fun decodeRef(url: String?): Ref? {
         if (url == null || !isRef(url)) return null
         return decode(url)
+    }
+
+    /** A build-your-own channel link: [anchorMs] loop start and the custom channel's own id. */
+    fun isCustomRef(url: String?): Boolean = url?.startsWith(CUSTOM_PREFIX) == true
+
+    fun customRef(anchorMs: Long, channelId: String): String =
+        CUSTOM_PREFIX + anchorMs + "/" + enc(channelId)
+
+    fun decodeCustomRef(url: String?): CustomRef? {
+        if (url == null || !isCustomRef(url)) return null
+        val parts = url.removePrefix(CUSTOM_PREFIX).split("/", limit = 2)
+        if (parts.size != 2) return null
+        val anchor = parts[0].toLongOrNull() ?: return null
+        val id = dec(parts[1]).takeIf { it.isNotBlank() } ?: return null
+        return CustomRef(anchor, id)
     }
 
     private fun enc(s: String): String =
@@ -136,6 +168,7 @@ object SeriesChannels {
     }
 
     fun scheduleKeyFor(channel: LiveChannel): String {
+        decodeCustomRef(channel.url)?.let { return playlistIdFor(it.channelId) }
         val seriesId = decodeRef(channel.url)?.seriesId?.takeIf { it.isNotBlank() }
         return if (seriesId != null) playlistIdFor(seriesId) else channel.sourceId
     }
@@ -167,21 +200,29 @@ object SeriesChannels {
         val tmp = File(file.parentFile, file.name + ".tmp")
         try {
             tmp.bufferedWriter(Charsets.UTF_8).use { out ->
-                out.write(
-                    if (schedule.language.isNotBlank()) "${schedule.anchorMs}|${schedule.language}"
-                    else schedule.anchorMs.toString()
-                )
+                // The language field is always written (even blank): the shuffle flag behind it
+                // must stay in its own field, or the reader below mistakes it for the language.
+                out.write("${schedule.anchorMs}|${schedule.language}")
+                // Shuffle schedules carry their order mode and seed in the header; plain series
+                // schedules write the original header so older builds read them unchanged.
+                if (schedule.shuffle) out.write("|shuffle|${schedule.seed}")
                 out.write("\n")
                 for (ep in schedule.episodes) {
-                    out.write(
-                        listOf(
-                            cleanField(ep.videoId),
-                            ep.season?.toString() ?: "",
-                            ep.episode?.toString() ?: "",
-                            ep.durationMs.toString(),
-                            cleanField(ep.title)
-                        ).joinToString("\t")
+                    val cols = mutableListOf(
+                        cleanField(ep.videoId),
+                        ep.season?.toString() ?: "",
+                        ep.episode?.toString() ?: "",
+                        ep.durationMs.toString(),
+                        cleanField(ep.title)
                     )
+                    // Custom-channel items carry their parent title with them (v2 columns); plain
+                    // series episodes keep the original five columns.
+                    if (ep.parentId.isNotBlank()) {
+                        cols += cleanField(ep.parentType)
+                        cols += cleanField(ep.parentId)
+                        cols += cleanField(ep.parentTitle)
+                    }
+                    out.write(cols.joinToString("\t"))
                     out.write("\n")
                 }
             }
@@ -194,10 +235,17 @@ object SeriesChannels {
     fun readSchedule(file: File): SeriesSchedule? = runCatching {
         val lines = file.readLines(Charsets.UTF_8)
         val head = lines.firstOrNull()?.trim() ?: return null
-        val anchor = head.substringBefore('|').toLongOrNull() ?: return null
-        val language = head.substringAfter('|', "").trim()
+        val headParts = head.split("|", limit = 4)
+        val anchor = headParts[0].toLongOrNull() ?: return null
+        // Headers written before the language field was always emitted put the shuffle flag in
+        // the language slot when the language was blank: recognize that shape too.
+        val brokenShuffleHeader = headParts.getOrNull(1)?.trim() == "shuffle"
+        val language = if (brokenShuffleHeader) "" else headParts.getOrNull(1)?.trim().orEmpty()
+        val shuffle = brokenShuffleHeader || headParts.getOrNull(2)?.trim() == "shuffle"
+        val seed = (if (brokenShuffleHeader) headParts.getOrNull(2) else headParts.getOrNull(3))
+            ?.trim()?.toLongOrNull() ?: 0L
         val episodes = lines.drop(1).mapNotNull { line ->
-            val p = line.split("\t", limit = 5)
+            val p = line.split("\t", limit = 8)
             if (p.size < 4) return@mapNotNull null
             val duration = p[3].toLongOrNull() ?: return@mapNotNull null
             if (p[0].isBlank() || duration <= 0L) return@mapNotNull null
@@ -206,13 +254,16 @@ object SeriesChannels {
                 season = p.getOrNull(1)?.toIntOrNull(),
                 episode = p.getOrNull(2)?.toIntOrNull(),
                 title = p.getOrNull(4).orEmpty(),
-                durationMs = duration
+                durationMs = duration,
+                parentType = p.getOrNull(5).orEmpty(),
+                parentId = p.getOrNull(6).orEmpty(),
+                parentTitle = p.getOrNull(7).orEmpty()
             )
         }
         if (episodes.isEmpty()) {
             Log.w("SeriesChannels", "Schedule ${file.name}: ${lines.size} lines, no episodes parsed (head=${head.take(40)})")
             null
-        } else SeriesSchedule(anchor, episodes, language)
+        } else SeriesSchedule(anchor, episodes, language, shuffle, seed)
     }.getOrNull()
 
     /** A language name or code ("English", "en-US", "español") as a short ISO code, or null. */
@@ -302,21 +353,27 @@ object SeriesChannels {
         subtitleRepository: com.nuvio.tv.domain.repository.SubtitleRepository? = null,
         preferSubtitled: Boolean = true
     ): Link {
-        val ref = decodeRef(channel.url) ?: run {
+        val ref = decodeRef(channel.url)
+        val customRef = decodeCustomRef(channel.url)
+        if (ref == null && customRef == null) {
             Log.w("SeriesChannels", "decode failed for ${channel.name}: url=${channel.url.take(64)} len=${channel.url.length}")
             throw SeriesLinkException("This channel's series details are damaged. Update the playlist in Live TV settings.")
         }
+        // Custom-channel items carry their own parent title (a film, or one show among many);
+        // plain series channels take type and id from the channel link, as before.
+        val parentType = episode.parentType.takeIf { it.isNotBlank() } ?: ref?.type ?: "series"
+        val parentId = episode.parentId.takeIf { it.isNotBlank() } ?: ref?.seriesId.orEmpty()
         return coroutineScope {
         // Subtitle add-ons are asked in parallel with the stream search (they can be slow):
         // awaited below only when the chosen stream carries none itself.
         val subsDeferred = subtitleRepository?.let { repo ->
             async {
                 runCatching {
-                    withTimeoutOrNull(30_000L) { repo.getSubtitles(ref.type, ref.seriesId, episode.videoId) }
+                    withTimeoutOrNull(30_000L) { repo.getSubtitles(parentType, parentId, episode.videoId) }
                 }.getOrNull().orEmpty()
             }
         }
-        val groups = streamGroups(streamRepository, ref.type, episode)
+        val groups = streamGroups(streamRepository, parentType, episode)
         val links = playableLinks(groups, episode, attempt.coerceAtLeast(0), debridResolver, preferSubtitled)
         Log.i(
             "SeriesChannels",
@@ -333,17 +390,29 @@ object SeriesChannels {
         }
         val chosen = links[attempt.coerceAtLeast(0) % links.size]
         // The stream itself carries no subtitles: ask the user's subtitle add-ons for this
-        // episode's, so the Subtitles menu has them wherever an add-on offers them.
+        // episode's, so the Subtitles menu has them wherever an add-on offers them. Playback
+        // only waits briefly for them; a slow subtitle add-on must not hold up the channel.
         val finalLink = if (chosen.subtitles.isEmpty() && subsDeferred != null) {
-            val fetched = subsDeferred.await()
-            if (fetched.isNotEmpty()) {
+            val fetched = withTimeoutOrNull(SUBTITLE_AWAIT_MS) { subsDeferred.await() }
+            if (!fetched.isNullOrEmpty()) {
                 Log.i("SeriesChannels", "pick ${channel.name} ${episode.videoId}: loaded ${fetched.size} subtitle(s) from add-ons")
                 chosen.copy(subtitles = fetched)
             } else {
-                Log.i("SeriesChannels", "pick ${channel.name} ${episode.videoId}: no subtitles from any add-on")
+                if (fetched == null) subsDeferred.cancel()
+                Log.i(
+                    "SeriesChannels",
+                    "pick ${channel.name} ${episode.videoId}: " +
+                        if (fetched == null) "subtitle add-ons still busy, starting without them"
+                        else "no subtitles from any add-on"
+                )
                 chosen
             }
-        } else chosen
+        } else {
+            // The chosen stream already has subtitles (or none were asked for): the parallel
+            // subtitle fetch is not needed, and leaving it running would hold pick() open.
+            subsDeferred?.cancel()
+            chosen
+        }
         finalLink
         }
     }
@@ -375,23 +444,27 @@ object SeriesChannels {
         // they go first when no direct link has subtitles.
         val seen = direct.mapTo(HashSet()) { it.url }
         val resolved = mutableListOf<Link>()
-        var resolves = 0
-        for (stream in streams) {
-            if (resolves >= MAX_DEBRID_RESOLVES) break
-            if (!needAttempts && needSubs && resolves >= 3) break
-            if (stream.toLink(episode.durationMs) != null) continue
-            if (!debridResolver.shouldResolveToPlayableStream(stream)) continue
-            resolves++
-            val link = (debridResolver.resolveToPlayableStream(stream, episode.season, episode.episode)
-                as? DirectDebridPlayableResult.Success)?.stream?.let { it.toLink(episode.durationMs) } ?: continue
-            if (seen.add(link.url)) {
-                resolved += link
-                Log.i(
-                    "SeriesChannels",
-                    "playableLinks ${episode.videoId}: debrid resolved subs=${link.subtitles.size} host=" +
-                        runCatching { java.net.URL(link.url).host }.getOrNull()
-                )
-                if (needSubs && link.subtitles.isNotEmpty()) break
+        // Resolving runs one candidate at a time, so it gets a time cap as well as a count
+        // cap: a slow debrid service must not keep the channel loading for minutes.
+        withTimeoutOrNull(if (needAttempts) DEBRID_NEEDED_WAIT_MS else DEBRID_SUBS_WAIT_MS) {
+            var resolves = 0
+            for (stream in streams) {
+                if (resolves >= MAX_DEBRID_RESOLVES) break
+                if (!needAttempts && needSubs && resolves >= 3) break
+                if (stream.toLink(episode.durationMs) != null) continue
+                if (!debridResolver.shouldResolveToPlayableStream(stream)) continue
+                resolves++
+                val link = (debridResolver.resolveToPlayableStream(stream, episode.season, episode.episode)
+                    as? DirectDebridPlayableResult.Success)?.stream?.let { it.toLink(episode.durationMs) } ?: continue
+                if (seen.add(link.url)) {
+                    resolved += link
+                    Log.i(
+                        "SeriesChannels",
+                        "playableLinks ${episode.videoId}: debrid resolved subs=${link.subtitles.size} host=" +
+                            runCatching { java.net.URL(link.url).host }.getOrNull()
+                    )
+                    if (needSubs && link.subtitles.isNotEmpty()) break
+                }
             }
         }
         val orderedResolved = resolved.sortedWith(comparator)
@@ -436,28 +509,66 @@ object SeriesChannels {
             type, episode.videoId, episode.season, episode.episode
         )
         if (cached != null && directLinks(cached, episode.durationMs).isNotEmpty()) return cached
-        var latest: List<AddonStreams> = emptyList()
-        try {
-            withTimeout(STREAM_WAIT_MS) {
-                streamRepository.getStreamsFromAllAddons(
-                    type, episode.videoId, episode.season, episode.episode
-                ).collect { result ->
-                    if (result is NetworkResult.Success) latest = result.data
+        // Add-ons answer one by one and the full answer only lands when the slowest one
+        // finishes, so waiting for all of them leaves the channel spinning. Collect what
+        // arrives, start shortly after the first direct link shows up, and keep whatever
+        // arrived if the hard wait runs out (the search itself carries on in the background
+        // and is cached for the next tune).
+        return coroutineScope {
+            val latest = java.util.concurrent.atomic.AtomicReference<List<AddonStreams>>(emptyList())
+            val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+            val collector = async {
+                try {
+                    streamRepository.getStreamsFromAllAddons(
+                        type, episode.videoId, episode.season, episode.episode
+                    ).collect { result ->
+                        if (result is NetworkResult.Success) latest.set(result.data)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (streamFailure: Exception) {
+                    failure.set(streamFailure)
                 }
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            if (latest.isEmpty()) throw failure
+            val startedNanos = System.nanoTime()
+            var firstDirectNanos: Long? = null
+            while (!collector.isCompleted) {
+                val nowNanos = System.nanoTime()
+                val hasDirect = latest.get().any { group ->
+                    group.streams.any { stream ->
+                        stream.url?.let { it.startsWith("http://") || it.startsWith("https://") } == true
+                    }
+                }
+                if (hasDirect) {
+                    val firstDirect = firstDirectNanos
+                    if (firstDirect == null) {
+                        firstDirectNanos = nowNanos
+                    } else if ((nowNanos - firstDirect) / 1_000_000L >= DIRECT_SETTLE_MS) {
+                        break
+                    }
+                }
+                if ((nowNanos - startedNanos) / 1_000_000L >= STREAM_WAIT_MS) break
+                delay(100L)
+            }
+            collector.cancelAndJoin()
+            val groups = latest.get()
+            val streamFailure = failure.get()
+            if (groups.isEmpty() && streamFailure != null) throw streamFailure
+            groups
         }
-        return latest
     }
 
     fun directLinks(groups: List<AddonStreams>, durationMs: Long = 0L): List<Link> =
         groups.flatMap { it.streams }.mapNotNull { it.toLink(durationMs) }.distinctBy { it.url }
 
     private fun Stream.toLink(durationMs: Long = 0L): Link? {
-        val link = getStreamUrl()?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return null
+        // Only a real address counts here. An external-only link is a web page (often a
+        // trailer or promo), not something the player can play as the episode, and a link
+        // already marked bad on this TV stays out.
+        if (BadStreamLinks.isBad(this)) return null
+        val link = url?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return null
+        val label = listOfNotNull(name, title).joinToString(" ").lowercase()
+        if (NON_EPISODE_LABEL.containsMatchIn(label)) return null
         val headers = behaviorHints?.proxyHeaders?.request ?: emptyMap()
         val subs = subtitles.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
         return Link(link, headers, subs, resolutionScore(name, title, description, behaviorHints?.videoSize, durationMs))
@@ -522,6 +633,9 @@ object SeriesChannels {
             ?: "${channel.name} couldn't start. ${e.message?.takeIf { it.isNotBlank() } ?: "Try again in a moment."}"
 
     data class Ref(val anchorMs: Long, val type: String, val seriesId: String)
+
+    /** A build-your-own channel's link parts: loop anchor and the channel definition's id. */
+    data class CustomRef(val anchorMs: Long, val channelId: String)
 
     data class Link(
         val url: String,

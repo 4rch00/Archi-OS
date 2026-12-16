@@ -6,9 +6,17 @@ import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
+import com.nuvio.tv.core.curio.CurioCatalogFeed
+import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.util.withAppLocale
+import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.repository.MetaRepository
+import com.nuvio.tv.livetv.data.CustomChannelDef
 import com.nuvio.tv.livetv.data.LiveTvPreferences
+import com.nuvio.tv.livetv.data.SeriesEpisode
+import com.nuvio.tv.livetv.data.toCustomEntry
 import com.nuvio.tv.livetv.data.LiveTvRepository
 import com.nuvio.tv.livetv.data.LiveTvStatus
 import com.nuvio.tv.livetv.data.addonListBase
@@ -27,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flatMapLatest
@@ -47,7 +56,9 @@ class LiveTvSettingsViewModel @Inject constructor(
     val onDemand: com.nuvio.tv.livetv.ondemand.OnDemandRepository,
     private val posterResolver: com.nuvio.tv.livetv.data.LiveTvPosterResolver,
     private val matcher247: com.nuvio.tv.livetv.data.LiveTv247Matcher,
-    private val addonRepository: com.nuvio.tv.domain.repository.AddonRepository
+    private val addonRepository: com.nuvio.tv.domain.repository.AddonRepository,
+    private val metaRepository: MetaRepository,
+    private val catalogFeed: CurioCatalogFeed
 ) : ViewModel() {
 
     val isPrimaryProfileActive: StateFlow<Boolean> = profileManager.activeProfileId
@@ -65,6 +76,79 @@ class LiveTvSettingsViewModel @Inject constructor(
 
     val playlists: StateFlow<List<PlaylistSource>> =
         prefs.playlists.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Build-your-own 24/7 channels for the active profile (see CustomChannels). */
+    private val _customChannels = MutableStateFlow<List<CustomChannelDef>>(emptyList())
+    val customChannels: StateFlow<List<CustomChannelDef>> = _customChannels.asStateFlow()
+
+    /** Titles the channel builder can pick from: what the catalogues already loaded. */
+    val catalogTitles: StateFlow<List<MetaPreview>> = catalogFeed.rows
+        .map { rows -> rows.flatMap { it.items }.distinctBy { "${it.type}:${it.id}" } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            profileManager.activeProfileId.collect { refreshCustomChannels() }
+        }
+    }
+
+    fun refreshCustomChannels() {
+        _customChannels.value = runCatching { repository.customChannels() }.getOrDefault(emptyList())
+    }
+
+    /** Full meta for a catalog title (primary add-on first), for the season picker. */
+    suspend fun metaFor(item: MetaPreview): Meta? {
+        val type = if (item.apiType.equals("tv", ignoreCase = true) ||
+            item.apiType.equals("anime", ignoreCase = true)
+        ) "series" else item.apiType
+        fun NetworkResult<Meta>.successData(): Meta? =
+            if (this is NetworkResult.Success) data else null
+        val primary = runCatching {
+            kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                metaRepository.getMetaFromPrimaryAddon(type, item.id)
+                    .first { it.successData() != null }
+            }
+        }.getOrNull()?.successData()
+        if (primary != null) return primary
+        return runCatching {
+            kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                metaRepository.getMetaFromAllAddons(type, item.id)
+                    .first { it.successData() != null }
+            }
+        }.getOrNull()?.successData()
+    }
+
+    fun createCustomChannel(name: String, poster: String?, shuffle: Boolean, entries: List<SeriesEpisode>) {
+        viewModelScope.launch {
+            runCatching {
+                repository.createCustomChannel(name, poster, shuffle, entries.map { it.toCustomEntry() })
+            }
+            refreshCustomChannels()
+        }
+    }
+
+    fun addEntriesToCustomChannel(channelId: String, entries: List<SeriesEpisode>) {
+        viewModelScope.launch {
+            runCatching {
+                repository.addEntriesToCustomChannel(channelId, entries.map { it.toCustomEntry() })
+            }
+            refreshCustomChannels()
+        }
+    }
+
+    fun updateCustomChannel(def: CustomChannelDef) {
+        viewModelScope.launch {
+            runCatching { repository.updateCustomChannel(def) }
+            refreshCustomChannels()
+        }
+    }
+
+    fun removeCustomChannel(channelId: String) {
+        viewModelScope.launch {
+            runCatching { repository.removeCustomChannel(channelId) }
+            refreshCustomChannels()
+        }
+    }
     val epgSources: StateFlow<List<EpgSource>> =
         prefs.epgSources.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val installedAddons: StateFlow<List<Addon>> =
@@ -126,6 +210,14 @@ class LiveTvSettingsViewModel @Inject constructor(
     fun toggleHideStrayEntries() {
         viewModelScope.launch {
             prefs.updateSettings { it.copy(hideStrayEntries = !it.hideStrayEntries) }
+            repository.rebuildChannelList()
+        }
+    }
+
+    /** Catch-up limit (0 = provider default): the channel list is made again with the new cap. */
+    fun setCatchupDaysCap(days: Int) {
+        viewModelScope.launch {
+            prefs.updateSettings { it.copy(catchupDaysCap = days.coerceIn(0, 7)) }
             repository.rebuildChannelList()
         }
     }

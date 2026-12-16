@@ -143,6 +143,7 @@ internal fun MyTeamsRows(
     /** Goes up each time My Sports (or a sport) is picked on the top bar: the highlight goes to the big card. */
     jumpToHero: Int = 0,
     onOpen: (SportsEvent) -> Unit,
+    onOpenHold: (SportsEvent) -> Unit = onOpen,
     onQuickWatch: (SportsEvent) -> Unit,
     /** OK on a game card: play its first channel (or open the page when it has none). */
     onPlay: (SportsEvent) -> Unit,
@@ -283,7 +284,7 @@ internal fun MyTeamsRows(
                     // Round and round: past the last game back to the first (and left from the first to the last).
                     onStep = { d -> heroIndex = Math.floorMod(heroAt + d, heroes.size) },
                     onClick = { onPlay(hero) },
-                    onLongClick = { onOpen(hero) }
+                    onLongClick = { onOpenHold(hero) }
                 )
                 viewModel?.let { vm ->
                     Spacer(Modifier.width(16.dp))
@@ -376,7 +377,7 @@ internal fun MyTeamsRows(
                                                 }
                                                 .steadyRowKeys(state, i, row.events.size) { j -> requesterFor(keyAt(j)) },
                                             onClick = { onPlay(ev) },
-                                            onLongClick = { onOpen(ev) }
+                                            onLongClick = { onOpenHold(ev) }
                                         )
                                     }
                                 }

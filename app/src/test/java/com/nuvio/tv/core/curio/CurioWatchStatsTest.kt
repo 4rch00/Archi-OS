@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.curio
 
 import com.nuvio.tv.domain.model.WatchProgress
+import com.nuvio.tv.domain.model.WatchedItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,14 +46,15 @@ class CurioWatchStatsTest {
 
     @Test
     fun `films and series are split in the balance by the time played`() {
+        // The film is past the 90% completion bar, so mobile counts its full duration.
         val stats = buildCurioWatchStats(
             progress = listOf(entry("m1", 0.9f), entry("s1", 0.5f, season = 1, episode = 1)),
             genresById = emptyMap(),
         )
 
-        assertEquals(6_480_000L, stats.movieWatchedMs)
+        assertEquals(7_200_000L, stats.movieWatchedMs)
         assertEquals(3_600_000L, stats.seriesWatchedMs)
-        assertEquals((6_480_000f / 10_080_000f).toDouble(), stats.movieShare.toDouble(), 0.001)
+        assertEquals((7_200_000f / 10_800_000f).toDouble(), stats.movieShare.toDouble(), 0.001)
     }
 
     @Test
@@ -65,6 +67,8 @@ class CurioWatchStatsTest {
 
     @Test
     fun `a show is one title however many episodes, and each episode is counted once`() {
+        // Titles come from mobile's type balance (engaged episodes from progress or watched items);
+        // the episode count comes from watched items, as mobile counts it.
         val stats = buildCurioWatchStats(
             progress = listOf(
                 entry("s1", 0.9f, season = 1, episode = 1),
@@ -72,10 +76,31 @@ class CurioWatchStatsTest {
                 entry("s1", 0.5f, season = 1, episode = 3),
             ),
             genresById = emptyMap(),
+            watchedItems = listOf(
+                WatchedItem(contentId = "s1", contentType = "series", title = "Show", season = 1, episode = 1, watchedAt = 1L),
+                WatchedItem(contentId = "s1", contentType = "series", title = "Show", season = 1, episode = 2, watchedAt = 2L),
+                WatchedItem(contentId = "s1", contentType = "series", title = "Show", season = 1, episode = 2, watchedAt = 3L),
+            ),
         )
 
         assertEquals(1, stats.titlesWatched)
         assertEquals(2, stats.episodesWatched)
+    }
+
+    @Test
+    fun `a single engaged episode does not make a series a watched title yet`() {
+        val oneEpisode = buildCurioWatchStats(
+            progress = listOf(entry("s1", 0.9f, season = 1, episode = 1)),
+            genresById = emptyMap(),
+        )
+        val oneWatchedFilm = buildCurioWatchStats(
+            progress = emptyList(),
+            genresById = emptyMap(),
+            watchedItems = listOf(WatchedItem(contentId = "m1", contentType = "movie", title = "Film", watchedAt = 1L)),
+        )
+
+        assertEquals(0, oneEpisode.titlesWatched)
+        assertEquals(1, oneWatchedFilm.titlesWatched)
     }
 
     @Test
@@ -89,7 +114,7 @@ class CurioWatchStatsTest {
             ),
         )
 
-        assertEquals(listOf("drama", "comedy"), stats.genres.map { it.genre })
+        assertEquals(listOf("Drama", "Comedy"), stats.genres.map { it.genre })
         assertEquals((2f / 3f).toDouble(), stats.genres[0].share.toDouble(), 0.001)
         assertEquals((1f / 3f).toDouble(), stats.genres[1].share.toDouble(), 0.001)
         assertEquals(2, stats.titlesWithGenres)
@@ -114,17 +139,119 @@ class CurioWatchStatsTest {
             genresById = mapOf("m1" to listOf("Sci-Fi"), "m2" to listOf("sci fi")),
         )
 
-        assertEquals(listOf("sci fi"), stats.genres.map { it.genre })
+        assertEquals(listOf("Science Fiction"), stats.genres.map { it.genre })
         assertEquals(2, stats.genres[0].titles)
     }
 
     @Test
+    fun `combined genres count for each part, as mobile splits them`() {
+        val stats = buildCurioWatchStats(
+            progress = listOf(entry("m1", 0.9f)),
+            genresById = mapOf("m1" to listOf("Action & Adventure")),
+        )
+
+        assertEquals(listOf("Action", "Adventure"), stats.genres.map { it.genre }.sorted())
+        assertEquals(1, stats.titlesWithGenres)
+    }
+
+    @Test
     fun `xp is a minute per minute played plus a bonus for each finished title`() {
-        // One film at 90% of a two-hour runtime is 108 minutes, plus the finished-title bonus.
+        // One film at 90% of a two-hour runtime counts as completed: 120 minutes, plus the bonus.
         val stats = buildCurioWatchStats(listOf(entry("m1", 0.9f)), emptyMap())
 
-        assertEquals(133L, stats.xp)
+        assertEquals(145L, stats.xp)
         assertEquals(1, stats.level)
+    }
+
+    /** A progress row built field by field, for rows with no duration or only a percentage. */
+    private fun rawEntry(
+        id: String,
+        season: Int? = null,
+        episode: Int? = null,
+        position: Long = 0L,
+        durationMs: Long = 0L,
+        percent: Float? = null,
+    ) = WatchProgress(
+        contentId = id,
+        contentType = if (season == null) "movie" else "series",
+        name = id,
+        poster = null,
+        backdrop = null,
+        logo = null,
+        videoId = "$id:${season ?: 0}:${episode ?: 0}",
+        season = season,
+        episode = episode,
+        episodeTitle = null,
+        position = position,
+        duration = durationMs,
+        lastWatched = 1L,
+        progressPercent = percent,
+    )
+
+    @Test
+    fun `a row with only a percentage counts that share of its duration`() {
+        val stats = buildCurioWatchStats(
+            listOf(rawEntry("m1", position = 0L, durationMs = duration, percent = 50f)),
+            emptyMap(),
+        )
+
+        assertEquals(3_600_000L, stats.totalWatchedMs)
+    }
+
+    @Test
+    fun `missing durations fall back like mobile, 115 minutes for a film and 42 for an episode`() {
+        val film = buildCurioWatchStats(listOf(rawEntry("m1", percent = 100f)), emptyMap())
+        val episode = buildCurioWatchStats(
+            listOf(rawEntry("s1", season = 1, episode = 2, percent = 50f)),
+            emptyMap(),
+        )
+
+        assertEquals(115L * 60_000L, film.movieWatchedMs)
+        assertEquals(21L * 60_000L, episode.seriesWatchedMs)
+    }
+
+    @Test
+    fun `a watched item with no progress row adds its estimated runtime`() {
+        val watched = listOf(WatchedItem(contentId = "tt1", contentType = "movie", title = "Film", watchedAt = 1L))
+        val withFallback = buildCurioWatchStats(emptyList(), emptyMap(), watchedItems = watched)
+        assertEquals(115L * 60_000L, withFallback.movieWatchedMs)
+
+        val withFacts = buildCurioWatchStats(
+            emptyList(),
+            emptyMap(),
+            watchedItems = watched,
+            runtimesByTitleKey = mapOf("movie:tt1" to CurioTitleRuntimes(movieRuntimeMinutes = 90)),
+        )
+        assertEquals(90L * 60_000L, withFacts.movieWatchedMs)
+    }
+
+    @Test
+    fun `an activity counts the larger of its progress and watched estimate, once`() {
+        val stats = buildCurioWatchStats(
+            progress = listOf(entry("tt1", 1f)),
+            genresById = emptyMap(),
+            watchedItems = listOf(WatchedItem(contentId = "tt1", contentType = "movie", title = "Film", watchedAt = 1L)),
+            runtimesByTitleKey = mapOf("movie:tt1" to CurioTitleRuntimes(movieRuntimeMinutes = 180)),
+        )
+
+        // Full two-hour progress row versus a three-hour estimate: the larger one, counted once.
+        assertEquals(180L * 60_000L, stats.totalWatchedMs)
+    }
+
+    @Test
+    fun `watched episode estimates use per-episode runtimes when known`() {
+        val stats = buildCurioWatchStats(
+            emptyList(),
+            emptyMap(),
+            watchedItems = listOf(
+                WatchedItem(contentId = "tt2", contentType = "series", title = "Show", season = 1, episode = 2, watchedAt = 1L),
+            ),
+            runtimesByTitleKey = mapOf(
+                "series:tt2" to CurioTitleRuntimes(episodeRuntimeMinutes = mapOf((1 to 2) to 30)),
+            ),
+        )
+
+        assertEquals(30L * 60_000L, stats.seriesWatchedMs)
     }
 
     @Test
@@ -170,8 +297,15 @@ class CurioWatchStatsTest {
     @Test
     fun `ten or more episodes make a binge-ready viewer`() {
         val episodes = (1..10).map { entry("s1", 0.9f, season = 1, episode = it) }
-        val stats = buildCurioWatchStats(episodes, emptyMap())
+        val watchedEpisodes = (1..10).map { episode ->
+            WatchedItem(
+                contentId = "s1", contentType = "series", title = "Show",
+                season = 1, episode = episode, watchedAt = episode.toLong(),
+            )
+        }
+        val stats = buildCurioWatchStats(episodes, emptyMap(), watchedItems = watchedEpisodes)
 
+        assertEquals(10, stats.episodesWatched)
         assertTrue(curioTraitsOf(stats).contains(CurioTrait.BingeReady))
     }
 

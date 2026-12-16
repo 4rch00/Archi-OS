@@ -31,6 +31,8 @@
     label{display:block;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.12em;margin:0 0 6px}
     input{width:100%;border:1px solid var(--border);background:#0f0c16;color:var(--text);
       border-radius:13px;padding:13px 14px;font-size:16px;outline:none;margin-bottom:14px}
+    select{width:100%;border:1px solid var(--border);background:#0f0c16;color:var(--text);
+      border-radius:13px;padding:13px 14px;font-size:16px;outline:none;margin-bottom:14px}
     input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(167,139,250,.14)}
     button{appearance:none;border:0;cursor:pointer;font-family:inherit;width:100%;
       background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#0b0812;
@@ -83,6 +85,27 @@
         <input id="sp-playlist" type="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://open.spotify.com/playlist/…">
       </div>
 
+      <div id="emby" class="target hidden">
+        <label for="em-server">Server address</label>
+        <input id="em-server" type="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="192.168.1.20:8096">
+        <label for="em-kind">Server type</label>
+        <select id="em-kind"><option value="emby">Emby</option><option value="jellyfin">Jellyfin</option></select>
+        <label for="em-user">Username</label>
+        <input id="em-user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+        <label for="em-pass">Password</label>
+        <input id="em-pass" type="password" autocomplete="current-password">
+      </div>
+
+      <div id="gemini" class="target hidden">
+        <label for="gm-key">Gemini API key</label>
+        <input id="gm-key" type="password" autocapitalize="none" spellcheck="false" placeholder="Paste the key">
+      </div>
+
+      <div id="sources" class="target hidden">
+        <label for="ad-url">Addon link</label>
+        <input id="ad-url" type="url" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://example.com/addon/">
+      </div>
+
       <button id="connect" type="submit">Connect</button>
     </form>
 
@@ -112,17 +135,26 @@
   const notes = {
     webdav: 'The TV tests the folder before saving. Credentials are stored on the TV for streaming.',
     lastfm: 'Sign in with your Last.fm account. The password is sent once to Last.fm and never stored; only the session key stays on the TV.',
+    emby: 'The TV signs in once and keeps only the access token. Your password is not saved.',
+    gemini: 'The key is stored on the TV and used only to ask Gemini for suggestions.',
+    sources: 'The TV tests the addon before adding it.',
     spotify: 'The TV reads the public playlist, matches tracks in the music catalogue and saves a normal local playlist. This can take a minute.'
   };
   const titles = {
     webdav: 'Link WebDAV',
     lastfm: 'Link Last.fm',
-    spotify: 'Import a Spotify playlist'
+    spotify: 'Import a Spotify playlist',
+    emby: 'Link Emby or Jellyfin',
+    gemini: 'Add a Gemini key',
+    sources: 'Add a music source'
   };
   const leads = {
     webdav: 'Type the collection URL and credentials here instead of the TV remote.',
     lastfm: 'Type your Last.fm username and password here instead of the TV remote.',
-    spotify: 'Paste a public Spotify playlist link; the TV does the import.'
+    spotify: 'Paste a public Spotify playlist link; the TV does the import.',
+    emby: 'Type your server address and login here instead of the TV remote.',
+    gemini: 'Paste your Gemini API key here instead of typing it on the TV.',
+    sources: 'Paste the addon link here instead of typing it on the TV.'
   };
   document.getElementById(target).classList.remove('hidden');
   document.getElementById('title').textContent = titles[target] || 'Link a service';
@@ -148,7 +180,13 @@
       password: document.getElementById('wd-pass').value,
       lastfmUsername: document.getElementById('lf-user').value.trim(),
       lastfmPassword: document.getElementById('lf-pass').value,
-      playlist: document.getElementById('sp-playlist').value.trim()
+      playlist: document.getElementById('sp-playlist').value.trim(),
+      embyServer: document.getElementById('em-server').value.trim(),
+      embyKind: document.getElementById('em-kind').value,
+      embyUser: document.getElementById('em-user').value.trim(),
+      embyPassword: document.getElementById('em-pass').value,
+      geminiKey: document.getElementById('gm-key').value.trim(),
+      addonUrl: document.getElementById('ad-url').value.trim()
     };
   }
   async function pollImport() {

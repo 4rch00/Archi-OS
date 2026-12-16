@@ -261,13 +261,7 @@ private fun SpotifyLinkCloseButton(modifier: Modifier = Modifier, onClick: () ->
     Box(
         modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                CircleShape
-            )
+            .stageRaised(focused, CircleShape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center

@@ -51,6 +51,18 @@ class MusicSpotifyMatchKeyTest {
     }
 
     @Test
+    fun `accents are folded`() {
+        assertEquals(
+            MusicSpotifyWebSync.localIndexKey("Halo", "Beyonce"),
+            MusicSpotifyWebSync.localIndexKey("Halo", "Beyoncé")
+        )
+        assertEquals(
+            MusicSpotifyWebSync.localIndexKey("Senorita", "Shawn Mendes"),
+            MusicSpotifyWebSync.localIndexKey("Señorita", "Shawn Mendes")
+        )
+    }
+
+    @Test
     fun `different songs stay different`() {
         assertNotEquals(
             MusicSpotifyWebSync.localIndexKey("Intro", "Artist A"),

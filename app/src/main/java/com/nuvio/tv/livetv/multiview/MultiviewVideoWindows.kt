@@ -45,11 +45,12 @@ internal object MultiviewVideoWindows {
     val isAmlogic: Boolean by lazy { chipNamed("amlogic") }
 
     /**
-     * Amlogic boxes: panes hand the video chip one frame at a time, in step with the player,
-     * the way TiviMate and OwnTV do there (Android's newer default lets the chip and the
-     * player run on their own schedules, and Amlogic chips are known to misbehave with it).
+     * Panes hand the video chip one frame at a time, in step with the player, the way TiviMate
+     * and OwnTV do. With Android's async codec queueing, several panes on some chips (Amlogic,
+     * NVIDIA Shield) starve: extra panes freeze until a focus change reselects their tracks
+     * and forces a new decoder. Synchronous feeding avoids that.
      */
-    val feedFrameByFrame: Boolean get() = isAmlogic
+    val feedFrameByFrame: Boolean get() = true
 
     /** Whether a pane plays in a video window (otherwise it is drawn with the screen). */
     fun inVideoWindow(protected: Boolean): Boolean = protected || useVideoWindows

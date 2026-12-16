@@ -429,6 +429,9 @@ class LiveTvDriveSync @Inject constructor(
         applying = true
         appliedAtMs = System.currentTimeMillis()
         try {
+            // Applying a setup can restore VPN profiles, which must never interrupt a playing
+            // video: wait for playback to stop, then apply (syncs are not urgent mid-watch).
+            while (com.nuvio.vpn.android.VpnPlaybackProtection.isPlaybackActive()) delay(2_000)
             val before = prefs.exportForSync()
             val playlistsBefore = prefs.currentPlaylists()
             val changed = prefs.importFromSync(data)
@@ -529,6 +532,11 @@ class LiveTvDriveSync @Inject constructor(
                     ?.let { out.put(k, JSONObject(a.toString()).put("v", it)) }
             }
             applyTvAddonRules(out, local, remote, report)
+            // Your group order: keep whichever side has one; the winning side simply not having
+            // set one yet must not reset the other side's order.
+            second.keys().forEach { k ->
+                if (!out.has(k) && k.replace(PROFILE_SUFFIX, "") == "group_order") out.put(k, second.get(k))
+            }
             out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
             // This copy is the winning side's settings plus both sides' source lists: a key only
             // the losing side had is not a deletion. Claim only the keys it actually carries, or
@@ -562,6 +570,12 @@ class LiveTvDriveSync @Inject constructor(
             val remoteClaimsKey = remoteManifest?.keys?.contains(k) == true
             val keyBlind = local.has(k) && !remote.has(k) && !remoteClaimsKey
             if (keyBlind) {
+                out.put(k, local.get(k))
+                return@forEach
+            }
+            // Your group order: the other side simply not having one yet is not a deletion (an
+            // intentional clear writes an explicit empty list, which does propagate).
+            if (k.replace(PROFILE_SUFFIX, "") == "group_order" && !remote.has(k) && local.has(k)) {
                 out.put(k, local.get(k))
                 return@forEach
             }
@@ -767,7 +781,7 @@ class LiveTvDriveSync @Inject constructor(
                 fun set(e: JSONObject?) = e?.optJSONArray("v")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
                 shell.put("t", "s").put("v", org.json.JSONArray(mergeList(set(b), set(l), set(r))))
             }
-            "favorites" -> {
+            "favorites", "group_order" -> {
                 fun list(e: JSONObject?) = strings(e?.optString("v"))
                 shell.put("v", org.json.JSONArray(mergeList(list(b), list(l), list(r))).toString())
             }
@@ -1003,7 +1017,7 @@ class LiveTvDriveSync @Inject constructor(
         /** Settings that are lists of sources, merged source by source. */
         val SOURCE_LISTS = setOf("playlists", "epg_sources")
         val SET_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden_categories", "own_order_lists")
-        val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "custom_groups", "channel_copies", "recording_watched")
+        val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "group_order", "custom_groups", "channel_copies", "recording_watched")
         val PROFILE_SUFFIX = Regex("""_p\d+$""")
         const val MODE_APPDATA = "appdata"
         const val MODE_FILE = "file"

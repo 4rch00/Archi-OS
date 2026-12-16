@@ -421,6 +421,9 @@ private fun LiveTvGuideScreenBody(
     // The playlist column sits left of the groups. Left from a group opens it and moves the
     // highlight into it; Right (or Back) folds it back to the groups.
     var playlistsOpen by remember { mutableStateOf(false) }
+    // "Group by Playlist" on: playlists are foldable headings inside the group list instead of
+    // the separate column (the classic collapsed style), so the column never opens.
+    val headedStyle = settings.groupPlaylistHeadings
     var playlistFocusTick by remember { mutableIntStateOf(0) }
     var leftTapPending by remember { mutableStateOf(false) }
     // Up on the first channel: a tap wraps to the last, holding it goes to the ⚙ in the top bar.
@@ -765,6 +768,7 @@ private fun LiveTvGuideScreenBody(
 
     /** Left from the groups: open the playlist column beside them and move the highlight into it. */
     fun focusPlaylists() {
+        if (headedStyle) return
         groupsOpen = true
         playlistsOpen = true
         playlistFocusTick++
@@ -1392,7 +1396,7 @@ private fun LiveTvGuideScreenBody(
                     with(playlistsDensity) { longest.toDp() } + extra
                 }.coerceIn(minOf(140.dp, playlistsFullWidth), playlistsFullWidth)
                 val playlistsWidth by androidx.compose.animation.core.animateDpAsState(
-                    targetValue = if (playlistsOpen) playlistsFitWidth else 0.dp,
+                    targetValue = if (playlistsOpen && !headedStyle) playlistsFitWidth else 0.dp,
                     animationSpec = androidx.compose.animation.core.tween(220),
                     label = "playlistsWidth"
                 )
@@ -1444,8 +1448,9 @@ private fun LiveTvGuideScreenBody(
                     onJumped = { groupJump = null },
                     onVisibilityDone = ::finishGroupVisibility,
                     playlistNames = playlistNames,
-                    // The playlist column replaces the playlist headings in the group list.
-                    showPlaylistHeadings = false,
+                    // Headings style ("Group by Playlist" on): foldable playlist headings inside
+                    // the group list, no separate playlist column. Off: the separate column.
+                    showPlaylistHeadings = headedStyle,
                     playlistsAvailable = playlistChoices.size > 1,
                     onLeft = { focusPlaylists() },
                     collapsed = collapsedPlaylists,

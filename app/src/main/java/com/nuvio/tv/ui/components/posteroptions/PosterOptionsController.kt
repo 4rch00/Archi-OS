@@ -19,7 +19,10 @@ import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.repository.LibraryRepository
 import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
+import com.nuvio.tv.livetv.data.CustomChannelDef
 import com.nuvio.tv.livetv.data.SeriesChannels
+import com.nuvio.tv.livetv.data.SeriesEpisode
+import com.nuvio.tv.livetv.data.toCustomEntry
 import com.nuvio.tv.livetv.record.LiveTvNotice
 import com.nuvio.tv.livetv.series.SeriesChannelEntryPoint
 import dagger.hilt.android.EntryPointAccessors
@@ -533,6 +536,85 @@ class PosterOptionsController @Inject constructor(
             }
             _state.update { it.copy(seriesChannelPending = false, isSeriesChannel = nowOn) }
         }
+    }
+
+    /** Live TV fork: open the "add to a 24/7 channel" card for this title (series or film). */
+    fun openAddToChannel() {
+        val item = _state.value.target ?: return
+        val scope = this.scope ?: return
+        scope.launch {
+            val canonical = ensureCanonical() ?: return@launch
+            val meta = if (isSeriesLikeType(canonical.apiType)) {
+                fetchSeriesMeta(canonical)
+            } else {
+                fetchAnyMeta(canonical)
+            }
+            if (meta == null) {
+                LiveTvNotice.show(appContext.getString(com.nuvio.tv.R.string.series_channel_failed_notice, canonical.name))
+            } else {
+                _state.update { it.copy(showAddToChannel = true, addChannelMeta = meta) }
+            }
+        }
+    }
+
+    fun dismissAddToChannel() {
+        _state.update { it.copy(showAddToChannel = false, addChannelMeta = null) }
+    }
+
+    /** Live TV fork: the custom channels this profile can add the picked title to. */
+    suspend fun loadCustomChannels(): List<CustomChannelDef> =
+        runCatching { liveTvRepository?.customChannels() }.getOrNull().orEmpty()
+
+    /** Live TV fork: adds the picked items to a new or existing custom 24/7 channel. */
+    fun addToCustomChannel(targetChannelId: String?, newName: String?, shuffle: Boolean, entries: List<SeriesEpisode>) {
+        val scope = this.scope ?: return
+        val repo = liveTvRepository ?: return
+        val meta = _state.value.addChannelMeta
+        scope.launch {
+            try {
+                val customEntries = entries.map { it.toCustomEntry() }
+                val ok = if (targetChannelId == null) {
+                    repo.createCustomChannel(newName.orEmpty(), meta?.poster, shuffle, customEntries) != null
+                } else {
+                    repo.addEntriesToCustomChannel(targetChannelId, customEntries)
+                }
+                if (ok) {
+                    LiveTvNotice.show(
+                        appContext.getString(
+                            com.nuvio.tv.R.string.series_channel_added_notice,
+                            newName?.takeIf { it.isNotBlank() } ?: meta?.name.orEmpty(),
+                        )
+                    )
+                }
+            } catch (failure: Exception) {
+                Log.w(TAG, "Failed to add to a 24/7 channel: ${failure.message}")
+                LiveTvNotice.show(appContext.getString(com.nuvio.tv.R.string.series_channel_failed_notice, meta?.name.orEmpty()))
+            }
+            _state.update { it.copy(showAddToChannel = false, addChannelMeta = null) }
+            dismiss()
+        }
+    }
+
+    /** Any meta for a film (no episodes required), primary add-on first, then all add-ons. */
+    private suspend fun fetchAnyMeta(item: MetaPreview): Meta? {
+        val type = if (item.apiType.equals("tv", ignoreCase = true) ||
+            item.apiType.equals("anime", ignoreCase = true)
+        ) "series" else item.apiType
+        fun NetworkResult<Meta>.successData(): Meta? =
+            if (this is NetworkResult.Success) data else null
+        val primary = runCatching {
+            withTimeoutOrNull(20_000L) {
+                metaRepository.getMetaFromPrimaryAddon(type, item.id)
+                    .first { it.successData() != null }
+            }
+        }.getOrNull()?.successData()
+        if (primary != null) return primary
+        return runCatching {
+            withTimeoutOrNull(30_000L) {
+                metaRepository.getMetaFromAllAddons(type, item.id)
+                    .first { it.successData() != null }
+            }
+        }.getOrNull()?.successData()
     }
 
     private fun seriesChannelIds(item: MetaPreview): Set<String> = buildSet {

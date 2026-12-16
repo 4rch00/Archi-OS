@@ -221,6 +221,7 @@ fun ContinueWatchingSection(
     if (items.isEmpty()) return
 
     var lastFocusedIndex by lastFocusedIndexState
+    var rowHasFocus by remember { mutableStateOf(false) }
     var lastRequestedFocusIndex by remember { mutableIntStateOf(-1) }
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
     var optionsItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
@@ -241,6 +242,20 @@ fun ContinueWatchingSection(
             }
         } else {
             lastRequestedFocusIndex = -1
+        }
+    }
+
+    // Same shifted-row fix as catalog rows: a changed first item anchors the scroll state.
+    // Skipped on first composition so it cannot fight focus restore on return.
+    val firstItemKey = items.firstOrNull()?.let { continueWatchingItemKey(it) }
+    var previousFirstItemKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(firstItemKey) {
+        val previous = previousFirstItemKey
+        previousFirstItemKey = firstItemKey
+        if (previous != null && previous != firstItemKey && !rowHasFocus &&
+            focusedItemIndex < 0 && items.isNotEmpty()
+        ) {
+            runCatching { listState.scrollToItem(0) }
         }
     }
 
@@ -301,6 +316,7 @@ fun ContinueWatchingSection(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
+                .onFocusChanged { rowHasFocus = it.hasFocus }
                 .focusRequester(rowFocusRequester)
                 .focusRestorer {
                     val visibleIndices = listState.layoutInfo.visibleItemsInfo

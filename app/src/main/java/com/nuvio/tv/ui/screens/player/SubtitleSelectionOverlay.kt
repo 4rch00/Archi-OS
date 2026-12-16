@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -99,6 +101,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.SUBTITLE_LANGUAGE_FORCED
+import com.nuvio.tv.data.local.SecondSubtitlePosition
+import com.nuvio.tv.data.local.SecondSubtitleStyle
 import com.nuvio.tv.data.local.SubtitleStyleSettings
 import com.nuvio.tv.domain.model.Subtitle
 import com.nuvio.tv.ui.components.LoadingIndicator
@@ -125,6 +129,11 @@ internal fun SubtitleQuickMenu(
     onDisableSubtitles: () -> Unit,
     onManualSync: () -> Unit,
     onSubtitleSettings: () -> Unit,
+    secondAddonSubtitle: Subtitle? = null,
+    secondSubtitleStyle: SecondSubtitleStyle = SecondSubtitleStyle(),
+    secondAvailable: Boolean = false,
+    onSecondSubtitleSelected: (Subtitle?) -> Unit = {},
+    onSecondStyleChange: ((SecondSubtitleStyle) -> SecondSubtitleStyle) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val offLabel = stringResource(R.string.subtitle_off)
@@ -201,6 +210,26 @@ internal fun SubtitleQuickMenu(
     val rowRequesters = remember { mutableMapOf<String, FocusRequester>() }
     fun rowRequester(key: String): FocusRequester = rowRequesters.getOrPut(key) { FocusRequester() }
     val manualSyncFocus = remember { FocusRequester() }
+    // Dual subtitles: second-track picker replaces the main list while open.
+    var secondPickerOpen by remember(visible) { mutableStateOf(false) }
+    val secondFocus = remember { FocusRequester() }
+    val secondPickerFocus = remember { FocusRequester() }
+    val secondOptions = remember(addonSubtitles, selectedAddonSubtitle, installedSubtitleAddonOrder) {
+        secondSubtitleOptions(addonSubtitles, selectedAddonSubtitle, installedSubtitleAddonOrder)
+    }
+    val secondValueLabel = secondAddonSubtitle?.let {
+        Subtitle.languageCodeToName(normalizeOverlayLanguageKey(it.lang))
+    } ?: stringResource(R.string.subtitle_second_off)
+    androidx.activity.compose.BackHandler(enabled = visible && secondPickerOpen) {
+        secondPickerOpen = false
+        scope.launch { secondFocus.requestFocusAfterFrames() }
+    }
+    LaunchedEffect(secondPickerOpen) {
+        if (secondPickerOpen) {
+            // The picker rows sit in the lazy list; give them frames to compose first.
+            secondPickerFocus.requestFocusAfterFrames()
+        }
+    }
     LaunchedEffect(visible) {
         if (visible) {
             withFrameNanos { }
@@ -213,13 +242,17 @@ internal fun SubtitleQuickMenu(
             Column(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = 80.dp, end = 24.dp)
+                    .padding(bottom = 40.dp, end = 24.dp)
                     .width(280.dp)
+                    // The card must fit the screen even with every second-subtitle row
+                    // showing; the inner column scrolls instead of overflowing.
+                    .heightIn(max = 440.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(GlassFill, RoundedCornerShape(20.dp))
                     .border(NuvioTheme.spacing.hairline, GlassRimColor, RoundedCornerShape(20.dp))
                     .padding(vertical = 12.dp, horizontal = 8.dp)
             ) {
+              Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Text(
                     text = stringResource(R.string.subtitle_dialog_title).uppercase(),
                     color = Color.White,
@@ -242,6 +275,36 @@ internal fun SubtitleQuickMenu(
                             }
                         }
                 ) {
+                  if (secondPickerOpen) {
+                    item(key = "second-off") {
+                        SubtitleQuickRow(
+                            label = stringResource(R.string.subtitle_second_off),
+                            selected = secondAddonSubtitle == null,
+                            onClick = {
+                                onSecondSubtitleSelected(null)
+                                secondPickerOpen = false
+                                scope.launch { secondFocus.requestFocusAfterFrames() }
+                            },
+                            modifier = Modifier.focusRequester(secondPickerFocus),
+                            trailingIcon = if (secondAddonSubtitle == null) Icons.Filled.Check else null
+                        )
+                    }
+                    items(secondOptions, key = { subtitle -> "second:${subtitle.url}" }) { subtitle ->
+                        val isSecondSelected = subtitle.url == secondAddonSubtitle?.url
+                        SubtitleQuickRow(
+                            label = Subtitle.languageCodeToName(normalizeOverlayLanguageKey(subtitle.lang)),
+                            subtitle = subtitle.addonName,
+                            selected = isSecondSelected,
+                            onClick = {
+                                onSecondSubtitleSelected(subtitle)
+                                secondPickerOpen = false
+                                scope.launch { secondFocus.requestFocusAfterFrames() }
+                            },
+                            modifier = Modifier.focusRequester(rowRequester("second:${subtitle.url}")),
+                            trailingIcon = if (isSecondSelected) Icons.Filled.Check else null
+                        )
+                    }
+                  } else {
                     item(key = "off") {
                         SubtitleQuickRow(
                             label = offLabel,
@@ -289,6 +352,7 @@ internal fun SubtitleQuickMenu(
                             }
                         }
                     }
+                  }
                 }
                 Box(
                     Modifier
@@ -305,12 +369,112 @@ internal fun SubtitleQuickMenu(
                     subtitle = stringResource(R.string.subtitle_quick_manual_sync_hint),
                     trailingIcon = Icons.Filled.ChevronRight
                 )
+                // Always shown so the feature is discoverable; on MPV/VLC it explains itself
+                // instead of opening (the second line renders through the Exo sidecar path).
+                SubtitleQuickRow(
+                    label = stringResource(R.string.subtitle_second_title),
+                    subtitle = if (secondAvailable) secondValueLabel else stringResource(R.string.subtitle_second_exo_only),
+                    modifier = Modifier.focusRequester(secondFocus),
+                    selected = false,
+                    onClick = { if (secondAvailable) secondPickerOpen = true },
+                    trailingIcon = if (secondAvailable) Icons.Filled.ChevronRight else null
+                )
+                if (secondAvailable && secondAddonSubtitle != null) {
+                        SubtitleQuickRow(
+                            label = stringResource(R.string.subtitle_second_size),
+                            subtitle = "${secondSubtitleStyle.sizePercent}%",
+                            selected = false,
+                            onClick = {
+                                onSecondStyleChange {
+                                    it.copy(
+                                        sizePercent = if (it.sizePercent >= SecondSubtitleStyle.MAX_SIZE_PERCENT) {
+                                            SecondSubtitleStyle.MIN_SIZE_PERCENT
+                                        } else {
+                                            it.sizePercent + 5
+                                        }
+                                    )
+                                }
+                            },
+                            modifier = Modifier.onPreviewKeyEvent { event ->
+                                if (event.nativeKeyEvent.action != android.view.KeyEvent.ACTION_DOWN) {
+                                    false
+                                } else when (event.nativeKeyEvent.keyCode) {
+                                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                        onSecondStyleChange {
+                                            it.copy(sizePercent = (it.sizePercent - 5).coerceIn(SecondSubtitleStyle.MIN_SIZE_PERCENT, SecondSubtitleStyle.MAX_SIZE_PERCENT))
+                                        }
+                                        true
+                                    }
+                                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                        onSecondStyleChange {
+                                            it.copy(sizePercent = (it.sizePercent + 5).coerceIn(SecondSubtitleStyle.MIN_SIZE_PERCENT, SecondSubtitleStyle.MAX_SIZE_PERCENT))
+                                        }
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            }
+                        )
+                        val secondColorLabel = when (secondSubtitleStyle.textColor) {
+                            null -> stringResource(R.string.subtitle_second_same_as_main)
+                            SecondSubtitleStyle.SOFT_YELLOW -> stringResource(R.string.subtitle_second_color_soft_yellow)
+                            0xFFFFFFFF.toInt() -> stringResource(R.string.subtitle_second_color_white)
+                            0xFFD9D9D9.toInt() -> stringResource(R.string.subtitle_second_color_grey)
+                            0xFFFFFF00.toInt() -> stringResource(R.string.subtitle_second_color_yellow)
+                            0xFF00FFFF.toInt() -> stringResource(R.string.subtitle_second_color_cyan)
+                            0xFF90EE90.toInt() -> stringResource(R.string.subtitle_second_color_green)
+                            else -> "#%06X".format(0xFFFFFF and secondSubtitleStyle.textColor)
+                        }
+                        SubtitleQuickRow(
+                            label = stringResource(R.string.subtitle_second_color),
+                            subtitle = secondColorLabel,
+                            selected = false,
+                            onClick = {
+                                onSecondStyleChange { current ->
+                                    val colors = listOf<Int?>(
+                                        SecondSubtitleStyle.SOFT_YELLOW,
+                                        null,
+                                        0xFFFFFFFF.toInt(),
+                                        0xFFD9D9D9.toInt(),
+                                        0xFFFFFF00.toInt(),
+                                        0xFF00FFFF.toInt(),
+                                        0xFF90EE90.toInt()
+                                    )
+                                    val next = colors[(colors.indexOf(current.textColor) + 1).mod(colors.size)]
+                                    current.copy(textColor = next)
+                                }
+                            }
+                        )
+                        SubtitleQuickRow(
+                            label = stringResource(R.string.subtitle_second_position),
+                            subtitle = stringResource(
+                                if (secondSubtitleStyle.position == SecondSubtitlePosition.TOP) {
+                                    R.string.subtitle_second_top
+                                } else {
+                                    R.string.subtitle_second_above_main
+                                }
+                            ),
+                            selected = false,
+                            onClick = {
+                                onSecondStyleChange {
+                                    it.copy(
+                                        position = if (it.position == SecondSubtitlePosition.TOP) {
+                                            SecondSubtitlePosition.ABOVE_MAIN
+                                        } else {
+                                            SecondSubtitlePosition.TOP
+                                        }
+                                    )
+                                }
+                            }
+                        )
+                    }
                 SubtitleQuickRow(
                     label = stringResource(R.string.subtitle_quick_settings),
                     selected = false,
                     onClick = onSubtitleSettings,
                     trailingIcon = Icons.Filled.Settings
                 )
+              }
             }
         }
     }
@@ -2446,6 +2610,43 @@ private fun streamProvidedSubtitleTitle(subtitle: Subtitle): String {
         return name
     }
     return subtitle.lang
+}
+
+/**
+ * What the second subtitle line can show: one text track per language (the best source
+ * first). Styled ASS/SSA files are left out (the second line is drawn as plain text cues),
+ * as is the language already playing as the main add-on subtitle.
+ */
+private fun secondSubtitleOptions(
+    addonSubtitles: List<Subtitle>,
+    selectedAddonSubtitle: Subtitle?,
+    installedAddonOrder: List<String>
+): List<Subtitle> {
+    val order = installedAddonOrder.withIndex().associate { (index, name) -> name to index }
+    val mainKey = selectedAddonSubtitle?.let { normalizeOverlayLanguageKey(it.lang) }
+    return addonSubtitles
+        .filterNot {
+            it.url.substringBefore('?').lowercase().let { path ->
+                path.endsWith(".ass") || path.endsWith(".ssa")
+            }
+        }
+        .filterNot { it.url == selectedAddonSubtitle?.url }
+        .groupBy { normalizeOverlayLanguageKey(it.lang) }
+        .filterKeys { it != SubtitleUnknownLanguageKey && it != mainKey }
+        .values
+        .map { subs ->
+            subs.withIndex()
+                .sortedWith(
+                    compareBy(
+                        { (_, subtitle) -> if (subtitle.isStreamProvided) 0 else 1 },
+                        { (_, subtitle) -> order[subtitle.addonName] ?: Int.MAX_VALUE },
+                        { (index, _) -> index }
+                    )
+                )
+                .first()
+                .value
+        }
+        .sortedBy { Subtitle.languageCodeToName(normalizeOverlayLanguageKey(it.lang)) }
 }
 
 private fun normalizeOverlayLanguageKey(language: String?): String {

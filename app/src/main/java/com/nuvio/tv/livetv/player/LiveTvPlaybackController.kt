@@ -1242,7 +1242,7 @@ class LiveTvPlaybackController @Inject constructor(
         }
         // A series channel: which episode is on now (and how far into it) comes from its schedule,
         // and that episode's stream is asked from the add-ons first.
-        if (com.nuvio.tv.livetv.data.SeriesChannels.isRef(channel.url) && overrideUrl == null && catchupTitle == null && stalkerStream == null) {
+        if (com.nuvio.tv.livetv.data.SeriesChannels.is24Ref(channel.url) && overrideUrl == null && catchupTitle == null && stalkerStream == null) {
             // Already tuned to the slot on now: leave it playing. An ended player or a slot that
             // has rolled into the next episode is NOT already tuned — it must retune (an ended
             // ExoPlayer ignores play(), which left the screen black at the episode boundary).
@@ -1437,7 +1437,24 @@ class LiveTvPlaybackController @Inject constructor(
                             )
                         }
                     }
-                    fetched
+                    // A custom channel's schedule is rebuilt straight from its synced definition.
+                    fetched ?: com.nuvio.tv.livetv.data.SeriesChannels.decodeCustomRef(channel.url)?.let { cref ->
+                        com.nuvio.tv.livetv.data.CustomChannels.loadAll(context.filesDir)
+                            .firstOrNull { it.id == cref.channelId }
+                            ?.let { def ->
+                                val sched = com.nuvio.tv.livetv.data.CustomChannels.scheduleFor(def)
+                                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.nuvio.tv.livetv.data.SeriesChannels.writeSchedule(
+                                        com.nuvio.tv.livetv.data.SeriesChannels.scheduleFile(
+                                            context.filesDir,
+                                            com.nuvio.tv.livetv.data.SeriesChannels.scheduleKeyFor(channel)
+                                        ),
+                                        sched
+                                    )
+                                }
+                                sched
+                            }
+                    }
                 } ?: throw com.nuvio.tv.livetv.data.SeriesChannels.SeriesLinkException(
                     "${channel.name} has no episode schedule saved. Update the playlist in Live TV settings, then try again."
                 )
@@ -1463,22 +1480,33 @@ class LiveTvPlaybackController @Inject constructor(
                 }.getOrNull() ?: true
                 // The series' original language from TMDB (by IMDb id), asked alongside the pick:
                 // add-on meta language can be the dub's, which must not become the default audio.
-                val seriesIdForLang = com.nuvio.tv.livetv.data.SeriesChannels.decodeRef(channel.url)?.seriesId.orEmpty()
+                val seriesIdForLang = resolvedSlot.episode.parentId.takeIf { it.isNotBlank() }
+                    ?: com.nuvio.tv.livetv.data.SeriesChannels.decodeRef(channel.url)?.seriesId.orEmpty()
                 val tmdbLangDeferred = scope.async {
                     if (seriesIdForLang.isBlank()) null
                     else seriesLanguageCache[seriesIdForLang]
                         ?: com.nuvio.tv.livetv.data.SeriesChannels.tmdbOriginalLanguage(seriesIdForLang)
                             ?.also { seriesLanguageCache[seriesIdForLang] = it }
                 }
+                // The whole resolve gets a hard cap: if anything in it stalls, reconnect with
+                // another attempt instead of sitting on "loading" forever.
                 val link = prepared?.second
-                    ?: com.nuvio.tv.livetv.data.SeriesChannels.pick(
-                        repo, channel, resolvedSlot.episode, reconnectAttempt, directDebridResolver,
-                        subtitleRepository = subtitleRepository, preferSubtitled = preferSubtitled
-                    )
+                    ?: kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                        com.nuvio.tv.livetv.data.SeriesChannels.pick(
+                            repo, channel, resolvedSlot.episode, reconnectAttempt, directDebridResolver,
+                            subtitleRepository = subtitleRepository, preferSubtitled = preferSubtitled
+                        )
+                    }
+                    ?: run {
+                        if (generation != stalkerGeneration) return@launch
+                        scheduleReconnect("${channel.name} took too long to start. Trying another source.")
+                        return@launch
+                    }
                 if (generation != stalkerGeneration) return@launch
                 // TMDB's original language wins over the schedule's stored one (add-on meta can
-                // carry the dub's language instead); the stored one is the fallback.
-                val originalLanguage = tmdbLangDeferred.await()
+                // carry the dub's language instead); the stored one is the fallback. The lookup
+                // keeps running in the background and is cached, but playback does not wait on it.
+                val originalLanguage = kotlinx.coroutines.withTimeoutOrNull(1_500L) { tmdbLangDeferred.await() }
                     ?: schedule.language.takeIf { it.isNotBlank() }
                 com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
                     "Series channel ${channel.name}: ${resolvedSlot.episode.videoId} at ${resolvedSlot.offsetMs / 60_000} min in" +
@@ -1522,7 +1550,8 @@ class LiveTvPlaybackController @Inject constructor(
                 scope.launch {
                     playerSettingsDataStore()
                     val ep = resolvedSlot.episode
-                    val imdbId = com.nuvio.tv.livetv.data.SeriesChannels.imdbIdFor(channel)
+                    val imdbId = ep.parentId.takeIf { it.startsWith("tt") }
+                        ?: com.nuvio.tv.livetv.data.SeriesChannels.imdbIdFor(channel)
                     if (imdbId != null && ep.season != null && ep.episode != null) {
                         val intervals = runCatching {
                             kotlinx.coroutines.withTimeoutOrNull(15_000L) {
@@ -1561,6 +1590,18 @@ class LiveTvPlaybackController @Inject constructor(
                 throw cancelled
             } catch (failure: Exception) {
                 if (generation != stalkerGeneration) return@launch
+                // A pooled custom channel must not die on one dead entry: after a few rotated
+                // attempts, jump the playout clock past this slot to the next entry.
+                if (com.nuvio.tv.livetv.data.SeriesChannels.isCustomRef(channel.url) && reconnectAttempt >= 2 && targetMsOverride < 0L) {
+                    val slotNow = activeSeriesSchedule?.at(System.currentTimeMillis())
+                    if (slotNow != null) {
+                        playSeries(
+                            channel, fallback, fallbacks, reconnectAttempt = 0, sourceLater = sourceLater,
+                            targetMsOverride = slotNow.startsMs + slotNow.episode.durationMs
+                        )
+                        return@launch
+                    }
+                }
                 scheduleReconnect(com.nuvio.tv.livetv.data.SeriesChannels.failureMessage(failure, channel))
             }
         }

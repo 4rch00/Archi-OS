@@ -3,15 +3,30 @@ package com.nuvio.tv.ui.screens.curio
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.core.curio.CurioCatalogFeed
+import com.nuvio.tv.core.curio.CurioTitleRuntimes
 import com.nuvio.tv.core.curio.CurioWatchStats
 import com.nuvio.tv.core.curio.buildCurioWatchStats
+import com.nuvio.tv.core.curio.curioCleanGenres
+import com.nuvio.tv.core.curio.curioContentKind
+import com.nuvio.tv.core.curio.curioTypeBalanceTitleKeys
+import com.nuvio.tv.core.curio.parseCurioRuntimeMinutes
+import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.data.local.LibraryPreferences
+import com.nuvio.tv.data.local.WatchProgressPreferences
+import com.nuvio.tv.data.local.WatchedItemsPreferences
+import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.data.remote.supabase.AvatarRepository
 import com.nuvio.tv.data.repository.MemberAccessRepository
 import com.nuvio.tv.domain.model.CosmeticEntitlement
+import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +34,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /** What the Watch stats page is showing. [stats] is null until the first pass over the history is done. */
@@ -44,6 +60,11 @@ data class WatchStatsProfile(
 @HiltViewModel
 class WatchStatsViewModel @Inject constructor(
     private val watchProgressRepository: WatchProgressRepository,
+    private val watchProgressPreferences: WatchProgressPreferences,
+    private val watchedItemsPreferences: WatchedItemsPreferences,
+    private val libraryPreferences: LibraryPreferences,
+    private val watchedSeriesStateHolder: WatchedSeriesStateHolder,
+    private val metaRepository: MetaRepository,
     private val catalogFeed: CurioCatalogFeed,
     private val profileManager: ProfileManager,
     private val avatarRepository: AvatarRepository,
@@ -56,7 +77,7 @@ class WatchStatsViewModel @Inject constructor(
     init {
         // Reloads for whichever profile is active, so a second person never sees the first person's numbers.
         viewModelScope.launch {
-            profileManager.activeProfileId.collectLatest { load() }
+            profileManager.activeProfileId.collectLatest { profileId -> load(profileId) }
         }
     }
 
@@ -78,10 +99,51 @@ class WatchStatsViewModel @Inject constructor(
         )
     }
 
-    private suspend fun load() {
+    /** The pools mobile's profile insights are built from, in TV terms (see [loadPools]). */
+    private data class StatsPools(
+        val progress: List<com.nuvio.tv.domain.model.WatchProgress>,
+        val watchedItems: List<com.nuvio.tv.domain.model.WatchedItem>,
+        val libraryItems: List<com.nuvio.tv.domain.model.SavedLibraryItem>,
+        val fullyWatchedSeriesIds: Set<String>,
+    )
+
+    /**
+     * This profile's tracked pools: the repository's merged progress (external tracking provider
+     * included when the user has one linked) plus the raw local rows, and watched items from the
+     * repository (provider when linked) plus local marks. Duplicates across pools are collapsed
+     * per activity inside the stats builder, as mobile collapses its synced rows.
+     */
+    private suspend fun loadPools(profileId: Int): StatsPools {
+        val mergedProgress = runCatching { watchProgressRepository.allProgress.first() }.getOrDefault(emptyList())
+        val localProgress = runCatching { watchProgressPreferences.observeAllRawProgress(profileId).first() }
+            .getOrDefault(emptyList())
+        val repositoryWatched = runCatching { watchProgressRepository.watchedItems.first() }.getOrDefault(emptyList())
+        val localWatched = runCatching { watchedItemsPreferences.observeAllItems(profileId).first() }
+            .getOrDefault(emptyList())
+        val libraryItems = runCatching { libraryPreferences.getAllItems(profileId) }.getOrDefault(emptyList())
+        runCatching { watchedSeriesStateHolder.loadFromDisk(profileId) }
+        return StatsPools(
+            progress = mergedProgress + localProgress,
+            watchedItems = repositoryWatched + localWatched,
+            libraryItems = libraryItems,
+            fullyWatchedSeriesIds = watchedSeriesStateHolder.fullyWatchedSeriesIds.value,
+        )
+    }
+
+    private suspend fun load(profileId: Int) {
         _uiState.value = WatchStatsUiState(loading = true)
         val profile = resolveProfile()
-        val progress = runCatching { watchProgressRepository.allProgress.first() }.getOrDefault(emptyList())
+        // Stats follow mobile: they sum this profile's tracked history per episode, not the grouped
+        // Continue Watching pool. Wait briefly for the remote tracked progress to land first, as
+        // mobile does, so a just-signed-in TV does not show a stale local-only total.
+        runCatching {
+            withTimeoutOrNull(REMOTE_LOAD_WAIT_MS) {
+                watchProgressRepository.observeRemoteProgressLoaded().first { it }
+            }
+        }
+        val pools = loadPools(profileId)
+        val progress = pools.progress
+        val watchedItems = pools.watchedItems
         val genresById = HashMap<String, List<String>>()
         for (row in catalogFeed.rows.value) {
             for (item in row.items) {
@@ -89,7 +151,132 @@ class WatchStatsViewModel @Inject constructor(
                 genresById.getOrPut(item.id.trim().lowercase()) { item.genres }
             }
         }
-        val stats = withContext(Dispatchers.Default) { buildCurioWatchStats(progress, genresById) }
+        // Runtimes for watched items come from meta already on this device; anything not cached
+        // falls back to the mobile fallback durations inside the stats builder.
+        val runtimesByTitleKey = HashMap<String, CurioTitleRuntimes>()
+        val titleRefs = LinkedHashSet<Pair<String, String>>()
+        progress.forEach { entry ->
+            val kind = curioContentKind(entry.contentType) ?: return@forEach
+            titleRefs += kind to entry.contentId.trim()
+        }
+        watchedItems.forEach { item ->
+            val kind = curioContentKind(item.contentType) ?: return@forEach
+            titleRefs += kind to item.contentId.trim()
+        }
+        for ((kind, id) in titleRefs) {
+            if (id.isBlank()) continue
+            val runtimes = runCatching { metaRepository.getCachedMeta(kind, id) }.getOrNull()?.curioRuntimes() ?: continue
+            runtimesByTitleKey["$kind:$id"] = runtimes
+        }
+        val stats = withContext(Dispatchers.Default) {
+            buildCurioWatchStats(
+                progress, genresById, watchedItems, runtimesByTitleKey,
+                pools.libraryItems, pools.fullyWatchedSeriesIds,
+            )
+        }
+        android.util.Log.i(
+            TAG,
+            "profile=$profileId progress=${progress.size} watched=${watchedItems.size} " +
+                "movieMs=${stats.movieWatchedMs} seriesMs=${stats.seriesWatchedMs} totalMs=${stats.totalWatchedMs} " +
+                "titles=${stats.titlesWatched} episodes=${stats.episodesWatched}",
+        )
         _uiState.value = WatchStatsUiState(loading = false, stats = stats, profile = profile)
+        hydrateMissingRuntimes(profileId, pools, genresById, runtimesByTitleKey, profile)
+    }
+
+    /**
+     * Fetches runtimes for watched titles whose meta is not cached yet, like mobile's facts
+     * hydration, then rebuilds the stats with the real values instead of the fallbacks. Titles
+     * are fetched a few at a time; the page already shows fallback-based numbers meanwhile.
+     */
+    private fun hydrateMissingRuntimes(
+        profileId: Int,
+        pools: StatsPools,
+        genresById: Map<String, List<String>>,
+        runtimesByTitleKey: MutableMap<String, CurioTitleRuntimes>,
+        profile: WatchStatsProfile?,
+    ) {
+        // Mobile hydrates facts for its tracked titles (type-balance titles plus watched titles);
+        // those drive both the runtime estimates and the Taste DNA genres.
+        val missing = LinkedHashSet<Pair<String, String>>()
+        fun addMissing(kind: String, id: String) {
+            val cleanId = id.trim()
+            if (cleanId.isBlank() || runtimesByTitleKey.containsKey("$kind:$cleanId")) return
+            missing += kind to cleanId
+        }
+        curioTypeBalanceTitleKeys(pools.progress, pools.watchedItems, pools.fullyWatchedSeriesIds).forEach { key ->
+            addMissing(key.substringBefore(':'), key.substringAfter(':'))
+        }
+        pools.watchedItems.forEach { item ->
+            val kind = curioContentKind(item.contentType) ?: return@forEach
+            addMissing(kind, item.contentId)
+        }
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val fetched = withContext(Dispatchers.IO) {
+                val found = HashMap<String, CurioTitleRuntimes>()
+                missing.chunked(4).forEach { chunk ->
+                    val results = coroutineScope {
+                        chunk.map { (kind, id) ->
+                            async {
+                                val meta = withTimeoutOrNull(FETCH_RUNTIME_TIMEOUT_MS) {
+                                    metaRepository.getMetaFromAllAddons(kind, id)
+                                        .first { it is NetworkResult.Success }
+                                } as? NetworkResult.Success ?: return@async null
+                                (kind to id) to meta.data.curioRuntimes()
+                            }
+                        }.awaitAll()
+                    }
+                    results.forEach { result ->
+                        val (kindId, runtimes) = result ?: return@forEach
+                        if (runtimes != null) found["${kindId.first}:${kindId.second}"] = runtimes
+                    }
+                }
+                found
+            }
+            if (fetched.isEmpty()) return@launch
+            if (profileManager.activeProfileId.value != profileId) return@launch
+            runtimesByTitleKey.putAll(fetched)
+            val refreshedPools = loadPools(profileId)
+            val refreshed = withContext(Dispatchers.Default) {
+                buildCurioWatchStats(
+                    refreshedPools.progress, genresById, refreshedPools.watchedItems, runtimesByTitleKey,
+                    refreshedPools.libraryItems, refreshedPools.fullyWatchedSeriesIds,
+                )
+            }
+            android.util.Log.i(
+                TAG,
+                "profile=$profileId hydrated=${fetched.size} movieMs=${refreshed.movieWatchedMs} " +
+                    "seriesMs=${refreshed.seriesWatchedMs} totalMs=${refreshed.totalWatchedMs}",
+            )
+            _uiState.value = WatchStatsUiState(loading = false, stats = refreshed, profile = profile)
+        }
+    }
+
+    private companion object {
+        const val TAG = "WatchStatsVM"
+
+        /** Longest the stats page waits for remote tracked progress before showing local numbers. */
+        const val REMOTE_LOAD_WAIT_MS = 8_000L
+
+        /** Per-title timeout when fetching a missing runtime for the stats page. */
+        const val FETCH_RUNTIME_TIMEOUT_MS = 8_000L
+    }
+}
+
+/** Known runtimes from one meta, or null when it carries neither a film nor episode runtime. */
+private fun Meta.curioRuntimes(): CurioTitleRuntimes? {
+    val episodeRuntimes = videos.mapNotNull { video ->
+        val season = video.season ?: return@mapNotNull null
+        val episode = video.episode ?: return@mapNotNull null
+        val runtime = video.runtime?.takeIf { it > 0 } ?: return@mapNotNull null
+        (season to episode) to runtime
+    }.toMap()
+    val movieRuntime = parseCurioRuntimeMinutes(runtime)
+    val cleanedGenres = curioCleanGenres(genres)
+    return if (movieRuntime != null || episodeRuntimes.isNotEmpty() || cleanedGenres.isNotEmpty()) {
+        CurioTitleRuntimes(movieRuntime, episodeRuntimes, cleanedGenres)
+    } else {
+        null
     }
 }

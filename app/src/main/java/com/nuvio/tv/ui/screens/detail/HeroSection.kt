@@ -297,16 +297,15 @@ fun HeroContentSection(
                             onFocused = onHeroActionFocused
                         )
 
-                        // Live TV fork: turn the series into a 24/7 channel in Live TV (tap again to remove it).
+                        // Live TV fork: add this title to a 24/7 channel (opens the channel card).
                         com.nuvio.tv.livetv.series.rememberSeriesChannelButton(meta)?.let { seriesChannel ->
                             ActionIconButton(
                                 icon = Icons.Default.LiveTv,
                                 contentDescription = stringResource(
                                     if (seriesChannel.pending) R.string.series_channel_adding
-                                    else if (seriesChannel.on) R.string.series_channel_remove
-                                    else R.string.series_channel_add
+                                    else R.string.channel_add_to_button
                                 ),
-                                onClick = seriesChannel.toggle,
+                                onClick = seriesChannel.openDialog,
                                 enabled = !seriesChannel.pending,
                                 selected = seriesChannel.on,
                                 selectedContainerColor = Color.White,

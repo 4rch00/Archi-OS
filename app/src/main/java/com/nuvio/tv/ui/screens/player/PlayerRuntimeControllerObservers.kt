@@ -363,6 +363,7 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
 
                 state.copy(
                     subtitleStyle = settings.subtitleStyle,
+                    secondSubtitleStyle = settings.secondSubtitleStyle,
                     loadingOverlayEnabled = settings.loadingOverlayEnabled,
                     showPlayerLoadingStatus = settings.showPlayerLoadingStatus,
                     showPlaybackInfo = settings.showPlaybackInfo,
@@ -1106,6 +1107,15 @@ internal fun PlayerRuntimeController.observeDeviceLocalAspectMode() {
                         "Aspect mode restored from device-local prefs: ${currentState.aspectMode} -> $mode"
                     )
                     _uiState.update { it.copy(aspectMode = mode) }
+                }
+            }
+    }
+    scope.launch {
+        deviceLocalPlayerPreferences.customAspectCrop
+            .distinctUntilChanged()
+            .collect { crop ->
+                if (_uiState.value.customAspectCrop != crop) {
+                    _uiState.update { it.copy(customAspectCrop = crop) }
                 }
             }
     }

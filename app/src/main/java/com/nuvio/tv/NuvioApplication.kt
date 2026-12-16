@@ -16,6 +16,7 @@ import coil3.gif.GifDecoder
 import coil3.gif.AnimatedImageDecoder
 import coil3.svg.SvgDecoder
 import coil3.request.crossfade
+import coil3.request.maxBitmapSize
 import coil3.request.allowHardware
 import coil3.request.allowRgb565
 import coil3.bitmapFactoryMaxParallelism
@@ -37,6 +38,7 @@ import com.nuvio.tv.data.mediaserver.silo.SiloArtworkInterceptor
 import com.nuvio.tv.data.mediaserver.silo.SiloArtworkRefresher
 import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import dagger.hilt.android.HiltAndroidApp
+import io.github.jan.supabase.SupabaseClient
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -59,6 +61,7 @@ interface StartupEntryPoint {
     fun imagePerformancePreferences(): ImagePerformancePreferences
     fun plexArtworkSigner(): PlexArtworkSigner
     fun siloArtworkRefresher(): SiloArtworkRefresher
+    fun supabaseClient(): SupabaseClient
 }
 
 @HiltAndroidApp
@@ -136,6 +139,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             java.util.function.Consumer { line -> com.nuvio.tv.livetv.model.LiveTvLoadReport.add(line) }
         // ...and whether it's on and which profile (at start and whenever it changes).
         com.nuvio.tv.livetv.data.VpnReportLines.start()
+        // Tell the VPN gate while video is playing, so background syncs wait instead of
+        // restoring profiles underneath it.
+        com.nuvio.tv.livetv.data.VpnPlaybackSignal.start()
         // Live TV fork: let go of guide hours and pictures not on screen when memory runs short.
         com.nuvio.tv.livetv.data.MemoryPressure.start(this)
         // The DNS setting (Live TV settings), before any Live TV or player request.
@@ -144,6 +150,10 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // background job, and the media-server projection only feeds server screens —
         // neither belongs in the first-frame window.
         Thread {
+            // Build the account client here: MainActivity injects services that depend on
+            // it and would otherwise block the main thread on its runBlocking construction
+            // before the first frame. Overlapping the build hides most of that cost.
+            runCatching { startupEntryPoint().supabaseClient() }
             runCatching { startupEntryPoint().androidTvChannelSyncService().start() }
             runCatching { startupEntryPoint().serverUserStateProjection().start() }
         }.start()
@@ -229,6 +239,14 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                     )
                 )
             }
+            // Nothing is drawn larger than the screen, so cap decodes at the screen's long
+            // side (Coil's default cap is 4096px, which unsized loads can reach).
+            .maxBitmapSize(coil3.size.Size(
+                maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                    .coerceAtLeast(1280),
+                maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                    .coerceAtLeast(1280)
+            ))
             .memoryCache {
                 val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                 val memoryInfo = ActivityManager.MemoryInfo()

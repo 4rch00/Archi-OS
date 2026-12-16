@@ -12,6 +12,7 @@ import com.nuvio.tv.data.local.LibassRenderMode
 import com.nuvio.tv.data.local.NightMode
 import com.nuvio.tv.data.local.PlayerControlButton
 import com.nuvio.tv.data.local.StreamAutoPlayMode
+import com.nuvio.tv.data.local.SecondSubtitleStyle
 import com.nuvio.tv.data.local.SubtitleStyleSettings
 import com.nuvio.tv.data.repository.SkipInterval
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
@@ -167,6 +168,9 @@ data class PlayerUiState(
     val addonSubtitles: List<Subtitle> = emptyList(),
     val isLoadingAddonSubtitles: Boolean = false,
     val selectedAddonSubtitle: Subtitle? = null,
+    /** Dual subtitles: the second track shown above (or at the top), null when off. */
+    val secondAddonSubtitle: Subtitle? = null,
+    val secondSubtitleStyle: SecondSubtitleStyle = SecondSubtitleStyle(),
     val addonSubtitlesError: String? = null,
     val installedSubtitleAddonOrder: List<String> = emptyList(),
     // Episodes/streams side panel (for series)
@@ -223,6 +227,8 @@ data class PlayerUiState(
     val playbackIssueReportStatus: PlaybackIssueReportStatus = PlaybackIssueReportStatus.Idle,
     val playbackIssueReportId: String? = null,
     val playbackIssueReportError: String? = null,
+    /** The report button was pressed: the confirm dialog is up, nothing sent yet. */
+    val showReportConfirm: Boolean = false,
     val pendingSeekPosition: Long? = null, // For resuming from saved progress
     // Parental guide overlay
     val parentalWarnings: List<ParentalWarning> = emptyList(),
@@ -260,6 +266,8 @@ data class PlayerUiState(
     // Aspect ratio / resize mode
     val resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT,
     val aspectMode: AspectMode = AspectMode.ORIGINAL,
+    /** The fine-adjust card's edge crops, used while [aspectMode] is CUSTOM. */
+    val customAspectCrop: AspectCrop = AspectCrop.Zero,
     /** A vertical video (such as a Short): its aspect is fixed to the video's own shape. */
     val isPortraitVideo: Boolean = false,
     val tunneledSurfaceFill: Boolean = false,
@@ -392,6 +400,11 @@ sealed class PlayerEvent {
     data class OnSelectSubtitleTrack(val index: Int) : PlayerEvent()
     data object OnDisableSubtitles : PlayerEvent()
     data class OnSelectAddonSubtitle(val subtitle: Subtitle) : PlayerEvent()
+    /** Dual subtitles: pick (or clear, with null) the second track. */
+    data class OnSelectSecondAddonSubtitle(val subtitle: Subtitle?) : PlayerEvent()
+    data class OnSetSecondSubtitleStyle(
+        val change: (SecondSubtitleStyle) -> SecondSubtitleStyle
+    ) : PlayerEvent()
     data class OnSetPlaybackSpeed(val speed: Float) : PlayerEvent()
     data object OnToggleControls : PlayerEvent()
     data object OnShowAudioOverlay : PlayerEvent()
@@ -441,6 +454,8 @@ sealed class PlayerEvent {
     data object OnDismissTransientOverlay : PlayerEvent()
     data object OnRetry : PlayerEvent()
     data object OnReportPlaybackIssue : PlayerEvent()
+    data object OnConfirmPlaybackIssueReport : PlayerEvent()
+    data object OnDismissPlaybackIssueReport : PlayerEvent()
     data object OnParentalGuideHide : PlayerEvent()
     data class OnShowDisplayModeInfo(val info: DisplayModeInfo) : PlayerEvent()
     data object OnHideDisplayModeInfo : PlayerEvent()
@@ -468,6 +483,10 @@ sealed class PlayerEvent {
     data class OnSetSubtitleShadowSize(val size: Int) : PlayerEvent()
     data object OnResetSubtitleDefaults : PlayerEvent()
     data object OnToggleAspectRatio : PlayerEvent()
+    /** The fine-adjust card moved an edge: CUSTOM aspect with this crop. */
+    data class OnCustomAspectCropChanged(val crop: AspectCrop) : PlayerEvent()
+    /** The fine-adjust card's Reset: back to the fit preset with no crop. */
+    data object OnResetAspectCustom : PlayerEvent()
     data object OnSwitchInternalPlayerEngine : PlayerEvent()
     data object OnSwitchToMpvPlayer : PlayerEvent()
     data object OnShowStreamInfo : PlayerEvent()

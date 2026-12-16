@@ -1,4 +1,4 @@
-package com.nuvio.tv.youtube
+﻿package com.nuvio.tv.youtube
 
 import java.util.Locale
 
@@ -15,11 +15,6 @@ import java.util.Locale
 internal object YouTubeCaptionTracks {
     private const val FALLBACK_LANGUAGE = "en"
 
-    /** One `<AdaptationSet>` per caption track, as the engine's manifest builder writes them. */
-    private val adaptationSet = Regex(
-        "<AdaptationSet\\b[^>]*>.*?</AdaptationSet>",
-        RegexOption.DOT_MATCHES_ALL
-    )
     private val timedTextUrl = Regex("<BaseURL>([^<]*timedtext[^<]*)</BaseURL>")
     private val translatedLanguage = Regex("[?&]tlang=([^&]+)")
 
@@ -50,24 +45,39 @@ internal object YouTubeCaptionTracks {
 
         var removed = 0
         var kept = 0
-        val limited = adaptationSet.replace(mpd) { set ->
-            val urls = timedTextUrl.findAll(set.value)
+        // Linear scan instead of a DOT_MATCHES_ALL regex over the whole manifest: on a slow
+        // box the regex took seconds of the publish time before playback could start.
+        val out = StringBuilder(mpd.length)
+        var pos = 0
+        while (true) {
+            val start = mpd.indexOf("<AdaptationSet", pos)
+            if (start < 0) break
+            val closeEnd = mpd.indexOf("</AdaptationSet>", start)
+            if (closeEnd < 0) break
+            val setEnd = closeEnd + "</AdaptationSet>".length
+            val setText = mpd.substring(start, setEnd)
+            val urls = timedTextUrl.findAll(setText)
                 .map { it.groupValues[1].replace("&amp;", "&") }
                 .toList()
             // Video and audio sets have no timedtext URL; leave them completely alone.
-            if (urls.isEmpty()) return@replace set.value
-            val translations = urls.mapNotNull { url ->
-                translatedLanguage.find(url)?.groupValues?.get(1)?.let(::normalize)
-            }
-            val translatedOnly = translations.isNotEmpty() && translations.size == urls.size
-            if (translatedOnly && translations.none { it in keep }) {
-                removed++
-                ""
+            val drop = if (urls.isEmpty()) {
+                false
             } else {
-                kept++
-                set.value
+                val translations = urls.mapNotNull { url ->
+                    translatedLanguage.find(url)?.groupValues?.get(1)?.let(::normalize)
+                }
+                translations.isNotEmpty() && translations.size == urls.size && translations.none { it in keep }
             }
+            out.append(mpd, pos, start)
+            if (drop) {
+                removed++
+            } else {
+                if (urls.isNotEmpty()) kept++
+                out.append(setText)
+            }
+            pos = setEnd
         }
+        out.append(mpd, pos, mpd.length)
 
         if (removed > 0 || kept > 0) {
             android.util.Log.i(
@@ -75,7 +85,7 @@ internal object YouTubeCaptionTracks {
                 "caption tracks kept=$kept removed=$removed languages=$keep"
             )
         }
-        return limited
+        return out.toString()
     }
 
     private fun deviceLanguages(): List<String> =

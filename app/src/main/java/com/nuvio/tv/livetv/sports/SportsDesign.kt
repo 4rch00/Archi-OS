@@ -841,7 +841,9 @@ internal fun SectionHeader(
     /** In a list that already spaces its items: 0, so the heading sits one card gap above its cards. */
     bottom: Dp = 6.dp,
     /** Beside buttons that set the row's own spacing: 0. */
-    top: Dp = SportsSpace.SectionTop
+    top: Dp = SportsSpace.SectionTop,
+    /** What [count] counts ("channel"/"game"), for headings that don't count games. */
+    countNoun: String? = null
 ) {
     Row(modifier.fillMaxWidth().padding(top = top, bottom = bottom), verticalAlignment = Alignment.CenterVertically) {
         if (live) {
@@ -850,7 +852,11 @@ internal fun SectionHeader(
         }
         LiveText(title, color = if (live) Color.White else Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Black)
         Spacer(Modifier.weight(1f))
-        count?.let { LiveText(if (it == 1) "1 game" else "$it games", color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold) }
+        count?.let {
+            val text = if (countNoun == null) (if (it == 1) "1 game" else "$it games")
+                else (if (it == 1) "1 $countNoun" else "$it ${countNoun}s")
+            LiveText(text, color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold)
+        }
     }
 }
 

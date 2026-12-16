@@ -277,6 +277,10 @@ fun SportsScreen(
         derivedStateOf(structuralEqualityPolicy()) { focusedGameId != null }
     }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    // A game page opened by holding OK: the still-held key's repeats and release must not click
+    // through on the new page (see the guard around GamePage below).
+    var holdOpened by remember { mutableStateOf(false) }
+    var holdOpenedAt by remember { mutableStateOf(0L) }
     // The page the open game came from (the Calendar): Back goes back there, not to the hub.
     var fromRoute by rememberSaveable { mutableStateOf<String?>(null) }
     var fromLabel by rememberSaveable { mutableStateOf<String?>(null) }
@@ -420,7 +424,9 @@ fun SportsScreen(
         watchRequest = WatchRequest(event, settings.gameAutoplay, visibleMatches)
     }
 
-    fun openGame(event: SportsEvent) {
+    fun openGame(event: SportsEvent, viaHold: Boolean = false) {
+        holdOpened = viaHold
+        holdOpenedAt = android.os.SystemClock.uptimeMillis()
         if (settings.gameAutoplay != SportsAutoplayMode.OFF && event.state == GameState.LIVE) watchNow(event)
         else openId = event.id
     }
@@ -621,7 +627,24 @@ fun SportsScreen(
                     onQuickWatch = ::quickWatch
                 )
             }
-            opened != null -> GamePage(
+            opened != null -> Box(
+                Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+                    // Opened by holding OK: swallow that same press's repeats and its release, so
+                    // letting go here cannot click through to watch the channel full screen.
+                    if (!holdOpened) return@onPreviewKeyEvent false
+                    val k = e.nativeKeyEvent.keyCode
+                    val ok = k == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k == android.view.KeyEvent.KEYCODE_ENTER ||
+                        k == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || k == android.view.KeyEvent.KEYCODE_BUTTON_A
+                    if (!ok) return@onPreviewKeyEvent false
+                    if (android.os.SystemClock.uptimeMillis() - holdOpenedAt > 1_500L) {
+                        holdOpened = false
+                        return@onPreviewKeyEvent false
+                    }
+                    if (e.type == KeyEventType.KeyUp) holdOpened = false
+                    true
+                }
+            ) {
+            GamePage(
                 ev = opened,
                 matches = matches[opened.id].orEmpty(),
                 follows = follows,
@@ -670,6 +693,7 @@ fun SportsScreen(
                     }
                 }
             )
+            }
             // Left at the start of a row stays put (Back is the way up to the top), so paging back
             // through past games doesn't throw you up to the top bar or open the menu. From the top
             // bar, Left still opens Nuvio's menu.
@@ -724,6 +748,7 @@ fun SportsScreen(
                 viewModel = viewModel,
                 // Opened here: Back comes back here.
                 onOpen = { ev -> fromRoute = null; fromLabel = null; openGame(ev) },
+                onOpenHold = { ev -> fromRoute = null; fromLabel = null; openGame(ev, viaHold = true) },
                 onQuickWatch = ::quickWatch,
                 onPlay = ::playOrOpen,
                 onPick = { picker = true },
@@ -902,6 +927,7 @@ private fun SportsHub(
     videoSlot: @Composable (Modifier) -> Unit,
     viewModel: SportsViewModel,
     onOpen: (SportsEvent) -> Unit,
+    onOpenHold: (SportsEvent) -> Unit = onOpen,
     onQuickWatch: (SportsEvent) -> Unit,
     /** OK on a game card: play its first channel (or open the page when it has none). */
     onPlay: (SportsEvent) -> Unit,
@@ -1244,6 +1270,7 @@ private fun SportsHub(
             onShowAll = { onChip(CHIP_ALL) },
             onPick = onPick,
             onOpen = onOpen,
+            onOpenHold = onOpenHold,
             onQuickWatch = onQuickWatch,
             onPlay = onPlay,
             leaguesLine = if (effectiveChip == CHIP_ALL && leagueView == null) leaguesLine else null,
@@ -1329,12 +1356,13 @@ private fun SportsHub(
                 onReturned = { focusedOnce = true; onRowsReturned(); onReturned() },
                 jumpToHero = contentJump,
                 onOpen = onOpen,
+                onOpenHold = onOpenHold,
                 onQuickWatch = onQuickWatch,
                 onPlay = onPlay,
                 onPick = onPick
             )
             LiveText(
-                if (videoOn) "OK: game info  ·  Hold OK: watch it in the window  ·  ◀ ▶ through a row" else "OK: game info  ·  Hold OK: watch it  ·  ◀ ▶ through a row",
+                sportsOkHint(videoOn, settings.tapOpensGameInfo, throughRow = true),
                 color = NuvioTheme.colors.TextTertiary, size = 10.sp,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 8.dp)
             )
@@ -1391,7 +1419,7 @@ private fun SportsHub(
         }
     }
     LiveText(
-        if (videoOn) "OK: game info  ·  Hold OK: watch it in the window" else "OK: game info  ·  Hold OK: watch it",
+        sportsOkHint(videoOn, settings.tapOpensGameInfo, throughRow = false),
         color = NuvioTheme.colors.TextTertiary, size = 10.sp,
         modifier = Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 8.dp)
     )
@@ -1424,6 +1452,13 @@ internal fun SportsScoresToggle(
         labelOnFocus = true,
         onClick = onToggle
     )
+}
+
+/** The bottom-left OK hint, following the tap/hold swap (and whether the video window is on). */
+private fun sportsOkHint(videoOn: Boolean, tapOpensInfo: Boolean, throughRow: Boolean): String {
+    val watch = "watch it" + if (videoOn) " in the window" else ""
+    val base = if (tapOpensInfo) "OK: game info  ·  Hold OK: $watch" else "OK: $watch  ·  Hold OK: game info"
+    return if (throughRow) "$base  ·  ◀ ▶ through a row" else base
 }
 
 /** The top bar of every Sports page: the pages and buttons ([filters]), then the time. */
@@ -1471,6 +1506,7 @@ private fun GameList(
     onShowAll: () -> Unit,
     onPick: () -> Unit,
     onOpen: (SportsEvent) -> Unit,
+    onOpenHold: (SportsEvent) -> Unit = onOpen,
     onQuickWatch: (SportsEvent) -> Unit,
     /** OK on a game card: play its first channel (or open the page when it has none). */
     onPlay: (SportsEvent) -> Unit,
@@ -1498,26 +1534,20 @@ private fun GameList(
             LeaguesBar(leaguesLine, if (leaguesBarReq != null) Modifier.focusRequester(leaguesBarReq) else Modifier, onClick = onChooseLeagues)
         }
         if (networkTiles.isNotEmpty()) {
-            item(key = "networks_label") { SectionHeader("CHANNELS", count = networkTiles.size) }
-            // Compact cards, side by side (up to 4 per row) so the channels take less height.
-            networkTiles.chunked(4).forEach { row ->
-                item(key = "net_" + row.first().network.id) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { t ->
-                            NetworkCard(
-                                name = t.network.name, mark = t.network.mark, color = t.network.color,
-                                logo = t.lead?.logo, others = t.others.size,
-                                line = t.lead?.name ?: "Not found. Choose one under League Networks",
-                                live = false, found = t.lead != null,
-                                playing = playingKey != null && (t.lead?.key == playingKey || t.others.any { it.key == playingKey }),
-                                modifier = Modifier.weight(1f),
-                                compact = true,
-                                onClick = { onPlayNetwork(t) },
-                                onLongClick = { onNetworkOptions(t) }
-                            )
-                        }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
+            item(key = "networks_label") { SectionHeader("CHANNELS", count = networkTiles.size, countNoun = "channel") }
+            // One full-width row per network, the shape of a Coming Up game: a whole row is the
+            // target and the name reads at list size, not as a small card in a row of four.
+            networkTiles.forEach { t ->
+                item(key = "net_" + t.network.id) {
+                    NetworkRow(
+                        name = t.network.name, mark = t.network.mark, color = t.network.color,
+                        logo = t.lead?.logo, others = t.others.size,
+                        line = t.lead?.name ?: "Not found. Choose one under League Networks",
+                        live = false, found = t.lead != null,
+                        playing = playingKey != null && (t.lead?.key == playingKey || t.others.any { it.key == playingKey }),
+                        onClick = { onPlayNetwork(t) },
+                        onLongClick = { onNetworkOptions(t) }
+                    )
                 }
             }
         }
@@ -1550,7 +1580,7 @@ private fun GameList(
                                 playing = playing(ev),
                                 modifier = Modifier.weight(1f).then(if (i == 0) rowFirst else Modifier).focusRequester(requesterFor(ev.id)),
                                 onClick = { if (settings.tapOpensGameInfo) onOpen(ev) else onPlay(ev) },
-                                onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpen(ev) }
+                                onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpenHold(ev) }
                             )
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1584,7 +1614,7 @@ private fun GameList(
                                 playing = playing(ev),
                                 modifier = Modifier.weight(1f).then(if (i == 0) rowFirst else Modifier).focusRequester(requesterFor(ev.id)),
                                 onClick = { if (settings.tapOpensGameInfo) onOpen(ev) else onPlay(ev) },
-                                onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpen(ev) }
+                                onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpenHold(ev) }
                             )
                         }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1717,8 +1747,10 @@ private fun NowPlayingPanel(
     if (ev == null) {
         Box(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(14.dp)) {
             LiveText(
-                if (playingKey == null) "Hold OK on a game to watch it here while you browse. OK opens the game info."
-                else "Playing a channel that isn't showing a game from this page.",
+                if (playingKey == null) {
+                    if (settings.tapOpensGameInfo) "Hold OK on a game to watch it here while you browse. OK opens the game info."
+                    else "OK on a game to watch it here while you browse. Hold OK opens the game info."
+                } else "Playing a channel that isn't showing a game from this page.",
                 color = SportsLook.Dim, size = 12.sp, maxLines = 3
             )
         }

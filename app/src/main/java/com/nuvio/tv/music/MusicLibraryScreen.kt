@@ -68,13 +68,17 @@ import androidx.tv.material3.Text
 import com.music.bitchord.data.model.Song
 
 private enum class LibraryFilter(@androidx.annotation.StringRes val labelRes: Int) {
-    RECENTS(R.string.music_section_recently_played),
     LIKED(R.string.music_p2_liked_songs),
     PLAYLISTS(R.string.music_section_playlists),
     ARTISTS(R.string.music_library_followed_artists),
+    RECENTS(R.string.music_section_recently_played),
     DOWNLOADS(R.string.music_downloads_title)
 }
 
+/**
+ * Library as the mockup draws it: a list of what you keep on the left (liked songs, playlists,
+ * followed artists, recent plays, downloads), and the chosen one filling the right.
+ */
 @Composable
 internal fun MusicLibraryScreen(
     liked: List<Song>,
@@ -99,496 +103,357 @@ internal fun MusicLibraryScreen(
     onPlayDownloaded: (List<Song>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val playback by MusicPlayer.state.collectAsState()
+    val playback by MusicPlayer.stableState.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
-    var filter by remember { mutableStateOf(LibraryFilter.RECENTS) }
-    val firstFilterFocus = remember { FocusRequester() }
+    var filter by remember { mutableStateOf(LibraryFilter.LIKED) }
     val contentState = rememberLazyListState()
+    var washSeed by remember { mutableStateOf<String?>(null) }
+    StageWashEffect(filter) { washSeed }
 
     val downloadedSongs = remember(downloads.completed) { downloads.completed.map { it.song } }
     val likedCount = liked.size + accountLiked.size
     val playlistCount = playlists.size + accountPlaylists.size
+    val signedIn = accountName != null
+    val currentId = playback.song?.videoId
+    val onWash: (String?) -> Unit = { washSeed = it }
 
     LaunchedEffect(filter) {
-        runCatching { contentState.animateScrollToItem(0) }
+        washSeed = null
+        runCatching { contentState.scrollToItem(0) }
     }
 
     Row(
         modifier
             .fillMaxSize()
-            .padding(horizontal = 26.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(26.dp)
+            .padding(start = StageFrameX, end = StageFrameX, top = 20.mpx),
+        horizontalArrangement = Arrangement.spacedBy(40.mpx)
     ) {
-        Column(Modifier.width(330.dp).fillMaxHeight()) {
-            Text(
-                text = stringResource(R.string.music_tab_library),
-                color = MusicPalette.text,
-                fontFamily = MusicDisplay,
-                fontSize = 40.sp,
-                lineHeight = 43.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.music_p2_your_likes_playlists_and_listening),
-                color = MusicPalette.textSecondary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
-            )
-            Spacer(Modifier.height(14.dp))
-
-            LibraryRailAccount(
-                accountName = accountName,
-                onSignIn = onSignIn,
-                onManage = onManageAccount
-            )
-            if (accountName != null) {
-                Spacer(Modifier.height(8.dp))
-                LibraryActionButton(
-                    icon = Icons.Default.Refresh,
-                    label = if (accountLoading) stringResource(R.string.music_p2_refreshing) else stringResource(R.string.music_p2_refresh_youtube_music),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onRefreshAccount
+        Column(
+            Modifier
+                .width(420.mpx)
+                .fillMaxHeight()
+                .padding(top = 6.mpx),
+            verticalArrangement = Arrangement.spacedBy(6.mpx)
+        ) {
+            LibraryFilter.entries.forEach { entry ->
+                StageSideItem(
+                    label = stringResource(entry.labelRes),
+                    count = when (entry) {
+                        LibraryFilter.LIKED -> likedCount
+                        LibraryFilter.PLAYLISTS -> playlistCount
+                        LibraryFilter.ARTISTS -> accountArtists.size
+                        LibraryFilter.RECENTS -> recents.size
+                        LibraryFilter.DOWNLOADS -> downloads.completed.size
+                    },
+                    selected = filter == entry,
+                    onClick = { filter = entry }
                 )
             }
-            Spacer(Modifier.height(14.dp))
-
-            LibraryFilterRow(
-                icon = Icons.Default.Schedule,
-                label = stringResource(LibraryFilter.RECENTS.labelRes),
-                count = recents.size,
-                selected = filter == LibraryFilter.RECENTS,
-                modifier = Modifier.focusRequester(firstFilterFocus),
-                onSelect = { filter = LibraryFilter.RECENTS }
-            )
-            Spacer(Modifier.height(6.dp))
-            LibraryFilterRow(
-                icon = Icons.Default.Favorite,
-                label = stringResource(LibraryFilter.LIKED.labelRes),
-                count = likedCount,
-                selected = filter == LibraryFilter.LIKED,
-                onSelect = { filter = LibraryFilter.LIKED }
-            )
-            Spacer(Modifier.height(6.dp))
-            LibraryFilterRow(
-                icon = Icons.Default.PlaylistPlay,
-                label = stringResource(LibraryFilter.PLAYLISTS.labelRes),
-                count = playlistCount,
-                selected = filter == LibraryFilter.PLAYLISTS,
-                onSelect = { filter = LibraryFilter.PLAYLISTS }
-            )
-            Spacer(Modifier.height(6.dp))
-            LibraryFilterRow(
-                icon = Icons.Default.Person,
-                label = stringResource(LibraryFilter.ARTISTS.labelRes),
-                count = accountArtists.size,
-                selected = filter == LibraryFilter.ARTISTS,
-                onSelect = { filter = LibraryFilter.ARTISTS }
-            )
-            Spacer(Modifier.height(6.dp))
-            LibraryFilterRow(
-                icon = Icons.Default.Download,
-                label = stringResource(LibraryFilter.DOWNLOADS.labelRes),
-                count = downloads.completed.size,
-                selected = filter == LibraryFilter.DOWNLOADS,
-                onSelect = { filter = LibraryFilter.DOWNLOADS }
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            RailNewPlaylistButton(onClick = onCreatePlaylist)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (downloads.totalBytes > 0L) {
-                    "${formatDownloadBytes(downloads.totalBytes)} on this device"
-                } else {
-                    stringResource(R.string.music_p2_nothing_downloaded_yet)
-                },
-                color = MusicPalette.textMuted,
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            Spacer(Modifier.height(14.mpx))
+            StageButton(
+                label = stringResource(R.string.music_action_new_playlist),
+                icon = Icons.Default.Add,
+                onClick = onCreatePlaylist
             )
         }
 
-        LazyColumn(
-            state = contentState,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item(key = "library-hero") {
-                val hero = when (filter) {
-                    LibraryFilter.RECENTS -> {
-                        val canPlay = recents.isNotEmpty()
-                        LibraryHeroModel(
-                            badge = stringResource(R.string.music_p2_your_history),
-                            title = stringResource(R.string.music_section_jump_back_in),
-                            subtitle = if (canPlay) {
-                                "${recents.size} tracks · pick up where you left off"
-                            } else {
-                                stringResource(R.string.music_p2_tracks_you_play_will_appear)
-                            },
-                            artworkUrl = recents.firstOrNull()?.thumbnailUrl,
-                            primaryLabel = stringResource(R.string.music_action_play),
-                            onPrimary = if (canPlay) ({ onPlayRecents(0) }) else null,
-                            secondaryLabel = if (recents.size > 1) stringResource(R.string.music_p2_shuffle) else null,
-                            onSecondary = if (recents.size > 1) {
-                                ({ onPlayRecents(recents.indices.random()) })
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                    LibraryFilter.LIKED -> {
-                        val firstPlay: (() -> Unit)? = when {
-                            accountLiked.isNotEmpty() -> ({ onPlayAccountLiked(0) })
-                            liked.isNotEmpty() -> ({ onPlayLiked(0) })
-                            else -> null
-                        }
-                        LibraryHeroModel(
-                            badge = stringResource(R.string.music_p2_liked_songs),
-                            title = stringResource(R.string.music_section_songs_you_love),
-                            subtitle = if (likedCount > 0) {
-                                "$likedCount tracks · the ones you keep coming back to"
-                            } else {
-                                stringResource(R.string.music_p2_songs_you_like_will_appear)
-                            },
-                            artworkUrl = (accountLiked.firstOrNull() ?: liked.firstOrNull())?.thumbnailUrl,
-                            primaryLabel = stringResource(R.string.music_action_play),
-                            onPrimary = firstPlay
-                        )
-                    }
-                    LibraryFilter.PLAYLISTS -> {
-                        val firstLocal = playlists.firstOrNull()
-                        LibraryHeroModel(
-                            badge = stringResource(R.string.music_p2_collection),
-                            title = stringResource(R.string.music_section_your_collection),
-                            subtitle = if (playlistCount > 0) {
-                                "$playlistCount playlists · on this device and YouTube Music"
-                            } else {
-                                stringResource(R.string.music_p2_create_a_playlist_then_add)
-                            },
-                            artworkUrl = accountPlaylists.firstOrNull()?.thumbnailUrl
-                                ?: playlists.firstOrNull()?.songs?.firstOrNull()?.thumbnailUrl,
-                            primaryLabel = stringResource(R.string.music_action_new_playlist),
-                            onPrimary = onCreatePlaylist,
-                            secondaryLabel = if (firstLocal != null) stringResource(R.string.music_p2_open_first) else null,
-                            onSecondary = if (firstLocal != null) {
-                                ({ onOpenPlaylist(firstLocal) })
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                    LibraryFilter.ARTISTS -> {
-                        val firstArtist = accountArtists.firstOrNull()
-                        LibraryHeroModel(
-                            badge = stringResource(R.string.music_p2_collection),
-                            title = stringResource(R.string.music_library_followed_artists),
-                            subtitle = when {
-                                accountName == null -> stringResource(R.string.music_p2_sign_in_to_youtube_music)
-                                accountArtists.isNotEmpty() -> "${accountArtists.size} artists · the ones you follow on YouTube Music"
-                                else -> stringResource(R.string.music_library_followed_artists_empty)
-                            },
-                            artworkUrl = firstArtist?.thumbnailUrl,
-                            primaryLabel = stringResource(R.string.music_action_play),
-                            onPrimary = null
-                        )
-                    }
-                    LibraryFilter.DOWNLOADS -> {
-                        LibraryHeroModel(
-                            badge = stringResource(R.string.music_p2_offline),
-                            title = stringResource(R.string.music_section_offline_library),
-                            subtitle = if (downloadedSongs.isEmpty()) {
-                                stringResource(R.string.music_p2_save_albums_and_playlists_for)
-                            } else {
-                                "${downloadedSongs.size} tracks · " +
-                                    "${formatDownloadBytes(downloads.totalBytes)} · plays offline"
-                            },
-                            artworkUrl = downloadedSongs.firstOrNull()?.thumbnailUrl,
-                            primaryLabel = stringResource(R.string.music_action_open_downloads),
-                            onPrimary = onOpenDownloads,
-                            secondaryLabel = if (downloadedSongs.isNotEmpty()) stringResource(R.string.music_action_play_all) else null,
-                            onSecondary = if (downloadedSongs.isNotEmpty()) {
-                                ({ onPlayDownloaded(downloadedSongs, 0) })
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                }
-                LibraryHero(hero)
-            }
-
-            when (filter) {
-                LibraryFilter.RECENTS -> {
-                    item(key = "recents-header") {
-                        LibrarySectionHeader(
-                            icon = Icons.Default.Schedule,
-                            title = stringResource(R.string.music_section_recently_played),
-                            count = recents.size,
-                            horizontalPadding = 0.dp,
-                            onPlayAll = if (recents.isNotEmpty()) {
-                                { onPlayRecents(0) }
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                    if (recents.isEmpty()) {
-                        item(key = "recents-empty") {
-                            LibraryHint(
-                                icon = Icons.Default.Schedule,
-                                text = stringResource(R.string.music_p2_tracks_you_play_will_appear),
-                                horizontalPadding = 0.dp
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            val hasBar = signedIn || filter == LibraryFilter.DOWNLOADS ||
+                (filter == LibraryFilter.LIKED && likedCount > 0) ||
+                (filter == LibraryFilter.RECENTS && recents.isNotEmpty())
+            if (hasBar) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.mpx, bottom = 16.mpx),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.mpx)
+                ) {
+                    when (filter) {
+                        LibraryFilter.LIKED -> if (likedCount > 0) {
+                            val useAccount = accountLiked.isNotEmpty()
+                            val size = if (useAccount) accountLiked.size else liked.size
+                            val play: (Int) -> Unit = if (useAccount) onPlayAccountLiked else onPlayLiked
+                            StageButton(
+                                label = stringResource(R.string.music_action_play_all),
+                                icon = Icons.Default.PlayArrow,
+                                primary = true,
+                                onClick = { play(0) }
                             )
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = recents,
-                            key = { index, song -> "recent:${song.videoId}#$index" }
-                        ) { index, song ->
-                            MusicTrackRow(
-                                song = song,
-                                index = index,
-                                isCurrent = playback.song?.videoId == song.videoId,
-                                isPlaying = playback.isPlaying &&
-                                    playback.song?.videoId == song.videoId,
-                                onClick = { onPlayRecents(index) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                LibraryFilter.LIKED -> {
-                    if (accountName != null) {
-                        item(key = "account-liked-header") {
-                            LibrarySectionHeader(
-                                icon = Icons.Default.Favorite,
-                                title = stringResource(R.string.music_section_liked_youtube),
-                                count = accountLiked.size,
-                                horizontalPadding = 0.dp,
-                                onPlayAll = if (accountLiked.isNotEmpty()) {
-                                    { onPlayAccountLiked(0) }
-                                } else {
-                                    null
-                                }
-                            )
-                        }
-                        if (accountLoading && accountLiked.isEmpty()) {
-                            item(key = "account-liked-loading") {
-                                LibraryHint(
-                                    icon = Icons.Default.AccountCircle,
-                                    text = stringResource(R.string.music_p2_loading_your_youtube_music_likes),
-                                    horizontalPadding = 0.dp
-                                )
-                            }
-                        } else if (accountLiked.isEmpty()) {
-                            item(key = "account-liked-empty") {
-                                LibraryHint(
-                                    icon = Icons.Default.Favorite,
-                                    text = stringResource(R.string.music_p2_songs_you_like_on_youtube),
-                                    horizontalPadding = 0.dp
-                                )
-                            }
-                        } else {
-                            itemsIndexed(
-                                items = accountLiked,
-                                key = { index, song -> "account-liked:${song.videoId}#$index" }
-                            ) { index, song ->
-                                MusicTrackRow(
-                                    song = song,
-                                    index = index,
-                                    isCurrent = playback.song?.videoId == song.videoId,
-                                    isPlaying = playback.isPlaying && playback.song?.videoId == song.videoId,
-                                    onClick = { onPlayAccountLiked(index) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-
-                    item(key = "local-liked-header") {
-                        LibrarySectionHeader(
-                            icon = Icons.Default.Favorite,
-                            title = if (accountName != null) stringResource(R.string.music_p2_liked_on_this_device) else stringResource(R.string.music_p2_liked_songs),
-                            count = liked.size,
-                            horizontalPadding = 0.dp,
-                            onPlayAll = if (liked.isNotEmpty()) {
-                                { onPlayLiked(0) }
-                            } else {
-                                null
-                            }
-                        )
-                    }
-                    if (liked.isEmpty()) {
-                        item(key = "local-liked-empty") {
-                            LibraryHint(
-                                icon = Icons.Default.Favorite,
-                                text = stringResource(R.string.music_p2_songs_you_like_heart),
-                                horizontalPadding = 0.dp
-                            )
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = liked,
-                            key = { index, song -> "liked:${song.videoId}#$index" }
-                        ) { index, song ->
-                            MusicTrackRow(
-                                song = song,
-                                index = index,
-                                isCurrent = playback.song?.videoId == song.videoId,
-                                isPlaying = playback.isPlaying && playback.song?.videoId == song.videoId,
-                                onClick = { onPlayLiked(index) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
-                LibraryFilter.PLAYLISTS -> {
-                    if (accountName != null) {
-                        item(key = "account-playlists-header") {
-                            LibrarySectionHeader(
-                                icon = Icons.Default.PlaylistPlay,
-                                title = stringResource(R.string.music_section_from_youtube),
-                                count = accountPlaylists.size,
-                                horizontalPadding = 0.dp
-                            )
-                        }
-                        if (accountPlaylists.isEmpty()) {
-                            item(key = "account-playlists-empty") {
-                                LibraryHint(
-                                    icon = Icons.Default.PlaylistPlay,
-                                    text = stringResource(R.string.music_p2_playlists_from_your_youtube_music),
-                                    horizontalPadding = 0.dp
-                                )
-                            }
-                        } else {
-                            item(key = "account-playlists-grid") {
-                                LibraryTileGrid(
-                                    items = accountPlaylists.map { playlist ->
-                                        LibraryTile(
-                                            artworkUrl = playlist.thumbnailUrl,
-                                            title = playlist.title,
-                                            subtitle = playlist.count?.let {
-                                                "$it track" + if (it == 1) "" else "s"
-                                            } ?: "YouTube Music",
-                                            onClick = { onOpenAccountPlaylist(playlist) }
-                                        )
+                            if (size > 1) {
+                                StageButton(
+                                    label = stringResource(R.string.music_p2_shuffle),
+                                    icon = Icons.Default.Shuffle,
+                                    onClick = {
+                                        // Shuffle mode first, so the whole list is mixed, not just where it starts.
+                                        MusicPlayer.setShuffle(true)
+                                        play((0 until size).random())
                                     }
                                 )
                             }
                         }
+                        LibraryFilter.RECENTS -> if (recents.isNotEmpty()) {
+                            StageButton(
+                                label = stringResource(R.string.music_action_play_all),
+                                icon = Icons.Default.PlayArrow,
+                                primary = true,
+                                onClick = { onPlayRecents(0) }
+                            )
+                            if (recents.size > 1) {
+                                StageButton(
+                                    label = stringResource(R.string.music_p2_shuffle),
+                                    icon = Icons.Default.Shuffle,
+                                    onClick = {
+                                        MusicPlayer.setShuffle(true)
+                                        onPlayRecents(recents.indices.random())
+                                    }
+                                )
+                            }
+                        }
+                        LibraryFilter.DOWNLOADS -> {
+                            StageButton(
+                                label = stringResource(R.string.music_action_open_downloads),
+                                icon = Icons.Default.Download,
+                                primary = true,
+                                onClick = onOpenDownloads
+                            )
+                            if (downloadedSongs.isNotEmpty()) {
+                                StageButton(
+                                    label = stringResource(R.string.music_action_play_all),
+                                    icon = Icons.Default.PlayArrow,
+                                    onClick = { onPlayDownloaded(downloadedSongs, 0) }
+                                )
+                            }
+                        }
+                        else -> Unit
                     }
-
-                    item(key = "local-playlists-header") {
-                        LibrarySectionHeader(
-                            icon = Icons.Default.PlaylistPlay,
-                            title = stringResource(if (accountName != null) R.string.music_section_on_this_device else R.string.music_section_playlists),
-                            count = playlists.size,
-                            horizontalPadding = 0.dp
+                    if (signedIn) {
+                        StageButton(
+                            label = stringResource(
+                                if (accountLoading) R.string.music_stage_syncing else R.string.music_stage_sync
+                            ),
+                            icon = Icons.Default.Refresh,
+                            onClick = onRefreshAccount
                         )
                     }
-                    item(key = "local-playlists-grid") {
-                        LibraryTileGrid(
-                            items = playlists.map { playlist ->
-                                LibraryTile(
-                                    artworkUrl = playlist.songs.firstOrNull()?.thumbnailUrl,
+                    val note = when {
+                        filter == LibraryFilter.DOWNLOADS && downloadedSongs.isNotEmpty() ->
+                            stringResource(R.string.music_stage_songs_count, downloadedSongs.size) +
+                                " · " + formatDownloadBytes(downloads.totalBytes)
+                        filter == LibraryFilter.DOWNLOADS &&
+                            downloads.active.size + downloads.starting.size > 0 ->
+                            "${downloads.active.size + downloads.starting.size} downloading"
+                        signedIn -> accountName
+                        else -> null
+                    }
+                    if (note != null) {
+                        Text(
+                            text = note,
+                            color = StageInk2,
+                            fontSize = 24.msp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.mpx)
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                state = contentState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .stageFadeMask(top = 14.mpx),
+                contentPadding = PaddingValues(start = 20.mpx, end = 20.mpx, top = 4.mpx, bottom = 80.mpx)
+            ) {
+                when (filter) {
+                    LibraryFilter.LIKED -> when {
+                        likedCount == 0 && signedIn && accountLoading -> item(key = "liked-loading") {
+                            LibraryNote(stringResource(R.string.music_p2_loading_your_youtube_music_likes))
+                        }
+                        likedCount == 0 -> item(key = "liked-empty") {
+                            StageEmpty(
+                                icon = Icons.Default.Favorite,
+                                title = stringResource(R.string.music_stage_empty_liked_title),
+                                message = stringResource(R.string.music_p2_songs_you_like_heart)
+                            ) {
+                                if (!signedIn) {
+                                    StageButton(
+                                        label = stringResource(R.string.music_account_sign_in),
+                                        icon = Icons.Default.AccountCircle,
+                                        primary = true,
+                                        onClick = onSignIn
+                                    )
+                                }
+                            }
+                        }
+                        else -> {
+                            if (accountLiked.isNotEmpty()) {
+                                if (liked.isNotEmpty()) {
+                                    item(key = "liked-account-label") {
+                                        StageRowLabel(
+                                            title = stringResource(R.string.music_section_liked_youtube),
+                                            subtitle = accountLiked.size.toString(),
+                                            inset = 0.dp
+                                        )
+                                    }
+                                }
+                                stageTwoColumnItems("liked-account", accountLiked) { index, song ->
+                                    LibrarySong(song, song.videoId == currentId, onWash) { onPlayAccountLiked(index) }
+                                }
+                            }
+                            if (liked.isNotEmpty()) {
+                                if (accountLiked.isNotEmpty()) {
+                                    item(key = "liked-local-label") {
+                                        StageRowLabel(
+                                            title = stringResource(R.string.music_p2_liked_on_this_device),
+                                            subtitle = liked.size.toString(),
+                                            inset = 0.dp
+                                        )
+                                    }
+                                }
+                                stageTwoColumnItems("liked-local", liked) { index, song ->
+                                    LibrarySong(song, song.videoId == currentId, onWash) { onPlayLiked(index) }
+                                }
+                            }
+                        }
+                    }
+
+                    LibraryFilter.PLAYLISTS -> if (playlistCount == 0) {
+                        item(key = "playlists-empty") {
+                            StageEmpty(
+                                icon = Icons.Default.PlaylistPlay,
+                                title = stringResource(R.string.music_stage_empty_playlists_title),
+                                message = stringResource(R.string.music_p2_create_a_playlist_then_add)
+                            ) {
+                                StageButton(
+                                    label = stringResource(R.string.music_action_new_playlist),
+                                    icon = Icons.Default.Add,
+                                    primary = true,
+                                    onClick = onCreatePlaylist
+                                )
+                            }
+                        }
+                    } else {
+                        if (accountPlaylists.isNotEmpty()) {
+                            if (playlists.isNotEmpty()) {
+                                item(key = "playlists-account-label") {
+                                    StageRowLabel(
+                                        title = stringResource(R.string.music_section_from_youtube),
+                                        subtitle = accountPlaylists.size.toString(),
+                                        inset = 0.dp
+                                    )
+                                }
+                            }
+                            stageGridItems("playlists-account", accountPlaylists) { _, playlist ->
+                                StageCard(
+                                    title = playlist.title,
+                                    subtitle = playlist.count?.let {
+                                        stringResource(R.string.music_stage_songs_count, it)
+                                    } ?: stringResource(R.string.music_p2_music_playlist),
+                                    artUrl = playlist.thumbnailUrl,
+                                    menuItem = playlist.toShelfItem(),
+                                    onFocus = { washSeed = playlist.thumbnailUrl },
+                                    onClick = { onOpenAccountPlaylist(playlist) }
+                                )
+                            }
+                        }
+                        if (playlists.isNotEmpty()) {
+                            if (accountPlaylists.isNotEmpty()) {
+                                item(key = "playlists-local-label") {
+                                    StageRowLabel(
+                                        title = stringResource(R.string.music_section_on_this_device),
+                                        subtitle = playlists.size.toString(),
+                                        inset = 0.dp
+                                    )
+                                }
+                            }
+                            stageGridItems("playlists-local", playlists) { _, playlist ->
+                                val art = playlist.songs.firstOrNull()?.thumbnailUrl
+                                StageCard(
                                     title = playlist.name,
-                                    subtitle = pluralStringResource(R.plurals.music_track_count, playlist.songs.size, playlist.songs.size),
+                                    subtitle = pluralStringResource(
+                                        R.plurals.music_track_count,
+                                        playlist.songs.size,
+                                        playlist.songs.size
+                                    ),
+                                    artUrl = art,
+                                    menuSongs = playlist.songs.map { it.toSong() },
+                                    menuOpensPage = true,
+                                    onFocus = { washSeed = art },
                                     onClick = { onOpenPlaylist(playlist) }
                                 )
-                            } + LibraryTile(
-                                artworkUrl = null,
-                                title = stringResource(R.string.music_action_new_playlist),
-                                subtitle = stringResource(R.string.music_p2_create_a_playlist),
-                                isNew = true,
-                                onClick = onCreatePlaylist
-                            )
-                        )
+                            }
+                        }
                     }
-                }
 
-                LibraryFilter.ARTISTS -> {
-                    item(key = "artists-header") {
-                        LibrarySectionHeader(
-                            icon = Icons.Default.Person,
-                            title = stringResource(R.string.music_library_followed_artists),
-                            count = accountArtists.size,
-                            horizontalPadding = 0.dp
-                        )
-                    }
-                    when {
-                        accountName == null -> item(key = "artists-signin") {
-                            LibraryHint(
+                    LibraryFilter.ARTISTS -> when {
+                        !signedIn -> item(key = "artists-signin") {
+                            StageEmpty(
                                 icon = Icons.Default.AccountCircle,
-                                text = stringResource(R.string.music_p2_sign_in_to_youtube_music),
-                                horizontalPadding = 0.dp
-                            )
+                                title = stringResource(R.string.music_stage_empty_artists_signin_title),
+                                message = stringResource(R.string.music_p2_sign_in_to_youtube_music)
+                            ) {
+                                StageButton(
+                                    label = stringResource(R.string.music_account_sign_in),
+                                    icon = Icons.Default.AccountCircle,
+                                    primary = true,
+                                    onClick = onSignIn
+                                )
+                            }
                         }
                         accountArtists.isEmpty() -> item(key = "artists-empty") {
-                            LibraryHint(
-                                icon = Icons.Default.Person,
-                                text = stringResource(R.string.music_library_followed_artists_empty),
-                                horizontalPadding = 0.dp
-                            )
+                            if (accountLoading) {
+                                LibraryNote(stringResource(R.string.music_stage_syncing))
+                            } else {
+                                StageEmpty(
+                                    icon = Icons.Default.Person,
+                                    title = stringResource(R.string.music_stage_empty_artists_title),
+                                    message = stringResource(R.string.music_library_followed_artists_empty)
+                                )
+                            }
                         }
-                        else -> item(key = "artists-grid") {
-                            LibraryTileGrid(
-                                items = accountArtists.map { artist ->
-                                    LibraryTile(
-                                        artworkUrl = artist.thumbnailUrl,
-                                        title = artist.name,
-                                        subtitle = stringResource(R.string.music_p2_artist),
-                                        onClick = { onOpenAccountArtist(artist) }
-                                    )
-                                }
+                        else -> stageGridItems("artists", accountArtists) { _, artist ->
+                            StageCard(
+                                title = artist.name,
+                                subtitle = stringResource(R.string.music_p2_artist),
+                                artUrl = artist.thumbnailUrl,
+                                round = true,
+                                menuItem = artist.toShelfItem(),
+                                onFocus = { washSeed = artist.thumbnailUrl },
+                                onClick = { onOpenAccountArtist(artist) }
                             )
                         }
                     }
-                }
 
-                LibraryFilter.DOWNLOADS -> {
-                    item(key = "downloads-card") {
-                        DownloadsLibraryRow(
-                            count = downloads.completed.size,
-                            bytes = downloads.totalBytes,
-                            active = downloads.active.size + downloads.starting.size,
-                            onClick = onOpenDownloads,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item(key = "downloads-hint") {
-                        LibraryHint(
-                            icon = Icons.Default.Download,
-                            text = stringResource(R.string.music_p2_manage_downloads_retry_failures_and),
-                            horizontalPadding = 0.dp
-                        )
-                    }
-                    if (downloadedSongs.isNotEmpty()) {
-                        item(key = "downloaded-tracks-header") {
-                            LibrarySectionHeader(
-                                icon = Icons.Default.Download,
-                                title = stringResource(R.string.music_section_downloaded_tracks),
-                                count = downloadedSongs.size,
-                                horizontalPadding = 0.dp,
-                                onPlayAll = { onPlayDownloaded(downloadedSongs, 0) }
+                    LibraryFilter.RECENTS -> if (recents.isEmpty()) {
+                        item(key = "recents-empty") {
+                            StageEmpty(
+                                icon = Icons.Default.Schedule,
+                                title = stringResource(R.string.music_stage_empty_recents_title),
+                                message = stringResource(R.string.music_p2_tracks_you_play_will_appear)
                             )
                         }
-                        item(key = "downloaded-tracks-grid") {
-                            LibraryTileGrid(
-                                items = downloadedSongs.take(12).mapIndexed { index, song ->
-                                    LibraryTile(
-                                        artworkUrl = song.thumbnailUrl,
-                                        title = song.title,
-                                        subtitle = song.artist,
-                                        onClick = { onPlayDownloaded(downloadedSongs, index) }
-                                    )
-                                }
+                    } else {
+                        stageTwoColumnItems("recents", recents) { index, song ->
+                            LibrarySong(song, song.videoId == currentId, onWash) { onPlayRecents(index) }
+                        }
+                    }
+
+                    LibraryFilter.DOWNLOADS -> if (downloadedSongs.isEmpty()) {
+                        item(key = "downloads-empty") {
+                            StageEmpty(
+                                icon = Icons.Default.Download,
+                                title = stringResource(R.string.music_stage_empty_downloads_title),
+                                message = stringResource(R.string.music_p2_save_albums_and_playlists_for)
                             )
+                        }
+                    } else {
+                        stageTwoColumnItems("downloads", downloadedSongs) { index, song ->
+                            LibrarySong(song, song.videoId == currentId, onWash) {
+                                onPlayDownloaded(downloadedSongs, index)
+                            }
                         }
                     }
                 }
@@ -598,675 +463,89 @@ internal fun MusicLibraryScreen(
 }
 
 @Composable
-private fun LibraryRailAccount(
-    accountName: String?,
-    onSignIn: () -> Unit,
-    onManage: () -> Unit
+private fun LibrarySong(
+    song: Song,
+    playing: Boolean,
+    onWash: (String?) -> Unit,
+    onClick: () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(88.dp)
-            .clip(shape)
-            .background(if (focused) MusicPalette.surfaceFocused else MusicPalette.surface)
-            .border(2.dp, if (focused) Color.White else MusicPalette.border, shape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable { if (accountName == null) onSignIn() else onManage() }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(MusicPalette.accentSoft),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.AccountCircle,
-                contentDescription = null,
-                tint = MusicPalette.accent,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.music_p2_youtube_music_account),
-                color = MusicPalette.text,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = if (accountName == null) stringResource(R.string.music_p2_sign_in_to_youtube_music) else accountName,
-                color = MusicPalette.textSecondary,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Text(
-            text = stringResource(if (accountName == null) R.string.music_account_sign_in else R.string.music_account_manage),
-            color = if (focused) MusicPalette.text else MusicPalette.accent,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    StageTrackRow(
+        title = song.title,
+        artist = song.artist,
+        artUrl = song.thumbnailUrl,
+        right = song.durationText,
+        playing = playing,
+        menuSong = song,
+        onFocus = { onWash(song.thumbnailUrl) },
+        onClick = onClick
+    )
 }
 
 @Composable
-private fun LibraryFilterRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun LibraryNote(text: String) {
+    Text(
+        text = text,
+        color = StageInk3,
+        fontSize = 26.msp,
+        modifier = Modifier.padding(horizontal = 4.mpx, vertical = 24.mpx)
+    )
+}
+
+/** One entry of the left-hand list: tinted when it is the open one, white when focused. */
+@Composable
+internal fun StageSideItem(
     label: String,
     count: Int,
     selected: Boolean,
     modifier: Modifier = Modifier,
-    onSelect: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(shape)
-            .background(
-                when {
-                    selected -> Color.White
-                    focused -> MusicPalette.surfaceFocused
-                    else -> MusicPalette.surface.copy(alpha = 0.55f)
-                }
-            )
-            .border(
-                2.dp,
-                when {
-                    focused -> MusicPalette.accent
-                    selected -> Color.Transparent
-                    else -> MusicPalette.border.copy(alpha = 0.55f)
-                },
-                shape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onSelect)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (selected) MusicPalette.background else MusicPalette.accent,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = label,
-            color = if (selected) MusicPalette.background else MusicPalette.text,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = count.toString(),
-            color = if (selected) {
-                MusicPalette.background.copy(alpha = 0.55f)
-            } else {
-                MusicPalette.textMuted
-            },
-            fontSize = 11.5.sp
-        )
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = if (selected) MusicPalette.background.copy(alpha = 0.55f) else MusicPalette.textMuted,
-            modifier = Modifier.size(15.dp)
-        )
-    }
-}
-
-@Composable
-private fun RailNewPlaylistButton(onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                RoundedCornerShape(50)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            Icons.Default.Add,
-            contentDescription = null,
-            tint = if (focused) MusicPalette.background else MusicPalette.text,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = stringResource(R.string.music_action_new_playlist),
-            color = if (focused) MusicPalette.background else MusicPalette.text,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-private data class LibraryHeroModel(
-    val badge: String,
-    val title: String,
-    val subtitle: String,
-    val artworkUrl: String?,
-    val primaryLabel: String,
-    val onPrimary: (() -> Unit)?,
-    val secondaryLabel: String? = null,
-    val onSecondary: (() -> Unit)? = null
-)
-
-@Composable
-private fun LibraryHero(model: LibraryHeroModel) {
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MusicPalette.accent.copy(alpha = 0.28f),
-                        MusicPalette.surface,
-                        MusicPalette.background
-                    )
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-            .padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        MusicArtwork(
-            url = model.artworkUrl,
-            modifier = Modifier.size(144.dp),
-            cornerRadius = 14.dp,
-            iconSize = 44.dp,
-            artworkPx = 720
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = model.badge,
-                color = MusicPalette.accentTeal,
-                fontSize = 9.5.sp,
-                letterSpacing = 1.7.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = model.title,
-                color = MusicPalette.text,
-                fontFamily = MusicDisplay,
-                fontSize = 30.sp,
-                lineHeight = 33.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = model.subtitle,
-                color = MusicPalette.textSecondary,
-                fontSize = 12.5.sp,
-                lineHeight = 17.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (model.onPrimary != null) {
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    LibraryActionButton(
-                        icon = Icons.Default.PlayArrow,
-                        label = model.primaryLabel,
-                        onClick = model.onPrimary
-                    )
-                    if (model.onSecondary != null && model.secondaryLabel != null) {
-                        LibraryActionButton(
-                            icon = Icons.Default.Shuffle,
-                            label = model.secondaryLabel,
-                            onClick = model.onSecondary
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private data class LibraryTile(
-    val artworkUrl: String?,
-    val title: String,
-    val subtitle: String,
-    val isNew: Boolean = false,
-    val onClick: () -> Unit
-)
-
-@Composable
-private fun LibraryTileGrid(
-    items: List<LibraryTile>,
-    columns: Int = 4
-) {
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        items.chunked(columns).forEach { row ->
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                row.forEach { item ->
-                    LibraryTileCard(item, Modifier.weight(1f))
-                }
-                repeat(columns - row.size) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryTileCard(
-    item: LibraryTile,
-    modifier: Modifier = Modifier
-) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (focused) 1.02f else 1f,
-        animationSpec = tween(140),
-        label = "libraryTileScale"
-    )
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .background(if (focused) MusicPalette.surfaceFocused else Color.Transparent)
-            .border(2.dp, if (focused) Color.White else Color.Transparent, shape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = item.onClick)
-            .padding(6.dp)
-    ) {
-        if (item.isNew) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MusicPalette.surfaceRaised)
-                    .border(1.dp, MusicPalette.border, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = null,
-                    tint = MusicPalette.accent,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        } else {
-            MusicArtwork(
-                url = item.artworkUrl,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                cornerRadius = 12.dp,
-                iconSize = 28.dp,
-                artworkPx = 480
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = item.title,
-            color = MusicPalette.text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = item.subtitle,
-            color = MusicPalette.textSecondary,
-            fontSize = 11.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun LibrarySectionHeader(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    count: Int,
-    onPlayAll: (() -> Unit)? = null,
-    horizontalPadding: Dp = 26.dp
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MusicPalette.accent,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = title,
-            color = MusicPalette.text,
-            fontFamily = MusicDisplay,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = count.toString(),
-            color = MusicPalette.textMuted,
-            fontSize = 11.5.sp
-        )
-        Spacer(Modifier.weight(1f))
-        if (onPlayAll != null) {
-            LibraryActionButton(
-                icon = Icons.Default.PlayArrow,
-                label = stringResource(R.string.music_action_play_all),
-                onClick = onPlayAll
-            )
-        }
-    }
-}
-
-@Composable
-private fun LibraryHint(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String,
-    horizontalPadding: Dp = 26.dp
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MusicPalette.surface)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MusicPalette.textMuted,
-            modifier = Modifier.size(24.dp)
-        )
-        Text(
-            text = text,
-            color = MusicPalette.textSecondary,
-            fontSize = 14.sp
-        )
-    }
-}
-
-@Composable
-private fun AccountSignInCard(onSignIn: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 26.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MusicPalette.surface)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Icon(
-            Icons.Default.AccountCircle,
-            contentDescription = null,
-            tint = MusicPalette.accent,
-            modifier = Modifier.size(30.dp)
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.music_p2_youtube_music_account),
-                color = MusicPalette.text,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.music_p2_sign_in_to_see_liked),
-                color = MusicPalette.textSecondary,
-                fontSize = 13.sp
-            )
-        }
-        LibraryActionButton(
-            icon = Icons.Default.AccountCircle,
-            label = stringResource(R.string.music_account_sign_in),
-            onClick = onSignIn
-        )
-    }
-}
-
-@Composable
-private fun AccountHeader(accountName: String, onManage: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 26.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            Icons.Default.AccountCircle,
-            contentDescription = null,
-            tint = MusicPalette.accent,
-            modifier = Modifier.size(26.dp)
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.music_p2_youtube_music_account),
-                color = MusicPalette.text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = accountName,
-                color = MusicPalette.textSecondary,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        LibraryActionButton(
-            icon = Icons.Default.Person,
-            label = stringResource(R.string.music_account_manage),
-            onClick = onManage
-        )
-    }
-}
-
-@Composable
-private fun AccountPlaylistGrid(
-    playlists: List<MusicAccountPlaylist>,
-    onOpen: (MusicAccountPlaylist) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        playlists.chunked(4).forEach { row ->
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                row.forEach { playlist ->
-                    AccountPlaylistTile(
-                        playlist = playlist,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onOpen(playlist) }
-                    )
-                }
-                repeat(4 - row.size) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountPlaylistTile(
-    playlist: MusicAccountPlaylist,
-    modifier: Modifier = Modifier,
+    onFocus: () -> Unit = {},
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (focused) 1.02f else 1f,
-        animationSpec = tween(140),
-        label = "accountPlaylistScale"
-    )
-    val shape = RoundedCornerShape(12.dp)
-    val subtitle = playlist.count?.let {
-        "$it track" + if (it == 1) "" else "s"
-    } ?: stringResource(R.string.music_p2_music_playlist)
+    val scale by animateFloatAsState(if (focused) 1.012f else 1f, tween(140), label = "stageSideScale")
     Row(
         modifier
-            .height(78.dp)
+            .fillMaxWidth()
+            .height(76.mpx)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(if (focused) MusicPalette.surfaceFocused else MusicPalette.surface)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                shape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        MusicArtwork(
-            url = playlist.thumbnailUrl,
-            modifier = Modifier.size(48.dp),
-            cornerRadius = 9.dp,
-            iconSize = 22.dp
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = playlist.title,
-                color = MusicPalette.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = MusicPalette.textSecondary,
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun DownloadsLibraryRow(
-    count: Int,
-    bytes: Long,
-    active: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(72.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.mpx))
             .background(
-                if (focused) MusicPalette.surfaceFocused else MusicPalette.surface
+                when {
+                    focused -> Color.White
+                    selected -> StageCur
+                    else -> Color.Transparent
+                }
             )
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                RoundedCornerShape(12.dp)
-            )
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocus()
+            }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 24.mpx),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MusicPalette.accentSoft),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Download,
-                contentDescription = null,
-                tint = MusicPalette.accent,
-                modifier = Modifier.size(23.dp)
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.music_downloads_title),
-                color = MusicPalette.text,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = when {
-                    active > 0 -> "$active downloading · $count on this device"
-                    count > 0 -> "$count track" + (if (count == 1) "" else "s") +
-                        " · ${formatDownloadBytes(bytes)} · plays offline"
-                    else -> stringResource(R.string.music_p2_save_albums_and_playlists_for)
-                },
-                color = if (count > 0) MusicPalette.accentTeal else MusicPalette.textSecondary,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = stringResource(R.string.music_action_open_downloads),
-            tint = if (focused) MusicPalette.text else MusicPalette.textMuted,
-            modifier = Modifier.size(22.dp)
+        Text(
+            text = label,
+            color = if (focused) StageFocusInk else StageInk,
+            fontSize = 29.msp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = !focused,
+            overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).stageMarquee(focused)
         )
+        if (count > 0) {
+            Text(
+                text = count.toString(),
+                color = if (focused) StageFocusInk.copy(alpha = 0.64f) else StageInk2,
+                fontSize = 25.msp,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1280,13 +559,7 @@ internal fun LibraryActionButton(
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                RoundedCornerShape(50)
-            )
+            .stageRaised(focused, RoundedCornerShape(50))
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
@@ -1309,97 +582,6 @@ internal fun LibraryActionButton(
 }
 
 @Composable
-private fun LocalPlaylistGrid(
-    playlists: List<StoredPlaylist>,
-    onOpen: (StoredPlaylist) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        playlists.chunked(4).forEach { row ->
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                row.forEach { playlist ->
-                    LocalPlaylistTile(
-                        playlist = playlist,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onOpen(playlist) }
-                    )
-                }
-                repeat(4 - row.size) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalPlaylistTile(
-    playlist: StoredPlaylist,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (focused) 1.02f else 1f,
-        animationSpec = tween(140),
-        label = "localPlaylistScale"
-    )
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier
-            .height(78.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .background(if (focused) MusicPalette.surfaceFocused else MusicPalette.surface)
-            .border(
-                2.dp,
-                if (focused) Color.White else MusicPalette.border,
-                shape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        MusicArtwork(
-            url = playlist.songs.firstOrNull()?.thumbnailUrl,
-            modifier = Modifier.size(48.dp),
-            cornerRadius = 9.dp,
-            iconSize = 22.dp
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = playlist.name,
-                color = MusicPalette.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "${playlist.songs.size} track" +
-                    if (playlist.songs.size == 1) "" else "s",
-                color = MusicPalette.textSecondary,
-                fontSize = 10.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 internal fun MusicLocalPlaylistScreen(
     playlist: StoredPlaylist,
     onBack: () -> Unit,
@@ -1407,108 +589,113 @@ internal fun MusicLocalPlaylistScreen(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val playback by MusicPlayer.state.collectAsState()
+    val playback by MusicPlayer.stableState.collectAsState()
     val songs = remember(playlist.songs) { playlist.songs.map { it.toSong() } }
     val firstFocus = remember { FocusRequester() }
-    var backFocused by remember { mutableStateOf(false) }
+    val cover = songs.firstOrNull()?.thumbnailUrl
+    var washSeed by remember(playlist.id) { mutableStateOf<String?>(cover ?: playlist.name) }
+    StageWashEffect(playlist.id) { washSeed }
 
     LaunchedEffect(playlist.id) {
         withFrameNanos { }
         runCatching { firstFocus.requestFocus() }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        modifier
+            .fillMaxSize()
+            .padding(start = StageFrameX, end = StageFrameX, top = 26.mpx),
+        horizontalArrangement = Arrangement.spacedBy(56.mpx)
     ) {
-        item(key = "local-playlist-header") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (backFocused) Color.White else MusicPalette.surfaceRaised)
-                            .border(
-                                2.dp,
-                                if (backFocused) Color.White else MusicPalette.border,
-                                RoundedCornerShape(50)
-                            )
-                            .onFocusChanged { backFocused = it.isFocused }
-                            .clickable(onClick = onBack),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.music_p2_back),
-                            tint = if (backFocused) MusicPalette.background else MusicPalette.text,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(Modifier.size(14.dp))
-                    Text(
-                        text = stringResource(R.string.music_library_playlist_label),
-                        color = MusicPalette.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = playlist.name,
-                    color = MusicPalette.text,
-                    fontFamily = MusicDisplay,
-                    fontSize = 40.sp,
-                    lineHeight = 45.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+        Column(
+            Modifier
+                .width(430.mpx)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(14.mpx)
+        ) {
+            MusicArtwork(
+                url = cover,
+                modifier = Modifier
+                    .size(400.mpx)
+                    .clip(RoundedCornerShape(24.mpx)),
+                cornerRadius = 24.mpx,
+                iconSize = 96.mpx,
+                artworkPx = 600
+            )
+            Text(
+                text = playlist.name,
+                color = StageInk,
+                fontFamily = MusicDisplay,
+                fontSize = 52.msp,
+                lineHeight = 56.msp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 10.mpx)
+            )
+            Text(
+                text = stringResource(R.string.music_library_playlist_label) + " · " +
+                    pluralStringResource(R.plurals.music_track_count, songs.size, songs.size),
+                color = StageInk2,
+                fontSize = 26.msp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                Modifier.padding(top = 12.mpx),
+                horizontalArrangement = Arrangement.spacedBy(14.mpx)
+            ) {
+                StageButton(
+                    label = stringResource(R.string.music_action_play),
+                    icon = Icons.Default.PlayArrow,
+                    primary = true,
+                    modifier = Modifier.focusRequester(firstFocus),
+                    onClick = { if (songs.isNotEmpty()) onPlay(0) }
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${songs.size} track" + if (songs.size == 1) "" else "s",
-                    color = MusicPalette.textMuted,
-                    fontSize = 13.sp
+                StageButton(
+                    label = stringResource(R.string.music_p2_back),
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    onClick = onBack
                 )
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LibraryActionButton(
-                        icon = Icons.Default.PlayArrow,
-                        label = stringResource(R.string.music_action_play),
-                        modifier = Modifier.focusRequester(firstFocus),
-                        onClick = { if (songs.isNotEmpty()) onPlay(0) }
-                    )
-                    LibraryActionButton(
-                        icon = Icons.Default.Delete,
-                        label = stringResource(R.string.music_p2_delete_playlist),
-                        onClick = onDelete
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
             }
+            StageButton(
+                label = stringResource(R.string.music_p2_delete_playlist),
+                icon = Icons.Default.Delete,
+                onClick = onDelete
+            )
         }
+
         if (songs.isEmpty()) {
-            item(key = "local-playlist-empty") {
-                MusicEmptyState(
-                    title = stringResource(R.string.music_p2_no_songs_yet),
-                    message = stringResource(R.string.music_p2_add_songs_from_now_playing),
-                    modifier = Modifier.fillMaxWidth().height(280.dp)
-                )
-            }
+            StageEmpty(
+                icon = Icons.Default.PlayArrow,
+                title = stringResource(R.string.music_p2_no_songs_yet),
+                message = stringResource(R.string.music_p2_add_songs_from_now_playing),
+                modifier = Modifier.weight(1f)
+            )
         } else {
-            itemsIndexed(
-                items = songs,
-                key = { index, song -> "${song.videoId}#$index" }
-            ) { index, song ->
-                MusicTrackRow(
-                    song = song,
-                    index = index,
-                    isCurrent = playback.song?.videoId == song.videoId,
-                    isPlaying = playback.isPlaying && playback.song?.videoId == song.videoId,
-                    onClick = { onPlay(index) },
-                    modifier = Modifier.padding(horizontal = 26.dp)
-                )
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .stageFadeMask(top = 10.mpx),
+                contentPadding = PaddingValues(bottom = 80.mpx),
+                verticalArrangement = Arrangement.spacedBy(2.mpx)
+            ) {
+                itemsIndexed(
+                    items = songs,
+                    key = { index, song -> "${song.videoId}#$index" }
+                ) { index, song ->
+                    StageTrackRow(
+                        title = song.title,
+                        artist = song.artist,
+                        artUrl = song.thumbnailUrl,
+                        right = song.durationText,
+                        playing = playback.song?.videoId == song.videoId,
+                        menuSong = song,
+                        onFocus = { washSeed = song.thumbnailUrl ?: playlist.name },
+                        onClick = { onPlay(index) }
+                    )
+                }
             }
         }
     }

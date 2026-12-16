@@ -81,7 +81,7 @@ class AddonSyncService @Inject constructor(
             Log.d(TAG, "Pushed ${localUrls.size} addons to remote for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to push addons to remote", e)
+            Log.e(TAG, "Failed to push addons to remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -126,7 +126,7 @@ class AddonSyncService @Inject constructor(
                 .map { it.url }
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to get remote addon URLs", e)
+            Log.e(TAG, "Failed to get remote addon URLs: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }

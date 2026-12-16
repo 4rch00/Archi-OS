@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.nuvio.tv.ui.screens.player.AspectCrop
 import com.nuvio.tv.ui.screens.player.AspectMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,10 @@ class DeviceLocalPlayerPreferences @Inject constructor(
     }
 
     private val aspectModeKey = stringPreferencesKey("aspect_mode")
+    private val aspectCropTopKey = floatPreferencesKey("aspect_crop_top")
+    private val aspectCropBottomKey = floatPreferencesKey("aspect_crop_bottom")
+    private val aspectCropLeftKey = floatPreferencesKey("aspect_crop_left")
+    private val aspectCropRightKey = floatPreferencesKey("aspect_crop_right")
     private val transparentLetterboxKey = booleanPreferencesKey("transparent_letterbox")
     private val tunneledSurfaceFillKey = booleanPreferencesKey("tunneled_surface_fill")
     private val playerStatsHudButtonEnabledKey = booleanPreferencesKey("player_stats_hud_enabled")
@@ -55,6 +61,26 @@ class DeviceLocalPlayerPreferences @Inject constructor(
     suspend fun setAspectMode(mode: AspectMode) {
         store.edit { prefs ->
             prefs[aspectModeKey] = mode.name
+        }
+    }
+
+    /** The fine-adjust card's four edge crops, used while the aspect mode is CUSTOM. */
+    val customAspectCrop: Flow<AspectCrop> = store.data.map { prefs ->
+        AspectCrop(
+            top = prefs[aspectCropTopKey] ?: 0f,
+            bottom = prefs[aspectCropBottomKey] ?: 0f,
+            left = prefs[aspectCropLeftKey] ?: 0f,
+            right = prefs[aspectCropRightKey] ?: 0f
+        ).clamped()
+    }
+
+    suspend fun setCustomAspectCrop(crop: AspectCrop) {
+        val c = crop.clamped()
+        store.edit { prefs ->
+            prefs[aspectCropTopKey] = c.top
+            prefs[aspectCropBottomKey] = c.bottom
+            prefs[aspectCropLeftKey] = c.left
+            prefs[aspectCropRightKey] = c.right
         }
     }
 

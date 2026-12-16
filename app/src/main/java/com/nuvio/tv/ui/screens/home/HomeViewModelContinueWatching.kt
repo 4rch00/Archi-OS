@@ -3592,6 +3592,10 @@ internal fun HomeViewModel.removeContinueWatchingPipeline(
         }
         val targetSeason = if (isNextUp) season else null
         val targetEpisode = if (isNextUp) episode else null
+        // Removing a half-watched episode must also dismiss its Next Up entry, or the same
+        // episode comes straight back as "Next Up" from the remaining history. Recording
+        // progress again clears the dismiss (WatchProgressRepositoryImpl), so rewatching is fine.
+        traktSettingsDataStore.addDismissedNextUpKey(nextUpDismissKey(contentId, season, episode))
         watchProgressRepository.removeProgress(
             contentId = contentId,
             season = targetSeason,

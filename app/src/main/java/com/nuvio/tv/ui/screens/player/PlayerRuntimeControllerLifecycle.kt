@@ -81,6 +81,7 @@ internal fun PlayerRuntimeController.releasePlayer(
     cancelAutomaticSubtitleSync() // AutoSync hook
     com.nuvio.tv.ui.screens.player.audiosync.AudioSyncFallback.release(this)
     stopSidecarAddonSubtitle(clearView = true)
+    stopSecondAddonSubtitle()
     subtitleTimingRefreshJob?.cancel()
     subtitleTimingRefreshJob = null
     playbackPreparationJob?.cancel()

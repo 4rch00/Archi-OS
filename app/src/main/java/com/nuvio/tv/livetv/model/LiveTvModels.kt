@@ -506,11 +506,17 @@ data class PlaylistAccount(
     }
 }
 
-/** The size and vertical position of subtitle text in the Live TV player. */
+/** The size, position and look of subtitle text in the Live TV player. Colours are ARGB. */
 data class LiveSubtitleAppearance(
     val sizePercent: Int = 100,
     /** Positive values raise the text from its default position. */
-    val verticalOffsetPercent: Int = 0
+    val verticalOffsetPercent: Int = 0,
+    val bold: Boolean = false,
+    val textColor: Int = 0xFFFFFFFF.toInt(),
+    /** Transparent by default, so broadcast captions keep their own backing. */
+    val backgroundColor: Int = 0,
+    val outlineEnabled: Boolean = true,
+    val outlineColor: Int = 0xFF000000.toInt()
 ) {
     fun clamped(): LiveSubtitleAppearance = copy(
         sizePercent = sizePercent.coerceIn(SIZE_RANGE),
@@ -574,6 +580,8 @@ data class LiveTvSettings(
     val hideStrayEntries: Boolean = true,
     /** Catch-up replays saved to the device while they play, for instant skipping. */
     val catchupCache: Boolean = true,
+    /** Catch-up kept at most this many days (0 = each channel's own provider amount). */
+    val catchupDaysCap: Int = 0,
     /** Custom 24/7 series channels: prefer streams that carry subtitles, and load subtitles from add-ons when they don't. */
     val preferSubtitledSources: Boolean = true,
     val channelSort: ChannelSort = ChannelSort.PLAYLIST,

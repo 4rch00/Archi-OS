@@ -75,6 +75,13 @@ class SeekPreviewController(
     /** Asks for the picture at [positionMs] of a title [durationMs] long. */
     fun request(positionMs: Long, durationMs: Long) {
         if (isUnavailable || durationMs <= 0L) return
+        // OneTube previews are storyboard tiles: until they arrive there is nothing to show,
+        // and falling back to a second player on the manifest would only fail slowly. The
+        // caller recreates this controller when the storyboard lands and requests again.
+        if (storyboardVideoId != null && storyboard == null) {
+            frame = null
+            return
+        }
         releaseJob?.cancel()
         val bucket = bucketFor(positionMs.coerceIn(0L, durationMs), durationMs)
         val cached = cache.remove(bucket)?.also { cache[bucket] = it }

@@ -128,7 +128,7 @@ class ProviderCredentialSyncService @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Log.e(PROVIDER_CREDENTIAL_TAG, "Failed to synchronize provider credentials", error)
+                Log.e(PROVIDER_CREDENTIAL_TAG, "Failed to synchronize provider credentials: ${sanitizeSyncError(error)}")
                 Result.failure(error)
             }
         }
@@ -180,7 +180,9 @@ class ProviderCredentialSyncService @Inject constructor(
     private fun credentialParams(snapshot: ProviderCredentialSnapshot) = buildJsonObject {
         put("p_profile_id", snapshot.profileId)
         put("p_credentials", buildJsonArray {
-            snapshot.values.forEach { credential ->
+            // Device-local credentials (Gemini) are never sent: the backend rejects them and
+            // one bad provider fails the whole batch.
+            snapshot.values.filter { isServerCredential(it.provider) }.forEach { credential ->
                 addJsonObject {
                     put("provider", credential.provider)
                     put("credential_json", credential.credentialJson())
@@ -354,8 +356,7 @@ class ProviderCredentialSyncService @Inject constructor(
                 }
                 Log.e(
                     PROVIDER_CREDENTIAL_TAG,
-                    "Failed to push local provider credential changes for profile ${snapshot.profileId}",
-                    error
+                    "Failed to push local provider credential changes for profile ${snapshot.profileId}: ${sanitizeSyncError(error)}"
                 )
             }
         }

@@ -170,7 +170,7 @@ fun SportsSettingsContent(
                     )
                     SettingsToggleRow(
                         "Only Games on My Channels",
-                        "Leaves out games none of your channels show. Games of teams you follow always show",
+                        "Shows only games carried by a channel from your Live TV playlists (matched in the guide, not by stream source). Games of teams you follow always show",
                         s.onlyOnMyChannels,
                         { update { it.copy(onlyOnMyChannels = !it.onlyOnMyChannels) } }
                     )

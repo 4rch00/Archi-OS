@@ -210,7 +210,7 @@ class StartupSyncService @Inject constructor(
 
                 Log.d(TAG, "Manual addon sync pulled ${remoteAddonUrls.size} addons for profile $profileId")
             } catch (e: Exception) {
-                Log.e(TAG, "Manual addon sync failed for profile $profileId", e)
+                Log.e(TAG, "Manual addon sync failed for profile $profileId: ${sanitizeSyncError(e)}")
             } finally {
                 addonRepository.isSyncingFromRemote = false
                 // The user asked for a refresh, so let screens holding catalogs re-request them
@@ -253,7 +253,7 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Realtime profile settings pull completed profile=$profileId applied=$applied")
                         }
                         .onFailure { error ->
-                            Log.e(TAG, "Realtime profile settings pull failed profile=$profileId", error)
+                            Log.e(TAG, "Realtime profile settings pull failed profile=$profileId: ${sanitizeSyncError(error)}")
                         }
                 }
                 "provider_credentials" -> {
@@ -262,7 +262,7 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Realtime provider credential pull completed profile=$profileId applied=$applied")
                         }
                         .onFailure { error ->
-                            Log.e(TAG, "Realtime provider credential pull failed profile=$profileId", error)
+                            Log.e(TAG, "Realtime provider credential pull failed profile=$profileId: ${sanitizeSyncError(error)}")
                         }
                 }
                 "collections" -> {
@@ -271,7 +271,7 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Realtime collections pull completed profile=$profileId applied=$applied")
                         }
                         .onFailure { error ->
-                            Log.e(TAG, "Realtime collections pull failed profile=$profileId", error)
+                            Log.e(TAG, "Realtime collections pull failed profile=$profileId: ${sanitizeSyncError(error)}")
                         }
                 }
                 "home_catalog_settings" -> {
@@ -280,7 +280,7 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Realtime home catalog settings pull completed profile=$profileId applied=$applied")
                         }
                         .onFailure { error ->
-                            Log.e(TAG, "Realtime home catalog settings pull failed profile=$profileId", error)
+                            Log.e(TAG, "Realtime home catalog settings pull failed profile=$profileId: ${sanitizeSyncError(error)}")
                         }
                 }
                 "profiles" -> {
@@ -289,7 +289,7 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Realtime profiles pull completed count=${profiles.size}")
                         }
                         .onFailure { error ->
-                            Log.e(TAG, "Realtime profiles pull failed", error)
+                            Log.e(TAG, "Realtime profiles pull failed: ${sanitizeSyncError(error)}")
                         }
                 }
                 else -> Log.w(TAG, "Unknown realtime sync surface=$surface profile=$profileId")
@@ -515,7 +515,7 @@ class StartupSyncService @Inject constructor(
             addonRepository.isSyncingFromRemote = false
             watchProgressRepository.isSyncingFromRemote = false
             libraryRepository.isSyncingFromRemote = false
-            Log.e(TAG, "Startup sync failed", e)
+            Log.e(TAG, "Startup sync failed: ${sanitizeSyncError(e)}")
             return Result.failure(e)
         }
     }
@@ -557,7 +557,7 @@ class StartupSyncService @Inject constructor(
         } catch (e: Exception) {
             watchProgressRepository.isSyncingFromRemote = false
             libraryRepository.isSyncingFromRemote = false
-            Log.e(TAG, "Warm startup sync failed", e)
+            Log.e(TAG, "Warm startup sync failed: ${sanitizeSyncError(e)}")
             return Result.failure(e)
         }
     }
@@ -576,7 +576,7 @@ class StartupSyncService @Inject constructor(
                     Log.d(TAG, "Profile settings blob pull completed for profile $profileId (applied=$applied)")
                 }
                 .onFailure { e ->
-                    Log.e(TAG, "Failed to pull profile settings blob, keeping local settings", e)
+                    Log.e(TAG, "Failed to pull profile settings blob, keeping local settings: ${sanitizeSyncError(e)}")
                 }
         }
 
@@ -585,7 +585,7 @@ class StartupSyncService @Inject constructor(
                 Log.d(TAG, "Provider credential sync completed for profile $profileId applied=$applied")
             }
             .onFailure { error ->
-                Log.e(TAG, "Failed to sync provider credentials, keeping local credentials", error)
+                Log.e(TAG, "Failed to sync provider credentials, keeping local credentials: ${sanitizeSyncError(error)}")
             }
 
         coroutineScope {
@@ -602,7 +602,7 @@ class StartupSyncService @Inject constructor(
                                 "upserts=${result.appliedUpserts} deletes=${result.appliedDeletes}"
                         )
                     } catch (e: Exception) {
-                        Log.e(TAG, "Failed to pull library, continuing with other syncs", e)
+                        Log.e(TAG, "Failed to pull library, continuing with other syncs: ${sanitizeSyncError(e)}")
                         libraryRepository.hasCompletedInitialPull = true
                     } finally {
                         libraryRepository.isSyncingFromRemote = false
@@ -622,7 +622,7 @@ class StartupSyncService @Inject constructor(
                     )
                     Log.d(TAG, "Pulled ${remoteAddonUrls.size} addons from remote for profile $profileId")
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to pull addons from remote, keeping local cache", e)
+                    Log.e(TAG, "Failed to pull addons from remote, keeping local cache: ${sanitizeSyncError(e)}")
                 } finally {
                     addonRepository.isSyncingFromRemote = false
                 }
@@ -643,10 +643,10 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Collections pull completed for profile $profileId (applied=$applied)")
                         }
                         .onFailure { e ->
-                            Log.e(TAG, "Failed to pull collections from remote, keeping local", e)
+                            Log.e(TAG, "Failed to pull collections from remote, keeping local: ${sanitizeSyncError(e)}")
                         }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to pull collections from remote", e)
+                    Log.e(TAG, "Failed to pull collections from remote: ${sanitizeSyncError(e)}")
                 }
             }
 
@@ -657,10 +657,10 @@ class StartupSyncService @Inject constructor(
                             Log.d(TAG, "Home catalog settings pull completed for profile $profileId (applied=$applied)")
                         }
                         .onFailure { e ->
-                            Log.e(TAG, "Failed to pull home catalog settings from remote, keeping local", e)
+                            Log.e(TAG, "Failed to pull home catalog settings from remote, keeping local: ${sanitizeSyncError(e)}")
                         }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to pull home catalog settings from remote", e)
+                    Log.e(TAG, "Failed to pull home catalog settings from remote: ${sanitizeSyncError(e)}")
                 }
             }
 
@@ -703,7 +703,7 @@ class StartupSyncService @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull plugins from remote, keeping local cache", e)
+            Log.e(TAG, "Failed to pull plugins from remote, keeping local cache: ${sanitizeSyncError(e)}")
         } finally {
             val ownsPull = synchronized(pluginSyncGenerationLock) { pluginSyncGeneration == generation }
             if (ownsPull) {
@@ -739,7 +739,7 @@ class StartupSyncService @Inject constructor(
             throw e
         } catch (e: Exception) {
             libraryRepository.hasCompletedInitialPull = true
-            Log.e(TAG, "Periodic Nuvio library pull failed profile=$profileId", e)
+            Log.e(TAG, "Periodic Nuvio library pull failed profile=$profileId: ${sanitizeSyncError(e)}")
             false
         } finally {
             libraryRepository.isSyncingFromRemote = false
@@ -756,7 +756,7 @@ class StartupSyncService @Inject constructor(
             )
             Log.d(TAG, "Realtime addons pull reconciled ${remoteAddonUrls.size} addons for profile $profileId")
         } catch (e: Exception) {
-            Log.e(TAG, "Realtime addons pull failed profile=$profileId", e)
+            Log.e(TAG, "Realtime addons pull failed profile=$profileId: ${sanitizeSyncError(e)}")
         } finally {
             addonRepository.isSyncingFromRemote = false
         }
@@ -782,7 +782,7 @@ class StartupSyncService @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull watched items, continuing with other syncs", e)
+            Log.e(TAG, "Failed to pull watched items, continuing with other syncs: ${sanitizeSyncError(e)}")
             false
         }
     }
@@ -801,7 +801,7 @@ class StartupSyncService @Inject constructor(
                 watchedItemsSyncService.pushToRemote(profileId)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull watched items snapshot, continuing with other syncs", e)
+            Log.e(TAG, "Failed to pull watched items snapshot, continuing with other syncs: ${sanitizeSyncError(e)}")
         }
     }
 

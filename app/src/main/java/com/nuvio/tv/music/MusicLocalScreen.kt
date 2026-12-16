@@ -68,7 +68,7 @@ internal fun MusicLocalScreen(
     val tracks by LocalMusicRepository.tracks.collectAsState()
     val scanning by LocalMusicRepository.scanning.collectAsState()
     val error by LocalMusicRepository.error.collectAsState()
-    val playback by MusicPlayer.state.collectAsState()
+    val playback by MusicPlayer.stableState.collectAsState()
     val share by MusicShareServerManager.state.collectAsState()
     val drive by MusicDriveUploader.state.collectAsState()
     LaunchedEffect(Unit) {
@@ -92,83 +92,82 @@ internal fun MusicLocalScreen(
         }
     }
 
-    val scanFocus = remember { FocusRequester() }
+    var washSeed by remember { mutableStateOf<String?>("local") }
+    StageWashEffect("local") { washSeed }
+    val panelInset = StageFrameX - 26.dp
+    val emptyInset = StageFrameX - 16.mpx
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .stageFadeMask(top = 14.mpx),
+        contentPadding = PaddingValues(top = 26.mpx, bottom = 80.mpx)
     ) {
         item(key = "local-header") {
+            StagePageHeader(
+                title = stringResource(R.string.music_p2_local_music),
+                subtitle = stringResource(R.string.music_p2_music_on_this_tv_usb)
+            )
+        }
+
+        item(key = "local-actions") {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 26.dp),
-                verticalAlignment = Alignment.CenterVertically
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = StageFrameX + 4.mpx, end = StageFrameX, bottom = 26.mpx),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.mpx)
             ) {
-                Column(Modifier.weight(1f)) {
+                StageButton(
+                    label = if (scanning) stringResource(R.string.music_p2_scanning) else stringResource(R.string.music_p2_scan),
+                    icon = Icons.Default.Refresh,
+                    primary = true,
+                    onClick = {
+                        if (!hasPermission) {
+                            permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                        } else if (!scanning) {
+                            LocalMusicRepository.scan(context)
+                        }
+                    }
+                )
+                StageButton(
+                    label = if (share.running) stringResource(R.string.music_p2_stop) else stringResource(R.string.music_p2_share),
+                    icon = if (share.running) Icons.Default.Close else Icons.Default.Share,
+                    onClick = {
+                        if (share.running) {
+                            MusicShareServerManager.stop()
+                        } else if (hasPermission) {
+                            if (tracks.isNotEmpty()) MusicShareServerManager.start(context)
+                        } else {
+                            permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                        }
+                    }
+                )
+                StageButton(
+                    label = when {
+                        drive.busy -> stringResource(R.string.music_p2_working)
+                        drive.signIn != null -> stringResource(R.string.music_p2_cancel)
+                        drive.connected -> stringResource(R.string.music_p2_upload)
+                        else -> stringResource(R.string.music_p2_drive)
+                    },
+                    icon = Icons.Default.CloudUpload,
+                    onClick = {
+                        when {
+                            drive.busy -> Unit
+                            drive.signIn != null -> MusicDriveUploader.cancelSignIn()
+                            drive.connected -> {
+                                if (tracks.isNotEmpty()) MusicDriveUploader.uploadAll(context)
+                            }
+                            else -> MusicDriveUploader.connect(context)
+                        }
+                    }
+                )
+                if (hasPermission && tracks.isNotEmpty()) {
                     Text(
-                        text = stringResource(R.string.music_p2_local_music),
-                        color = MusicPalette.text,
-                        fontFamily = MusicDisplay,
-                        fontSize = 40.sp,
-                        lineHeight = 43.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = stringResource(R.string.music_p2_music_on_this_tv_usb),
-                        color = MusicPalette.textSecondary,
-                        fontSize = 14.sp
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LocalActionButton(
-                        icon = Icons.Default.Refresh,
-                        label = if (scanning) stringResource(R.string.music_p2_scanning) else stringResource(R.string.music_p2_scan),
-                        enabled = !scanning,
-                        modifier = Modifier.focusRequester(scanFocus),
-                        onClick = {
-                            if (hasPermission) {
-                                LocalMusicRepository.scan(context)
-                            } else {
-                                permissionLauncher.launch(LocalMusicRepository.requiredPermission())
-                            }
-                        }
-                    )
-                    LocalActionButton(
-                        icon = if (share.running) Icons.Default.Close else Icons.Default.Share,
-                        label = if (share.running) stringResource(R.string.music_p2_stop) else stringResource(R.string.music_p2_share),
-                        enabled = share.running || (hasPermission && tracks.isNotEmpty()),
-                        onClick = {
-                            if (share.running) {
-                                MusicShareServerManager.stop()
-                            } else if (hasPermission) {
-                                MusicShareServerManager.start(context)
-                            } else {
-                                permissionLauncher.launch(LocalMusicRepository.requiredPermission())
-                            }
-                        }
-                    )
-                    LocalActionButton(
-                        icon = Icons.Default.CloudUpload,
-                        label = when {
-                            drive.busy -> stringResource(R.string.music_p2_working)
-                            drive.signIn != null -> stringResource(R.string.music_p2_cancel)
-                            drive.connected -> stringResource(R.string.music_p2_upload)
-                            else -> stringResource(R.string.music_p2_drive)
-                        },
-                        enabled = !drive.busy,
-                        onClick = {
-                            when {
-                                drive.signIn != null -> MusicDriveUploader.cancelSignIn()
-                                drive.connected -> {
-                                    if (tracks.isNotEmpty()) MusicDriveUploader.uploadAll(context)
-                                }
-                                else -> MusicDriveUploader.connect(context)
-                            }
-                        }
+                        text = stringResource(R.string.music_stage_local_count, tracks.size),
+                        color = StageInk3,
+                        fontSize = 26.msp,
+                        maxLines = 1
                     )
                 }
             }
@@ -176,118 +175,121 @@ internal fun MusicLocalScreen(
 
         if (share.running || share.error != null) {
             item(key = "local-share") {
-                LocalSharePanel(
-                    share = share,
-                    trackCount = tracks.size,
-                    hasPermission = hasPermission,
-                    onStart = {
-                        if (hasPermission) {
-                            MusicShareServerManager.start(context)
-                        } else {
-                            permissionLauncher.launch(LocalMusicRepository.requiredPermission())
-                        }
-                    },
-                    onStop = { MusicShareServerManager.stop() }
-                )
+                Box(Modifier.padding(horizontal = panelInset).padding(bottom = 16.dp)) {
+                    LocalSharePanel(
+                        share = share,
+                        trackCount = tracks.size,
+                        hasPermission = hasPermission,
+                        onStart = {
+                            if (hasPermission) {
+                                MusicShareServerManager.start(context)
+                            } else {
+                                permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                            }
+                        },
+                        onStop = { MusicShareServerManager.stop() }
+                    )
+                }
             }
         }
 
         if (drive.connected || drive.signIn != null || drive.busy || drive.message != null) {
             item(key = "local-drive") {
-                LocalDrivePanel(
-                    state = drive,
-                    trackCount = tracks.size,
-                    onConnect = { MusicDriveUploader.connect(context) },
-                    onCancel = { MusicDriveUploader.cancelSignIn() },
-                    onUpload = { MusicDriveUploader.uploadAll(context) },
-                    onDisconnect = { MusicDriveUploader.disconnect() }
-                )
+                Box(Modifier.padding(horizontal = panelInset).padding(bottom = 16.dp)) {
+                    LocalDrivePanel(
+                        state = drive,
+                        trackCount = tracks.size,
+                        onConnect = { MusicDriveUploader.connect(context) },
+                        onCancel = { MusicDriveUploader.cancelSignIn() },
+                        onUpload = { MusicDriveUploader.uploadAll(context) },
+                        onDisconnect = { MusicDriveUploader.disconnect() }
+                    )
+                }
             }
         }
 
         if (!hasPermission) {
             item(key = "local-permission") {
-                LocalNotice(
+                StageEmpty(
                     icon = Icons.Default.Usb,
                     title = stringResource(R.string.music_p2_allow_storage_access),
                     message = stringResource(R.string.music_p2_nuvio_needs_permission_to_read),
-                    actionLabel = stringResource(R.string.music_p2_allow_access),
-                    onClick = {
-                        permissionLauncher.launch(LocalMusicRepository.requiredPermission())
-                    },
-                    modifier = Modifier.padding(horizontal = 26.dp)
+                    modifier = Modifier.padding(start = emptyInset),
+                    actions = {
+                        StageButton(
+                            label = stringResource(R.string.music_p2_allow_access),
+                            primary = true,
+                            onClick = {
+                                permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                            }
+                        )
+                    }
                 )
             }
         } else if (scanning) {
             item(key = "local-scanning") {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 24.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = StageFrameX + 4.mpx, top = 24.mpx),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(18.mpx)
                 ) {
                     CircularProgressIndicator(
                         color = MusicPalette.accent,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(32.mpx)
                     )
                     Text(
                         text = stringResource(R.string.music_p2_scanning_the_device_and_connected),
-                        color = MusicPalette.textSecondary,
-                        fontSize = 14.sp
+                        color = StageInk2,
+                        fontSize = 26.msp
                     )
                 }
             }
         } else if (error != null) {
             item(key = "local-error") {
-                MusicErrorState(
+                StageEmpty(
+                    icon = Icons.Default.Refresh,
+                    title = stringResource(R.string.music_error_something),
                     message = error.orEmpty(),
-                    onRetry = { LocalMusicRepository.scan(context) },
-                    modifier = Modifier.fillMaxWidth().height(280.dp)
+                    modifier = Modifier.padding(start = emptyInset),
+                    actions = {
+                        StageButton(
+                            label = stringResource(R.string.music_p2_scan_again),
+                            primary = true,
+                            onClick = { LocalMusicRepository.scan(context) }
+                        )
+                    }
                 )
             }
         } else if (tracks.isEmpty()) {
             item(key = "local-empty") {
-                LocalNotice(
+                StageEmpty(
                     icon = Icons.Default.Usb,
                     title = stringResource(R.string.music_p2_no_music_found),
                     message = stringResource(R.string.music_p2_plug_in_a_usb_drive),
-                    actionLabel = stringResource(R.string.music_p2_scan_again),
-                    onClick = { LocalMusicRepository.scan(context) },
-                    modifier = Modifier.padding(horizontal = 26.dp)
+                    modifier = Modifier.padding(start = emptyInset),
+                    actions = {
+                        StageButton(
+                            label = stringResource(R.string.music_p2_scan_again),
+                            primary = true,
+                            onClick = { LocalMusicRepository.scan(context) }
+                        )
+                    }
                 )
             }
         } else {
-            item(key = "local-count") {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 26.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.music_section_on_this_device),
-                        color = MusicPalette.text,
-                        fontFamily = MusicDisplay,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "${tracks.size} track" + if (tracks.size == 1) "" else "s",
-                        color = MusicPalette.textMuted,
-                        fontSize = 11.5.sp
-                    )
-                }
-            }
-            itemsIndexed(
-                items = tracks,
-                key = { index, song -> "${song.videoId}#$index" }
-            ) { index, song ->
-                MusicTrackRow(
-                    song = song,
-                    index = index,
-                    isCurrent = playback.song?.videoId == song.videoId,
-                    isPlaying = playback.isPlaying && playback.song?.videoId == song.videoId,
-                    onClick = { onPlay(tracks, index) },
-                    modifier = Modifier.padding(horizontal = 26.dp)
+            stageTwoColumnItems("local-song", tracks, inset = StageFrameX) { index, song ->
+                StageTrackRow(
+                    title = song.title,
+                    artist = song.artist,
+                    artUrl = song.thumbnailUrl,
+                    right = song.durationText,
+                    playing = playback.song?.videoId == song.videoId,
+                    menuSong = song,
+                    onFocus = { washSeed = song.thumbnailUrl ?: "local" },
+                    onClick = { onPlay(tracks, index) }
                 )
             }
         }
@@ -656,13 +658,7 @@ private fun LocalNotice(
         )
         Row(
             Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (focused) Color.White else MusicPalette.accent)
-                .border(
-                    2.dp,
-                    if (focused) Color.White else Color.Transparent,
-                    RoundedCornerShape(50)
-                )
+                .stageRaised(focused, RoundedCornerShape(50), strong = true)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(onClick = onClick)
                 .padding(horizontal = 18.dp, vertical = 9.dp)

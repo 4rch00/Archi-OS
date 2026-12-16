@@ -85,21 +85,39 @@ class MDBListRepository internal constructor(
         val mediaType = normalizeMediaType(meta.apiType.ifBlank { fallbackItemType })
         val ref = resolveMediaRef(meta, fallbackItemId, fallbackItemType, mediaType) ?: return null
 
-        val ratings = ratingsLoader.getRatings(ref.provider, ref.mediaType, ref.id, credential)?.let { allRatings ->
-            MDBListRatings(
-                trakt = allRatings.trakt.takeIf { settings.showTrakt },
-                imdb = allRatings.imdb.takeIf { settings.showImdb },
-                tmdb = allRatings.tmdb.takeIf { settings.showTmdb },
-                letterboxd = allRatings.letterboxd.takeIf { settings.showLetterboxd },
-                tomatoes = allRatings.tomatoes.takeIf { settings.showTomatoes },
-                audience = allRatings.audience.takeIf { settings.showAudience },
-                metacritic = allRatings.metacritic.takeIf { settings.showMetacritic },
-                mal = allRatings.mal.takeIf { settings.showMal },
-                tomatoesCertified = settings.showTomatoes && allRatings.tomatoesCertified,
-                audienceCertified = settings.showAudience && allRatings.audienceCertified
-            )
-        }?.takeUnless { it.isEmpty() } ?: return null
+        val allRatings = ratingsLoader.getRatings(ref.provider, ref.mediaType, ref.id, credential) ?: return null
+        return settings.visibleRatings(allRatings)
+    }
 
+    /** Ratings already in memory (fetched for Home rows earlier), with no request started. */
+    suspend fun cachedRatingsForMeta(
+        meta: Meta,
+        fallbackItemId: String,
+        fallbackItemType: String,
+        settings: MDBListSettings
+    ): MDBListRatingsResult? {
+        if (!settings.enabled) return null
+        val credential = api.credential(settings.apiKey) ?: return null
+        if (!settings.hasEnabledProviders()) return null
+        val mediaType = normalizeMediaType(meta.apiType.ifBlank { fallbackItemType })
+        val ref = resolveMediaRef(meta, fallbackItemId, fallbackItemType, mediaType) ?: return null
+        return ratingsLoader.cachedRatings(ref.provider, ref.mediaType, ref.id, credential)
+            ?.let { settings.visibleRatings(it) }
+    }
+
+    private fun MDBListSettings.visibleRatings(allRatings: MDBListRatings): MDBListRatingsResult? {
+        val ratings = MDBListRatings(
+            trakt = allRatings.trakt.takeIf { showTrakt },
+            imdb = allRatings.imdb.takeIf { showImdb },
+            tmdb = allRatings.tmdb.takeIf { showTmdb },
+            letterboxd = allRatings.letterboxd.takeIf { showLetterboxd },
+            tomatoes = allRatings.tomatoes.takeIf { showTomatoes },
+            audience = allRatings.audience.takeIf { showAudience },
+            metacritic = allRatings.metacritic.takeIf { showMetacritic },
+            mal = allRatings.mal.takeIf { showMal },
+            tomatoesCertified = showTomatoes && allRatings.tomatoesCertified,
+            audienceCertified = showAudience && allRatings.audienceCertified
+        ).takeUnless { it.isEmpty() } ?: return null
         return MDBListRatingsResult(ratings, hasImdbRating = ratings.imdb != null)
     }
 

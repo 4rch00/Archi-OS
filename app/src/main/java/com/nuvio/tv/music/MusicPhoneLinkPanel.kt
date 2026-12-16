@@ -265,9 +265,7 @@ private fun PhoneLinkCloseButton(modifier: Modifier = Modifier, onClick: () -> U
     Box(
         modifier
             .size(34.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-            .border(1.dp, if (focused) Color.White else MusicPalette.border, CircleShape)
+            .stageRaised(focused, CircleShape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center

@@ -1847,7 +1847,7 @@ class LiveTvViewModel @Inject constructor(
     private fun startRecording(channel: LiveChannel, stopAtMs: Long?, show: EpgProgram?, onResult: (String) -> Unit) {
         // Custom 24/7 series channels play episodes from the add-ons: recording them is off
         // (the episode can be downloaded from its series page instead).
-        if (com.nuvio.tv.livetv.data.SeriesChannels.isRef(channel.url)) {
+        if (com.nuvio.tv.livetv.data.SeriesChannels.is24Ref(channel.url)) {
             onResult("Series channels can't be recorded. Download the episode from its series page instead.")
             return
         }
@@ -2095,6 +2095,8 @@ private const val HLS_RETRY_MS = 24L * 3_600_000L
  * "Backup", "FHD"…). "US: ESPN HD" and "ESPN (Backup)" both give "espn".
  */
 // Made once (making a pattern is slow; this runs for every channel in the list).
+// Raised and small-capital letters ("ᴿᴬᵂ"): tags, never part of the name (see ChannelNameCleaner).
+private val TINY_LETTERS = Regex("[\\u02B0-\\u02FF\\u1D00-\\u1DBF\\u2070-\\u209F\\uA730-\\uA7FF\\u0262\\u026A\\u0274\\u0280\\u028F\\u0299\\u029C\\u029F]+")
 private val BACKUP_PREFIX = Regex("""^\s*[a-z]{2,4}\s*[:|]\s*""")
 private val BACKUP_PREFIX_DASH = Regex("""^\s*[a-z]{2,3}\s+-\s+""")
 private val BACKUP_BRACKETS = Regex("""[\[(][^\])]*[\])]""")
@@ -2120,7 +2122,11 @@ internal fun backupQuality(name: String): String? {
 internal fun backupName(name: String): String = normalizedChannelName(name, BACKUP_NOISE).replace(" ", "")
 
 private fun normalizedChannelName(name: String, noise: Regex): String {
-    var s = name.lowercase()
+    // Fancy letters fold first ("ESPN ᴿᴬᵂ" reads as "ESPN RAW"): NFKC turns most raised and
+    // small-capital letters into plain ones, and the rest are dropped like ChannelNameCleaner.
+    var s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+    s = TINY_LETTERS.replace(s, " ")
+    s = s.lowercase()
     s = s.replace(BACKUP_PREFIX, "")
     s = s.replace(BACKUP_PREFIX_DASH, "")
     s = s.replace(BACKUP_BRACKETS, " ")

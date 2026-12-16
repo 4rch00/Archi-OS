@@ -60,6 +60,7 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
     private var appliedHi10pGnextSoftwareFallback: Boolean? = null
     private var cachedTrackList: MpvTrackListCache? = null
     private var currentAspectMode: AspectMode = AspectMode.ORIGINAL
+    private var currentCustomCrop: AspectCrop = AspectCrop.Zero
     private var pendingAspectRetryCount = 0
     private var styledSubtitlesEnabled = false
     private val aspectReapplyRunnable = Runnable {
@@ -490,8 +491,9 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         }
     }
 
-    fun applyAspectMode(mode: AspectMode) {
+    fun applyAspectMode(mode: AspectMode, crop: AspectCrop = AspectCrop.Zero) {
         currentAspectMode = mode
+        currentCustomCrop = crop.clamped()
         pendingAspectRetryCount = 0
         removeCallbacks(aspectReapplyRunnable)
         applyAspectModeInternal(mode, allowRetry = true)
@@ -510,6 +512,7 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
     private fun applyAspectModeInternal(mode: AspectMode, allowRetry: Boolean) {
         val viewAspect = readViewAspectRatio(width, height)
         val videoAspect = readVideoAspectRatio()
+        // CUSTOM is the scrapped fine-adjust card: it applies as fit on every engine.
         val scale = resolveAspectScale(
             mode = mode,
             viewAspect = viewAspect,
@@ -517,6 +520,8 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         )
         scaleX = scale.scaleX
         scaleY = scale.scaleY
+        translationX = 0f
+        translationY = 0f
         if (
             allowRetry &&
             aspectModeNeedsVideoAspect(mode) &&

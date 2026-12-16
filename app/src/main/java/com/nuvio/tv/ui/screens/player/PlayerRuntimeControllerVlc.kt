@@ -78,7 +78,7 @@ internal fun PlayerRuntimeController.attachVlcView(view: NuvioVlcSurfaceView?) {
             audioSlaveUrl,
             config = vlcMediaConfig()
         )
-        view.setAspectMode(_uiState.value.effectiveAspectMode)
+        view.setAspectMode(_uiState.value.effectiveAspectMode, _uiState.value.customAspectCrop)
         view.setAudioDelayMs(_uiState.value.audioDelayMs)
         view.setSubtitleDelayMs(_uiState.value.subtitleDelayMs)
         if (startPosition > 0L) {
@@ -163,7 +163,7 @@ internal fun PlayerRuntimeController.initializeVlcPlayer(
             audioSlaveUrl,
             config = vlcMediaConfig()
         )
-        view.setAspectMode(_uiState.value.effectiveAspectMode)
+        view.setAspectMode(_uiState.value.effectiveAspectMode, _uiState.value.customAspectCrop)
         view.setAudioDelayMs(_uiState.value.audioDelayMs)
         view.setSubtitleDelayMs(_uiState.value.subtitleDelayMs)
         if (initialResumePosition > 0L) {

@@ -58,6 +58,9 @@ enum class QueueAddResult { ADDED, STARTED, ALREADY_QUEUED, INVALID }
 
 @UnstableApi
 object MusicPlayer {
+    /** How long the sleep timer takes to fade out before pausing. */
+    private const val SLEEP_FADE_MS = 30_000L
+
     data class State(
         val song: Song? = null,
         val queue: List<Song> = emptyList(),
@@ -85,6 +88,24 @@ object MusicPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /**
+     * The same state without the playback clock. The position and the sleep-timer countdown change
+     * two to five times a second; a screen that collects [state] is redrawn that often, which is what
+     * made the whole app stutter while a song played. Pages that do not show the clock collect this
+     * one instead and only change when something they show changes.
+     */
+    private val _stableState = MutableStateFlow(State())
+    val stableState: StateFlow<State> = _stableState.asStateFlow()
+
+    init {
+        scope.launch {
+            _state.collect { s ->
+                val stable = s.copy(positionMs = 0L, sleepTimerRemainingMs = null)
+                if (stable != _stableState.value) _stableState.value = stable
+            }
+        }
+    }
 
     private var appContext: Context? = null
     private var player: ExoPlayer? = null
@@ -181,7 +202,11 @@ object MusicPlayer {
         }
 
         MusicEqualizer.apply()
-        val renderersFactory = MusicEqualizerRenderersFactory(app, MusicEqualizer.audioProcessor)
+        val renderersFactory = MusicEqualizerRenderersFactory(
+            app,
+            MusicEqualizer.audioProcessor,
+            arrayOf(MusicSpectrumProcessor())
+        )
         musicEqualizerRenderersFactory = renderersFactory
         val exoPlayer = ExoPlayer.Builder(app)
             .setRenderersFactory(renderersFactory)
@@ -221,6 +246,43 @@ object MusicPlayer {
     private fun Song.isHiddenAsExplicit(): Boolean =
         MusicSettings.hideExplicit.value && isExplicit == true
 
+    /** True for a song (any version of it, by this artist) the user thumbs-downed. */
+    private fun Song.isDisliked(): Boolean = MusicSettings.isDisliked(MusicSettings.songKey(this))
+
+    /**
+     * Thumbs the song up or down. Down also clears every other copy still to come in the queue,
+     * and moves off the song now if it is the one playing: a disliked song must not play again.
+     */
+    fun toggleDislike(song: Song): Boolean {
+        val key = MusicSettings.songKey(song)
+        val nowDisliked = !MusicSettings.isDisliked(key)
+        MusicSettings.setDisliked(key, nowDisliked)
+        if (!nowDisliked) return false
+        purgeDislikedUpcoming()
+        val current = _state.value
+        if (current.song?.videoId == song.videoId) {
+            if (current.queue.size <= 1) {
+                player?.pause()
+                _state.update { it.copy(isPlaying = false) }
+                persistQueue()
+            } else {
+                next()
+            }
+        }
+        return true
+    }
+
+    private fun purgeDislikedUpcoming() {
+        val current = _state.value
+        val playing = current.queue.getOrNull(current.index)
+        val kept = current.queue.filterIndexed { i, s -> i == current.index || !s.isDisliked() }
+        if (kept.size == current.queue.size) return
+        val newIndex = if (playing == null) 0 else kept.indexOfFirst { it === playing }.coerceAtLeast(0)
+        _state.update { it.copy(queue = kept, index = newIndex) }
+        originalQueue = originalQueue.filterNot { it.isDisliked() && it.videoId != playing?.videoId }
+        persistQueue()
+    }
+
     /**
      * Turns Hide explicit songs on or off. Turning it on also clears explicit songs out of what
      * is still to come in the queue; the song playing now is left alone.
@@ -244,13 +306,13 @@ object MusicPlayer {
         val startSong = songs.getOrNull(startIndex)
         // Explicit songs are left out when the setting is on, so a playlist, a shuffle and a
         // radio all come out clean. If the song picked is one of them, play from the top.
-        val playable = songs.filter { it.videoId.isNotBlank() && !it.isHiddenAsExplicit() }
+        val playable = songs.filter { it.videoId.isNotBlank() && !it.isHiddenAsExplicit() && !it.isDisliked() }
         if (playable.isEmpty()) return
         resumeVideoId = null
         resumePositionMs = 0L
         originalQueue = playable
         val pickedAt = startSong?.let { s -> playable.indexOfFirst { it.videoId == s.videoId } } ?: -1
-        val safeStart = if (pickedAt >= 0) pickedAt else if (startSong?.isHiddenAsExplicit() == true) 0 else startIndex.coerceIn(0, playable.lastIndex)
+        val safeStart = if (pickedAt >= 0) pickedAt else if (startSong?.isHiddenAsExplicit() == true || startSong?.isDisliked() == true) 0 else startIndex.coerceIn(0, playable.lastIndex)
         val shuffled = _state.value.shuffle
         val queue = if (shuffled) {
             val picked = playable[safeStart]
@@ -375,6 +437,7 @@ object MusicPlayer {
         val current = _state.value
         if (index !in current.queue.indices) return
         val song = current.queue[index]
+        if (song.isDisliked()) return
         val target = startPositionMs.coerceAtLeast(0L)
         // Already prepared: seek in place. This is the video-to-audio hand-back, where
         // re-resolving the stream would leave a gap between the two players.
@@ -412,8 +475,11 @@ object MusicPlayer {
      * Appends a song to the shared queue, starting playback when nothing is queued yet.
      * Used by Party Mode, where additions arrive from phones rather than the TV screen.
      */
+    /** The audio session of the player, for the visualizer. */
+    fun currentAudioSessionId(): Int = audioSessionId
+
     fun enqueue(song: Song): QueueAddResult {
-        if (song.videoId.isBlank() || song.isHiddenAsExplicit()) return QueueAddResult.INVALID
+        if (song.videoId.isBlank() || song.isHiddenAsExplicit() || song.isDisliked()) return QueueAddResult.INVALID
         if (player == null) appContext?.let { init(it) }
         val current = _state.value
         if (current.queue.any { it.videoId == song.videoId }) {
@@ -441,6 +507,31 @@ object MusicPlayer {
         originalQueue = originalQueue.filterNot { it.videoId == videoId }
         persistQueue()
         return true
+    }
+
+    /**
+     * Moves an upcoming track [by] places (negative is earlier). It never goes ahead of the
+     * playing track. Returns false when nothing moved.
+     */
+    fun moveUpcoming(videoId: String, by: Int): Boolean {
+        val current = _state.value
+        val from = current.queue.indexOfFirst { it.videoId == videoId }
+        if (from <= current.index) return false
+        val to = (from + by).coerceIn(current.index + 1, current.queue.lastIndex)
+        if (to == from) return false
+        val queue = current.queue.toMutableList()
+        queue.add(to, queue.removeAt(from))
+        _state.update { it.copy(queue = queue) }
+        persistQueue()
+        return true
+    }
+
+    /** Puts an upcoming track straight after the playing one. */
+    fun playUpcomingNext(videoId: String): Boolean {
+        val current = _state.value
+        val from = current.queue.indexOfFirst { it.videoId == videoId }
+        if (from <= current.index + 1) return false
+        return moveUpcoming(videoId, current.index + 1 - from)
     }
 
     /** Drops everything after the current track, keeping playback untouched. */
@@ -551,6 +642,7 @@ object MusicPlayer {
     fun setSleepTimer(minutes: Int?) {
         if (minutes == null || minutes <= 0) {
             sleepTimerEndsAt = null
+            player?.volume = 1f
             _state.update {
                 it.copy(sleepTimerMinutes = null, sleepTimerRemainingMs = null)
             }
@@ -573,10 +665,12 @@ object MusicPlayer {
             }
             result.fold(
                 onSuccess = { songs ->
-                    if (songs.isEmpty()) {
+                    // Songs given a thumbs-down stay out of radio and autoplay; the seed always stays first.
+                    val wanted = songs.filterIndexed { i, s -> i == 0 || !s.isDisliked() }
+                    if (wanted.isEmpty()) {
                         _state.update { it.copy(error = appContext?.withAppLocale()?.getString(R.string.music_player_no_radio) ?: "No radio tracks were found.") }
                     } else {
-                        playQueue(songs, 0)
+                        playQueue(wanted, 0)
                     }
                 },
                 onFailure = { error ->
@@ -973,22 +1067,24 @@ object MusicPlayer {
     private fun restoreQueue(app: Context) {
         if (_state.value.queue.isNotEmpty()) return
         val restored = MusicQueueStore.restore(app) ?: return
-        val index = restored.index.coerceIn(0, restored.songs.lastIndex)
-        val song = restored.songs[index]
+        val songs = restored.songs.filter { !it.isDisliked() }
+        if (songs.isEmpty()) return
+        val index = restored.index.coerceIn(0, songs.lastIndex)
+        val song = songs[index]
         val duration = song.durationMillis().takeIf { it > 0L } ?: restored.durationMs
         val savedPosition = restored.positionMs.coerceAtLeast(0L)
         // Treat a track that was effectively finished as starting from the top.
         val resumeAt = if (duration > 0L && savedPosition >= duration - 3_000L) 0L else savedPosition
         _state.value = State(
             song = song,
-            queue = restored.songs,
+            queue = songs,
             index = index,
             positionMs = resumeAt,
             durationMs = duration,
             repeatMode = restored.repeatMode,
             shuffle = restored.shuffle
         )
-        originalQueue = restored.songs
+        originalQueue = songs
         resumeVideoId = song.videoId
         resumePositionMs = resumeAt
     }
@@ -1119,6 +1215,7 @@ object MusicPlayer {
                     if (remaining == 0L) {
                         sleepTimerEndsAt = null
                         p?.pause()
+                        p?.volume = 1f
                         _state.update {
                             it.copy(
                                 isPlaying = false,
@@ -1128,6 +1225,10 @@ object MusicPlayer {
                         }
                         persistQueue()
                     } else {
+                        // Fade the last 30 seconds out instead of stopping abruptly.
+                        if (remaining <= SLEEP_FADE_MS && p != null && p.isPlaying) {
+                            p.volume = (remaining / SLEEP_FADE_MS.toFloat()).coerceIn(0f, 1f)
+                        }
                         _state.update { it.copy(sleepTimerRemainingMs = remaining) }
                     }
                 }

@@ -113,7 +113,11 @@ internal fun HubIdlePanel(
         if (ev == null) {
             Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(16.dp)) {
                 LiveText("Pick a game to see it here", color = Color.White, size = 14.sp, weight = FontWeight.Bold)
-                LiveText("OK on a game to watch it here while you browse. Hold OK for its game stats.", color = SportsLook.Dim, size = 11.sp)
+                LiveText(
+                    if (settings.tapOpensGameInfo) "Hold OK on a game to watch it here while you browse. OK opens its game stats."
+                    else "OK on a game to watch it here while you browse. Hold OK opens its game stats.",
+                    color = SportsLook.Dim, size = 11.sp,
+                )
             }
             return@Column
         }
@@ -130,8 +134,10 @@ internal fun HubIdlePanel(
                 !hasChannels -> "Add a playlist in Live TV settings to watch games here"
                 ms.isEmpty() && ev.state == GameState.POST -> "Finished  ·  OK: results, highlights and replays"
                 ms.isEmpty() -> "Not found on your channels yet  ·  OK: game page"
-                ms.size == 1 -> "On ${ms[0].channel.name}  ·  OK to watch it here  ·  Hold OK: game stats"
-                else -> "On ${ms.size} of your channels  ·  OK to watch it here  ·  Hold OK: game stats"
+                ms.size == 1 -> if (settings.tapOpensGameInfo) "On ${ms[0].channel.name}  ·  Hold OK to watch it here  ·  OK: game stats"
+                    else "On ${ms[0].channel.name}  ·  OK to watch it here  ·  Hold OK: game stats"
+                else -> if (settings.tapOpensGameInfo) "On ${ms.size} of your channels  ·  Hold OK to watch it here  ·  OK: game stats"
+                    else "On ${ms.size} of your channels  ·  OK to watch it here  ·  Hold OK: game stats"
             },
             color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, maxLines = 1,
             modifier = Modifier.padding(start = 4.dp)

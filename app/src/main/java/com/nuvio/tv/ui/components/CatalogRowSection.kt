@@ -235,6 +235,22 @@ fun CatalogRowSection(
         }
     }
 
+    // A refresh that changes the first item anchors the persisted scroll state to the displaced
+    // item, leaving the row shifted left. Start again at item 0 when the first item changes
+    // (not on first composition, which would fight focus restore) while nothing in the row
+    // has focus and no restore is pending.
+    val previousFirstItemKey = remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(rowItemIdentities.firstOrNull()) {
+        val current = rowItemIdentities.firstOrNull()
+        val previous = previousFirstItemKey.value
+        previousFirstItemKey.value = current
+        if (previous != null && previous != current && !rowHasFocusRef.value &&
+            focusedItemIndex < 0 && catalogRow.items.isNotEmpty()
+        ) {
+            runCatching { listState.scrollToItem(0) }
+        }
+    }
+
     // Restore focus from saved state when focusedItemIndex is set.
     LaunchedEffect(focusedItemIndex, catalogRow.items) {
         if (focusedItemIndex >= 0 && focusedItemIndex < catalogRow.items.size) {

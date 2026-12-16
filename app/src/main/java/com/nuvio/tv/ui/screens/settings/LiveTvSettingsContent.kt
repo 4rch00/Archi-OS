@@ -5,6 +5,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.domain.model.Meta
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.livetv.data.CustomChannelDef
+import com.nuvio.tv.livetv.ui.AddToChannelDialog
+import com.nuvio.tv.livetv.ui.CatalogTitlePickerDialog
+import com.nuvio.tv.livetv.ui.EditCustomChannelDialog
+import com.nuvio.tv.livetv.ui.metaMovieEntry
+import com.nuvio.tv.livetv.ui.metaSeasonOptions
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -245,9 +253,11 @@ private sealed interface LiveDialog {
     data object Dns : LiveDialog
     data object FutureDays : LiveDialog
     data object PastHours : LiveDialog
+    data object CatchupLimitChoice : LiveDialog
     data object FallbackGuide : LiveDialog
     data object SortChoice : LiveDialog
     data object GroupSortChoice : LiveDialog
+    data object PlaylistStyleChoice : LiveDialog
     data object GroupHoldChoice : LiveDialog
     data object HighlightChoice : LiveDialog
     data object CustomGroups : LiveDialog
@@ -661,6 +671,76 @@ internal fun LiveTvSettingsContent(
                             }
                         )
                     }
+                    // Build-your-own 24/7 channels (separate synced JSON store, see CustomChannels).
+                    val customChannels by viewModel.customChannels.collectAsStateWithLifecycle()
+                    val catalogTitles by viewModel.catalogTitles.collectAsStateWithLifecycle()
+                    var editChannel by remember { mutableStateOf<CustomChannelDef?>(null) }
+                    var showCatalog by remember { mutableStateOf(false) }
+                    var catalogTargetId by remember { mutableStateOf<String?>(null) }
+                    var pendingItem by remember { mutableStateOf<MetaPreview?>(null) }
+                    var pendingMeta by remember { mutableStateOf<Meta?>(null) }
+                    LaunchedEffect(pendingItem) {
+                        val item = pendingItem ?: return@LaunchedEffect
+                        val fetched = viewModel.metaFor(item)
+                        pendingItem = null
+                        if (fetched != null) pendingMeta = fetched
+                    }
+                    customChannels.forEach { def ->
+                        SettingsActionRow(
+                            title = def.name,
+                            subtitle = "Custom 24/7 channel · ${def.entries.size} items · ${if (def.shuffle) "Shuffle" else "In order"}",
+                            value = "Edit",
+                            leadingIcon = Icons.Default.LiveTv,
+                            onClick = { editChannel = def },
+                        )
+                    }
+                    SettingsActionRow(
+                        title = "+ New custom channel",
+                        subtitle = "Build a channel from shows and films",
+                        leadingIcon = Icons.Default.Add,
+                        onClick = { catalogTargetId = null; showCatalog = true },
+                    )
+                    if (showCatalog) {
+                        CatalogTitlePickerDialog(
+                            items = catalogTitles,
+                            onDismiss = { showCatalog = false },
+                            onPick = { pendingItem = it; showCatalog = false },
+                        )
+                    }
+                    pendingMeta?.let { meta ->
+                        AddToChannelDialog(
+                            title = meta.name,
+                            seasons = metaSeasonOptions(meta),
+                            movie = metaMovieEntry(meta),
+                            existingChannels = customChannels,
+                            initialChannelId = catalogTargetId,
+                            onDismiss = { pendingMeta = null; catalogTargetId = null },
+                            onConfirm = { targetId, newName, shuffle, entries ->
+                                if (targetId == null) {
+                                    viewModel.createCustomChannel(newName, meta.poster, shuffle, entries)
+                                } else {
+                                    viewModel.addEntriesToCustomChannel(targetId, entries)
+                                }
+                                pendingMeta = null
+                                catalogTargetId = null
+                            },
+                        )
+                    }
+                    editChannel?.let { def ->
+                        EditCustomChannelDialog(
+                            def = def,
+                            onDismiss = { editChannel = null },
+                            onAddTitle = { catalogTargetId = def.id; showCatalog = true; editChannel = null },
+                            onSave = { viewModel.updateCustomChannel(it); editChannel = null },
+                            onRemoveChannel = {
+                                confirm(
+                                    "Remove this 24/7 channel?",
+                                    "\"${def.name}\" will be taken out of Live TV. Its recordings stay.",
+                                    "Remove"
+                                ) { viewModel.removeCustomChannel(def.id); editChannel = null }
+                            },
+                        )
+                    }
                     SettingsActionRow(
                         title = context.getString(R.string.iptv_settings_add_m3u_playlist),
                         subtitle = context.getString(R.string.iptv_settings_a_channel_list_from_the_m3u_link_your),
@@ -863,11 +943,11 @@ internal fun LiveTvSettingsContent(
                         { update { it.copy(showAllChannelsGroup = !it.showAllChannelsGroup) } }
                     )
                     SubHeading(context.getString(R.string.iptv_settings_the_list))
-                    SettingsToggleRow(
-                        context.getString(R.string.iptv_settings_group_by_playlist),
-                        context.getString(R.string.iptv_settings_with_more_than_one_playlist_each_playlist_s),
-                        s.groupPlaylistHeadings,
-                        { update { it.copy(groupPlaylistHeadings = !it.groupPlaylistHeadings) } }
+                    SettingsActionRow(
+                        title = "Playlist style",
+                        subtitle = context.getString(R.string.iptv_settings_with_more_than_one_playlist_each_playlist_s),
+                        value = if (s.groupPlaylistHeadings) "Collapsed headings" else "Separate column",
+                        onClick = { dialog = LiveDialog.PlaylistStyleChoice }
                     )
                     SettingsToggleRow(
                         context.getString(R.string.iptv_settings_show_channel_counts),
@@ -1521,6 +1601,15 @@ internal fun LiveTvSettingsContent(
                     SettingsActionRow(
                         context.getString(R.string.iptv_settings_past_shows_kept), context.getString(R.string.iptv_settings_how_far_back_the_guide_keeps_shows_for),
                         hoursLabel(context, s.epgPastHours), onClick = { dialog = LiveDialog.PastHours }
+                    )
+                    SettingsActionRow(
+                        "Catch-up limit", "How many days back catch-up and restart stay available (channels that offer less keep their own amount)",
+                        when (s.catchupDaysCap) {
+                            0 -> "Provider default"
+                            1 -> "1 day"
+                            else -> "${s.catchupDaysCap} days"
+                        },
+                        onClick = { dialog = LiveDialog.CatchupLimitChoice }
                     )
                     val fallbackSelected by viewModel.fallbackSelected.collectAsStateWithLifecycle()
                     SettingsActionRow(
@@ -2487,6 +2576,16 @@ internal fun LiveTvSettingsContent(
             onOptionSelected = { v -> update { it.copy(groupSort = v) }; close() },
             onDismiss = close
         )
+        LiveDialog.PlaylistStyleChoice -> SettingsSingleChoiceDialog(
+            title = "Playlist style",
+            options = listOf(
+                SettingsPickerOption(true, "Collapsed headings", "Each playlist folds away under its own heading in the group list"),
+                SettingsPickerOption(false, "Separate column", "Playlists in their own column left of the groups")
+            ),
+            selectedValue = s.groupPlaylistHeadings,
+            onOptionSelected = { v -> update { it.copy(groupPlaylistHeadings = v) }; close() },
+            onDismiss = close
+        )
         LiveDialog.GroupHoldChoice -> SettingsSingleChoiceDialog(
             title = context.getString(R.string.iptv_settings_hold_to_jump_to_the_ends),
             options = GROUP_HOLD_MS.map { SettingsPickerOption(it, holdSecondsLabel(context, it)) },
@@ -2537,6 +2636,22 @@ internal fun LiveTvSettingsContent(
             options = PAST_HOURS.map { SettingsPickerOption(it, hoursLabel(context, it)) },
             selectedValue = s.epgPastHours,
             onOptionSelected = { v -> viewModel.updateAndReloadEpg { it.copy(epgPastHours = v) }; close() },
+            onDismiss = close
+        )
+        LiveDialog.CatchupLimitChoice -> SettingsSingleChoiceDialog(
+            title = "Catch-up limit",
+            options = (0..7).map { days ->
+                SettingsPickerOption(
+                    days,
+                    when (days) {
+                        0 -> "Provider default"
+                        1 -> "1 day"
+                        else -> "$days days"
+                    },
+                )
+            },
+            selectedValue = s.catchupDaysCap,
+            onOptionSelected = { v -> viewModel.setCatchupDaysCap(v); close() },
             onDismiss = close
         )
         LiveDialog.FallbackGuide -> {

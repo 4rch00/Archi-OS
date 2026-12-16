@@ -160,6 +160,14 @@ class LiveTvPreferences @Inject constructor(
         /** Set once the playlist and EPG lists were split per profile (see [migrateSourcesPerProfile]). */
         val sourcesPerProfile = booleanPreferencesKey("sources_per_profile")
         val addonChannels = stringPreferencesKey("addon_channels")
+        /**
+         * Build-your-own 24/7 channel definitions (see CustomChannels). Never written to this
+         * store: the JSON lives in its own file per profile and is mirrored through sync under
+         * this name, so it can never be clobbered by, or clobber, the playlists payload. The
+         * manifest still claims it (knownSyncBaseKeys reflects these fields), so a sender that
+         * knows it deletes it everywhere by absence — and older builds just preserve it.
+         */
+        val customChannels = stringPreferencesKey("custom_channels")
 
         val showInSidebar = booleanPreferencesKey("show_in_sidebar")
         val showImportProgress = booleanPreferencesKey("show_import_progress")
@@ -192,6 +200,7 @@ class LiveTvPreferences @Inject constructor(
         val autoBackupChannel = booleanPreferencesKey("auto_backup_channel")
         val hideStrayEntries = booleanPreferencesKey("hide_stray_entries")
         val catchupCache = booleanPreferencesKey("catchup_cache")
+        val catchupDaysCap = intPreferencesKey("catchup_days_cap")
         val preferSubtitledSources = booleanPreferencesKey("prefer_subtitled_sources")
         val backupGroupBy = stringPreferencesKey("backup_group_by")
         val backupSourceOrder = stringPreferencesKey("backup_source_order")
@@ -316,6 +325,13 @@ class LiveTvPreferences @Inject constructor(
         val rewindAlways = booleanPreferencesKey("rewind_always")
         val captionsByDefault = booleanPreferencesKey("captions_by_default")
         val clockMode = stringPreferencesKey("clock_mode")
+        val liveSubtitleSize = intPreferencesKey("live_subtitle_size")
+        val liveSubtitleOffset = intPreferencesKey("live_subtitle_offset")
+        val liveSubtitleBold = booleanPreferencesKey("live_subtitle_bold")
+        val liveSubtitleTextColor = intPreferencesKey("live_subtitle_text_color")
+        val liveSubtitleBgColor = intPreferencesKey("live_subtitle_bg_color")
+        val liveSubtitleOutline = booleanPreferencesKey("live_subtitle_outline")
+        val liveSubtitleOutlineColor = intPreferencesKey("live_subtitle_outline_color")
         val playlistAccounts = stringPreferencesKey("playlist_accounts")
         val clockPosition = stringPreferencesKey("clock_position")
         val clockSize = stringPreferencesKey("clock_size")
@@ -391,11 +407,11 @@ class LiveTvPreferences @Inject constructor(
     private val personalStringKeys: List<Preferences.Key<String>> = listOf(
         Keys.favorites, Keys.favoriteStubs, Keys.recent, Keys.recentGroups, Keys.lastChannel, Keys.previousChannel, Keys.lastGroup,
         Keys.groupOrder, Keys.customGroups, Keys.channelOrder, Keys.channelCopies, Keys.reminders,
-        Keys.vodGroupOrder, Keys.vodSorts, Keys.sportsMine, Keys.homeRows
+        Keys.vodGroupOrder, Keys.vodSorts, Keys.vodPlaylist, Keys.vodTidy, Keys.sportsMine, Keys.homeRows
     )
     private val personalSetKeys: List<Preferences.Key<Set<String>>> = listOf(
         Keys.hiddenChannels, Keys.hiddenGroups, Keys.hiddenPlaylists, Keys.groupTagFilters,
-        Keys.ownOrderLists, Keys.vodHiddenCategories, Keys.vodHiddenHome
+        Keys.ownOrderLists, Keys.vodHiddenCategories, Keys.vodHiddenHome, Keys.vodTidyHidden
     )
 
     /**
@@ -490,7 +506,7 @@ class LiveTvPreferences @Inject constructor(
     /** What "Copy Settings" carries from one profile to another (history and reminders stay). */
     private val copiedStringKeys: List<Preferences.Key<String>> = listOf(
         Keys.favorites, Keys.favoriteStubs, Keys.groupOrder, Keys.customGroups, Keys.channelOrder, Keys.channelCopies,
-        Keys.vodGroupOrder, Keys.vodSorts, Keys.sportsMine, Keys.homeRows
+        Keys.vodGroupOrder, Keys.vodSorts, Keys.vodPlaylist, Keys.vodTidy, Keys.sportsMine, Keys.homeRows
     )
     private val copiedCalendarKeys: List<Preferences.Key<String>> = listOf(
         Keys.calendarFollows, Keys.calendarHiddenShows
@@ -775,6 +791,7 @@ class LiveTvPreferences @Inject constructor(
             autoBackupChannel = p[Keys.autoBackupChannel] ?: d.autoBackupChannel,
             hideStrayEntries = p[Keys.hideStrayEntries] ?: d.hideStrayEntries,
             catchupCache = p[Keys.catchupCache] ?: d.catchupCache,
+            catchupDaysCap = p[Keys.catchupDaysCap] ?: d.catchupDaysCap,
             preferSubtitledSources = p[Keys.preferSubtitledSources] ?: d.preferSubtitledSources,
             backupGroupBy = p[Keys.backupGroupBy] ?: d.backupGroupBy,
             backupSourceOrder = p[Keys.backupSourceOrder] ?: d.backupSourceOrder,
@@ -880,6 +897,15 @@ class LiveTvPreferences @Inject constructor(
             timeshiftMinutes = p[Keys.timeshiftMinutes] ?: d.timeshiftMinutes,
             rewindAlways = p[Keys.rewindAlways] ?: d.rewindAlways,
             captionsByDefault = p[Keys.captionsByDefault] ?: d.captionsByDefault,
+            subtitleAppearance = com.nuvio.tv.livetv.model.LiveSubtitleAppearance(
+                sizePercent = p[Keys.liveSubtitleSize] ?: d.subtitleAppearance.sizePercent,
+                verticalOffsetPercent = p[Keys.liveSubtitleOffset] ?: d.subtitleAppearance.verticalOffsetPercent,
+                bold = p[Keys.liveSubtitleBold] ?: d.subtitleAppearance.bold,
+                textColor = p[Keys.liveSubtitleTextColor] ?: d.subtitleAppearance.textColor,
+                backgroundColor = p[Keys.liveSubtitleBgColor] ?: d.subtitleAppearance.backgroundColor,
+                outlineEnabled = p[Keys.liveSubtitleOutline] ?: d.subtitleAppearance.outlineEnabled,
+                outlineColor = p[Keys.liveSubtitleOutlineColor] ?: d.subtitleAppearance.outlineColor
+            ).clamped(),
             clockMode = p[Keys.clockMode] ?: d.clockMode,
             clockPosition = p[Keys.clockPosition] ?: d.clockPosition,
             clockSize = p[Keys.clockSize] ?: d.clockSize,
@@ -987,7 +1013,10 @@ class LiveTvPreferences @Inject constructor(
             vodHiddenHome = p[Keys.vodHiddenHome] ?: emptySet(),
             vodGroupOrder = decodeStringList(p[Keys.vodGroupOrder]),
             vodGroupNames = decodeStringMap(p[Keys.vodGroupNames]),
-            vodSorts = decodeStringMap(p[Keys.vodSorts])
+            vodSorts = decodeStringMap(p[Keys.vodSorts]),
+            vodPlaylist = p[Keys.vodPlaylist]?.takeIf { it.isNotBlank() },
+            vodTidy = p[Keys.vodTidy] == "1",
+            vodTidyHidden = p[Keys.vodTidyHidden] ?: emptySet()
         )
 
     suspend fun currentPlaylists(): List<PlaylistSource> = playlists.first()
@@ -1240,6 +1269,7 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.autoBackupChannel] = s.autoBackupChannel
         p[Keys.hideStrayEntries] = s.hideStrayEntries
         p[Keys.catchupCache] = s.catchupCache
+        p[Keys.catchupDaysCap] = s.catchupDaysCap
         p[Keys.preferSubtitledSources] = s.preferSubtitledSources
         p[Keys.backupGroupBy] = s.backupGroupBy
         p[Keys.backupSourceOrder] = s.backupSourceOrder
@@ -1349,6 +1379,13 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.timeshiftMinutes] = s.timeshiftMinutes
         p[Keys.rewindAlways] = s.rewindAlways
         p[Keys.captionsByDefault] = s.captionsByDefault
+        p[Keys.liveSubtitleSize] = s.subtitleAppearance.sizePercent
+        p[Keys.liveSubtitleOffset] = s.subtitleAppearance.verticalOffsetPercent
+        p[Keys.liveSubtitleBold] = s.subtitleAppearance.bold
+        p[Keys.liveSubtitleTextColor] = s.subtitleAppearance.textColor
+        p[Keys.liveSubtitleBgColor] = s.subtitleAppearance.backgroundColor
+        p[Keys.liveSubtitleOutline] = s.subtitleAppearance.outlineEnabled
+        p[Keys.liveSubtitleOutlineColor] = s.subtitleAppearance.outlineColor
         p[Keys.clockMode] = s.clockMode
         p[Keys.clockPosition] = s.clockPosition
         p[Keys.clockSize] = s.clockSize
@@ -2271,6 +2308,23 @@ class LiveTvPreferences @Inject constructor(
         out.keys().asSequence().toList().filter { it.replace(PROFILE_SUFFIX, "") == Keys.playlists.name }.forEach { k ->
             out.put(TvAddonEnabled.keyFor(k), TvAddonEnabled.entry(TvAddonEnabled.fromPlaylists(out.optJSONObject(k)?.optString("v"))))
         }
+        // Custom 24/7 channel definitions travel as their own key, mirrored from their separate
+        // per-profile JSON files (see CustomChannels): never through the playlists payload.
+        val customProfileIds = if (profileId != null) {
+            listOf(profileId)
+        } else {
+            profileManager.profiles.value.map { it.id }.filter { it <= 1 || it !in profilesWithOwnDriveSync }
+        }
+        customProfileIds.forEach { pid ->
+            val file = com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid)
+            val text = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
+            if (!text.isNullOrBlank()) {
+                out.put(
+                    com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid),
+                    JSONObject().put("t", "str").put("v", text),
+                )
+            }
+        }
         // Which keys (and playlist fields) this build knows, so receivers only delete
         // keys a sender actually knew about (see SyncManifest). Profile copies are claimed
         // per profile: "playlists" is profile 1's, "playlists_p2" is profile 2's.
@@ -2293,6 +2347,9 @@ class LiveTvPreferences @Inject constructor(
             when (sourceKey) {
                 Keys.playlists.name -> runCatching { decodePlaylists(raw(name)).isNotEmpty() }.getOrDefault(false)
                 Keys.epgs.name -> runCatching { decodeEpgs(raw(name)).isNotEmpty() }.getOrDefault(false)
+                Keys.customChannels.name -> runCatching {
+                    com.nuvio.tv.livetv.data.CustomChannels.decode(raw(name)).isNotEmpty()
+                }.getOrDefault(false)
                 else -> false
             }
         }
@@ -2330,6 +2387,8 @@ class LiveTvPreferences @Inject constructor(
                 if (name in SYNC_EXCLUDED || name == SyncManifest.KEY || name == com.nuvio.vpn.android.VpnBackup.KEY) return@forEach
                 // The add-on on/off map is written from this TV's own lists on every save, never stored.
                 if (TvAddonEnabled.isKey(name)) return@forEach
+                // Custom 24/7 definitions live in their own files, applied below — never in this store.
+                if (name.replace(PROFILE_SUFFIX, "") == Keys.customChannels.name) return@forEach
                 if (!inSyncScope(name, profileId)) return@forEach
                 val e = data.optJSONObject(name) ?: return@forEach
                 when (e.optString("t")) {
@@ -2391,6 +2450,25 @@ class LiveTvPreferences @Inject constructor(
             }
             // A setup from an older version: its one-for-everything time shifts onto each source.
             moveTimeShifts(p)
+        }
+        // Custom 24/7 definitions: write each in-scope profile's file from the payload, or delete
+        // it when a sender that knows the key no longer carries it (the manifest's claim). A
+        // sender that never knew the key leaves local files untouched.
+        val customProfileIds = if (profileId != null) {
+            listOf(profileId)
+        } else {
+            profileManager.profiles.value.map { it.id }
+        }
+        customProfileIds.forEach { pid ->
+            val keyName = com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid)
+            if (!inSyncScope(keyName, profileId)) return@forEach
+            val entry = data.optJSONObject(keyName)
+            val text = entry?.optString("v")
+            if (!text.isNullOrBlank()) {
+                com.nuvio.tv.livetv.data.CustomChannels.saveRaw(context.filesDir, pid, text)
+            } else if (entry != null || (manifest != null && keyName in manifest.keys)) {
+                com.nuvio.tv.livetv.data.CustomChannels.delete(context.filesDir, pid)
+            }
         }
         // A changed portal identity must refresh its catalogue too, even when the source id is unchanged.
         val portalIds = currentPlaylists().filter { it.isStalker }.mapTo(HashSet()) { it.id }

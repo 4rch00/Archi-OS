@@ -48,9 +48,16 @@ class MusicGeminiViewModel @Inject constructor(
     init {
         MusicPlayer.init(context)
         MusicGeminiSettings.init(context)
+        // A key typed on the phone (the QR link) lands here.
+        MusicPhoneSetup.geminiKeySink = { key -> saveKey(key) }
         viewModelScope.launch {
             profileManager.activeProfileId.collectLatest { profileId -> load(profileId) }
         }
+    }
+
+    override fun onCleared() {
+        MusicPhoneSetup.geminiKeySink = null
+        super.onCleared()
     }
 
     private fun load(profileId: Int) {

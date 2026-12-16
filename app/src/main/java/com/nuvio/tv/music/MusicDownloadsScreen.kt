@@ -76,9 +76,10 @@ internal fun MusicDownloadsScreen(
     onClose: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
 ) {
+    StageWashEffect("downloads") { "downloads" }
     val context = LocalContext.current
     val downloads by MusicDownloads.state.collectAsState()
-    val playback by MusicPlayer.state.collectAsState()
+    val playback by MusicPlayer.stableState.collectAsState()
     val closeFocus = remember { FocusRequester() }
     val firstRowFocus = remember { FocusRequester() }
     var firstRowAssigned by remember { mutableStateOf(false) }
@@ -302,15 +303,10 @@ private fun DownloadRow(
             .clip(rowShape)
             .background(
                 when {
-                    focused -> MusicPalette.surfaceFocused
-                    isCurrent -> MusicPalette.accentSoft
-                    else -> MusicPalette.surface
+                    focused -> Color.White
+                    isCurrent -> StageCur
+                    else -> Color.Transparent
                 }
-            )
-            .border(
-                2.dp,
-                if (focused) Color.White else Color.Transparent,
-                rowShape
             )
             .clickable(onClick = {
                 onFocused()
@@ -329,7 +325,7 @@ private fun DownloadRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.song.title,
-                color = if (isCurrent) MusicPalette.accent else MusicPalette.text,
+                color = if (focused) StageFocusInk else if (isCurrent) MusicPalette.accent else StageInk,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -347,7 +343,7 @@ private fun DownloadRow(
                 color = when (item.status) {
                     MusicDownloadStatus.FAILED -> MusicPalette.error
                     MusicDownloadStatus.COMPLETE -> MusicPalette.accentTeal
-                    else -> MusicPalette.textSecondary
+                    else -> if (focused) StageFocusInk.copy(alpha = 0.64f) else StageInk2
                 },
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -367,7 +363,7 @@ private fun DownloadRow(
         if (item.status == MusicDownloadStatus.COMPLETE) {
             Text(
                 text = formatDownloadBytes(item.totalBytes.coerceAtLeast(item.bytes)),
-                color = MusicPalette.textMuted,
+                color = if (focused) StageFocusInk.copy(alpha = 0.64f) else StageInk3,
                 fontSize = 11.sp
             )
         }
@@ -500,35 +496,7 @@ private fun DownloadsPillButton(
     label: String,
     onClick: () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (focused) MusicPalette.text else MusicPalette.surfaceRaised)
-            .border(
-                2.dp,
-                if (focused) MusicPalette.text else MusicPalette.border,
-                RoundedCornerShape(50)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (focused) MusicPalette.background else MusicPalette.text,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = label,
-            color = if (focused) MusicPalette.background else MusicPalette.text,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
+    StagePill(icon = icon, label = label, onClick = onClick)
 }
 
 @Composable

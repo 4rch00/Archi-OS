@@ -82,6 +82,7 @@ internal object SportsPageLists {
         )
         val dayStart = repo.dayStart(q.day)
         val dayEnd = repo.dayStart(q.day + 1)
+        val todayStart = repo.dayStart(0)
         val active = repo.activeLeagues(settings, follows).map { it.id }.toSet() + SportsMatcher.OTHER_ID
         // "Only games on my channels": once channels have been looked for, games on now or coming up
         // that none of them show are left out (results, your teams' games and names you follow stay).
@@ -97,7 +98,10 @@ internal object SportsPageLists {
                     val finished = if (ev.hasTime) ev.startMs else minOf(ev.endMs ?: ev.startMs, now)
                     finished in dayStart until dayEnd
                 }
-                ev.hasTime -> ev.startMs in dayStart until dayEnd
+                // A game still live after midnight stays on Today until it finishes, even
+                // though it started yesterday (untimed events below already do this).
+                ev.hasTime -> ev.startMs in dayStart until dayEnd ||
+                    (ev.state == GameState.LIVE && dayStart == todayStart)
                 // A tournament or race weekend still to come: on the day it starts only.
                 ev.state == GameState.PRE -> ev.startMs in dayStart until dayEnd
                 // One under way: today and the days ahead it still runs (not the days before today).

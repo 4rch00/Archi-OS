@@ -74,7 +74,7 @@ class CollectionSyncService @Inject constructor(
             Log.d(TAG, "Pushed collections to remote for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to push collections to remote", e)
+            Log.e(TAG, "Failed to push collections to remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -128,7 +128,7 @@ class CollectionSyncService @Inject constructor(
             Log.d(TAG, "Applied ${remoteCollections.size} remote collections for profile $profileId")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull collections from remote", e)
+            Log.e(TAG, "Failed to pull collections from remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }

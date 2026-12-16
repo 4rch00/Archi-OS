@@ -271,6 +271,44 @@ internal fun GearPanel(
                                     settings.copy(subtitleAppearance = settings.subtitleAppearance.copy(verticalOffsetPercent = offsetPercent))
                                 }
                             }
+                            choice("Bold", appearance.bold, false) {
+                                onQuickUpdate { settings ->
+                                    settings.copy(subtitleAppearance = settings.subtitleAppearance.copy(bold = !appearance.bold))
+                                }
+                            }
+                            choice("Outline", appearance.outlineEnabled, false) {
+                                onQuickUpdate { settings ->
+                                    settings.copy(subtitleAppearance = settings.subtitleAppearance.copy(outlineEnabled = !appearance.outlineEnabled))
+                                }
+                            }
+                            val textColors = listOf(
+                                "White" to 0xFFFFFFFF.toInt(), "Yellow" to 0xFFFFFF00.toInt(),
+                                "Cyan" to 0xFF00FFFF.toInt(), "Green" to 0xFF00FF00.toInt(),
+                                "Magenta" to 0xFFFF00FF.toInt(), "Red" to 0xFFFF0000.toInt(),
+                                "Black" to 0xFF000000.toInt()
+                            )
+                            GearRow(Modifier.fillMaxWidth(), onClick = {
+                                val next = textColors[(textColors.indexOfFirst { it.second == appearance.textColor } + 1).mod(textColors.size)]
+                                onQuickUpdate { settings ->
+                                    settings.copy(subtitleAppearance = settings.subtitleAppearance.copy(textColor = next.second))
+                                }
+                            }) { focused ->
+                                LiveText("Text colour", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                LiveText(textColors.firstOrNull { it.second == appearance.textColor }?.first ?: "White", size = 12.sp, color = gearText(focused, dim = true))
+                            }
+                            val backgroundColors = listOf(
+                                "Transparent" to 0, "Black" to 0xFF000000.toInt(),
+                                "White" to 0xFFFFFFFF.toInt(), "Dark blue" to 0xFF0D47A1.toInt()
+                            )
+                            GearRow(Modifier.fillMaxWidth(), onClick = {
+                                val next = backgroundColors[(backgroundColors.indexOfFirst { it.second == appearance.backgroundColor } + 1).mod(backgroundColors.size)]
+                                onQuickUpdate { settings ->
+                                    settings.copy(subtitleAppearance = settings.subtitleAppearance.copy(backgroundColor = next.second))
+                                }
+                            }) { focused ->
+                                LiveText("Background", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
+                                LiveText(backgroundColors.firstOrNull { it.second == appearance.backgroundColor }?.first ?: "Transparent", size = 12.sp, color = gearText(focused, dim = true))
+                            }
                             if (moreSubtitleOptions.isNotEmpty()) {
                                 GearRow(Modifier.fillMaxWidth(), onClick = { showMore = !showMore }) { focused ->
                                     LiveText((if (showMore) "▾  " else "▸  ") + "More caption tracks", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))

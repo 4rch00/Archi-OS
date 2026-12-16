@@ -62,6 +62,8 @@ internal fun YouTubeSettingsContent(
     var autoplay by remember { mutableStateOf(YouTubeSettings.autoplayNext(context)) }
     var autoSubtitles by remember { mutableStateOf(YouTubeSettings.autoSubtitles(context)) }
     var videoPreviews by remember { mutableStateOf(YouTubeSettings.videoPreviews(context)) }
+    var seekPreview by remember { mutableStateOf(YouTubeSettings.seekPreviewEnabled(context)) }
+    var autoRefreshTabs by remember { mutableStateOf(YouTubeSettings.autoRefreshTabs(context)) }
     var sponsorAsk by remember { mutableStateOf(YouTubeSettings.sponsorAsk(context)) }
     var sponsorNotice by remember { mutableStateOf(YouTubeSettings.sponsorNotice(context)) }
     var deTitles by remember { mutableStateOf(YouTubeSettings.deArrowTitles(context)) }
@@ -188,6 +190,24 @@ internal fun YouTubeSettingsContent(
                 onToggle = {
                     videoPreviews = !videoPreviews
                     YouTubeSettings.setVideoPreviews(context, videoPreviews)
+                }
+            )
+            SettingsToggleRow(
+                title = "Seek bar preview",
+                subtitle = "Show a thumbnail above the seek bar while scrubbing a OneTube video",
+                checked = seekPreview,
+                onToggle = {
+                    seekPreview = !seekPreview
+                    YouTubeSettings.setSeekPreviewEnabled(context, seekPreview)
+                }
+            )
+            SettingsToggleRow(
+                title = "Auto-refresh tabs",
+                subtitle = "Reload a tab's feed after an hour. Turn off to keep what's loaded until you refresh it yourself",
+                checked = autoRefreshTabs,
+                onToggle = {
+                    autoRefreshTabs = !autoRefreshTabs
+                    YouTubeSettings.setAutoRefreshTabs(context, autoRefreshTabs)
                 }
             )
             SettingsToggleRow(

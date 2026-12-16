@@ -142,7 +142,8 @@ object M3uParser {
      * "kid:key" pairs / JSON), manifest_type.
      */
     private fun drmFrom(props: Map<String, String>): com.nuvio.tv.livetv.model.DrmInfo? {
-        val type = (props["license_type"] ?: props["drm"])?.lowercase() ?: return null
+        // drm_legacy is the older Kodi spelling of the same license type.
+        val type = (props["license_type"] ?: props["drm"] ?: props["drm_legacy"])?.lowercase() ?: return null
         val scheme = when {
             "clearkey" in type || "org.w3" in type -> "clearkey"
             "widevine" in type -> "widevine"
@@ -167,10 +168,33 @@ object M3uParser {
         if (license.isBlank() && scheme != "clearkey") return null
         return com.nuvio.tv.livetv.model.DrmInfo(
             scheme = scheme,
-            license = if (scheme == "clearkey") raw.trim() else license,
+            license = if (scheme == "clearkey") clearKeyLicense(raw.trim()) else license,
             licenseHeaders = headers,
             manifestType = props["manifest_type"]?.lowercase()
         )
+    }
+
+    /**
+     * ClearKey as playlists write it: "kid:key" pairs (kept, the builder encodes them), a JWK
+     * key set (kept as is), or Kodi's JSON {"org.w3.clearkey":{"license":{"keyids":{kid:key}}}}
+     * (turned into pairs, which the builder then encodes the same way).
+     */
+    private fun clearKeyLicense(raw: String): String {
+        if (!raw.startsWith("{")) return raw
+        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return raw
+        if (root.has("keys")) return raw
+        val keyids = root.optJSONObject("org.w3.clearkey")?.optJSONObject("license")?.optJSONObject("keyids")
+            ?: root.optJSONObject("license")?.optJSONObject("keyids")
+            ?: root.optJSONObject("keyids")
+            ?: return raw
+        val pairs = mutableListOf<String>()
+        val names = keyids.keys()
+        while (names.hasNext()) {
+            val kid = names.next()
+            val key = keyids.optString(kid)
+            if (kid.isNotBlank() && key.isNotBlank()) pairs += "$kid:$key"
+        }
+        return pairs.joinToString(",").ifBlank { raw }
     }
 
     private fun buildEntry(

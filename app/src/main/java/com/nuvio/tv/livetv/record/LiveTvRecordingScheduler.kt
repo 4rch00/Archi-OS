@@ -474,7 +474,7 @@ class LiveTvRecordingScheduler @Inject constructor(
     ): Pair<RecordingSchedule?, String> {
         // Custom 24/7 series channels play episodes from the add-ons: not recordable (episodes
         // can be downloaded from their series page instead).
-        if (SeriesChannels.isRef(channel.url)) {
+        if (SeriesChannels.is24Ref(channel.url)) {
             return null to "Series channels can't be recorded. Download the episode from its series page instead."
         }
         val now = System.currentTimeMillis()
@@ -998,7 +998,7 @@ class LiveTvRecordingScheduler @Inject constructor(
                 val channel = freshChannel(s.channel)
                 if (!matchKeyword) markSeen(s)
                 // Custom 24/7 series channels are not recorded (see prepare()).
-                if (SeriesChannels.isRef(channel.url)) {
+                if (SeriesChannels.is24Ref(channel.url)) {
                     drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
                     return@launch
                 }
@@ -1026,7 +1026,7 @@ class LiveTvRecordingScheduler @Inject constructor(
             // Catch-up: download the whole show.
             val channel = freshChannel(s.channel)
             // Custom 24/7 series channels are not recorded (see prepare()).
-            if (SeriesChannels.isRef(channel.url)) {
+            if (SeriesChannels.is24Ref(channel.url)) {
                 drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
                 return@launch
             }

@@ -39,6 +39,8 @@ enum class MusicTab(val title: String, @StringRes val titleRes: Int) {
     DISCOVER("Discover", R.string.music_tab_discover),
     EXPLORE("Explore", R.string.music_tab_explore),
     LIBRARY("Library", R.string.music_tab_library),
+    /** Shown only while a server (Navidrome, Emby or Jellyfin, WebDAV) is connected. */
+    SERVERS("Servers", R.string.music_tab_servers),
     LOCAL("Local", R.string.music_tab_local),
     SEARCH("Search", R.string.music_tab_search)
 }
@@ -134,7 +136,9 @@ data class MusicDetailState(
     val suggested: List<Song> = emptyList(),
     val sections: List<HomeShelf> = emptyList(),
     val continuation: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    /** The artist page's follow button, when the signed-in account is offered one. */
+    val subscription: com.music.bitchord.data.model.SubscriptionState? = null
 )
 
 data class MusicExploreState(
@@ -280,6 +284,7 @@ class MusicViewModel @Inject constructor(
             MusicTab.SEARCH -> Unit
             MusicTab.LIBRARY -> loadAccountLibrary()
             MusicTab.LOCAL -> Unit
+            MusicTab.SERVERS -> Unit
         }
     }
 
@@ -658,6 +663,27 @@ class MusicViewModel @Inject constructor(
 
     // ---- detail ----
 
+    /** Follows or unfollows the artist on the open page, undoing the change if YouTube refuses it. */
+    fun toggleFollow() {
+        val before = _state.value.detail.subscription ?: return
+        val browseId = _state.value.detail.browseId
+        val following = !before.subscribed
+        _state.update { it.copy(detail = it.detail.copy(subscription = before.copy(subscribed = following))) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                YtMusicRepository.setSubscribed(before.channelId, following)
+            }
+            if (result.isFailure) {
+                _state.update {
+                    if (it.detail.browseId == browseId) it.copy(detail = it.detail.copy(subscription = before)) else it
+                }
+            } else {
+                // The Library tab's followed artists change with it.
+                loadAccountLibrary()
+            }
+        }
+    }
+
     fun openDetail(
         browseId: String,
         title: String,
@@ -695,12 +721,13 @@ class MusicViewModel @Inject constructor(
                             loading = false,
                             browseId = browseId,
                             title = title,
-                            subtitle = subtitle,
+                            subtitle = page.monthlyListenerCount?.takeIf { it.isNotBlank() } ?: subtitle,
                             thumbnailUrl = page.thumbnailUrl ?: thumbnailUrl,
                             type = BrowseType.ARTIST,
                             songs = page.songs,
                             sections = page.sections,
-                            description = page.description.orEmpty()
+                            description = page.description.orEmpty(),
+                            subscription = page.subscription
                         )
                     }
                 } else {

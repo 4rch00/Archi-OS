@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -90,7 +93,7 @@ private val PillShape = RoundedCornerShape(14.dp)
  *
  * Top: the profile's picture and level, with the XP towards the next one and the headline numbers.
  * Below: the Taste DNA on the left, and the films-against-series balance and the title ladder on the right.
- * It is laid out to fit a 1080p screen without scrolling.
+ * Everything fits a 1080p screen except the title ladder, which scrolls and opens at the level held now.
  */
 @Composable
 fun WatchStatsScreen(
@@ -132,7 +135,7 @@ fun WatchStatsScreen(
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 )
             }
-            Spacer(Modifier.height(NuvioTheme.spacing.md))
+            Spacer(Modifier.height(NuvioTheme.spacing.sm))
 
             if (stats == null || state.loading) {
                 CenteredMessage(stringResource(R.string.curio_stats_loading))
@@ -140,7 +143,7 @@ fun WatchStatsScreen(
                 CenteredMessage(stringResource(R.string.curio_stats_empty))
             } else {
                 HeroCard(stats = stats, profile = state.profile)
-                Spacer(Modifier.height(NuvioTheme.spacing.md))
+                Spacer(Modifier.height(NuvioTheme.spacing.sm))
                 Row(
                     Modifier.weight(1f).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
@@ -248,7 +251,7 @@ private fun ProfileAvatar(name: String, colorHex: String?, imageUrl: String?) {
     val accent = remember(colorHex) { parseAvatarColor(colorHex) }
     Box(
         Modifier
-            .size(96.dp)
+            .size(80.dp)
             .clip(CircleShape)
             .background(accent.copy(alpha = 0.35f))
             .border(2.dp, Color.White.copy(alpha = 0.28f), CircleShape),
@@ -334,7 +337,7 @@ private fun TasteCard(stats: CurioWatchStats, modifier: Modifier) {
             color = NuvioTheme.colors.TextSecondary,
             style = MaterialTheme.typography.labelLarge,
         )
-        Spacer(Modifier.height(NuvioTheme.spacing.md))
+        Spacer(Modifier.height(NuvioTheme.spacing.sm))
         if (stats.genres.isEmpty()) {
             Text(
                 text = stringResource(R.string.curio_stats_taste_none),
@@ -392,9 +395,9 @@ private fun TraitChip(trait: CurioTrait) {
 private fun GenreDonut(stats: CurioWatchStats) {
     val top = stats.genres.firstOrNull()
     val topName = top?.let { localizedGenreLabel(it.genre) }
-    Box(Modifier.size(210.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val strokePx = 34.dp.toPx()
+            val strokePx = 28.dp.toPx()
             val inset = strokePx / 2f
             val arcSize = Size(size.width - strokePx, size.height - strokePx)
             var start = -90f
@@ -450,7 +453,7 @@ private fun GenreDonut(stats: CurioWatchStats) {
 private fun GenreLegend(stats: CurioWatchStats, modifier: Modifier) {
     val names = stats.genres.map { localizedGenreLabel(it.genre) }
     val othersName = stringResource(R.string.curio_stats_others)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         stats.genres.forEachIndexed { index, genre ->
             LegendRow(
                 color = SliceColors[index % SliceColors.size],
@@ -537,41 +540,49 @@ private fun LevelLadder(level: Int, currentIndex: Int, modifier: Modifier) {
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
         )
         Spacer(Modifier.height(NuvioTheme.spacing.sm))
-        CURIO_LEVEL_TITLE_STARTS.forEachIndexed { index, start ->
-            val reached = level >= start
-            val isCurrent = index == currentIndex
-            val tint = when {
-                isCurrent -> XpEnd
-                reached -> NuvioTheme.colors.TextPrimary
-                else -> NuvioTheme.colors.TextSecondary.copy(alpha = 0.5f)
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.curio_stats_lv, start),
-                    color = tint,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.width(72.dp),
-                )
-                Text(
-                    text = stringResource(LevelTitleRes[index]),
-                    color = tint,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = when {
-                        isCurrent -> stringResource(R.string.curio_stats_current)
-                        reached -> ""
-                        else -> stringResource(R.string.curio_stats_locked)
-                    },
-                    color = tint,
-                    style = MaterialTheme.typography.labelMedium,
-                )
+        // The ladder has more titles than fit the card, so it scrolls; it opens scrolled to the
+        // level held now, with the levels above and below a short flick away.
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex.coerceIn(0, CURIO_LEVEL_TITLE_STARTS.lastIndex))
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            itemsIndexed(CURIO_LEVEL_TITLE_STARTS) { index, start ->
+                val reached = level >= start
+                val isCurrent = index == currentIndex
+                val tint = when {
+                    isCurrent -> XpEnd
+                    reached -> NuvioTheme.colors.TextPrimary
+                    else -> NuvioTheme.colors.TextSecondary.copy(alpha = 0.5f)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.curio_stats_lv, start),
+                        color = tint,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.width(72.dp),
+                    )
+                    Text(
+                        text = stringResource(LevelTitleRes[index]),
+                        color = tint,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = when {
+                            isCurrent -> stringResource(R.string.curio_stats_current)
+                            reached -> ""
+                            else -> stringResource(R.string.curio_stats_locked)
+                        },
+                        color = tint,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
     }
@@ -590,17 +601,22 @@ private fun StatCard(modifier: Modifier = Modifier, content: @Composable ColumnS
     )
 }
 
-/** Watch time as days and hours, or hours and minutes, or minutes when there is little of it. */
+/**
+ * Watch time label with mobile's rounding: total time is rounded to the nearest hour, then shown
+ * as days/hours (or the shorter unit), prefixed with "~" because fallbacks are estimates.
+ */
 @Composable
 private fun watchTimeLabel(ms: Long): String {
-    val totalMinutes = ms / 60_000L
-    val days = totalMinutes / (60L * 24L)
-    val hours = (totalMinutes / 60L) % 24L
-    val minutes = totalMinutes % 60L
-    return when {
-        days > 0L -> stringResource(R.string.curio_stats_duration_dh, days, hours)
-        hours > 0L -> stringResource(R.string.curio_stats_duration_hm, hours, minutes)
-        else -> stringResource(R.string.curio_stats_duration_m, minutes)
+    val totalMinutes = (ms / 60_000L).coerceAtLeast(0L)
+    if (totalMinutes <= 0L) return stringResource(R.string.curio_stats_duration_m, 0L)
+    if (totalMinutes < 60L) return "~" + stringResource(R.string.curio_stats_duration_m, totalMinutes)
+    val totalHours = (totalMinutes + 30L) / 60L
+    val days = totalHours / 24L
+    val hours = totalHours % 24L
+    return "~" + when {
+        days > 0L && hours > 0L -> stringResource(R.string.curio_stats_duration_dh, days, hours)
+        days > 0L -> stringResource(R.string.curio_stats_duration_d, days)
+        else -> stringResource(R.string.curio_stats_duration_h, totalHours)
     }
 }
 

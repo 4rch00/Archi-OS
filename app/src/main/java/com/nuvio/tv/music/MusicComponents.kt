@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -173,6 +178,150 @@ internal fun MusicVinyl(
             radius = radius * 0.36f
         )
         drawCircle(Color(0xFF0B0B0D), radius = radius * 0.075f)
+    }
+}
+
+/**
+ * The cover, full screen, for Now Playing. It drifts very slowly while a song plays and sits
+ * under a heavy vignette: dark edges, a darker right side for the lyrics and queue, and a dark
+ * floor under the controls. Falls back to the aurora wash when there is no artwork.
+ */
+@Composable
+internal fun MusicFullArtBackground(
+    url: String?,
+    animate: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val imageUrl = url?.artworkAt(1200)
+    if (imageUrl.isNullOrBlank()) {
+        MusicAuroraBackground(seed = url, modifier = modifier)
+        return
+    }
+    val transition = rememberInfiniteTransition(label = "musicFullArt")
+    val driftAnim by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(44000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "musicFullArtDrift"
+    )
+    val drift = if (animate) driftAnim else 0f
+    val ink = MusicPalette.background
+    Box(modifier.background(ink)) {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.80f,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val s = 1.06f + 0.08f * drift
+                    scaleX = s
+                    scaleY = s
+                    translationX = -size.width * 0.012f * drift
+                    translationY = -size.height * 0.010f * drift
+                }
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    // Soft edges: clear around the left of centre, ink at the corners.
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to Color.Transparent,
+                            0.42f to Color(0x47000000),
+                            0.82f to ink.copy(alpha = 0.90f),
+                            1f to ink,
+                            center = Offset(size.width * 0.36f, size.height * 0.42f),
+                            radius = size.maxDimension * 0.78f
+                        )
+                    )
+                    // Darker toward the right, where the lyrics and queue sit.
+                    drawRect(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.14f to Color.Transparent,
+                            0.40f to ink.copy(alpha = 0.78f),
+                            0.60f to ink.copy(alpha = 0.90f),
+                            1f to ink.copy(alpha = 0.96f)
+                        )
+                    )
+                    // Dark floor under the controls and a dim top edge.
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to ink.copy(alpha = 0.75f),
+                            0.24f to Color.Transparent,
+                            0.50f to Color.Transparent,
+                            0.80f to ink.copy(alpha = 0.82f),
+                            1f to ink
+                        )
+                    )
+                }
+        )
+    }
+}
+
+/**
+ * The cover as a tilted square: turned away at the right edge, with two sheets stacked behind
+ * it, a soft sheen and a deep shadow. Sits above the song title.
+ */
+@Composable
+internal fun MusicTiltedCover(
+    url: String?,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .size(size)
+            .graphicsLayer {
+                rotationY = 16f
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                cameraDistance = 14f * density
+            }
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .offset(14.dp, 14.dp)
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.06f))
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .offset(7.dp, 7.dp)
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.10f))
+        )
+        Box(Modifier.fillMaxSize().shadow(24.dp, shape, clip = false)) {
+            MusicArtwork(
+                url = url,
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 20.dp,
+                iconSize = 72.dp,
+                artworkPx = 1200
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(shape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.22f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.22f)
+                            )
+                        )
+                    )
+            )
+        }
     }
 }
 
@@ -434,89 +583,16 @@ internal fun MusicTrackRow(
     modifier: Modifier = Modifier,
     showArtwork: Boolean = true
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val background by animateColorAsState(
-        targetValue = when {
-            focused -> MusicPalette.surfaceFocused
-            isCurrent -> MusicPalette.accentSoft
-            else -> Color.Transparent
-        },
-        animationSpec = tween(120),
-        label = "musicTrackRowBackground"
+    StageTrackRow(
+        title = song.title,
+        artist = song.artist,
+        artUrl = if (showArtwork) song.thumbnailUrl else null,
+        right = song.durationText,
+        playing = isCurrent,
+        modifier = modifier,
+        menuSong = song,
+        onClick = onClick
     )
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .clip(RoundedCornerShape(10.dp))
-            .background(background)
-            .border(
-                width = 2.dp,
-                color = if (focused) Color.White else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
-            )
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) {
-            if (isCurrent) {
-                Icon(
-                    Icons.Default.GraphicEq,
-                    contentDescription = null,
-                    tint = MusicPalette.accent,
-                    modifier = Modifier.size(20.dp)
-                )
-            } else {
-                Text(
-                    text = (index + 1).toString(),
-                    color = if (focused) MusicPalette.textSecondary else MusicPalette.textMuted,
-                    fontSize = 13.sp
-                )
-            }
-        }
-        if (showArtwork) {
-            MusicArtwork(
-                url = song.thumbnailUrl,
-                modifier = Modifier.size(44.dp),
-                cornerRadius = 7.dp,
-                iconSize = 18.dp
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                color = if (isCurrent) MusicPalette.accent else MusicPalette.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = buildString {
-                    append(song.artist)
-                    if (!song.albumName.isNullOrBlank() && song.albumName != song.title) {
-                        if (isNotEmpty()) append(" · ")
-                        append(song.albumName)
-                    }
-                },
-                color = MusicPalette.textSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        song.durationText?.takeIf { it.isNotBlank() }?.let { duration ->
-            Text(
-                text = duration,
-                color = MusicPalette.textMuted,
-                fontSize = 11.sp
-            )
-        }
-    }
 }
 
 @Composable
@@ -855,7 +931,7 @@ internal fun MusicTextField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     password: Boolean = false,
-    fontSize: TextUnit = 13.sp,
+    fontSize: TextUnit = 26.msp,
     onDone: () -> Unit = {},
     /** Where D-pad Down goes when the field is focused but not editing. */
     downFocus: FocusRequester? = null
@@ -868,23 +944,23 @@ internal fun MusicTextField(
     Column(modifier) {
         Text(
             text = label,
-            color = MusicPalette.textMuted,
-            fontSize = 10.sp,
+            color = StageInk3,
+            fontSize = 21.msp,
             letterSpacing = 1.sp,
             fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(8.mpx))
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(MusicPalette.backgroundTop)
+                .clip(RoundedCornerShape(16.mpx))
+                .background(StageSoft)
                 .border(
-                    2.dp,
-                    if (focused) MusicPalette.accent else MusicPalette.border,
-                    RoundedCornerShape(10.dp)
+                    3.dp,
+                    if (focused) Color.White else Color.Transparent,
+                    RoundedCornerShape(16.mpx)
                 )
-                .padding(horizontal = 12.dp, vertical = 11.dp)
+                .padding(horizontal = 24.mpx, vertical = 18.mpx)
         ) {
             BasicTextField(
                 value = value,
@@ -892,7 +968,7 @@ internal fun MusicTextField(
                 singleLine = true,
                 readOnly = !editing,
                 textStyle = TextStyle(
-                    color = MusicPalette.text,
+                    color = StageInk,
                     fontSize = fontSize,
                     fontFamily = MusicSans
                 ),
@@ -962,8 +1038,8 @@ internal fun MusicTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            color = MusicPalette.textMuted,
-                            fontSize = 12.sp
+                            color = StageInk3,
+                            fontSize = fontSize
                         )
                     }
                     inner()

@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,57 +78,30 @@ internal fun MusicAccountScreen(
 
     val firstActionFocus = remember { FocusRequester() }
 
-    Box(Modifier.fillMaxSize().background(MusicPalette.background)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 40.dp, vertical = 20.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                AccountCloseButton(
-                    onClick = onClose,
-                    onDown = { runCatching { firstActionFocus.requestFocus() } }
-                )
-                Column {
-                    Text(
-                        text = stringResource(R.string.music_account_title),
-                        color = MusicPalette.text,
-                        fontFamily = MusicDisplay,
-                        fontSize = 34.sp,
-                        lineHeight = 37.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = when {
-                            account.code != null -> stringResource(R.string.music_account_waiting_approval)
-                            account.signedIn -> account.accountName ?: stringResource(R.string.music_account_fallback)
-                            else -> stringResource(R.string.music_account_not_signed_in)
-                        },
-                        color = MusicPalette.textMuted,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            when {
-                account.code != null -> SignInCodePanel(account, onCancelSignIn, firstActionFocus)
-                account.signedIn -> AccountsPanel(
-                    account = account,
-                    onSelectAccount = onSelectAccount,
-                    onAddAccount = onAddAccount,
-                    onSignOut = onSignOut,
-                    firstActionFocus = firstActionFocus
-                )
-                else -> SignedOutPanel(account.error, onSignIn, firstActionFocus)
-            }
+    StageSheet(
+        title = if (account.signedIn && account.code == null) {
+            stringResource(R.string.music_account_title)
+        } else {
+            stringResource(R.string.music_p2_sign_in_to_youtube_music)
+        },
+        subtitle = when {
+            account.code != null -> stringResource(R.string.music_account_waiting_approval)
+            account.signedIn -> account.accountName ?: stringResource(R.string.music_account_fallback)
+            else -> stringResource(R.string.music_account_not_signed_in)
+        },
+        onClose = onClose,
+        initialFocus = firstActionFocus
+    ) {
+        when {
+            account.code != null -> SignInCodePanel(account, onCancelSignIn, firstActionFocus)
+            account.signedIn -> AccountsPanel(
+                account = account,
+                onSelectAccount = onSelectAccount,
+                onAddAccount = onAddAccount,
+                onSignOut = onSignOut,
+                firstActionFocus = firstActionFocus
+            )
+            else -> SignedOutPanel(account.error, onSignIn, firstActionFocus)
         }
     }
 }
@@ -151,51 +126,53 @@ private fun SignInCodePanel(
 
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(48.dp),
+        horizontalArrangement = Arrangement.spacedBy(30.mpx),
         verticalAlignment = Alignment.CenterVertically
     ) {
         qr?.let {
             Image(
                 bitmap = it,
                 contentDescription = stringResource(R.string.music_account_qr),
-                modifier = Modifier.size(260.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier
+                    .size(260.mpx)
+                    .clip(RoundedCornerShape(20.mpx))
+                    .background(Color.White)
+                    .padding(12.mpx)
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = stringResource(R.string.music_p2_sign_in_to_youtube_music),
-                color = MusicPalette.text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.mpx)) {
             Text(
                 text = if (qr != null) {
                     stringResource(R.string.music_account_scan_or_go, account.url)
                 } else {
                     stringResource(R.string.music_account_go_and_enter, account.url)
                 },
-                color = MusicPalette.textSecondary,
-                fontSize = 15.sp
+                color = StageInk2,
+                fontSize = 26.msp
             )
             Text(
                 text = account.code.orEmpty(),
-                color = MusicPalette.text,
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Bold
+                color = StageInk,
+                fontFamily = MusicDisplay,
+                fontSize = 64.msp,
+                letterSpacing = 4.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
             Text(
                 text = stringResource(R.string.music_account_waiting_approve),
-                color = MusicPalette.textMuted,
-                fontSize = 14.sp
-            )
-            AccountAction(
-                icon = Icons.Default.Close,
-                label = stringResource(R.string.action_cancel),
-                firstFocus = firstActionFocus,
-                onClick = onCancel
+                color = StageInk3,
+                fontSize = 23.msp
             )
         }
     }
+    Spacer(Modifier.height(14.mpx))
+    StageButton(
+        label = stringResource(R.string.action_cancel),
+        icon = Icons.Default.Close,
+        modifier = Modifier.focusRequester(firstActionFocus),
+        onClick = onCancel
+    )
 }
 
 @Composable
@@ -213,7 +190,7 @@ private fun AccountsPanel(
 
     Column(
         Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.mpx)
     ) {
         account.accounts.forEachIndexed { index, item ->
             AccountAction(
@@ -225,7 +202,7 @@ private fun AccountsPanel(
                 onClick = { onSelectAccount(item.id) }
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.mpx))
         AccountAction(
             icon = Icons.Default.Add,
             label = stringResource(R.string.music_account_add),
@@ -252,28 +229,38 @@ private fun SignedOutPanel(
     }
 
     Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.widthIn(max = 900.mpx),
+        verticalArrangement = Arrangement.spacedBy(16.mpx)
     ) {
-        Text(
-            text = stringResource(R.string.music_p2_sign_in_to_youtube_music),
-            color = MusicPalette.text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Box(
+            Modifier
+                .size(96.mpx)
+                .clip(RoundedCornerShape(26.mpx))
+                .background(StageSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.AccountCircle,
+                contentDescription = null,
+                tint = StageInk2,
+                modifier = Modifier.size(52.mpx)
+            )
+        }
         Text(
             text = stringResource(R.string.music_account_follow_google),
-            color = MusicPalette.textSecondary,
-            fontSize = 15.sp
+            color = StageInk2,
+            fontSize = 27.msp
         )
         error?.let {
-            Text(it, color = MusicPalette.error, fontSize = 13.sp)
+            Text(it, color = MusicPalette.error, fontSize = 26.msp)
         }
-        Spacer(Modifier.height(4.dp))
-        AccountAction(
-            icon = Icons.Default.AccountCircle,
+        StageButton(
             label = stringResource(R.string.music_account_tv_code),
-            firstFocus = firstActionFocus,
+            icon = Icons.Default.AccountCircle,
+            primary = true,
+            modifier = Modifier
+                .padding(top = 8.mpx)
+                .focusRequester(firstActionFocus),
             onClick = onSignIn
         )
     }
@@ -298,18 +285,8 @@ private fun AccountAction(
         Modifier
             .fillMaxWidth()
             .then(if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
-            .height(64.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (focused) MusicPalette.surfaceRaised else Color.Transparent)
-            .border(
-                2.dp,
-                when {
-                    focused -> MusicPalette.text
-                    selected -> MusicPalette.accent
-                    else -> Color.Transparent
-                },
-                RoundedCornerShape(12.dp)
-            )
+            .heightIn(min = 92.mpx)
+            .stageRowSurface(focused)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -330,30 +307,36 @@ private fun AccountAction(
                 }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 30.mpx, vertical = 14.mpx),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(24.mpx)
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected && !focused) MusicPalette.accent else MusicPalette.textSecondary,
-            modifier = Modifier.size(24.dp)
+            tint = when {
+                focused -> StageFocusInk
+                selected -> MusicPalette.accent
+                else -> StageInk2
+            },
+            modifier = Modifier.size(40.mpx)
         )
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,
-                color = MusicPalette.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
+                color = if (focused) StageFocusInk else StageInk,
+                fontSize = 29.msp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = !focused,
+                overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
+                modifier = Modifier.stageMarquee(focused)
             )
             detail?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     text = it,
-                    color = MusicPalette.textSecondary,
-                    fontSize = 12.sp,
+                    color = if (focused) StageFocusInk.copy(alpha = 0.64f) else StageInk3,
+                    fontSize = 23.msp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -362,50 +345,10 @@ private fun AccountAction(
         if (selected) {
             Text(
                 text = stringResource(R.string.music_account_current),
-                color = MusicPalette.accent,
-                fontSize = 12.sp,
+                color = if (focused) StageFocusInk else MusicPalette.accent,
+                fontSize = 24.msp,
                 fontWeight = FontWeight.SemiBold
             )
         }
-    }
-}
-
-@Composable
-private fun AccountCloseButton(onClick: () -> Unit, onDown: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else Color(0x33FFFFFF))
-            .border(
-                2.dp,
-                if (focused) Color.White else Color.Transparent,
-                CircleShape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionDown -> {
-                        onDown()
-                        true
-                    }
-                    Key.DirectionCenter, Key.Enter -> {
-                        onClick()
-                        true
-                    }
-                    else -> false
-                }
-            }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            Icons.Default.KeyboardArrowDown,
-            contentDescription = stringResource(R.string.music_account_close),
-            tint = if (focused) MusicPalette.background else Color.White,
-            modifier = Modifier.size(26.dp)
-        )
     }
 }

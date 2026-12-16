@@ -68,6 +68,10 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.launch
 import com.nuvio.tv.core.curio.CurioStoreEntryPoint
 import com.nuvio.tv.core.curio.curioRatingKey
+import com.nuvio.tv.livetv.data.CustomChannelDef
+import com.nuvio.tv.livetv.ui.AddToChannelDialog
+import com.nuvio.tv.livetv.ui.metaMovieEntry
+import com.nuvio.tv.livetv.ui.metaSeasonOptions
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -354,15 +358,15 @@ fun PosterOptionsHost(
                 bell?.toggle?.invoke()
                 controller.dismiss()
             },
-            // A series channel: the menu stays open while it is added, so the line can change.
-            seriesChannelLabel = if (isSeries) {
+            // Add to a 24/7 channel (a series in the seasons picked, or the film itself): opens
+            // the channel card instead of toggling a one-series channel on the spot.
+            seriesChannelLabel = if (isSeries || target.apiType.equals("movie", ignoreCase = true)) {
                 when {
                     state.seriesChannelPending -> context.getString(R.string.series_channel_adding)
-                    state.isSeriesChannel -> context.getString(R.string.series_channel_remove)
-                    else -> context.getString(R.string.series_channel_add)
+                    else -> context.getString(R.string.channel_add_to_menu)
                 }
             } else null,
-            onSeriesChannel = { controller.toggleSeriesChannel() },
+            onSeriesChannel = { controller.openAddToChannel() },
             seriesChannelPending = state.seriesChannelPending,
             showRate = rateKey != null && curioStore != null,
             // Rating keeps the menu open, so Rate shows the rating that was chosen, as on the Curio page.
@@ -395,6 +399,23 @@ fun PosterOptionsHost(
             onToggle = { key -> controller.toggleListMembership(key) },
             onSave = { controller.saveListPicker() },
             onDismiss = { controller.dismissListPicker() }
+        )
+    }
+
+    // Live TV fork: the "add to a 24/7 channel" card for this title, over the poster menu.
+    val addMeta = state.addChannelMeta
+    if (state.showAddToChannel && addMeta != null) {
+        var customDefs by remember(addMeta.id) { mutableStateOf<List<CustomChannelDef>>(emptyList()) }
+        LaunchedEffect(addMeta.id) { customDefs = controller.loadCustomChannels() }
+        AddToChannelDialog(
+            title = addMeta.name,
+            seasons = remember(addMeta.id) { metaSeasonOptions(addMeta) },
+            movie = remember(addMeta.id) { metaMovieEntry(addMeta) },
+            existingChannels = customDefs,
+            onDismiss = { controller.dismissAddToChannel() },
+            onConfirm = { targetId, newName, shuffle, entries ->
+                controller.addToCustomChannel(targetId, newName, shuffle, entries)
+            },
         )
     }
 

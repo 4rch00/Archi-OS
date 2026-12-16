@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -31,8 +32,12 @@ internal object MusicMatchKeys {
     fun song(title: String, artist: String): String =
         "${titleKey(title)}|${artistKey(artist)}"
 
+    /** Accent-insensitive folding ("Beyoncé" == "Beyonce"), as in upstream BitChord matching. */
+    internal fun foldAccents(value: String): String =
+        Normalizer.normalize(value, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
     fun titleKey(value: String): String {
-        var text = value.lowercase(Locale.ROOT).trim()
+        var text = foldAccents(value).lowercase(Locale.ROOT).trim()
         text = text.replace("'", "").replace("\u2019", "")
         val versions = mutableListOf<String>()
         text = BRACKETS.replace(text) { match ->
@@ -52,14 +57,14 @@ internal object MusicMatchKeys {
     }
 
     private fun versionWords(value: String): String {
-        val words = NON_WORD.replace(value.lowercase(Locale.ROOT), " ")
+        val words = NON_WORD.replace(foldAccents(value).lowercase(Locale.ROOT), " ")
             .split(' ')
             .filter { it in VERSION_WORDS }
         return words.distinct().joinToString(" ")
     }
 
     fun artistKey(value: String): String {
-        var text = value.lowercase(Locale.ROOT).trim()
+        var text = foldAccents(value).lowercase(Locale.ROOT).trim()
         text = text.replace("'", "").replace("\u2019", "")
         text = text.substringBefore(",").substringBefore(" & ")
         text = text.substringBefore(" feat").substringBefore(" ft.")

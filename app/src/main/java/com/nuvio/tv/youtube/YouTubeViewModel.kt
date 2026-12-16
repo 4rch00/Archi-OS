@@ -268,6 +268,9 @@ class YouTubeViewModel @Inject constructor(
             service
             MediaServiceData.instance().setFormatEnabled(MediaServiceData.FORMATS_EXTENDED_HLS, false)
         }
+        // Warm the player-data cache now (SmartTube does the same at start-up): the first
+        // lookup otherwise pays for the player scripts and signature extraction after OK.
+        runCatching { service.refreshCacheIfNeeded() }
     }
 
     init {
@@ -355,6 +358,7 @@ class YouTubeViewModel @Inject constructor(
      * keep the rows it loaded days ago. Channel, playlist and search pages are left alone.
      */
     fun refreshIfStale(maxAgeMs: Long = FEED_MAX_AGE_MS) {
+        if (!YouTubeSettings.autoRefreshTabs(context)) return
         val current = _state.value
         if (current.subTitle != null || backStack.isNotEmpty() || current.loading) return
         val now = android.os.SystemClock.elapsedRealtime()

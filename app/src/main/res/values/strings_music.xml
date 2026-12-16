@@ -104,6 +104,8 @@
     <string name="music_p2_info">Info</string>
     <string name="music_p2_like">Like</string>
     <string name="music_p2_liked">Liked</string>
+    <string name="music_p2_dislike">Dislike</string>
+    <string name="music_p2_disliked">Disliked</string>
     <string name="music_p2_liked_on_this_device">Liked on this device</string>
     <string name="music_p2_liked_songs">Liked Songs</string>
     <string name="music_p2_loading_your_youtube_music_likes">Loading your YouTube Music likes…</string>

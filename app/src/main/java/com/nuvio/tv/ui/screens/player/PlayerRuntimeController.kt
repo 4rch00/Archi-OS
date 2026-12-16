@@ -33,6 +33,7 @@ import com.nuvio.tv.data.local.NextEpisodeThresholdMode
 import com.nuvio.tv.data.local.AudioDelayRouteDataStore
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
+import com.nuvio.tv.data.local.SubtitleStyleSettings
 import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
 import com.nuvio.tv.data.local.StreamLinkCacheDataStore
 import com.nuvio.tv.core.streams.StreamBadgeMatcher
@@ -507,6 +508,19 @@ class PlayerRuntimeController(
         }
     internal var lastSidecarCueSignature: Long? = null
     internal var exoSubtitleViewRef: WeakReference<androidx.media3.ui.SubtitleView>? = null
+    /** Dual subtitles: the second track's own download/ticker, independent of the main sidecar. */
+    internal var secondSubtitleJob: Job? = null
+    internal var secondGenerationCounter: Long = 0L
+    internal var activeSecondGeneration: Long = 0L
+    internal var activeSecondSubtitleKey: String? = null
+    internal var secondTimedCues: List<androidx.media3.extractor.text.CuesWithTiming> = emptyList()
+    internal var lastSecondCueSignature: Long? = null
+    internal var secondSubtitleViewRef: WeakReference<androidx.media3.ui.SubtitleView>? = null
+    internal var appliedSecondStyle: SubtitleStyleSettings? = null
+    internal var secondShownMainTexts: List<CharSequence> = emptyList()
+    internal var secondMeasuredFor: Triple<String?, Float, Int>? = null
+    internal var secondMeasuredPx: Int = 0
+    internal var lastSecondLayout: Long = Long.MIN_VALUE
     /** Cancels previous TEXT-track bounce jobs when subtitle delay is adjusted repeatedly. */
     internal var subtitleTimingRefreshJob: Job? = null
     internal var nextEpisodeAutoPlayJob: Job? = null
@@ -694,7 +708,13 @@ class PlayerRuntimeController(
     internal var mpvMediaSessionPlayer: MpvMediaSessionPlayer? = null
     internal var ffmpegAudioRenderer: FfmpegAudioRenderer? = null
     private val vpnSettingsSubscription = com.nuvio.vpn.android.VpnPlaybackProtection.observeSettings {
-        if (currentStreamUrl.isNotBlank()) {
+        // A profile restore (setup sync) or any change while VPN protection is off must not
+        // restart a playing video: the restore's end publishes again, and only a real change
+        // with protection on needs the player rebuilt to re-route its streams.
+        if (currentStreamUrl.isNotBlank() &&
+            !com.nuvio.vpn.android.VpnPlaybackProtection.isRestoring() &&
+            !com.nuvio.vpn.android.VpnPlaybackProtection.isOff()
+        ) {
             val wasPaused = !_uiState.value.isPlaying
             _exoPlayer?.stop()
             releaseMpvPlayer()

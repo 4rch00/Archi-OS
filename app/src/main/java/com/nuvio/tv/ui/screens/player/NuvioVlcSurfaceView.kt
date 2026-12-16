@@ -93,6 +93,7 @@ class NuvioVlcSurfaceView @JvmOverloads constructor(
     private var initialized = false
     private var viewsAttached = false
     private var aspectMode: AspectMode = AspectMode.ORIGINAL
+    private var customCrop: AspectCrop = AspectCrop.Zero
     @Volatile
     private var currentMediaHasPlayed = false
     @Volatile
@@ -525,8 +526,9 @@ class NuvioVlcSurfaceView @JvmOverloads constructor(
         ) == true
     }.getOrDefault(false)
 
-    fun setAspectMode(mode: AspectMode) {
+    fun setAspectMode(mode: AspectMode, crop: AspectCrop = AspectCrop.Zero) {
         aspectMode = mode
+        customCrop = crop.clamped()
         applyAspectMode()
     }
 
@@ -539,8 +541,37 @@ class NuvioVlcSurfaceView @JvmOverloads constructor(
             AspectMode.HORIZONTAL_STRETCH -> MediaPlayer.ScaleType.SURFACE_FILL
             AspectMode.SLIGHT_ZOOM,
             AspectMode.CINEMA_ZOOM -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+            // The fine-adjust card's crop is a view transform on top of the plain fit.
+            AspectMode.CUSTOM -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
         }
         runCatching { mediaPlayer?.videoScale = scale }
+        applyCustomTransform()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw || h != oldh) post { applyCustomTransform() }
+    }
+
+    /** The fine-adjust card was scrapped: CUSTOM applies as fit, so the layout stays identity. */
+    private fun applyCustomTransform() {
+        videoLayout.scaleX = 1f
+        videoLayout.scaleY = 1f
+        videoLayout.translationX = 0f
+        videoLayout.translationY = 0f
+    }
+
+    /** The picture's display aspect from the selected video track, when VLC knows it yet. */
+    private fun videoAspect(): Float? {
+        val media = runCatching { mediaPlayer?.media }.getOrNull() ?: return null
+        val videos = runCatching {
+            (0 until media.trackCount).mapNotNull { media.getTrack(it) as? org.videolan.libvlc.interfaces.IMedia.VideoTrack }
+        }.getOrNull().orEmpty()
+        val selectedId = runCatching { mediaPlayer?.videoTrack }.getOrNull()
+        val track = videos.firstOrNull { it.id == selectedId } ?: videos.firstOrNull() ?: return null
+        if (track.width <= 0 || track.height <= 0) return null
+        val sar = if (track.sarNum > 0 && track.sarDen > 0) track.sarNum.toFloat() / track.sarDen else 1f
+        return (track.width * sar) / track.height
     }
 
     fun releasePlayer() {

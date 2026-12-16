@@ -1,6 +1,7 @@
 package com.nuvio.tv.livetv.player
 
 import com.nuvio.tv.core.debrid.DirectDebridResolver
+import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
 import com.nuvio.tv.data.repository.SkipIntroRepository
 import com.nuvio.tv.domain.repository.MetaRepository
@@ -20,4 +21,5 @@ interface SeriesPlayerEntryPoint {
     fun playerSettingsDataStore(): PlayerSettingsDataStore
     fun metaRepository(): MetaRepository
     fun subtitleRepository(): SubtitleRepository
+    fun profileManager(): ProfileManager
 }

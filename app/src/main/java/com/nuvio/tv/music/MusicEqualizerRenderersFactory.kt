@@ -12,7 +12,8 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 @UnstableApi
 internal class MusicEqualizerRenderersFactory(
     context: Context,
-    private val processor: com.nuvio.tv.ui.screens.player.SevenBandEqualizerAudioProcessor
+    private val processor: com.nuvio.tv.ui.screens.player.SevenBandEqualizerAudioProcessor,
+    private val extraProcessors: Array<androidx.media3.common.audio.AudioProcessor> = emptyArray()
 ) : DefaultRenderersFactory(context) {
     @Volatile
     private var listener: AudioSink.Listener? = null
@@ -29,7 +30,7 @@ internal class MusicEqualizerRenderersFactory(
         val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(processor))
+            .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(processor) + extraProcessors)
             .build()
 
         return object : ForwardingAudioSink(sink) {

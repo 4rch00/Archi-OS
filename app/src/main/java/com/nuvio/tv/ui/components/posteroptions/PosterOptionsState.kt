@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.components.posteroptions
 import androidx.compose.runtime.Immutable
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.LibrarySourceMode
+import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
 
@@ -19,6 +20,9 @@ data class PosterOptionsState(
     /** Live TV fork: this series already runs as a 24/7 Live TV channel. */
     val isSeriesChannel: Boolean = false,
     val seriesChannelPending: Boolean = false,
+    /** Live TV fork: the "add to a 24/7 channel" card is open for [addChannelMeta]. */
+    val showAddToChannel: Boolean = false,
+    val addChannelMeta: Meta? = null,
     val librarySourceMode: LibrarySourceMode = LibrarySourceMode.LOCAL,
     val libraryListTabs: List<LibraryListTab> = emptyList(),
     val listPickerActive: Boolean = false,

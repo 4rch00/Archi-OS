@@ -1113,14 +1113,28 @@ class LiveTvRecorder @Inject constructor(
             val oldest = _recordings.value
                 .filter { !it.isRecording && it.id != protect && it.smb }
                 .sortedBy { it.startedAtMs }
+            // Stop as soon as the deletions should have freed enough (mirrors the local branch):
+            // sizes are what we have without waiting on the share, and the share's own cached
+            // figure only refreshes every minute, so re-reading it alone never stopped the loop
+            // and every finished recording on the share was deleted.
+            var estimatedFree = free
             for (r in oldest) {
+                if (estimatedFree >= MIN_FREE) break
                 LiveTvNotice.show("Storage is low: deleted the oldest recording, \"${r.title}\"")
                 RecordingResume.clear(context, r.id)
                 _recordings.value = _recordings.value.filterNot { it.id == r.id }
                 runCatching { File(r.dir).deleteRecursively() }
                 if (config != null) scope.launch { runCatching { SmbClient.deleteRecursively(config, r.shareDir) } }
+                if (r.sizeBytes > 0L) {
+                    estimatedFree += r.sizeBytes
+                } else {
+                    // Unknown size: one deletion per call, the next call re-checks the share.
+                    estimatedFree = SmbSpace.freeBytes
+                    break
+                }
+                if (SmbSpace.freeBytes > estimatedFree) estimatedFree = SmbSpace.freeBytes
             }
-            return true
+            return estimatedFree >= MIN_FREE
         }
         fun free() = runCatching { dir.usableSpace }.getOrDefault(Long.MAX_VALUE)
         if (free() >= MIN_FREE) return true

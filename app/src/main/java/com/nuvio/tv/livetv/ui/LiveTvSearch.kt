@@ -420,14 +420,16 @@ object LiveTvSearchBridge {
     const val HOME = "home"
     const val GUIDE = "guide"
     const val ON_DEMAND = "ondemand"
+    /** "Find & stream" from the guide/player: Nuvio catalogs (and On Demand), not Live TV. */
+    const val FIND_STREAM = "findstream"
 
     /** The title waiting to be searched, or null. The search screen collects this. */
     val pending = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     fun request(programTitle: String) {
-        // Only Live TV asks for a search this way (the player and the guide), so it is searched
-        // the way the guide's search is: Live TV channels only, not the whole library.
-        origin.value = GUIDE
+        // Find & stream wants the movie/series in Nuvio's catalogs, so it gets its own scope:
+        // catalogs and On Demand, but no Live TV channels (the guide's own search scope).
+        origin.value = FIND_STREAM
         pending.value = cleanTitle(programTitle).ifBlank { programTitle.trim() }
     }
 
@@ -593,6 +595,8 @@ fun rememberSearchScope(): SearchScope {
     return when (origin) {
         // Search from the Live TV guide searches Live TV only, as in 4.7.
         LiveTvSearchBridge.GUIDE -> SearchScope(live = true, catalog = false, onDemand = false)
+        // "Find & stream" from the guide/player: the show's movie/series in Nuvio's catalogs.
+        LiveTvSearchBridge.FIND_STREAM -> SearchScope(live = false, catalog = true, onDemand = true)
         LiveTvSearchBridge.ON_DEMAND -> SearchScope(s.onDemandSearchLive, s.onDemandSearchCatalog, s.onDemandSearchOnDemand)
         else -> SearchScope(live = true, catalog = true, onDemand = true)
     }.let { if (!it.live && !it.catalog && !it.onDemand) SearchScope(true, true, true) else it }

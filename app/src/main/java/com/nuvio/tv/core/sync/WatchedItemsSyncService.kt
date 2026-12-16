@@ -124,7 +124,7 @@ class WatchedItemsSyncService @Inject constructor(
             pushItemsToRemoteLocked(items, updateLastSuccessfulPush = true, profileId = profileId).getOrThrow()
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to push watched items to remote", e)
+            Log.e(TAG, "Failed to push watched items to remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -177,7 +177,7 @@ class WatchedItemsSyncService @Inject constructor(
             }
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to push watched item batch to remote", e)
+            Log.e(TAG, "Failed to push watched item batch to remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -225,7 +225,7 @@ class WatchedItemsSyncService @Inject constructor(
             Log.d(TAG, "pullFromRemote: fetched ${allItems.size} total watched items from Supabase for profile $profileId")
             Result.success(allItems)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull watched items from remote", e)
+            Log.e(TAG, "Failed to pull watched items from remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -266,7 +266,7 @@ class WatchedItemsSyncService @Inject constructor(
             }
             Result.success(result)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull watched items snapshot from remote", e)
+            Log.e(TAG, "Failed to pull watched items snapshot from remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -369,7 +369,7 @@ class WatchedItemsSyncService @Inject constructor(
                 )
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull watched items delta from remote", e)
+            Log.e(TAG, "Failed to pull watched items delta from remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -459,7 +459,7 @@ class WatchedItemsSyncService @Inject constructor(
             Log.d(TAG, "Deleted ${distinctKeys.size} watched items from remote for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete watched items from remote", e)
+            Log.e(TAG, "Failed to delete watched items from remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }

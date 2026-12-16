@@ -113,7 +113,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             Log.d(TAG, "Push success profile=$profileId reason=$reason")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Push failed reason=$reason", e)
+            Log.e(TAG, "Push failed reason=$reason: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -176,7 +176,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             Log.d(TAG, "Pull apply success profile=$profileId ${remotePayload.summary()}")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull home catalog settings", e)
+            Log.e(TAG, "Failed to pull home catalog settings: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }

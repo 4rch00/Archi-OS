@@ -112,11 +112,26 @@ public final class VpnPlaybackProtection {
     }
     static void beginProfileRestore(Context app) {
         profilesRestoring = true;
+        // With protection off, playback goes direct either way: restoring profiles must not
+        // disconnect anything, fail a pending request or restart a playing video.
+        boolean off;
+        try { off = settings().getMode() == ProtectionMode.OFF; } catch (Exception unreadable) { off = false; }
+        if (off) return;
         VpnConnectionService.disconnect(app);
         settingsChanged();
         VpnHttpClient.invalidate();
         fail("VPN profiles are being restored. Retry playback.");
     }
+    /** Whether a profile restore is running; playback ignores settings restarts until it ends. */
+    public static boolean isRestoring() { return profilesRestoring; }
+    /** Whether protection is off, from the last read settings; unreadable counts as on. */
+    public static boolean isOff() {
+        VpnPreferences value = cachedSettings;
+        if (value != null) return value.getMode() == ProtectionMode.OFF;
+        try { return settings().getMode() == ProtectionMode.OFF; } catch (Exception unreadable) { return false; }
+    }
+    /** Whether the host says video is playing right now. */
+    public static boolean isPlaybackActive() { return playbackActive; }
     static void endProfileRestore(Context app) throws Exception {
         // Finish on the playback actor so a new request cannot race the final service generation.
         worker.submit(() -> {
@@ -234,6 +249,8 @@ public final class VpnPlaybackProtection {
         for (Runnable listener : backupListeners) main.post(() -> { if (backupListeners.contains(listener)) listener.run(); });
     }
     static void settingsChanged() {
+        // Keep the cached settings fresh for main-thread readers (the player's restart check).
+        worker.execute(() -> { try { settings(); } catch (IOException ignored) { } });
         backupChanged();
         publishSelectionChange();
     }
@@ -313,9 +330,9 @@ public final class VpnPlaybackProtection {
         worker.execute(() -> {
             if (result.isDone()) return;
             try {
-                if (profilesRestoring) throw new IOException("VPN profiles are being restored.");
                 VpnPreferences settings = settings();
                 if (!settings.getMode().isPlaybackScoped()) { result.complete(null); return; }
+                if (profilesRestoring) throw new IOException("VPN profiles are being restored.");
                 proxyReady(new ProxyRequest(app, settings.getSelectedProfileId(), settings.getMode(), result));
             } catch (Exception failure) { result.completeExceptionally(prepareFailure(failure, "HTTP playback protection could not be prepared.")); }
         });
@@ -395,9 +412,9 @@ public final class VpnPlaybackProtection {
         Context app = context.getApplicationContext();
         worker.execute(() -> {
             try {
-                if (profilesRestoring) throw new IOException("VPN profiles are being restored.");
                 VpnPreferences settings = settings();
                 if (settings.getMode() == ProtectionMode.OFF) { result.complete(null); return; }
+                if (profilesRestoring) throw new IOException("VPN profiles are being restored.");
                 URI uri = source == null ? null : new URI(source);
                 String scheme = uri == null ? null : uri.getScheme();
                 boolean remote = scheme != null && !"file".equalsIgnoreCase(scheme)

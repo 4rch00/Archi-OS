@@ -373,6 +373,16 @@ internal fun MusicVideoPlayerScreen(
             )
         }
 
+        val lyricsOnVideo by MusicSettings.npVideoLyrics.collectAsState()
+        if (lyricsOnVideo && !loading && error == null) {
+            VideoLyricsOverlay(
+                song = musicState.song ?: video,
+                audioPositionMs = MusicPlayer.audioPositionForVideo(video.videoId, positionMs),
+                controlsVisible = controlsVisible,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+
         AnimatedVisibility(
             visible = controlsVisible,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -526,120 +536,144 @@ internal fun MusicVideoPlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val duration = durationMs.coerceAtLeast(1L)
+            // The time at each end of the bar, as on Now Playing.
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = formatMusicTime(positionMs),
                     color = Color.White.copy(alpha = 0.62f),
                     fontSize = 11.sp
                 )
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color.White.copy(alpha = 0.18f))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth((positionMs.toFloat() / duration).coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .background(MusicPalette.accent)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
                 Text(
                     text = formatMusicTime(durationMs),
                     color = Color.White.copy(alpha = 0.62f),
                     fontSize = 11.sp
                 )
             }
-            Spacer(Modifier.height(5.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Color.White.copy(alpha = 0.18f))
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth((positionMs.toFloat() / duration).coerceIn(0f, 1f))
-                        .height(3.dp)
-                        .background(MusicPalette.accent)
-                )
-            }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                VideoCircleButton(
-                    icon = Icons.Default.SkipPrevious,
-                    label = stringResource(R.string.music_video_previous_track),
-                    onClick = { onSkip(-1) }
-                )
-                VideoCircleButton(
-                    icon = Icons.Default.Replay10,
-                    label = stringResource(R.string.music_video_back_10),
-                    onClick = {
-                        player?.let {
-                            it.seekTo((it.currentPosition - 10_000L).coerceAtLeast(0L))
-                        }
-                    }
-                )
-                VideoCircleButton(
-                    icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    label = if (isPlaying) stringResource(R.string.music_p2_pause) else stringResource(R.string.music_action_play),
-                    modifier = Modifier.focusRequester(playFocus),
-                    onClick = {
-                        player?.let {
-                            when {
-                                it.playbackState == Player.STATE_ENDED -> {
-                                    it.seekTo(0L)
-                                    it.play()
-                                }
-                                it.isPlaying -> it.pause()
-                                else -> it.play()
+                // Left: jump back and forward ten seconds.
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    VideoCircleButton(
+                        icon = Icons.Default.Replay10,
+                        label = stringResource(R.string.music_video_back_10),
+                        onClick = {
+                            player?.let {
+                                it.seekTo((it.currentPosition - 10_000L).coerceAtLeast(0L))
                             }
                         }
-                    }
-                )
-                VideoCircleButton(
-                    icon = Icons.Default.Forward10,
-                    label = stringResource(R.string.music_video_forward_10),
-                    onClick = {
-                        player?.let {
-                            val max = it.duration.takeIf { d -> d > 0L } ?: Long.MAX_VALUE
-                            it.seekTo((it.currentPosition + 10_000L).coerceAtMost(max))
-                        }
-                    }
-                )
-                VideoCircleButton(
-                    icon = Icons.Default.SkipNext,
-                    label = stringResource(R.string.music_video_next_track),
-                    onClick = { onSkip(1) }
-                )
-                VideoCircleButton(
-                    icon = Icons.Default.Shuffle,
-                    label = if (musicState.shuffle) stringResource(R.string.music_p2_shuffle_on)
-                    else stringResource(R.string.music_p2_shuffle),
-                    active = musicState.shuffle,
-                    onClick = { MusicPlayer.setShuffle(!musicState.shuffle) }
-                )
-                VideoCircleButton(
-                    icon = if (musicState.repeatMode == RepeatMode.ONE) {
-                        Icons.Default.RepeatOne
-                    } else {
-                        Icons.Default.Repeat
-                    },
-                    label = when (musicState.repeatMode) {
-                        RepeatMode.OFF -> stringResource(R.string.music_p2_repeat)
-                        RepeatMode.ALL -> stringResource(R.string.music_p2_repeat_all)
-                        RepeatMode.ONE -> stringResource(R.string.music_p2_repeat_one)
-                    },
-                    active = musicState.repeatMode != RepeatMode.OFF,
-                    onClick = { MusicPlayer.cycleRepeat() }
-                )
-                if (musicState.queue.isNotEmpty()) {
+                    )
                     VideoCircleButton(
-                        icon = Icons.Default.QueueMusic,
-                        label = stringResource(R.string.music_p2_up_next),
-                        onClick = { showQueue = true }
+                        icon = Icons.Default.Forward10,
+                        label = stringResource(R.string.music_video_forward_10),
+                        onClick = {
+                            player?.let {
+                                val max = it.duration.takeIf { d -> d > 0L } ?: Long.MAX_VALUE
+                                it.seekTo((it.currentPosition + 10_000L).coerceAtMost(max))
+                            }
+                        }
                     )
                 }
-                VideoCircleButton(
-                    icon = Icons.Default.Headphones,
-                    label = stringResource(R.string.music_video_switch_audio),
-                    onClick = { onClose(positionMs) }
-                )
+                // Centre: shuffle, previous, play, next, repeat.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    VideoCircleButton(
+                        icon = Icons.Default.Shuffle,
+                        label = if (musicState.shuffle) stringResource(R.string.music_p2_shuffle_on)
+                        else stringResource(R.string.music_p2_shuffle),
+                        active = musicState.shuffle,
+                        onClick = { MusicPlayer.setShuffle(!musicState.shuffle) }
+                    )
+                    VideoCircleButton(
+                        icon = Icons.Default.SkipPrevious,
+                        label = stringResource(R.string.music_video_previous_track),
+                        onClick = { onSkip(-1) }
+                    )
+                    VideoCircleButton(
+                        icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        label = if (isPlaying) stringResource(R.string.music_p2_pause) else stringResource(R.string.music_action_play),
+                        modifier = Modifier.focusRequester(playFocus),
+                        size = 58.dp,
+                        iconSize = 28.dp,
+                        onClick = {
+                            player?.let {
+                                when {
+                                    it.playbackState == Player.STATE_ENDED -> {
+                                        it.seekTo(0L)
+                                        it.play()
+                                    }
+                                    it.isPlaying -> it.pause()
+                                    else -> it.play()
+                                }
+                            }
+                        }
+                    )
+                    VideoCircleButton(
+                        icon = Icons.Default.SkipNext,
+                        label = stringResource(R.string.music_video_next_track),
+                        onClick = { onSkip(1) }
+                    )
+                    VideoCircleButton(
+                        icon = if (musicState.repeatMode == RepeatMode.ONE) {
+                            Icons.Default.RepeatOne
+                        } else {
+                            Icons.Default.Repeat
+                        },
+                        label = when (musicState.repeatMode) {
+                            RepeatMode.OFF -> stringResource(R.string.music_p2_repeat)
+                            RepeatMode.ALL -> stringResource(R.string.music_p2_repeat_all)
+                            RepeatMode.ONE -> stringResource(R.string.music_p2_repeat_one)
+                        },
+                        active = musicState.repeatMode != RepeatMode.OFF,
+                        onClick = { MusicPlayer.cycleRepeat() }
+                    )
+                }
+                // Right: the queue, and back to the audio.
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (musicState.queue.isNotEmpty()) {
+                        VideoCircleButton(
+                            icon = Icons.Default.QueueMusic,
+                            label = stringResource(R.string.music_p2_up_next),
+                            onClick = { showQueue = true }
+                        )
+                    }
+                    VideoCircleButton(
+                        icon = Icons.Default.Headphones,
+                        label = stringResource(R.string.music_video_switch_audio),
+                        onClick = { onClose(positionMs) }
+                    )
+                }
             }
             Spacer(Modifier.height(10.dp))
             Text(
@@ -671,57 +705,45 @@ internal fun MusicVideoPlayerScreen(
                             fontSize = 26.sp,
                             fontWeight = FontWeight.Bold
                         )
+                        var closeFocused by remember { mutableStateOf(false) }
                         Text(
                             text = stringResource(R.string.music_p2_close),
-                            color = Color.White.copy(alpha = 0.7f),
+                            color = if (closeFocused) Color(0xFF0D0D0D) else Color.White.copy(alpha = 0.7f),
                             fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(50))
+                                .background(if (closeFocused) Color.White else Color.White.copy(alpha = 0.10f))
+                                .onFocusChanged { closeFocused = it.isFocused }
                                 .clickable { showQueue = false }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
                     Spacer(Modifier.height(12.dp))
+                    // Start on the song that is playing, with a little of the queue above it.
+                    val queueState = androidx.compose.foundation.lazy.rememberLazyListState(
+                        initialFirstVisibleItemIndex = (musicState.index - 2).coerceAtLeast(0)
+                    )
                     LazyColumn(
                         Modifier.fillMaxSize(),
+                        state = queueState,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         itemsIndexed(musicState.queue) { index, song ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .then(if (index == 0) Modifier.focusRequester(queueFocus) else Modifier)
-                                    .background(
-                                        if (index == musicState.index) MusicPalette.accent.copy(alpha = 0.18f)
-                                        else Color.Transparent
-                                    )
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        onSelectQueue(index)
-                                        showQueue = false
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${index + 1}",
-                                    color = Color.White.copy(alpha = 0.4f),
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.width(28.dp)
-                                )
-                                Text(
-                                    text = song.title,
-                                    color = if (index == musicState.index) MusicPalette.accent else Color.White,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                song.durationText?.let {
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(text = it, color = Color.White.copy(alpha = 0.45f), fontSize = 11.sp)
+                            VideoQueueRow(
+                                index = index,
+                                song = song,
+                                current = index == musicState.index,
+                                modifier = if (index == musicState.index.coerceIn(0, musicState.queue.lastIndex.coerceAtLeast(0))) {
+                                    Modifier.focusRequester(queueFocus)
+                                } else {
+                                    Modifier
+                                },
+                                onClick = {
+                                    onSelectQueue(index)
+                                    showQueue = false
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -869,13 +891,7 @@ private fun MiniVideoButton(
     Box(
         modifier
             .size(34.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else Color.White.copy(alpha = 0.16f))
-            .border(
-                1.dp,
-                if (focused) Color.White else Color.White.copy(alpha = 0.24f),
-                CircleShape
-            )
+            .stageRaised(focused, CircleShape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -895,29 +911,15 @@ private fun VideoCircleButton(
     label: String,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    size: androidx.compose.ui.unit.Dp = 44.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 22.dp,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
-            .size(50.dp)
-            .clip(CircleShape)
-            .background(
-                when {
-                    focused -> Color.White
-                    active -> MusicPalette.accent.copy(alpha = 0.24f)
-                    else -> Color.White.copy(alpha = 0.14f)
-                }
-            )
-            .border(
-                2.dp,
-                when {
-                    focused -> Color.White
-                    active -> MusicPalette.accent.copy(alpha = 0.75f)
-                    else -> Color.White.copy(alpha = 0.22f)
-                },
-                CircleShape
-            )
+            .size(size)
+            .stageRaised(focused, CircleShape, tint = if (active) MusicPalette.accent else null)
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -930,7 +932,64 @@ private fun VideoCircleButton(
                 active -> MusicPalette.accent
                 else -> Color.White
             },
-            modifier = Modifier.size(23.dp)
+            modifier = Modifier.size(iconSize)
         )
+    }
+}
+
+/** One line of the Up next list over the video. White with dark text while it has focus. */
+@Composable
+private fun VideoQueueRow(
+    index: Int,
+    song: Song,
+    current: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val ink = when {
+        focused -> Color(0xFF0D0D0D)
+        current -> MusicPalette.accent
+        else -> Color.White
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                when {
+                    focused -> Color.White
+                    current -> MusicPalette.accent.copy(alpha = 0.18f)
+                    else -> Color.Transparent
+                }
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "${index + 1}",
+            color = if (focused) Color(0xFF0D0D0D).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.4f),
+            fontSize = 11.sp,
+            modifier = Modifier.width(28.dp)
+        )
+        Text(
+            text = song.title,
+            color = ink,
+            fontSize = 13.sp,
+            fontWeight = if (focused || current) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        song.durationText?.let {
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = it,
+                color = if (focused) Color(0xFF0D0D0D).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.45f),
+                fontSize = 11.sp
+            )
+        }
     }
 }

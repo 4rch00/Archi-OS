@@ -320,6 +320,8 @@ data class PlayerSettings(
     val libassRenderScale: LibassRenderScale = LibassRenderScale.FULL,
     val libassRenderMode: LibassRenderMode = LibassRenderMode.DEFAULT,
     val subtitleStyle: SubtitleStyleSettings = SubtitleStyleSettings(),
+    /** Dual subtitles: the second line's own look (follows the main style where left null). */
+    val secondSubtitleStyle: SecondSubtitleStyle = SecondSubtitleStyle(),
     val bufferSettings: BufferSettings = BufferSettings(),
     // Audio settings
     val decoderPriority: Int = 1, // EXTENSION_RENDERER_MODE_ON (0=off, 1=on, 2=prefer)
@@ -887,6 +889,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitleShadowOpacityKey = intPreferencesKey("subtitle_shadow_opacity")
     private val subtitleShadowSizeKey = intPreferencesKey("subtitle_shadow_size")
     private val subtitleOverrideFileColorsKey = booleanPreferencesKey("subtitle_override_file_colors")
+    private val subtitleSecondStyleKey = stringPreferencesKey("subtitle_second_style")
 
     // Buffer settings keys
     private val minBufferMsKey = intPreferencesKey("min_buffer_ms")
@@ -1385,6 +1388,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         overrideFileColors = prefs[subtitleOverrideFileColorsKey] ?: false
                     )
                 },
+                secondSubtitleStyle = SecondSubtitleStyle.decode(prefs[subtitleSecondStyleKey]),
                 bufferSettings = BufferSettings(
                     minBufferMs = prefs[minBufferMsKey] ?: BufferSettings.DEFAULT_MIN_BUFFER_MS,
                     maxBufferMs = prefs[maxBufferMsKey] ?: BufferSettings.DEFAULT_MAX_BUFFER_MS,
@@ -2083,6 +2087,9 @@ class PlayerSettingsDataStore @Inject constructor(
     }
     suspend fun setSubtitleShadowEnabled(enabled: Boolean) { store().edit { it[subtitleShadowEnabledKey] = enabled } }
     suspend fun setSubtitleOverrideFileColors(enabled: Boolean) { store().edit { it[subtitleOverrideFileColorsKey] = enabled } }
+    suspend fun setSecondSubtitleStyle(style: SecondSubtitleStyle) {
+        store().edit { it[subtitleSecondStyleKey] = style.encode() }
+    }
     suspend fun setSubtitleShadowOpacity(opacity: Int) { store().edit { it[subtitleShadowOpacityKey] = opacity.coerceIn(0, 100) } }
     suspend fun setSubtitleShadowSize(size: Int) {
         store().edit {

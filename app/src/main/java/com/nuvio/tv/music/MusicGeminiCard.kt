@@ -58,7 +58,7 @@ internal fun MusicGeminiCard(
             Text(
                 text = stringResource(R.string.music_gemini_configured),
                 color = MusicPalette.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 23.msp,
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -128,7 +128,7 @@ internal fun MusicGeminiCard(
                 Text(
                     text = stringResource(R.string.music_gemini_no_key),
                     color = MusicPalette.textMuted,
-                    fontSize = 10.sp,
+                    fontSize = 21.msp,
                 )
             }
         }
@@ -146,7 +146,7 @@ internal fun MusicGeminiCard(
         Text(
             text = stringResource(R.string.music_gemini_share_title),
             color = MusicPalette.textMuted,
-            fontSize = 10.sp,
+            fontSize = 21.msp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
         )
@@ -199,18 +199,18 @@ internal fun MusicGeminiCard(
 
         state.error?.let {
             Spacer(Modifier.height(9.dp))
-            Text(it, color = MusicPalette.error, fontSize = 11.sp)
+            Text(it, color = MusicPalette.error, fontSize = 22.msp)
         }
         state.notice?.let {
             Spacer(Modifier.height(9.dp))
-            Text(it, color = MusicPalette.accentTeal, fontSize = 11.sp)
+            Text(it, color = MusicPalette.accentTeal, fontSize = 22.msp)
         }
         Spacer(Modifier.height(9.dp))
         Text(
             text = stringResource(R.string.music_gemini_note),
             color = MusicPalette.textMuted,
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
+            fontSize = 21.msp,
+            lineHeight = 27.msp,
         )
     }
 }

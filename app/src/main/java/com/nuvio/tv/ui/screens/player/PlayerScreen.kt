@@ -36,6 +36,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.focusGroup
@@ -82,6 +83,10 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Close
@@ -222,6 +227,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.libass.media.widget.AssSubtitleSurfaceView
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
@@ -491,11 +497,10 @@ fun PlayerScreen(
         if (uiState.playbackIssueReportStatus == PlaybackIssueReportStatus.Sent &&
             !uiState.playbackIssueReportId.isNullOrBlank()
         ) {
+            // The report ID stays up with the controls instead of vanishing after five seconds.
             reportCodeVisible = true
             viewModel.scheduleHideControls()
             viewModel.onUserInteraction()
-            delay(5000)
-            reportCodeVisible = false
         } else if (uiState.playbackIssueReportStatus != PlaybackIssueReportStatus.Sent) {
             reportCodeVisible = false
         }
@@ -652,7 +657,7 @@ fun PlayerScreen(
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     // Re-create the MediaSession so media controls work in foreground.
-                    // Don't auto-resume playback — let the user press play.
+                    // Don't auto-resume playback â€” let the user press play.
                     viewModel.resumeForLifecycle()
                 }
                 else -> {}
@@ -850,7 +855,7 @@ fun PlayerScreen(
                 val postPlayHandlesBack = postPlayRecommendationState.isVisible ||
                     postPlayRecommendationState.isLoadingRecommendation ||
                     postPlayRecommendationState.isTrailerPlaying
-                // With the YouTube panel open, Back belongs to the panel: replies → comments → closed.
+                // With the YouTube panel open, Back belongs to the panel: replies â†’ comments â†’ closed.
                 if (uiState.showYouTubePanel &&
                     (keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BACK ||
                         keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_ESCAPE)
@@ -1234,6 +1239,7 @@ fun PlayerScreen(
         var progressBarSubtitleClearancePx by remember { mutableFloatStateOf(0f) }
         var controlsTitleRightPx by remember { mutableFloatStateOf(0f) }
         var subtitleTextMetrics by remember { mutableStateOf<SubtitleTextMetrics?>(null) }
+        var customAspectDiag by remember { mutableStateOf("") }
         var skipClearancePx by remember { mutableFloatStateOf(0f) }
         var postPlayClearancePx by remember { mutableFloatStateOf(0f) }
         var seekClearancePx by remember { mutableFloatStateOf(0f) }
@@ -1462,6 +1468,7 @@ fun PlayerScreen(
                             isPlaying = uiState.isPlaying,
                             isBuffering = uiState.isBuffering,
                             aspectMode = uiState.effectiveAspectMode,
+                            customCrop = uiState.customAspectCrop,
                             subtitleStyle = uiState.effectiveSubtitleStyle,
                             subtitleLiftPx = subtitleLiftPx,
                             subtitleTrackKey = subtitleWidthKey.take(2),
@@ -1481,6 +1488,7 @@ fun PlayerScreen(
                                 isPlaying = uiState.isPlaying,
                                 isBuffering = uiState.isBuffering,
                                 aspectMode = uiState.effectiveAspectMode,
+                                customCrop = uiState.customAspectCrop,
                                 tunnelingEnabled = uiState.tunnelingEnabled,
                                 tunneledSurfaceFill = uiState.tunneledSurfaceFill,
                                 useLibass = uiState.useLibass,
@@ -1491,6 +1499,7 @@ fun PlayerScreen(
                                     youtubeCaptionTranslated,
                                 onBindSubtitleView = viewModel::bindExoSubtitleView,
                                 onSubtitleTextMetricsChanged = { subtitleTextMetrics = it },
+                                onCustomAspectDiag = { customAspectDiag = it },
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -1714,7 +1723,7 @@ fun PlayerScreen(
                 .then(playerControlsDim)
         )
 
-        // Buffering indicator — isolated in its own composable scope so that
+        // Buffering indicator â€” isolated in its own composable scope so that
         // isBuffering state changes only recompose this small subtree instead
         // of the entire PlayerScreen.
         PlayerBufferingIndicator(
@@ -1928,6 +1937,7 @@ fun PlayerScreen(
                 youtubeActionsFocusRequester = youtubeActionsFocusRequester,
                 streamInfoFocusRequester = streamInfoFocusRequester,
                 reportCodeVisible = reportCodeVisible,
+                customAspectDiag = customAspectDiag,
                 progressBarUpFocusRequester = when {
                     skipButtonActuallyVisible -> skipIntroFocusRequester
                     uiState.postPlayMode is PostPlayMode.AutoPlay -> nextEpisodeFocusRequester
@@ -1984,6 +1994,10 @@ fun PlayerScreen(
                     Log.d("PlayerScreen", "onToggleAspectRatio called - dispatching event")
                     viewModel.onEvent(PlayerEvent.OnToggleAspectRatio)
                 },
+                onCustomAspectCropChanged = { crop ->
+                    viewModel.onEvent(PlayerEvent.OnCustomAspectCropChanged(crop))
+                },
+                onResetCustomAspect = { viewModel.onEvent(PlayerEvent.OnResetAspectCustom) },
                 onSwitchPlayerEngine = { viewModel.onEvent(PlayerEvent.OnSwitchInternalPlayerEngine) },
                 onReportPlaybackIssue = { viewModel.onEvent(PlayerEvent.OnReportPlaybackIssue) },
                 onToggleMoreActions = {
@@ -2136,7 +2150,7 @@ fun PlayerScreen(
                 },
                 onOpenSyncByLine = {
                     subtitleDelayFocusTarget = SubtitleDelayFocusTarget.SLIDER
-                    // Card onClick already runs on confirm KEY_UP — no trailing release
+                    // Card onClick already runs on confirm KEY_UP â€” no trailing release
                     // to swallow. KEY_DOWN open (SYNC_LINE branch above) sets the flag.
                     viewModel.onEvent(PlayerEvent.OnShowSubtitleTimingDialog)
                 }
@@ -2495,6 +2509,12 @@ fun PlayerScreen(
             onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
             onManualSync = { viewModel.onEvent(PlayerEvent.OnShowSubtitleTimingDialog) },
             onSubtitleSettings = { viewModel.onEvent(PlayerEvent.OnOpenSubtitleStylePanel) },
+            secondAddonSubtitle = uiState.secondAddonSubtitle,
+            secondSubtitleStyle = uiState.secondSubtitleStyle,
+            secondAvailable = uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER &&
+                uiState.internalPlayerEngine != InternalPlayerEngine.VLC_PLAYER,
+            onSecondSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectSecondAddonSubtitle(it)) },
+            onSecondStyleChange = { viewModel.onEvent(PlayerEvent.OnSetSecondSubtitleStyle(it)) },
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(2.6f)
@@ -2592,6 +2612,7 @@ private fun MpvPlayerSurface(
     isPlaying: Boolean,
     isBuffering: Boolean,
     aspectMode: AspectMode,
+    customCrop: AspectCrop = AspectCrop.Zero,
     subtitleStyle: SubtitleStyleSettings,
     subtitleLiftPx: Float,
     subtitleTrackKey: Any?,
@@ -2600,6 +2621,7 @@ private fun MpvPlayerSurface(
 ) {
     val context = LocalContext.current
     val latestAspectMode by rememberUpdatedState(aspectMode)
+    val latestCustomCrop by rememberUpdatedState(customCrop)
     val latestSubtitleStyle by rememberUpdatedState(subtitleStyle)
     val latestMetricsCallback by rememberUpdatedState(onSubtitleTextMetricsChanged)
     val mpvView = remember(context) {
@@ -2623,7 +2645,7 @@ private fun MpvPlayerSurface(
 
     DisposableEffect(mpvView) {
         val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            mpvView.applyAspectMode(latestAspectMode)
+            mpvView.applyAspectMode(latestAspectMode, latestCustomCrop)
             latestMetricsCallback(mpvView.subtitleTextMetrics(latestSubtitleStyle))
         }
         mpvView.addOnLayoutChangeListener(listener)
@@ -2639,8 +2661,8 @@ private fun MpvPlayerSurface(
         }
     }
 
-    LaunchedEffect(mpvView, aspectMode) {
-        mpvView.applyAspectMode(aspectMode)
+    LaunchedEffect(mpvView, aspectMode, customCrop) {
+        mpvView.applyAspectMode(aspectMode, customCrop)
     }
 
     LaunchedEffect(mpvView, subtitleStyle, subtitleLiftPx) {
@@ -2665,6 +2687,7 @@ private fun ExoPlayerSurface(
     isPlaying: Boolean,
     isBuffering: Boolean,
     aspectMode: AspectMode,
+    customCrop: AspectCrop = AspectCrop.Zero,
     tunnelingEnabled: Boolean,
     tunneledSurfaceFill: Boolean,
     useLibass: Boolean,
@@ -2674,16 +2697,19 @@ private fun ExoPlayerSurface(
     hideSubtitles: Boolean = false,
     onBindSubtitleView: (androidx.media3.ui.SubtitleView?) -> Unit = {},
     onSubtitleTextMetricsChanged: (SubtitleTextMetrics?) -> Unit = {},
+    onCustomAspectDiag: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val latestAspectMode by rememberUpdatedState(aspectMode)
+    val latestCustomCrop by rememberUpdatedState(customCrop)
     val latestTunnelingEnabled by rememberUpdatedState(tunnelingEnabled)
     val latestTunneledSurfaceFill by rememberUpdatedState(tunneledSurfaceFill)
     val latestBindSubtitleView by rememberUpdatedState(onBindSubtitleView)
     val latestSubtitleStyle by rememberUpdatedState(subtitleStyle)
     val latestSubtitleLiftPx by rememberUpdatedState(subtitleLiftPx)
     val latestMetricsCallback by rememberUpdatedState(onSubtitleTextMetricsChanged)
+    val latestAspectDiag by rememberUpdatedState(onCustomAspectDiag)
     val playerView = remember(context, player) {
         PlayerView(context).apply {
             useController = false
@@ -2763,7 +2789,8 @@ private fun ExoPlayerSurface(
                     playerView.syncExoSurfaceLayout(
                         tunnelingEnabled = latestTunnelingEnabled,
                         tunneledSurfaceFill = latestTunneledSurfaceFill,
-                        aspectMode = latestAspectMode
+                        aspectMode = latestAspectMode,
+                        customCrop = latestCustomCrop
                     )
                 }
             }
@@ -2773,7 +2800,8 @@ private fun ExoPlayerSurface(
                     playerView.syncExoSurfaceLayout(
                         tunnelingEnabled = latestTunnelingEnabled,
                         tunneledSurfaceFill = latestTunneledSurfaceFill,
-                        aspectMode = latestAspectMode
+                        aspectMode = latestAspectMode,
+                        customCrop = latestCustomCrop
                     )
                 }
             }
@@ -2791,7 +2819,8 @@ private fun ExoPlayerSurface(
             playerView.syncExoSurfaceLayout(
                 tunnelingEnabled = latestTunnelingEnabled,
                 tunneledSurfaceFill = latestTunneledSurfaceFill,
-                aspectMode = latestAspectMode
+                aspectMode = latestAspectMode,
+                        customCrop = latestCustomCrop
             )
         }
         onDispose {
@@ -2805,7 +2834,8 @@ private fun ExoPlayerSurface(
                 playerView.syncExoSurfaceLayout(
                     tunnelingEnabled = latestTunnelingEnabled,
                     tunneledSurfaceFill = latestTunneledSurfaceFill,
-                    aspectMode = latestAspectMode
+                    aspectMode = latestAspectMode,
+                        customCrop = latestCustomCrop
                 )
             }
         }
@@ -2822,12 +2852,14 @@ private fun ExoPlayerSurface(
         }
     }
 
-    LaunchedEffect(playerView, aspectMode, tunnelingEnabled, tunneledSurfaceFill) {
+    LaunchedEffect(playerView, aspectMode, customCrop, tunnelingEnabled, tunneledSurfaceFill) {
         playerView.syncExoSurfaceLayout(
             tunnelingEnabled = tunnelingEnabled,
             tunneledSurfaceFill = tunneledSurfaceFill,
-            aspectMode = aspectMode
+            aspectMode = aspectMode,
+            customCrop = customCrop
         )
+        latestAspectDiag(describeExoCustomAspect(playerView, customCrop, tunnelingEnabled))
     }
 
     LaunchedEffect(playerView, player, useLibass, libassRenderMode) {
@@ -2848,6 +2880,7 @@ private fun ExoPlayerSurface(
 
     LaunchedEffect(playerView, subtitleStyle, subtitleLiftPx) {
         playerView.applySubtitleStyleIfNeeded(subtitleStyle, subtitleLiftPx)
+        controller.relayoutSecondSubtitle()
     }
 }
 
@@ -2859,15 +2892,16 @@ private fun PlayerView.enableComposeSurfaceSyncWorkaroundIfAvailable() {
     }
 }
 
-private fun PlayerView.applyExoAspectMode(mode: AspectMode) {
+private fun PlayerView.applyExoAspectMode(mode: AspectMode, customCrop: AspectCrop = AspectCrop.Zero) {
     setTag(R.id.player_view_aspect_mode_tag, mode)
-    applyExoAspectMode(this, mode)
+    applyExoAspectMode(this, mode, customCrop)
 }
 
 private fun PlayerView.syncExoSurfaceLayout(
     tunnelingEnabled: Boolean,
     tunneledSurfaceFill: Boolean,
-    aspectMode: AspectMode
+    aspectMode: AspectMode,
+    customCrop: AspectCrop = AspectCrop.Zero
 ) {
     val targetResizeMode = PlayerDisplayModeUtils.exoSurfaceResizeMode(
         tunnelingEnabled = tunnelingEnabled,
@@ -2877,14 +2911,21 @@ private fun PlayerView.syncExoSurfaceLayout(
         resizeMode = targetResizeMode
     }
     val appliedAspectMode = aspectModeAppliedToExoSurface(tunnelingEnabled, aspectMode)
-    applyExoAspectMode(appliedAspectMode)
+    if (aspectMode == AspectMode.CUSTOM) {
+        android.util.Log.i(
+            "CustomAspect",
+            "exo sync: applied=$appliedAspectMode tunneling=$tunnelingEnabled crop=$customCrop"
+        )
+    }
+    applyExoAspectMode(appliedAspectMode, customCrop)
     setTag(
         R.id.player_view_libass_geometry_context_tag,
         LibassOverlayGeometryContext(
             requestedAspectMode = aspectMode,
             appliedAspectMode = appliedAspectMode,
             tunnelingEnabled = tunnelingEnabled,
-            tunneledSurfaceFill = tunneledSurfaceFill
+            tunneledSurfaceFill = tunneledSurfaceFill,
+            customCrop = customCrop
         )
     )
     syncLibassOverlayGeometry()
@@ -2895,7 +2936,8 @@ private data class LibassOverlayGeometryContext(
     val requestedAspectMode: AspectMode,
     val appliedAspectMode: AspectMode,
     val tunnelingEnabled: Boolean,
-    val tunneledSurfaceFill: Boolean
+    val tunneledSurfaceFill: Boolean,
+    val customCrop: AspectCrop = AspectCrop.Zero
 )
 
 private const val LIBASS_OVERLAY_GEOMETRY_TAG = "LibassOverlayGeometry"
@@ -3055,13 +3097,15 @@ private fun PlayerView.applySubtitleStyleIfNeeded(
             val extraPadding = (height * (subtitleStyle.verticalOffset / 400f)).toInt().coerceAtLeast(0)
             setPadding(paddingLeft, paddingTop, paddingRight, extraPadding)
             val availableHeight = height - extraPadding
-            setBottomPaddingFraction(
+            val appliedFraction =
                 if (liftPx > 0f && availableHeight > 0) {
                     maxOf(bottomPaddingFraction, (liftPx - extraPadding) / availableHeight).coerceIn(0f, 0.5f)
                 } else {
                     bottomPaddingFraction
                 }
-            )
+            setBottomPaddingFraction(appliedFraction)
+            // Dual subtitles: the second line reads where the main line sits.
+            setTag(R.id.subtitle_view_bottom_fraction_tag, appliedFraction)
         }
         if (height > 0) applyPosition() else post { applyPosition() }
     }
@@ -3264,6 +3308,8 @@ private fun PlayerControlsOverlay(
     onDownloadClick: () -> Unit,
     onShowSpeedDialog: () -> Unit,
     onToggleAspectRatio: () -> Unit,
+    onCustomAspectCropChanged: (AspectCrop) -> Unit,
+    onResetCustomAspect: () -> Unit,
     onSwitchPlayerEngine: () -> Unit,
     onReportPlaybackIssue: () -> Unit,
     onToggleMoreActions: () -> Unit,
@@ -3276,6 +3322,8 @@ private fun PlayerControlsOverlay(
     reportCodeVisible: Boolean,
     skipButtonVisible: Boolean = false,
     subtitleReportingActive: Boolean = true,
+    /** What the custom aspect pad last applied (shown in the pad while testing on a TV). */
+    customAspectDiag: String = "",
     onSubtitleClearanceChanged: (Float) -> Unit = {},
     onSubtitleTitleBoundsChanged: (Float, Float) -> Unit = { _, _ -> }
 ) {
@@ -3302,6 +3350,7 @@ private fun PlayerControlsOverlay(
     val customAspectPainter = rememberRawSvgPainter(R.raw.ic_player_aspect_ratio)
     val customEpisodesPainter = rememberRawSvgPainter(R.raw.ic_player_episodes)
     var showEngineSwitchConfirm by remember { mutableStateOf(false) }
+    var showCustomAspectCard by remember { mutableStateOf(false) }
     var showMarkDeadLinkConfirm by remember { mutableStateOf(false) }
     // Long-press Speed snaps back to 1x; long-pressing again restores the last chosen speed.
     var lastNonNormalSpeed by remember { mutableFloatStateOf(1.25f) }
@@ -3337,7 +3386,30 @@ private fun PlayerControlsOverlay(
         onHideControls
     }
 
+    // In the custom aspect card: Back closes the card, not the player.
+    androidx.activity.compose.BackHandler(enabled = showCustomAspectCard) {
+        showCustomAspectCard = false
+        onResetHideTimer()
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
+        if (showCustomAspectCard) {
+            CustomAspectCard(
+                crop = uiState.customAspectCrop,
+                tunnelingEnabled = uiState.tunnelingEnabled,
+                onCropChange = onCustomAspectCropChanged,
+                onReset = { onResetCustomAspect() },
+                diag = customAspectDiag,
+                onBack = {
+                    showCustomAspectCard = false
+                    onResetHideTimer()
+                },
+                onFocused = onResetHideTimer,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 150.dp)
+            )
+        }
         // Top gradient
         Box(
             modifier = Modifier
@@ -3403,7 +3475,7 @@ private fun PlayerControlsOverlay(
                     val overlayShadow = Shadow(color = Color.Black.copy(alpha = 0.85f), offset = Offset(0f, 2f), blurRadius = 8f)
                     youtubeChannelName?.takeIf { it.isNotBlank() }?.let { channelName ->
                         Text(
-                            text = youtubeSubscribers?.takeIf { it.isNotBlank() }?.let { "$channelName · $it subscribers" } ?: channelName,
+                            text = youtubeSubscribers?.takeIf { it.isNotBlank() }?.let { "$channelName Â· $it subscribers" } ?: channelName,
                             style = MaterialTheme.typography.titleSmall.copy(shadow = overlayShadow),
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold,
@@ -3453,7 +3525,7 @@ private fun PlayerControlsOverlay(
                         }
                         if (videoMeta.isNotEmpty()) {
                             Text(
-                                text = videoMeta.joinToString("  •  "),
+                                text = videoMeta.joinToString("  â€¢  "),
                                 modifier = Modifier.reportRightEdge("videoMeta", titleRights),
                                 style = MaterialTheme.typography.bodySmall.copy(shadow = overlayShadow),
                                 color = Color.White,
@@ -3474,7 +3546,7 @@ private fun PlayerControlsOverlay(
                             ?.takeIf { it.isNotBlank() }
                             ?.localizeEpisodeTitle(appContext)
                         val episodeInfo = if (localizedEpisodeTitle != null) {
-                            "$seasonEpisodeCode • $localizedEpisodeTitle"
+                            "$seasonEpisodeCode â€¢ $localizedEpisodeTitle"
                         } else {
                             seasonEpisodeCode
                         }
@@ -3639,7 +3711,7 @@ private fun PlayerControlsOverlay(
             }
 
             if (!isLivePlayback || youtubeLive) {
-                // Progress bar — always LTR regardless of locale
+                // Progress bar â€” always LTR regardless of locale
                 DisposableEffect(Unit) {
                     onDispose { progressBarClearancePx = 0f }
                 }
@@ -3692,7 +3764,7 @@ private fun PlayerControlsOverlay(
                 else -> null
             }
 
-            // Control buttons row — always LTR regardless of locale
+            // Control buttons row â€” always LTR regardless of locale
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3905,7 +3977,7 @@ private fun PlayerControlsOverlay(
                                     )
                                 }
                                 // Issue reporting is the generic report button at the row's
-                                // end — a second bug button here only duplicated it. Chapters
+                                // end â€” a second bug button here only duplicated it. Chapters
                                 // live under the play bar (see the progress-bar host).
                             } else {
                                 ControlButton(
@@ -4052,6 +4124,16 @@ private fun PlayerControlsOverlay(
         )
     }
 
+    if (uiState.showReportConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.player_report_confirm_title),
+            message = stringResource(R.string.player_report_confirm_message),
+            confirmLabel = stringResource(R.string.player_report_confirm_action),
+            onConfirm = { viewModel.onEvent(PlayerEvent.OnConfirmPlaybackIssueReport) },
+            onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissPlaybackIssueReport) }
+        )
+    }
+
     if (showMarkDeadLinkConfirm) {
         ConfirmDialog(
             title = stringResource(R.string.player_mark_dead_title),
@@ -4079,8 +4161,12 @@ private fun rememberScrubPreview(viewModel: PlayerViewModel, durationMs: Long, i
     val scrubPosition by remember(viewModel) {
         viewModel.uiState.map { it.pendingPreviewSeekPosition }.distinctUntilChanged()
     }.collectAsState(initial = null)
-    val streamUrl = viewModel.getCurrentStreamUrl().takeIf { enabled && it.isNotBlank() && !isLive }
     val isYouTube = viewModel.isYouTubePlayback()
+    // OneTube has its own seek preview switch (Settings â†’ OneTube): its previews are storyboard
+    // tiles, while the global one drives a second hidden player for regular streams.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val effectiveEnabled = enabled || (isYouTube && com.nuvio.tv.youtube.YouTubeSettings.seekPreviewEnabled(context))
+    val streamUrl = viewModel.getCurrentStreamUrl().takeIf { effectiveEnabled && it.isNotBlank() && !isLive }
     val youtubeVideoId = if (isYouTube) viewModel.youtubeVideoId() else null
     // OneTube's storyboard is fetched a moment after playback starts (the playback client
     // doesn't always return it), so follow the store: without this the preview only worked
@@ -4105,7 +4191,7 @@ private fun rememberScrubPreview(viewModel: PlayerViewModel, durationMs: Long, i
     // Start the hidden player (or download the first storyboard sheet) as soon as the bar is on
     // screen, so the first picture is not a long wait.
     LaunchedEffect(controller, storyboard) {
-        if (enabled && warmPositionMs != null && controller != null && (!isYouTube || storyboard != null)) {
+        if (effectiveEnabled && warmPositionMs != null && controller != null && (!isYouTube || storyboard != null)) {
             kotlinx.coroutines.delay(800)
             controller.warmUp(warmPositionMs, durationMs)
         }
@@ -5431,6 +5517,175 @@ private fun SpeedSelectionDialog(
     }
 }
 
+/**
+ * The aspect button's fine adjustment (hold the aspect button): a frosted cross-pad over the
+ * picture. Each arrow trims its own edge further â€” the edge travels toward and past the screen
+ * edge, cropping that side away; the opposite direction pulls it back.
+ */
+@Composable
+private fun CustomAspectCard(
+    crop: AspectCrop,
+    tunnelingEnabled: Boolean,
+    onCropChange: (AspectCrop) -> Unit,
+    onReset: () -> Unit,
+    onBack: () -> Unit,
+    diag: String = "",
+    onFocused: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(60)
+        runCatching { firstFocus.requestFocus() }
+    }
+    fun stepped(current: Float, step: Int): Float =
+        (((current * 100).roundToInt() + step)
+            .coerceIn((AspectCrop.MIN_EDGE * 100).roundToInt(), (AspectCrop.MAX_EDGE * 100).roundToInt())) / 100f
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = modifier
+            .width(296.dp)
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+            .onPreviewKeyEvent { event ->
+                // Back closes the pad here, so the player's own Back (leaving playback) never sees it.
+                val back = event.key == Key.Back ||
+                    event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK
+                if (back && event.type == KeyEventType.KeyDown) {
+                    onBack()
+                    true
+                } else false
+            }
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(196.dp)) {
+            AspectArrowButton(
+                icon = Icons.Filled.ArrowUpward,
+                value = crop.top,
+                onFocused = onFocused,
+                onStep = { onCropChange(crop.copy(top = stepped(crop.top, it))) },
+                focusRequester = firstFocus,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+            AspectArrowButton(
+                icon = Icons.Filled.ArrowDownward,
+                value = crop.bottom,
+                onFocused = onFocused,
+                onStep = { onCropChange(crop.copy(bottom = stepped(crop.bottom, it))) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+            AspectArrowButton(
+                icon = Icons.Filled.ArrowBack,
+                value = crop.left,
+                onFocused = onFocused,
+                onStep = { onCropChange(crop.copy(left = stepped(crop.left, it))) },
+                modifier = Modifier.align(Alignment.CenterStart)
+            )
+            AspectArrowButton(
+                icon = Icons.Filled.ArrowForward,
+                value = crop.right,
+                onFocused = onFocused,
+                onStep = { onCropChange(crop.copy(right = stepped(crop.right, it))) },
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
+        }
+        AspectCardButton(text = stringResource(R.string.player_aspect_reset), onFocused = onFocused, onClick = onReset)
+        if (diag.isNotBlank()) {
+            Text(
+                text = diag,
+                style = MaterialTheme.typography.bodySmall,
+                color = NuvioTheme.colors.TextSecondary.copy(alpha = 0.75f),
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        if (tunnelingEnabled) {
+            Text(
+                text = stringResource(R.string.player_aspect_tunneling_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = NuvioTheme.colors.TextSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * One arrow of the cross-pad: OK (or a click) trims its edge by 1%. Focus only moves between
+ * the arrows, so the picture never changes just from navigating; the focus style is the
+ * player's own (theme focus fill and ring, light text).
+ */
+@Composable
+private fun AspectArrowButton(
+    icon: ImageVector,
+    value: Float,
+    onFocused: () -> Unit,
+    onStep: (Int) -> Unit,
+    focusRequester: FocusRequester? = null,
+    modifier: Modifier = Modifier
+) {
+    val colors = NuvioTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .size(72.dp)
+            .clip(shape)
+            .background(if (focused) colors.FocusBackground else Color.White.copy(alpha = 0.10f))
+            .border(
+                if (focused) BorderStroke(2.dp, colors.FocusRing) else BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                shape
+            )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .clickable { onStep(1) }
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = colors.TextPrimary,
+            modifier = Modifier.size(28.dp)
+        )
+        Text(
+            text = "${(value * 100).roundToInt()}%",
+            color = if (focused) colors.TextPrimary else colors.TextSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@Composable
+private fun AspectCardButton(text: String, onFocused: () -> Unit, onClick: () -> Unit) {
+    val colors = NuvioTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (focused) colors.FocusBackground else Color.White.copy(alpha = 0.10f))
+            .border(
+                if (focused) BorderStroke(2.dp, colors.FocusRing) else BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                shape
+            )
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .clickable { onClick() }
+            .padding(horizontal = 22.dp, vertical = 10.dp)
+    ) {
+        Text(text = text, color = colors.TextPrimary, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
 @Composable
 private fun MoreActionsDialog(
     onPlaybackSpeed: () -> Unit,
@@ -5617,7 +5872,7 @@ private fun formatSubtitleDelay(delayMs: Int): String {
 /**
  * Buffering indicator extracted into its own composable to isolate
  * recomposition scope. When [isBuffering] toggles, only this subtree
- * is recomposed — the rest of [PlayerScreen] is skipped by Compose.
+ * is recomposed â€” the rest of [PlayerScreen] is skipped by Compose.
  */
 @Composable
 private fun PlayerBufferingIndicator(

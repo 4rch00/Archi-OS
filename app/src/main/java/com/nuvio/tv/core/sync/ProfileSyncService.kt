@@ -94,7 +94,7 @@ class ProfileSyncService @Inject constructor(
             Log.d(TAG, "Pushed ${profiles.size} profiles to remote")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to push profiles to remote", e)
+            Log.e(TAG, "Failed to push profiles to remote: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -146,7 +146,7 @@ class ProfileSyncService @Inject constructor(
                 }
                 Result.success(profiles)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to pull profiles from remote", e)
+                Log.e(TAG, "Failed to pull profiles from remote: ${sanitizeSyncError(e)}")
                 Result.failure(e)
             }
         }
@@ -165,7 +165,7 @@ class ProfileSyncService @Inject constructor(
             Log.d(TAG, "Deleted remote data for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete remote profile data for profile $profileId", e)
+            Log.e(TAG, "Failed to delete remote profile data for profile $profileId: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -179,7 +179,7 @@ class ProfileSyncService @Inject constructor(
             val result = remote.associate { it.profileIndex to it.pinEnabled }
             Result.success(result)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to pull profile lock states", e)
+            Log.e(TAG, "Failed to pull profile lock states: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -198,7 +198,7 @@ class ProfileSyncService @Inject constructor(
             }
             SetProfilePinResult.Success
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to set profile PIN", e)
+            Log.e(TAG, "Failed to set profile PIN: ${sanitizeSyncError(e)}")
             if (isCurrentPinRequiredError(e)) {
                 SetProfilePinResult.CurrentPinRequired
             } else {
@@ -223,7 +223,7 @@ class ProfileSyncService @Inject constructor(
             }
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to clear profile PIN", e)
+            Log.e(TAG, "Failed to clear profile PIN: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }
@@ -241,7 +241,7 @@ class ProfileSyncService @Inject constructor(
                 ?: SupabaseProfilePinVerifyResult(unlocked = false, retryAfterSeconds = 0)
             Result.success(decoded)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to verify profile PIN", e)
+            Log.e(TAG, "Failed to verify profile PIN: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
     }

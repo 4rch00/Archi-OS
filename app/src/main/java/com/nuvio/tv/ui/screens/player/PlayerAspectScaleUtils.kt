@@ -7,6 +7,7 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.nuvio.tv.R
 import kotlin.math.roundToInt
@@ -18,7 +19,39 @@ enum class AspectMode(@StringRes val labelResId: Int) {
     SLIGHT_ZOOM(R.string.player_aspect_mode_slight_zoom),
     CINEMA_ZOOM(R.string.player_aspect_mode_cinema_zoom),
     VERTICAL_STRETCH(R.string.player_aspect_fit_height),
-    HORIZONTAL_STRETCH(R.string.player_aspect_fit_width)
+    HORIZONTAL_STRETCH(R.string.player_aspect_fit_width),
+    /** The user's own four-edge crop (see [AspectCrop]); set from the fine-adjust card, not the cycle. */
+    CUSTOM(R.string.player_aspect_custom)
+}
+
+/**
+ * The fine-adjust aspect: each edge's trim as a fraction of the picture's own width/height.
+ * Positive trims move that edge outward (toward and past the screen edge, cropping the picture
+ * there); negative trims move it inward (zooming that side out). Opposite edges may crop at
+ * most [MAX_PAIR] of the picture between them.
+ */
+data class AspectCrop(
+    val top: Float = 0f,
+    val bottom: Float = 0f,
+    val left: Float = 0f,
+    val right: Float = 0f
+) {
+    fun clamped(): AspectCrop {
+        var t = top.coerceIn(MIN_EDGE, MAX_EDGE)
+        var b = bottom.coerceIn(MIN_EDGE, MAX_EDGE)
+        if (t > 0f && b > 0f && t + b > MAX_PAIR) b = MAX_PAIR - t
+        var l = left.coerceIn(MIN_EDGE, MAX_EDGE)
+        var r = right.coerceIn(MIN_EDGE, MAX_EDGE)
+        if (l > 0f && r > 0f && l + r > MAX_PAIR) r = MAX_PAIR - l
+        return AspectCrop(top = t, bottom = b, left = l, right = r)
+    }
+
+    companion object {
+        const val MAX_EDGE = 0.85f
+        const val MIN_EDGE = -0.3f
+        const val MAX_PAIR = 0.92f
+        val Zero = AspectCrop()
+    }
 }
 
 internal fun aspectModeAppliedToExoSurface(
@@ -29,9 +62,11 @@ internal fun aspectModeAppliedToExoSurface(
 }
 
 internal fun nextAspectMode(current: AspectMode): AspectMode {
-    val modes = AspectMode.entries
-    val nextIndex = (modes.indexOf(current) + 1) % modes.size
-    return modes[nextIndex]
+    // The cycle walks the presets only; CUSTOM is entered from the fine-adjust card and
+    // cycles back to the first preset.
+    val presets = AspectMode.entries.filter { it != AspectMode.CUSTOM }
+    val nextIndex = (presets.indexOf(current) + 1) % presets.size
+    return presets[nextIndex]
 }
 
 internal fun aspectModeLabel(mode: AspectMode, getString: (Int) -> String): String =
@@ -101,7 +136,8 @@ internal fun aspectModeNeedsVideoAspect(mode: AspectMode): Boolean {
         AspectMode.FULL_SCREEN,
         AspectMode.STRETCH,
         AspectMode.VERTICAL_STRETCH,
-        AspectMode.HORIZONTAL_STRETCH -> true
+        AspectMode.HORIZONTAL_STRETCH,
+        AspectMode.CUSTOM -> true
 
         AspectMode.ORIGINAL,
         AspectMode.SLIGHT_ZOOM,
@@ -181,10 +217,74 @@ internal fun resolveAspectScale(mode: AspectMode, viewAspect: Float, videoAspect
                 AspectScale(scaleX = 1.0f, scaleY = 1.0f)
             }
         }
+
+        // Applied by resolveCustomAspectTransform, which also sets the translation.
+        AspectMode.CUSTOM -> AspectScale(scaleX = 1.0f, scaleY = 1.0f)
     }
 }
 
-internal fun applyExoAspectMode(playerView: PlayerView, mode: AspectMode) {
+internal data class AspectTransform(
+    val scaleX: Float,
+    val scaleY: Float,
+    val translationX: Float,
+    val translationY: Float
+)
+
+/**
+ * The transform for [crop]: each kept edge sits where its trim puts it in player coordinates â€”
+ * the top edge [AspectCrop.top] of the picture height above the fit rectangle's top (so a trim
+ * walks it up, past the player's top edge, and off-screen; a negative trim walks it down into
+ * the picture), and likewise for the other edges. The scale then stretches the kept rectangle
+ * between those edges. Zero crop is the identity at any fit rectangle. The video rectangle is
+ * the picture's fit-sized bounds inside the player (before any transform).
+ */
+internal fun resolveCustomAspectTransform(
+    crop: AspectCrop,
+    playerWidth: Int,
+    playerHeight: Int,
+    videoLeft: Float,
+    videoTop: Float,
+    videoWidth: Float,
+    videoHeight: Float
+): AspectTransform {
+    if (playerWidth <= 0 || playerHeight <= 0 || videoWidth <= 0f || videoHeight <= 0f) {
+        return AspectTransform(1f, 1f, 0f, 0f)
+    }
+    val c = crop.clamped()
+    val keptTop = c.top.coerceIn(0f, AspectCrop.MAX_PAIR)
+    val keptBottom = c.bottom.coerceIn(0f, AspectCrop.MAX_PAIR)
+    val keptLeft = c.left.coerceIn(0f, AspectCrop.MAX_PAIR)
+    val keptRight = c.right.coerceIn(0f, AspectCrop.MAX_PAIR)
+    val keptHeight = (1f - keptTop - keptBottom).coerceAtLeast(0.05f)
+    val keptWidth = (1f - keptLeft - keptRight).coerceAtLeast(0.05f)
+    val topEdgeY = videoTop - c.top * videoHeight
+    val bottomEdgeY = videoTop + videoHeight + c.bottom * videoHeight
+    val leftEdgeX = videoLeft - c.left * videoWidth
+    val rightEdgeX = videoLeft + videoWidth + c.right * videoWidth
+    val scaleY = (bottomEdgeY - topEdgeY) / (keptHeight * videoHeight)
+    val scaleX = (rightEdgeX - leftEdgeX) / (keptWidth * videoWidth)
+    val centerX = playerWidth / 2f
+    val centerY = playerHeight / 2f
+    val translationX = leftEdgeX - centerX - scaleX * ((videoLeft + keptLeft * videoWidth) - centerX)
+    val translationY = topEdgeY - centerY - scaleY * ((videoTop + keptTop * videoHeight) - centerY)
+    return AspectTransform(scaleX, scaleY, translationX, translationY)
+}
+
+/** The video rectangle inside a view of [viewWidth]Ã—[viewHeight] when fitted without stretching. */
+internal fun fitRect(viewWidth: Int, viewHeight: Int, videoAspect: Float?): RectF? {
+    if (viewWidth <= 0 || viewHeight <= 0) return null
+    val aspect = videoAspect?.takeIf { it > 0f } ?: return RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
+    val viewAspect = viewWidth.toFloat() / viewHeight
+    return if (aspect > viewAspect) {
+        val h = viewWidth / aspect
+        RectF(0f, (viewHeight - h) / 2f, viewWidth.toFloat(), (viewHeight + h) / 2f)
+    } else {
+        val w = viewHeight * aspect
+        RectF((viewWidth - w) / 2f, 0f, (viewWidth + w) / 2f, viewHeight.toFloat())
+    }
+}
+
+internal fun applyExoAspectMode(playerView: PlayerView, mode: AspectMode, customCrop: AspectCrop = AspectCrop.Zero) {
     val contentFrame = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
     val surfaceView = resolveVideoSurfaceView(playerView)
     val targetView = contentFrame ?: surfaceView ?: playerView
@@ -194,6 +294,13 @@ internal fun applyExoAspectMode(playerView: PlayerView, mode: AspectMode) {
     resetAspectTransform(playerView)
     contentFrame?.let(::resetAspectTransform)
     surfaceView?.let(::resetAspectTransform)
+
+    if (mode == AspectMode.CUSTOM) {
+        // ExoPlayer custom aspect is drawn by the TextureView overlay (see PlayerScreen), which
+        // samples the texture with a matrix: no view scaling, so the compositor-safe surface
+        // stays screen-sized. The PlayerView surface sits underneath, untouched.
+        return
+    }
 
     applyAspectScale(targetView, mode, viewAspect, videoAspect)
     centerTargetInPlayer(playerView, targetView)
@@ -266,9 +373,29 @@ private fun centerTargetInPlayer(playerView: PlayerView, targetView: View) {
     targetView.translationY = playerCenterY - targetCenterY
 }
 
-private fun resolveVideoSurfaceView(playerView: PlayerView): View? {
+internal fun resolveVideoSurfaceView(playerView: PlayerView): View? {
     return findVideoSurfaceView(playerView)
 }
+
+/** A short description of the custom aspect actually applied, shown in the card while testing on a TV. */
+internal fun describeExoCustomAspect(playerView: PlayerView, crop: AspectCrop, tunneling: Boolean): String {
+    val surface = resolveVideoSurfaceView(playerView)
+    val frame = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
+    val rect = Rect(0, 0, surface?.width ?: 0, surface?.height ?: 0)
+    if (surface != null && rect.width() > 0) playerView.offsetDescendantRectToMyCoords(surface, rect)
+    val frameRatio = (frame as? AspectRatioFrameLayout)?.aspectRatioText() ?: 0f
+    return "tun=$tunneling player=${playerView.width}x${playerView.height} " +
+        "vid=${rect.width()}x${rect.height()} surface=${surface != null} " +
+        "crop=$crop frameRatio=${"%.3f".format(frameRatio)} " +
+        "tr=${frame?.translationX?.toInt() ?: 0},${frame?.translationY?.toInt() ?: 0}"
+}
+
+private fun AspectRatioFrameLayout.aspectRatioText(): Float =
+    runCatching {
+        val field = AspectRatioFrameLayout::class.java.getDeclaredField("videoAspectRatio")
+        field.isAccessible = true
+        (field.get(this) as? Float) ?: 0f
+    }.getOrDefault(0f)
 
 private fun findVideoSurfaceView(view: View): View? {
     return when (view) {

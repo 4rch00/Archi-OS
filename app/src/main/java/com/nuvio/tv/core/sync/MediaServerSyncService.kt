@@ -101,7 +101,7 @@ class MediaServerSyncService @Inject constructor(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            Log.e(TAG, "Media server sync failed for profile $profileId", error)
+            Log.e(TAG, "Media server sync failed for profile $profileId: ${sanitizeSyncError(error)}")
             Result.failure(error)
         }
 

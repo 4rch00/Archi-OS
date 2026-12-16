@@ -247,7 +247,7 @@ class ProfileSettingsSyncService @Inject constructor(
                 Log.d(TAG, "Pushed profile settings blob for profile $profileId")
                 Result.success(Unit)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to push profile settings blob", e)
+                Log.e(TAG, "Failed to push profile settings blob: ${sanitizeSyncError(e)}")
                 Result.failure(e)
             }
         }
@@ -278,7 +278,7 @@ class ProfileSettingsSyncService @Inject constructor(
                 Log.d(TAG, "Applied remote profile settings blob for profile $profileId")
                 Result.success(true)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to pull profile settings blob", e)
+                Log.e(TAG, "Failed to pull profile settings blob: ${sanitizeSyncError(e)}")
                 Result.failure(e)
             }
         }
@@ -372,7 +372,7 @@ class ProfileSettingsSyncService @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.e(TAG, "Failed to copy profile setup from $sourceProfileId to $targetProfileId", e)
+                    Log.e(TAG, "Failed to copy profile setup from $sourceProfileId to $targetProfileId: ${sanitizeSyncError(e)}")
                     Result.failure(e)
                 }
             }

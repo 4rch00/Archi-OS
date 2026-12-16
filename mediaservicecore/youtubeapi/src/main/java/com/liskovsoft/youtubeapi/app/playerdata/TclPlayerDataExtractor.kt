@@ -153,9 +153,10 @@ internal class TclPlayerDataExtractor(override val playerUrl: String): PlayerDat
     }
 
     private fun checkSigData() {
-        if (nFuncCode) {
-            return
-        }
+        // Don't ignore even passed checks, do warm-up and check at the same time
+        //if (nFuncCode) {
+        //    return
+        //}
 
         try {
             val nParam = "5cNpZqIJ7ixNqU68Y7S"

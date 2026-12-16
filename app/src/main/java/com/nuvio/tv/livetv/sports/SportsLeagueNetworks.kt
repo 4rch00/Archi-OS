@@ -356,17 +356,15 @@ internal fun NetworkCard(
     found: Boolean,
     playing: Boolean,
     modifier: Modifier,
-    /** A smaller card (shorter, smaller crest) for rows of several channels. */
-    compact: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
     val accent = NuvioTheme.colors.Secondary
-    val crest = if (compact) 28.dp else 40.dp
+    val crest = 40.dp
     Box(
         modifier
-            .height(if (compact) 58.dp else 78.dp)
+            .height(78.dp)
             .sportsFrame(focused, playing, accent)
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(
@@ -403,6 +401,87 @@ internal fun NetworkCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * One network as a full-width row, the shape of a Coming Up game: logo (or its mark when not
+ * found), name, what's on, then the extra copies and the way in. A whole row is the target, and
+ * the name is the size of a list row rather than a small tile's, so it reads from the sofa.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun NetworkRow(
+    name: String,
+    mark: String,
+    color: Long,
+    logo: String?,
+    others: Int,
+    line: String,
+    live: Boolean,
+    found: Boolean,
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val accent = NuvioTheme.colors.Secondary
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .sportsFrame(focused, playing, accent, radius = 12.dp, clipContent = false)
+            .onFocusChanged { focused = it.isFocused }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(start = 12.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // The crest keeps one slot whatever is found, so a missing channel reads as a gap, not a shift.
+        Box(Modifier.size(width = 46.dp, height = 28.dp), contentAlignment = Alignment.CenterStart) {
+            if (found) {
+                ChannelLogo(logo, 28.dp)
+            } else {
+                Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(color)), contentAlignment = Alignment.Center) {
+                    LiveText(mark, color = Color.White, size = 11.sp, weight = FontWeight.ExtraBold)
+                }
+            }
+        }
+        Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(26.dp).background(SportsLook.Divider))
+        Column(Modifier.weight(1f).alpha(if (found) 1f else 0.6f)) {
+            LiveText(
+                name, color = Color.White, size = 12.sp, weight = FontWeight.ExtraBold,
+                maxLines = 1, marquee = focused, modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (live) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(SportsLook.Live))
+                    Spacer(Modifier.width(6.dp))
+                }
+                LiveText(
+                    line,
+                    color = if (live) Color.White.copy(alpha = 0.85f) else SportsLook.Dim,
+                    size = 9.sp, maxLines = 1, modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (others > 0) {
+            LiveText(
+                stringResource(R.string.iptv_sports_more_count, others),
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                color = Color.White, size = 9.sp, weight = FontWeight.Black, maxLines = 1
+            )
+        }
+        LiveText("›", color = SportsLook.Dim, size = 16.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

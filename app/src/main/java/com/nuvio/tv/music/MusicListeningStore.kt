@@ -131,6 +131,18 @@ internal object MusicListeningStore {
         tracks.take(limit)
     }
 
+    /**
+     * Songs you played several times and have not touched for a week or more, most played first.
+     * Only catalogue tracks: a server file has no cover to show.
+     */
+    fun timeCapsule(limit: Int = 30): List<MusicTrackListen> = synchronized(this) {
+        val cutoff = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        tracks
+            .filter { it.plays >= 2 && it.lastPlayedMs in 1..cutoff && ':' !in it.videoId }
+            .sortedByDescending { it.plays }
+            .take(limit)
+    }
+
     fun topArtists(limit: Int = 6): List<MusicArtistListen> = synchronized(this) {
         artists.take(limit)
     }
