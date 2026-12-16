@@ -189,13 +189,7 @@ actual object TmdbSettingsStorage {
     actual fun loadTitleLanguage(): String? =
         NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(titleLanguageKey))
 
-    actual fun saveTitleLanguage(language: String?) {
-        val defaults = NSUserDefaults.standardUserDefaults
-        val key = ProfileScopedKey.of(titleLanguageKey)
-        if (language.isNullOrBlank()) {
-            defaults.removeObjectForKey(key)
-        } else {
-            defaults.setObject(language, forKey = key)
-        }
+    actual fun saveTitleLanguage(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of(titleLanguageKey))
     }
 }

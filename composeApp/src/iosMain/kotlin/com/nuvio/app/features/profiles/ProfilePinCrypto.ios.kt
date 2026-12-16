@@ -4,6 +4,7 @@ import com.nuvio.app.features.plugins.cryptointerop.CC_SHA256
 import com.nuvio.app.features.plugins.cryptointerop.CC_SHA256_DIGEST_LENGTH
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.refTo
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.Security.SecRandomCopyBytes
 import platform.Security.kSecRandomDefault

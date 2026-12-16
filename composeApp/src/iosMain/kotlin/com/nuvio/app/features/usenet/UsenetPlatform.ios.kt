@@ -122,13 +122,13 @@ internal actual object UsenetPlatform {
     actual fun clockTime(epochMs: Long): String {
         val formatter = NSDateFormatter()
         formatter.dateFormat = "HH:mm"
-        return formatter.stringFromDate(NSDate(timeIntervalSince1970 = epochMs / 1000.0))
+        return formatter.stringFromDate(NSDate(timeIntervalSinceReferenceDate = epochMs / 1000.0 - 978_307_200.0))
     }
 
     actual fun dateTime(epochMs: Long): String {
         val formatter = NSDateFormatter()
         formatter.dateFormat = "d MMM yyyy, HH:mm:ss"
-        return formatter.stringFromDate(NSDate(timeIntervalSince1970 = epochMs / 1000.0))
+        return formatter.stringFromDate(NSDate(timeIntervalSinceReferenceDate = epochMs / 1000.0 - 978_307_200.0))
     }
 
     actual fun previewRanking(

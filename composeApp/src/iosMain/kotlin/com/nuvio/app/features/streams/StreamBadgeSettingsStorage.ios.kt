@@ -124,7 +124,7 @@ actual object StreamBadgeSettingsStorage {
 
     actual fun loadPinnedStreamSources(): String? = loadString(pinnedStreamSourcesKey)
 
-    actual fun savePinnedStreamSources(sources: String?) {
+    actual fun savePinnedStreamSources(sources: String) {
         saveString(pinnedStreamSourcesKey, sources)
     }
 }
