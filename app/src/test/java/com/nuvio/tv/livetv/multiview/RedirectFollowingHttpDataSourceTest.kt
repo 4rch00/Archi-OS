@@ -112,6 +112,31 @@ class RedirectFollowingHttpDataSourceTest {
     }
 
     @Test
+    fun `307 wrapped by a transport route wrapper is followed`() {
+        val wrappedRedirect: (DataSpec) -> ByteArray = { spec ->
+            throw HttpDataSource.HttpDataSourceException(
+                HttpDataSource.InvalidResponseCodeException(
+                    307, "redirect", null,
+                    mapOf("Location" to listOf("https://fvnz-capi-prod.switch.tv/license")),
+                    spec, ByteArray(0)
+                ),
+                spec,
+                HttpDataSource.HttpDataSourceException.TYPE_OPEN
+            )
+        }
+        val factory = FakeFactory(listOf(wrappedRedirect, { "license-ok".encodeToByteArray() }))
+        val source = RedirectFollowingHttpDataSource(factory)
+
+        source.open(licenseSpec())
+
+        assertEquals(2, factory.sources.size)
+        val second = factory.sources[1].openedSpec!!
+        assertEquals("https://fvnz-capi-prod.switch.tv/license", second.uri.toString())
+        assertEquals(DataSpec.HTTP_METHOD_POST, second.httpMethod)
+        assertArrayEquals(byteArrayOf(1, 2, 3), second.httpBody)
+    }
+
+    @Test
     fun `relative redirect location resolves against the request uri`() {
         val factory = FakeFactory(
             listOf(

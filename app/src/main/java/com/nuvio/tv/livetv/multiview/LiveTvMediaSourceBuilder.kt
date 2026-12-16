@@ -370,17 +370,30 @@ internal class RedirectFollowingHttpDataSource(
             try {
                 active = source
                 return source.open(spec)
-            } catch (failure: HttpDataSource.InvalidResponseCodeException) {
-                val target = redirectTarget(failure, spec, redirects) ?: throw failure
+            } catch (failure: HttpDataSource.HttpDataSourceException) {
+                // Transport wrappers (VPN routing, DNS fallback) may re-wrap an HTTP status as
+                // a plain HttpDataSourceException; find the response code inside the chain.
+                val response = invalidResponse(failure) ?: throw failure
+                val target = redirectTarget(response, spec, redirects) ?: throw failure
                 runCatching { source.close() }
                 com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
-                    "License request HTTP ${failure.responseCode} from ${spec.uri.host ?: "unknown host"}, " +
+                    "License request HTTP ${response.responseCode} from ${spec.uri.host ?: "unknown host"}, " +
                         "redirect to ${target.uri.host ?: "unknown host"} (following)"
                 )
                 spec = target
                 redirects++
             }
         }
+    }
+
+    private fun invalidResponse(failure: Throwable): HttpDataSource.InvalidResponseCodeException? {
+        var cause: Throwable? = failure
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            if (cause is HttpDataSource.InvalidResponseCodeException) return cause
+            cause = cause.cause
+        }
+        return null
     }
 
     private fun redirectTarget(

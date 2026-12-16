@@ -22,6 +22,7 @@ import com.nuvio.tv.livetv.model.LiveUserState
 import com.nuvio.tv.livetv.model.PlaylistSource
 import com.nuvio.tv.livetv.model.Reminder
 import com.nuvio.tv.livetv.model.ZapMode
+import com.nuvio.tv.remote.RemoteControlCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +156,7 @@ class LiveTvPreferences @Inject constructor(
     private val writeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private object Keys {
+        val remoteButtons = stringPreferencesKey("remote_buttons_v1")
         val playlists = stringPreferencesKey("playlists")
         val epgs = stringPreferencesKey("epg_sources")
         /** Set once the playlist and EPG lists were split per profile (see [migrateSourcesPerProfile]). */
@@ -701,6 +703,27 @@ class LiveTvPreferences @Inject constructor(
     private val epgsMemo = SnapshotMemo<List<EpgSource>>()
     private val settingsMemo = SnapshotMemo<LiveTvSettings>()
     private val userStateMemo = SnapshotMemo<LiveUserState>()
+
+    /** Remote layouts belong to this TV; automatic sync never copies them. */
+    val rawRemoteButtons: Flow<String> = store.data.map { it[Keys.remoteButtons].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setRawRemoteButtons(raw: String) {
+        RemoteControlCodec.validate(raw)
+        store.edit { if (raw.isEmpty()) it.remove(Keys.remoteButtons) else it[Keys.remoteButtons] = raw }
+    }
+
+    /** Reject an edit based on a layout replaced while it was in flight. */
+    suspend fun compareAndSetRawRemoteButtons(expectedRaw: String, raw: String): Boolean {
+        RemoteControlCodec.validate(raw)
+        var updated = false
+        store.edit { p ->
+            updated = p[Keys.remoteButtons].orEmpty() == expectedRaw
+            if (updated) {
+                if (raw.isEmpty()) p.remove(Keys.remoteButtons) else p[Keys.remoteButtons] = raw
+            }
+        }
+        return updated
+    }
 
     /** The active profile's id, each time it changes. */
     val profileChanges: Flow<Int> get() = profileManager.activeProfileId
@@ -2709,7 +2732,7 @@ class LiveTvPreferences @Inject constructor(
     private companion object {
         const val EPG_SEP = "\u0001"
         /** Per-TV keys that Google Drive sync never copies. */
-        private val SYNC_EXCLUDED_BASE = setOf("last_channel", "previous_channel", "last_group", "recent", "on_demand_imports", "channel_quality", "developer_tools", "recording_storage")
+        private val SYNC_EXCLUDED_BASE = setOf("last_channel", "previous_channel", "last_group", "recent", "on_demand_imports", "channel_quality", "developer_tools", "recording_storage", "remote_buttons_v1")
         private val PROFILE_SUFFIX = Regex("""_p\d+$""")
         /** A playlist id (they are random UUIDs). */
         private val PLAYLIST_ID = Regex("""[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}""")

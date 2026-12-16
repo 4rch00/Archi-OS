@@ -203,22 +203,81 @@ internal fun pickForTaste(
     dislikedGenres: Map<String, Int> = emptyMap(),
 ): List<CurioPick> {
     if (limit <= 0 || candidates.isEmpty()) return emptyList()
-    val scored = scoreForTaste(candidates, taste, mood, reactions, dismissed, rotationSeed, nowYear, dislikedGenres)
+    val prepared = prepareCandidates(candidates, rotationSeed)
+    val preparedTaste = prepareTaste(taste)
+    val scored = scoreForTaste(prepared, preparedTaste, mood, reactions, dismissed, nowYear, dislikedGenres)
     if (scored.isEmpty()) return emptyList()
     return spreadAcrossGenres(scored, limit).map { entry -> toPick(entry, taste, mood) }
 }
+
+/**
+ * A candidate with the work every scoring pass needs already done: the key, normalised genres,
+ * rating and popularity inputs and the daily rotation nudge. A build scores the same candidate
+ * once per taste and tier, so rebuilding those per pass was most of the shelf's cost.
+ */
+private class PreparedCandidate(
+    val candidate: CurioCandidate,
+    val key: String,
+    val genres: Set<String>,
+    val nameLower: String,
+    val quality: Double,
+    val popularity: Double,
+    val rotation: Double,
+) {
+    private var minutesKnown = false
+    private var minutesValue: Int? = null
+
+    /** Runtime in minutes, parsed once even though Quick and Cozy ask for it more than once. */
+    fun minutes(): Int? {
+        if (!minutesKnown) {
+            minutesValue = runtimeMinutes(candidate.item.runtime)
+            minutesKnown = true
+        }
+        return minutesValue
+    }
+}
+
+/** A taste whose genres and seeds are already normalised, so a scoring pass does not rebuild them. */
+private class PreparedTaste(
+    val taste: CurioTaste,
+    val genres: Set<String>,
+    val seeds: List<Pair<CurioSeed, Set<String>>>,
+)
+
+private fun prepareCandidates(candidates: List<CurioCandidate>, rotationSeed: Int): List<PreparedCandidate> =
+    candidates.map { candidate ->
+        val key = candidate.item.curioKey()
+        val quality = candidate.item.imdbRating?.toDouble()?.coerceIn(0.0, 10.0)?.div(10.0) ?: 0.0
+        val popularity = candidate.item.popularity
+            ?.let { (ln1p(it.coerceAtLeast(0.0)) / 12.0).coerceIn(0.0, 1.0) }
+            ?: 0.0
+        PreparedCandidate(
+            candidate = candidate,
+            key = key,
+            genres = candidate.item.genres.mapTo(LinkedHashSet(), ::normalize),
+            nameLower = candidate.item.name.lowercase(),
+            quality = quality,
+            popularity = popularity,
+            rotation = rotationValue(key, rotationSeed),
+        )
+    }
+
+private fun prepareTaste(taste: CurioTaste): PreparedTaste = PreparedTaste(
+    taste = taste,
+    genres = taste.genres.mapTo(HashSet(), ::normalize),
+    seeds = taste.seeds.map { seed -> seed to seed.genres.mapTo(HashSet(), ::normalize) },
+)
 
 /**
  * Every title that fits [taste] and [mood], best first, before any spreading across genres.
  * Ties fall back to name so the order is the same on every run.
  */
 private fun scoreForTaste(
-    candidates: List<CurioCandidate>,
-    taste: CurioTaste,
+    candidates: List<PreparedCandidate>,
+    taste: PreparedTaste,
     mood: CurioMood,
     reactions: CurioReactions,
     dismissed: Set<String>,
-    rotationSeed: Int,
     nowYear: Int?,
     dislikedGenres: Map<String, Int>,
     /**
@@ -226,54 +285,55 @@ private fun scoreForTaste(
      * tone still holds), 2 needs only the mood's tone. Lower tiers are tried first; see [shelvesForKind].
      */
     tier: Int = 0,
-): List<ScoredPick> = candidates
-        .asSequence()
-        .filter { it.item.id.isNotBlank() && it.item.name.isNotBlank() }
-        .filterNot { it.item.curioKey() in dismissed }
-        .filterNot { reactions.isHidden(it.item.curioKey()) }
-        .filter { moodAllows(it.item, mood) }
-        .distinctBy { it.item.curioKey() }
-        .mapNotNull { candidate ->
-            val genres = candidate.item.genres.mapTo(linkedSetOf(), ::normalize)
-            if (genres.isEmpty()) return@mapNotNull null
-            if (tier == 0 && !moodFits(genres, mood, candidate.item.ageRating)) return@mapNotNull null
-            // Family keeps its own floor at every tier: a title must still be a family pick. Comedy alone is not
-            // one, so an adult comedy with no rating cannot slip onto the Family shelf as a filler.
-            // Every tier needs the mood's own genres. Loosening the later tiers let unrelated titles fill a shelf.
-            if (tier >= 1 && !moodFits(genres, mood, candidate.item.ageRating)) {
-                return@mapNotNull null
-            }
-            val overlap = genres.intersect(taste.genres.mapTo(linkedSetOf(), ::normalize))
-            // Up to tier 1 a title sharing nothing with the taste has no business in its row. Tier 2 is the
-            // last resort, so a shelf can still fill when the catalogue holds nothing that matches the taste.
-            if (tier <= 1 && overlap.isEmpty() && candidate.relatedTo.isEmpty()) return@mapNotNull null
+): List<ScoredPick> {
+    val scored = ArrayList<ScoredPick>(candidates.size)
+    val seen = HashSet<String>(candidates.size * 2)
+    for (prepared in candidates) {
+        val candidate = prepared.candidate
+        val item = candidate.item
+        if (item.id.isBlank() || item.name.isBlank()) continue
+        val key = prepared.key
+        if (key in dismissed || key in reactions.hidden) continue
+        if (!moodAllows(item, prepared.genres, mood, prepared)) continue
+        if (!seen.add(key)) continue
+        val genres = prepared.genres
+        if (genres.isEmpty()) continue
+        if (!moodFits(genres, mood, item.ageRating)) continue
+        val matchedGenre = genres.firstOrNull { it in taste.genres }
+        // Up to tier 1 a title sharing nothing with the taste has no business in its row. Tier 2 is the
+        // last resort, so a shelf can still fill when the catalogue holds nothing that matches the taste.
+        if (tier <= 1 && matchedGenre == null && candidate.relatedTo.isEmpty()) continue
 
-            val tasteFit = taste.seeds.sumOf { seed ->
-                val shared = genres.intersect(seed.genres.mapTo(linkedSetOf(), ::normalize)).size
-                if (shared == 0) 0.0 else shared.toDouble() / genres.size * seed.strength
-            }
-            val direct = candidate.relatedTo.isNotEmpty()
-            val quality = candidate.item.imdbRating?.toDouble()?.coerceIn(0.0, 10.0)?.div(10.0) ?: 0.0
-            val popularity = candidate.item.popularity
-                ?.let { (ln1p(it.coerceAtLeast(0.0)) / 12.0).coerceIn(0.0, 1.0) }
-                ?: 0.0
-
-            ScoredPick(
-                candidate = candidate,
-                genres = genres,
-                matchedGenre = overlap.firstOrNull(),
-                score = tasteFit * 4.0 +
-                    (if (direct) 3.0 else 0.0) +
-                    quality * 0.25 +
-                    popularity * 0.15 +
-                    reactions.strength(candidate.item.curioKey()) * 0.75 +
-                    moodScore(candidate.item, genres, mood, nowYear) +
-                    rotationValue(candidate.item.curioKey(), rotationSeed) +
-                    reactions.dislikePenalty(genres, dislikedGenres),
-            )
+        val tasteFit = taste.seeds.sumOf { (seed, seedGenres) ->
+            val shared = genres.count { it in seedGenres }
+            if (shared == 0) 0.0 else shared.toDouble() / genres.size * seed.strength
         }
-        .sortedWith(compareByDescending<ScoredPick> { it.score }.thenBy { it.candidate.item.name.lowercase() })
-        .toList()
+        val direct = candidate.relatedTo.isNotEmpty()
+        scored += ScoredPick(
+            prepared = prepared,
+            matchedGenre = matchedGenre,
+            score = tasteFit * 4.0 +
+                (if (direct) 3.0 else 0.0) +
+                prepared.quality * 0.25 +
+                prepared.popularity * 0.15 +
+                reactions.strength(key) * 0.75 +
+                moodScore(item, genres, mood, nowYear, prepared) +
+                prepared.rotation +
+                dislikePenalty(genres, dislikedGenres),
+        )
+    }
+    if (scored.isEmpty()) return emptyList()
+    scored.sortWith(compareByDescending<ScoredPick> { it.score }.thenBy { it.prepared.nameLower })
+    return scored
+}
+
+/** The profile's genre lean, using the already-normalised genres of a prepared candidate. */
+private fun dislikePenalty(genres: Set<String>, disliked: Map<String, Int>): Double {
+    if (disliked.isEmpty()) return 0.0
+    var hits = 0
+    for (genre in genres) hits += disliked[genre] ?: 0
+    return -(hits.coerceAtMost(CURIO_DISLIKE_MAX_HITS) * CURIO_DISLIKE_PER_HIT)
+}
 
 /**
  * Orders scored titles so the first [limit] are spread across genres rather than near-identical.
@@ -356,7 +416,19 @@ private fun shelvesForKind(
     val ownSeeds = seeds.filter { it.kind == kind }.ifEmpty { seeds }
     val ownCandidates = candidates.filter { it.kind == kind }
     if (ownCandidates.isEmpty() || ownSeeds.isEmpty()) return emptyMap()
-    val tastes = buildCurioTastes(ownSeeds)
+    val tastes = buildCurioTastes(ownSeeds).map(::prepareTaste)
+
+    // Prepared once per kind: each mood, taste and tier then scans prepared candidates instead of
+    // rebuilding genre sets, keys and rotation hashes for the same titles over and over.
+    val usesSharedPool = moodPools.isEmpty() || moods.any { it == CurioMood.ForYou }
+    val sharedPool = if (usesSharedPool) prepareCandidates(ownCandidates, rotationSeed) else emptyList()
+    val moodPoolsPrepared: Map<CurioMood, List<PreparedCandidate>> = if (moodPools.isEmpty()) {
+        emptyMap()
+    } else {
+        moods.filter { it != CurioMood.ForYou }.associateWith { mood ->
+            prepareCandidates(moodPools[mood]?.filter { it.kind == kind }.orEmpty(), rotationSeed)
+        }
+    }
 
     val ranked = moods.associateWith { mood ->
         // A mood with its own list ranks that list, so its shelf holds titles that fit the mood. Otherwise it
@@ -364,9 +436,9 @@ private fun shelvesForKind(
         // Once the lists exist, a mood ranks only its own list, so an empty list gives an empty shelf rather than
         // the whole catalogue. ForYou, and any use before the first list is saved, rank the shared pool.
         val pool = if (moodPools.isEmpty() || mood == CurioMood.ForYou) {
-            ownCandidates
+            sharedPool
         } else {
-            moodPools[mood]?.filter { it.kind == kind }.orEmpty()
+            moodPoolsPrepared[mood].orEmpty()
         }
         // A title can be ranked under several tastes; it keeps the taste that fits it best.
         // Filled in tiers, strongest fit first, so a shelf only reaches for weaker titles when the
@@ -379,21 +451,21 @@ private fun shelvesForKind(
         for (tier in 0..CURIO_LAST_FILL_TIER) {
             val best = LinkedHashMap<String, Pair<ScoredPick, CurioTaste>>()
             for (taste in tastes) {
-                for (entry in scoreForTaste(pool, taste, mood, reactions, dismissed, rotationSeed, nowYear, dislikedGenres, tier)) {
-                    val key = entry.candidate.item.curioKey()
+                for (entry in scoreForTaste(pool, taste, mood, reactions, dismissed, nowYear, dislikedGenres, tier)) {
+                    val key = entry.prepared.key
                     if (key in claimed) continue
                     val current = best[key]
-                    if (current == null || entry.score > current.first.score) best[key] = entry to taste
+                    if (current == null || entry.score > current.first.score) best[key] = entry to taste.taste
                 }
             }
             val ordered = best.values
                 .sortedWith(compareByDescending<Pair<ScoredPick, CurioTaste>> { it.first.score }
-                    .thenBy { it.first.candidate.item.name.lowercase() })
+                    .thenBy { it.first.prepared.nameLower })
                 .take(needed)
             // Spread this tier's ranking across genres before anything from it is taken.
-            val byKey = ordered.associateBy { it.first.candidate.item.curioKey() }
+            val byKey = ordered.associateBy { it.first.prepared.key }
             spreadAcrossGenres(ordered.map { it.first }, Int.MAX_VALUE).forEach { entry ->
-                val key = entry.candidate.item.curioKey()
+                val key = entry.prepared.key
                 claimed += key
                 picks += toPick(entry, byKey.getValue(key).second, mood)
             }
@@ -412,9 +484,12 @@ internal fun allocateCurioShelves(
     val claimed = HashSet<String>()
     val shelves = LinkedHashMap<CurioMood, MutableList<CurioPick>>()
     val cursors = HashMap<CurioMood, Int>()
+    // Keys are the same for every check a title goes through; compute each once, not on every turn.
+    val keysByMood = HashMap<CurioMood, List<String>>()
     ranked.keys.forEach { mood ->
         shelves[mood] = mutableListOf()
         cursors[mood] = 0
+        keysByMood[mood] = ranked.getValue(mood).map { it.item.curioKey() }
     }
     var progressed = true
     while (progressed) {
@@ -422,12 +497,13 @@ internal fun allocateCurioShelves(
         for ((mood, options) in ranked) {
             val shelf = shelves.getValue(mood)
             if (shelf.size >= shelfSize) continue
+            val keys = keysByMood.getValue(mood)
             var index = cursors.getValue(mood)
-            while (index < options.size && options[index].item.curioKey() in claimed) index++
+            while (index < options.size && keys[index] in claimed) index++
             if (index < options.size) {
                 val pick = options[index]
                 shelf += pick
-                claimed += pick.item.curioKey()
+                claimed += keys[index]
                 progressed = true
                 index++
             }
@@ -439,10 +515,11 @@ internal fun allocateCurioShelves(
     ranked.forEach { (mood, options) ->
         val shelf = shelves.getValue(mood)
         if (shelf.size >= shelfSize) return@forEach
+        val keys = keysByMood.getValue(mood)
         val own = shelf.mapTo(HashSet()) { it.item.curioKey() }
-        for (pick in options) {
+        for (index in options.indices) {
             if (shelf.size >= shelfSize) break
-            if (own.add(pick.item.curioKey())) shelf += pick
+            if (own.add(keys[index])) shelf += options[index]
         }
     }
     return shelves.filterValues { it.isNotEmpty() }
@@ -515,7 +592,13 @@ internal fun filterByCurioFilter(
 }
 
 private fun isAnimeCandidate(candidate: CurioCandidate): Boolean {
-    val genres = candidate.item.genres.map(::normalize)
+    var animation = false
+    for (genre in candidate.item.genres) {
+        val normalized = normalize(genre)
+        if (normalized.contains("anime")) return true
+        if (normalized == "animation") animation = true
+    }
+    if (!animation) return false
     val language = normalize(candidate.item.language.orEmpty())
     val country = normalize(candidate.item.country.orEmpty())
     val japanese = language in CurioJapaneseLanguages || country in CurioJapaneseCountries
@@ -524,7 +607,7 @@ private fun isAnimeCandidate(candidate: CurioCandidate): Boolean {
     // are films like any other, and the catalogue gives no way to tell them apart from Japanese films.
     val originUnknown = language.isEmpty() && country.isEmpty()
     val unknownAnimatedSeries = originUnknown && candidate.kind == CurioKind.Series
-    return genres.any { it.contains("anime") } || ("animation" in genres && (japanese || unknownAnimatedSeries))
+    return japanese || unknownAnimatedSeries
 }
 
 private val CurioJapaneseLanguages = setOf("ja", "jpn", "japanese")
@@ -634,11 +717,13 @@ internal fun buildCurioDeck(
 // ------------------------------------------------------------------------------ helpers
 
 private data class ScoredPick(
-    val candidate: CurioCandidate,
-    val genres: Set<String>,
+    val prepared: PreparedCandidate,
     val matchedGenre: String?,
     val score: Double,
-)
+) {
+    val candidate: CurioCandidate get() = prepared.candidate
+    val genres: Set<String> get() = prepared.genres
+}
 
 /** The stable identity of a title across addons: kind plus id, lowercased. */
 internal fun MetaPreview.curioKey(): String = "${type.name.lowercase()}:${id.trim().lowercase()}"
@@ -686,14 +771,19 @@ internal fun rotationValue(key: String, rotationSeed: Int): Double {
     return (mixed % 1000L) / 1000.0 * CURIO_ROTATION_WEIGHT
 }
 
-private fun moodAllows(item: MetaPreview, mood: CurioMood): Boolean {
+private fun moodAllows(
+    item: MetaPreview,
+    genres: Set<String>,
+    mood: CurioMood,
+    prepared: PreparedCandidate,
+): Boolean {
     if (mood == CurioMood.Family) {
         val rating = item.ageRating?.trim()?.lowercase()
         if (rating != null && rating in CurioAdultRatings) return false
-        if (item.genres.any { normalize(it) == "horror" }) return false
+        if ("horror" in genres) return false
     }
     if (mood == CurioMood.Quick) {
-        val minutes = runtimeMinutes(item.runtime)
+        val minutes = prepared.minutes()
         if (minutes != null && minutes > CURIO_QUICK_MAX_MINUTES && item.isMovie()) return false
     }
     // The calm moods also turn away badly rated films: a comfort pick should not be a poor film.
@@ -713,31 +803,32 @@ private fun moodFits(
     genres: Set<String>,
     mood: CurioMood,
     ageRating: String?,
-    requireWanted: Boolean = true,
 ): Boolean {
     // Family needs a family or kids genre. A family rating alone is not enough: a TV-PG sitcom or a cartoon for
     // adults would otherwise pass, which put Frasier, Family Guy and South Park on the Family shelf.
     val wanted: Set<String> = when (mood) {
         CurioMood.FeelGood -> CurioFeelGoodGenres
         CurioMood.Cozy -> CurioCozyGenres
-        CurioMood.Funny -> setOf("comedy")
-        CurioMood.Romantic -> setOf("romance")
+        CurioMood.Funny -> CurioComedyGenres
+        CurioMood.Romantic -> CurioRomanceGenres
         CurioMood.Moving -> CurioMovingGenres
-        CurioMood.Scary -> setOf("horror")
+        CurioMood.Scary -> CurioHorrorGenres
         CurioMood.Thriller -> CurioThrillerGenres
         CurioMood.Gritty -> CurioGrittyGenres
         CurioMood.MindBending -> CurioMindGenres
         CurioMood.Strange -> CurioStrangeGenres
-        CurioMood.Family -> setOf("family", "kids")
+        CurioMood.Family -> CurioFamilyWantedGenres
         else -> return true
     }
-    if (requireWanted && genres.none { it in wanted }) return false
+    // Family keeps its own floor at every tier: a title must still be a family pick. Every tier
+    // needs the mood's own genres, so loosening the later tiers never fills a shelf with unrelated titles.
+    if (genres.none { it in wanted }) return false
     // Tone vetoes: a title that carries any of these is not the mood, however many other tags match.
     val vetoes: Set<String> = when (mood) {
-        CurioMood.FeelGood, CurioMood.Cozy -> CurioDarkGenres + CurioActionGenres + CurioSciFiGenres
-        CurioMood.Family -> CurioDarkGenres + CurioFamilySciFiGenres
+        CurioMood.FeelGood, CurioMood.Cozy -> CurioFeelGoodVetoes
+        CurioMood.Family -> CurioFamilyVetoes
         // Strange can be drama or mystery (Stranger Things), so only the hard genres veto it.
-        CurioMood.Strange -> CurioActionGenres + setOf("crime", "horror", "war")
+        CurioMood.Strange -> CurioStrangeVetoes
         // Crime is a thriller tag, and animated crime comedies carry it too, so family animation is kept out of these.
         CurioMood.Thriller, CurioMood.Gritty -> CurioKidsGenres
         else -> emptySet()
@@ -746,7 +837,13 @@ private fun moodFits(
     return true
 }
 
-private fun moodScore(item: MetaPreview, genres: Set<String>, mood: CurioMood, nowYear: Int?): Double =
+private fun moodScore(
+    item: MetaPreview,
+    genres: Set<String>,
+    mood: CurioMood,
+    nowYear: Int?,
+    prepared: PreparedCandidate,
+): Double =
     when (mood) {
         CurioMood.ForYou -> 0.0
         CurioMood.FeelGood ->
@@ -754,7 +851,7 @@ private fun moodScore(item: MetaPreview, genres: Set<String>, mood: CurioMood, n
                 (if ((item.imdbRating ?: 0f) >= 7f) 0.5 else 0.0)
         CurioMood.Cozy ->
             genres.count { it in CurioCozyGenres } * 0.9 - genres.count { it in CurioDarkGenres } * 0.6 +
-                (runtimeMinutes(item.runtime)?.let { if (it <= 110) 0.4 else 0.0 } ?: 0.0)
+                (prepared.minutes()?.let { if (it <= 110) 0.4 else 0.0 } ?: 0.0)
         CurioMood.Funny ->
             genres.count { it == "comedy" } * 1.0 - genres.count { it in CurioGrimGenres } * 0.4
         CurioMood.Romantic ->
@@ -784,7 +881,7 @@ private fun moodScore(item: MetaPreview, genres: Set<String>, mood: CurioMood, n
             else -> 1.2
         }
         CurioMood.Quick -> {
-            val minutes = runtimeMinutes(item.runtime)
+            val minutes = prepared.minutes()
             when {
                 minutes == null -> 0.0
                 minutes <= CURIO_QUICK_MAX_MINUTES -> 0.6
@@ -801,15 +898,19 @@ internal fun releaseYear(item: MetaPreview): Int? {
     return CurioYearRegex.find(item.releaseInfo?.trim().orEmpty())?.value?.toIntOrNull()
 }
 
+private val RuntimeHoursRegex = Regex("(\\d+)\\s*h")
+private val RuntimeUnitRegex = Regex("(\\d+)\\s*m")
+private val RuntimeDigitsRegex = Regex("(\\d+)")
+
 /** Minutes from a runtime label such as "1h 42m", "102 min" or "102". */
 internal fun runtimeMinutes(runtime: String?): Int? {
     val text = runtime?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-    val hours = Regex("(\\d+)\\s*h").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
-    val fromUnit = Regex("(\\d+)\\s*m").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    val hours = RuntimeHoursRegex.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    val fromUnit = RuntimeUnitRegex.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
     val minutes = when {
         fromUnit != null -> fromUnit
         hours > 0 -> 0
-        else -> Regex("(\\d+)").find(text)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        else -> RuntimeDigitsRegex.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
     }
     return (hours * 60 + minutes).takeIf { it > 0 }
 }
@@ -843,6 +944,10 @@ private val CurioYearRegex = Regex("(18|19|20|21)\\d{2}")
 // Animation alone says nothing about tone (anime war dramas are animated), so it is never a qualifier here.
 private val CurioFeelGoodGenres = setOf("comedy", "romance", "family")
 private val CurioCozyGenres = setOf("comedy", "family")
+private val CurioComedyGenres = setOf("comedy")
+private val CurioRomanceGenres = setOf("romance")
+private val CurioHorrorGenres = setOf("horror")
+private val CurioFamilyWantedGenres = setOf("family", "kids")
 private val CurioActionGenres = setOf("action", "action & adventure", "war & politics")
 private val CurioGrimGenres = setOf("thriller", "horror", "war")
 private val CurioMovingGenres = setOf("drama", "romance")
@@ -853,11 +958,15 @@ private val CurioStrangeGenres = setOf("fantasy", "science fiction", "sci-fi", "
 private val CurioDarkGenres = setOf("horror", "thriller", "crime", "mystery", "drama", "war")
 // Science fiction and fantasy are not cosy or feel-good, even when played for laughs (satire such as Idiocracy).
 private val CurioSciFiGenres = setOf("sci-fi & fantasy", "fantasy", "science fiction", "sci-fi")
+// Vetoes worked out once rather than rebuilding the combined sets for every candidate scored.
+private val CurioFeelGoodVetoes = CurioDarkGenres + CurioActionGenres + CurioSciFiGenres
+private val CurioStrangeVetoes = CurioActionGenres + setOf("crime", "horror", "war")
 // Family needs a genre a family would sit down to. Comedy alone is not enough: a catalogue title often has no
 // age rating, so an R comedy such as This Is the End would otherwise pass. A confirmed family rating skips this.
 private val CurioFamilyGenres = setOf("family", "animation")
 // Sci-fi played for adults (cyberpunk, space opera) is vetoed; plain fantasy stays, as it does in family films.
 private val CurioFamilySciFiGenres = setOf("sci-fi & fantasy", "science fiction", "sci-fi")
+private val CurioFamilyVetoes = CurioDarkGenres + CurioFamilySciFiGenres
 // Animation and family films are not thrillers or gritty dramas, whatever crime tag they carry.
 private val CurioKidsGenres = setOf("animation", "family")
 private val CurioEnglishLanguages = setOf("en", "eng", "english")

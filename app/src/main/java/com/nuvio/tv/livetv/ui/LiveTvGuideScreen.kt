@@ -2,6 +2,9 @@ package com.nuvio.tv.livetv.ui
 
 
 import com.nuvio.tv.livetv.data.LiveTvRepository
+import com.nuvio.tv.remote.RemoteAction
+import com.nuvio.tv.remote.RemoteScreen
+import com.nuvio.tv.remote.host.RemoteActionHost
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -723,6 +726,12 @@ private fun LiveTvGuideScreenBody(
         stoppedKey = playback.channelKey
         viewModel.playback.stop()
     }
+    /** Stop playback (the remote's Stop button or a button given that action), preview or not. */
+    fun stopPlaying() {
+        if (playback.channelKey == null) return
+        stoppedKey = playback.channelKey
+        viewModel.playback.stop()
+    }
     fun focusGroups() {
         groupsOpen = true
         // If the group on screen sits in a folded playlist, unfold it so it can take focus.
@@ -1237,6 +1246,63 @@ private fun LiveTvGuideScreenBody(
             goFullscreen()
         }
     }
+    val remoteContext = androidx.compose.ui.platform.LocalContext.current
+    RemoteActionHost(
+        screen = RemoteScreen.TV_GUIDE,
+        enabled = !fullscreen && !fullscreenComing && gridFocused && !groupsOpen &&
+            !visibilityMode && !reorderActive && !groupReorderMode && !favoritesMode && !copyPickMode &&
+            !copyTargetPicker && copyPickerFor == null && pinGroup == null && menuTarget == null &&
+            !guideGearOpen && manualRecordingFor == null && infoTarget == null && stationPickerFor == null && !searchOpen &&
+            textPrompt == null && groupMenu == null && playlistMenu == null && !epgListsOpen
+    ) { action ->
+        lastKeyAt = System.currentTimeMillis()
+        fun unavailable() = com.nuvio.tv.livetv.record.LiveTvNotice.show(
+            remoteContext.getString(com.nuvio.tv.R.string.remote_action_unavailable))
+        when (action) {
+            RemoteAction.ACTIVATE -> { activate(); true }
+            RemoteAction.CHANNEL_MENU -> {
+                val channel = focusedChannel
+                if (channel == null) unavailable()
+                else { menuOnInfo = false; menuTarget = MenuTarget(channel, focusedBlock) }
+                true
+            }
+            RemoteAction.RETURN_FULLSCREEN -> {
+                if (playback.channelKey != null) returnToPlaying() else unavailable()
+                true
+            }
+            RemoteAction.SEARCH -> {
+                LiveTvSearchBridge.origin.value = LiveTvSearchBridge.GUIDE
+                onOpenNuvioSearch()
+                true
+            }
+            RemoteAction.PAGE_UP -> { moveRow(-8); true }
+            RemoteAction.PAGE_DOWN -> { moveRow(8); true }
+            RemoteAction.LAST_CHANNEL -> {
+                val channel = viewModel.previousChannel()
+                if (channel == null) com.nuvio.tv.livetv.record.LiveTvNotice.show(
+                    remoteContext.getString(com.nuvio.tv.R.string.remote_no_previous_channel))
+                else playChannel(channel)
+                true
+            }
+            RemoteAction.TOGGLE_FAVORITE -> {
+                val channel = focusedChannel?.takeIf { it.sourceId != com.nuvio.tv.livetv.sports.SportsAddonSource.SOURCE_ID }
+                if (channel == null) unavailable()
+                else {
+                    val was = channel.key in viewModel.userState.value.favorites
+                    viewModel.toggleFavorite(channel)
+                    com.nuvio.tv.livetv.record.LiveTvNotice.show(remoteContext.getString(
+                        if (was) com.nuvio.tv.R.string.remote_favorite_removed else com.nuvio.tv.R.string.remote_favorite_added, channel.name))
+                }
+                true
+            }
+            RemoteAction.STOP_PLAYBACK -> {
+                if (playback.channelKey != null) stopPlaying() else unavailable()
+                true
+            }
+            RemoteAction.NONE -> true
+            else -> false
+        }
+    }
     FrameMeter("Guide")
     androidx.compose.runtime.CompositionLocalProvider(
         LocalShowDetails provides { key, p -> viewModel.details(key, p) },
@@ -1263,6 +1329,11 @@ private fun LiveTvGuideScreenBody(
                 ) {
                     returnToPlaying()
                     return@onPreviewKeyEvent true
+                }
+                // Stop on the remote: stops the preview.
+                if (e.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_STOP) {
+                    if (e.type == KeyEventType.KeyDown && playingNow && e.nativeKeyEvent.repeatCount == 0) stopPlaying()
+                    return@onPreviewKeyEvent playingNow
                 }
                 // Hold Back: straight back to full screen on what's playing.
                 if (e.key != Key.Back) return@onPreviewKeyEvent false
@@ -2899,6 +2970,21 @@ private fun LiveTvGuideScreenBody(
                     fullscreenShown = false; exitFullscreenTick++
                 },
                 onBackToGroups = { com.nuvio.tv.livetv.record.RecordingLaunch.clearReturn(); com.nuvio.tv.livetv.sports.SportsLaunch.clearReturn(); fullscreenComing = false; stopIfNoPreview(); fullscreenShown = false; savedSpot = null; exitFullscreenTick++; focusGroups() },
+                onStop = {
+                    fullscreenComing = false
+                    val recordingReturn = com.nuvio.tv.livetv.record.RecordingLaunch.takeReturn()
+                    if (recordingReturn != null || viewModel.catchup.value?.recordingId != null) {
+                        viewModel.stopRecordingPlayback()
+                        fullscreenShown = false
+                        if (recordingReturn != null) onReturnTo(recordingReturn) else exitFullscreenTick++
+                    } else if (com.nuvio.tv.livetv.sports.SportsLaunch.takeReturnToSports()) {
+                        stopPlaying()
+                        onReturnToSports()
+                    } else {
+                        stopPlaying()
+                        fullscreenShown = false; exitFullscreenTick++
+                    }
+                },
                 embedded = true,
                 onOpenSettings = onOpenSettings,
                 onOpenSportsMultiview = { panes -> onOpenSportsMultiview(panes, playback.channelKey) },

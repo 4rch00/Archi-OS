@@ -1,3 +1,32 @@
+# Nuvio One 1.2.0-beta.5.11
+
+## Highlights
+- New **Remote buttons** settings page: customize what each remote button does in each part of the app.
+- Curio mood switching is now instant, with smoother backdrops and trailers.
+- Music: hold Back jumps to the player bar, and Like/Dislike are in the hold-OK menus.
+- Widevine license redirects (HTTP 307/308) are fixed.
+
+## Remote buttons
+- New Settings → Remote buttons page for remapping the remote on this TV.
+- Separate button layouts for Watching Live TV, TV Guide, Sports, Multi-view and Watching a movie.
+- Choose different actions for a normal press and a press-and-hold.
+- Actions include channel up/down, guide, channel list, info, options, audio, subtitles, seek, play/pause, chapters, favourites, return/stop and screen-specific shortcuts.
+- Pick a button by pressing it on the remote, add other buttons, find a button by name, and apply an action on every screen where it works.
+- Undo the last change, restore one button or put all buttons back to normal. Changes are saved on this TV and don't sync to other TVs.
+- The remote's Stop button now stops Live TV playback from full screen and from the guide.
+- Searching Settings finds the Remote buttons page.
+
+## Music
+- Hold Back in Music jumps to the player bar; the Menu button still does the same. A normal Back works as before, and with nothing playing or the player bar already focused, holding Back opens the Nuvio menu.
+- Hold OK on a song now has Like and Dislike options; the same options are in the hold-OK menu for upcoming songs in the Now Playing queue. They behave like the player bar buttons, including the connected-service sync and removing/moving off disliked songs.
+
+## Curio
+- Changing mood switches shelves instantly instead of rebuilding them with a visible wait.
+- Smoother Curio backdrops and trailers with less stutter.
+
+## Live TV
+- Widevine channels whose license server answers with an HTTP 307/308 redirect now follow the redirect with the license request intact, fixing channels that failed with HTTP 307 when VPN was off (such as TVNZ/Three).
+
 # Nuvio One 1.2.0-beta.5.10
 
 ## Hotfix

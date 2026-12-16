@@ -47,12 +47,17 @@ internal object CurioDeckBuilder {
         if (seeds.isEmpty()) return emptyMap()
 
         // Genres live in the catalog, not the history, so a seed learns them from the same
-        // candidates it will be ranked against.
+        // candidates it will be ranked against. Only the keys a seed or a rejection needs are
+        // collected, rather than a map of every title in the catalog.
+        val neededKeys = HashSet<String>()
+        seeds.forEach { seed -> neededKeys += keyFor(seed.kind, seed.id) }
+        dismissed.forEach { key -> neededKeys += key }
         val byKey = HashMap<String, MetaPreview>()
         catalogRows.forEach { row ->
             row.items.forEach { item ->
                 val kind = curioKindOf(item.type) ?: return@forEach
-                byKey.putIfAbsent(keyFor(kind, item.id), item)
+                val key = keyFor(kind, item.id)
+                if (key in neededKeys) byKey.putIfAbsent(key, item)
             }
         }
         val seedsWithGenres = seeds.map { seed ->
@@ -63,24 +68,20 @@ internal object CurioDeckBuilder {
         if (seedsWithGenres.isEmpty()) return emptyMap()
 
         // Recommendations come first, so a title both recommended and in a catalogue keeps the watched title as its reason.
-        val recommended = recommendations.flatMap { (seedName, items) ->
-            items.mapNotNull { item ->
-                val kind = curioKindOf(item.type) ?: return@mapNotNull null
-                val key = keyFor(kind, item.id)
-                if (key in watchedKeys || key in inProgressKeys) return@mapNotNull null
-                CurioCandidate(item = item, kind = kind, relatedTo = setOf(seedName))
-            }
+        val candidates = ArrayList<CurioCandidate>()
+        val seenKeys = HashSet<String>()
+        fun addCandidate(item: MetaPreview, relatedTo: Set<String>) {
+            val kind = curioKindOf(item.type) ?: return
+            val key = keyFor(kind, item.id)
+            if (key in watchedKeys || key in inProgressKeys) return
+            if (!seenKeys.add(key)) return
+            candidates += CurioCandidate(item = item, kind = kind, relatedTo = relatedTo)
         }
-        val fromCatalogs = catalogRows
-            .flatMap { row -> row.items }
-            .mapNotNull { item ->
-                val kind = curioKindOf(item.type) ?: return@mapNotNull null
-                val key = keyFor(kind, item.id)
-                if (key in watchedKeys || key in inProgressKeys) return@mapNotNull null
-                CurioCandidate(item = item, kind = kind)
-            }
-        val candidates = (recommended + fromCatalogs)
-            .distinctBy { keyFor(it.kind, it.item.id) }
+        recommendations.forEach { (seedName, items) ->
+            val related = setOf(seedName)
+            items.forEach { item -> addCandidate(item, related) }
+        }
+        catalogRows.forEach { row -> row.items.forEach { item -> addCandidate(item, emptySet()) } }
         if (candidates.isEmpty()) return emptyMap()
 
         // Each mood's own titles, minus what the viewer has already watched, filtered the same way as the pool.

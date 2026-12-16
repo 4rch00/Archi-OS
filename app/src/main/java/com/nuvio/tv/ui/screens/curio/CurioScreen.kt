@@ -57,6 +57,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import com.nuvio.tv.core.player.LocalBackgroundTrailerController
 import androidx.compose.foundation.rememberScrollState
@@ -85,6 +86,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
@@ -261,8 +267,14 @@ fun CurioScreen(
         (posterTopPx + TRAILER_POSTER_OVERLAP.toPx()).coerceAtLeast(0f).toDp()
     }
 
-    Box(Modifier.fillMaxSize()) {
-        CurioBackdrop()
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    // The page's radial-gradient backdrop never moves; drawing it once and blending the image on
+    // redraws (which happen every video frame while a trailer plays) is far cheaper on the TV GPU.
+    val backdropBitmap = remember(rootSize) {
+        if (rootSize.width > 0 && rootSize.height > 0) curioBackdropBitmap(rootSize.width, rootSize.height) else null
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootSize = it.size }) {
+        CurioBackdrop(backdropBitmap)
         // The Home hero, drawn in the right part of the page as Home draws it, fading into the page on its left and bottom.
         // Read through a State so the hero follows focus: the Home hero reads its backdrop lazily, and a
         // plain captured value would stay on the first title it was given.
@@ -345,22 +357,27 @@ fun CurioScreen(
         // The trailer is a video surface, which no fade on the hero can reach, so its top and bottom edges would stay
         // hard. This is the page's own backdrop drawn again over those edges, masked so it is solid at the top and
         // bottom and clear in the middle. Being the same backdrop, it blends into the page with no visible line.
-        if (emptyText == null && focused != null) Box(
+        // Only the hero's rectangle needs it, not the whole screen it already covers, so its offscreen
+        // layer stays the size of the hero instead of the size of the page.
+        if (emptyText == null && focused != null && rootSize.width > 0 && rootSize.height > 0) Box(
             Modifier
-                .fillMaxSize()
+                .align(Alignment.TopEnd)
+                .fillMaxWidth(0.7f)
+                .height(heroHeight)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    val h = size.height
+                    // Mask coordinates are the page's, because the backdrop below is drawn in page space.
+                    val pageH = rootSize.height.toFloat()
                     val top = (moodBottomPx - TRAILER_LIFT.toPx()).coerceAtLeast(0f)
                     // Solid a little past the trailer's top edge, then a long soft fade, so the picture
                     // comes up out of the backdrop with no visible edge where it lands.
                     val solidTo = top + 32.dp.toPx()
                     val fadeTop = 200.dp.toPx()
                     val fadeBottom = 220.dp.toPx()
-                    val a = (solidTo / h).coerceIn(0f, 1f)
-                    val b = ((solidTo + fadeTop) / h).coerceIn(a, 1f)
-                    val c = ((h - fadeBottom) / h).coerceIn(b, 1f)
+                    val a = (solidTo / pageH).coerceIn(0f, 1f)
+                    val b = ((solidTo + fadeTop) / pageH).coerceIn(a, 1f)
+                    val c = ((pageH - fadeBottom) / pageH).coerceIn(b, 1f)
                     val mask = Brush.linearGradient(
                         *arrayOf(
                             0f to Color.Black,
@@ -370,12 +387,19 @@ fun CurioScreen(
                             1f to Color.Black,
                         ),
                         start = Offset(0f, 0f),
-                        end = Offset(0f, h),
+                        end = Offset(0f, pageH),
                     )
                     drawRect(brush = mask, blendMode = BlendMode.DstIn)
                 },
         ) {
-            CurioBackdrop()
+            Canvas(Modifier.fillMaxSize().clipToBounds()) {
+                val pageWidth = rootSize.width.toFloat()
+                val pageHeight = rootSize.height.toFloat()
+                translate(left = size.width - pageWidth, top = 0f) {
+                    val bitmap = backdropBitmap
+                    if (bitmap != null) drawImage(bitmap) else drawCurioBackdrop(pageWidth, pageHeight)
+                }
+            }
         }
 
         Column(
@@ -1094,33 +1118,61 @@ private val GlassShape = RoundedCornerShape(8.dp)
 
 /**
  * The page background: a deep navy base with soft violet, mauve and blue glows, as in the Glassio reference.
+ * When [bitmap] is given, that pre-drawn copy is drawn instead of running the gradients again.
  */
 @Composable
-internal fun CurioBackdrop() {
+internal fun CurioBackdrop(bitmap: ImageBitmap? = null) {
     Canvas(Modifier.fillMaxSize()) {
-        drawRect(CurioBase)
-        drawRect(
-            Brush.radialGradient(
-                listOf(Color(0x806A4FD0), Color.Transparent),
-                center = Offset(size.width * 0.18f, size.height * 0.25f),
-                radius = size.width * 0.55f,
-            ),
-        )
-        drawRect(
-            Brush.radialGradient(
-                listOf(Color(0x80B0608F), Color.Transparent),
-                center = Offset(size.width * 0.6f, size.height * 0.02f),
-                radius = size.width * 0.45f,
-            ),
-        )
-        drawRect(
-            Brush.radialGradient(
-                listOf(Color(0x8036789A), Color.Transparent),
-                center = Offset(size.width * 0.92f, size.height * 0.9f),
-                radius = size.width * 0.5f,
-            ),
-        )
+        if (bitmap != null) drawImage(bitmap) else drawCurioBackdrop(size.width, size.height)
     }
+}
+
+/** Renders the backdrop once into an image the same pixel size as the page. */
+private fun curioBackdropBitmap(width: Int, height: Int): ImageBitmap {
+    val bitmap = ImageBitmap(width, height)
+    val canvas = androidx.compose.ui.graphics.Canvas(bitmap)
+    CanvasDrawScope().draw(
+        density = Density(1f),
+        layoutDirection = LayoutDirection.Ltr,
+        canvas = canvas,
+        size = Size(width.toFloat(), height.toFloat()),
+    ) {
+        drawCurioBackdrop(width.toFloat(), height.toFloat())
+    }
+    return bitmap
+}
+
+/**
+ * Draws the backdrop gradients for a [pageWidth] by [pageHeight] page at the current origin. Passed
+ * the page size so an overlay clipped to part of the screen can draw the exact same backdrop there.
+ */
+private fun DrawScope.drawCurioBackdrop(pageWidth: Float, pageHeight: Float) {
+    val pageSize = Size(pageWidth, pageHeight)
+    drawRect(CurioBase, size = pageSize)
+    drawRect(
+        brush = Brush.radialGradient(
+            listOf(Color(0x806A4FD0), Color.Transparent),
+            center = Offset(pageWidth * 0.18f, pageHeight * 0.25f),
+            radius = pageWidth * 0.55f,
+        ),
+        size = pageSize,
+    )
+    drawRect(
+        brush = Brush.radialGradient(
+            listOf(Color(0x80B0608F), Color.Transparent),
+            center = Offset(pageWidth * 0.6f, pageHeight * 0.02f),
+            radius = pageWidth * 0.45f,
+        ),
+        size = pageSize,
+    )
+    drawRect(
+        brush = Brush.radialGradient(
+            listOf(Color(0x8036789A), Color.Transparent),
+            center = Offset(pageWidth * 0.92f, pageHeight * 0.9f),
+            radius = pageWidth * 0.5f,
+        ),
+        size = pageSize,
+    )
 }
 
 /** The height of a header choice, the same as the mood focus rectangle. */

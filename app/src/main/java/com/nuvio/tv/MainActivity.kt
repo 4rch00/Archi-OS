@@ -342,7 +342,18 @@ internal interface MainActivityEntryPoint {
 }
 
 @AndroidEntryPoint
-open class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOwner {
+
+    private val remoteControlStore by lazy { com.nuvio.tv.remote.RemoteControls.store(applicationContext) }
+
+    /** Lets a screen customize remote buttons on this TV without changing normal navigation. */
+    override val remoteInputRouter by lazy {
+        com.nuvio.tv.remote.RemoteInputRouter(
+            configuration = { remoteControlStore.state.value.configuration },
+            // Replay bypasses this override, so an unchanged half of a custom gesture cannot loop.
+            replay = { super.dispatchKeyEvent(it) }
+        )
+    }
 
     private fun mainEntryPoint(): MainActivityEntryPoint =
         dagger.hilt.android.EntryPointAccessors.fromApplication(application, MainActivityEntryPoint::class.java)
@@ -1769,6 +1780,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        remoteInputRouter.cancelPending()
         super.onPause()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = false
     }
@@ -1863,7 +1875,13 @@ open class MainActivity : ComponentActivity() {
             }
             return true
         }
+        if (remoteInputRouter.dispatch(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) remoteInputRouter.cancelPending()
+        super.onWindowFocusChanged(hasFocus)
     }
 
     /** The four directions a remote moves the highlight with. */
@@ -1906,6 +1924,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        remoteInputRouter.close()
         super.onDestroy()
         PluginRuntimeHooks.onActivityDestroy()
     }
@@ -2327,8 +2346,10 @@ private fun LegacySidebarScaffold(
                             currentRoute in rootRoutes &&
                             // Live TV fork: in the guide and on Sports, holding Back returns to
                             // full screen (Sports opens the menu itself when nothing's playing).
+                            // Music handles holding Back itself to jump to the player bar.
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
+                            currentRoute != Screen.Music.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
                             if (!longPressBackHeld.value) {
@@ -2831,8 +2852,10 @@ private fun ModernSidebarScaffold(
                             currentRoute in rootRoutes &&
                             // Live TV fork: in the guide and on Sports, holding Back returns to
                             // full screen (Sports opens the menu itself when nothing's playing).
+                            // Music handles holding Back itself to jump to the player bar.
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
+                            currentRoute != Screen.Music.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
                             if (!longPressBackHeld.value) {

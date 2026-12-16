@@ -476,6 +476,7 @@ fun MusicScreen(
     }
 
     val stageWash = remember { StageWashState() }
+    var backHoldActive by remember { mutableStateOf(false) }
     MusicTextTheme {
         CompositionLocalProvider(
             LocalStageWash provides stageWash,
@@ -485,6 +486,29 @@ fun MusicScreen(
             Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
+                    // Hold Back jumps to the player bar, the same target as Menu/Info.
+                    // With nothing to jump to, or when the bar already has focus, it opens
+                    // the Nuvio menu like it did before.
+                    if (event.key == Key.Back && !sidebarExpanded && !showNowPlaying &&
+                        !(musicVideo != null && !musicVideoMinimized)
+                    ) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.isLongPress) {
+                            if (!backHoldActive) {
+                                backHoldActive = true
+                                if (playback.song != null && !dockFocused) {
+                                    cardMenu = null
+                                    runCatching { dockFocus.requestFocus() }
+                                } else {
+                                    openNuvioSidebar()
+                                }
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                        if (backHoldActive) {
+                            if (event.type == KeyEventType.KeyUp) backHoldActive = false
+                            return@onPreviewKeyEvent true
+                        }
+                    }
                     // Menu (or Info) jumps to the corner video; Back from there returns to
                     // browsing. This makes the mini player reachable without hunting through
                     // the whole Home feed.

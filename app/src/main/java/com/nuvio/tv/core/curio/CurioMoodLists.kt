@@ -210,29 +210,35 @@ class CurioMoodLists @Inject constructor(
     private val adapter = Moshi.Builder().build().adapter(CurioMoodListsFile::class.java)
     private val refreshLock = Mutex()
 
+    private class Snapshot(val file: CurioMoodListsFile, val pools: Map<CurioMood, List<MetaPreview>>)
+
     @Volatile
-    private var saved: CurioMoodListsFile? = null
+    private var snapshot: Snapshot? = null
 
     private fun file(): File = File(context.filesDir, "curio/mood_lists.json")
 
     /** The saved lists, read from the device the first time and kept in memory after that. */
     private fun read(): CurioMoodListsFile? {
-        saved?.let { return it }
+        snapshot?.let { return it.file }
         val loaded = runCatching { adapter.fromJson(file().readText()) }.getOrNull() ?: return null
-        saved = loaded
+        snapshot = Snapshot(loaded, loaded.toPools())
         return loaded
     }
 
-    /**
-     * Each mood's titles as previews, ready for the deck builder. Empty until the first list is saved, in
-     * which case the moods fall back to the shared pool.
-     */
-    fun pools(): Map<CurioMood, List<MetaPreview>> {
-        val current = read() ?: return emptyMap()
-        return current.moods.mapNotNull { (key, titles) ->
+    private fun CurioMoodListsFile.toPools(): Map<CurioMood, List<MetaPreview>> =
+        moods.mapNotNull { (key, titles) ->
             val mood = CurioMood.entries.firstOrNull { it.storageKey == key } ?: return@mapNotNull null
             mood to titles.map { it.toPreview() }
         }.toMap()
+
+    /**
+     * Each mood's titles as previews, ready for the deck builder. Empty until the first list is saved, in
+     * which case the moods fall back to the shared pool. Kept with the saved lists, so repeated reads
+     * reuse the same previews and the page can tell when the lists have not changed.
+     */
+    fun pools(): Map<CurioMood, List<MetaPreview>> {
+        read() ?: return emptyMap()
+        return snapshot?.pools ?: emptyMap()
     }
 
     /**
@@ -252,7 +258,7 @@ class CurioMoodLists @Inject constructor(
                 file().writeText(adapter.toJson(lists))
             }
         }
-        saved = lists
+        snapshot = Snapshot(lists, lists.toPools())
         true
     }
 

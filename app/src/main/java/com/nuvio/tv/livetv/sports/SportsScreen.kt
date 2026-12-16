@@ -113,6 +113,9 @@ import com.nuvio.tv.livetv.ui.guideBackdrop
 import com.nuvio.tv.livetv.ui.drawGuideBackdrop
 import com.nuvio.tv.livetv.ui.LiveTextField
 import com.nuvio.tv.livetv.ui.ThemeGlow
+import com.nuvio.tv.remote.RemoteAction
+import com.nuvio.tv.remote.RemoteScreen
+import com.nuvio.tv.remote.host.RemoteActionHost
 import com.nuvio.tv.livetv.ui.drawThemeGlow
 import com.nuvio.tv.livetv.ui.formatClock
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -553,6 +556,36 @@ fun SportsScreen(
         val key = playingKey ?: return
         SportsLaunch.openedFromSports(playingEventId(key, events, matches, System.currentTimeMillis()))
         onOpenLive()
+    }
+    val remoteContext = androidx.compose.ui.platform.LocalContext.current
+    RemoteActionHost(
+        screen = RemoteScreen.SPORTS,
+        enabled = hasFocusedGame && !picker && fixFor == null && tableReq == null &&
+            openId == null && !topBarFocused
+    ) { action ->
+        fun unavailable() = LiveTvNotice.show(remoteContext.getString(com.nuvio.tv.R.string.remote_action_unavailable))
+        val focusedGame = focusedGameId?.let { id -> known.firstOrNull { it.id == id } }
+        when (action) {
+            RemoteAction.RETURN_FULLSCREEN -> {
+                if (videoOn && playingKey != null && playingNow) backToFullscreen() else unavailable()
+                true
+            }
+            RemoteAction.PLAY_PAUSE -> {
+                if (videoOn && playingKey != null) viewModel.togglePreviewPause() else unavailable()
+                true
+            }
+            RemoteAction.SHOW_INFO -> {
+                if (focusedGame == null) unavailable()
+                else { fromRoute = null; fromLabel = null; openId = focusedGame.id }
+                true
+            }
+            RemoteAction.ACTIVATE -> {
+                if (focusedGame == null) unavailable() else quickWatch(focusedGame)
+                true
+            }
+            RemoteAction.NONE -> true
+            else -> false
+        }
     }
     com.nuvio.tv.livetv.ui.FrameMeter("Sports")
     // A finished game's replays are looked for as soon as its card is highlighted.

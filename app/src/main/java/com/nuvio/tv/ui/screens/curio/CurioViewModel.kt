@@ -320,6 +320,13 @@ class CurioViewModel @Inject constructor(
     private var rebuildJob: Job? = null
 
     /**
+     * The shelves last built for the current inputs, all moods together. A mood switch only picks
+     * another mood's shelf from here instead of ranking the catalog again; any change to the inputs
+     * starts a rebuild, which clears this first.
+     */
+    private var shelvesCache: Map<CurioMood, CurioDeck>? = null
+
+    /**
      * The rotation seed for this visit. It is fixed while the page is open, so titles do not move under
      * the focus. [start] picks a new one each time the page is entered, so the shelf reshuffles its
      * near-equal picks on every return to Curio, including after backing out of a title.
@@ -478,6 +485,22 @@ class CurioViewModel @Inject constructor(
         if (_uiState.value.mood == mood) return
         _uiState.value = _uiState.value.copy(mood = mood)
         viewModelScope.launch { store.setMood(mood) }
+        // Every mood's shelf is already built together, so switching only picks another one of them
+        // and the suggestions change at once instead of ranking the whole catalog again for the mood.
+        shelvesCache?.let { shelves ->
+            val state = _uiState.value
+            val effectiveMood = if (state.filter != null) CurioMood.ForYou else mood
+            val deck = shelves[effectiveMood] ?: CurioDeck()
+            _uiState.value = state.copy(
+                loading = false,
+                deck = deck,
+                emptyReason = if (deck.isEmpty) CurioUiState.EmptyReason.NO_MATCHES else null,
+            )
+            return
+        }
+        // A first build for these inputs may still be running: it reads the selected mood when it
+        // lands, so it will show this one without starting another pass over the catalogs.
+        if (rebuildJob?.isActive == true) return
         rebuild()
     }
 
@@ -594,6 +617,7 @@ class CurioViewModel @Inject constructor(
     private fun rebuild() {
         // A newer change supersedes any shelf still being built, so a slow result cannot land on top of it.
         rebuildJob?.cancel()
+        shelvesCache = null
         // The filter's titles are still on their way: wait for them rather than ranking without them.
         if (filterPending) {
             _uiState.value = _uiState.value.copy(loading = true, emptyReason = null)
@@ -619,13 +643,16 @@ class CurioViewModel @Inject constructor(
         val inProgress = inProgressKeys
         val episodes = episodesWatched
         val state = _uiState.value
+        val filter = state.filter
         rebuildJob = viewModelScope.launch {
             // Each mood's saved list, read from the device rather than fetched on the visit.
             val pools = withContext(Dispatchers.IO) { moodLists.pools() }
-            val build: suspend (Map<String, List<MetaPreview>>) -> CurioDeck = { recommendationCandidates ->
+            val buildShelves: suspend (Map<String, List<MetaPreview>>) -> Map<CurioMood, CurioDeck> = { recommendationCandidates ->
                 withContext(Dispatchers.Default) {
                     val reactions = store.state.value.reactions()
-                    CurioDeckBuilder.build(
+                    // Every mood is ranked in one pass, so the result holds all the shelves for
+                    // these inputs. Switching mood then only picks another shelf from the map.
+                    CurioDeckBuilder.buildShelves(
                         recommendations = recommendationCandidates,
                         moodPools = pools,
                         catalogRows = rows,
@@ -634,19 +661,25 @@ class CurioViewModel @Inject constructor(
                         inProgressKeys = inProgress,
                         reactions = reactions,
                         dismissed = reactions.hidden,
-                        // Documentary and Anime have no mood row, so they are ranked as For you whatever mood was last chosen.
-                        mood = if (state.filter != null) CurioMood.ForYou else state.mood,
-                        filter = state.filter,
+                        filter = filter,
                         rotationSeed = visitSeed,
                         nowYear = Calendar.getInstance().get(Calendar.YEAR),
                         episodesWatched = episodes,
                     )
                 }
             }
+            // Pick the shelf for the mood selected now, not the one selected when the build started:
+            // moving through moods while the first build runs should land on the current choice.
+            fun deckFor(shelves: Map<CurioMood, CurioDeck>): CurioDeck {
+                val mood = if (filter != null) CurioMood.ForYou else _uiState.value.mood
+                return shelves[mood] ?: CurioDeck()
+            }
             // Mood pools and the catalogs Home already has are local: paint them now. TMDB's
             // recommendations are network calls (five seeds, several requests each), so they
             // must not hold the first shelf on a black screen.
-            val immediate = build(emptyMap())
+            val immediateShelves = buildShelves(emptyMap())
+            shelvesCache = immediateShelves
+            val immediate = deckFor(immediateShelves)
             if (immediate.isEmpty) {
                 _uiState.value = _uiState.value.copy(loading = true, deck = CurioDeck(), emptyReason = null)
             } else {
@@ -661,15 +694,21 @@ class CurioViewModel @Inject constructor(
                 emptyMap()
             }
             if (recommended.isEmpty()) {
-                if (immediate.isEmpty) {
+                val current = deckFor(shelvesCache ?: immediateShelves)
+                if (current.isEmpty) {
                     _uiState.value = _uiState.value.copy(
                         loading = false,
+                        deck = CurioDeck(),
                         emptyReason = CurioUiState.EmptyReason.NO_MATCHES,
                     )
+                } else {
+                    _uiState.value = _uiState.value.copy(loading = false, deck = current, emptyReason = null)
                 }
                 return@launch
             }
-            val built = build(recommended)
+            val builtShelves = buildShelves(recommended)
+            shelvesCache = builtShelves
+            val built = deckFor(builtShelves)
             _uiState.value = _uiState.value.copy(
                 loading = false,
                 deck = built,

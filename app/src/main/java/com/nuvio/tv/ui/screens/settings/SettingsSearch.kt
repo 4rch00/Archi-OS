@@ -313,6 +313,7 @@ private fun categoryKeywords(category: SettingsCategory): String = when (categor
     SettingsCategory.SIDE_MENU -> "menu features sidebar pages order hidden"
     SettingsCategory.CONTENT_DISCOVERY -> "content discovery addons plugins media servers"
     SettingsCategory.PLAYBACK -> "playback player video audio subtitles buffer network"
+    SettingsCategory.REMOTE_BUTTONS -> "remote buttons control remap change bindings keys shortcuts"
     SettingsCategory.LIBRARY -> "library downloads downloaded offline posters saved"
     SettingsCategory.LIVE_TV -> "live tv playlists m3u xtream guide epg recordings"
     SettingsCategory.ON_DEMAND -> "on demand vod movies series"
