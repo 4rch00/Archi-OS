@@ -51,6 +51,11 @@ class YouTubePlayerAction(
 
 val LocalYouTubePlayerAction = androidx.compose.runtime.compositionLocalOf<YouTubePlayerAction?> { null }
 
+/** True while the OneTube watch page's player is in its immersive fullscreen state. */
+object WatchFullscreenState {
+    val active = kotlinx.coroutines.flow.MutableStateFlow(false)
+}
+
 object YouTubeHost {
     /** The panel opened from the player's YouTube button: like, subscribe, save, comments. */
     var playerPanel: (@Composable (videoId: String, onDismiss: () -> Unit) -> Unit)? = null

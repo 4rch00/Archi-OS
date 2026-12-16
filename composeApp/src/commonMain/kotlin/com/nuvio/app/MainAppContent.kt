@@ -179,6 +179,8 @@ import com.nuvio.app.features.streams.PlaybackAvailability
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.streams.StreamsRepository
+import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -804,6 +806,7 @@ internal fun MainAppContent(
                 when (visibility) {
                     AppVisibility.Foreground -> {
                         InAppLogger.debug("App/Foreground", "foreground event: refreshing network status")
+                        UsenetRepository.onAppForegrounded()
                         NetworkStatusRepository.requestForegroundRefresh()
                         DeviceSessionRegistration.registerIfAuthenticated()
                         MemberAccessRepository.refreshIfStale()
@@ -817,6 +820,8 @@ internal fun MainAppContent(
                         }
                     }
                     AppVisibility.Background -> {
+                        // The engine stops unless a session plays; a player in the background keeps it.
+                        UsenetRepository.onAppBackgrounded()
                         SyncManager.stopPeriodicNuvioSyncPull()
                         WatchProgressRepository.flushPendingWrites()
                     }
@@ -830,6 +835,8 @@ internal fun MainAppContent(
     var lastExternalPlayerLaunch by remember { mutableStateOf<PlayerLaunch?>(null) }
     val activePlaybackProfileId = activeProfileIndex ?: ProfileRepository.activeProfileId
     val launchExternalPlayer = rememberExternalPlayerLauncher { result ->
+        // Back from the external player: nothing plays its Usenet session any more.
+        UsenetPlayback.release(lastExternalPlayerLaunch?.sourceUrl)
         if (result != null) {
             val fallbackSession = lastExternalPlayerLaunch?.externalPlaybackSession()
             coroutineScope.launch {
@@ -1004,6 +1011,8 @@ internal fun MainAppContent(
                     val launched = launchExternalPlayer(intentResult)
                     if (!launched) {
                         NuvioToastController.show(externalPlayerFailedText)
+                        // A Usenet session opened for a player that never started has no owner.
+                        UsenetPlayback.release(launch.sourceUrl)
                     }
                     launched
                 }
@@ -1020,6 +1029,11 @@ internal fun MainAppContent(
 
         fun openLiveTvChannel(request: com.nuvio.app.features.livetv.LiveTvPlayRequest) {
             coroutineScope.launch {
+                // A series (24/7) channel: resolve its placeholder link to the episode on now.
+                val seriesHook = com.nuvio.app.features.livetv.LiveTvHost.seriesResolve
+                val request = if (seriesHook != null) {
+                    runCatching { seriesHook(request) }.getOrNull() ?: return@launch
+                } else request
                 val playableRequest = if (
                     request.addonManifestUrl != null && request.addonChannelId != null
                 ) {
@@ -1052,6 +1066,7 @@ internal fun MainAppContent(
                     title = playableRequest.title,
                     sourceUrl = playableRequest.url,
                     sourceHeaders = playableRequest.headers,
+                    externalSubtitles = playableRequest.externalSubtitles,
                     poster = playableRequest.poster,
                     streamTitle = playableRequest.title,
                     streamSubtitle = playableRequest.subtitle,

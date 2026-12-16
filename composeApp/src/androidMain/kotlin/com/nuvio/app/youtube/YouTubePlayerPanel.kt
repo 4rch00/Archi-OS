@@ -284,7 +284,7 @@ private fun Quality() {
 }
 
 @Composable
-private fun Playlists(state: YtPlayerState, vm: YouTubePlayerViewModel) {
+internal fun Playlists(state: YtPlayerState, vm: YouTubePlayerViewModel) {
     val rows = state.playlists
     when {
         !state.signedIn -> Centered(stringResource(Res.string.youtube_ui_sign_in_on_the_youtube_page_to_save_videos))
@@ -305,7 +305,7 @@ private fun Playlists(state: YtPlayerState, vm: YouTubePlayerViewModel) {
 }
 
 @Composable
-private fun Comments(state: YtPlayerState, vm: YouTubePlayerViewModel, onReplies: (String) -> Unit) {
+internal fun Comments(state: YtPlayerState, vm: YouTubePlayerViewModel, onReplies: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(Res.string.live_tv_ui_sort_by), style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
@@ -348,7 +348,7 @@ private fun Replies(state: YtPlayerState, vm: YouTubePlayerViewModel) {
 }
 
 @Composable
-private fun CommentRow(c: YtComment, onLike: () -> Unit, onReplies: ((String) -> Unit)?) {
+internal fun CommentRow(c: YtComment, onLike: () -> Unit, onReplies: ((String) -> Unit)?) {
     Column {
         Text(c.author, style = MaterialTheme.typography.labelMedium, color = Color(0xFFB0B0B0))
         Spacer(Modifier.height(2.dp))
@@ -378,7 +378,11 @@ private fun CommentRow(c: YtComment, onLike: () -> Unit, onReplies: ((String) ->
             }
         }
         val key = c.replyKey
-        if (key != null && onReplies != null) {
+        // Only offer replies when the comment actually has some: the engine hands many
+        // comments a replies endpoint even at zero, which showed a dead button everywhere.
+        val replyCountValue = c.replyCount?.filter { it.isDigit() }?.toIntOrNull()
+        val hasReplies = replyCountValue?.let { it > 0 } ?: (key != null && c.replyCount != null)
+        if (key != null && onReplies != null && hasReplies) {
             val label = c.replyCount?.let { if (it.any(Char::isLetter)) it else "$it replies" } ?: stringResource(Res.string.youtube_ui_replies)
             TextButton(onClick = { onReplies(key) }) { Text(label) }
         }

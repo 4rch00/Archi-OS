@@ -48,6 +48,10 @@ data class MetaScreenSettingsUiState(
     val heroTrailerStartDelaySeconds: Int = MetaScreenSettingsRepository.DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
     val heroTrailerStartUnmuted: Boolean = false,
     val iconActionRow: Boolean = true,
+    /** Detail-page actions pinned next to Play (by key); the rest sit behind More. */
+    val pinnedDetailActions: Set<String> = setOf("shuffle"),
+    /** Hides the More button on the detail page (unpinned actions are then not shown). */
+    val hideDetailMoreButton: Boolean = false,
     val tabLayout: Boolean = false,
     val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
     val blurUnwatchedEpisodes: Boolean = false,
@@ -134,6 +138,8 @@ private data class StoredMetaScreenSettingsPayload(
     val heroTrailerStartDelaySeconds: Int = MetaScreenSettingsRepository.DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
     val heroTrailerStartUnmuted: Boolean = false,
     val iconActionRow: Boolean = true,
+    val pinnedDetailActions: List<String> = listOf("shuffle"),
+    val hideDetailMoreButton: Boolean = false,
     @SerialName("tvStyleLayout")
     val tabLayout: Boolean = false,
     val episodeCardStyle: String = "horizontal",
@@ -160,6 +166,10 @@ object MetaScreenSettingsRepository {
     const val MIN_HERO_TRAILER_START_DELAY_SECONDS = 0
     const val MAX_HERO_TRAILER_START_DELAY_SECONDS = 10
     const val DEFAULT_HERO_TRAILER_START_DELAY_SECONDS = 0
+
+    /** Keys of the detail-page actions a user can pin next to Play or leave behind More. */
+    val DETAIL_ACTION_KEYS = listOf("shuffle", "watched", "save", "download", "calendar", "series")
+    val DEFAULT_PINNED_DETAIL_ACTIONS = setOf("shuffle")
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -229,6 +239,8 @@ object MetaScreenSettingsRepository {
     private var heroTrailerStartDelaySeconds: Int = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
     private var heroTrailerStartUnmuted: Boolean = false
     private var iconActionRow: Boolean = true
+    private var pinnedDetailActions: Set<String> = DEFAULT_PINNED_DETAIL_ACTIONS
+    private var hideDetailMoreButton: Boolean = false
     private var tabLayout: Boolean = false
     private var episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal
     private var blurUnwatchedEpisodes: Boolean = false
@@ -257,6 +269,8 @@ object MetaScreenSettingsRepository {
                 )
                 heroTrailerStartUnmuted = parsed.heroTrailerStartUnmuted
                 iconActionRow = parsed.iconActionRow
+                pinnedDetailActions = parsed.pinnedDetailActions.filter { it in DETAIL_ACTION_KEYS }.toSet()
+                hideDetailMoreButton = parsed.hideDetailMoreButton
                 tabLayout = parsed.tabLayout
                 episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
                     ?: MetaEpisodeCardStyle.Horizontal
@@ -285,6 +299,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
         iconActionRow = true
+        pinnedDetailActions = DEFAULT_PINNED_DETAIL_ACTIONS
+        hideDetailMoreButton = false
         tabLayout = false
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
@@ -319,6 +335,25 @@ object MetaScreenSettingsRepository {
         ensureLoaded()
         if (iconActionRow == enabled) return
         iconActionRow = enabled
+        publish()
+        persist()
+    }
+
+    /** Pins/unpins a detail-page action (by key in [DETAIL_ACTION_KEYS]) next to Play. */
+    fun setDetailActionPinned(key: String, pinned: Boolean) {
+        ensureLoaded()
+        if (key !in DETAIL_ACTION_KEYS) return
+        val next = if (pinned) pinnedDetailActions + key else pinnedDetailActions - key
+        if (next == pinnedDetailActions) return
+        pinnedDetailActions = next
+        publish()
+        persist()
+    }
+
+    fun setHideDetailMoreButton(hidden: Boolean) {
+        ensureLoaded()
+        if (hideDetailMoreButton == hidden) return
+        hideDetailMoreButton = hidden
         publish()
         persist()
     }
@@ -418,6 +453,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
         iconActionRow = true
+        pinnedDetailActions = DEFAULT_PINNED_DETAIL_ACTIONS
+        hideDetailMoreButton = false
         tabLayout = false
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
@@ -435,6 +472,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds: Int = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
         heroTrailerStartUnmuted: Boolean = false,
         iconActionRow: Boolean = true,
+        pinnedDetailActions: Set<String> = DEFAULT_PINNED_DETAIL_ACTIONS,
+        hideDetailMoreButton: Boolean = false,
         tabLayout: Boolean,
         episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
         blurUnwatchedEpisodes: Boolean = false,
@@ -453,6 +492,8 @@ object MetaScreenSettingsRepository {
         )
         this.heroTrailerStartUnmuted = heroTrailerStartUnmuted
         this.iconActionRow = iconActionRow
+        this.pinnedDetailActions = pinnedDetailActions.filter { it in DETAIL_ACTION_KEYS }.toSet()
+        this.hideDetailMoreButton = hideDetailMoreButton
         this.tabLayout = tabLayout
         this.episodeCardStyle = episodeCardStyle
         this.blurUnwatchedEpisodes = blurUnwatchedEpisodes
@@ -487,6 +528,8 @@ object MetaScreenSettingsRepository {
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
         iconActionRow = true
+        pinnedDetailActions = DEFAULT_PINNED_DETAIL_ACTIONS
+        hideDetailMoreButton = false
         tabLayout = false
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
@@ -563,6 +606,8 @@ object MetaScreenSettingsRepository {
             heroTrailerStartDelaySeconds = heroTrailerStartDelaySeconds,
             heroTrailerStartUnmuted = heroTrailerStartUnmuted,
             iconActionRow = iconActionRow,
+            pinnedDetailActions = pinnedDetailActions,
+            hideDetailMoreButton = hideDetailMoreButton,
             tabLayout = tabLayout,
             episodeCardStyle = episodeCardStyle,
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
@@ -584,6 +629,8 @@ object MetaScreenSettingsRepository {
                     heroTrailerStartDelaySeconds = heroTrailerStartDelaySeconds,
                     heroTrailerStartUnmuted = heroTrailerStartUnmuted,
                     iconActionRow = iconActionRow,
+                    pinnedDetailActions = DETAIL_ACTION_KEYS.filter { it in pinnedDetailActions },
+                    hideDetailMoreButton = hideDetailMoreButton,
                     tabLayout = tabLayout,
                     episodeCardStyle = MetaEpisodeCardStyle.persist(episodeCardStyle),
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,

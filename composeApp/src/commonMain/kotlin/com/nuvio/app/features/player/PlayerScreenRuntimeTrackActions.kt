@@ -3,6 +3,13 @@ package com.nuvio.app.features.player
 internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
     get() = playerSettingsUiState.subtitleStyle
 
+// This fork has no separate ASS subtitle style (upstream does): the one style applies to all.
+internal val PlayerScreenRuntime.isAssSubtitleStyleActive: Boolean
+    get() = false
+
+internal val PlayerScreenRuntime.activeSubtitleStyle: SubtitleStyleState
+    get() = subtitleStyle
+
 internal val PlayerScreenRuntime.activeAddonSubtitleType: String
     get() = contentType ?: parentMetaType
 

@@ -56,6 +56,7 @@ import com.nuvio.app.features.p2p.formatP2pSpeed
 import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.streamAddonInstanceId
+import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.isIos
 import kotlinx.coroutines.launch
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
@@ -336,6 +337,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     sourceAudioUrl = activeSourceAudioUrl,
                     sourceHeaders = activeSourceHeaders,
                     sourceResponseHeaders = activeSourceResponseHeaders,
+                    clearKeys = activeStream?.behaviorHints?.clearKeys,
                     externalSubtitles = externalSubtitles,
                     streamType = activeStreamType,
                     modifier = videoModifier,
@@ -360,6 +362,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         checkAutoSubtitleRewindWatermark(snapshot.positionMs)
                         refreshAudioTracksIfChanged()
                         if (!snapshot.isLoading) initialLoadCompleted = true
+                        if (snapshot.isPlaying && !snapshot.isLoading) UsenetPlayback.onFirstFrame(activeSourceUrl)
                         if (snapshot.isEnded) {
                             shouldPlay = false
                             controlsVisible = !playerControlsLocked
@@ -368,6 +371,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     onError = { message ->
                         if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
                         if (message != null && tryRefreshExpiredLinkAfterError(message)) {
+                            return@PlatformPlayerSurface
+                        }
+                        if (message != null && tryNextUsenetReleaseAfterError(message)) {
                             return@PlatformPlayerSurface
                         }
                         if (message != null && tryFallbackToNextSourceAfterError(message)) {
@@ -586,8 +592,11 @@ private val PlayerScreenRuntime.activeAddonLogo: String?
     }
 
 private fun PlayerScreenRuntime.currentInitialPositionRequestKey(): String? {
-    val positionMs = activeInitialPositionMs.takeIf { it > 0L } ?: return null
-    return "$activePlaybackIdentity:${activeVideoId.orEmpty()}:$positionMs"
+    val positionMs = activeInitialPositionMs.takeIf { it > 0L }
+    val start = positionMs?.toString()
+        ?: activeInitialProgressFraction?.takeIf { it > 0f }?.let { "f$it" }
+        ?: return null
+    return "$activePlaybackIdentity:${activeVideoId.orEmpty()}:$start"
 }
 
 @Composable
@@ -802,7 +811,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 openQualityPanel()
             },
             onOpenInExternalPlayer = args.onOpenInExternalPlayer
-                ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) }
+                // External players cannot be handed ClearKey keys.
+                ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) || activeStream?.behaviorHints?.clearKeys != null }
                 ?.let { openExternal ->
                 {
                     val loadedSubtitles = addonSubtitles
@@ -1027,6 +1037,9 @@ private fun BoxScope.RenderPlaybackOverlays(
         curioRatingTarget = curioRatingTarget(),
         curioExitPromptTarget = curioExitTarget(),
         onCurioExitPromptHandled = { finishCurioExitPrompt() },
+        stillWatchingCountdown = stillWatchingCountdown,
+        onContinueStillWatching = { if (!partyBlocksControl()) onStillWatchingContinue() },
+        onExitStillWatching = { exitFromStillWatching() },
         errorMessage = errorMessage,
             onDismissError = {
                 flushWatchProgress()
@@ -1141,7 +1154,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         addonSubtitles = visibleAddonSubtitles,
         selectedAddonSubtitleId = selectedAddonSubtitleId,
         isLoadingAddonSubtitles = isLoadingAddonSubtitles,
-        subtitleStyle = subtitleStyle,
+        subtitleStyle = activeSubtitleStyle,
         subtitleDelayMs = subtitleDelayMs,
         selectedAddonSubtitle = selectedAddonSubtitle,
         subtitleAutoSyncState = subtitleAutoSyncState,
@@ -1176,8 +1189,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             attachSelectedAddonSubtitleWithAutoSync(addon.url) // AutoSync hook
             if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
         },
+        onSubtitleStyleChanged = { style ->
+            PlayerSettingsRepository.setSubtitleStyle(style)
+        },
         onFetchAddonSubtitles = { fetchAddonSubtitlesForActiveItem() },
-        onSubtitleStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
         onSubtitleDelayChanged = { delayMs -> setSubtitleDelay(delayMs) },
         onSubtitleDelayReset = { setSubtitleDelay(0) },
         onSyncByEarClick = { openSubtitleSyncByEar() },
@@ -1224,6 +1239,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             if (vid != null) {
                 PlayerStreamsRepository.loadSources(
                     type = contentType ?: parentMetaType,
+                    parentMetaId = parentMetaId,
                     videoId = vid,
                     season = activeSeasonNumber,
                     episode = activeEpisodeNumber,
@@ -1258,6 +1274,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         onEpisodeStreamsRequested = { episode ->
             PlayerStreamsRepository.loadEpisodeStreams(
                 type = contentType ?: parentMetaType,
+                parentMetaId = parentMetaId,
                 videoId = episode.id,
                 season = episode.season,
                 episode = episode.episode,
@@ -1281,6 +1298,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             if (episode != null) {
                 PlayerStreamsRepository.loadEpisodeStreams(
                     type = contentType ?: parentMetaType,
+                    parentMetaId = parentMetaId,
                     videoId = episode.id,
                     season = episode.season,
                     episode = episode.episode,

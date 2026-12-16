@@ -36,6 +36,8 @@ data class LiveTvPlayRequest(
     val vodNext: VodNextEpisode? = null,
     /** Every further episode after [vodNext], so playback can continue past two. */
     val vodFollowing: List<VodNextEpisode> = emptyList(),
+    /** Subtitles to offer with this playback (a series channel's episode streams), if any. */
+    val externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
 )
 
 /** The next episode of a provider series, so the player can continue the run. */
@@ -73,6 +75,25 @@ object LiveTvHost {
 
     /** Goes to the channel [delta] steps from [channelKey] in your list (1 next, -1 previous). */
     var zap: ((channelKey: String, delta: Int) -> Unit)? = null
+
+    /**
+     * Turns a series-channel request (its placeholder link) into the episode on now. Returns the
+     * request unchanged for ordinary channels, or null when it cannot play (the hook shows why).
+     * Set on Android, where the series schedules live.
+     */
+    var seriesResolve: (suspend (LiveTvPlayRequest) -> LiveTvPlayRequest?)? = null
+
+    /** Whether [item] already runs as a series (24/7) channel, for the details page button. */
+    var seriesChannelActive: ((com.nuvio.app.features.home.MetaPreview, String?) -> Boolean)? = null
+
+    /** Adds/removes [item] as a series (24/7) channel. Set on Android. */
+    var seriesChannelToggle: ((com.nuvio.app.features.home.MetaPreview, String?, String?) -> Unit)? = null
+
+    /**
+     * Opens the "add to a 24/7 channel" card for [item] (the host fetches its full meta), then
+     * calls [onDone]. Set on Android, where the channel definitions and schedules live.
+     */
+    var addToChannelDialog: (@Composable (item: com.nuvio.app.features.home.MetaPreview, imdbId: String?, poster: String?, onDone: () -> Unit) -> Unit)? = null
 
     /** The programme on now for a channel, from the guide; null when there is none. */
     var nowPlaying: (@Composable (channelKey: String) -> String?)? = null

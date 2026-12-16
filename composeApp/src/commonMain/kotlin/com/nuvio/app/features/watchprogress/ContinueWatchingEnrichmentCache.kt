@@ -114,7 +114,13 @@ internal object ContinueWatchingEnrichmentCache {
     ): Boolean = synchronized(cacheLock) {
         if (generation != _generation.value) return@synchronized false
 
-        val payload = CachedEnrichmentPayload(nextUp = nextUp.toList(), inProgress = inProgress.toList())
+        // The JSON writer refuses NaN/Infinity percents, which would fail every save after one.
+        val payload = CachedEnrichmentPayload(
+            nextUp = nextUp.toList(),
+            inProgress = inProgress.map { item ->
+                item.copy(progressPercent = item.progressPercent?.takeIf { it.isFinite() })
+            },
+        )
         val scope = CacheScope(profileId = profileId, source = source)
         if (!force && cachedPayloads[scope] == payload) {
             return@synchronized true

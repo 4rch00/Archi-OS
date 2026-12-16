@@ -59,6 +59,11 @@ import nuvio.composeapp.generated.resources.settings_section_live_tv_description
 import nuvio.composeapp.generated.resources.settings_section_music_description
 import nuvio.composeapp.generated.resources.settings_section_youtube_description
 import nuvio.composeapp.generated.resources.settings_sections_title
+import com.nuvio.app.AppScreenTab
+import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.settings_curio_title
+import nuvio.composeapp.generated.resources.settings_nav_hide_more_button
+import nuvio.composeapp.generated.resources.settings_nav_hide_more_button_description
 import nuvio.composeapp.generated.resources.yt_tab_music
 import org.jetbrains.compose.resources.stringResource
 
@@ -225,36 +230,82 @@ internal fun LazyListScope.layoutSettingsContent(
         }
     }
     item {
-        val musicEnabled by ThemeSettingsRepository.musicTabEnabled.collectAsStateWithLifecycle()
-        val youtubeEnabled by ThemeSettingsRepository.youtubeTabEnabled.collectAsStateWithLifecycle()
-        val liveTvEnabled by ThemeSettingsRepository.liveTvTabEnabled.collectAsStateWithLifecycle()
+        val navMoreHidden by ThemeSettingsRepository.navMoreHidden.collectAsStateWithLifecycle()
+        val pinnedTabs by ThemeSettingsRepository.navPinnedTabs.collectAsStateWithLifecycle()
+        val pinnedCurio by ThemeSettingsRepository.navPinnedCurio.collectAsStateWithLifecycle()
         SettingsSection(
             title = stringResource(Res.string.settings_sections_title),
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                // One toggle per pill section: on puts it on the pill (and enables it), off
+                // takes it off entirely. Home, Search and Settings are always on the pill,
+                // so they have no toggle. At most NAV_PINNABLE_SLOTS sections pinned at once.
+                val pinnedCount = pinnedTabs.size + if (pinnedCurio) 1 else 0
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.compose_nav_library),
+                    description = null,
+                    checked = AppScreenTab.Library in pinnedTabs,
+                    enabled = AppScreenTab.Library in pinnedTabs || pinnedCount < NAV_PINNABLE_SLOTS,
+                    isTablet = isTablet,
+                    onCheckedChange = {
+                        ThemeSettingsRepository.setNavPins(togglePinnedTab(ThemeSettingsRepository.navPins(), AppScreenTab.Library))
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.yt_tab_music),
                     description = stringResource(Res.string.settings_section_music_description),
-                    checked = musicEnabled,
+                    checked = AppScreenTab.Music in pinnedTabs,
+                    enabled = AppScreenTab.Music in pinnedTabs || pinnedCount < NAV_PINNABLE_SLOTS,
                     isTablet = isTablet,
-                    onCheckedChange = ThemeSettingsRepository::setMusicTabEnabled,
+                    onCheckedChange = { on ->
+                        ThemeSettingsRepository.setMusicTabEnabled(on)
+                        ThemeSettingsRepository.setNavPins(togglePinnedTab(ThemeSettingsRepository.navPins(), AppScreenTab.Music))
+                    },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.compose_settings_page_youtube),
                     description = stringResource(Res.string.settings_section_youtube_description),
-                    checked = youtubeEnabled,
+                    checked = AppScreenTab.YouTube in pinnedTabs,
+                    enabled = AppScreenTab.YouTube in pinnedTabs || pinnedCount < NAV_PINNABLE_SLOTS,
                     isTablet = isTablet,
-                    onCheckedChange = ThemeSettingsRepository::setYouTubeTabEnabled,
+                    onCheckedChange = { on ->
+                        ThemeSettingsRepository.setYouTubeTabEnabled(on)
+                        ThemeSettingsRepository.setNavPins(togglePinnedTab(ThemeSettingsRepository.navPins(), AppScreenTab.YouTube))
+                    },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.compose_settings_page_live_tv),
                     description = stringResource(Res.string.settings_section_live_tv_description),
-                    checked = liveTvEnabled,
+                    checked = AppScreenTab.LiveTv in pinnedTabs,
+                    enabled = AppScreenTab.LiveTv in pinnedTabs || pinnedCount < NAV_PINNABLE_SLOTS,
                     isTablet = isTablet,
-                    onCheckedChange = ThemeSettingsRepository::setLiveTvTabEnabled,
+                    onCheckedChange = { on ->
+                        ThemeSettingsRepository.setLiveTvTabEnabled(on)
+                        ThemeSettingsRepository.setNavPins(togglePinnedTab(ThemeSettingsRepository.navPins(), AppScreenTab.LiveTv))
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_curio_title),
+                    description = null,
+                    checked = pinnedCurio,
+                    enabled = pinnedCurio || pinnedCount < NAV_PINNABLE_SLOTS,
+                    isTablet = isTablet,
+                    onCheckedChange = {
+                        ThemeSettingsRepository.setNavPins(togglePinnedCurio(ThemeSettingsRepository.navPins()))
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_nav_hide_more_button),
+                    description = stringResource(Res.string.settings_nav_hide_more_button_description),
+                    checked = navMoreHidden,
+                    isTablet = isTablet,
+                    onCheckedChange = ThemeSettingsRepository::setNavMoreHidden,
                 )
             }
         }

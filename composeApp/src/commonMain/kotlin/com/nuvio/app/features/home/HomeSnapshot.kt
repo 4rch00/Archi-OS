@@ -147,7 +147,8 @@ private fun MetaPreview.toSnapshotMeta(): SnapshotMeta = SnapshotMeta(
     description = description,
     releaseInfo = releaseInfo,
     rawReleaseDate = rawReleaseDate,
-    popularity = popularity,
+    // The JSON writer refuses NaN/Infinity, which would fail every snapshot save after one.
+    popularity = popularity?.takeIf { it.isFinite() },
     voteCount = voteCount,
     imdbRating = imdbRating,
     genres = genres,

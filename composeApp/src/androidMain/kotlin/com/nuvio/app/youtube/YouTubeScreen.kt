@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,10 +120,24 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
     BackHandler(enabled = vm.canGoBack) { vm.back() }
 
+    var watchPlayable by remember { mutableStateOf<YtPlayable?>(null) }
+    var watchQueue by remember { mutableStateOf<List<YtItem>>(emptyList()) }
+    // One player for the watch page and its miniplayer; closing the page minimizes into the
+    // miniplayer instead of stopping, like the official app.
+    var miniPlayable by remember { mutableStateOf<YtPlayable?>(null) }
+    val watchHolder = remember { WatchPlayerHolder(context) }
+    DisposableEffect(watchHolder) { onDispose { watchHolder.release() } }
+
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->
             YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
-            onPlay(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, p.startPositionMs))
+            if (item.isShorts) {
+                // Shorts keep the fullscreen vertical player, like the official app's shorts viewer.
+                onPlay(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, p.startPositionMs))
+            } else {
+                watchQueue = from
+                watchPlayable = p
+            }
         }
     }
 
@@ -132,6 +147,29 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     // Only the CLASSIC tablet top rail needs clearing; the bottom pill doesn't.
     val topRail = maxWidth >= 768.dp && navBarStyle == com.nuvio.app.features.settings.NavBarStyle.CLASSIC
     val bottomBar = LocalNuvioBottomNavigationOverlayPadding.current
+    val watch = watchPlayable
+    if (watch != null) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            YouTubeWatchPage(
+                playable = watch,
+                queue = watchQueue,
+                holder = watchHolder,
+                feedVm = vm,
+                onClose = {
+                    miniPlayable = watch
+                    watchPlayable = null
+                },
+                onSwitchVideo = { next ->
+                    vm.activate(next, watchQueue) { p ->
+                        YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
+                        watchPlayable = p
+                    }
+                },
+                modifier = Modifier.fillMaxSize().statusBarsPadding().padding(bottom = bottomBar),
+            )
+        }
+        return@BoxWithConstraints
+    }
     var searchOpen by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = if (topRail) 72.dp else 0.dp, bottom = bottomBar)) {
@@ -286,6 +324,21 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
             }
         }
     }
+    }
+    val mini = miniPlayable
+    if (mini != null) {
+        WatchMiniPlayer(
+            holder = watchHolder,
+            playable = mini,
+            maxWidth = maxWidth,
+            maxHeight = maxHeight,
+            onExpand = { watchPlayable = mini },
+            onCloseMini = {
+                watchHolder.stop()
+                miniPlayable = null
+            },
+            modifier = Modifier.align(Alignment.TopStart),
+        )
     }
     }
 

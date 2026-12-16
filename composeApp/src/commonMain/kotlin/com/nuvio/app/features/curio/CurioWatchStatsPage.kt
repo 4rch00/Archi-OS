@@ -1,6 +1,7 @@
 package com.nuvio.app.features.curio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +26,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,7 +69,14 @@ import nuvio.composeapp.generated.resources.curio_stats_locked
 import nuvio.composeapp.generated.resources.curio_stats_lv
 import nuvio.composeapp.generated.resources.curio_stats_others
 import nuvio.composeapp.generated.resources.curio_stats_page_title
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.settings.ProfileInsightsBody
 import nuvio.composeapp.generated.resources.curio_stats_profile_fallback
+import nuvio.composeapp.generated.resources.curio_stats_profile_title
+import nuvio.composeapp.generated.resources.profile_insights_stat_completed
+import nuvio.composeapp.generated.resources.profile_insights_stat_continue
+import nuvio.composeapp.generated.resources.profile_insights_stat_library
+import nuvio.composeapp.generated.resources.profile_insights_stat_upcoming
 import nuvio.composeapp.generated.resources.curio_stats_taste_none
 import nuvio.composeapp.generated.resources.curio_stats_taste_sub
 import nuvio.composeapp.generated.resources.curio_stats_taste_title
@@ -126,6 +137,7 @@ internal fun CurioWatchStatsPage(
     loading: Boolean,
     profileName: String?,
     avatarColorHex: String?,
+    onPosterClick: ((MetaPreview) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     Column(
@@ -152,19 +164,27 @@ internal fun CurioWatchStatsPage(
         }
         Spacer(Modifier.height(8.dp))
 
-        when {
-            stats == null || loading -> CenteredMessage(stringResource(Res.string.curio_stats_loading))
-            stats.titlesWatched == 0 && stats.totalWatchedMs == 0L -> CenteredMessage(stringResource(Res.string.curio_stats_empty))
-            else -> {
-                HeroCard(stats = stats, profileName = profileName, avatarColorHex = avatarColorHex)
-                Spacer(Modifier.height(12.dp))
-                TasteCard(stats)
-                Spacer(Modifier.height(12.dp))
-                BalanceCard(stats)
-                Spacer(Modifier.height(12.dp))
-                LevelLadder(level = stats.level, currentIndex = curioLevelTitleIndex(stats.level))
-                Spacer(Modifier.height(24.dp))
-            }
+        // The profile's own watch stats, ported verbatim: same engine, same sections,
+        // same numbers as Settings → Profile (collections open from the hero chips).
+        // Curio's XP bar and level title ride inside that hero as its footer, and the
+        // level ladder closes the page.
+        val curioStats = stats
+        ProfileInsightsBody(
+            isTablet = false,
+            onSwitchProfile = null,
+            onEditProfile = null,
+            onPosterClick = onPosterClick,
+            onBack = null,
+            heroFooter = {
+                if (curioStats != null && !loading) {
+                    XpStrip(curioStats)
+                }
+            },
+        )
+        if (curioStats != null && !loading) {
+            Spacer(Modifier.height(12.dp))
+            LevelLadder(level = curioStats.level, currentIndex = curioLevelTitleIndex(curioStats.level))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -267,12 +287,13 @@ private fun ProfileAvatar(name: String, colorHex: String?) {
 }
 
 @Composable
-private fun MetricPill(value: String, label: String, modifier: Modifier = Modifier) {
+private fun MetricPill(value: String, label: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Column(
         modifier
             .clip(PillShape)
             .background(Color.White.copy(alpha = 0.08f))
             .border(1.dp, Color.White.copy(alpha = 0.14f), PillShape)
+            .clickable(enabled = onClick != null) { onClick?.invoke() }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -506,6 +527,45 @@ private fun BalanceCard(stats: CurioWatchStats) {
             Text(text = "$moviesLabel $moviePercent%", color = MovieColor, style = MaterialTheme.typography.labelLarge)
             Text(text = "$seriesLabel $seriesPercent%", color = SeriesColor, style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+/** Level title + XP bar, drawn inside the profile hero footer on this page. */
+@Composable
+private fun XpStrip(stats: CurioWatchStats) {
+    val titleIndex = curioLevelTitleIndex(stats.level)
+    Column(
+        Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(
+                Res.string.curio_stats_level_line,
+                stats.level,
+                stringResource(LevelTitleRes[titleIndex]),
+            ),
+            color = XpEnd,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(8.dp))
+        XpBar(fraction = stats.levelProgress)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(
+                Res.string.curio_stats_xp_progress,
+                formatCount(stats.xp - stats.levelFloorXp),
+                formatCount(stats.nextLevelXp - stats.levelFloorXp),
+            ) + "  ·  " + stringResource(
+                Res.string.curio_stats_xp_next,
+                formatCount(stats.nextLevelXp - stats.xp),
+                stats.level + 1,
+            ),
+            color = Color.White.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

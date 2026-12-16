@@ -765,6 +765,63 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     val upNext: StateFlow<YtItem?> = _upNext.asStateFlow()
     private var upNextFor: String? = null
 
+    /** Related videos for the current watch-page video, from its metadata suggestion groups. */
+    private val _related = MutableStateFlow<List<YtItem>>(emptyList())
+    val related: StateFlow<List<YtItem>> = _related.asStateFlow()
+    private var relatedFor: String? = null
+
+    /** Latest subscription videos, mixed into the watch page list like the official app. */
+    private val _subscriptionVideos = MutableStateFlow<List<YtItem>>(emptyList())
+    val subscriptionVideos: StateFlow<List<YtItem>> = _subscriptionVideos.asStateFlow()
+    private var subscriptionVideosLoaded = false
+
+    /** Loads the related list for the video now on the watch page (once per video). */
+    fun loadRelated(currentVideoId: String) {
+        if (relatedFor == currentVideoId) return
+        relatedFor = currentVideoId
+        _related.value = emptyList()
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                runCatching {
+                    val meta = service.mediaItemService.getMetadataObserve(currentVideoId).blockingFirst()
+                    val groups = meta.suggestions.orEmpty()
+                    val candidates = listOfNotNull(meta.nextVideo) +
+                        groups.flatMap { it.mediaItems.orEmpty() }
+                    android.util.Log.i(
+                        "YtRelated",
+                        "video=$currentVideoId groups=${groups.size} raw=${candidates.size} " +
+                            "nextVideo=${meta.nextVideo != null} first=${candidates.firstOrNull()?.let { "type=${it.type} id=${it.videoId} title=${it.title}" }}",
+                    )
+                    candidates.filter(::allowed).mapNotNull(::toItem)
+                        .filter { it.kind == YtKind.VIDEO && it.videoId != currentVideoId }
+                }.onFailure { android.util.Log.e("YtRelated", "loadRelated failed", it) }
+                    .getOrNull().orEmpty()
+            }
+            android.util.Log.i("YtRelated", "result=${items.size}")
+            if (relatedFor == currentVideoId) _related.value = items
+        }
+    }
+
+    /** Loads the subscriptions feed once, for mixing into the watch page list. */
+    fun loadSubscriptionVideos() {
+        if (subscriptionVideosLoaded) return
+        subscriptionVideosLoaded = true
+        viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!service.signInService.isSigned) {
+                        emptyList<YtItem>()
+                    } else {
+                        content.subscriptionsObserve.blockingFirst().mediaItems.orEmpty()
+                            .filter(::allowed).mapNotNull(::toItem)
+                            .filter { it.kind == YtKind.VIDEO && it.videoId != null }
+                    }
+                }.getOrNull().orEmpty()
+            }
+            _subscriptionVideos.value = items
+        }
+    }
+
     /**
      * Picks what plays after [currentVideoId] ahead of time, and starts looking up its stream, so the
      * card can show it and the switch is instant when the video ends.

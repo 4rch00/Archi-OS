@@ -109,6 +109,10 @@ object ThemeSettingsRepository {
     private val _liveTvTabEnabled = MutableStateFlow(true)
     val liveTvTabEnabled: StateFlow<Boolean> = _liveTvTabEnabled.asStateFlow()
 
+    private val _navMoreHidden = MutableStateFlow(false)
+    /** Hides the More button on the floating navigation pill (unpinned sections then have no pill entry). */
+    val navMoreHidden: StateFlow<Boolean> = _navMoreHidden.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -152,6 +156,7 @@ object ThemeSettingsRepository {
         _musicTabEnabled.value = true
         _youtubeTabEnabled.value = true
         _liveTvTabEnabled.value = true
+        _navMoreHidden.value = false
         _navPinnedTabs.value = DEFAULT_NAV_PINNED_TABS
         _navPinnedCurio.value = false
         applyLiquidGlassEffectsEnabled(true)
@@ -194,6 +199,7 @@ object ThemeSettingsRepository {
         _musicTabEnabled.value = ThemeSettingsStorage.loadMusicTabEnabled() ?: true
         _youtubeTabEnabled.value = ThemeSettingsStorage.loadYouTubeTabEnabled() ?: true
         _liveTvTabEnabled.value = ThemeSettingsStorage.loadLiveTvTabEnabled() ?: true
+        _navMoreHidden.value = ThemeSettingsStorage.loadNavMoreHidden() ?: false
         parseNavPins(ThemeSettingsStorage.loadNavPinnedTabs()).let { pins ->
             _navPinnedTabs.value = pins.tabs
             _navPinnedCurio.value = pins.curio
@@ -301,6 +307,13 @@ object ThemeSettingsRepository {
         if (_musicTabEnabled.value == enabled) return
         _musicTabEnabled.value = enabled
         ThemeSettingsStorage.saveMusicTabEnabled(enabled)
+    }
+
+    fun setNavMoreHidden(hidden: Boolean) {
+        ensureLoaded()
+        if (_navMoreHidden.value == hidden) return
+        _navMoreHidden.value = hidden
+        ThemeSettingsStorage.saveNavMoreHidden(hidden)
     }
 
     /** The current pins, tabs and Curio together. */

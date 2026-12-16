@@ -5,16 +5,18 @@ import com.nuvio.app.AppScreenTab
 /** How many sections the user can pin to the phone bar. Search and Settings are always on it, and More is always last. */
 internal const val NAV_PINNABLE_SLOTS = 3
 
-/** Sections that may be pinned. Search and Settings are fixed and cannot be pinned or hidden. */
+/**
+ * Sections that may be pinned. Home, Search and Settings are always on the bar and cannot
+ * be pinned or hidden, so they are not in this list (stored Home pins are dropped on load).
+ */
 internal val NAV_PINNABLE_TABS: List<AppScreenTab> = listOf(
-    AppScreenTab.Home,
     AppScreenTab.Library,
     AppScreenTab.YouTube,
     AppScreenTab.Music,
     AppScreenTab.LiveTv,
 )
 
-internal val DEFAULT_NAV_PINNED_TABS: List<AppScreenTab> = listOf(AppScreenTab.Home, AppScreenTab.Library)
+internal val DEFAULT_NAV_PINNED_TABS: List<AppScreenTab> = listOf(AppScreenTab.Library)
 
 /** Reads the stored pin list. Unknown names, fixed tabs and duplicates are dropped; missing data uses the default. */
 internal fun parseNavPinnedTabs(raw: String?): List<AppScreenTab> {

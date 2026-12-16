@@ -475,6 +475,10 @@ class LiveTvDriveSync(
         removedHere: Set<String>,
         report: com.nuvio.app.livetv.data.AddonMergeReport? = null
     ): JSONObject {
+        val localManifest = com.nuvio.app.livetv.data.SyncManifest.parse(local)
+        val remoteManifest = com.nuvio.app.livetv.data.SyncManifest.parse(remote)
+        val manifestFields = localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
+        fun baseNameOf(key: String) = key.replace(PROFILE_SUFFIX_RE, "")
         if (base == null) {
             // Nothing synced on this TV yet (or since an older version): one side's settings win,
             // but playlists and guides from both are kept. Taking one TV's whole list lost the
@@ -486,7 +490,12 @@ class LiveTvDriveSync(
                 val b = second.optJSONObject(k)
                 if (b == null) continue
                 if (a == null) { out.put(k, JSONObject(b.toString())); continue }
-                runCatching { unionSources(a.optString("v"), b.optString("v"), removedHere) }.getOrNull()
+                runCatching {
+                    unionSources(
+                        a.optString("v"), b.optString("v"), removedHere,
+                        (if (localWinsWithoutBase) localManifest else remoteManifest)?.playlistFields ?: emptySet()
+                    )
+                }.getOrNull()
                     ?.let { out.put(k, JSONObject(a.toString()).put("v", it)) }
             }
             // Personal choices made on either device are kept; taking one side's whole list
@@ -502,6 +511,16 @@ class LiveTvDriveSync(
                 }
             }
             applyTvAddonMap(out, local, remote, report)
+            out.remove(com.nuvio.app.livetv.data.SyncManifest.KEY)
+            // This copy is the winning side's settings plus both sides' source lists: a key only
+            // the losing side had is not a deletion. Claim only the keys it actually carries, or
+            // a device that pushes before its first pull would have every other device delete them.
+            if (localManifest != null || remoteManifest != null) {
+                val present = out.keys().asSequence().map(::baseNameOf).toSet()
+                com.nuvio.app.livetv.data.SyncManifest.entry(present, manifestFields)?.let {
+                    out.put(com.nuvio.app.livetv.data.SyncManifest.KEY, it)
+                }
+            }
             return out
         }
         val out = JSONObject(remote.toString())
@@ -509,10 +528,24 @@ class LiveTvDriveSync(
             local.keys().forEach { add(it) }
             base.keys().forEach { add(it) }
         }
+        keys.remove(com.nuvio.app.livetv.data.SyncManifest.KEY)
         keys.forEach { k ->
             val l = local.opt(k)?.toString()
             val b = base.opt(k)?.toString()
-            if (l != b) {
+            // A value only this device has, on a build that cannot claim the key (an older app,
+            // a phone) is not a deletion: without this the merged copy dropped it and the
+            // manifest then made every device delete it.
+            val remoteClaimsKey = remoteManifest?.keys?.contains(baseNameOf(k)) == true
+            val keyBlind = local.has(k) && !remote.has(k) && !remoteClaimsKey
+            if (keyBlind) {
+                out.put(k, local.get(k))
+                return@forEach
+            }
+            // Unchanged here since the last sync, but the other device's encoder can't write the
+            // series fields: its copy looks like they were cleared. Merge anyway so they survive.
+            val needsSeriesGuard = l == b && baseNameOf(k) in SOURCE_LISTS && local.has(k) && remote.has(k) &&
+                com.nuvio.app.livetv.data.SyncManifest.SERIES_FIELDS.any { it !in (remoteManifest?.playlistFields ?: emptySet()) }
+            if (l != b || needsSeriesGuard) {
                 // Playlists and guides are lists: combine them source by source, setting by
                 // setting. Taking this TV's whole list whenever anything in it had changed (a
                 // playlist switched off, the server's time zone learned) threw away the other
@@ -524,7 +557,8 @@ class LiveTvDriveSync(
                             base.optJSONObject(k)?.optString("v"),
                             local.optJSONObject(k)?.optString("v") ?: "[]",
                             remote.optJSONObject(k)?.optString("v") ?: "[]",
-                            removedHere
+                            removedHere,
+                            remoteManifest?.playlistFields ?: emptySet()
                         )
                     }.getOrNull()
                 } else null
@@ -548,7 +582,23 @@ class LiveTvDriveSync(
                 }
             }
         }
+        out.remove(com.nuvio.app.livetv.data.SyncManifest.KEY)
         applyTvAddonMap(out, local, remote, report)
+        // The merged copy may claim a key only when it carries it (harmless), when this device
+        // deleted it since the last sync, or when the sender's own build claimed it and its copy
+        // lacks it (a real deletion). Anything else would turn "never had it here" into "delete
+        // it everywhere".
+        if (localManifest != null || remoteManifest != null) {
+            val claims = HashSet<String>()
+            out.keys().forEach { claims += baseNameOf(it) }
+            val localNames = local.keys().asSequence().map(::baseNameOf).toSet()
+            base.keys().forEach { if (baseNameOf(it) !in localNames) claims += baseNameOf(it) }
+            val remoteNames = remote.keys().asSequence().map(::baseNameOf).toSet()
+            remoteManifest?.keys.orEmpty().forEach { if (it !in remoteNames) claims += it }
+            com.nuvio.app.livetv.data.SyncManifest.entry(claims, manifestFields)?.let {
+                out.put(com.nuvio.app.livetv.data.SyncManifest.KEY, it)
+            }
+        }
         return out
     }
 
@@ -731,7 +781,8 @@ class LiveTvDriveSync(
         baseRaw: String?,
         localRaw: String,
         remoteRaw: String,
-        removedHere: Set<String>
+        removedHere: Set<String>,
+        remotePlaylistFields: Set<String> = emptySet()
     ): String {
         fun read(raw: String?) = readSources(raw)
         val base = read(baseRaw)
@@ -748,7 +799,13 @@ class LiveTvDriveSync(
                 // Missing here but never removed here (this TV didn't get it yet, or lost it):
                 // kept. Only a removal someone actually made takes a source off the other TVs.
                 l == null -> result.put(r)
-                b == null -> result.put(r) // On both TVs but new to the last sync: the other TV's.
+                b == null -> { // On both TVs but new to the last sync: the other TV's.
+                    val m = JSONObject(r.toString())
+                    for (f in com.nuvio.app.livetv.data.SyncManifest.SERIES_FIELDS) {
+                        if (!m.has(f) && f !in remotePlaylistFields && l.has(f)) m.put(f, l.get(f))
+                    }
+                    result.put(m)
+                }
                 else -> {
                     val merged = JSONObject(r.toString())
                     l.keys().forEach { f ->
@@ -781,12 +838,25 @@ class LiveTvDriveSync(
      * Two source lists combined with nothing synced to compare against: every source in [firstRaw]
      * (its versions win), then those only in [secondRaw], except ones removed on this TV.
      */
-    private fun unionSources(firstRaw: String, secondRaw: String, removedHere: Set<String>): String {
+    private fun unionSources(
+        firstRaw: String, secondRaw: String, removedHere: Set<String>,
+        winnerPlaylistFields: Set<String> = emptySet()
+    ): String {
         val first = readSources(firstRaw)
+        val second = readSources(secondRaw)
         val result = org.json.JSONArray()
         first.values.forEach { result.put(it) }
-        for ((id, o) in readSources(secondRaw)) {
+        for ((id, o) in second) {
             if (id !in first && id !in removedHere) result.put(o)
+        }
+        // Series fields the winning side can't write aren't lost: take them from the other row.
+        for (i in 0 until result.length()) {
+            val row = result.optJSONObject(i) ?: continue
+            val id = row.optString("id")
+            val loser = if (first.containsKey(id)) second[id] else first[id]
+            for (f in com.nuvio.app.livetv.data.SyncManifest.SERIES_FIELDS) {
+                if (!row.has(f) && f !in winnerPlaylistFields) loser?.opt(f)?.let { row.put(f, it) }
+            }
         }
         return result.toString()
     }

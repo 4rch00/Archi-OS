@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -62,6 +63,9 @@ import com.nuvio.app.core.ui.backdropControlColor
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.details_download_action
+import nuvio.composeapp.generated.resources.channel_add_to_button
+import nuvio.composeapp.generated.resources.live_tv_series_channel_add
+import nuvio.composeapp.generated.resources.live_tv_series_channel_remove
 import nuvio.composeapp.generated.resources.details_actions_menu_label
 import nuvio.composeapp.generated.resources.hero_add_to_library
 import nuvio.composeapp.generated.resources.hero_mark_unwatched
@@ -98,7 +102,9 @@ fun DetailActionButtons(
     modifier: Modifier = Modifier,
     playLabel: String = stringResource(Res.string.action_play),
     playEnabled: Boolean = true,
-    pinnedAction: DetailSecondaryAction? = null,
+    pinnedActions: List<DetailSecondaryAction> = emptyList(),
+    hideMoreButton: Boolean = false,
+    downloadPinned: Boolean = false,
     secondaryActions: List<DetailSecondaryAction> = emptyList(),
     actionsMenuLabel: String = stringResource(Res.string.details_actions_menu_label),
     isTablet: Boolean = false,
@@ -183,11 +189,12 @@ fun DetailActionButtons(
                 modifier = Modifier.weight(1f),
             )
 
-            if (pinnedAction != null) {
+            pinnedActions.forEach { pinnedAction ->
                 Spacer(modifier = Modifier.width(12.dp))
                 DetailIconAction(
                     label = pinnedAction.label,
                     icon = pinnedAction.icon,
+                    drawable = pinnedAction.drawable,
                     active = pinnedAction.isActive,
                     progress = 1f,
                     size = iconButtonSize,
@@ -195,10 +202,16 @@ fun DetailActionButtons(
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         pinnedAction.onClick()
                     },
+                    onLongClick = pinnedAction.onLongClick?.let { longClick ->
+                        {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                            longClick()
+                        }
+                    },
                 )
             }
 
-            if (hasSecondaryActions) {
+            if (hasSecondaryActions && !hideMoreButton) {
                 Spacer(modifier = Modifier.width(12.dp))
                 secondaryActions.forEachIndexed { index, action ->
                     Box(
@@ -239,7 +252,7 @@ fun DetailActionButtons(
                 Spacer(modifier = Modifier.width(12.dp * menuProgress))
             }
 
-            if (hasSecondaryActions) {
+            if (hasSecondaryActions && !hideMoreButton) {
                 val moreGlassActive = !actionsExpanded && isAmbientLiquidGlassActive()
                 Surface(
                     modifier = Modifier
@@ -293,7 +306,7 @@ fun DetailActionButtons(
         }
     }
 
-        if (onDownloadClick != null) {
+        if (onDownloadClick != null && !downloadPinned) {
             val downloadGlassActive = isAmbientLiquidGlassActive()
             Surface(
                 modifier = Modifier
@@ -377,8 +390,15 @@ fun DetailActions(
     /** A show's id and name, to offer the Calendar bell (Live TV's Calendar); null for anything else. */
     bellImdb: String? = null,
     bellName: String? = null,
+    /** The series itself, to offer turning it into a 24/7 Live TV channel; null for anything else. */
+    seriesItem: com.nuvio.app.features.home.MetaPreview? = null,
+    seriesImdbId: String? = null,
+    /** Detail actions pinned next to Play (by key); the rest sit behind More. */
+    pinnedDetailActions: Set<String> = setOf("shuffle"),
+    hideDetailMoreButton: Boolean = false,
 ) {
     val bell = if (bellImdb != null && bellName != null) com.nuvio.app.features.livetv.LiveTvHost.calendarBell?.invoke(bellImdb, bellName) else null
+    val seriesChannel = seriesChannelAction(seriesItem, seriesImdbId)
     val actionSet = detailActionSet(
         isSaved = isSaved,
         isWatched = isWatched,
@@ -394,19 +414,29 @@ fun DetailActions(
     val shuffleAction = actionSet.shuffle
     val watchedAction = actionSet.watched
     val saveAction = actionSet.save
-    val iconActions = actionSet.icons
+    // In the icon-row layout every action is an icon here, Calendar and the 24/7 TV button included.
+    val iconActions = actionSet.icons + listOfNotNull(
+        bell?.let { calendarBellAction(it) },
+        seriesChannel,
+    )
+    val candidates = buildList {
+        shuffleAction?.let { add("shuffle" to it) }
+        add("watched" to watchedAction)
+        add("save" to saveAction)
+        if (bell != null) add("calendar" to calendarBellAction(bell))
+    }
+    // Detail-action pinning was reverted: every secondary action sits behind More again,
+    // exactly as before, in both layouts.
     DetailActionButtons(
         playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
         playEnabled = playEnabled,
-        pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
+        // The 24/7 channel button always sits next to Play, like the TV app's hero button.
+        pinnedActions = listOfNotNull(seriesChannel),
+        hideMoreButton = false,
+        downloadPinned = false,
         iconActionRow = iconActionRow,
         iconActions = iconActions,
-        secondaryActions = buildList {
-            if (!shuffleEnabled) shuffleAction?.let(::add)
-            add(watchedAction)
-            add(saveAction)
-            if (bell != null) add(calendarBellAction(bell))
-        },
+        secondaryActions = candidates.map { it.second },
         isTablet = isTablet,
         onPlayClick = onPlayClick,
         onDownloadClick = onDownloadClick.takeIf { !iconActionRow },
@@ -506,8 +536,11 @@ fun TabletDetailHeroActions(
     onRateClick: (() -> Unit)? = null,
     bellImdb: String? = null,
     bellName: String? = null,
+    seriesItem: com.nuvio.app.features.home.MetaPreview? = null,
+    seriesImdbId: String? = null,
 ) {
     val bell = if (bellImdb != null && bellName != null) com.nuvio.app.features.livetv.LiveTvHost.calendarBell?.invoke(bellImdb, bellName) else null
+    val seriesChannel = seriesChannelAction(seriesItem, seriesImdbId)
     val actionSet = detailActionSet(
         isSaved = isSaved,
         isWatched = isWatched,
@@ -520,7 +553,7 @@ fun TabletDetailHeroActions(
         onPlayFromStartClick = onPlayFromStartClick,
         onPlayExternallyClick = onPlayExternallyClick,
     )
-    val tabletIcons = actionSet.icons + listOfNotNull(bell?.let { calendarBellAction(it) })
+    val tabletIcons = actionSet.icons + listOfNotNull(bell?.let { calendarBellAction(it) }, seriesChannel)
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = 56.dp
     val playShape = RoundedCornerShape(40.dp)
@@ -816,6 +849,31 @@ private fun fitIconActionRow(
     } else {
         IconActionRowLayout(minSize, minSpacing, false)
     }
+}
+
+/**
+ * The "add to a 24/7 channel" TV button, as on TV: opens the channel card (hidden where the
+ * Android Live TV host is not wired up).
+ */
+@Composable
+private fun seriesChannelAction(
+    item: com.nuvio.app.features.home.MetaPreview?,
+    imdbId: String?
+): DetailSecondaryAction? {
+    if (item == null) return null
+    val openDialog = com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog ?: return null
+    val active = com.nuvio.app.features.livetv.LiveTvHost.seriesChannelActive
+        ?.invoke(item, imdbId) == true
+    var showDialog by remember { mutableStateOf(false) }
+    if (showDialog) {
+        openDialog.invoke(item, imdbId, item.poster) { showDialog = false }
+    }
+    return DetailSecondaryAction(
+        label = stringResource(Res.string.channel_add_to_button),
+        icon = Icons.Default.LiveTv,
+        isActive = active,
+        onClick = { showDialog = true },
+    )
 }
 
 /** The "Add to Calendar" bell for a show (Live TV's Calendar). */

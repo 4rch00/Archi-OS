@@ -43,6 +43,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import com.nuvio.app.features.streams.redactedForLogs
+import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.player.vpn.awaitNativeVpnProxy
 import com.nuvio.vpn.android.VpnPlaybackProtection
 import kotlinx.coroutines.runBlocking
@@ -151,6 +152,7 @@ actual fun PlatformPlayerSurface(
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
     sourceResponseHeaders: Map<String, String>,
+    clearKeys: String?,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     streamType: String?,
     useYoutubeChunkedPlayback: Boolean,
@@ -218,14 +220,26 @@ actual fun PlatformPlayerSurface(
         normalizeStreamType(streamType).orEmpty(),
         useYoutubeChunkedPlayback,
         initialPositionRequestKey.orEmpty(),
+        clearKeys.orEmpty(),
     )
+
+    // libmpv decrypts ClearKey DASH and MP4 through FFmpeg, but FFmpeg's HLS demuxer rejects
+    // SAMPLE-AES-CTR key tags, so an encrypted HLS stream stays on ExoPlayer.
+    val clearKeysNeedExoPlayer = clearKeys != null && remember(sourceUrl, sourceResponseHeaders, streamType) {
+        playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
+            .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
+    }
 
     // Casting is done by the app-wide Cast integration, not per player engine.
     val surfaceOnControllerReady: (PlayerEngineController) -> Unit = onControllerReady
     val surfaceOnSnapshot: (PlayerPlaybackSnapshot) -> Unit = onSnapshot
     val surfaceOnError: (String?) -> Unit = onError
 
-    val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
+    val requestedEngine = if (clearKeysNeedExoPlayer) {
+        AndroidPlaybackEngine.ExoPlayer
+    } else {
+        playbackEngine ?: playerSettings.androidPlaybackEngine
+    }
     val activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
     }
@@ -245,6 +259,7 @@ actual fun PlatformPlayerSurface(
             sourceAudioUrl = sourceAudioUrl,
             sourceHeaders = sourceHeaders,
             sourceResponseHeaders = sourceResponseHeaders,
+            clearKeys = clearKeys,
             externalSubtitles = externalSubtitles,
             streamType = streamType,
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
@@ -305,6 +320,7 @@ private fun ExoPlayerSurface(
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
     sourceResponseHeaders: Map<String, String>,
+    clearKeys: String?,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     streamType: String?,
     useYoutubeChunkedPlayback: Boolean,
@@ -354,7 +370,15 @@ private fun ExoPlayerSurface(
         normalizedStreamType.orEmpty(),
         useYoutubeChunkedPlayback,
         initialPositionRequestKey.orEmpty(),
+        clearKeys.orEmpty(),
     )
+    // ClearKey DRM answered locally from the stream's keys; null for clear streams.
+    val drmSessionManagerProvider = remember(clearKeys) {
+        clearKeys?.let { keys ->
+            Log.i(TAG, "DRM: ClearKey with ${keys.count { it == ',' } + 1} key(s)")
+            androidx.media3.exoplayer.drm.DrmSessionManagerProvider { ClearKeyDrmSessionManager(keys) }
+        }
+    }
     // Tracks whether an ASS track was actively selected and video effects need activation.
     // When this flips to true, the player remember key changes and player rebuilds with effects.
     var videoEffectsNeeded by remember(playerSourceKey) { mutableStateOf(false) }
@@ -477,7 +501,9 @@ private fun ExoPlayerSurface(
             return
         }
         if (!sourceAudioUrl.isNullOrBlank()) {
-            val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+            val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).apply {
+                drmSessionManagerProvider?.let(::setDrmSessionManagerProvider)
+            }
             aiostreamsAss?.let { mediaSourceFactory.setSubtitleParserFactory(it.scripts()) }
             val videoSource = mediaSourceFactory.createMediaSource(videoMediaItem)
             val audioSource = mediaSourceFactory.createMediaSource(playbackMediaItemFromUrl(sourceAudioUrl))
@@ -499,6 +525,7 @@ private fun ExoPlayerSurface(
         sourceAudioUrl,
         sanitizedSourceHeaders,
         sanitizedSourceResponseHeaders,
+        drmSessionManagerProvider,
         normalizedStreamType,
         useYoutubeChunkedPlayback,
         effectiveDecoderPriority,
@@ -597,7 +624,8 @@ private fun ExoPlayerSurface(
                 context = context,
                 dataSourceFactory = dataSourceFactory,
                 extractorsFactory = extractorsFactory,
-                renderersFactory = renderersFactory
+                renderersFactory = renderersFactory,
+                drmSessionManagerProvider = drmSessionManagerProvider,
             ).also { builtPlayer ->
                 // Apply video effects only when ASS track was detected as selected.
                 // On first init videoEffectsNeeded is false. When onTracksChanged
@@ -618,7 +646,7 @@ private fun ExoPlayerSurface(
             val mediaSourceFactory = DefaultMediaSourceFactory(
                 dataSourceFactory,
                 extractorsFactory,
-            )
+            ).apply { drmSessionManagerProvider?.let(::setDrmSessionManagerProvider) }
             aiostreamsAss?.let { mediaSourceFactory.setSubtitleParserFactory(it.scripts()) }
 
             playerBuilder
@@ -719,6 +747,8 @@ private fun ExoPlayerSurface(
                 "mime=${mediaItem.localConfiguration?.mimeType ?: "auto"} " +
                 "startPositionMs=${requestedStartPositionMs ?: 0L}",
         )
+        // A Usenet engine link's startup is timed from here to its first frame.
+        UsenetPlayback.markStartup(sourceUrl, "prepare")
         exoPlayer.setPlaybackMediaItem(mediaItem, requestedStartPositionMs)
         exoPlayer.prepare()
         if (fallbackStartPositionMs == null) {
@@ -899,6 +929,7 @@ private fun ExoPlayerSurface(
                     else -> "UNKNOWN($playbackState)"
                 }
                 Log.d(TAG, "onPlaybackStateChanged: $stateName")
+                if (playbackState == Player.STATE_READY) UsenetPlayback.markStartup(sourceUrl, "player_ready")
                 InAppLogger.debug("ExoPlayer/Android", "state=$stateName playWhenReady=${exoPlayer.playWhenReady}")
                 Log.i(
                     PLAYER_DIAGNOSTIC_TAG,
@@ -945,6 +976,8 @@ private fun ExoPlayerSurface(
                         "elapsedMs=${diagnosticElapsedSince(playbackDiagnostics.prepareStartedAtMs)} " +
                         "positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}",
                 )
+                // The frame is on screen: a Usenet release's startup ends here, before it reports playing.
+                UsenetPlayback.onFirstFrame(sourceUrl)
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
@@ -979,6 +1012,7 @@ private fun ExoPlayerSurface(
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 Log.d(TAG, "onTracksChanged: ${tracks.groups.size} groups total")
+                if (!tracks.isEmpty) UsenetPlayback.markStartup(sourceUrl, "tracks_known")
                 InAppLogger.info("ExoPlayer/Android", "tracksChanged groups=${tracks.groups.size}")
                 exoPlayer.logCurrentTracks("onTracksChanged")
                 exoPlayer.logSelectedPlaybackDetails("onTracksChanged")
@@ -1110,10 +1144,23 @@ private fun ExoPlayerSurface(
 
         exoPlayer.addListener(listener)
         exoPlayer.addAnalyticsListener(analyticsListener)
+        val usenetStartupListener = object : AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                UsenetPlayback.markStartup(sourceUrl, "decoder_ready")
+                UsenetPlayback.markStartupValue(sourceUrl, "decoder_init_duration", initializationDurationMs)
+            }
+        }
+        exoPlayer.addAnalyticsListener(usenetStartupListener)
         onDispose {
             PlayerPictureInPictureManager.registerPausePlaybackCallback(null)
             exoPlayer.removeListener(listener)
             exoPlayer.removeAnalyticsListener(analyticsListener)
+            exoPlayer.removeAnalyticsListener(usenetStartupListener)
             playerViewRef?.keepScreenOn = false
             subtitleSelectionJob?.cancel()
             sidecarController.stopSidecarAddonSubtitle(clearView = true)

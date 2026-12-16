@@ -21,6 +21,10 @@ import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Custom Application class that implements [SingletonImageLoader.Factory] to guarantee
@@ -82,6 +86,20 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.app.features.livetv.LiveTvHost.onDemandReady = { com.nuvio.app.livetv.LiveTv.get(this).onDemandReady.value }
         com.nuvio.app.features.livetv.LiveTvHost.calendarBell = { imdb, name -> com.nuvio.app.livetv.ui.rememberLiveTvBell(imdb, name) }
         com.nuvio.app.features.livetv.LiveTvHost.zap = { key, delta -> com.nuvio.app.livetv.ui.zapLiveTv(this, key, delta) }
+        com.nuvio.app.features.livetv.LiveTvHost.seriesResolve = { request ->
+            com.nuvio.app.livetv.data.SeriesChannels.resolve(this, request)
+        }
+        com.nuvio.app.features.livetv.LiveTvHost.seriesChannelActive = { item, imdbId ->
+            com.nuvio.app.livetv.data.SeriesChannels.isSeriesChannelActive(this, item, imdbId)
+        }
+        com.nuvio.app.features.livetv.LiveTvHost.seriesChannelToggle = { item, imdbId, poster ->
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                com.nuvio.app.livetv.data.SeriesChannels.toggleSeriesChannel(this@NuvioApplication, item, imdbId, poster)
+            }
+        }
+        com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog = { item, imdbId, poster, onDone ->
+            com.nuvio.app.livetv.ui.AddToChannelHost(item, imdbId, poster, onDone)
+        }
         com.nuvio.app.features.livetv.LiveTvHost.nowPlaying = { key -> com.nuvio.app.livetv.ui.liveTvNowPlaying(key) }
         com.nuvio.app.features.livetv.LiveTvHost.screen = { modifier, onPlay ->
             com.nuvio.app.livetv.ui.LiveTvScreen(modifier, onPlay)

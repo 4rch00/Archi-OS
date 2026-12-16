@@ -28,6 +28,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,9 +41,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nuvio.app.livetv.LiveTv
 import com.nuvio.app.livetv.model.ChannelSort
+import com.nuvio.app.livetv.model.ZapMode
 import com.nuvio.app.livetv.model.LiveTvGroupTags
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.data.addonCatalogPlaylist
+import com.nuvio.app.livetv.data.toCustomEntry
 import com.nuvio.app.livetv.record.SmbClient
 import com.nuvio.app.livetv.record.SmbConfig
 import com.nuvio.app.livetv.record.SmbSettings
@@ -127,6 +130,12 @@ fun LiveTvSettingsContent() {
                 listOf(stringResource(Res.string.live_tv_ui_as_in_the_playlist) to ChannelSort.PLAYLIST, stringResource(Res.string.live_tv_ui_by_number) to ChannelSort.NUMBER, stringResource(Res.string.live_tv_ui_by_name) to ChannelSort.NAME),
             ) { v -> change { it.copy(channelSort = v) } }
             ChoiceRow(
+                stringResource(Res.string.live_tv_ui_channel_up_down_within),
+                if (settings.zapMode == ZapMode.GROUP) stringResource(Res.string.live_tv_ui_current_group) else stringResource(Res.string.live_tv_ui_all_channels_choice),
+                listOf(stringResource(Res.string.live_tv_ui_current_group) to ZapMode.GROUP, stringResource(Res.string.live_tv_ui_all_channels_choice) to ZapMode.ALL),
+            ) { v -> change { it.copy(zapMode = v) } }
+            SwitchRow(stringResource(Res.string.live_tv_ui_reverse_channel_up_down), "Up goes to the previous channel instead of the next one.", settings.reverseZap) { v -> change { it.copy(reverseZap = v) } }
+            ChoiceRow(
                 stringResource(Res.string.live_tv_ui_order_of_groups),
                 when (settings.groupSort) { "playlist" -> stringResource(Res.string.live_tv_ui_as_in_the_playlist); "name" -> "A to Z"; else -> "Mine" },
                 listOf("Mine (long-press a group to move it)" to "custom", stringResource(Res.string.live_tv_ui_as_in_the_playlist) to "playlist", "A to Z" to "name"),
@@ -166,6 +175,142 @@ fun LiveTvSettingsContent() {
             }
             ActionLine(stringResource(Res.string.live_tv_ui_put_channels_back_in_playlist_order), "Forget the order you set with Move earlier / later.") { scope.launch { live.prefs.resetChannelOrder() } }
 
+            }
+            // Custom 24/7 series channels (managed here, like on TV; the aggregate playlist
+            // itself is kept out of the playlist lists below).
+            val seriesAggregate = playlists.firstOrNull { it.id == com.nuvio.app.livetv.data.SeriesChannels.AGGREGATE_ID }
+            val seriesEntries = seriesAggregate?.let {
+                com.nuvio.app.livetv.data.SeriesChannels.parseEntries(it.seriesEntries)
+            }.orEmpty()
+            var removeSeriesEntry by remember { mutableStateOf<com.nuvio.app.livetv.data.SeriesChannels.Entry?>(null) }
+            if (seriesEntries.isNotEmpty()) {
+                SettingsBlock(stringResource(Res.string.live_tv_series_channels_title), isTablet) {
+                    seriesEntries.forEach { entry ->
+                        ActionLine(
+                            title = entry.name.ifBlank { entry.seriesId },
+                            detail = stringResource(Res.string.live_tv_series_channel_remove),
+                        ) { removeSeriesEntry = entry }
+                    }
+                }
+            }
+            removeSeriesEntry?.let { entry ->
+                AlertDialog(
+                    onDismissRequest = { removeSeriesEntry = null },
+                    title = { Text(entry.name) },
+                    text = { Text(stringResource(Res.string.live_tv_series_channel_remove_confirm, entry.name)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            removeSeriesEntry = null
+                            scope.launch {
+                                live.repository.removeSeriesChannel(setOf(entry.seriesId))
+                                com.nuvio.app.core.ui.NuvioToastController.show(
+                                    getString(Res.string.live_tv_series_channel_removed_notice, entry.name)
+                                )
+                            }
+                        }) { Text(stringResource(Res.string.live_tv_series_channel_remove)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { removeSeriesEntry = null }) {
+                            Text(stringResource(Res.string.action_cancel))
+                        }
+                    },
+                )
+            }
+            // Build-your-own 24/7 channels (separate synced JSON store, see CustomChannels).
+            val homeState by com.nuvio.app.features.home.HomeRepository.uiState.collectAsStateWithLifecycle()
+            val catalogTitles = remember(homeState.sections) {
+                homeState.sections.flatMap { it.items }.distinctBy { "${it.type}:${it.id}" }
+            }
+            var customChannels by remember { mutableStateOf<List<com.nuvio.app.livetv.data.CustomChannelDef>>(emptyList()) }
+            var customRefreshTick by remember { mutableStateOf(0) }
+            LaunchedEffect(customRefreshTick) {
+                customChannels = live.repository.customChannels()
+            }
+            var editChannel by remember { mutableStateOf<com.nuvio.app.livetv.data.CustomChannelDef?>(null) }
+            var showCatalog by remember { mutableStateOf(false) }
+            var catalogTargetId by remember { mutableStateOf<String?>(null) }
+            var pendingItem by remember { mutableStateOf<com.nuvio.app.features.home.MetaPreview?>(null) }
+            var pendingMeta by remember { mutableStateOf<com.nuvio.app.features.details.MetaDetails?>(null) }
+            var removeCustomDef by remember { mutableStateOf<com.nuvio.app.livetv.data.CustomChannelDef?>(null) }
+            LaunchedEffect(pendingItem) {
+                val item = pendingItem ?: return@LaunchedEffect
+                val type = if (item.type.equals("tv", true) || item.type.equals("anime", true)) "series" else item.type
+                pendingMeta = runCatching {
+                    com.nuvio.app.features.details.MetaDetailsRepository.fetch(type = type, id = item.id)
+                }.getOrNull()
+                pendingItem = null
+            }
+            SettingsBlock(stringResource(Res.string.live_tv_custom_channels_title), isTablet) {
+                customChannels.forEach { def ->
+                    ActionLine(
+                        title = def.name,
+                        detail = "Custom 24/7 channel · ${def.entries.size} items · ${if (def.shuffle) "Shuffle" else "In order"}",
+                    ) { editChannel = def }
+                }
+                ActionLine(
+                    title = "+ New custom channel",
+                    detail = "Build a channel from shows and films",
+                ) { catalogTargetId = null; showCatalog = true }
+            }
+            if (showCatalog) {
+                CatalogTitlePickerDialog(
+                    items = catalogTitles,
+                    onDismiss = { showCatalog = false },
+                    onPick = { pendingItem = it; showCatalog = false },
+                )
+            }
+            pendingMeta?.let { meta ->
+                AddToChannelDialog(
+                    title = meta.name,
+                    seasons = metaSeasonOptions(meta),
+                    movie = metaMovieEntry(meta),
+                    existingChannels = customChannels,
+                    initialChannelId = catalogTargetId,
+                    onDismiss = { pendingMeta = null; catalogTargetId = null },
+                    onConfirm = { targetId, newName, shuffle, entries ->
+                        scope.launch {
+                            val customEntries = entries.map { it.toCustomEntry() }
+                            if (targetId == null) {
+                                live.repository.createCustomChannel(newName, meta.poster, shuffle, customEntries)
+                            } else {
+                                live.repository.addEntriesToCustomChannel(targetId, customEntries)
+                            }
+                            customRefreshTick++
+                        }
+                        pendingMeta = null
+                        catalogTargetId = null
+                    },
+                )
+            }
+            editChannel?.let { def ->
+                EditCustomChannelDialog(
+                    def = def,
+                    onDismiss = { editChannel = null },
+                    onAddTitle = { catalogTargetId = def.id; showCatalog = true; editChannel = null },
+                    onSave = { updated ->
+                        scope.launch { live.repository.updateCustomChannel(updated); customRefreshTick++ }
+                        editChannel = null
+                    },
+                    onRemoveChannel = { removeCustomDef = def },
+                )
+            }
+            removeCustomDef?.let { def ->
+                AlertDialog(
+                    onDismissRequest = { removeCustomDef = null },
+                    title = { Text("Remove this 24/7 channel?") },
+                    text = { Text("\"${def.name}\" will be taken out of Live TV. Its recordings stay.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            removeCustomDef = null
+                            scope.launch { live.repository.removeCustomChannel(def.id); customRefreshTick++ }
+                        }) { Text("Remove") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { removeCustomDef = null }) {
+                            Text(stringResource(Res.string.action_cancel))
+                        }
+                    },
+                )
             }
             SettingsBlock(stringResource(Res.string.live_tv_ui_guide), isTablet) {
             SwitchRow(stringResource(Res.string.live_tv_ui_24_hour_clock), null, settings.use24HourClock) { v -> change { it.copy(use24HourClock = v) } }
@@ -487,7 +632,7 @@ fun LiveTvSettingsContent() {
     }
     if (showPlaylists) {
         PlaylistsDialog(
-            playlists = playlists,
+            playlists = playlists.filterNot { it.isSeries },
             epgs = epgs,
             onDismiss = { showPlaylists = false },
             onAdd = { showAddPlaylist = true },
@@ -512,7 +657,7 @@ fun LiveTvSettingsContent() {
     }
     if (showPlaylistVisibility) {
         PlaylistVisibilityDialog(
-            playlists = playlists,
+            playlists = playlists.filterNot { it.isSeries },
             hidden = user.hiddenPlaylists,
             onToggle = sources::setPlaylistVisible,
             onDismiss = { showPlaylistVisibility = false },

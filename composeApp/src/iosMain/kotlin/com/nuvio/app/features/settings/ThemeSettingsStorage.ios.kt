@@ -19,6 +19,7 @@ actual object ThemeSettingsStorage {
     private const val navBarStyleKey = "nav_bar_style"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private const val musicTabEnabledKey = "music_tab_enabled"
+    private const val navMoreHiddenKey = "nav_more_hidden"
     private const val youtubeTabEnabledKey = "youtube_tab_enabled"
     private const val liveTvTabEnabledKey = "live_tv_tab_enabled"
     private const val navPinnedTabsKey = "nav_pinned_tabs"
@@ -127,6 +128,16 @@ actual object ThemeSettingsStorage {
 
     actual fun saveMusicTabEnabled(enabled: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(musicTabEnabledKey))
+    }
+
+    actual fun loadNavMoreHidden(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(navMoreHiddenKey)
+        return if (defaults.objectForKey(key) != null) defaults.boolForKey(key) else null
+    }
+
+    actual fun saveNavMoreHidden(hidden: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(hidden, forKey = ProfileScopedKey.of(navMoreHiddenKey))
     }
 
     actual fun loadNavPinnedTabs(): String? =

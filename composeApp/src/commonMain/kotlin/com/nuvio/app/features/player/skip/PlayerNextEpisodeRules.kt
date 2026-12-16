@@ -110,6 +110,17 @@ object PlayerNextEpisodeRules {
         }
     }
 
+    fun postCreditsSkipStartMs(
+        skipIntervals: List<SkipInterval>,
+        durationMs: Long,
+    ): Long? =
+        skipIntervals
+            .filter {
+                it.startTime.isFinite() &&
+                    it.internalSkipAction(skipIntervals, durationMs)?.skipsToPostCredits == true
+            }
+            .minOfOrNull { (it.startTime * 1_000.0).toLong() }
+
     /**
      * How far a movie is into its ending, for the More Like This card:
      * 0 = not yet, 1 = last 4 minutes, 2 = last 30 seconds, 3 = playback ended.

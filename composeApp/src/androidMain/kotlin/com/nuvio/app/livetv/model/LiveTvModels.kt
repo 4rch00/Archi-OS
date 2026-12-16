@@ -51,9 +51,30 @@ data class PlaylistSource(
      * When [enabled] last changed (epoch ms; 0 = never, or saved before this existed). Synced: for
      * add-on lists the most recent on/off change wins across devices (see TvAddonEnabled).
      */
-    val enabledAt: Long = 0L
+    val enabledAt: Long = 0L,
+    /**
+     * Series channels ([sourceType] "series"): one series turned into a 24/7 channel. [seriesId]
+     * is the series' canonical id (its IMDb id when it has one), [seriesType] the type its streams
+     * and meta are asked for ("series" normally), [seriesPoster] its artwork, and [seriesAnchorMs]
+     * when its episode loop starts. The episode order itself is saved beside the playlist file
+     * (see SeriesChannels), not here.
+     */
+    val seriesId: String = "",
+    val seriesType: String = "series",
+    val seriesPoster: String = "",
+    val seriesAnchorMs: Long = 0L,
+    /**
+     * The aggregate "Nuvio One 24/7" playlist only: every series channel it carries, as a JSON
+     * array of {i,t,a,n,p} entries (series id, type, loop anchor, title, poster — see
+     * SeriesChannels.Entry). Blank on a legacy one-series playlist, which uses the fields above.
+     */
+    val seriesEntries: String = ""
 ) {
-    val isXtream: Boolean get() = xtreamServer.isNotBlank()
+    /** Series running as 24/7 channels: one legacy series, or the aggregate playlist's entries. */
+    val isSeries: Boolean
+        get() = sourceType == SERIES_TYPE && (seriesId.isNotBlank() || seriesEntries.isNotBlank()) && !isStalker
+
+    val isXtream: Boolean get() = !isStalker && !isAddon && !isSeries && xtreamServer.isNotBlank()
 
     val isStalker: Boolean get() = stalkerPortal.isNotBlank()
 
@@ -84,6 +105,9 @@ data class PlaylistSource(
     companion object {
         /** [sourceType] of an add-on channel list. */
         const val ADDON_TYPE = "addon"
+
+        /** [sourceType] of a series running as a 24/7 channel. */
+        const val SERIES_TYPE = "series"
 
         /**
          * A typed or pasted link made safe: dashes that only look like "-" (the longer dashes a

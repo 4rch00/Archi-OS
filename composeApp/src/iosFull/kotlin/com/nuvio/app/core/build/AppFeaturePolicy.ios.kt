@@ -8,6 +8,9 @@ actual object AppFeaturePolicy {
     actual val accountDeletionEnabled: Boolean = false
     actual val personalMediaAddonCopyEnabled: Boolean = false
     actual val p2pEnabled: Boolean = true
+    // Off on this fork for now: the iOS engine-as-library linking (xcframework + project changes)
+    // is not ported yet. Android is unaffected.
+    actual val usenetEnabled: Boolean = false
     actual val trailerPlaybackMode: TrailerPlaybackMode = TrailerPlaybackMode.IN_APP
     actual val heroTrailerPlaybackSupported: Boolean = false
     actual val inAppUpdaterEnabled: Boolean = false

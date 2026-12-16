@@ -35,6 +35,7 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     extractorsFactory: ExtractorsFactory = DefaultExtractorsFactory(),
     renderersFactory: RenderersFactory = DefaultRenderersFactory(context),
     audioDelayUsProvider: () -> Long = { 0L },
+    drmSessionManagerProvider: androidx.media3.exoplayer.drm.DrmSessionManagerProvider? = null,
 ): ExoPlayer {
     val assHandler = AssHandler()
     val assSubtitleParserFactory = CompatAssSubtitleParserFactory(assHandler)
@@ -46,7 +47,7 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     val mediaSourceFactory = DefaultMediaSourceFactory(
         dataSourceFactory,
         assExtractorsFactory
-    )
+    ).apply { drmSessionManagerProvider?.let(::setDrmSessionManagerProvider) }
     mediaSourceFactory.setSubtitleParserFactory(assSubtitleParserFactory)
 
     // Wrap the renderers factory with AssRenderersFactory to add a

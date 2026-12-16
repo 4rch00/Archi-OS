@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liskovsoft.mediaserviceinterfaces.data.CommentItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
+import com.liskovsoft.mediaserviceinterfaces.data.NotificationState
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
@@ -32,6 +33,7 @@ data class YtVideoInfo(
     val authorImage: String?,
     val subscribers: String?,
     val likeCount: String?,
+    val dislikeCount: String? = null,
     val liked: Boolean,
     val disliked: Boolean,
     val subscribed: Boolean,
@@ -39,13 +41,20 @@ data class YtVideoInfo(
     val newestCommentsKey: String?,
     val liveChatKey: String?,
     /** The video's chapters, as (title, start in ms). */
-    val chapters: List<Pair<String, Long>>
+    val chapters: List<Pair<String, Long>>,
+    /** The description under the title on the watch page; null when YouTube gives none. */
+    val description: String? = null,
+    val viewCount: String? = null,
+    val publishedDate: String? = null,
+    /** Bell notification levels for a subscribed channel, as (title, selected). */
+    val notificationStates: List<Pair<String, Boolean>> = emptyList()
 )
 
 data class YtPlaylistRow(val id: String, val title: String, val contains: Boolean)
 
 data class YtComment(
     val author: String,
+    val authorImage: String? = null,
     val text: String,
     val likes: String?,
     val published: String?,
@@ -109,6 +118,7 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
     private var videoId: String? = null
     private var nextCommentsKey: String? = null
     private var nextRepliesKey: String? = null
+    private var notificationStateRefs: List<NotificationState> = emptyList()
     private var commentsGen = 0
     private var repliesGen = 0
 
@@ -128,7 +138,10 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
                 }
             }
             result.fold(
-                onSuccess = { (meta, signed) -> _state.update { it.copy(info = toInfo(id, meta), loading = false, signedIn = signed) } },
+                onSuccess = { (meta, signed) ->
+                    notificationStateRefs = meta.notificationStates?.toList().orEmpty()
+                    _state.update { it.copy(info = toInfo(id, meta), loading = false, signedIn = signed) }
+                },
                 onFailure = {
                     Log.e(TAG, "couldn't load details for $id", it)
                     _state.update { s -> s.copy(loading = false, message = runBlocking { getString(Res.string.youtube_ui_video_details_failed) }) }
@@ -145,13 +158,20 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
         authorImage = m.authorImageUrl?.takeIf { it.isNotBlank() },
         subscribers = m.subscriberCount,
         likeCount = m.likeCount,
+        dislikeCount = m.dislikeCount?.takeIf { it.isNotBlank() },
         liked = m.likeStatus == MediaItemMetadata.LIKE_STATUS_LIKE,
         disliked = m.likeStatus == MediaItemMetadata.LIKE_STATUS_DISLIKE,
         subscribed = m.isSubscribed,
         commentsKey = m.commentsKey,
         newestCommentsKey = m.newestCommentsKey,
         liveChatKey = m.liveChatKey?.takeIf { it.isNotBlank() },
-        chapters = m.chapters.orEmpty().mapNotNull { c -> c.title?.takeIf { it.isNotBlank() }?.let { it to c.startTimeMs } }
+        chapters = m.chapters.orEmpty().mapNotNull { c -> c.title?.takeIf { it.isNotBlank() }?.let { it to c.startTimeMs } },
+        description = m.description?.takeIf { it.isNotBlank() },
+        viewCount = m.viewCount?.takeIf { it.isNotBlank() },
+        publishedDate = m.publishedDate?.takeIf { it.isNotBlank() },
+        notificationStates = m.notificationStates?.map { state ->
+            state.title.orEmpty() to state.isSelected
+        } ?: emptyList()
     )
 
     private fun item(info: YtVideoInfo) = YouTubeMediaItem.fromIds(info.videoId, info.channelId)
@@ -187,6 +207,16 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
         act(if (disliked) runBlocking { getString(Res.string.youtube_ui_dislike_removed) } else runBlocking { getString(Res.string.youtube_ui_disliked) },
             { if (disliked) media.removeDislikeObserve(item(it)) else media.setDislikeObserve(item(it)) },
             { it.copy(disliked = !disliked, liked = false) })
+    }
+
+    /** Sets the channel's bell level (all / personalized / none), as the official app's menu does. */
+    fun setNotificationLevel(index: Int) {
+        val target = notificationStateRefs.getOrNull(index) ?: return
+        act(
+            runBlocking { getString(Res.string.youtube_watch_notifications_updated) },
+            { service.notificationsService.setNotificationStateObserve(target) },
+            { info -> info.copy(notificationStates = info.notificationStates.mapIndexed { i, pair -> pair.first to (i == index) }) }
+        )
     }
 
     fun toggleSubscribe() {
@@ -259,6 +289,7 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
 
     private fun toComment(c: CommentItem) = YtComment(
         author = c.authorName.orEmpty(),
+        authorImage = c.authorPhoto?.takeIf { it.isNotBlank() },
         text = c.message.orEmpty(),
         likes = c.likeCount,
         published = c.publishedDate,
@@ -330,7 +361,13 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
     private fun fetchComments(key: String, gen: Int) {
         _state.update { it.copy(commentsLoading = true) }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { service.commentsService.getCommentsObserve(key).blockingFirst() } }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    service.commentsService.getCommentsObserve(key)
+                        .timeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .blockingFirst()
+                }
+            }
             // An answer for an order you've since left isn't wanted.
             if (gen != commentsGen) return@launch
             val group = result.getOrNull()
@@ -338,7 +375,10 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
             _state.update { s ->
                 s.copy(
                     commentsLoading = false,
-                    comments = s.comments + group?.comments.orEmpty().filter { !it.isEmpty }.map(::toComment),
+                    // Keep anything with actual text: the engine's isEmpty() means "has no
+                    // replies endpoint", which is true for most replies themselves.
+                    comments = s.comments + group?.comments.orEmpty()
+                        .filter { !it.message.isNullOrBlank() || !it.authorName.isNullOrBlank() }.map(::toComment),
                     canLoadMoreComments = group?.nextCommentsKey != null,
                     message = if (result.isFailure) "Couldn't load comments." else null
                 )
@@ -370,14 +410,21 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
     private fun fetchReplies(key: String, gen: Int) {
         _state.update { it.copy(repliesLoading = true) }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { service.commentsService.getCommentsObserve(key).blockingFirst() } }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    service.commentsService.getCommentsObserve(key)
+                        .timeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .blockingFirst()
+                }
+            }
             if (gen != repliesGen) return@launch
             val group = result.getOrNull()
             nextRepliesKey = group?.nextCommentsKey
             _state.update { s ->
                 s.copy(
                     repliesLoading = false,
-                    replies = s.replies + group?.comments.orEmpty().filter { !it.isEmpty }.map(::toComment),
+                    replies = s.replies + group?.comments.orEmpty()
+                        .filter { !it.message.isNullOrBlank() || !it.authorName.isNullOrBlank() }.map(::toComment),
                     canLoadMoreReplies = group?.nextCommentsKey != null,
                     message = if (result.isFailure) "Couldn't load replies." else null
                 )

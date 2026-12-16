@@ -1320,6 +1320,8 @@ fun MetaDetailsScreen(
                                                             onRateClick = openTitleRating,
                                                             bellImdb = meta.id.takeIf { it.startsWith("tt") && meta.type.equals("series", true) },
                                                             bellName = meta.name,
+                                                            seriesItem = if (meta.type.equals("series", true) || meta.type.equals("movie", true)) meta.toMetaPreview() else null,
+                                                            seriesImdbId = meta.imdbId ?: meta.id.takeIf { it.startsWith("tt") },
                                                         )
                                                     }
                                                 } else {
@@ -2525,6 +2527,10 @@ private fun ConfiguredMetaSections(
                     onRateClick = onRateClick,
                     bellImdb = meta.id.takeIf { it.startsWith("tt") && meta.type.equals("series", true) },
                     bellName = meta.name,
+                    seriesItem = if (meta.type.equals("series", true) || meta.type.equals("movie", true)) meta.toMetaPreview() else null,
+                    seriesImdbId = meta.imdbId ?: meta.id.takeIf { it.startsWith("tt") },
+                    pinnedDetailActions = settings.pinnedDetailActions,
+                    hideDetailMoreButton = settings.hideDetailMoreButton,
                 )
             }
             MetaScreenSectionKey.OVERVIEW -> {

@@ -37,6 +37,53 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * The sender-known-keys manifest riding inside a sync snapshot (`_sync_known_keys`), as on TV:
+ * which top-level keys, and which playlist fields, this build can write. Receivers only delete a
+ * local key the sender knew about and has now dropped — an older sender's snapshot (no manifest)
+ * deletes nothing, so newer keys survive a round trip through an old build instead of being wiped.
+ * Absent/garbled manifest = preserve-only.
+ */
+internal object SyncManifest {
+    const val KEY = "_sync_known_keys"
+
+    /** Playlist fields an older encoder omits: absent in a sender's row means "can't write", not "cleared". */
+    val SERIES_FIELDS = setOf("seriesId", "seriesType", "seriesPoster", "seriesAnchorMs", "seriesEntries")
+
+    /** Every field mobile's encodePlaylists can emit. */
+    val PLAYLIST_FIELDS: Set<String> = setOf(
+        "id", "name", "url", "enabled", "enabledAt", "userAgent", "useEmbeddedEpg",
+        "xtreamServer", "xtreamUsername", "xtreamPassword", "lastUpdatedMs", "lastError", "channelCount",
+        "importVod", "importLive", "streamFormat", "serverTimezone", "catchupNoHlsSince",
+        "logoSource", "stalkerPortal", "stalkerMac", "sourceType", "addonType", "addonCatalog",
+        "seriesId", "seriesType", "seriesPoster", "seriesAnchorMs", "seriesEntries"
+    )
+
+    data class Parsed(val keys: Set<String>, val playlistFields: Set<String>)
+
+    fun entry(keys: Collection<String>, playlistFields: Collection<String>): JSONObject? {
+        val sortedKeys = keys.toSortedSet()
+        if (sortedKeys.isEmpty()) return null
+        val payload = JSONObject().put("v", 1)
+            .put("keys", JSONArray(sortedKeys.toList()))
+            .put("playlistFields", JSONArray(playlistFields.toSortedSet().toList()))
+        return JSONObject().put("t", "str").put("v", payload.toString())
+    }
+
+    fun parse(data: JSONObject?): Parsed? {
+        val e = data?.optJSONObject(KEY) ?: return null
+        if (e.optString("t") != "str") return null
+        val payload = runCatching { JSONObject(e.optString("v")) }.getOrNull() ?: return null
+        val arr = payload.optJSONArray("keys") ?: return null
+        val keys = (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.toSet()
+        if (keys.isEmpty()) return null
+        val fieldsArr = payload.optJSONArray("playlistFields")
+        val fields = if (fieldsArr == null) emptySet()
+        else (0 until fieldsArr.length()).map { fieldsArr.optString(it) }.filter { it.isNotBlank() }.toSet()
+        return Parsed(keys, fields)
+    }
+}
+
 class LiveTvPreferences(
     context: Context,
     private val profileManager: com.nuvio.app.livetv.data.LiveTvProfile
@@ -65,6 +112,14 @@ class LiveTvPreferences(
     private object Keys {
         val playlists = stringPreferencesKey("playlists")
         val addonChannels = stringPreferencesKey("addon_channels")
+        /**
+         * Build-your-own 24/7 channel definitions (see CustomChannels). Never written to this
+         * store: the JSON lives in its own file per profile and is mirrored through sync under
+         * this name, so it can never be clobbered by, or clobber, the playlists payload. The
+         * manifest still claims it (knownSyncBaseKeys reflects these fields), so a sender that
+         * knows it deletes it everywhere by absence — and older builds just preserve it.
+         */
+        val customChannels = stringPreferencesKey("custom_channels")
         val epgs = stringPreferencesKey("epg_sources")
 
         val showInSidebar = booleanPreferencesKey("show_in_sidebar")
@@ -1425,6 +1480,36 @@ class LiveTvPreferences(
         MusicLibrary.playlists.drop(1).map { }
     )
 
+    /** Base names of every key this build knows (synced or not), minus the never-synced ones. */
+    private fun knownSyncBaseKeys(): Set<String> {
+        val names = HashSet<String>()
+        runCatching {
+            Keys::class.java.declaredFields.forEach { f ->
+                f.isAccessible = true
+                val v = f.get(Keys) ?: return@forEach
+                if (v is Preferences.Key<*>) names += v.name
+            }
+        }
+        names += setOf(TvAddonEnabled.KEY, "profile_seeded")
+        names.removeAll(SYNC_EXCLUDED_BASE)
+        names.remove(SyncManifest.KEY)
+        return names
+    }
+
+    /** Profile ids whose custom-channel definitions this device carries or may receive. */
+    private fun customProfileIds(extra: Collection<Int> = emptyList()): Set<Int> {
+        val ids = mutableSetOf(profileManager.activeProfileId.value)
+        ids += extra
+        runCatching {
+            java.io.File(appContext.filesDir, "livetv")
+                .listFiles { f -> f.name.startsWith("custom_channels_p") && f.extension == "json" }
+                ?.forEach { f ->
+                    CustomChannels.profileIdOfSyncKey(f.name.removeSuffix(".json"))?.let { ids += it }
+                }
+        }
+        return ids
+    }
+
     /**
      * Everything worth carrying to another TV, as JSON: sources, settings, favorites, hidden
      * channels, groups, renames and EPG assignments. Left out: what this TV last watched, and
@@ -1460,6 +1545,18 @@ class LiveTvPreferences(
             } ?: return@forEach
             out.put(name, entry)
         }
+        // Custom 24/7 channel definitions travel as their own keys, mirrored from their separate
+        // per-profile JSON files (see CustomChannels): never through the playlists payload.
+        customProfileIds().forEach { pid ->
+            val file = CustomChannels.definitionsFile(appContext.filesDir, pid)
+            val text = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
+            if (!text.isNullOrBlank()) {
+                out.put(CustomChannels.syncKeyName(pid), JSONObject().put("t", "str").put("v", text))
+            }
+        }
+        // Which keys (and playlist fields) this build knows, so receivers only delete
+        // keys a sender actually knew about (see SyncManifest).
+        SyncManifest.entry(knownSyncBaseKeys(), SyncManifest.PLAYLIST_FIELDS)?.let { out.put(SyncManifest.KEY, it) }
         // Liked Songs and Music playlists (shared with the other apps too).
         runCatching { MusicLibrarySync.export(appContext) }
             .getOrNull()
@@ -1483,19 +1580,27 @@ class LiveTvPreferences(
         store.edit { p ->
             val localPlaylists = decodePlaylists(p[Keys.playlists]).associateBy { it.id }
             val localEpgs = decodeEpgs(p[Keys.epgs]).associateBy { it.id }
-            // Remove synced keys the other TV doesn't have, then write everything it does.
+            val manifest = SyncManifest.parse(data)
+            // Remove synced keys the other TV doesn't have — but only keys that TV's build
+            // knew about (its manifest): a snapshot from an older build must not delete
+            // keys it never had. No manifest = delete nothing.
             p.asMap().keys.filter {
                 it.name !in SYNC_EXCLUDED &&
                     it.name !in MusicLibrarySync.KEYS &&
+                    it.name != SyncManifest.KEY &&
+                    manifest != null &&
+                    it.name.replace(PROFILE_SUFFIX, "") in manifest.keys &&
                     !data.has(it.name)
             }.forEach {
                 @Suppress("UNCHECKED_CAST")
                 p.remove(it as Preferences.Key<Any>)
             }
             data.keys().forEach { name ->
-                if (name in SYNC_EXCLUDED) return@forEach
+                if (name in SYNC_EXCLUDED || name == SyncManifest.KEY) return@forEach
                 // The Music library is written to its own store below, not to Live TV's.
                 if (name in MusicLibrarySync.KEYS) return@forEach
+                // Custom 24/7 definitions live in their own files, applied below — never in this store.
+                if (name.replace(PROFILE_SUFFIX, "") == Keys.customChannels.name) return@forEach
                 val e = data.optJSONObject(name) ?: return@forEach
                 when (e.optString("t")) {
                     "b" -> p[booleanPreferencesKey(name)] = e.optBoolean("v")
@@ -1511,11 +1616,23 @@ class LiveTvPreferences(
                         if (name == Keys.playlists.name) {
                             v = encodePlaylists(decodePlaylists(v).map { r ->
                                 localPlaylists[r.id]?.let { l ->
-                                    if (l.url != r.url || l.xtreamServer != r.xtreamServer || l.xtreamUsername != r.xtreamUsername ||
-                                        l.xtreamPassword != r.xtreamPassword || l.userAgent != r.userAgent || l.streamFormat != r.streamFormat ||
-                                        l.stalkerPortal != r.stalkerPortal || l.stalkerMac != r.stalkerMac
+                                    // A sender that can't write series fields (older/mobile encoder)
+                                    // must not blank this device's 24/7 entries: keep the local ones.
+                                    val senderWritesSeries = manifest != null &&
+                                        SyncManifest.SERIES_FIELDS.all { it in manifest.playlistFields }
+                                    val base = if (!senderWritesSeries && l.isSeries) {
+                                        r.copy(
+                                            seriesId = l.seriesId, seriesType = l.seriesType, seriesPoster = l.seriesPoster,
+                                            seriesAnchorMs = l.seriesAnchorMs, seriesEntries = l.seriesEntries
+                                        )
+                                    } else r
+                                    if (l.url != base.url || l.xtreamServer != base.xtreamServer || l.xtreamUsername != base.xtreamUsername ||
+                                        l.xtreamPassword != base.xtreamPassword || l.userAgent != base.userAgent || l.streamFormat != base.streamFormat ||
+                                        l.stalkerPortal != base.stalkerPortal || l.stalkerMac != base.stalkerMac ||
+                                        l.seriesId != base.seriesId || l.seriesAnchorMs != base.seriesAnchorMs ||
+                                        l.seriesType != base.seriesType || l.seriesEntries != base.seriesEntries
                                     ) changed += r.id
-                                    r.copy(
+                                    base.copy(
                                         lastUpdatedMs = l.lastUpdatedMs, lastError = l.lastError, channelCount = l.channelCount,
                                         serverTimezone = l.serverTimezone, catchupNoHlsSince = l.catchupNoHlsSince
                                     )
@@ -1531,6 +1648,22 @@ class LiveTvPreferences(
                         p[stringPreferencesKey(name)] = v
                     }
                 }
+            }
+        }
+        // Custom 24/7 definitions: write each profile's file from the payload, or delete it when
+        // a sender that knows the key no longer carries it (the manifest's claim). A sender that
+        // never knew the key leaves local files untouched.
+        val payloadManifest = SyncManifest.parse(data)
+        val payloadProfileIds = data.keys().asSequence()
+            .mapNotNull { CustomChannels.profileIdOfSyncKey(it) }.toList()
+        customProfileIds(payloadProfileIds).forEach { pid ->
+            val keyName = CustomChannels.syncKeyName(pid)
+            val entry = data.optJSONObject(keyName)
+            val text = entry?.optString("v")
+            if (!text.isNullOrBlank()) {
+                CustomChannels.saveRaw(appContext.filesDir, pid, text)
+            } else if (entry != null || (payloadManifest != null && Keys.customChannels.name in payloadManifest.keys)) {
+                CustomChannels.delete(appContext.filesDir, pid)
             }
         }
         // Liked Songs and Music playlists: their own store, no Live TV reload for them.
@@ -1571,7 +1704,12 @@ class LiveTvPreferences(
                     stalkerMac = o.optString("stalkerMac"),
                     sourceType = o.optString("sourceType"),
                     addonType = o.optString("addonType"),
-                    addonCatalog = o.optString("addonCatalog")
+                    addonCatalog = o.optString("addonCatalog"),
+                    seriesId = o.optString("seriesId"),
+                    seriesType = o.optString("seriesType").ifBlank { "series" },
+                    seriesPoster = o.optString("seriesPoster"),
+                    seriesAnchorMs = o.optLong("seriesAnchorMs", 0L),
+                    seriesEntries = o.optString("seriesEntries")
                 )
             }
         }.getOrDefault(emptyList())
@@ -1597,6 +1735,8 @@ class LiveTvPreferences(
                     .put("logoSource", s.logoSource)
                     .put("stalkerPortal", s.stalkerPortal).put("stalkerMac", s.stalkerMac)
                     .put("sourceType", s.sourceType).put("addonType", s.addonType).put("addonCatalog", s.addonCatalog)
+                    .put("seriesId", s.seriesId).put("seriesType", s.seriesType).put("seriesPoster", s.seriesPoster)
+                    .put("seriesAnchorMs", s.seriesAnchorMs).put("seriesEntries", s.seriesEntries)
             )
         }
         return arr.toString()

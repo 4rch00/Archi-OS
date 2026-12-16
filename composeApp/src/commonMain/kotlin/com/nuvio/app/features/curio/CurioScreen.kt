@@ -105,6 +105,7 @@ import nuvio.composeapp.generated.resources.curio_empty
 import nuvio.composeapp.generated.resources.curio_empty_history
 import nuvio.composeapp.generated.resources.curio_empty_matches
 import nuvio.composeapp.generated.resources.curio_empty_type
+import nuvio.composeapp.generated.resources.channel_add_to_menu
 import nuvio.composeapp.generated.resources.curio_hero_details
 import nuvio.composeapp.generated.resources.curio_hero_library_add
 import nuvio.composeapp.generated.resources.curio_hero_library_remove
@@ -361,7 +362,14 @@ fun CurioScreen(
         }
         map
     }
-    val stats = remember(statsEntries, genresById) { buildCurioWatchStats(statsEntries, genresById) }
+    val stats = remember(statsEntries, genresById, watchedUiState.items, stored) {
+        buildCurioWatchStats(
+            statsEntries,
+            genresById,
+            watchedItems = watchedUiState.items,
+            ratedKeys = stored.reactions().loved + stored.reactions().liked,
+        )
+    }
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val profile = profileState.profiles.firstOrNull { it.profileIndex == profileId }
 
@@ -372,6 +380,7 @@ fun CurioScreen(
             loading = false,
             profileName = profile?.name,
             avatarColorHex = profile?.avatarColorHex,
+            onPosterClick = onPosterClick,
             onClose = { showStats = false },
         )
         return
@@ -951,6 +960,12 @@ private fun CurioTitleMenu(
     onRate: (CurioReaction) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showAddToChannel by remember { mutableStateOf(false) }
+    if (showAddToChannel) {
+        com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog?.invoke(item, null, item.poster) {
+            showAddToChannel = false
+        }
+    }
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Text(
             text = item.name,
@@ -961,30 +976,12 @@ private fun CurioTitleMenu(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        NuvioBottomSheetActionRow(title = stringResource(Res.string.curio_hero_details), onClick = onDetails)
-        NuvioBottomSheetActionRow(
-            title = stringResource(if (inLibrary) Res.string.curio_hero_library_remove else Res.string.curio_hero_library_add),
-            selected = inLibrary,
-            onClick = {
-                onToggleLibrary()
-                onDismiss()
-            },
-        )
-        if (onToggleWatched != null) {
-            NuvioBottomSheetActionRow(
-                title = stringResource(if (watched) Res.string.curio_hero_mark_unwatched else Res.string.curio_hero_mark_watched),
-                selected = watched,
-                onClick = {
-                    onToggleWatched()
-                    onDismiss()
-                },
-            )
-        }
+        // Reactions first, above Details, as on TV's poster menus.
         Text(
             text = stringResource(Res.string.curio_what_did_you_think),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.nuvio.colors.textSecondary,
-            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
         )
         NuvioBottomSheetActionRow(
             title = stringResource(if (rating == CurioReaction.Loved) Res.string.curio_love_remove else Res.string.curio_love),
@@ -1013,6 +1010,36 @@ private fun CurioTitleMenu(
                 onDismiss()
             },
         )
+        NuvioBottomSheetActionRow(title = stringResource(Res.string.curio_hero_details), onClick = onDetails)
+        NuvioBottomSheetActionRow(
+            title = stringResource(if (inLibrary) Res.string.curio_hero_library_remove else Res.string.curio_hero_library_add),
+            selected = inLibrary,
+            onClick = {
+                onToggleLibrary()
+                onDismiss()
+            },
+        )
+        if (com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog != null &&
+            (item.type.equals("series", true) || item.type.equals("movie", true))
+        ) {
+            NuvioBottomSheetActionRow(
+                title = stringResource(Res.string.channel_add_to_menu),
+                onClick = {
+                    onDismiss()
+                    showAddToChannel = true
+                },
+            )
+        }
+        if (onToggleWatched != null) {
+            NuvioBottomSheetActionRow(
+                title = stringResource(if (watched) Res.string.curio_hero_mark_unwatched else Res.string.curio_hero_mark_watched),
+                selected = watched,
+                onClick = {
+                    onToggleWatched()
+                    onDismiss()
+                },
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
     }
 }

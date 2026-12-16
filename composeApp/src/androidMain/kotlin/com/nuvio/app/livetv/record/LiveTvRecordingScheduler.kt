@@ -226,6 +226,11 @@ class LiveTvRecordingScheduler(
      * recording straight away. Returns a message to show.
      */
     fun add(channel: LiveChannel, program: EpgProgram, seriesId: String? = null): String {
+        // Custom 24/7 series channels play episodes from the add-ons: not recordable (episodes
+        // can be downloaded from their series page instead), as on TV.
+        if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
+            return "Series channels can't be recorded. Download the episode from its series page instead."
+        }
         val now = System.currentTimeMillis()
         val useCatchup = channel.catchup != null && (channel.catchup.days > 0)
         val title = cleanTitle(program.title)
@@ -461,6 +466,11 @@ class LiveTvRecordingScheduler(
                 // Too early (the alarm came early): set it again.
                 if (now < s.startMs - s.pre - 60_000L) { arm(s); recorder.stopServiceIfIdle(); return@launch }
                 val channel = freshChannel(s.channel)
+                // Custom 24/7 series channels are not recorded (see add()).
+                if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
+                    drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
+                    return@launch
+                }
                 markSeen(s)
                 recorder.start(channel, channel.url, s.title, s.episode, s.description, s.startMs, s.stopMs, s.stopMs + s.post,
                     onFinished = { rec -> s.seriesId?.let { keepOnlyNewest(it) } }, seriesId = s.seriesId)
@@ -470,6 +480,11 @@ class LiveTvRecordingScheduler(
             }
             // Catch-up: download the whole show.
             val channel = freshChannel(s.channel)
+            // Custom 24/7 series channels are not recorded (see add()).
+            if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
+                drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
+                return@launch
+            }
             val catchup = channel.catchup ?: s.channel.catchup
             val settings = prefs.currentSettings()
             val zone = prefs.currentPlaylists().firstOrNull { it.id == channel.sourceId }?.serverTimezone

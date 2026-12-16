@@ -137,6 +137,7 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
                                         if (!playing) {
                                             com.nuvio.app.livetv.player.LiveTvPauseBuffer.dropIfOtherChannel(c.key)
                                             com.nuvio.app.livetv.player.LiveTvReconnect.arm(c.url, c.key)
+                                            rememberLiveTvZapList(channels)
                                             LiveTvHost.openChannel?.invoke(liveTvRequest(c, programs[c.key], now))
                                             scope.launch { live.prefs.recordWatched(c.key) }
                                         }

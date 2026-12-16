@@ -36,6 +36,7 @@ actual object ThemeSettingsStorage {
     private const val navBarLiquidGlassBarEffectsKey = "enhanced_local_nav_bar_liquid_glass_bar_effects"
     private const val navBarLiquidGlassSelectionEffectsKey = "enhanced_local_nav_bar_liquid_glass_selection_effects"
     private const val musicTabEnabledKey = "music_tab_enabled"
+    private const val navMoreHiddenKey = "nav_more_hidden"
     private const val youtubeTabEnabledKey = "youtube_tab_enabled"
     private const val liveTvTabEnabledKey = "live_tv_tab_enabled"
     private const val navPinnedTabsKey = "nav_pinned_tabs"
@@ -291,6 +292,19 @@ actual object ThemeSettingsStorage {
         preferences
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(liveTvTabEnabledKey), enabled)
+            ?.apply()
+    }
+
+    actual fun loadNavMoreHidden(): Boolean? =
+        preferences?.let { prefs ->
+            val key = ProfileScopedKey.of(navMoreHiddenKey)
+            if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+        }
+
+    actual fun saveNavMoreHidden(hidden: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(navMoreHiddenKey), hidden)
             ?.apply()
     }
 

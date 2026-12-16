@@ -259,6 +259,11 @@ class LiveTvViewModel(context: Context) : ViewModel() {
 
     /** Records [channel] from now for [minutes]. */
     fun recordNow(channel: LiveChannel, title: String, minutes: Int) {
+        // Custom 24/7 series channels are not recordable (see the recording scheduler).
+        if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
+            com.nuvio.app.livetv.record.LiveTvNotice.show("24/7 channels can't be recorded. Download the episode from its page instead.")
+            return
+        }
         val now = System.currentTimeMillis()
         val stop = now + minutes * 60_000L
         live.recorder.start(channel, channel.url, title, null, null, now, stop, stop)

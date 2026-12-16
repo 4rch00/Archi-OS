@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -54,6 +55,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +74,24 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.shadow
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.ui.PlayerView
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material.icons.filled.OpenInFull
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -346,6 +366,66 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             programs[c.key]?.firstOrNull { it.isLive(now) } ?: programs[c.key]?.firstOrNull { it.startMs > now }
         }
     }
+    // Inline playback in the Now card: one connection at a time. While a channel is
+    // connecting (or already playing inline), further taps do nothing; they register
+    // again once it fails or is closed.
+    var connectingKey by remember { mutableStateOf<String?>(null) }
+    var inlineKey by remember { mutableStateOf<String?>(null) }
+    var inlineRequest by remember { mutableStateOf<com.nuvio.app.features.livetv.LiveTvPlayRequest?>(null) }
+    var inlineSuspended by remember { mutableStateOf(false) }
+    val liveLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(liveLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) inlineSuspended = false
+        }
+        liveLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { liveLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // In landscape the inline player floats PiP-style over the lists (top-left) instead of
+    // taking a pinned row, so the full width stays browsable while it plays.
+    val isLandscapeInline = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    fun tapChannel(c: LiveChannel) {
+        // One connection at a time: while a channel is connecting, further taps do nothing.
+        // Once it plays inline, tapping another channel switches straight to it.
+        if (connectingKey != null) return
+        if (inlineKey == c.key) return
+        inlineKey = null
+        inlineRequest = null
+        inlineSuspended = false
+        vm.recordWatched(c.key)
+        connectingKey = c.key
+        val request = c.toRequest(programs[c.key], now)
+        scope.launch {
+            val resolved = if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(c.url)) {
+                withTimeoutOrNull(35_000L) {
+                    com.nuvio.app.livetv.data.SeriesChannels.resolve(context, request)
+                }
+            } else {
+                request
+            }
+            connectingKey = null
+            if (resolved != null) {
+                inlineKey = c.key
+                inlineRequest = resolved
+            }
+        }
+    }
+
+    fun closeInline() {
+        inlineKey = null
+        inlineRequest = null
+        inlineSuspended = false
+    }
+
+    fun watchInlineFullscreen() {
+        val r = inlineRequest ?: return
+        // Keep the inline player alive underneath (paused): exiting fullscreen returns to it.
+        inlineSuspended = true
+        playLive(onPlay, r)
+    }
+
     val nowNext: @Composable () -> Unit = {
         val moving = movingChannels
         if (moving != null) {
@@ -361,7 +441,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     now = now,
                     use24Hour = settings.use24HourClock,
                     favorite = c.key in favorites,
-                    onWatch = { vm.recordWatched(c.key); playLive(onPlay, c.toRequest(programs[c.key], now)) },
+                    connecting = connectingKey == c.key,
+                    onWatch = { tapChannel(c) },
                     onFavorite = { vm.toggleFavorite(c.key) },
                     onMultiview = { showMultiviewPicker = true },
                     onGuide = {
@@ -422,6 +503,14 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         if (showGuide) vm.loadGuide(shown.map { it.key })
     }
 
+    // Channel up/down in the player steps through the list on screen (Favorites, a group, …).
+    LaunchedEffect(shown) {
+        rememberLiveTvZapList(shown)
+    }
+    LaunchedEffect(settings) {
+        rememberLiveTvZapSettings(settings)
+    }
+
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding()) {
             // A phone held sideways is wide but short, so it's a phone, not a tablet: keep the
@@ -467,6 +556,19 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     EmptyState(onAdd = { showAdd = true })
                 } else {
                     StatusLine(status)
+                    // The inline player stays pinned above the scrolling lists.
+                    val pinnedInline = inlineRequest
+                    if (pinnedInline != null && inlineKey != null && !isLandscapeInline) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            InlineChannelPlayer(
+                                request = pinnedInline,
+                                suspended = inlineSuspended,
+                                onFullscreen = { watchInlineFullscreen() },
+                                onClose = { closeInline() },
+                                onFailed = { closeInline() },
+                            )
+                        }
+                    }
                     if (showCalendar) {
                         CalendarPage(calendar = vm.calendar, use24Hour = settings.use24HourClock, now = now, onPlay = { r -> onPlay(r) })
                     } else if (showSports) {
@@ -479,7 +581,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                             onMode = { sportsMode = it },
                             sport = sportsSport,
                             onSport = { sportsSport = it },
-                            onWatch = { c -> vm.recordWatched(c.key); playLive(onPlay, c.toRequest(programs[c.key], now)) },
+                            onWatch = { c -> tapChannel(c) },
                             onRecord = { ev, m ->
                                 android.widget.Toast.makeText(context, vm.recordSportsEvent(ev, m.channel), android.widget.Toast.LENGTH_LONG).show()
                             },
@@ -555,7 +657,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                 if (on) android.widget.Toast.makeText(context, vm.scheduleProgram(c, p), android.widget.Toast.LENGTH_LONG).show()
                                 else vm.cancelProgram(c.key, p.startMs)
                             },
-                            onPlay = { c -> vm.recordWatched(c.key); playLive(onPlay, c.toRequest(programs[c.key], now)) },
+                            onPlay = { c -> tapChannel(c) },
                             onCatchup = { c, p ->
                                 scope.launch {
                                     val request = vm.catchupRequest(c, p)
@@ -597,8 +699,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                 }
                             } else {
                                 gridItems(shown, key = { it.key }) { c ->
-                                    ChannelTile(c, programs[c.key], now, c.key in favorites, { actionChannel = c }, settings, user.channelQuality[c.key]?.takeIf { settings.showQualityBadges }) {
-                                        vm.recordWatched(c.key); playLive(onPlay, c.toRequest(programs[c.key], now))
+                                    ChannelTile(c, programs[c.key], now, c.key in favorites, { actionChannel = c }, settings, user.channelQuality[c.key]?.takeIf { settings.showQualityBadges }, connecting = connectingKey == c.key) {
+                                        tapChannel(c)
                                     }
                                 }
                             }
@@ -636,8 +738,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                 }
                             } else {
                                 gridItems(shown, key = { it.key }) { c ->
-                                    ChannelRow(c, programs[c.key], now, c.key in favorites, vm::toggleFavorite, { actionChannel = c }, settings, user.channelQuality[c.key]?.takeIf { settings.showQualityBadges }) {
-                                        vm.recordWatched(c.key); playLive(onPlay, c.toRequest(programs[c.key], now))
+                                    ChannelRow(c, programs[c.key], now, c.key in favorites, vm::toggleFavorite, { actionChannel = c }, settings, user.channelQuality[c.key]?.takeIf { settings.showQualityBadges }, connecting = connectingKey == c.key) {
+                                        tapChannel(c)
                                     }
                                 }
                             }
@@ -673,8 +775,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                 }
                             } else {
                                 items(shown, key = { it.key }) { c ->
-                                    ChannelRow(c, programs[c.key], now, c.key in favorites, vm::toggleFavorite, { actionChannel = c }, settings, user.channelQuality[c.key]?.takeIf { settings.showQualityBadges }) {
-                                        vm.recordWatched(c.key); playLive(onPlay, c.toRequest(programs[c.key], now))
+                                    ChannelRow(c, programs[c.key], now, c.key in favorites, vm::toggleFavorite, { actionChannel = c }, settings, user.channelQuality[c.key]?.takeIf { settings.showQualityBadges }, connecting = connectingKey == c.key) {
+                                        tapChannel(c)
                                     }
                                 }
                             }
@@ -703,6 +805,43 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
                 ) {
                     Text(stringResource(Res.string.action_done))
+                }
+            }
+            val landscapeInline = inlineRequest
+            if (landscapeInline != null && inlineKey != null && isLandscapeInline) {
+                // Drag to move, pinch (or corner grip) to resize; resets on close.
+                var pipOffsetX by remember { mutableStateOf(12.dp) }
+                var pipOffsetY by remember { mutableStateOf(76.dp) }
+                var pipWidth by remember { mutableStateOf(320.dp) }
+                val pipHeight = pipWidth * 9f / 16f + 36.dp
+                val pipMaxWidth = maxWidth
+                val pipMaxHeight = maxHeight
+                val pipDensity = LocalDensity.current
+                pipOffsetX = pipOffsetX.coerceIn(0.dp, (pipMaxWidth - pipWidth).coerceAtLeast(0.dp))
+                pipOffsetY = pipOffsetY.coerceIn(0.dp, (pipMaxHeight - pipHeight).coerceAtLeast(0.dp))
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .offset(x = pipOffsetX, y = pipOffsetY)
+                        .width(pipWidth)
+                        .shadow(12.dp, RoundedCornerShape(12.dp)),
+                ) {
+                    InlineChannelPlayer(
+                        request = landscapeInline,
+                        suspended = inlineSuspended,
+                        onFullscreen = { watchInlineFullscreen() },
+                        onClose = { closeInline() },
+                        onFailed = { closeInline() },
+                        onSurfaceTransform = { pan, zoom ->
+                            with(pipDensity) {
+                                pipOffsetX = (pipOffsetX + pan.x.toDp()).coerceIn(0.dp, (pipMaxWidth - pipWidth).coerceAtLeast(0.dp))
+                                pipOffsetY = (pipOffsetY + pan.y.toDp()).coerceIn(0.dp, (pipMaxHeight - pipHeight).coerceAtLeast(0.dp))
+                                if (zoom != 1f) {
+                                    pipWidth = (pipWidth * zoom).coerceIn(200.dp, 520.dp)
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -745,7 +884,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             onRemind = programs[c.key]?.firstOrNull { it.startMs > now }?.let { next ->
                 { askNotifications(); vm.setReminder(c, next, true) }
             },
-            onRecord = { recordFor = c },
+            onRecord = if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(c.url)) null else ({ recordFor = c }),
             onMove = if (group != ChannelGroup.ALL && group != ChannelGroup.RECENT && query.isBlank() && sourceFilter == null) {
                 { movingChannels = shown; movingGroup = group; movingKey = c.key }
             } else null,
@@ -1260,6 +1399,7 @@ private fun ChannelRow(
     onLongClick: () -> Unit,
     settings: com.nuvio.app.livetv.model.LiveTvSettings,
     quality: String? = null,
+    connecting: Boolean = false,
     onClick: () -> Unit,
 ) {
     val current = programs?.firstOrNull { it.isLive(now) }
@@ -1318,12 +1458,134 @@ private fun ChannelRow(
                 Text(channel.group, style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.55f), maxLines = 1)
             }
         }
-        IconButton(onClick = { onFavorite(channel.key) }) {
-            Icon(
-                if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                contentDescription = if (favorite) stringResource(Res.string.live_tv_ui_remove_from_favorites) else stringResource(Res.string.live_tv_ui_add_to_favorites),
-                tint = if (favorite) Color(0xFFFFC107) else LocalContentColor.current.copy(alpha = 0.6f),
+        if (connecting) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(20.dp))
+            }
+        } else {
+            IconButton(onClick = { onFavorite(channel.key) }) {
+                Icon(
+                    if (favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                    contentDescription = if (favorite) stringResource(Res.string.live_tv_ui_remove_from_favorites) else stringResource(Res.string.live_tv_ui_add_to_favorites),
+                    tint = if (favorite) Color(0xFFFFC107) else LocalContentColor.current.copy(alpha = 0.6f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The tapped channel playing small inside the Now card (portrait): buffering spins, a dead
+ * stream says so and frees the tap state again shortly after; Full screen hands the same
+ * request to the normal player.
+ */
+@Composable
+private fun InlineChannelPlayer(
+    request: com.nuvio.app.features.livetv.LiveTvPlayRequest,
+    onFullscreen: () -> Unit,
+    onClose: () -> Unit,
+    onFailed: () -> Unit,
+    suspended: Boolean = false,
+    onSurfaceTransform: ((androidx.compose.ui.geometry.Offset, Float) -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    var buffering by remember(request.channelKey, request.url) { mutableStateOf(true) }
+    var failed by remember(request.channelKey, request.url) { mutableStateOf(false) }
+    var chromeVisible by remember(request.channelKey, request.url) { mutableStateOf(true) }
+    var chromeTouch by remember(request.channelKey, request.url) { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(chromeTouch, failed) {
+        if (!failed) {
+            kotlinx.coroutines.delay(3_000)
+            chromeVisible = false
+        }
+    }
+    val player = remember(request.channelKey, request.url) {
+        val http = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(request.headers)
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(com.nuvio.app.livetv.player.StalkerPlayback.wrap(http)))
+            // A small buffer: it's a window, and it starts quickly.
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_500, 3_000).build())
+            .build()
+            .apply {
+                setMediaItem(
+                    MediaItem.Builder().setUri(request.url)
+                        .apply { com.nuvio.app.livetv.data.StalkerLinks.mimeHint(request.url).takeIf { com.nuvio.app.livetv.data.StalkerLinks.isStalker(request.url) }?.let { setMimeType(it) } }
+                        .build()
+                )
+                val start = request.startPositionMs ?: 0L
+                if (start > 0L) seekTo(start)
+                playWhenReady = true
+                prepare()
+            }
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING }
+            override fun onPlayerError(error: PlaybackException) { failed = true; buffering = false }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.release() }
+    }
+    LaunchedEffect(failed) {
+        if (failed) {
+            kotlinx.coroutines.delay(2_500)
+            onFailed()
+        }
+    }
+    LaunchedEffect(player, suspended, failed) {
+        player.playWhenReady = !suspended && !failed
+    }
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black),
+    ) {
+        AndroidView(
+            factory = { c -> PlayerView(c).apply { useController = false; this.player = player } },
+            update = { it.player = player },
+            modifier = Modifier.fillMaxSize(),
+        )
+        // One gesture surface: tap toggles the title bar; when the caller wants it (landscape
+        // PiP), the same surface also reports drag/pinch transforms for move/resize.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(request.channelKey, request.url) {
+                    kotlinx.coroutines.coroutineScope {
+                        launch {
+                            detectTapGestures {
+                                chromeVisible = !chromeVisible
+                                chromeTouch = System.currentTimeMillis()
+                            }
+                        }
+                        if (onSurfaceTransform != null) {
+                            launch {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    onSurfaceTransform.invoke(pan, zoom)
+                                }
+                            }
+                        }
+                    }
+                },
+        )
+
+        if (buffering && !failed) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        if (failed) {
+            Text(
+                stringResource(Res.string.live_tv_ui_this_channel_didn_t_play_here_try_full_screen),
+                Modifier.align(Alignment.Center).padding(16.dp),
+                color = Color.White,
             )
+        }
+        if (chromeVisible || failed) {
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color(0x66000000)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(request.title, Modifier.weight(1f).padding(start = 12.dp), color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                TextButton(onClick = onFullscreen) { Text(stringResource(Res.string.live_tv_ui_full_screen), color = Color.White) }
+                TextButton(onClick = onClose) { Text(stringResource(Res.string.action_close), color = Color.White) }
+            }
         }
     }
 }
@@ -1358,6 +1620,7 @@ private fun ChannelTile(
     onLongClick: () -> Unit,
     settings: com.nuvio.app.livetv.model.LiveTvSettings,
     quality: String? = null,
+    connecting: Boolean = false,
     onClick: () -> Unit,
 ) {
     val current = programs?.firstOrNull { it.isLive(now) }
@@ -1376,6 +1639,7 @@ private fun ChannelTile(
             if (!channel.logo.isNullOrBlank()) {
                 AsyncImage(model = channel.logo, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp))
             }
+            if (connecting) CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp))
             if (favorite) Text("\u2605", Modifier.align(Alignment.TopEnd).padding(4.dp), color = Color(0xFFFFC107))
             if (quality != null) Box(Modifier.align(Alignment.BottomStart).padding(4.dp)) { QualityBadge(quality) }
         }

@@ -85,7 +85,19 @@ internal fun sanitizePlaybackHeaders(headers: Map<String, String>?): Map<String,
         val value = rawValue.trim()
         if (key.isEmpty() || value.isEmpty()) return@forEach
         if (key.equals("Range", ignoreCase = true)) return@forEach
-        sanitized[key] = value
+        // OkHttp rejects non-ASCII header names/values outright (a stream's Referer/Origin with
+        // stray characters crashes request building). Drop invalid entries; Referer/Origin values
+        // are normalized first, as on TV (PlayerMediaSourceFactory).
+        if (!isValidHttpHeaderName(key)) return@forEach
+        val normalizedValue = if (!isValidHttpHeaderValue(value) &&
+            (key.equals("Referer", ignoreCase = true) || key.equals("Origin", ignoreCase = true))
+        ) {
+            normalizeHttpUrlHeaderValue(value) ?: return@forEach
+        } else {
+            value
+        }
+        if (!isValidHttpHeaderValue(normalizedValue)) return@forEach
+        sanitized[key] = normalizedValue
     }
     return sanitized
 }
@@ -99,9 +111,37 @@ internal fun sanitizePlaybackResponseHeaders(headers: Map<String, String>?): Map
         val key = rawKey.trim()
         val value = rawValue.trim()
         if (key.isEmpty() || value.isEmpty()) return@forEach
+        if (!isValidHttpHeaderName(key) || !isValidHttpHeaderValue(value)) return@forEach
         sanitized[key] = value
     }
     return sanitized
+}
+
+private fun isValidHttpHeaderName(name: String): Boolean {
+    if (name.isEmpty()) return false
+    for (i in name.indices) {
+        if (name[i] !in '\u0021'..'\u007e') return false
+    }
+    return true
+}
+
+private fun isValidHttpHeaderValue(value: String): Boolean {
+    for (i in value.indices) {
+        val c = value[i]
+        if (c != '\t' && c !in '\u0020'..'\u007e') return false
+    }
+    return true
+}
+
+/** Common-code stand-in for TV's URL-parse normalization of Referer/Origin values. */
+private fun normalizeHttpUrlHeaderValue(value: String): String? {
+    val cleaned = value.trim().removeSurrounding("\"")
+        .filter { it in '\u0021'..'\u007e' }
+    if (cleaned.isEmpty()) return null
+    if (!(cleaned.startsWith("http://", ignoreCase = true) || cleaned.startsWith("https://", ignoreCase = true))) {
+        return null
+    }
+    return cleaned.takeIf { isValidHttpHeaderValue(it) }
 }
 
 @Composable
@@ -110,6 +150,8 @@ expect fun PlatformPlayerSurface(
     sourceAudioUrl: String? = null,
     sourceHeaders: Map<String, String> = emptyMap(),
     sourceResponseHeaders: Map<String, String> = emptyMap(),
+    // ClearKey DRM pairs (`kid:key,kid:key`, hex) of the stream, or null.
+    clearKeys: String? = null,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
     streamType: String? = null,
     useYoutubeChunkedPlayback: Boolean = false,

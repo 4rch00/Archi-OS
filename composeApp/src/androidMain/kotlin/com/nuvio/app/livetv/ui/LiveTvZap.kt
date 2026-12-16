@@ -12,8 +12,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.livetv.LiveTvHost
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.LiveTv
+import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.model.LiveTvSettings
+import com.nuvio.app.livetv.model.ZapMode
 import kotlinx.coroutines.delay
 
 /** Your channels in list order, without the ones you've hidden. */
@@ -41,13 +44,65 @@ fun liveTvRequest(channel: LiveChannel, programs: List<EpgProgram>?, now: Long):
     )
 }
 
+/**
+ * The channel keys the guide (or the in-player channel panel) was showing last. Channel up/down
+ * steps through this list first, so watching from Favorites cycles your favorites — as on TV,
+ * where zapping follows the browsed group — instead of the channel's own group in the full list.
+ */
+private object LiveTvZapBrowse {
+    @Volatile
+    var keys: List<String> = emptyList()
+
+    @Volatile
+    var zapMode: ZapMode = ZapMode.GROUP
+
+    @Volatile
+    var reverseZap: Boolean = false
+}
+
+/** Remembers the list currently on screen as the one channel up/down should step through. */
+fun rememberLiveTvZapList(channels: List<LiveChannel>) {
+    LiveTvZapBrowse.keys = channels.map { it.key }
+}
+
+/** Keeps zap's settings (group/all, reversed) current for the non-Compose zap entry point. */
+fun rememberLiveTvZapSettings(settings: LiveTvSettings) {
+    LiveTvZapBrowse.zapMode = settings.zapMode
+    LiveTvZapBrowse.reverseZap = settings.reverseZap
+}
+
+/** The browsed group's channels in their shown order, or null when no group list applies. */
+private fun groupZapList(live: LiveTv, currentKey: String): List<LiveChannel>? {
+    val user = live.userState.value
+    val byKey = live.store.displayChannels.value.associateBy { it.key }
+    val ordered = when (val last = user.lastGroupId) {
+        ChannelGroup.FAVORITES -> user.favorites.mapNotNull { byKey[it] }
+        ChannelGroup.RECENT -> user.recent.mapNotNull { byKey[it] }
+        else -> when {
+            last == null || last == ChannelGroup.ALL || last == ChannelGroup.SEARCH -> null
+            last.startsWith(ChannelGroup.CUSTOM_PREFIX) ->
+                user.customGroups.firstOrNull { it.id == last }?.channelKeys?.mapNotNull { byKey[it] }
+            else -> visibleChannels(live).filter { it.groupId == last }
+        }
+    }
+    return ordered?.takeIf { it.size > 1 && it.any { c -> c.key == currentKey } }
+}
+
 /** The channel [delta] steps from [currentKey], wrapping round the ends. */
 fun zapLiveTv(context: Context, currentKey: String, delta: Int) {
     val live = LiveTv.get(context)
-    val list = visibleChannels(live)
-    if (list.isEmpty()) return
+    val all = visibleChannels(live)
+    if (all.isEmpty()) return
+    val allByKey = all.associateBy { it.key }
+    val browsed = LiveTvZapBrowse.keys.mapNotNull { allByKey[it] }
+    val list = when {
+        LiveTvZapBrowse.zapMode == ZapMode.ALL -> all
+        browsed.size > 1 && browsed.any { it.key == currentKey } -> browsed
+        else -> groupZapList(live, currentKey) ?: all
+    }
+    val dir = if (LiveTvZapBrowse.reverseZap) -delta else delta
     val at = list.indexOfFirst { it.key == currentKey }
-    val next = list[((if (at < 0) 0 else at) + delta).mod(list.size)]
+    val next = list[((if (at < 0) 0 else at) + dir).mod(list.size)]
     com.nuvio.app.livetv.player.LiveTvPauseBuffer.dropIfOtherChannel(next.key)
     com.nuvio.app.livetv.player.LiveTvReconnect.arm(next.url, next.key)
     LiveTvHost.openChannel?.invoke(liveTvRequest(next, live.repository.programs.value[next.key], System.currentTimeMillis()))

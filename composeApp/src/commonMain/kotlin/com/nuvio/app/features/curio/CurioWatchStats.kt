@@ -1,5 +1,6 @@
 package com.nuvio.app.features.curio
 
+import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 
 /**
@@ -104,21 +105,36 @@ private const val CURIO_STATS_GENRE_SLICES = 7
 internal fun buildCurioWatchStats(
     entries: List<CurioWatchEntry>,
     genresById: Map<String, List<String>>,
+    watchedItems: List<WatchedItem> = emptyList(),
+    ratedKeys: Set<String> = emptySet(),
 ): CurioWatchStats {
     val movieMs = entries.filterNot { it.isSeriesEntry() }.sumOf { it.playedMs() }
     val seriesMs = entries.filter { it.isSeriesEntry() }.sumOf { it.playedMs() }
 
     val watched = entries.filter { it.fraction >= CURIO_STATS_WATCHED_FRACTION }
-    val watchedTitles = watched.groupBy { it.titleKey() }
-    val episodesWatched = watched
+    // Watched counts also credit the synced watched history and this profile's own ratings,
+    // as on TV: a finished title's progress entry can be absent from the merged list, and a
+    // Love/Like rating is the profile saying it watched and judged the title.
+    val historyTitleKeys = watched.mapTo(HashSet()) { it.titleKey() }
+    val historyEpisodeKeys = watched
         .filter { it.isSeriesEntry() }
         .mapTo(HashSet()) { Triple(it.contentId.trim().lowercase(), it.season, it.episode) }
-        .size
+    watchedItems.forEach { item ->
+        val kind = if (item.season != null || item.episode != null ||
+            item.type.equals("series", ignoreCase = true)
+        ) "series" else "movie"
+        historyTitleKeys += "$kind:${item.id.trim().lowercase()}"
+        if (item.season != null && item.episode != null) {
+            historyEpisodeKeys += Triple(item.id.trim().lowercase(), item.season, item.episode)
+        }
+    }
+    historyTitleKeys += ratedKeys
+    val episodesWatched = historyEpisodeKeys.size
 
     // Each watched title adds one to every genre it carries, so a film that is both drama and comedy counts for both.
     val tags = HashMap<String, Int>()
     var titlesWithGenres = 0
-    for (key in watchedTitles.keys) {
+    for (key in historyTitleKeys) {
         val genres = genresById[key.substringAfter(':')].orEmpty()
             .map(::normalizeGenre)
             .filter { it.isNotBlank() }
@@ -142,7 +158,7 @@ internal fun buildCurioWatchStats(
     return CurioWatchStats(
         movieWatchedMs = movieMs,
         seriesWatchedMs = seriesMs,
-        titlesWatched = watchedTitles.size,
+        titlesWatched = historyTitleKeys.size,
         episodesWatched = episodesWatched,
         genres = top,
         othersShare = othersShare,

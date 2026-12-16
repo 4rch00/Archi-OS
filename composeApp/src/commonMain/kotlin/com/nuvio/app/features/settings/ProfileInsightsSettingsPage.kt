@@ -183,12 +183,13 @@ internal fun LazyListScope.profileInsightsContent(
 }
 
 @Composable
-private fun ProfileInsightsBody(
+internal fun ProfileInsightsBody(
     isTablet: Boolean,
     onSwitchProfile: (() -> Unit)?,
     onEditProfile: (() -> Unit)?,
     onPosterClick: ((MetaPreview) -> Unit)?,
     onBack: (() -> Unit)? = null,
+    heroFooter: (@Composable () -> Unit)? = null,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
@@ -383,6 +384,7 @@ private fun ProfileInsightsBody(
             onEditProfile = onEditProfile,
             onSwitchProfile = onSwitchProfile,
             onBack = onBack.takeUnless { isTablet },
+            heroFooter = heroFooter,
         )
         Column(
             modifier = Modifier
@@ -454,6 +456,7 @@ private fun ProfileInsightsHero(
     onEditProfile: (() -> Unit)?,
     onSwitchProfile: (() -> Unit)?,
     onBack: (() -> Unit)? = null,
+    heroFooter: (@Composable () -> Unit)? = null,
 ) {
     if (isTablet) {
         ProfileInsightsHeroBounded(
@@ -477,6 +480,7 @@ private fun ProfileInsightsHero(
             onEditProfile = onEditProfile,
             onSwitchProfile = onSwitchProfile,
             onBack = onBack,
+            heroFooter = heroFooter,
         )
     }
 }
@@ -595,6 +599,7 @@ private fun ProfileInsightsHeroCinematic(
     onEditProfile: (() -> Unit)?,
     onSwitchProfile: (() -> Unit)?,
     onBack: (() -> Unit)? = null,
+    heroFooter: (@Composable () -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val accent = profile?.avatarColorHex?.let(::parseHexColor) ?: tokens.colors.accent
@@ -685,6 +690,7 @@ private fun ProfileInsightsHeroCinematic(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                heroFooter?.invoke()
             }
 
             ProfileMetricPillRow(
@@ -955,7 +961,7 @@ private fun ProfileMetricPill(
 }
 
 @Composable
-private fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
+internal fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -997,7 +1003,7 @@ private fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfileInsightCollectionSheet(
+internal fun ProfileInsightCollectionSheet(
     collection: ProfileInsightCollection,
     isTablet: Boolean,
     onDismiss: () -> Unit,
@@ -1173,7 +1179,7 @@ private fun ProfileInsightPosterTile(
 }
 
 @Composable
-private fun ProfileTasteCard(
+internal fun ProfileTasteCard(
     stats: ProfileInsightsStats,
     factsProgress: ProfileTitleFactsProgress? = null,
 ) {
@@ -1671,7 +1677,7 @@ private fun profileInsightDurationLabel(durationMs: Long): String {
     return "~$formatted"
 }
 
-private class ProfileInsightsCore(
+internal class ProfileInsightsCore(
     val profileIndex: Int,
     private val baseStats: ProfileInsightsStats,
     val collections: Map<ProfileInsightCollectionKind, ProfileInsightCollection>,
@@ -1701,14 +1707,14 @@ private class ProfileInsightsCore(
     }
 }
 
-private data class ProfileTitleHydrationRequest(
+internal data class ProfileTitleHydrationRequest(
     val seedKeys: List<String>,
     val genreTitleKeys: List<String>,
     val genreTargetKeys: List<String>,
     val fetchTargetKeys: List<String>,
 )
 
-private object ProfileInsightsSnapshotCache {
+internal object ProfileInsightsSnapshotCache {
     private var core: ProfileInsightsCore? = null
     private var statsSource: ProfileInsightsCore? = null
     private var stats: ProfileInsightsStats? = null
@@ -1729,7 +1735,7 @@ private object ProfileInsightsSnapshotCache {
     }
 }
 
-private fun buildProfileInsightsCore(
+internal fun buildProfileInsightsCore(
     profileIndex: Int,
     watchProgressState: WatchProgressUiState,
     watchedState: WatchedUiState,
@@ -2238,7 +2244,7 @@ private fun profileProgressDurationByActivityKey(
     return durationByKey
 }
 
-private class ProfileWatchedDurationRef(
+internal class ProfileWatchedDurationRef(
     val activityKey: String,
     val titleKey: String,
     val isMovie: Boolean,
@@ -2356,7 +2362,7 @@ private fun buildProfileTypeBalance(
 
 private const val PROFILE_SERIES_MIN_ENGAGED_EPISODES = 2
 
-private data class ProfileTypeBalance(
+internal data class ProfileTypeBalance(
     val movieTitleIds: Set<String>,
     val seriesTitleIds: Set<String>,
 ) {
@@ -2572,7 +2578,7 @@ private fun List<String>.profileCleanGenres(): List<String> =
         .map { genre -> profileGenreAliases[genre.lowercase()] ?: genre }
         .distinctBy { genre -> genre.lowercase() }
 
-private class ProfileTitleFacts(
+internal class ProfileTitleFacts(
     val genres: List<String>,
     val runtimeMinutes: Int?,
     val episodeRuntimeMinutes: Map<Long, Int>,
@@ -2665,7 +2671,7 @@ private fun StoredProfileTitle.toFacts(): ProfileTitleFacts =
         partial = partial,
     )
 
-private object ProfileTitleFactsStore {
+internal object ProfileTitleFactsStore {
     private const val FETCH_CONCURRENCY = 4
     private const val PUBLISH_BATCH_SIZE = 8
     private const val SEED_YIELD_INTERVAL = 48
@@ -2935,7 +2941,7 @@ private object ProfileTitleFactsStore {
 }
 
 // How far genre/runtime hydration has got, so partial numbers are not mistaken for final ones.
-private class ProfileTitleFactsProgress(
+internal class ProfileTitleFactsProgress(
     val detailsResolved: Int,
     val detailsTotal: Int,
     val detailsPending: Boolean,
@@ -3316,7 +3322,7 @@ private fun String.fallbackDisplayLabel(): String {
     }
 }
 
-private data class ProfileInsightsStats(
+internal data class ProfileInsightsStats(
     val continueCount: Int,
     val completedCount: Int,
     val ongoingSeriesCount: Int,
@@ -3338,7 +3344,7 @@ private data class ProfileInsightsStats(
 
 private const val PROFILE_UPCOMING_EPISODE_DAYS = 7
 
-private fun LibraryUpcomingEpisode.toProfileInsightPosterItem(): ProfileInsightPosterItem =
+internal fun LibraryUpcomingEpisode.toProfileInsightPosterItem(): ProfileInsightPosterItem =
     ProfileInsightPosterItem(
         id = "upcoming:$key",
         title = item.name.trim().takeIf { it.isNotBlank() } ?: item.id,
@@ -3349,7 +3355,7 @@ private fun LibraryUpcomingEpisode.toProfileInsightPosterItem(): ProfileInsightP
         lookupId = item.id,
     )
 
-private enum class ProfileInsightCollectionKind {
+internal enum class ProfileInsightCollectionKind {
     Continue,
     Watched,
     Completed,
@@ -3358,13 +3364,13 @@ private enum class ProfileInsightCollectionKind {
     Upcoming,
 }
 
-private data class ProfileInsightCollection(
+internal data class ProfileInsightCollection(
     val title: String,
     val subtitle: String,
     val items: List<ProfileInsightPosterItem>,
 )
 
-private data class ProfileInsightPosterItem(
+internal data class ProfileInsightPosterItem(
     val id: String,
     val title: String,
     val secondaryText: String? = null,
@@ -3383,19 +3389,19 @@ private data class ProfileCompletedContentItem(
     val markedAtEpochMs: Long,
 )
 
-private data class ProfileTasteSegment(
+internal data class ProfileTasteSegment(
     val label: String,
     val share: Float,
 )
 
-private enum class ProfileTasteBalanceLabel {
+internal enum class ProfileTasteBalanceLabel {
     Learning,
     MovieLeaning,
     SeriesLeaning,
     Balanced,
 }
 
-private enum class ProfileTasteDnaChip {
+internal enum class ProfileTasteDnaChip {
     Learning,
     MovieLeaning,
     SeriesLeaning,

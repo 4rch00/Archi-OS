@@ -58,6 +58,8 @@ internal fun NowNextHero(
     onFavorite: () -> Unit,
     onMultiview: () -> Unit,
     onGuide: () -> Unit,
+    connecting: Boolean = false,
+    inlinePlayer: (@Composable () -> Unit)? = null,
 ) {
     val clock = remember(use24Hour) { SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm a", Locale.getDefault()) }
     val progress = program?.progress(now)?.coerceIn(0f, 1f) ?: 0f
@@ -121,10 +123,22 @@ internal fun NowNextHero(
                     onClick = onWatch,
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF111111)),
                 ) {
-                    Text(stringResource(Res.string.live_tv_ui_watch), fontWeight = FontWeight.Bold)
+                    if (connecting) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            Modifier.size(18.dp),
+                            color = Color(0xFF111111),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(Res.string.live_tv_ui_watch), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            if (inlinePlayer != null) {
+                Spacer(Modifier.height(10.dp))
+                inlinePlayer()
+                Spacer(Modifier.height(10.dp))
+            }
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),

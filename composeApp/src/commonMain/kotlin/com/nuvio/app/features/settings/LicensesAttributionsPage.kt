@@ -34,6 +34,7 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.features.cloud.PremiumizeCloudLibraryPosterUrl
 import com.nuvio.app.features.cloud.TorboxCloudLibraryPosterUrl
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
+import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -51,6 +52,7 @@ private const val NuvioRepositoryUrl = "https://github.com/NuvioMedia/NuvioMobil
 private const val MpvKitUrl = "https://github.com/mpvkit/MPVKit"
 private const val ApacheLicenseUrl = "https://www.apache.org/licenses/LICENSE-2.0"
 private const val BackdropLicenseUrl = "https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/LICENSE"
+private const val UsenetEngineUrl = "https://github.com/NuvioMedia/nuvio-usenet-engine"
 
 private data class AttributionItem(
     val titleRes: StringResource,
@@ -130,10 +132,33 @@ private fun LicensesAttributionsBody(
             title = stringResource(Res.string.settings_licenses_attributions_section_playback),
             isTablet = isTablet,
         ) {
-            LicenseRow(
-                item = platformLicenseItem(),
-                isTablet = isTablet,
-            )
+            val items = platformLicenseItems()
+            items.forEachIndexed { index, item ->
+                LicenseRow(
+                    item = item,
+                    isTablet = isTablet,
+                )
+                if (index != items.lastIndex) {
+                    PlainStackDivider()
+                }
+            }
+            if (UsenetRepository.isSupported) {
+                PlainStackDivider()
+                LicenseRow(
+                    item = LicenseItem(
+                        titleRes = Res.string.settings_licenses_attributions_usenet_title,
+                        // iOS links the engine into the app instead of starting it.
+                        bodyRes = if (isIos) {
+                            Res.string.settings_licenses_attributions_usenet_body_ios
+                        } else {
+                            Res.string.settings_licenses_attributions_usenet_body
+                        },
+                        licenseRes = Res.string.settings_licenses_attributions_usenet_license,
+                        link = UsenetEngineUrl,
+                    ),
+                    isTablet = isTablet,
+                )
+            }
         }
 
         PlainSettingsStack(
@@ -395,19 +420,23 @@ private fun appLicenseItem(): LicenseItem =
         link = NuvioRepositoryUrl,
     )
 
-private fun platformLicenseItem(): LicenseItem =
+private fun platformLicenseItems(): List<LicenseItem> =
     if (isIos) {
-        LicenseItem(
-            titleRes = Res.string.settings_licenses_attributions_mpvkit_title,
-            bodyRes = Res.string.settings_licenses_attributions_mpvkit_body,
-            licenseRes = Res.string.settings_licenses_attributions_mpvkit_license,
-            link = MpvKitUrl,
+        listOf(
+            LicenseItem(
+                titleRes = Res.string.settings_licenses_attributions_mpvkit_title,
+                bodyRes = Res.string.settings_licenses_attributions_mpvkit_body,
+                licenseRes = Res.string.settings_licenses_attributions_mpvkit_license,
+                link = MpvKitUrl,
+            ),
         )
     } else {
-        LicenseItem(
-            titleRes = Res.string.settings_licenses_attributions_exoplayer_title,
-            bodyRes = Res.string.settings_licenses_attributions_exoplayer_body,
-            licenseRes = Res.string.settings_licenses_attributions_exoplayer_license,
-            link = ApacheLicenseUrl,
+        listOf(
+            LicenseItem(
+                titleRes = Res.string.settings_licenses_attributions_exoplayer_title,
+                bodyRes = Res.string.settings_licenses_attributions_exoplayer_body,
+                licenseRes = Res.string.settings_licenses_attributions_exoplayer_license,
+                link = ApacheLicenseUrl,
+            ),
         )
     }
