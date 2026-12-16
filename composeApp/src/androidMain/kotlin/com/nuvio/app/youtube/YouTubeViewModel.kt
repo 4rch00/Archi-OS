@@ -62,6 +62,28 @@ data class YtItem(
     internal val source: MediaItem
 )
 
+/** One card's identity, so repeated continuation pages can't show the same card twice. */
+internal fun YtItem.uniqueKey(): String = cardKey(
+    kind = kind,
+    videoId = videoId,
+    channelId = channelId,
+    reloadPageKey = source.reloadPageKey,
+    title = title,
+)
+
+/** [YtItem.uniqueKey] without needing a whole engine item to work it out. */
+internal fun cardKey(
+    kind: YtKind,
+    videoId: String?,
+    channelId: String?,
+    reloadPageKey: String?,
+    title: String,
+): String = when (kind) {
+    YtKind.PLAYLIST -> "p:" + title.trim().lowercase()
+    YtKind.CHANNEL -> "c:" + (channelId ?: reloadPageKey ?: title)
+    YtKind.VIDEO -> "v:" + (videoId ?: title)
+}
+
 data class YtRow(
     val title: String,
     val items: List<YtItem>,
@@ -332,11 +354,14 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             val more = next?.let(::toItems).orEmpty()
             _state.update { s ->
                 if (generation != feedGeneration) s else s.copy(rows = s.rows.map { r ->
-                    if (r.group === group) r.copy(
-                        items = r.items + more,
-                        group = next ?: group,
-                        canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && r.items.size + more.size < MAX_ROW_ITEMS
-                    ) else r
+                    if (r.group === group) {
+                        val merged = (r.items + more).distinctBy { item -> item.uniqueKey() }
+                        r.copy(
+                            items = merged,
+                            group = next ?: group,
+                            canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && merged.size < MAX_ROW_ITEMS
+                        )
+                    } else r
                 })
             }
             fetchDeArrow()
@@ -391,10 +416,11 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                 runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
             }
             val more = next?.let(::toItems).orEmpty()
+            val mergedItems = (cur.items + more).distinctBy { item -> item.uniqueKey() }
             val merged = cur.copy(
-                items = cur.items + more,
+                items = mergedItems,
                 loading = false,
-                canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && cur.items.size + more.size < MAX_ROW_ITEMS,
+                canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && mergedItems.size < MAX_ROW_ITEMS,
                 group = next ?: group
             )
             previews[cur.title] = merged
@@ -417,11 +443,15 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             val more = next?.let(::toItems).orEmpty()
             currentGroup = next ?: group
             _state.update {
-                if (generation != feedGeneration) it else it.copy(
-                    grid = it.grid + more,
-                    loadingMore = false,
-                    canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && it.grid.size + more.size < MAX_GRID_ITEMS
-                )
+                if (generation != feedGeneration) it else {
+                    // Continuation pages can repeat cards already shown (playlists do); keep one each.
+                    val merged = (it.grid + more).distinctBy { item -> item.uniqueKey() }
+                    it.copy(
+                        grid = merged,
+                        loadingMore = false,
+                        canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && merged.size < MAX_GRID_ITEMS
+                    )
+                }
             }
             fetchDeArrow()
         }
