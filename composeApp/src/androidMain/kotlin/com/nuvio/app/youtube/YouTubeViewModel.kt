@@ -13,6 +13,9 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.yt_tab_channels
@@ -304,6 +308,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     fun back(): Boolean {
         val page = backStack.removeLastOrNull() ?: return false
         loadJob?.cancel()
+        feedGeneration++
         currentGroup = page.group
         channelBlockOn = page.channelBlockOn
         _state.value = page.state.copy(loading = false)
@@ -317,13 +322,16 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         val row = _state.value.rows.getOrNull(index) ?: return
         val group = row.group ?: return
         if (!row.canLoadMore || !rowsLoading.add(group)) return
+        val generation = feedGeneration
         viewModelScope.launch {
             val next = withContext(Dispatchers.IO) {
                 runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
             }
+            rowsLoading.remove(group)
+            if (generation != feedGeneration) return@launch
             val more = next?.let(::toItems).orEmpty()
             _state.update { s ->
-                s.copy(rows = s.rows.map { r ->
+                if (generation != feedGeneration) s else s.copy(rows = s.rows.map { r ->
                     if (r.group === group) r.copy(
                         items = r.items + more,
                         group = next ?: group,
@@ -331,7 +339,6 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                     ) else r
                 })
             }
-            rowsLoading.remove(group)
             fetchDeArrow()
         }
     }
@@ -401,14 +408,16 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         val s = _state.value
         if (s.loading || s.loadingMore || !s.canLoadMore) return
         _state.update { it.copy(loadingMore = true) }
+        val generation = feedGeneration
         viewModelScope.launch {
             val next = withContext(Dispatchers.IO) {
                 runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
             }
+            if (generation != feedGeneration) return@launch
             val more = next?.let(::toItems).orEmpty()
             currentGroup = next ?: group
             _state.update {
-                it.copy(
+                if (generation != feedGeneration) it else it.copy(
                     grid = it.grid + more,
                     loadingMore = false,
                     canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && it.grid.size + more.size < MAX_GRID_ITEMS
@@ -426,32 +435,63 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private fun toRows(groups: List<MediaGroup>?): List<YtRow> =
         groups.orEmpty().map { YtRow(it.title.orEmpty(), toItems(it), it, it.nextPageKey != null) }.filter { it.items.isNotEmpty() }
 
+    /** Counts page loads; a load from an earlier page must never write into the page on screen now. */
+    @Volatile
+    private var feedGeneration = 0
+
+    /** Collects a feed's emissions until it completes or fails; cancelling the coroutine disposes the subscription. */
+    private suspend fun <T> collectObservable(source: io.reactivex.Observable<T>, onNext: (T) -> Unit) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            val disposable = source.subscribe(
+                io.reactivex.functions.Consumer<T> { value -> onNext(value) },
+                io.reactivex.functions.Consumer<Throwable> { error ->
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                },
+                io.reactivex.functions.Action { if (continuation.isActive) continuation.resume(Unit) },
+            )
+            continuation.invokeOnCancellation { disposable.dispose() }
+        }
+    }
+
     /**
      * Loads a page made of rows. YouTube sends it in batches of rows, and SmartTube keeps taking batches until
      * there are none left; so the first batch shows straight away, and the rest are added underneath as they come.
+     * Leaving the page (another tab, a channel, Back) stops the feed: its subscription is disposed and any
+     * late emissions are dropped, so the old tab's rows can't replace the new page.
      */
     private fun loadRows(label: String, source: () -> io.reactivex.Observable<List<MediaGroup>>) {
         refreshHidden()
         loadJob?.cancel()
         currentGroup = null
+        val generation = ++feedGeneration
+        val requestTab = _state.value.tab
         loadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val signed = runCatching { service.signInService.isSigned }.getOrDefault(false)
-                    _state.update { it.copy(signedIn = signed) }
-                    val tab = _state.value.tab
-                    if (_state.value.subTitle == null && tab.needsSignIn && !signed) return@runCatching
+                    if (generation != feedGeneration) return@runCatching
+                    _state.update { if (generation != feedGeneration) it else it.copy(signedIn = signed) }
+                    if (_state.value.subTitle == null && requestTab.needsSignIn && !signed) return@runCatching
                     var got = false
                     var lastError: Throwable? = null
                     for (attempt in 0 until 3) {
+                        if (generation != feedGeneration) return@runCatching
                         try {
-                            source().blockingForEach { groups ->
+                            collectObservable(source()) { groups ->
+                                if (generation != feedGeneration) return@collectObservable
                                 val batch = toRows(groups)
-                                if (batch.isEmpty()) return@blockingForEach
+                                if (batch.isEmpty()) return@collectObservable
                                 val firstEver = !got
                                 got = true
                                 _state.update { s ->
-                                    s.copy(loading = false, grid = emptyList(), canLoadMore = false, rows = if (firstEver) batch else s.rows + batch)
+                                    if (generation != feedGeneration) s
+                                    else s.copy(
+                                        loading = false,
+                                        loadingMore = false,
+                                        grid = emptyList(),
+                                        canLoadMore = false,
+                                        rows = if (firstEver) batch else s.rows + batch,
+                                    )
                                 }
                                 if (firstEver) {
                                     // The first lookup after the app starts is slow, so do it while you're still choosing.
@@ -460,6 +500,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                             }
                             lastError = null
                             break
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Throwable) {
                             lastError = e
                             if (got) break // what's already shown stays
@@ -470,14 +512,16 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                     lastError?.let { if (!got) throw it }
                 }
             }
+            if (generation != feedGeneration) return@launch
             result.onFailure { e ->
                 Log.e(TAG, "couldn't load $label", e)
                 _state.update {
-                    if (e is NoSuchElementException) it.copy(loading = false)
+                    if (generation != feedGeneration) it
+                    else if (e is NoSuchElementException) it.copy(loading = false)
                     else it.copy(loading = false, error = e.message ?: "Couldn't load $label")
                 }
             }
-            _state.update { it.copy(loading = false) }
+            _state.update { if (generation != feedGeneration) it else it.copy(loading = false) }
             fetchDeArrow()
         }
     }
@@ -511,14 +555,24 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         refreshHidden()
         loadJob?.cancel()
         currentGroup = null
+        val generation = ++feedGeneration
         loadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { fetch() } }
+            if (generation != feedGeneration) return@launch
             result.fold(
                 onSuccess = { feed ->
                     when (feed) {
                         Feed.Nothing -> _state.update { it.copy(loading = false) }
                         is Feed.Rows -> {
-                            _state.update { it.copy(loading = false, rows = feed.rows, grid = emptyList(), canLoadMore = false) }
+                            _state.update {
+                                it.copy(
+                                    loading = false,
+                                    loadingMore = false,
+                                    rows = feed.rows,
+                                    grid = emptyList(),
+                                    canLoadMore = false,
+                                )
+                            }
                             // The first lookup after the app starts is slow (YouTube's player scripts
                             // load then), so do it now, while you're still choosing.
                             feed.rows.firstOrNull()?.items?.firstOrNull { it.kind == YtKind.VIDEO }?.let { lookup(it) }
@@ -528,6 +582,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                             _state.update {
                                 it.copy(
                                     loading = false,
+                                    loadingMore = false,
                                     rows = emptyList(),
                                     grid = toItems(feed.group),
                                     canLoadMore = feed.group.nextPageKey != null
