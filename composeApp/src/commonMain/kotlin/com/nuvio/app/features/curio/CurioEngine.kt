@@ -41,7 +41,7 @@ internal object CurioEngine {
         val byKey = HashMap<String, MetaPreview>()
         catalog.forEach { item ->
             val kind = curioKindOf(item.type) ?: return@forEach
-            byKey.putIfAbsent(curioKeyFor(kind, item.id), item)
+            byKey.getOrPut(curioKeyFor(kind, item.id)) { item }
         }
         val seedsWithGenres = seeds.map { seed ->
             val match = byKey[curioKeyFor(seed.kind, seed.id)]

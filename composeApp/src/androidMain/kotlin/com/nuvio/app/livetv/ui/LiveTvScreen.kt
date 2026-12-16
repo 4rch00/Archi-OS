@@ -1541,7 +1541,11 @@ private fun InlineChannelPlayer(
         Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black),
     ) {
         AndroidView(
-            factory = { c -> PlayerView(c).apply { useController = false; this.player = player } },
+            factory = {
+                c -> (android.view.LayoutInflater.from(c).inflate(com.nuvio.app.R.layout.player_view_texture, null) as PlayerView).apply {
+                    this.player = player
+                }
+            },
             update = { it.player = player },
             modifier = Modifier.fillMaxSize(),
         )

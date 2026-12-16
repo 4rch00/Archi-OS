@@ -2,6 +2,7 @@ package com.nuvio.app.core.sync
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.concurrent.Volatile
 
 /**
  * Credentials that live in an Android-only secure store but still ride the shared per-profile
