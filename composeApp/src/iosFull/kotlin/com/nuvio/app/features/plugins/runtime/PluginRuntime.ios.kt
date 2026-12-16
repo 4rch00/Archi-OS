@@ -11,3 +11,5 @@ internal val pluginDispatcher: CoroutineDispatcher =
     Dispatchers.IO.limitedParallelism(MAX_CONCURRENT_PLUGINS)
 
 internal fun QuickJs.configurePluginRuntime() = Unit
+
+internal suspend fun <T> withPluginThread(block: suspend () -> T): T = block()

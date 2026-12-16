@@ -37,7 +37,7 @@ internal actual fun publishNativeSelectedTab(tabName: String) {
     notifyNativeTabChromeChanged()
 }
 
-internal actual fun publishNativeTabAccentColor(hexColor: String) {
+internal actual fun publishNativeTabAccentColor(hexColor: String, gradientHexColors: List<String>) {
     NSUserDefaults.standardUserDefaults.setObject(hexColor, forKey = nativeTabAccentColorKey)
     notifyNativeTabChromeChanged()
 }

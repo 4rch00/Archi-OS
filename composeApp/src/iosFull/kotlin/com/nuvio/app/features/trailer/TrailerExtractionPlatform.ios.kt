@@ -159,4 +159,9 @@ internal object TrailerExtractionPlatform {
     private fun queryItems(components: NSURLComponents): List<NSURLQueryItem> {
         return components.queryItems?.mapNotNull { it as? NSURLQueryItem } ?: emptyList()
     }
+
+    suspend fun resolvePlayableUrl(url: String): String? {
+        if (!url.contains("googlevideo.com")) return url
+        return null
+    }
 }

@@ -176,4 +176,26 @@ actual object TmdbSettingsStorage {
         payload.decodeSyncBoolean(useMoreLikeThisKey)?.let(::saveUseMoreLikeThis)
         payload.decodeSyncBoolean(useCollectionsKey)?.let(::saveUseCollections)
     }
+
+    private const val useEpisodeRatingsKey = "tmdb_use_episode_ratings"
+    private const val titleLanguageKey = "tmdb_title_language"
+
+    actual fun loadUseEpisodeRatings(): Boolean? = loadBoolean(useEpisodeRatingsKey)
+
+    actual fun saveUseEpisodeRatings(enabled: Boolean) {
+        saveBoolean(useEpisodeRatingsKey, enabled)
+    }
+
+    actual fun loadTitleLanguage(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(titleLanguageKey))
+
+    actual fun saveTitleLanguage(language: String?) {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(titleLanguageKey)
+        if (language.isNullOrBlank()) {
+            defaults.removeObjectForKey(key)
+        } else {
+            defaults.setObject(language, forKey = key)
+        }
+    }
 }

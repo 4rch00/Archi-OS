@@ -4,6 +4,9 @@ import com.nuvio.app.features.plugins.cryptointerop.CC_SHA256
 import com.nuvio.app.features.plugins.cryptointerop.CC_SHA256_DIGEST_LENGTH
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.refTo
+import kotlinx.cinterop.usePinned
+import platform.Security.SecRandomCopyBytes
+import platform.Security.kSecRandomDefault
 
 actual object ProfilePinCrypto {
     @OptIn(ExperimentalForeignApi::class)
@@ -14,5 +17,18 @@ actual object ProfilePinCrypto {
         return output.joinToString(separator = "") { byte ->
             byte.toString(16).padStart(2, '0')
         }
+    }
+
+    @OptIn(ExperimentalForeignApi::class)
+    actual fun secureRandomBytes(size: Int): ByteArray {
+        val bytes = ByteArray(size)
+        val ok = bytes.usePinned { pinned ->
+            SecRandomCopyBytes(kSecRandomDefault, size.toULong(), pinned.addressOf(0)) == 0
+        }
+        if (!ok) {
+            // Fallback only if the system source refused (should not happen).
+            kotlin.random.Random.Default.nextBytes(bytes)
+        }
+        return bytes
     }
 }

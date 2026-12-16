@@ -12,4 +12,8 @@ internal actual object DownloadsStorage {
     actual fun savePayload(payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of(payloadKey))
     }
+
+    actual fun getDownloadLocationUri(): String? = null
+
+    actual fun setDownloadLocationUri(uri: String?) = Unit
 }

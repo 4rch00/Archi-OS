@@ -196,4 +196,115 @@ actual object ThemeSettingsStorage {
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.DEVICE.code)
     }
+
+    private const val tabBarBehaviorKey = "tab_bar_behavior"
+    private const val dynamicArtworkBackgroundEnabledKey = "dynamic_artwork_background_enabled"
+    private const val showCatalogAccentEnabledKey = "show_catalog_accent_enabled"
+    private const val navBarPositionKey = "nav_bar_position"
+    private const val navBarDefaultIconColorEnabledKey = "nav_bar_default_icon_color_enabled"
+    private const val navBarDefaultIconColorKey = "nav_bar_default_icon_color"
+    private const val navBarLiquidGlassBarEffectsKey = "nav_bar_liquid_glass_bar_effects"
+    private const val navBarLiquidGlassSelectionEffectsKey = "nav_bar_liquid_glass_selection_effects"
+    private const val navBarGlassKey = "nav_bar_glass"
+    private const val liquidGlassEffectsEnabledKey = "liquid_glass_effects_enabled"
+
+    actual fun loadTabBarBehavior(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(tabBarBehaviorKey))
+
+    actual fun saveTabBarBehavior(behaviorKey: String) {
+        NSUserDefaults.standardUserDefaults.setObject(behaviorKey, forKey = ProfileScopedKey.of(tabBarBehaviorKey))
+    }
+
+    actual fun isTabBarBehaviorDeviceLocal(): Boolean = false
+
+    actual fun loadDynamicArtworkBackgroundEnabled(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(dynamicArtworkBackgroundEnabledKey)
+        return if (defaults.objectForKey(key) != null) {
+            defaults.boolForKey(key)
+        } else {
+            null
+        }
+    }
+
+    actual fun saveDynamicArtworkBackgroundEnabled(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(dynamicArtworkBackgroundEnabledKey))
+    }
+
+    actual fun loadShowCatalogAccentEnabled(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(showCatalogAccentEnabledKey)
+        return if (defaults.objectForKey(key) != null) {
+            defaults.boolForKey(key)
+        } else {
+            null
+        }
+    }
+
+    actual fun saveShowCatalogAccentEnabled(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(showCatalogAccentEnabledKey))
+    }
+
+    actual fun loadNavBarPosition(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navBarPositionKey))
+
+    actual fun saveNavBarPosition(positionKey: String) {
+        NSUserDefaults.standardUserDefaults.setObject(positionKey, forKey = ProfileScopedKey.of(navBarPositionKey))
+    }
+
+    actual fun loadNavBarDefaultIconColorEnabled(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(navBarDefaultIconColorEnabledKey)
+        return if (defaults.objectForKey(key) != null) {
+            defaults.boolForKey(key)
+        } else {
+            null
+        }
+    }
+
+    actual fun saveNavBarDefaultIconColorEnabled(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(navBarDefaultIconColorEnabledKey))
+    }
+
+    actual fun loadNavBarDefaultIconColor(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navBarDefaultIconColorKey))
+
+    actual fun saveNavBarDefaultIconColor(color: String) {
+        NSUserDefaults.standardUserDefaults.setObject(color, forKey = ProfileScopedKey.of(navBarDefaultIconColorKey))
+    }
+
+    actual fun loadNavBarLiquidGlassBarEffects(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navBarLiquidGlassBarEffectsKey))
+
+    actual fun saveNavBarLiquidGlassBarEffects(settings: String) {
+        NSUserDefaults.standardUserDefaults.setObject(settings, forKey = ProfileScopedKey.of(navBarLiquidGlassBarEffectsKey))
+    }
+
+    actual fun loadNavBarLiquidGlassSelectionEffects(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navBarLiquidGlassSelectionEffectsKey))
+
+    actual fun saveNavBarLiquidGlassSelectionEffects(settings: String) {
+        NSUserDefaults.standardUserDefaults.setObject(settings, forKey = ProfileScopedKey.of(navBarLiquidGlassSelectionEffectsKey))
+    }
+
+    actual fun loadNavBarGlass(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navBarGlassKey))
+
+    actual fun saveNavBarGlass(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of(navBarGlassKey))
+    }
+
+    actual fun loadLiquidGlassEffectsEnabled(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(liquidGlassEffectsEnabledKey)
+        return if (defaults.objectForKey(key) != null) {
+            defaults.boolForKey(key)
+        } else {
+            null
+        }
+    }
+
+    actual fun saveLiquidGlassEffectsEnabled(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(liquidGlassEffectsEnabledKey))
+    }
 }

@@ -37,4 +37,8 @@ actual object AppUpdaterPlatform {
 
     actual fun installDownloadedApk(path: String): Result<Unit> =
         Result.failure(IllegalStateException(runBlocking { getString(Res.string.updates_not_available) }))
+
+    actual fun getWhatsNewCache(): String? = null
+
+    actual fun setWhatsNewCache(payload: String?) = Unit
 }

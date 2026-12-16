@@ -10,8 +10,10 @@ actual object ProfilePinCacheStorage {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = payloadKey(profileIndex))
     }
 
-    actual fun removePayload(profileIndex: Int) {
+    actual fun removePayload(profileIndex: Int): Boolean {
+        val existed = NSUserDefaults.standardUserDefaults.stringForKey(payloadKey(profileIndex)) != null
         NSUserDefaults.standardUserDefaults.removeObjectForKey(payloadKey(profileIndex))
+        return existed
     }
 
     private fun payloadKey(profileIndex: Int): String = "profile_pin_cache_$profileIndex"

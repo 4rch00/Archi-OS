@@ -112,4 +112,19 @@ actual object StreamBadgeSettingsStorage {
         payload.decodeSyncString(streamBadgePlacementKey)?.let(::saveStreamBadgePlacement)
         payload.decodeSyncString(streamBackgroundModeKey)?.let(::saveStreamBackgroundMode)
     }
+
+    private const val showStreamSearchKey = "show_stream_search"
+    private const val pinnedStreamSourcesKey = "pinned_stream_sources"
+
+    actual fun loadShowStreamSearch(): Boolean? = loadBoolean(showStreamSearchKey)
+
+    actual fun saveShowStreamSearch(enabled: Boolean) {
+        saveBoolean(showStreamSearchKey, enabled)
+    }
+
+    actual fun loadPinnedStreamSources(): String? = loadString(pinnedStreamSourcesKey)
+
+    actual fun savePinnedStreamSources(sources: String?) {
+        saveString(pinnedStreamSourcesKey, sources)
+    }
 }

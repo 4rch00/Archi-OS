@@ -871,58 +871,9 @@ actual object PlayerSettingsStorage {
 
     actual fun loadExoNativeMemoryEnabled(): Boolean? = loadBoolean(exoNativeMemoryEnabledKey)
 
-    actual fun saveExoNativeMemoryEnabled(enabled: Boolean) {
-        saveBoolean(exoNativeMemoryEnabledKey, enabled)
+    actual fun saveExoNativeMemoryEnabled(value: Boolean) {
+        saveBoolean(exoNativeMemoryEnabledKey, value)
     }
-
-    actual fun loadVodCacheEnabled(): Boolean? = loadBoolean(vodCacheEnabledKey)
-
-    actual fun saveVodCacheEnabled(enabled: Boolean) {
-        saveBoolean(vodCacheEnabledKey, enabled)
-    }
-
-    actual fun loadVodCacheSizeMode(): String? =
-        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(vodCacheSizeModeKey))
-
-    actual fun saveVodCacheSizeMode(mode: String) {
-        NSUserDefaults.standardUserDefaults.setObject(mode, forKey = ProfileScopedKey.of(vodCacheSizeModeKey))
-    }
-
-    actual fun loadVodCacheSizeMb(): Int? = loadInt(vodCacheSizeMbKey)
-
-    actual fun saveVodCacheSizeMb(sizeMb: Int) {
-        saveInt(vodCacheSizeMbKey, sizeMb)
-    }
-
-    actual fun loadBufferEngineEnabled(): Boolean? = loadBoolean(bufferEngineEnabledKey)
-
-    actual fun saveBufferEngineEnabled(enabled: Boolean) {
-        saveBoolean(bufferEngineEnabledKey, enabled)
-    }
-
-    actual fun loadMinBufferMs(): Int? = loadInt(minBufferMsKey)
-
-    actual fun saveMinBufferMs(value: Int) = saveInt(minBufferMsKey, value)
-
-    actual fun loadMaxBufferMs(): Int? = loadInt(maxBufferMsKey)
-
-    actual fun saveMaxBufferMs(value: Int) = saveInt(maxBufferMsKey, value)
-
-    actual fun loadBufferForPlaybackMs(): Int? = loadInt(bufferForPlaybackMsKey)
-
-    actual fun saveBufferForPlaybackMs(value: Int) = saveInt(bufferForPlaybackMsKey, value)
-
-    actual fun loadBufferForPlaybackAfterRebufferMs(): Int? = loadInt(bufferForPlaybackAfterRebufferMsKey)
-
-    actual fun saveBufferForPlaybackAfterRebufferMs(value: Int) = saveInt(bufferForPlaybackAfterRebufferMsKey, value)
-
-    actual fun loadBackBufferDurationMs(): Int? = loadInt(backBufferDurationMsKey)
-
-    actual fun saveBackBufferDurationMs(value: Int) = saveInt(backBufferDurationMsKey, value)
-
-    actual fun loadTargetBufferSizeMb(): Int? = loadInt(targetBufferSizeMbKey)
-
-    actual fun saveTargetBufferSizeMb(value: Int) = saveInt(targetBufferSizeMbKey, value)
 
     actual fun loadStreamAutoPlayMode(): String? {
         val defaults = NSUserDefaults.standardUserDefaults
@@ -1523,5 +1474,146 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncInt(iosContrastKey)?.let(::saveIosContrast)
         payload.decodeSyncInt(iosSaturationKey)?.let(::saveIosSaturation)
         payload.decodeSyncInt(iosGammaKey)?.let(::saveIosGamma)
+    }
+
+// --- Generated to match the common expect (Enhanced-era settings) ---
+    private const val androidAudioPassthroughEnabledKey = "android_audio_passthrough_enabled"
+    private const val autoShowSubtitlesOnMuteEnabledKey = "auto_show_subtitles_on_mute_enabled"
+    private const val autoShowSubtitlesOnRewindEnabledKey = "auto_show_subtitles_on_rewind_enabled"
+    private const val customPlaybackBuffersEnabledKey = "custom_playback_buffers_enabled"
+    private const val legacyBottomButtonsKey = "legacy_bottom_buttons"
+    private const val legacyTopButtonsKey = "legacy_top_buttons"
+    private const val miniPlayerEnabledKey = "mini_player_enabled"
+    private const val movieRecommendationsEnabledKey = "movie_recommendations_enabled"
+    private const val nightModeButtonEnabledKey = "night_mode_button_enabled"
+    private const val nightModeEnabledKey = "night_mode_enabled"
+    private const val playbackBackBufferSecondsKey = "playback_back_buffer_seconds"
+    private const val playbackMaxBufferSecondsKey = "playback_max_buffer_seconds"
+    private const val playbackMinBufferSecondsKey = "playback_min_buffer_seconds"
+    private const val playbackRebufferSecondsKey = "playback_rebuffer_seconds"
+    private const val playbackStartBufferSecondsKey = "playback_start_buffer_seconds"
+    private const val playbackTargetBufferMbKey = "playback_target_buffer_mb"
+    private const val privateViewingEnabledKey = "private_viewing_enabled"
+    private const val seekPreviewEnabledKey = "seek_preview_enabled"
+    private const val skipBackwardSecondsKey = "skip_backward_seconds"
+    private const val skipForwardSecondsKey = "skip_forward_seconds"
+    private const val skipIntroOffsetSecondsKey = "skip_intro_offset_seconds"
+    private const val swipeToSeekEnabledKey = "swipe_to_seek_enabled"
+    private const val toolbarLayoutKey = "toolbar_layout"
+    private const val useLibmpvAssKey = "use_libmpv_ass"
+    private const val vodDiskCacheAutoSizeKey = "vod_disk_cache_auto_size"
+    private const val vodDiskCacheEnabledKey = "vod_disk_cache_enabled"
+    private const val vodDiskCacheSizeMbKey = "vod_disk_cache_size_mb"
+
+    actual fun loadAndroidAudioPassthroughEnabled(): Boolean? = loadBoolean(androidAudioPassthroughEnabledKey)
+    actual fun loadAutoShowSubtitlesOnMuteEnabled(): Boolean? = loadBoolean(autoShowSubtitlesOnMuteEnabledKey)
+    actual fun loadAutoShowSubtitlesOnRewindEnabled(): Boolean? = loadBoolean(autoShowSubtitlesOnRewindEnabledKey)
+    actual fun loadCustomPlaybackBuffersEnabled(): Boolean? = loadBoolean(customPlaybackBuffersEnabledKey)
+    actual fun loadLegacyBottomButtons(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(legacyBottomButtonsKey))
+    actual fun loadLegacyTopButtons(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(legacyTopButtonsKey))
+    actual fun loadMiniPlayerEnabled(): Boolean? = loadBoolean(miniPlayerEnabledKey)
+    actual fun loadMovieRecommendationsEnabled(): Boolean? = loadBoolean(movieRecommendationsEnabledKey)
+    actual fun loadNightModeButtonEnabled(): Boolean? = loadBoolean(nightModeButtonEnabledKey)
+    actual fun loadNightModeEnabled(): Boolean? = loadBoolean(nightModeEnabledKey)
+    actual fun loadPlaybackBackBufferSeconds(): Int? = loadInt(playbackBackBufferSecondsKey)
+    actual fun loadPlaybackMaxBufferSeconds(): Int? = loadInt(playbackMaxBufferSecondsKey)
+    actual fun loadPlaybackMinBufferSeconds(): Int? = loadInt(playbackMinBufferSecondsKey)
+    actual fun loadPlaybackRebufferSeconds(): Int? = loadInt(playbackRebufferSecondsKey)
+    actual fun loadPlaybackStartBufferSeconds(): Int? = loadInt(playbackStartBufferSecondsKey)
+    actual fun loadPlaybackTargetBufferMb(): Int? = loadInt(playbackTargetBufferMbKey)
+    actual fun loadPrivateViewingEnabled(): Boolean? = loadBoolean(privateViewingEnabledKey)
+    actual fun loadSeekPreviewEnabled(): Boolean? = loadBoolean(seekPreviewEnabledKey)
+    actual fun loadSkipBackwardSeconds(): Int? = loadInt(skipBackwardSecondsKey)
+    actual fun loadSkipForwardSeconds(): Int? = loadInt(skipForwardSecondsKey)
+    actual fun loadSkipIntroOffsetSeconds(): Int? = loadInt(skipIntroOffsetSecondsKey)
+    actual fun loadSwipeToSeekEnabled(): Boolean? = loadBoolean(swipeToSeekEnabledKey)
+    actual fun loadToolbarLayout(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(toolbarLayoutKey))
+    actual fun loadUseLibmpvAss(): Boolean? = loadBoolean(useLibmpvAssKey)
+    actual fun loadVodDiskCacheAutoSize(): Boolean? = loadBoolean(vodDiskCacheAutoSizeKey)
+    actual fun loadVodDiskCacheEnabled(): Boolean? = loadBoolean(vodDiskCacheEnabledKey)
+    actual fun loadVodDiskCacheSizeMb(): Int? = loadInt(vodDiskCacheSizeMbKey)
+    actual fun saveAndroidAudioPassthroughEnabled(enabled: Boolean) {
+        saveBoolean(androidAudioPassthroughEnabledKey, enabled)
+    }
+    actual fun saveAutoShowSubtitlesOnMuteEnabled(enabled: Boolean) {
+        saveBoolean(autoShowSubtitlesOnMuteEnabledKey, enabled)
+    }
+    actual fun saveAutoShowSubtitlesOnRewindEnabled(enabled: Boolean) {
+        saveBoolean(autoShowSubtitlesOnRewindEnabledKey, enabled)
+    }
+    actual fun saveCustomPlaybackBuffersEnabled(value: Boolean) {
+        saveBoolean(customPlaybackBuffersEnabledKey, value)
+    }
+    actual fun saveLegacyBottomButtons(layout: String) {
+        NSUserDefaults.standardUserDefaults.setObject(layout, forKey = ProfileScopedKey.of(legacyBottomButtonsKey))
+    }
+    actual fun saveLegacyTopButtons(layout: String) {
+        NSUserDefaults.standardUserDefaults.setObject(layout, forKey = ProfileScopedKey.of(legacyTopButtonsKey))
+    }
+    actual fun saveMiniPlayerEnabled(enabled: Boolean) {
+        saveBoolean(miniPlayerEnabledKey, enabled)
+    }
+    actual fun saveMovieRecommendationsEnabled(enabled: Boolean) {
+        saveBoolean(movieRecommendationsEnabledKey, enabled)
+    }
+    actual fun saveNightModeButtonEnabled(enabled: Boolean) {
+        saveBoolean(nightModeButtonEnabledKey, enabled)
+    }
+    actual fun saveNightModeEnabled(enabled: Boolean) {
+        saveBoolean(nightModeEnabledKey, enabled)
+    }
+    actual fun savePlaybackBackBufferSeconds(value: Int) {
+        saveInt(playbackBackBufferSecondsKey, value)
+    }
+    actual fun savePlaybackMaxBufferSeconds(value: Int) {
+        saveInt(playbackMaxBufferSecondsKey, value)
+    }
+    actual fun savePlaybackMinBufferSeconds(value: Int) {
+        saveInt(playbackMinBufferSecondsKey, value)
+    }
+    actual fun savePlaybackRebufferSeconds(value: Int) {
+        saveInt(playbackRebufferSecondsKey, value)
+    }
+    actual fun savePlaybackStartBufferSeconds(value: Int) {
+        saveInt(playbackStartBufferSecondsKey, value)
+    }
+    actual fun savePlaybackTargetBufferMb(value: Int) {
+        saveInt(playbackTargetBufferMbKey, value)
+    }
+    actual fun savePrivateViewingEnabled(enabled: Boolean) {
+        saveBoolean(privateViewingEnabledKey, enabled)
+    }
+    actual fun saveSeekPreviewEnabled(enabled: Boolean) {
+        saveBoolean(seekPreviewEnabledKey, enabled)
+    }
+    actual fun saveSkipBackwardSeconds(seconds: Int) {
+        saveInt(skipBackwardSecondsKey, seconds)
+    }
+    actual fun saveSkipForwardSeconds(seconds: Int) {
+        saveInt(skipForwardSecondsKey, seconds)
+    }
+    actual fun saveSkipIntroOffsetSeconds(seconds: Int) {
+        saveInt(skipIntroOffsetSecondsKey, seconds)
+    }
+    actual fun saveSwipeToSeekEnabled(enabled: Boolean) {
+        saveBoolean(swipeToSeekEnabledKey, enabled)
+    }
+    actual fun saveToolbarLayout(layout: String) {
+        NSUserDefaults.standardUserDefaults.setObject(layout, forKey = ProfileScopedKey.of(toolbarLayoutKey))
+    }
+    actual fun saveUseLibmpvAss(enabled: Boolean) {
+        saveBoolean(useLibmpvAssKey, enabled)
+    }
+    actual fun saveVodDiskCacheAutoSize(value: Boolean) {
+        saveBoolean(vodDiskCacheAutoSizeKey, value)
+    }
+    actual fun saveVodDiskCacheEnabled(value: Boolean) {
+        saveBoolean(vodDiskCacheEnabledKey, value)
+    }
+    actual fun saveVodDiskCacheSizeMb(value: Int) {
+        saveInt(vodDiskCacheSizeMbKey, value)
     }
 }
