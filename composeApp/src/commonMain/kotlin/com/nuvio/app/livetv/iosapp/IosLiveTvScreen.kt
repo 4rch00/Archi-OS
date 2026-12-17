@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 private enum class IosLiveTvTab(val label: String) {
     Channels("Channels"),
     Guide("Guide"),
+    OnDemand("On Demand"),
     Playlists("Playlists"),
     Settings("Settings"),
 }
@@ -89,9 +90,11 @@ private enum class AddSourceMode(val label: String) {
 
 /**
  * The Live TV screen for iOS: the Channels tab (group filter, search, in-screen player), the
- * Guide tab (what's on now and next from the EPG), the Playlists tab (add M3U / Xtream / Stalker
- * sources and XMLTV guide links, refresh, enable/disable, remove) and a small Settings tab. All
- * data and downloads come from the shared Live TV stack via [IosLiveTvSession].
+ * Guide tab (what's on now and next from the EPG), the On Demand tab (movies and series imported
+ * from the user's sources, with categories, search, series details and in-screen playback), the
+ * Playlists tab (add M3U / Xtream / Stalker sources and XMLTV guide links, refresh,
+ * enable/disable, remove) and a small Settings tab. All data and downloads come from the shared
+ * Live TV stack via [IosLiveTvSession].
  */
 @Composable
 fun IosLiveTvScreen(
@@ -115,6 +118,8 @@ fun IosLiveTvScreen(
     // Guide view option: leave out channels that have no listings for now or next.
     var hideGuideWithoutPrograms by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    // An On Demand movie/episode playing over the screen (the tab stays composed underneath).
+    var vodPlayback by remember { mutableStateOf<IosVodPlayback?>(null) }
     var banner by remember { mutableStateOf<LtvBanner?>(null) }
     var bannerSerial by remember { mutableStateOf(0) }
     var showAddSheet by remember { mutableStateOf(false) }
@@ -152,7 +157,7 @@ fun IosLiveTvScreen(
             notify("Nothing to refresh yet. Add a source first.")
         } else {
             session.refresh()
-            notify("Refreshing playlists and guide…")
+            notify("Refreshing playlists, guide and On Demand…")
         }
     }
 
@@ -289,6 +294,21 @@ fun IosLiveTvScreen(
                             onOpenPlaylists = { selectedTab = IosLiveTvTab.Playlists },
                             onRefresh = refreshEverything,
                             onChannelClick = openChannel,
+                        )
+
+                        IosLiveTvTab.OnDemand -> IosLiveTvOnDemandTab(
+                            repo = session.onDemand,
+                            playlists = playlists,
+                            bottomPadding = bottomPadding,
+                            onPlay = { playback ->
+                                banner = null
+                                vodPlayback = playback
+                            },
+                            onAddSource = {
+                                addError = null
+                                showAddSheet = true
+                            },
+                            onNotify = { text -> notify(text, isError = true) },
                         )
 
                         IosLiveTvTab.Playlists -> IosLiveTvPlaylistsTab(
@@ -487,6 +507,17 @@ fun IosLiveTvScreen(
                 },
                 onDismiss = { confirmRemoveEpg = null },
             )
+        }
+
+        // On Demand movie/episode playing over the tab (drawn last so it covers the header too).
+        val vod = vodPlayback
+        if (vod != null && playingChannel == null) {
+            key(vod.url) {
+                IosLiveTvVodPlayerView(
+                    playback = vod,
+                    onClose = { vodPlayback = null },
+                )
+            }
         }
     }
 }
@@ -992,7 +1023,7 @@ private fun IosLiveTvPlaylistsTab(
 
         item(key = "playlists-note") {
             Text(
-                text = "On Demand and recordings aren't part of this iOS build yet.",
+                text = "Recordings and catch-up aren't part of this iOS build yet.",
                 color = LiveTvIosColors.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -1178,8 +1209,8 @@ private fun IosLiveTvSettingsTab(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "This iOS build has channels, playlists, the guide (EPG) and in-app playback. " +
-                "Favorites, recordings, catch-up, On Demand, Sports and parental controls are not available yet.",
+            text = "This iOS build has channels, playlists, the guide (EPG), On Demand movies and series, " +
+                "and in-app playback. Favorites, recordings, catch-up, Sports and parental controls are not available yet.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
@@ -1280,9 +1311,9 @@ private fun IosAddSourceSheet(
                 Text(
                     text = when (mode) {
                         AddSourceMode.M3u ->
-                            "Paste an M3U or M3U8 playlist link. Its channels and any guide link inside the playlist are loaded automatically."
+                            "Paste an M3U or M3U8 playlist link. Its channels and any guide link inside the playlist are loaded automatically; movies and series in the playlist are added to On Demand."
                         AddSourceMode.Xtream ->
-                            "Sign in with your Xtream Codes server, username and password to load the provider's live channels."
+                            "Sign in with your Xtream Codes server, username and password to load the provider's live channels, movies and series."
                         AddSourceMode.Stalker ->
                             "Connect a Stalker (Ministra) portal with the MAC address your provider registered for this device."
                     },

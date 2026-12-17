@@ -3,6 +3,7 @@ package com.nuvio.app.livetv.iosapp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Pause
@@ -32,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,10 +55,12 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.livetv.data.StalkerLinks
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.ondemand.VodResume
 import com.nuvio.app.youtube.iosapp.OneTubePlayerController
 import com.nuvio.app.youtube.iosapp.OneTubePlayerState
 import com.nuvio.app.youtube.iosapp.OneTubeVideoSurface
 import kotlinx.coroutines.CancellationException
+import kotlin.time.Clock
 
 /**
  * In-screen Live TV player: a 16:9 player box (MPV through [OneTubeVideoSurface]) with a back
@@ -361,6 +368,313 @@ private fun LtvChannelSurface(
                         text = "Reconnect",
                         onClick = { controller.retry() },
                         icon = Icons.Default.Refresh,
+                    )
+                }
+            }
+            state.isLoading && !state.isPlaying -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+        }
+
+        if (error == null && !state.isEnded) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(onClick = togglePlayback)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (state.isPlaying) "Pause" else "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = if (state.isPlaying) "Pause" else "Play",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+// ---- On Demand (movies and episodes) -------------------------------------------
+
+/** A resolved On Demand movie or episode ready to play in the in-screen Live TV player. */
+internal data class IosVodPlayback(
+    val url: String,
+    val title: String,
+    val headers: Map<String, String> = emptyMap(),
+    val startPositionMs: Long = 0L,
+    val subtitle: String? = null,
+    val plot: String? = null,
+)
+
+/**
+ * In-screen player for On Demand movies and episodes: the same MPV surface
+ * ([OneTubeVideoSurface]) as the channel player, with resume support. Playback starts at
+ * [IosVodPlayback.startPositionMs] (read from [VodResume] before opening), the position is saved
+ * to [VodResume] while playing and when leaving, and a finished title offers "Play again".
+ */
+@Composable
+internal fun IosLiveTvVodPlayerView(
+    playback: IosVodPlayback,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlatformBackHandler(enabled = true) { onClose() }
+
+    // Same content id shape the shared player reports on Android: "livetv:vod:<key>".
+    val contentId = remember(playback.url) { "livetv:" + VodResume.keyFor(playback.url) }
+    var session by remember(playback.url) { mutableStateOf(0) }
+    // Latest player state, kept in a state holder that this composable never reads while composing
+    // (so the 250 ms player ticks don't recompose the screen); reading it on dispose saves where
+    // you paused too, not only the periodic saves while playing.
+    val latestState = remember(playback.url) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
+    var lastSavedAtMs by remember(playback.url) { mutableStateOf(0L) }
+    var savedEnd by remember(playback.url) { mutableStateOf(false) }
+
+    DisposableEffect(playback.url) {
+        onDispose {
+            val s = latestState.value
+            if (s.positionMs >= 1_000L) VodResume.save(contentId, s.positionMs, s.durationMs)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(LiveTvIosColors.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        // Swallow taps on empty areas so they never reach the On Demand tab underneath.
+        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { } })
+
+        // Cap the player like the channel player so the title and plot still fit below it.
+        val playerWidth = minOf(maxWidth - 24.dp, 720.dp, maxHeight * 0.5f * (16f / 9f)).coerceAtLeast(0.dp)
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onClose)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = LiveTvIosColors.text,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = "Back",
+                        color = LiveTvIosColors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = playback.title,
+                    color = LiveTvIosColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                LtvTag(text = "ON DEMAND", modifier = Modifier.padding(end = 6.dp))
+            }
+
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val shape = RoundedCornerShape(14.dp)
+                Box(
+                    Modifier
+                        .width(playerWidth)
+                        .aspectRatio(16f / 9f)
+                        .clip(shape)
+                        .background(Color.Black)
+                        .border(1.dp, LiveTvIosColors.border, shape),
+                ) {
+                    key(session) {
+                        LtvVodSurface(
+                            streamUrl = playback.url,
+                            headers = playback.headers,
+                            startPositionMs = if (session == 0) playback.startPositionMs else 0L,
+                            onState = { updated ->
+                                latestState.value = updated
+                                if (!updated.isEnded) savedEnd = false
+                                val hasProgress = updated.positionMs >= 1_000L && updated.durationMs > 0L
+                                val now = Clock.System.now().toEpochMilliseconds()
+                                val periodic = updated.isPlaying && hasProgress && now - lastSavedAtMs >= 1_000L
+                                val finished = updated.isEnded && hasProgress && !savedEnd
+                                if (periodic || finished) {
+                                    lastSavedAtMs = now
+                                    if (finished) savedEnd = true
+                                    VodResume.save(contentId, updated.positionMs, updated.durationMs)
+                                }
+                            },
+                            onReplay = {
+                                savedEnd = false
+                                lastSavedAtMs = 0L
+                                latestState.value = OneTubePlayerState(isLoading = true)
+                                session += 1
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                Text(
+                    text = playback.title,
+                    color = LiveTvIosColors.text,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = playback.subtitle
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = subtitle,
+                        color = LiveTvIosColors.textSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    )
+                }
+                val plot = playback.plot
+                if (!plot.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = plot,
+                        color = LiveTvIosColors.textSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+/** MPV surface for a movie or episode: loading spinner, error + retry, ended + replay, play/pause pill. */
+@Composable
+private fun LtvVodSurface(
+    streamUrl: String,
+    headers: Map<String, String>,
+    startPositionMs: Long,
+    onState: (OneTubePlayerState) -> Unit,
+    onReplay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val controller = remember(streamUrl) { OneTubePlayerController() }
+    var state by remember(streamUrl) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
+    var playWhenReady by remember(streamUrl) { mutableStateOf(true) }
+
+    val togglePlayback: () -> Unit = {
+        if (state.isPlaying) {
+            playWhenReady = false
+            controller.togglePlay()
+        } else {
+            playWhenReady = true
+            controller.togglePlay()
+        }
+    }
+
+    Box(modifier) {
+        OneTubeVideoSurface(
+            videoUrl = streamUrl,
+            audioUrl = null,
+            headers = headers,
+            startPositionMs = startPositionMs,
+            playWhenReady = playWhenReady,
+            controller = controller,
+            onState = { updated ->
+                state = updated
+                onState(updated)
+            },
+            onEnded = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        val error = state.error
+        when {
+            error != null -> {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "Playback error",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = error,
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LtvPillButton(
+                        text = "Retry",
+                        onClick = { controller.retry() },
+                        icon = Icons.Default.Refresh,
+                    )
+                }
+            }
+            state.isEnded -> {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LtvPillButton(
+                        text = "Play again",
+                        onClick = onReplay,
+                        icon = Icons.Default.PlayArrow,
                     )
                 }
             }

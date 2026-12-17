@@ -12,6 +12,9 @@ import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.PlaylistSource
+import com.nuvio.app.livetv.ondemand.OnDemandRepository
+import com.nuvio.app.livetv.ondemand.OnDemandStore
+import com.nuvio.app.livetv.ondemand.createOnDemandStore
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +38,15 @@ object IosLiveTvSession {
     val guideDb = createEpgStore()
     val repository = LiveTvRepository(prefs, guideDb, profile)
     val store = LiveTvChannelStore(repository, prefs)
+
+    /** The On Demand index store for iOS (in-memory catalog with JSON cache snapshots). */
+    val onDemandStore: OnDemandStore = createOnDemandStore()
+
+    /**
+     * Movies and series from the user's Xtream and M3U sources (the On Demand tab). Same wiring as
+     * Android's `LiveTv.onDemand`; `onDemand.start()` runs once below from the session initialiser.
+     */
+    val onDemand: OnDemandRepository = OnDemandRepository(onDemandStore, prefs, repository)
 
     /** Channels with the user's renames, numbers and logos applied (backed by [LiveTvChannelStore.displayChannels]). */
     val channels: StateFlow<List<LiveChannel>> get() = store.displayChannels
@@ -67,6 +79,9 @@ object IosLiveTvSession {
         prefs.epgSources.stateIn<List<EpgSource>?>(scope, SharingStarted.Eagerly, null)
 
     init {
+        // Same as Android's LiveTv.onDemand: load the saved On Demand catalog and import/refresh
+        // movies and series in the background (idempotent; start() is a no-op if already started).
+        onDemand.start()
         // Keep Stalker portals' addresses and MACs current so saved stalker:// channel links resolve.
         scope.launch {
             prefs.playlists.collect { StalkerLinks.configure(it) }
@@ -85,6 +100,8 @@ object IosLiveTvSession {
     /** Explicit refresh ("Update now" / refresh button): re-downloads every enabled playlist and guide. */
     fun refresh() {
         repository.refreshAll(force = true)
+        // Movies and series too (they otherwise update once a day), like Android's Live TV refresh.
+        onDemand.refreshNow()
     }
 
     suspend fun addPlaylist(name: String, url: String, userAgent: String = ""): String =
@@ -106,6 +123,8 @@ object IosLiveTvSession {
 
     suspend fun updatePlaylist(input: PlaylistSource) {
         repository.updatePlaylist(input)
+        // An Xtream login's movies and series are re-imported in the background with it.
+        if (input.isXtream) onDemand.refreshNow(input.id)
     }
 
     /** Adds a standalone XMLTV guide link; the repository fetches its listings in the background. */
