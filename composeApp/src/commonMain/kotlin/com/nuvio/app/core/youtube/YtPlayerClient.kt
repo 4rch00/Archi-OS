@@ -39,6 +39,10 @@ data class YtStreamFormat(
     val contentLength: Long? = null,
     val approxDurationMs: Long? = null,
     val hasCipher: Boolean = false,     // true when the response only gave signatureCipher (url null)
+    val audioTrackId: String? = null,       // audioTrack.id, e.g. "en.4"
+    val audioTrackName: String? = null,     // audioTrack.displayName, e.g. "English"
+    val audioTrackLanguage: String? = null, // derived from audioTrack.id ("en-US.4" -> "en-US")
+    val audioIsDefault: Boolean? = null,    // audioTrack.audioIsDefault
 ) {
     val isAudioOnly: Boolean get() = mimeType.startsWith("audio/")
     val isVideoOnly: Boolean get() = mimeType.startsWith("video/")
@@ -85,15 +89,58 @@ data class YtPlayerResult(
 }
 
 /**
+ * One selectable audio track (language/dub) of a video. YouTube exposes multi-language audio as
+ * several audio-only adaptiveFormats entries carrying an `audioTrack` object; [url] is the best
+ * playable audio stream within that track (same codec/bitrate preference as the default audio
+ * selection) and [stream] is that chosen format.
+ */
+data class YtAudioTrack(
+    val id: String,
+    val name: String,
+    val language: String? = null,
+    val isDefault: Boolean = false,
+    val stream: YtStreamFormat,
+    val url: String? = null,
+) {
+    /** Direct audio URL for playback (the chosen [stream]'s URL or [url]). */
+    val playableUrl: String?
+        get() = url?.takeIf { it.isNotBlank() } ?: stream.url?.takeIf { it.isNotBlank() }
+}
+
+/**
  * Resolved stream URLs for OneTube playback. [audioUrl] is null for HLS and progressive
  * (muxed) streams. [headers] stays empty unless a stream needs extra request headers.
+ * [audioTracks] lists the distinct audio tracks (languages/dubs) offered by the response when
+ * `audioTrack` metadata is present, default track first; [audioUrl] is the best audio stream of
+ * the default track (or of the track requested via `audioTrackId`). It stays empty when the
+ * response had no audio-track metadata.
  */
 data class YtPlaybackUrls(
     val videoUrl: String,
     val audioUrl: String? = null,
     val hlsUrl: String? = null,
     val headers: Map<String, String> = emptyMap(),
-)
+    val audioTracks: List<YtAudioTrack> = emptyList(),
+) {
+    /** Selectable audio tracks; empty when the response had no `audioTrack` metadata. */
+    fun audioTrackOptions(): List<YtAudioTrack> = audioTracks
+
+    /** Track with [trackId], else the default (original) track, else the first listed track. */
+    fun audioTrackFor(trackId: String?): YtAudioTrack? {
+        if (audioTracks.isEmpty()) return null
+        val wanted = trackId?.trim().orEmpty()
+        return audioTracks.firstOrNull { wanted.isNotEmpty() && it.id == wanted }
+            ?: audioTracks.firstOrNull { it.isDefault }
+            ?: audioTracks.first()
+    }
+
+    /** Playable audio URL for [trackId], falling back to [audioUrl] when the track isn't listed. */
+    fun audioUrlFor(trackId: String?): String? {
+        val wanted = trackId?.trim().orEmpty()
+        val track = audioTracks.firstOrNull { wanted.isNotEmpty() && it.id == wanted }
+        return track?.playableUrl ?: audioUrl
+    }
+}
 
 /**
  * Small multiplatform InnerTube "player" client that resolves direct googlevideo stream URLs
@@ -107,6 +154,7 @@ data class YtPlaybackUrls(
  */
 object YtPlayerClient {
     private const val ENDPOINT = "https://www.youtube.com/youtubei/v1/player"
+    private const val UNTRACKED_AUDIO_TRACK_KEY = "\u0000untracked"
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -202,16 +250,26 @@ object YtPlayerClient {
      * Resolves direct playback URLs for [videoId]. Live/upcoming streams (no adaptive video
      * format) use [YtPlayerResult.hlsManifestUrl] when present. Otherwise the best video-only
      * format at most [maxHeight] (MP4 H.264/AV1 preferred) is paired with the best AAC MP4
-     * audio-only format, falling back to the highest-bitrate audio. A progressive (muxed)
-     * stream is used as a single-URL last resort.
+     * audio-only format of the default audio track (or of the track matching [audioTrackId]),
+     * falling back to the highest-bitrate audio. A progressive (muxed) stream is used as a
+     * single-URL last resort. Every available audio track is listed in
+     * [YtPlaybackUrls.audioTracks].
      */
-    suspend fun playbackUrls(videoId: String, maxHeight: Int = 1080): Result<YtPlaybackUrls> {
+    suspend fun playbackUrls(
+        videoId: String,
+        maxHeight: Int = 1080,
+        audioTrackId: String? = null,
+    ): Result<YtPlaybackUrls> {
         val result = player(videoId).getOrElse { return Result.failure(it) }
-        return playbackUrlsFrom(result, maxHeight)
+        return playbackUrlsFrom(result, maxHeight, audioTrackId)
     }
 
     /** Resolves [YtPlaybackUrls] from an already fetched player response. */
-    internal fun playbackUrlsFrom(result: YtPlayerResult, maxHeight: Int = 1080): Result<YtPlaybackUrls> {
+    internal fun playbackUrlsFrom(
+        result: YtPlayerResult,
+        maxHeight: Int = 1080,
+        audioTrackId: String? = null,
+    ): Result<YtPlaybackUrls> {
         val videos = result.videoFormats()
         val video = videos.firstOrNull { format ->
             val height = format.height
@@ -220,12 +278,21 @@ object YtPlayerClient {
             ?: videos.minByOrNull { it.height ?: Int.MAX_VALUE }
         val videoUrl = video?.url?.takeIf { it.isNotBlank() }
         if (videoUrl != null) {
-            val audio = selectAudioFormat(result)
+            val audioTracks = buildAudioTracks(result)
+            val requested = audioTrackId?.trim()?.takeIf { it.isNotBlank() }
+            val chosenTrack = requested?.let { wanted ->
+                audioTracks.firstOrNull { it.id == wanted }
+                    ?: audioTracks.firstOrNull { it.name.equals(wanted, ignoreCase = true) }
+            } ?: audioTracks.firstOrNull { it.isDefault }
+                ?: audioTracks.firstOrNull()
+            val audio = chosenTrack?.stream ?: selectAudioFormat(result)
             return Result.success(
                 YtPlaybackUrls(
                     videoUrl = videoUrl,
-                    audioUrl = audio?.url?.takeIf { it.isNotBlank() },
+                    audioUrl = audio?.url?.takeIf { it.isNotBlank() }
+                        ?: chosenTrack?.url?.takeIf { it.isNotBlank() },
                     hlsUrl = result.hlsManifestUrl?.takeIf { it.isNotBlank() },
+                    audioTracks = audioTracks,
                 ),
             )
         }
@@ -253,13 +320,117 @@ object YtPlayerClient {
     }
 
     /** Best AAC-in-MP4 audio-only format (highest bitrate), else the highest-bitrate audio format. */
-    private fun selectAudioFormat(result: YtPlayerResult): YtStreamFormat? {
-        val audio = result.audioFormats
-        return audio.firstOrNull {
+    private fun selectAudioFormat(result: YtPlayerResult): YtStreamFormat? =
+        selectAudioFormat(result.audioFormats)
+
+    /** Best AAC-in-MP4 audio format (highest bitrate), else best MP4 audio, else highest bitrate. */
+    private fun selectAudioFormat(audio: List<YtStreamFormat>): YtStreamFormat? {
+        val sorted = audio.sortedByDescending { it.bitrate }
+        return sorted.firstOrNull {
             it.mimeBase.equals("audio/mp4", ignoreCase = true) &&
                 it.codecs?.contains("mp4a", ignoreCase = true) == true
-        } ?: audio.firstOrNull { it.mimeBase.equals("audio/mp4", ignoreCase = true) }
-            ?: audio.firstOrNull()
+        } ?: sorted.firstOrNull { it.mimeBase.equals("audio/mp4", ignoreCase = true) }
+            ?: sorted.firstOrNull()
+    }
+
+    /**
+     * Groups playable audio-only formats by their `audioTrack` metadata (id, else displayName)
+     * into selectable tracks, deduplicated by id and ordered with the default track first.
+     * Returns an empty list when no format carries audio-track metadata (or there is no playable
+     * audio), so single-track responses keep the existing behavior. Formats without metadata are
+     * folded into the default track when other formats are tracked; each track's stream/url is
+     * the best audio format within that track (AAC MP4 first, highest bitrate).
+     */
+    private fun buildAudioTracks(result: YtPlayerResult): List<YtAudioTrack> {
+        val audio = result.adaptiveFormats.filter { it.isAudioOnly && !it.url.isNullOrBlank() }
+        if (audio.isEmpty()) return emptyList()
+        val hasMetadata = audio.any {
+            !it.audioTrackId.isNullOrBlank() || !it.audioTrackName.isNullOrBlank()
+        }
+        if (!hasMetadata) return emptyList()
+
+        val explicitDefaultKey = audio.firstOrNull { it.audioIsDefault == true }?.let { format ->
+            format.audioTrackKey()
+        }
+        val untrackedKey = explicitDefaultKey ?: UNTRACKED_AUDIO_TRACK_KEY
+        val grouped = LinkedHashMap<String, MutableList<YtStreamFormat>>()
+        for (format in audio) {
+            val key = format.audioTrackKey() ?: untrackedKey
+            val existing = grouped[key]
+            if (existing != null) existing.add(format) else grouped[key] = mutableListOf(format)
+        }
+
+        val tracks = ArrayList<YtAudioTrack>(grouped.size)
+        for ((key, formats) in grouped) {
+            val best = selectAudioFormat(formats) ?: continue
+            val explicitId = firstNonBlank(formats.map { it.audioTrackId })
+            val displayName = firstNonBlank(formats.map { it.audioTrackName })
+            val id = explicitId ?: displayName
+                ?: if (key == untrackedKey) "default" else key.substringAfter(':')
+            val language = firstNonBlank(formats.map { it.audioTrackLanguage })
+                ?: audioTrackLanguageFromId(id)
+            val fallbackName = if (explicitId == null && key == untrackedKey) "Original" else id
+            tracks += YtAudioTrack(
+                id = id,
+                name = displayName ?: language ?: fallbackName,
+                language = language,
+                isDefault = formats.any { it.audioIsDefault == true },
+                stream = best,
+                url = best.url?.takeIf { it.isNotBlank() },
+            )
+        }
+        if (tracks.isEmpty()) return emptyList()
+
+        // Deduplicate by track id, keeping the first entry (original response order).
+        val unique = ArrayList<YtAudioTrack>(tracks.size)
+        val seenIds = HashSet<String>()
+        for (track in tracks) {
+            if (seenIds.add(track.id)) unique += track
+        }
+        if (unique.isEmpty()) return emptyList()
+        val flaggedDefaultIndex = unique.indexOfFirst { it.isDefault }
+        val defaultIndex = if (flaggedDefaultIndex >= 0) {
+            flaggedDefaultIndex
+        } else {
+            val untrackedIndex = unique.indexOfFirst { it.id == "default" }
+            if (untrackedIndex >= 0) untrackedIndex else 0
+        }
+        val normalized = unique.mapIndexed { index, track ->
+            val isDefault = index == defaultIndex
+            if (track.isDefault == isDefault) track else track.copy(isDefault = isDefault)
+        }
+        // Default track first, keeping the original order for the rest.
+        val ordered = ArrayList<YtAudioTrack>(normalized.size)
+        normalized.firstOrNull { it.isDefault }?.let { ordered += it }
+        for (track in normalized) {
+            if (!track.isDefault) ordered += track
+        }
+        return ordered
+    }
+
+    private fun firstNonBlank(values: List<String?>): String? {
+        for (value in values) {
+            val trimmed = value?.trim()
+            if (!trimmed.isNullOrEmpty()) return trimmed
+        }
+        return null
+    }
+
+    private fun YtStreamFormat.audioTrackKey(): String? {
+        val id = audioTrackId?.trim()?.takeIf { it.isNotEmpty() }
+        if (id != null) return "id:$id"
+        val name = audioTrackName?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null) return "name:$name"
+        return null
+    }
+
+    /** "en.4" -> "en", "en-US.2" -> "en-US"; null when the prefix isn't language-like. */
+    private fun audioTrackLanguageFromId(id: String?): String? {
+        val base = id?.trim()?.substringBefore('.')?.takeIf { it.isNotEmpty() } ?: return null
+        val parts = base.replace('_', '-').split('-')
+        val primary = parts.firstOrNull().orEmpty()
+        if (primary.length !in 2..3 || !primary.all { it.isLetter() }) return null
+        return base
     }
 
     private fun YtPlayerResult.isUsable(): Boolean =
@@ -357,6 +528,15 @@ object YtPlayerClient {
             val directUrl = obj.strOrNull("url")?.takeIf { it.isNotBlank() }
             val hasCipher = directUrl == null &&
                 (obj.strOrNull("signatureCipher") != null || obj.strOrNull("cipher") != null)
+            // Multi-language videos carry `audioTrack: { id, displayName, audioIsDefault }` on
+            // each audio adaptiveFormats entry; absent for single-audio responses.
+            val audioTrack = obj["audioTrack"] as? JsonObject
+            val audioTrackId = audioTrack.strOrNull("id")?.trim()?.takeIf { it.isNotBlank() }
+            val audioTrackName = audioTrack.strOrNull("displayName")?.trim()?.takeIf { it.isNotBlank() }
+            val audioIsDefault = audioTrack.boolOrNull("audioIsDefault")
+            val audioTrackLanguage = audioTrack.strOrNull("language")?.trim()?.takeIf { it.isNotBlank() }
+                ?: audioTrack.strOrNull("languageCode")?.trim()?.takeIf { it.isNotBlank() }
+                ?: audioTrackLanguageFromId(audioTrackId)
             YtStreamFormat(
                 itag = itag,
                 url = directUrl,
@@ -373,6 +553,10 @@ object YtPlayerClient {
                 contentLength = obj.longValue("contentLength"),
                 approxDurationMs = obj.longValue("approxDurationMs"),
                 hasCipher = hasCipher,
+                audioTrackId = audioTrackId,
+                audioTrackName = audioTrackName,
+                audioTrackLanguage = audioTrackLanguage,
+                audioIsDefault = audioIsDefault,
             )
         }
     }
@@ -381,6 +565,17 @@ object YtPlayerClient {
 
     private fun JsonObject?.strOrNull(key: String): String? =
         (this?.get(key) as? JsonPrimitive)?.contentOrNull
+
+    /** Reads a boolean whether the JSON value is a boolean or a "true"/"false" string. */
+    private fun JsonObject?.boolOrNull(key: String): Boolean? {
+        val primitive = this?.get(key) as? JsonPrimitive ?: return null
+        val raw = primitive.contentOrNull?.trim() ?: return null
+        return when {
+            raw.equals("true", ignoreCase = true) -> true
+            raw.equals("false", ignoreCase = true) -> false
+            else -> null
+        }
+    }
 
     /** Reads an integer whether the JSON value is a number or a numeric string (tolerates "30.0"). */
     private fun JsonObject?.intValue(key: String): Int? {

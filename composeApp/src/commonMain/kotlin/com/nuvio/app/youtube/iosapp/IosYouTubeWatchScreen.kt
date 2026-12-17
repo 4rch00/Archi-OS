@@ -42,7 +42,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.youtube.YtAudioTrack
 import com.nuvio.app.core.youtube.YtPlaybackUrls
 import com.nuvio.app.core.youtube.YtPlayerClient
 import com.nuvio.app.features.player.skip.SkipInterval
@@ -106,8 +109,15 @@ internal fun IosYouTubeWatchScreen(
     val listState = rememberLazyListState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
 
+    // Audio track selection: keyed by video so it resets to the default track when the video
+    // changes. The player captures its live position before switching the audio stream.
+    var selectedAudioTrackId by remember(videoId) { mutableStateOf<String?>(null) }
+    var showAudioTracksSheet by remember(videoId) { mutableStateOf(false) }
+    val audioTrackController = remember(videoId) { IosAudioTrackController() }
+
     PlatformBackHandler(enabled = true) {
         when {
+            showAudioTracksSheet -> showAudioTracksSheet = false
             state.showCaptionsSheet -> state.showCaptionsSheet = false
             state.showLiveChat -> state.showLiveChat = false
             else -> onBack()
@@ -144,10 +154,17 @@ internal fun IosYouTubeWatchScreen(
 
     LaunchedEffect(videoId, playbackAttempt) {
         playback = IosPlaybackResolution.Loading
+        showAudioTracksSheet = false
         val preferredHeight = YouTubeSettings.preferredHeight()
         val maxHeight = if (preferredHeight > 0) preferredHeight else 1080
         val resolved: IosPlaybackResolution = YtPlayerClient.playbackUrls(videoId, maxHeight = maxHeight).fold(
-            onSuccess = { IosPlaybackResolution.Ready(it) },
+            onSuccess = { urls ->
+                val selectedId = selectedAudioTrackId
+                if (selectedId != null && urls.audioTracks.none { it.id == selectedId }) {
+                    selectedAudioTrackId = null
+                }
+                IosPlaybackResolution.Ready(urls)
+            },
             onFailure = { error ->
                 IosPlaybackResolution.Failed(
                     error.message?.takeIf { it.isNotBlank() }
@@ -189,6 +206,8 @@ internal fun IosYouTubeWatchScreen(
                     isUpcoming = state.info?.isUpcoming == true,
                     resolution = playback,
                     startPositionMs = startPositionMs,
+                    selectedAudioTrackId = selectedAudioTrackId,
+                    audioTrackController = audioTrackController,
                     relatedNext = state.related.firstOrNull(),
                     subtitleTrack = state.subtitleTrack,
                     captionsActive = state.selectedCaptionKey != null && state.subtitleError == null,
@@ -196,6 +215,8 @@ internal fun IosYouTubeWatchScreen(
                     captionsLabel = selectedCaption?.let { captionButtonLabel(it) } ?: "CC",
                     onOpenCaptions = { state.showCaptionsSheet = true },
                     onOpenLiveChat = { state.showLiveChat = true },
+                    onOpenAudioTracks = { showAudioTracksSheet = true },
+                    onSelectAudioTrack = { trackId -> selectedAudioTrackId = trackId },
                     onRetryResolve = { playbackAttempt += 1 },
                     onOpenVideo = onOpenVideo,
                     modifier = Modifier.width(playerWidth),
@@ -266,6 +287,18 @@ internal fun IosYouTubeWatchScreen(
                 state = state,
                 scope = scope,
                 onDismiss = { state.showLiveChat = false },
+            )
+        }
+        val readyUrls = (playback as? IosPlaybackResolution.Ready)?.urls
+        if (showAudioTracksSheet && readyUrls != null && readyUrls.audioTracks.isNotEmpty()) {
+            IosAudioTrackSheet(
+                urls = readyUrls,
+                selectedTrackId = selectedAudioTrackId,
+                onSelect = { track ->
+                    audioTrackController.selectTrack?.invoke(track.id)
+                    showAudioTracksSheet = false
+                },
+                onDismiss = { showAudioTracksSheet = false },
             )
         }
     }
@@ -639,6 +672,8 @@ private fun IosWatchPlayer(
     isUpcoming: Boolean,
     resolution: IosPlaybackResolution,
     startPositionMs: Long,
+    selectedAudioTrackId: String?,
+    audioTrackController: IosAudioTrackController,
     relatedNext: YtVideoItem?,
     subtitleTrack: OneTubeSubtitleTrack?,
     captionsActive: Boolean,
@@ -646,6 +681,8 @@ private fun IosWatchPlayer(
     captionsLabel: String,
     onOpenCaptions: () -> Unit,
     onOpenLiveChat: () -> Unit,
+    onOpenAudioTracks: () -> Unit,
+    onSelectAudioTrack: (String) -> Unit,
     onRetryResolve: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -713,6 +750,8 @@ private fun IosWatchPlayer(
                     videoId = videoId,
                     urls = resolution.urls,
                     startPositionMs = startPositionMs,
+                    selectedAudioTrackId = selectedAudioTrackId,
+                    audioTrackController = audioTrackController,
                     relatedNext = relatedNext,
                     isLive = isLive,
                     subtitleTrack = subtitleTrack,
@@ -721,6 +760,8 @@ private fun IosWatchPlayer(
                     captionsLabel = captionsLabel,
                     onOpenCaptions = onOpenCaptions,
                     onOpenLiveChat = onOpenLiveChat,
+                    onOpenAudioTracks = onOpenAudioTracks,
+                    onSelectAudioTrack = onSelectAudioTrack,
                     onRetryResolve = onRetryResolve,
                     onOpenVideo = onOpenVideo,
                     modifier = Modifier.fillMaxSize(),
@@ -752,11 +793,19 @@ private fun IosPlayerPoster(posterUrl: String?) {
     }
 }
 
+/** Lets the full-screen audio-track sheet ask the ready player to switch tracks (capturing position). */
+@Stable
+private class IosAudioTrackController {
+    var selectTrack: ((String) -> Unit)? = null
+}
+
 @Composable
 private fun IosReadyPlayer(
     videoId: String,
     urls: YtPlaybackUrls,
     startPositionMs: Long,
+    selectedAudioTrackId: String?,
+    audioTrackController: IosAudioTrackController,
     relatedNext: YtVideoItem?,
     isLive: Boolean,
     subtitleTrack: OneTubeSubtitleTrack?,
@@ -765,6 +814,8 @@ private fun IosReadyPlayer(
     captionsLabel: String,
     onOpenCaptions: () -> Unit,
     onOpenLiveChat: () -> Unit,
+    onOpenAudioTracks: () -> Unit,
+    onSelectAudioTrack: (String) -> Unit,
     onRetryResolve: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -772,10 +823,49 @@ private fun IosReadyPlayer(
     val controller = remember(videoId) { OneTubePlayerController() }
     var playerState by remember(videoId) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
     var playWhenReady by remember(videoId) { mutableStateOf(true) }
+    // Resume position handed to the surface; updated to the live position before an audio switch
+    // so reloading with another audio URL continues where playback was.
+    var audioResumePositionMs by remember(videoId) { mutableStateOf(startPositionMs) }
     val throttle = remember(videoId) { IosProgressThrottle() }
     val latestRelatedNext = rememberUpdatedState(relatedNext)
     val latestOnOpenVideo = rememberUpdatedState(onOpenVideo)
     val subtitles = remember(subtitleTrack) { listOfNotNull(subtitleTrack) }
+
+    val audioTracks = urls.audioTracks
+    val selectedAudioTrack = selectedAudioTrackId?.let { id -> audioTracks.firstOrNull { it.id == id } }
+    val activeAudioTrack = selectedAudioTrack
+        ?: audioTracks.firstOrNull { it.isDefault }
+        ?: audioTracks.firstOrNull()
+    // The default track's chosen stream is already urls.audioUrl; only a switch picks another URL.
+    val activeAudioUrl = selectedAudioTrack?.playableUrl ?: urls.audioUrl
+    val hasAudioSelector = hasAudioTrackSelector(audioTracks)
+
+    val latestPlayerState = rememberUpdatedState(playerState)
+    val latestAudioTracks = rememberUpdatedState(audioTracks)
+    val latestActiveTrack = rememberUpdatedState(activeAudioTrack)
+    val latestOnSelectAudioTrack = rememberUpdatedState(onSelectAudioTrack)
+    SideEffect {
+        audioTrackController.selectTrack = { trackId ->
+            val target = latestAudioTracks.value.firstOrNull { it.id == trackId }
+            val targetUrl = target?.playableUrl
+            if (target != null && !targetUrl.isNullOrBlank() && target.id != latestActiveTrack.value?.id) {
+                val current = latestPlayerState.value
+                val resumeMs = if (current.isEnded) 0L else current.positionMs.coerceAtLeast(0L)
+                audioResumePositionMs = resumeMs
+                // Clear stale flags right away; the surface reports the new source's state as it loads.
+                playerState = current.copy(
+                    isLoading = true,
+                    isEnded = false,
+                    error = null,
+                    positionMs = resumeMs,
+                )
+                latestOnSelectAudioTrack.value(target.id)
+            }
+        }
+    }
+    DisposableEffect(audioTrackController) {
+        onDispose { audioTrackController.selectTrack = null }
+    }
 
     // SponsorBlock: community-marked parts of this video, segments already skipped or offered,
     // and the short "Skipped …" notice. Segments come back in seconds; playback is in ms.
@@ -839,9 +929,9 @@ private fun IosReadyPlayer(
     Box(modifier) {
         OneTubeVideoSurface(
             videoUrl = urls.videoUrl,
-            audioUrl = urls.audioUrl,
+            audioUrl = activeAudioUrl,
             headers = urls.headers,
-            startPositionMs = startPositionMs,
+            startPositionMs = audioResumePositionMs,
             playWhenReady = playWhenReady,
             controller = controller,
             subtitles = subtitles,
@@ -942,8 +1032,9 @@ private fun IosReadyPlayer(
             }
         }
 
-        // Captions and live chat open from the player's top-right corner, opposite the LIVE badge.
-        if (error == null) {
+        // Audio, captions and live chat open from the player's top-right corner, opposite the LIVE
+        // badge. The audio chip stays reachable on a playback error so another track can be tried.
+        if (error == null || hasAudioSelector) {
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -951,19 +1042,29 @@ private fun IosReadyPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                IosPlayerChip(
-                    label = captionsLabel,
-                    active = captionsActive,
-                    loading = captionsLoading,
-                    onClick = onOpenCaptions,
-                )
-                if (isLive) {
+                if (hasAudioSelector) {
                     IosPlayerChip(
-                        label = "Chat",
-                        active = false,
+                        label = audioTrackChipLabel(activeAudioTrack),
+                        active = activeAudioTrack?.isDefault == false,
                         loading = false,
-                        onClick = onOpenLiveChat,
+                        onClick = onOpenAudioTracks,
                     )
+                }
+                if (error == null) {
+                    IosPlayerChip(
+                        label = captionsLabel,
+                        active = captionsActive,
+                        loading = captionsLoading,
+                        onClick = onOpenCaptions,
+                    )
+                    if (isLive) {
+                        IosPlayerChip(
+                            label = "Chat",
+                            active = false,
+                            loading = false,
+                            onClick = onOpenLiveChat,
+                        )
+                    }
                 }
             }
         }
@@ -1753,7 +1854,149 @@ private fun ytReplyLabel(text: String): String {
     }
 }
 
-// ---- Captions & live chat sheets --------------------------------------------
+// ---- Audio track, captions & live chat sheets -------------------------------
+
+/** Bottom sheet listing every audio track (language/dub) of the video; picking one reloads audio. */
+@Composable
+private fun IosAudioTrackSheet(
+    urls: YtPlaybackUrls,
+    selectedTrackId: String?,
+    onSelect: (YtAudioTrack) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tracks = urls.audioTrackOptions()
+    val selected = urls.audioTrackFor(selectedTrackId)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onDismiss),
+    ) {
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f)
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .background(YtIosColors.surface)
+                // Swallow taps so they don't reach the scrim behind the sheet.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(top = 12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Audio track",
+                        color = YtIosColors.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val status = selected?.let { audioTrackStatus(it) } ?: "Default audio"
+                    Text(
+                        text = status,
+                        color = YtIosColors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IosPillButton(text = "Done", onClick = onDismiss, accent = true)
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                itemsIndexed(
+                    tracks,
+                    key = { index, track -> "audio-${track.id}-$index" },
+                ) { _, track ->
+                    IosAudioTrackRow(
+                        track = track,
+                        selected = track.id == selected?.id,
+                        onClick = { onSelect(track) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosAudioTrackRow(
+    track: YtAudioTrack,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = track.name.ifBlank { "Audio" },
+                    color = if (selected) YtIosColors.text else YtIosColors.textSecondary,
+                    fontSize = 14.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (track.isDefault) {
+                    IosTag(text = "ORIGINAL")
+                }
+            }
+            val subtitle = audioTrackSubtitle(track)
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = YtIosColors.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (selected) {
+            Text(
+                text = "✓",
+                color = YtIosColors.accent,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+private fun hasAudioTrackSelector(tracks: List<YtAudioTrack>): Boolean =
+    tracks.size > 1 || (tracks.size == 1 && !tracks[0].isDefault)
+
+/** Short label for the player's audio chip: track name without parenthetical, max 12 chars. */
+private fun audioTrackChipLabel(track: YtAudioTrack?): String {
+    val name = track?.name?.trim().orEmpty()
+    if (name.isEmpty()) return "Audio"
+    val short = name.substringBefore('(').trim().ifEmpty { name }
+    return if (short.length <= 12) short else short.take(11).trimEnd() + "…"
+}
+
+private fun audioTrackStatus(track: YtAudioTrack): String {
+    val name = track.name.trim().ifEmpty { "Audio" }
+    return if (track.isDefault) "$name · Original" else name
+}
+
+private fun audioTrackSubtitle(track: YtAudioTrack): String? =
+    track.language?.trim()?.takeIf { it.isNotEmpty() }
 
 /** Bottom sheet listing Off plus every caption track of the video; picking one loads its WebVTT. */
 @Composable
