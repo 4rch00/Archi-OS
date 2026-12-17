@@ -83,6 +83,7 @@ import com.nuvio.app.livetv.record.LiveTvNotice
 import com.nuvio.app.livetv.record.LiveTvRecording
 import com.nuvio.app.livetv.record.RecordingResume
 import com.nuvio.app.livetv.record.RecordingStatus
+import com.nuvio.app.livetv.sync.LiveTvDriveSync
 import com.nuvio.app.music.shareMusicText
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -1857,6 +1858,13 @@ private fun IosLiveTvSettingsTab(
     var importingBackup by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<JsonObject?>(null) }
 
+    // Google Drive sync: status from the session's sync object, backup check and dialogs.
+    val driveSync = session.driveSync
+    val driveState by driveSync.state.collectAsState()
+    var driveChecking by remember { mutableStateOf(false) }
+    var driveRestoreInfo by remember { mutableStateOf<LiveTvDriveSync.BackupInfo?>(null) }
+    var driveConfirmDisconnect by remember { mutableStateOf(false) }
+
     val lockedGroupLabels = remember(
         settings.parentalPin,
         userState?.lockedGroups,
@@ -2048,6 +2056,33 @@ private fun IosLiveTvSettingsTab(
                 },
             )
         }
+        IosLiveTvDriveSyncSettingsSection(
+            sync = driveSync,
+            state = driveState,
+            checkingBackup = driveChecking,
+            onCheckBackup = {
+                if (!driveChecking && !driveState.busy) {
+                    driveChecking = true
+                    scope.launch {
+                        try {
+                            val info = driveSync.backupInfo()
+                            if (info == null) {
+                                onNotify("No backup found in Google Drive yet.", false)
+                            } else {
+                                driveRestoreInfo = info
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            onNotify("Couldn't check Google Drive: ${e.message ?: "unknown error"}", true)
+                        } finally {
+                            driveChecking = false
+                        }
+                    }
+                }
+            },
+            onDisconnectRequest = { driveConfirmDisconnect = true },
+        )
         LtvRecentlyWatchedSettingsSection(
             favoriteCount = favoriteCount,
             recentCount = recentCount,
@@ -2193,6 +2228,44 @@ private fun IosLiveTvSettingsTab(
                 // Back to the paste dialog, with the pasted text kept.
                 importOpen = true
             },
+        )
+    }
+
+    // Google Drive sync dialogs (sign-in code / QR, restore confirmation, disconnect confirmation).
+    driveState.signIn?.let { prompt ->
+        IosLiveTvDriveSignInDialog(
+            prompt = prompt,
+            onCancel = { driveSync.cancelSignIn() },
+        )
+    }
+
+    driveRestoreInfo?.let { info ->
+        val savedOn = remember(info) { formatDriveSyncTime(info.savedAtMs) }
+        LtvConfirmDialog(
+            title = "Restore from Google Drive?",
+            message = "Saved $savedOn on ${if (info.fromThisTv) "this device" else info.device}. " +
+                "This replaces this device's groups, favorites, names and playlists.",
+            confirmText = "Restore",
+            destructive = true,
+            onConfirm = {
+                driveRestoreInfo = null
+                driveSync.restoreNow()
+            },
+            onDismiss = { driveRestoreInfo = null },
+        )
+    }
+
+    if (driveConfirmDisconnect) {
+        LtvConfirmDialog(
+            title = "Disconnect Google Drive?",
+            message = "Stops syncing. Your backup stays in your Google Drive.",
+            confirmText = "Disconnect",
+            destructive = true,
+            onConfirm = {
+                driveConfirmDisconnect = false
+                driveSync.disconnect()
+            },
+            onDismiss = { driveConfirmDisconnect = false },
         )
     }
 

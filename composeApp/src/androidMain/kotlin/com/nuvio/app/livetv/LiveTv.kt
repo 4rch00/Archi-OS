@@ -29,7 +29,7 @@ class LiveTv private constructor(context: Context) {
     val onDemand by lazy { com.nuvio.app.livetv.ondemand.OnDemandRepository(onDemandDb, prefs, repository).also { it.start() } }
     val sports by lazy { com.nuvio.app.livetv.sports.SportsRepository(prefs, repository, store, guideDb).also { it.start() } }
     val calendar by lazy { com.nuvio.app.livetv.calendar.MobileCalendar(appContext) }
-    private val driveSyncLazy = lazy { com.nuvio.app.livetv.sync.LiveTvDriveSync(appContext, prefs, repository).also { it.start() } }
+    private val driveSyncLazy = lazy { com.nuvio.app.livetv.sync.LiveTvDriveSync(prefs, repository).also { it.start() } }
     val driveSync by driveSyncLazy
 
     private val cloudSyncLazy = lazy {

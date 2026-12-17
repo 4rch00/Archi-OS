@@ -27,9 +27,11 @@ import com.nuvio.app.livetv.reminders.LiveTvReminders
 import com.nuvio.app.livetv.sports.SportsAuto
 import com.nuvio.app.livetv.sports.SportsLive
 import com.nuvio.app.livetv.sports.SportsRepository
+import com.nuvio.app.livetv.sync.LiveTvDriveSync
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,6 +86,21 @@ object IosLiveTvSession {
      * so scores and the channel matcher run in the background.
      */
     val sports: SportsRepository = SportsRepository(prefs, repository, store, guideDb).also { it.start() }
+
+    /**
+     * Google Drive sync of the Live TV setup: the same backup Android's `LiveTvDriveSync` keeps in
+     * the user's own Google Drive. Started at session start-up (like Android's `LiveTv.init`): it
+     * pulls a newer copy when the app opens and backs up changes shortly after they are made while
+     * the app is open. Restores reuse the local restore cleanup below through the import hooks.
+     */
+    val driveSync: LiveTvDriveSync by lazy {
+        LiveTvDriveSync(
+            prefs = prefs,
+            repository = repository,
+            applyImport = { data -> importBackupState(data) },
+            afterReload = { onDemand.refreshSoon() },
+        ).also { it.start() }
+    }
 
     /** Channels with the user's renames, numbers and logos applied (backed by [LiveTvChannelStore.displayChannels]). */
     val channels: StateFlow<List<LiveChannel>> get() = store.displayChannels
@@ -151,6 +168,11 @@ object IosLiveTvSession {
         // Same as Android's LiveTv.onDemand: load the saved On Demand catalog and import/refresh
         // movies and series in the background (idempotent; start() is a no-op if already started).
         onDemand.start()
+        // Google Drive sync: start shortly after the session is built (like Android's LiveTv.init).
+        scope.launch {
+            delay(5_000)
+            runCatching { driveSync }
+        }
         // Keep Stalker portals' addresses and MACs current so saved stalker:// channel links resolve.
         scope.launch {
             prefs.playlists.collect { StalkerLinks.configure(it) }
@@ -231,6 +253,21 @@ object IosLiveTvSession {
      * whose address or login changed (they are downloaded again).
      */
     suspend fun importBackupJson(data: JsonObject): Set<String> {
+        val changed = importBackupState(data)
+        // Rebuild channels/guide from the restored sources and download new or changed ones.
+        repository.reloadAfterSync(changed)
+        // Movies and series: import restored logins and drop the ones that were removed.
+        onDemand.refreshSoon()
+        return changed
+    }
+
+    /**
+     * Restores a backup's sources/settings into preferences and runs the cleanup a restore needs:
+     * favorites/hidden entries/reminders left behind by playlists the backup doesn't have, scheduled
+     * and series recordings of playlists that are gone, and session PIN unlocks (the PIN or locks may
+     * differ). The caller reloads the repository with [LiveTvRepository.reloadAfterSync].
+     */
+    private suspend fun importBackupState(data: JsonObject): Set<String> {
         val beforeIds = prefs.currentPlaylists().mapTo(HashSet()) { it.id }
         val changed = prefs.importFromSyncJson(data)
         val afterIds = prefs.currentPlaylists().mapTo(HashSet()) { it.id }
@@ -240,10 +277,6 @@ object IosLiveTvSession {
         beforeIds.filter { it !in afterIds }.forEach { id -> scheduler.forgetPlaylist(id) }
         // The backup may carry a different PIN or group locks: ask for the PIN again.
         clearUnlockedGroups()
-        // Rebuild channels/guide from the restored sources and download new or changed ones.
-        repository.reloadAfterSync(changed)
-        // Movies and series: import restored logins and drop the ones that were removed.
-        onDemand.refreshSoon()
         return changed
     }
 
