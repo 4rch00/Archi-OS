@@ -73,7 +73,7 @@ object MusicStreamResolver {
         appContext = app
         // MediaServiceCore reads its prefs through this singleton, so it must exist first.
         GlobalPreferences.instance(app)
-        runCatching { com.nuvio.app.youtube.YouTubeContentRegion.apply(app) }
+        runCatching { com.nuvio.app.youtube.YouTubeContentRegion.apply() }
         runCatching {
             // VLC's adaptive HLS path crashes on YouTube manifests; same guard as the YouTube tab.
             MediaServiceData.instance().setFormatEnabled(MediaServiceData.FORMATS_EXTENDED_HLS, false)

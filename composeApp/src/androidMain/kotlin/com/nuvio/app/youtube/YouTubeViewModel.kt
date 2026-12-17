@@ -185,7 +185,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     // ---- feeds ----
 
     fun selectTab(tab: YtTab) {
-        YouTubeContentRegion.apply(context)
+        YouTubeContentRegion.apply()
         backStack.clear()
         filtersOn = tab != YtTab.HISTORY && tab != YtTab.SHORTS
         channelBlockOn = true
@@ -673,7 +673,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         }
         if (channelBlockOn && i.channelId != null && i.channelId in hiddenChannelIds) return false
         if (YouTubeSettings.hideWatched()) {
-            val watched = maxOf(i.percentWatched, YouTubeProgress.localPercent(context, i.videoId))
+            val watched = maxOf(i.percentWatched, YouTubeProgress.localPercent(i.videoId))
             if (watched >= WATCHED_PERCENT) return false
         }
         return true
@@ -966,7 +966,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         val durationMs = item.source.durationMs
         if (item.isLive || durationMs <= 0) return 0L
         // This device's own place wins (nearly finished or barely started means from the top); then the account's.
-        YouTubeProgress.localState(context, item.videoId)?.let { (pos, dur) ->
+        YouTubeProgress.localState(item.videoId)?.let { (pos, dur) ->
             return if ((pos * 100 / dur).toInt() in 3..94) pos else 0L
         }
         if (item.percentWatched !in 3..94) return 0L

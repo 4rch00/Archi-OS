@@ -23,6 +23,9 @@ internal expect object YouTubePrefs {
     fun remove(name: String, key: String)
     fun clear(name: String)
 
+    /** Names of every key currently stored under [name]. */
+    fun keys(name: String): Set<String>
+
     /**
      * Marks [encryptedName] as sensitive. On Android its values move into Keystore-backed
      * encrypted preferences (migrating [plainName] and [legacyName] once); on iOS the same

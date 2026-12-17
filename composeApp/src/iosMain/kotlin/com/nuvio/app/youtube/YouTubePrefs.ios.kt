@@ -76,6 +76,15 @@ actual object YouTubePrefs {
         store.setObject(next.toString(), forKey = genKey)
     }
 
+    actual fun keys(name: String): Set<String> {
+        val prefix = "$SCOPE$name.g${generation(name)}."
+        val all = defaults().dictionaryRepresentation()
+        return all.keys.mapNotNull { it as? String }
+            .filter { it.startsWith(prefix) }
+            .map { it.removePrefix(prefix) }
+            .toSet()
+    }
+
     actual fun openSecure(encryptedName: String, plainName: String, legacyName: String?) {
         // iOS uses the same NSUserDefaults namespace for now.
     }

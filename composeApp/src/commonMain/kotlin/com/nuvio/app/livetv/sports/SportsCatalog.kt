@@ -1,7 +1,8 @@
 package com.nuvio.app.livetv.sports
 
-import java.text.Normalizer
-import java.util.Locale
+import com.nuvio.app.music.engine.data.platformLocaleTag
+import com.nuvio.app.music.engine.data.platformNormalizeNfd
+import kotlin.concurrent.Volatile
 
 /**
  * Every league and sport the Sports page knows. ESPN's free feed covers most of them (scores,
@@ -507,13 +508,20 @@ object SportsCatalog {
     }
 
     /** The TV's country, as a Sports region. */
-    fun deviceRegion(): String = when (Locale.getDefault().country.uppercase()) {
+    fun deviceRegion(): String = when (platformCountry()) {
         "US", "PR" -> "US"
         "GB", "UK" -> "UK"
         "IE" -> "IE"
         "CA" -> "CA"
         "AU", "NZ" -> "AU"
         else -> "OTHER"
+    }
+
+    /** The region subtag of the device language tag ("en-GB" -> "GB"), or "" when it has none. */
+    private fun platformCountry(): String {
+        val tag = platformLocaleTag().replace('_', '-')
+        val region = tag.substringAfterLast('-', "")
+        return if (region.length == 2 && region.all { it.isLetter() }) region.uppercase() else ""
     }
 
     fun regionOf(s: SportsSettings): String = s.region.ifBlank { deviceRegion() }
@@ -591,8 +599,8 @@ object SportsCatalog {
             .replace(Regex("\\s+"), " ").trim()
 
     fun norm(s: String): String {
-        val plain = Normalizer.normalize(plainSmall(s), Normalizer.Form.NFD).replace(MARKS, "")
-        return " " + plain.lowercase(Locale.ROOT).replace("&", " and ").replace(NOT_WORD, " ").trim().replace(SPACES, " ") + " "
+        val plain = platformNormalizeNfd(plainSmall(s)).replace(MARKS, "")
+        return " " + plain.lowercase().replace("&", " and ").replace(NOT_WORD, " ").trim().replace(SPACES, " ") + " "
     }
 
     /** [term] (already normalized, no padding) as whole words in [normText] (from [norm]). */

@@ -379,7 +379,7 @@ object SeriesChannels {
         var schedule = live.repository.seriesScheduleFor(channel) ?: readScheduleFor(filesDir, channel)
         if (schedule == null && customRef != null) {
             // Missing schedule file (fresh device from sync): rebuild it from the definition.
-            schedule = CustomChannels.loadAll(filesDir)
+            schedule = CustomChannels.loadAll()
                 .firstOrNull { it.id == customRef.channelId }
                 ?.let { def -> CustomChannels.scheduleFor(def) }
                 ?.also { rebuilt -> writeSchedule(scheduleFile(filesDir, scheduleKeyFor(channel)), rebuilt) }
@@ -641,7 +641,7 @@ object SeriesChannels {
         val ids = seriesIdsFor(item, imdbId)
         return LiveTv.get(context).store.displayChannels.value.any { ch ->
             isRef(ch.url) && decodeRef(ch.url)?.seriesId in ids
-        } || CustomChannels.load(context.filesDir, LiveTv.get(context).profile.activeProfileId.value)
+        } || CustomChannels.load(LiveTv.get(context).profile.activeProfileId.value)
             .any { def -> def.entries.any { it.parentId in ids } }
     }
 

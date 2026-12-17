@@ -252,7 +252,7 @@ internal fun YouTubeWatchPage(
             delay(5_000)
             val player = holder.player
             if (player.isPlaying) {
-                YouTubeProgress.record(context, playable.videoId, player.currentPosition, player.duration.coerceAtLeast(0L))
+                YouTubeProgress.record(playable.videoId, player.currentPosition, player.duration.coerceAtLeast(0L))
             }
         }
     }
@@ -643,7 +643,7 @@ internal fun YouTubeWatchPage(
     DisposableEffect(lifecycleOwner, holder, playable.videoId) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && !playerFullscreen) {
-                val saved = YouTubeProgress.localState(context, playable.videoId)?.first ?: 0L
+                val saved = YouTubeProgress.localState(playable.videoId)?.first ?: 0L
                 if (saved > holder.player.currentPosition + 15_000L) holder.player.seekTo(saved)
                 holder.player.play()
             }

@@ -11,6 +11,7 @@ import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.features.autosync.AutoSyncPreferencesIos
 import com.nuvio.app.music.installIosMusicHost
 import com.nuvio.app.navigation.AppRoute
+import com.nuvio.app.youtube.iosapp.installIosYouTubeHost
 import platform.UIKit.UIColor
 import platform.UIKit.UIViewController
 
@@ -114,6 +115,7 @@ private fun nuvioComposeViewController(
     content: @androidx.compose.runtime.Composable () -> Unit,
 ): UIViewController {
     installIosMusicHost()
+    installIosYouTubeHost()
     installIosCastHost()
     AutoSyncPreferencesIos.initialize()
     return ComposeUIViewController(

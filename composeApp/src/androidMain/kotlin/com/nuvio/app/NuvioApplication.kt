@@ -47,7 +47,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.app.youtube.YouTubePrefs.initialize(this)
         com.nuvio.app.music.MusicPrefs.initialize(this)
         // 1Tube: apply the chosen YouTube content region before the first feed request.
-        com.nuvio.app.youtube.YouTubeContentRegion.apply(this)
+        com.nuvio.app.youtube.YouTubeContentRegion.apply()
         // 1Tube: the YouTube page lives in Android-only code and is plugged in here.
         com.nuvio.app.features.youtube.YouTubeHost.playerPanel = { videoId, onDismiss ->
             com.nuvio.app.youtube.YouTubePlayerPanel(videoId, onDismiss)
@@ -117,7 +117,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             } else if (contentId.startsWith("livetv:vod:")) {
                 com.nuvio.app.livetv.ondemand.VodResume.save(this, contentId, position, duration)
             } else if (!contentId.startsWith("livetv:")) {
-                com.nuvio.app.youtube.YouTubeProgress.record(this, contentId, position, duration)
+                com.nuvio.app.youtube.YouTubeProgress.record(contentId, position, duration)
             }
         }
         com.nuvio.app.features.youtube.YouTubeHost.playerControls = { videoId, openPanel ->

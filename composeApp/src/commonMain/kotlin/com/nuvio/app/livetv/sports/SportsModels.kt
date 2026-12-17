@@ -2,8 +2,13 @@ package com.nuvio.app.livetv.sports
 
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** The sports the Sports page sorts everything into (the chips and the Pick Your Teams list). */
 enum class Sport(val label: String, val icon: String) {
@@ -203,55 +208,55 @@ data class SportsSettings(
     /** "Channels from" on the game page ("" = all; see [ChannelRegions]). */
     val channelRegion: String = ""
 ) {
-    fun toJson(): String = JSONObject()
-        .put("showInSidebar", showInSidebar)
-        .put("region", region)
-        .put("hideScores", hideScores)
-        .put("scoreOnInfoBar", scoreOnInfoBar)
-        .put("bestChannelFirst", bestChannelFirst)
-        .put("remindMyTeams", remindMyTeams)
-        .put("remindMinutes", remindMinutes)
-        .put("autoSwitch", autoSwitch)
-        .put("scoringAlerts", scoringAlerts)
-        .put("onlyMyChannels", onlyOnMyChannels)
-        .put("videoWindow", videoWindow)
-        .put("hiddenLeagues", JSONArray(hiddenLeagues.toList()))
-        .put("networkChannels", JSONObject(networkChannels as Map<*, *>))
-        .put("eventChannels", JSONObject(eventChannels as Map<*, *>))
-        .put("blocked", JSONArray(blocked.toList()))
-        .put("teamChannels", JSONObject(teamChannels as Map<*, *>))
-        .put("leagueChannels", JSONObject(leagueChannels as Map<*, *>))
-        .put("preferredGroups", JSONArray(preferredGroups.toList()))
-        .put("channelRegion", channelRegion)
-        .toString()
+    fun toJson(): String = buildJsonObject {
+        put("showInSidebar", showInSidebar)
+        put("region", region)
+        put("hideScores", hideScores)
+        put("scoreOnInfoBar", scoreOnInfoBar)
+        put("bestChannelFirst", bestChannelFirst)
+        put("remindMyTeams", remindMyTeams)
+        put("remindMinutes", remindMinutes)
+        put("autoSwitch", autoSwitch)
+        put("scoringAlerts", scoringAlerts)
+        put("onlyMyChannels", onlyOnMyChannels)
+        put("videoWindow", videoWindow)
+        put("hiddenLeagues", buildJsonArray { hiddenLeagues.forEach { add(it) } })
+        put("networkChannels", buildJsonObject { networkChannels.forEach { (k, v) -> put(k, v) } })
+        put("eventChannels", buildJsonObject { eventChannels.forEach { (k, v) -> put(k, v) } })
+        put("blocked", buildJsonArray { blocked.forEach { add(it) } })
+        put("teamChannels", buildJsonObject { teamChannels.forEach { (k, v) -> put(k, v) } })
+        put("leagueChannels", buildJsonObject { leagueChannels.forEach { (k, v) -> put(k, v) } })
+        put("preferredGroups", buildJsonArray { preferredGroups.forEach { add(it) } })
+        put("channelRegion", channelRegion)
+    }.toString()
 
     companion object {
         fun fromJson(raw: String?): SportsSettings {
             if (raw.isNullOrBlank()) return SportsSettings()
             return runCatching {
-                val o = JSONObject(raw)
+                val o = jsonObjectOf(raw)
                 val d = SportsSettings()
                 SportsSettings(
-                    showInSidebar = o.optBoolean("showInSidebar", d.showInSidebar),
-                    region = o.optString("region", ""),
-                    hideScores = o.optBoolean("hideScores", d.hideScores),
-                    scoreOnInfoBar = o.optBoolean("scoreOnInfoBar", d.scoreOnInfoBar),
-                    bestChannelFirst = o.optBoolean("bestChannelFirst", d.bestChannelFirst),
-                    remindMyTeams = o.optBoolean("remindMyTeams", d.remindMyTeams),
-                    remindMinutes = o.optInt("remindMinutes", d.remindMinutes),
-                    autoSwitch = o.optBoolean("autoSwitch", d.autoSwitch),
-                    scoringAlerts = o.optBoolean("scoringAlerts", d.scoringAlerts),
+                    showInSidebar = o.bool("showInSidebar", d.showInSidebar),
+                    region = o.str("region", ""),
+                    hideScores = o.bool("hideScores", d.hideScores),
+                    scoreOnInfoBar = o.bool("scoreOnInfoBar", d.scoreOnInfoBar),
+                    bestChannelFirst = o.bool("bestChannelFirst", d.bestChannelFirst),
+                    remindMyTeams = o.bool("remindMyTeams", d.remindMyTeams),
+                    remindMinutes = o.int("remindMinutes", d.remindMinutes),
+                    autoSwitch = o.bool("autoSwitch", d.autoSwitch),
+                    scoringAlerts = o.bool("scoringAlerts", d.scoringAlerts),
                     // Saved under a new name: the old one was on for everyone by default, so it starts off.
-                    onlyOnMyChannels = o.optBoolean("onlyMyChannels", d.onlyOnMyChannels),
-                    videoWindow = o.optBoolean("videoWindow", d.videoWindow),
-                    hiddenLeagues = o.optJSONArray("hiddenLeagues").strings().toSet(),
-                    networkChannels = o.optJSONObject("networkChannels").stringMap(),
-                    eventChannels = o.optJSONObject("eventChannels").stringMap(),
-                    blocked = o.optJSONArray("blocked").strings().toSet(),
-                    teamChannels = o.optJSONObject("teamChannels").stringMap(),
-                    leagueChannels = o.optJSONObject("leagueChannels").stringMap(),
-                    preferredGroups = o.optJSONArray("preferredGroups").strings().toSet(),
-                    channelRegion = o.optString("channelRegion", "")
+                    onlyOnMyChannels = o.bool("onlyMyChannels", d.onlyOnMyChannels),
+                    videoWindow = o.bool("videoWindow", d.videoWindow),
+                    hiddenLeagues = o.arr("hiddenLeagues").strs().toSet(),
+                    networkChannels = o.obj("networkChannels").strMap(),
+                    eventChannels = o.obj("eventChannels").strMap(),
+                    blocked = o.arr("blocked").strs().toSet(),
+                    teamChannels = o.obj("teamChannels").strMap(),
+                    leagueChannels = o.obj("leagueChannels").strMap(),
+                    preferredGroups = o.arr("preferredGroups").strs().toSet(),
+                    channelRegion = o.str("channelRegion", "")
                 )
             }.getOrDefault(SportsSettings())
         }
@@ -317,68 +322,85 @@ data class SportsFollows(
         return teams.firstOrNull { it.teamId == team.id && (it.leagueId == team.leagueId || SportsCatalog.teamFamily(it.leagueId) == family) }
     }
 
-    fun toJson(): String = JSONObject()
-        .put("teams", JSONArray().also { a ->
+    fun toJson(): String = buildJsonObject {
+        put("teams", buildJsonArray {
             teams.forEach { t ->
-                a.put(JSONObject().put("l", t.leagueId).put("id", t.teamId).put("n", t.name).put("a", t.abbr)
-                    .put("c", t.color ?: JSONObject.NULL).put("logo", t.logo ?: ""))
+                add(buildJsonObject {
+                    put("l", t.leagueId)
+                    put("id", t.teamId)
+                    put("n", t.name)
+                    put("a", t.abbr)
+                    put("c", t.color?.let { JsonPrimitive(it) } ?: JsonNull)
+                    put("logo", t.logo ?: "")
+                })
             }
         })
-        .put("leagues", JSONArray(leagues.toList()))
-        .put("words", JSONArray(words))
-        .put("reminders", JSONArray().also { a ->
-            reminders.forEach { r -> a.put(JSONObject().put("e", r.eventId).put("t", r.title).put("s", r.startMs).also { o -> r.autoSwitch?.let { o.put("a", it) } }) }
+        put("leagues", buildJsonArray { leagues.forEach { add(it) } })
+        put("words", buildJsonArray { words.forEach { add(it) } })
+        put("reminders", buildJsonArray {
+            reminders.forEach { r ->
+                add(buildJsonObject {
+                    put("e", r.eventId)
+                    put("t", r.title)
+                    put("s", r.startMs)
+                    r.autoSwitch?.let { a -> put("a", a) }
+                })
+            }
         })
-        .put("setUp", setUp)
-        .put("pins", JSONArray(pins))
-        .put("unpinned", JSONArray(unpinned.toList()))
-        .put("order", JSONArray(order))
-        .put("alertGames", JSONArray().also { a ->
+        put("setUp", setUp)
+        put("pins", buildJsonArray { pins.forEach { add(it) } })
+        put("unpinned", buildJsonArray { unpinned.forEach { add(it) } })
+        put("order", buildJsonArray { order.forEach { add(it) } })
+        put("alertGames", buildJsonArray {
             alertGames.forEach { g ->
-                a.put(JSONObject().put("e", g.eventId).put("l", g.leagueId).put("s", g.startMs))
+                add(buildJsonObject {
+                    put("e", g.eventId)
+                    put("l", g.leagueId)
+                    put("s", g.startMs)
+                })
             }
         })
-        .toString()
+    }.toString()
 
     companion object {
         fun fromJson(raw: String?): SportsFollows {
             if (raw.isNullOrBlank()) return SportsFollows()
             return runCatching {
-                val o = JSONObject(raw)
-                val teams = o.optJSONArray("teams")?.let { a ->
-                    (0 until a.length()).mapNotNull { i ->
-                        val t = a.optJSONObject(i) ?: return@mapNotNull null
+                val o = jsonObjectOf(raw)
+                val teams = o.arr("teams")?.let { a ->
+                    a.mapNotNull { el ->
+                        val t = el as? JsonObject ?: return@mapNotNull null
                         FollowedTeam(
-                            leagueId = t.optString("l"), teamId = t.optString("id"), name = t.optString("n"),
-                            abbr = t.optString("a"),
-                            color = if (t.isNull("c")) null else t.optLong("c"),
-                            logo = t.optString("logo").ifBlank { null }
+                            leagueId = t.str("l"), teamId = t.str("id"), name = t.str("n"),
+                            abbr = t.str("a"),
+                            color = if (t["c"] == null || t["c"] is JsonNull) null else t.long("c"),
+                            logo = t.str("logo").ifBlank { null }
                         )
                     }
                 }.orEmpty()
-                val reminders = o.optJSONArray("reminders")?.let { a ->
-                    (0 until a.length()).mapNotNull { i ->
-                        val r = a.optJSONObject(i) ?: return@mapNotNull null
-                        SportsReminder(r.optString("e"), r.optString("t"), r.optLong("s"), if (r.has("a")) r.optBoolean("a") else null)
+                val reminders = o.arr("reminders")?.let { a ->
+                    a.mapNotNull { el ->
+                        val r = el as? JsonObject ?: return@mapNotNull null
+                        SportsReminder(r.str("e"), r.str("t"), r.long("s"), if (r.containsKey("a")) r.bool("a") else null)
                     }
                 }.orEmpty()
                 SportsFollows(
                     teams = teams,
                     leagues = emptySet(),
-                    words = o.optJSONArray("words").strings(),
+                    words = o.arr("words").strs(),
                     reminders = reminders,
-                    setUp = o.optBoolean("setUp", false),
+                    setUp = o.bool("setUp", false),
                     // "Every game" leagues (from before there was one Follow) are followed leagues now.
-                    pins = (o.optJSONArray("pins").strings() + o.optJSONArray("leagues").strings()).distinct(),
-                    unpinned = o.optJSONArray("unpinned").strings().toSet(),
-                    order = o.optJSONArray("order").strings(),
-                    alertGames = o.optJSONArray("alertGames")?.let { a ->
-                        (0 until a.length()).mapNotNull { i ->
-                            val g = a.optJSONObject(i) ?: return@mapNotNull null
+                    pins = (o.arr("pins").strs() + o.arr("leagues").strs()).distinct(),
+                    unpinned = o.arr("unpinned").strs().toSet(),
+                    order = o.arr("order").strs(),
+                    alertGames = o.arr("alertGames")?.let { a ->
+                        a.mapNotNull { el ->
+                            val g = el as? JsonObject ?: return@mapNotNull null
                             GameAlertPick(
-                                g.optString("e").ifBlank { return@mapNotNull null },
-                                g.optString("l"),
-                                g.optLong("s")
+                                g.str("e").ifBlank { return@mapNotNull null },
+                                g.str("l"),
+                                g.long("s")
                             )
                         }
                     }.orEmpty()
@@ -387,9 +409,3 @@ data class SportsFollows(
         }
     }
 }
-
-internal fun JSONArray?.strings(): List<String> =
-    if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).ifBlank { null } }
-
-internal fun JSONObject?.stringMap(): Map<String, String> =
-    if (this == null) emptyMap() else keys().asSequence().associateWith { optString(it) }

@@ -130,7 +130,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
 
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->
-            YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
+            YouTubeProgress.remember(p.videoId, p.title, p.poster)
             if (item.isShorts || YouTubeSettings.legacyWatchPage()) {
                 // Shorts keep the fullscreen vertical player, like the official app's shorts viewer.
                 // The old watch page setting hands every video off to the full player instead.
@@ -162,7 +162,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 },
                 onSwitchVideo = { next ->
                     vm.activate(next, watchQueue) { p ->
-                        YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
+                        YouTubeProgress.remember(p.videoId, p.title, p.poster)
                         watchPlayable = p
                     }
                 },
@@ -598,7 +598,7 @@ private fun VideoCard(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
                 )
             }
             val appContext = LocalContext.current.applicationContext
-            val watched = remember(item.videoId) { maxOf(item.percentWatched, YouTubeProgress.localPercent(appContext, item.videoId)) }
+            val watched = remember(item.videoId) { maxOf(item.percentWatched, YouTubeProgress.localPercent(item.videoId)) }
             if (watched > 0) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x66FFFFFF))) {
                     Box(Modifier.fillMaxWidth(watched.coerceIn(0, 100) / 100f).height(3.dp).background(Color(0xFFE53935)))

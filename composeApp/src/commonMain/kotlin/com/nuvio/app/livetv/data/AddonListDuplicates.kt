@@ -1,8 +1,15 @@
 package com.nuvio.app.livetv.data
 
 import com.nuvio.app.livetv.model.PlaylistSource
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** What one merge found: the duplicate add-on lists it took out. */
 class AddonMergeReport {
@@ -31,10 +38,10 @@ internal object TvAddonEnabled {
     fun fromPlaylists(playlistsRaw: String?): Map<String, Mark> {
         if (playlistsRaw.isNullOrBlank()) return emptyMap()
         return runCatching {
-            val arr = JSONArray(playlistsRaw)
+            val arr = parseJsonArray(playlistsRaw)
             val out = LinkedHashMap<String, Mark>()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
+            for (i in 0 until arr.size) {
+                val o = arr.getOrNull(i) as? JsonObject ?: continue
                 val id = o.optString("id")
                 if (id.isNotBlank() && AddonListDuplicates.key(o) != null) out[id] = markOf(o)
             }
@@ -43,7 +50,7 @@ internal object TvAddonEnabled {
     }
 
     /** A playlist object's own on/off and time. */
-    fun markOf(o: JSONObject): Mark = Mark(o.optBoolean("enabled", true), o.optLong("enabledAt", 0L))
+    fun markOf(o: JsonObject): Mark = Mark(o.optBoolean("enabled", true), o.optLong("enabledAt", 0L))
 
     /**
      * The map in a sync entry's value [raw]: { id: { "enabled", "at" } }, or the older { id: true|false }
@@ -52,13 +59,17 @@ internal object TvAddonEnabled {
     fun decode(raw: String?): Map<String, Mark> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching {
-            val o = JSONObject(raw)
+            val o = parseJsonObject(raw)
             val out = LinkedHashMap<String, Mark>()
-            o.keys().forEach { id ->
+            o.keys.forEach { id ->
                 if (id.isBlank()) return@forEach
-                when (val v = o.opt(id)) {
-                    is Boolean -> out[id] = Mark(v, 0L)
-                    is JSONObject -> if (v.has("enabled")) out[id] = Mark(v.optBoolean("enabled", true), v.optLong("at", 0L))
+                when (val v = o[id]) {
+                    is JsonPrimitive -> {
+                        if (!v.isString && (v.content == "true" || v.content == "false")) {
+                            out[id] = Mark(v.content == "true", 0L)
+                        }
+                    }
+                    is JsonObject -> if (v.containsKey("enabled")) out[id] = Mark(v.optBoolean("enabled", true), v.optLong("at", 0L))
                     else -> Unit
                 }
             }
@@ -67,14 +78,22 @@ internal object TvAddonEnabled {
     }
 
     /** The map stored under [KEY] in the sync data [data] (empty when there is none). */
-    fun read(data: JSONObject?): Map<String, Mark> = decode(data?.optJSONObject(KEY)?.optString("v"))
+    fun read(data: JsonObject?): Map<String, Mark> = decode((data?.get(KEY) as? JsonObject)?.optString("v"))
 
-    fun encode(map: Map<String, Mark>): String = JSONObject().apply {
-        map.forEach { (id, m) -> put(id, JSONObject().put("enabled", m.enabled).put("at", m.at)) }
+    fun encode(map: Map<String, Mark>): String = buildJsonObject {
+        map.forEach { (id, m) ->
+            put(id, buildJsonObject {
+                put("enabled", m.enabled)
+                put("at", m.at)
+            })
+        }
     }.toString()
 
     /** The sync entry holding [map]. */
-    fun entry(map: Map<String, Mark>): JSONObject = JSONObject().put("t", "str").put("v", encode(map))
+    fun entry(map: Map<String, Mark>): JsonObject = buildJsonObject {
+        put("t", "str")
+        put("v", encode(map))
+    }
 
     /**
      * The newer of two marks. On equal times off wins (the mark with enabled = false), so every device
@@ -112,29 +131,34 @@ internal object TvAddonEnabled {
      * entry in [map], with its final on/off and time. No list is added or removed.
      */
     fun reconcile(playlistsRaw: String, map: Map<String, Mark>): Pair<String, Map<String, Mark>> {
-        val arr = JSONArray(playlistsRaw)
+        val arr = parseJsonArray(playlistsRaw)
         var changed = false
-        val out = JSONArray()
+        val out = ArrayList<JsonElement>(arr.size)
         val written = LinkedHashMap<String, Mark>()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i)
+        for (i in 0 until arr.size) {
+            val el = arr[i]
+            val o = el as? JsonObject
             val id = o?.optString("id").orEmpty()
             if (o == null || id.isBlank() || AddonListDuplicates.key(o) == null) {
-                out.put(arr.opt(i))
+                out.add(el)
                 continue
             }
             val own = markOf(o)
             val m = map[id]
             val pick = if (mapWins(m, own)) m!! else own
             if (pick != own) {
-                out.put(JSONObject(o.toString()).put("enabled", pick.enabled).put("enabledAt", pick.at))
+                out.add(buildJsonObject {
+                    o.forEach { (k, v) -> put(k, v) }
+                    put("enabled", pick.enabled)
+                    put("enabledAt", pick.at)
+                })
                 changed = true
             } else {
-                out.put(o)
+                out.add(o)
             }
             if (pick.at > 0L || m != null) written[id] = pick
         }
-        return (if (changed) out.toString() else playlistsRaw) to written
+        return (if (changed) JsonArray(out).toString() else playlistsRaw) to written
     }
 }
 
@@ -154,13 +178,13 @@ internal object AddonListDuplicates {
 
     fun key(s: PlaylistSource): String? = if (!s.isAddon) null else key(s.sourceType, s.url, s.addonType, s.addonCatalog)
 
-    fun key(o: JSONObject): String? =
-        if (o.optString("stalkerPortal").isNotBlank() || o.has("stalkerConfig")) null
+    fun key(o: JsonObject): String? =
+        if (o.optString("stalkerPortal").isNotBlank() || o.containsKey("stalkerConfig")) null
         else key(o.optString("sourceType"), o.optString("url"), o.optString("addonType"), o.optString("addonCatalog"))
 
     private fun hasSharedId(s: PlaylistSource) = s.id == addonListId(s.url, s.addonCatalog, s.addonType)
 
-    private fun hasSharedId(o: JSONObject) =
+    private fun hasSharedId(o: JsonObject) =
         o.optString("id") == addonListId(o.optString("url"), o.optString("addonCatalog"), o.optString("addonType"))
 
     /**
@@ -189,14 +213,14 @@ internal object AddonListDuplicates {
         marks: Map<String, TvAddonEnabled.Mark>,
         report: AddonMergeReport?
     ): String {
-        val merged = JSONArray(mergedRaw)
-        val items = (0 until merged.length()).mapNotNull { merged.optJSONObject(it) }
-        val groups = LinkedHashMap<String, MutableList<JSONObject>>()
+        val merged = parseJsonArray(mergedRaw)
+        val items = merged.mapNotNull { it as? JsonObject }
+        val groups = LinkedHashMap<String, MutableList<JsonObject>>()
         items.forEach { o -> key(o)?.let { groups.getOrPut(it) { ArrayList() } += o } }
         if (groups.values.none { it.size > 1 }) return mergedRaw
         val localIds = ids(localRaw)
         val drop = HashSet<String>()
-        val replace = HashMap<String, JSONObject>()
+        val replace = HashMap<String, JsonObject>()
         for (members in groups.values) {
             if (members.size < 2) continue
             val keep = members.firstOrNull { hasSharedId(it) }
@@ -213,24 +237,56 @@ internal object AddonListDuplicates {
             val entry = members.fold(null as TvAddonEnabled.Mark?) { acc, m -> TvAddonEnabled.newer(acc, marks[m.optString("id")]) }
             val pick = if (TvAddonEnabled.mapWins(entry, own)) entry!! else own
             if (TvAddonEnabled.markOf(keep) != pick) {
-                replace[keepId] = JSONObject(keep.toString()).put("enabled", pick.enabled).put("enabledAt", pick.at)
+                replace[keepId] = buildJsonObject {
+                    keep.forEach { (k, v) -> put(k, v) }
+                    put("enabled", pick.enabled)
+                    put("enabledAt", pick.at)
+                }
             }
         }
         if (drop.isEmpty()) return mergedRaw
         report?.removed?.addAll(drop)
-        val out = JSONArray()
-        items.forEach { o ->
-            val id = o.optString("id")
-            if (id !in drop) out.put(replace[id] ?: o)
-        }
-        return out.toString()
+        return buildJsonArray {
+            items.forEach { o ->
+                val id = o.optString("id")
+                if (id !in drop) add(replace[id] ?: o)
+            }
+        }.toString()
     }
 
     private fun ids(raw: String?): Set<String> {
         if (raw.isNullOrBlank()) return emptySet()
         return runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNullTo(HashSet()) { arr.optJSONObject(it)?.optString("id")?.ifBlank { null } }
+            val arr = parseJsonArray(raw)
+            arr.mapNotNullTo(HashSet()) { (it as? JsonObject)?.optString("id")?.ifBlank { null } }
         }.getOrDefault(emptySet())
     }
+}
+
+private fun parseJsonObject(raw: String): JsonObject =
+    Json.parseToJsonElement(raw) as? JsonObject ?: error("Expected a JSON object")
+
+private fun parseJsonArray(raw: String): JsonArray =
+    Json.parseToJsonElement(raw) as? JsonArray ?: error("Expected a JSON array")
+
+private fun JsonObject.optString(name: String, fallback: String = ""): String {
+    val p = this[name] as? JsonPrimitive ?: return fallback
+    if (p is JsonNull) return fallback
+    return p.content
+}
+
+private fun JsonObject.optBoolean(name: String, fallback: Boolean = false): Boolean {
+    val p = this[name] as? JsonPrimitive ?: return fallback
+    if (p is JsonNull) return fallback
+    return when (p.content.lowercase()) {
+        "true" -> true
+        "false" -> false
+        else -> fallback
+    }
+}
+
+private fun JsonObject.optLong(name: String, fallback: Long = 0L): Long {
+    val p = this[name] as? JsonPrimitive ?: return fallback
+    if (p is JsonNull) return fallback
+    return p.content.toLongOrNull() ?: p.content.toDoubleOrNull()?.toLong() ?: fallback
 }

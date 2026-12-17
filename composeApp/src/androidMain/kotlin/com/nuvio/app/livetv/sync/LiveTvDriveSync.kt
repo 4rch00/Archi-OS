@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -626,14 +628,23 @@ class LiveTvDriveSync(
         // This phone's own lists, the other device's own lists (its saved copy can hold a newer change than its
         // map), and every map seen in this merge: the newest entry per list.
         val remoteRaw = remote.optJSONObject(k)?.optString("v")
-        val marks = rules.newest(rules.fromPlaylists(localRaw), rules.fromPlaylists(remoteRaw), rules.read(local), rules.read(remote), rules.read(out))
+        fun readMap(o: JSONObject): Map<String, com.nuvio.app.livetv.data.TvAddonEnabled.Mark> =
+            if (!o.has(mapKey)) emptyMap()
+            else rules.read(runCatching { Json.parseToJsonElement(o.toString()) as? JsonObject }.getOrNull())
+        val marks = rules.newest(
+            rules.fromPlaylists(localRaw),
+            rules.fromPlaylists(remoteRaw),
+            readMap(local),
+            readMap(remote),
+            readMap(out)
+        )
         val fixed = runCatching {
             val collapsed = com.nuvio.app.livetv.data.AddonListDuplicates.collapseMerged(raw, localRaw, marks, report)
             rules.reconcile(collapsed, marks)
         }.getOrNull() ?: return
         if (fixed.first != raw) out.put(k, JSONObject(entry.toString()).put("v", fixed.first))
         val hasAddonLists = rules.fromPlaylists(fixed.first).isNotEmpty()
-        if (hadMap || hasAddonLists) out.put(mapKey, rules.entry(fixed.second))
+        if (hadMap || hasAddonLists) out.put(mapKey, JSONObject(rules.entry(fixed.second).toString()))
     }
 
     /**

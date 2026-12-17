@@ -61,13 +61,39 @@ data class YtPlayerResult(
     val formats: List<YtStreamFormat> = emptyList(),          // progressive (audio+video) formats with direct url
     val adaptiveFormats: List<YtStreamFormat> = emptyList(),  // audio-only + video-only
     val clientName: String,
+    val hlsManifestUrl: String? = null,
+    val dashManifestUrl: String? = null,
 ) {
     val isOk: Boolean get() = status == "OK"
     /** Audio-only adaptive formats that have a direct URL, highest bitrate first. */
     val audioFormats: List<YtStreamFormat> get() = adaptiveFormats.filter { it.isAudioOnly && !it.url.isNullOrBlank() }.sortedByDescending { it.bitrate }
     /** Progressive formats with direct URL, highest bitrate first. */
     val muxedFormats: List<YtStreamFormat> get() = formats.filter { !it.url.isNullOrBlank() }.sortedByDescending { it.bitrate }
+
+    /**
+     * Video-only adaptive formats with a direct URL. MP4 H.264 (`avc1`) formats come first for
+     * hardware/MPV compatibility, then other MP4 codecs (e.g. AV1), then other containers;
+     * within each group the tallest and highest-bitrate format leads.
+     */
+    fun videoFormats(): List<YtStreamFormat> = adaptiveFormats
+        .filter { it.isVideoOnly && !it.url.isNullOrBlank() }
+        .sortedWith(
+            compareBy<YtStreamFormat> { it.videoFormatRank() }
+                .thenByDescending { it.height ?: 0 }
+                .thenByDescending { it.bitrate },
+        )
 }
+
+/**
+ * Resolved stream URLs for OneTube playback. [audioUrl] is null for HLS and progressive
+ * (muxed) streams. [headers] stays empty unless a stream needs extra request headers.
+ */
+data class YtPlaybackUrls(
+    val videoUrl: String,
+    val audioUrl: String? = null,
+    val hlsUrl: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+)
 
 /**
  * Small multiplatform InnerTube "player" client that resolves direct googlevideo stream URLs
@@ -172,8 +198,76 @@ object YtPlayerClient {
         return Result.failure(IllegalStateException(message))
     }
 
+    /**
+     * Resolves direct playback URLs for [videoId]. Live/upcoming streams (no adaptive video
+     * format) use [YtPlayerResult.hlsManifestUrl] when present. Otherwise the best video-only
+     * format at most [maxHeight] (MP4 H.264/AV1 preferred) is paired with the best AAC MP4
+     * audio-only format, falling back to the highest-bitrate audio. A progressive (muxed)
+     * stream is used as a single-URL last resort.
+     */
+    suspend fun playbackUrls(videoId: String, maxHeight: Int = 1080): Result<YtPlaybackUrls> {
+        val result = player(videoId).getOrElse { return Result.failure(it) }
+        return playbackUrlsFrom(result, maxHeight)
+    }
+
+    /** Resolves [YtPlaybackUrls] from an already fetched player response. */
+    internal fun playbackUrlsFrom(result: YtPlayerResult, maxHeight: Int = 1080): Result<YtPlaybackUrls> {
+        val videos = result.videoFormats()
+        val video = videos.firstOrNull { format ->
+            val height = format.height
+            height != null && height <= maxHeight
+        } ?: videos.firstOrNull { it.height == null }
+            ?: videos.minByOrNull { it.height ?: Int.MAX_VALUE }
+        val videoUrl = video?.url?.takeIf { it.isNotBlank() }
+        if (videoUrl != null) {
+            val audio = selectAudioFormat(result)
+            return Result.success(
+                YtPlaybackUrls(
+                    videoUrl = videoUrl,
+                    audioUrl = audio?.url?.takeIf { it.isNotBlank() },
+                    hlsUrl = result.hlsManifestUrl?.takeIf { it.isNotBlank() },
+                ),
+            )
+        }
+        // Live/upcoming streams (or clients without adaptive video) come as HLS.
+        result.hlsManifestUrl?.takeIf { it.isNotBlank() }?.let { hls ->
+            return Result.success(YtPlaybackUrls(videoUrl = hls, audioUrl = null, hlsUrl = hls))
+        }
+        // Only progressive (video+audio) formats were offered.
+        result.muxedFormats.firstOrNull()?.url?.takeIf { it.isNotBlank() }?.let { muxed ->
+            return Result.success(YtPlaybackUrls(videoUrl = muxed, audioUrl = null))
+        }
+        result.dashManifestUrl?.takeIf { it.isNotBlank() }?.let { dash ->
+            return Result.success(YtPlaybackUrls(videoUrl = dash, audioUrl = null))
+        }
+        val detail = listOfNotNull(
+            result.status.takeIf { it.isNotBlank() },
+            result.reason?.takeIf { it.isNotBlank() },
+        ).joinToString(" - ")
+        val message = if (detail.isEmpty()) {
+            "No playable stream available for this video"
+        } else {
+            "No playable stream available ($detail)"
+        }
+        return Result.failure(IllegalStateException(message))
+    }
+
+    /** Best AAC-in-MP4 audio-only format (highest bitrate), else the highest-bitrate audio format. */
+    private fun selectAudioFormat(result: YtPlayerResult): YtStreamFormat? {
+        val audio = result.audioFormats
+        return audio.firstOrNull {
+            it.mimeBase.equals("audio/mp4", ignoreCase = true) &&
+                it.codecs?.contains("mp4a", ignoreCase = true) == true
+        } ?: audio.firstOrNull { it.mimeBase.equals("audio/mp4", ignoreCase = true) }
+            ?: audio.firstOrNull()
+    }
+
     private fun YtPlayerResult.isUsable(): Boolean =
-        isOk && (formats.any { !it.url.isNullOrBlank() } || adaptiveFormats.any { !it.url.isNullOrBlank() })
+        isOk && (
+            !hlsManifestUrl.isNullOrBlank() ||
+                formats.any { !it.url.isNullOrBlank() } ||
+                adaptiveFormats.any { !it.url.isNullOrBlank() }
+            )
 
     private suspend fun fetchPlayer(client: ClientConfig, videoId: String, hl: String, gl: String): YtPlayerResult {
         val body = playerRequestBody(client, videoId, hl, gl)
@@ -249,6 +343,8 @@ object YtPlayerClient {
             formats = parseFormats(streaming?.get("formats")),
             adaptiveFormats = parseFormats(streaming?.get("adaptiveFormats")),
             clientName = clientName,
+            hlsManifestUrl = streaming.strOrNull("hlsManifestUrl")?.takeIf { it.isNotBlank() },
+            dashManifestUrl = streaming.strOrNull("dashManifestUrl")?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -296,5 +392,16 @@ object YtPlayerClient {
     private fun JsonObject?.longValue(key: String): Long? {
         val primitive = this?.get(key) as? JsonPrimitive ?: return null
         return primitive.longOrNull ?: primitive.doubleOrNull?.toLong()
+    }
+}
+
+/** 0 = MP4 H.264 (`avc1`), 1 = other MP4 codecs (e.g. AV1), 2 = other containers (e.g. WebM VP9). */
+private fun YtStreamFormat.videoFormatRank(): Int {
+    val isMp4 = mimeBase.equals("video/mp4", ignoreCase = true)
+    val codec = codecs.orEmpty().lowercase()
+    return when {
+        isMp4 && codec.contains("avc1") -> 0
+        isMp4 -> 1
+        else -> 2
     }
 }

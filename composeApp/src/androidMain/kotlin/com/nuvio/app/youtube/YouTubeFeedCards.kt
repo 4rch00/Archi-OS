@@ -170,7 +170,7 @@ internal fun BigVideoCard(
                 )
             }
             val appContext = LocalContext.current.applicationContext
-            val watched = remember(item.videoId) { maxOf(item.percentWatched, YouTubeProgress.localPercent(appContext, item.videoId)) }
+            val watched = remember(item.videoId) { maxOf(item.percentWatched, YouTubeProgress.localPercent(item.videoId)) }
             if (watched > 0) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x66FFFFFF))) {
                     Box(Modifier.fillMaxWidth(watched.coerceIn(0, 100) / 100f).height(3.dp).background(Color(0xFFE53935)))

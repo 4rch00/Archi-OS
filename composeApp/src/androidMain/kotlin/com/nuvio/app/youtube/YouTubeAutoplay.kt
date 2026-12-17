@@ -89,7 +89,7 @@ fun YouTubePlayerOverlay(
         if (started) return
         started = true
         vm.playNext(videoId, { p ->
-            YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
+            YouTubeProgress.remember(p.videoId, p.title, p.poster)
             playNext(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, 0L))
         }, {})
     }

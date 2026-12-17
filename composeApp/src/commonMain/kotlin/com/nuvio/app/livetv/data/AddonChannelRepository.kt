@@ -1,32 +1,52 @@
 package com.nuvio.app.livetv.data
 
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.livetv.model.AddonChannelRef
 import com.nuvio.app.livetv.model.AddonChannelSource
+import com.nuvio.app.livetv.model.CatchupInfo
+import com.nuvio.app.livetv.model.DrmInfo
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.PlaylistSource
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import android.util.Log
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.delay
+import com.nuvio.app.livetv.platform.LiveTvFiles
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.livetv.platform.jsonArray
+import com.nuvio.app.livetv.platform.jsonDouble
+import com.nuvio.app.livetv.platform.jsonInt
+import com.nuvio.app.livetv.platform.jsonIsNull
+import com.nuvio.app.livetv.platform.jsonLong
+import com.nuvio.app.livetv.platform.jsonObject
+import com.nuvio.app.livetv.platform.jsonString
+import com.nuvio.app.livetv.platform.liveTvJson
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import io.ktor.http.Url
+import io.ktor.http.encodeURLParameter
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import com.nuvio.app.livetv.model.CatchupInfo
-import com.nuvio.app.livetv.model.DrmInfo
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Catalog types whose entries are things to watch live: "tv" channels, and the sports and events
@@ -60,8 +80,8 @@ internal fun addonBaseOf(manifestUrl: String): String {
  */
 internal fun addonListId(addonUrl: String, catalogId: String, type: String?): String {
     val key = "${addonBaseOf(addonUrl)}|$catalogId|${liveCatalogType(type)}"
-    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
-    return "addon_" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(32)
+    val digest = LiveTvPlatform.sha256Hex(key.encodeToByteArray())
+    return "addon_" + digest.take(32)
 }
 
 /**
@@ -97,6 +117,7 @@ internal object AddonChannelRepository {
         val errors: Map<String, String>,
     )
 
+    private const val TAG = "LiveTvAddons"
     /** Pages read per group, as the TV app: enough for a 30,000 channel list at 200 a page. */
     private const val MAX_PAGES = 150
     /** Channels asked for per page from add-ons whose lists take a "limit". */
@@ -115,114 +136,127 @@ internal object AddonChannelRepository {
     /** Bump when the saved format, or what it is built from, changes. */
     private const val SAVED_VERSION = 1
 
+    private val channelLock = SynchronizedObject()
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
     /** The saved copy, when it was made from the same lists and is recent enough; otherwise null. */
-    private fun readSaved(file: File, key: String, now: Long): Loaded? {
-        if (!file.exists()) return null
+    private fun readSaved(savedName: String, key: String, now: Long): Loaded? {
+        if (!LiveTvFiles.exists(savedName)) return null
         return runCatching {
-            val root = JSONObject(file.readText())
-            if (root.optString("key") != key || now - root.optLong("at") > SAVED_MAX_AGE_MS) return@runCatching null
-            val array = root.getJSONArray("channels")
+            val text = LiveTvFiles.read(savedName) ?: return@runCatching null
+            val root = liveTvJson.parseToJsonElement(text) as? JsonObject ?: return@runCatching null
+            if (root.jsonString("key") != key || now - root.jsonLong("at") > SAVED_MAX_AGE_MS) return@runCatching null
+            val array = root.jsonArray("channels") ?: error("Missing channels")
             // An empty copy is never trusted: it can be left from a load that didn't finish.
-            if (array.length() == 0) return@runCatching null
-            val channels = ArrayList<LiveChannel>(array.length())
-            for (i in 0 until array.length()) channels += channelFromJson(array.getJSONObject(i))
-            val countsJson = root.getJSONObject("counts")
-            val counts = countsJson.keys().asSequence().associateWith { countsJson.getInt(it) }
-            Loaded(channels, counts, emptyMap())
-        }.onFailure { Log.w("LiveTvAddons", "Saved add-on channel list unreadable", it) }.getOrNull()
-    }
-
-    private fun writeSaved(file: File, key: String, loaded: Loaded, now: Long) {
-        runCatching {
-            val array = JSONArray()
-            loaded.channels.forEach { array.put(channelToJson(it)) }
-            val root = JSONObject()
-                .put("key", key)
-                .put("at", now)
-                .put("counts", JSONObject(loaded.counts))
-                .put("channels", array)
-            file.parentFile?.mkdirs()
-            // Written to a temporary file first, so a stop in the middle leaves the old copy whole.
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(root.toString())
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
+            if (array.isEmpty()) return@runCatching null
+            val channels = ArrayList<LiveChannel>(array.size)
+            for (element in array) {
+                val item = element as? JsonObject ?: error("Bad channel entry")
+                channels += channelFromJson(item)
             }
-        }.onFailure { Log.w("LiveTvAddons", "Could not save the add-on channel list", it) }
+            val countsJson = root.jsonObject("counts") ?: error("Missing counts")
+            val counts = countsJson.keys.associateWith { countsJson.jsonInt(it) }
+            Loaded(channels, counts, emptyMap())
+        }.onFailure { InAppLogger.warn(TAG, "Saved add-on channel list unreadable: ${it.message}") }.getOrNull()
     }
 
-    private fun channelToJson(c: LiveChannel): JSONObject {
-        fun opt(v: String?): Any = v ?: JSONObject.NULL
-        return JSONObject()
-            .put("key", c.key)
-            .put("sourceId", c.sourceId)
-            .put("sourceName", c.sourceName)
-            .put("name", c.name)
-            .put("tvgId", opt(c.tvgId))
-            .put("tvgName", opt(c.tvgName))
-            .put("logo", opt(c.logo))
-            .put("groupId", c.groupId)
-            .put("group", c.group)
-            .put("number", c.number)
-            .put("url", c.url)
-            .put("headers", JSONObject(c.headers))
-            .put("catchup", c.catchup?.let {
-                JSONObject().put("type", it.type).put("source", opt(it.source)).put("days", it.days)
-                    .put("correctionHours", it.correctionHours)
-            } ?: JSONObject.NULL)
-            .put("drm", c.drm?.let {
-                JSONObject().put("scheme", it.scheme).put("license", it.license)
-                    .put("licenseHeaders", JSONObject(it.licenseHeaders)).put("manifestType", opt(it.manifestType))
-            } ?: JSONObject.NULL)
-            .put("addon", c.addon?.let {
-                JSONObject().put("manifestUrl", it.manifestUrl).put("addonName", it.addonName)
-                    .put("addonLogo", opt(it.addonLogo)).put("channelId", it.channelId).put("channelType", it.channelType)
-            } ?: JSONObject.NULL)
+    private fun writeSaved(savedName: String, key: String, loaded: Loaded, now: Long) {
+        runCatching {
+            val array = buildJsonArray { loaded.channels.forEach { add(channelToJson(it)) } }
+            val root = buildJsonObject {
+                put("key", key)
+                put("at", now)
+                put("counts", JsonObject(loaded.counts.mapValues { JsonPrimitive(it.value) }))
+                put("channels", array)
+            }
+            // LiveTvFiles writes through a temporary file first, so a stop in the middle leaves the old copy whole.
+            if (!LiveTvFiles.write(savedName, root.toString())) error("Could not write $savedName")
+        }.onFailure { InAppLogger.warn(TAG, "Could not save the add-on channel list: ${it.message}") }
     }
 
-    private fun channelFromJson(o: JSONObject): LiveChannel {
-        fun str(k: String): String? = if (o.isNull(k)) null else o.getString(k)
-        val h = o.getJSONObject("headers")
-        val headers = h.keys().asSequence().associateWith { h.getString(it) }
-        val catchup = o.optJSONObject("catchup")?.let { c ->
+    private fun channelToJson(c: LiveChannel): JsonObject = buildJsonObject {
+        put("key", c.key)
+        put("sourceId", c.sourceId)
+        put("sourceName", c.sourceName)
+        put("name", c.name)
+        put("tvgId", c.tvgId?.let { JsonPrimitive(it) } ?: JsonNull)
+        put("tvgName", c.tvgName?.let { JsonPrimitive(it) } ?: JsonNull)
+        put("logo", c.logo?.let { JsonPrimitive(it) } ?: JsonNull)
+        put("groupId", c.groupId)
+        put("group", c.group)
+        put("number", c.number)
+        put("url", c.url)
+        put("headers", JsonObject(c.headers.mapValues { JsonPrimitive(it.value) }))
+        put("catchup", c.catchup?.let { info ->
+            buildJsonObject {
+                put("type", info.type)
+                put("source", info.source?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("days", info.days)
+                put("correctionHours", info.correctionHours)
+            }
+        } ?: JsonNull)
+        put("drm", c.drm?.let { info ->
+            buildJsonObject {
+                put("scheme", info.scheme)
+                put("license", info.license)
+                put("licenseHeaders", JsonObject(info.licenseHeaders.mapValues { JsonPrimitive(it.value) }))
+                put("manifestType", info.manifestType?.let { JsonPrimitive(it) } ?: JsonNull)
+            }
+        } ?: JsonNull)
+        put("addon", c.addon?.let { addon ->
+            buildJsonObject {
+                put("manifestUrl", addon.manifestUrl)
+                put("addonName", addon.addonName)
+                put("addonLogo", addon.addonLogo?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("channelId", addon.channelId)
+                put("channelType", addon.channelType)
+            }
+        } ?: JsonNull)
+    }
+
+    private fun channelFromJson(o: JsonObject): LiveChannel {
+        fun str(k: String): String? = if (o.jsonIsNull(k)) null else o.jsonString(k)
+        val h = o.jsonObject("headers") ?: error("Missing headers")
+        val headers = h.keys.associateWith { h.jsonString(it) }
+        val catchup = o.jsonObject("catchup")?.let { c ->
             CatchupInfo(
-                type = c.getString("type"),
-                source = if (c.isNull("source")) null else c.getString("source"),
-                days = c.getInt("days"),
-                correctionHours = c.getDouble("correctionHours"),
+                type = c.jsonString("type"),
+                source = if (c.jsonIsNull("source")) null else c.jsonString("source"),
+                days = c.jsonInt("days"),
+                correctionHours = c.jsonDouble("correctionHours"),
             )
         }
-        val drm = o.optJSONObject("drm")?.let { d ->
-            val lh = d.getJSONObject("licenseHeaders")
+        val drm = o.jsonObject("drm")?.let { d ->
+            val lh = d.jsonObject("licenseHeaders") ?: error("Missing licenseHeaders")
             DrmInfo(
-                scheme = d.getString("scheme"),
-                license = d.getString("license"),
-                licenseHeaders = lh.keys().asSequence().associateWith { lh.getString(it) },
-                manifestType = if (d.isNull("manifestType")) null else d.getString("manifestType"),
+                scheme = d.jsonString("scheme"),
+                license = d.jsonString("license"),
+                licenseHeaders = lh.keys.associateWith { lh.jsonString(it) },
+                manifestType = if (d.jsonIsNull("manifestType")) null else d.jsonString("manifestType"),
             )
         }
-        val addon = o.optJSONObject("addon")?.let { a ->
+        val addon = o.jsonObject("addon")?.let { a ->
             AddonChannelRef(
-                manifestUrl = a.getString("manifestUrl"),
-                addonName = a.getString("addonName"),
-                addonLogo = if (a.isNull("addonLogo")) null else a.getString("addonLogo"),
-                channelId = a.getString("channelId"),
-                channelType = a.getString("channelType"),
+                manifestUrl = a.jsonString("manifestUrl"),
+                addonName = a.jsonString("addonName"),
+                addonLogo = if (a.jsonIsNull("addonLogo")) null else a.jsonString("addonLogo"),
+                channelId = a.jsonString("channelId"),
+                channelType = a.jsonString("channelType"),
             )
         }
         return LiveChannel(
-            key = o.getString("key"),
-            sourceId = o.getString("sourceId"),
-            sourceName = o.getString("sourceName"),
-            name = o.getString("name"),
+            key = o.jsonString("key"),
+            sourceId = o.jsonString("sourceId"),
+            sourceName = o.jsonString("sourceName"),
+            name = o.jsonString("name"),
             tvgId = str("tvgId"),
             tvgName = str("tvgName"),
             logo = str("logo"),
-            groupId = o.getString("groupId"),
-            group = o.getString("group"),
-            number = o.getInt("number"),
-            url = o.getString("url"),
+            groupId = o.jsonString("groupId"),
+            group = o.jsonString("group"),
+            number = o.jsonInt("number"),
+            url = o.jsonString("url"),
             headers = headers,
             catchup = catchup,
             drm = drm,
@@ -240,19 +274,19 @@ internal object AddonChannelRepository {
         force: Boolean = false,
         onChannels: ((List<LiveChannel>) -> Unit)? = null,
         onProgress: ((AddonChannelSource, Int) -> Unit)? = null,
-        /** Where the channels are kept between starts. Without it they are read from the add-ons each time. */
-        savedFile: File? = null,
-    ): Loaded = withContext(Dispatchers.IO) {
+        /** Name of the file (in the app's Live TV data folder) where the channels are kept between starts. Without it they are read from the add-ons each time. */
+        savedFileName: String? = null,
+    ): Loaded = withContext(musicIoDispatcher) {
         // Add-on manifests are refreshed asynchronously during app startup. Wait until that
         // initial load settles so selected catalogs aren't mistaken for missing add-ons.
         AddonRepository.initialize()
         val enabled = sources.filter { it.enabled && it.id.isNotBlank() }
         if (enabled.isEmpty()) return@withContext Loaded(emptyList(), emptyMap(), emptyMap())
         val key = "v$SAVED_VERSION|" + enabled.joinToString("|") { it.id }
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         // A saved copy made from these same lists and still recent is shown at once, without waiting for the add-ons.
-        if (!force && savedFile != null) {
-            readSaved(savedFile, key, now)?.let { saved ->
+        if (!force && savedFileName != null) {
+            readSaved(savedFileName, key, now)?.let { saved ->
                 cached = saved
                 cacheKey = key
                 cacheAt = now
@@ -281,14 +315,14 @@ internal object AddonChannelRepository {
             if (addon == null || manifest == null) {
                 errors[source.id] = "This add-on is no longer installed or enabled."
                 counts[source.id] = 0
-                Log.w("LiveTvAddons", "Selected add-on is missing or disabled: ${source.addonName}")
+                InAppLogger.warn(TAG, "Selected add-on is missing or disabled: ${source.addonName}")
                 return@forEach
             }
             val catalog = manifest.catalogs.firstOrNull { isLiveCatalogType(it.type) && it.id == source.catalogId }
             if (catalog == null) {
                 errors[source.id] = "This Live TV catalog is no longer in the add-on."
                 counts[source.id] = 0
-                Log.w("LiveTvAddons", "Selected catalog is no longer in ${source.addonName}: ${source.catalogName}")
+                InAppLogger.warn(TAG, "Selected catalog is no longer in ${source.addonName}: ${source.catalogName}")
                 return@forEach
             }
 
@@ -296,16 +330,16 @@ internal object AddonChannelRepository {
             runCatching {
                 readCatalog(addon, catalog, source, channels, keys) {
                     // Told after each page, under the same lock the pages are added under, so each copy is whole.
-                    val shown = synchronized(channels) { ArrayList(channels).also { onChannels?.invoke(it) } }
+                    val shown = synchronized(channelLock) { ArrayList(channels).also { onChannels?.invoke(it) } }
                     onProgress?.invoke(source, shown.size)
                 }
             }
                 .onFailure {
                     errors[source.id] = it.message ?: "The add-on catalog couldn't be loaded."
-                    Log.w("LiveTvAddons", "Catalog ${source.addonName}/${source.catalogName} failed: ${it.message}", it)
+                    InAppLogger.warn(TAG, "Catalog ${source.addonName}/${source.catalogName} failed: ${it.message}")
                 }
             counts[source.id] = channels.size - before
-            Log.i("LiveTvAddons", "Catalog ${source.addonName}/${source.catalogName}: ${counts[source.id]} channels")
+            InAppLogger.info(TAG, "Catalog ${source.addonName}/${source.catalogName}: ${counts[source.id]} channels")
         }
 
         Loaded(channels, counts, errors).also { loaded ->
@@ -313,7 +347,7 @@ internal object AddonChannelRepository {
             cacheKey = key.takeIf { errors.isEmpty() }
             cacheAt = if (errors.isEmpty()) now else 0L
             // Only a complete read is kept, so a failed or partial read never replaces the saved copy.
-            if (errors.isEmpty() && savedFile != null && channels.isNotEmpty()) writeSaved(savedFile, key, loaded, now)
+            if (errors.isEmpty() && savedFileName != null && channels.isNotEmpty()) writeSaved(savedFileName, key, loaded, now)
         }
     }
 
@@ -372,9 +406,7 @@ internal object AddonChannelRepository {
 
         // As the TV app: when the genre reads brought nothing and the list can be asked for a day, ask for today's list.
         if ("date" in addonExtraNames(catalog)) {
-            val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
-                .format(java.util.Date())
+            val today = Clock.System.now().toLocalDateTime(TimeZone.UTC).date.toString()
             readPages(manifestUrl, catalog, null, limit, source, addon, out, usedKeys, seen, onPage, date = today)
             if (out.isNotEmpty()) return
         }
@@ -387,7 +419,7 @@ internal object AddonChannelRepository {
     /**
      * Reads the pages of one genre (or of the whole list when [genre] is null). Returns false when the first
      * page could not be read, so the caller can move on. A later page that fails keeps what came before it.
-     * Channels are added under [out]'s lock, since genres are read at the same time.
+     * Channels are added under [channelLock], since genres are read at the same time.
      */
     private suspend fun readPages(
         manifestUrl: String,
@@ -407,7 +439,7 @@ internal object AddonChannelRepository {
         // in other genres. The shared set only caps the total (MAX_CHANNELS); a channel listed under two genres is kept under both.
         val seenGenre = HashSet<String>()
         for (page in 0 until MAX_PAGES) {
-            if (synchronized(out) { seen.size } >= MAX_CHANNELS) return true
+            if (synchronized(channelLock) { seen.size } >= MAX_CHANNELS) return true
             val extras = buildList {
                 genre?.let { add("genre" to it) }
                 date?.let { add("date" to it) }
@@ -415,29 +447,32 @@ internal object AddonChannelRepository {
                 limit?.let { add("limit" to it.toString()) }
             }
             val extraSegment = extras.takeIf { it.isNotEmpty() }
-                ?.joinToString("&") { (k, v) -> "$k=${java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")}" }
+                ?.joinToString("&") { (k, v) -> "$k=${v.encodeURLParameter()}" }
             val url = buildAddonResourceUrl(manifestUrl, "catalog", liveCatalogType(catalog.type), catalog.id, extraSegment)
             val raw = try {
                 fetchPaced(url, forceRefresh = page > 0 || genre != null)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (page == 0) {
-                    Log.w("LiveTvAddons", "Catalog ${catalog.name} (${genre ?: "all"}) page ${page + 1} failed: ${e.message}")
+                    InAppLogger.warn(TAG, "Catalog ${catalog.name} (${genre ?: "all"}) page ${page + 1} failed: ${e.message}")
                     return false
                 }
                 break
             }
-            val metas = runCatching { JSONObject(raw).optJSONArray("metas") }.getOrNull()
+            val metas = runCatching {
+                val root = liveTvJson.parseToJsonElement(raw) as? JsonObject
+                root?.jsonArray("metas")
+            }.getOrNull()
             if (metas == null) {
                 if (page == 0) return false
                 break
             }
             var fresh = 0
-            synchronized(out) {
-                for (i in 0 until metas.length()) {
-                    val item = metas.optJSONObject(i) ?: continue
-                    val id = item.optString("id").trim().takeIf(String::isNotBlank) ?: continue
-                    val name = item.optString("name").trim().takeIf(String::isNotBlank) ?: continue
+            synchronized(channelLock) {
+                for (element in metas) {
+                    val item = element as? JsonObject ?: continue
+                    val id = item.jsonString("id").trim().takeIf(String::isNotBlank) ?: continue
+                    val name = item.jsonString("name").trim().takeIf(String::isNotBlank) ?: continue
                     if (!seenGenre.add(id)) continue
                     fresh++
                     if (seen.size >= MAX_CHANNELS) break
@@ -460,7 +495,7 @@ internal object AddonChannelRepository {
                         name = name,
                         tvgId = id,
                         tvgName = name,
-                        logo = item.optString("logo").ifBlank { null } ?: item.optString("poster").ifBlank { null },
+                        logo = item.jsonString("logo").ifBlank { null } ?: item.jsonString("poster").ifBlank { null },
                         groupId = groupName,
                         group = groupName,
                         number = 0,
@@ -472,14 +507,14 @@ internal object AddonChannelRepository {
                             channelId = id,
                             // The type the add-on lists the catalog under: its streams are asked for under it too.
                             // As the TV: the item's own type, else the catalog's (as the add-on writes it).
-                            channelType = item.optString("type").trim().ifBlank { catalog.type }.ifBlank { liveCatalogType(catalog.type) },
+                            channelType = item.jsonString("type").trim().ifBlank { catalog.type }.ifBlank { liveCatalogType(catalog.type) },
                         ),
                     )
                 }
             }
             onPage()
-            if (metas.length() == 0 || fresh == 0) break
-            skip += metas.length()
+            if (metas.size == 0 || fresh == 0) break
+            skip += metas.size
         }
         return true
     }
@@ -492,10 +527,10 @@ internal object AddonChannelRepository {
     private val paceMutex = Mutex()
     private val nextAllowedByHost = HashMap<String, Long>()
     /** When an add-on server said "too many requests", the time its requests may start again. */
-    private val holdUntilByHost = ConcurrentHashMap<String, Long>()
+    private val holdUntilByHost = HashMap<String, Long>()
 
     internal suspend fun fetchPaced(url: String, forceRefresh: Boolean): String {
-        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+        val host = runCatching { Url(url).host }.getOrNull().orEmpty()
         var tries = 0
         while (true) {
             paceFor(host)
@@ -505,9 +540,9 @@ internal object AddonChannelRepository {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 val tooMany = e.message?.contains("429") == true
                 if (!tooMany || ++tries > 3) throw e
-                Log.i("LiveTvAddons", "Add-on at $host asked too often; waiting before trying again")
+                InAppLogger.info(TAG, "Add-on at $host asked too often; waiting before trying again")
                 // Every request to this server waits, not only this one (genres are read at the same time).
-                holdUntilByHost[host] = System.currentTimeMillis() + 20_000L
+                paceMutex.withLock { holdUntilByHost[host] = nowMs() + 20_000L }
                 delay(20_000L)
             }
         }
@@ -522,13 +557,13 @@ internal object AddonChannelRepository {
     private suspend fun paceFor(host: String) {
         if (isLocalHost(host)) return
         while (true) {
-            val hold = (holdUntilByHost[host] ?: 0L) - System.currentTimeMillis()
+            val hold = paceMutex.withLock { (holdUntilByHost[host] ?: 0L) - nowMs() }
             if (hold <= 0) break
             delay(hold)
         }
         val gap = 60_000L / BACKGROUND_PER_MINUTE
         val wait = paceMutex.withLock {
-            val now = System.currentTimeMillis()
+            val now = nowMs()
             val at = maxOf(now, nextAllowedByHost[host] ?: 0L)
             nextAllowedByHost[host] = at + gap
             at - now

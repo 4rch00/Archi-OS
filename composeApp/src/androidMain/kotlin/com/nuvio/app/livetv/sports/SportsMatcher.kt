@@ -776,61 +776,6 @@ internal class SportsMatcher(private val db: EpgDatabase) {
             "4K" -> 4; "FHD" -> 3; "HD" -> 2; "SD" -> 1; else -> 2
         }
 
-        /** Your own region's words, as channel names and groups use them ("UK: TNT Sports 1", group "UK | Sports"). */
-        internal val REGION_WORDS = mapOf(
-            "UK" to listOf("uk", "gb", "united kingdom", "britain", "england", "scotland"),
-            "IE" to listOf("ie", "ireland", "irish", "irl", "eir"),
-            "US" to listOf("us", "usa", "united states"),
-            "CA" to listOf("ca", "canada", "can"),
-            "AU" to listOf("au", "aus", "australia", "nz", "new zealand")
-        )
-
-        /**
-         * How much a channel is preferred for any game: 2 in a group you chose (Sports settings),
-         * 1 from your own region (its group or the start of its name says so), else 0.
-         */
-        /** Words that mark a channel's language, at the start of its name or in its group ("ES: ESPN", "Deportes | Spanish"). */
-        private val LANGUAGE_WORDS = mapOf(
-            "es" to listOf("es", "esp", "spain", "spanish", "espanol", "latino", "latin", "latam", "mx", "mexico", "argentina", "deportes"),
-            "fr" to listOf("fr", "fra", "france", "french", "francais"),
-            "de" to listOf("de", "ger", "germany", "german", "deutsch", "deutschland"),
-            "it" to listOf("it", "ita", "italy", "italia", "italian", "italiano"),
-            "pt" to listOf("pt", "por", "portugal", "portuguese", "br", "brasil", "brazil"),
-            "nl" to listOf("nl", "netherlands", "dutch", "nederland"),
-            "pl" to listOf("pl", "poland", "polish", "polska"),
-            "tr" to listOf("tr", "turkey", "turkish", "turkiye"),
-            "ar" to listOf("arabic", "arab", "mena"),
-            "ru" to listOf("ru", "russia", "russian")
-        )
-        private val LANGUAGE_TAG = Regex("[\\[(]([A-Za-z]{2,3})[\\])]")
-
-        /** The language a channel's name or group says it's in, if any. */
-        private fun channelLanguage(ch: LiveChannel): String? {
-            val prefix = if (ch.name.contains(':') || ch.name.contains('|'))
-                norm(ch.name.substringBefore(':').substringBefore('|').take(16)) else " "
-            val tags = norm(LANGUAGE_TAG.findAll(ch.name).joinToString(" ") { it.groupValues[1] })
-            val group = norm(ch.group.substringBefore('|').substringBefore(':'))
-            return LANGUAGE_WORDS.entries.firstOrNull { (_, w) ->
-                w.any { hasWord(prefix, it) || hasWord(tags, it) || (it.length > 3 && hasWord(group, it)) }
-            }?.key
-        }
-
-        /**
-         * Where a channel says it's from: a language other than English ("lang:es", from its
-         * name or group: "ES: ESPN", "USA | Latino"), else a region ("UK", "US", "IE", "CA", "AU",
-         * from its group, the start of its name, or a tag like "[UK]"). Null when it doesn't say.
-         */
-        fun channelRegionCode(ch: LiveChannel): String? {
-            channelLanguage(ch)?.let { return "lang:$it" }
-            val prefix = if (ch.name.contains(':') || ch.name.contains('|'))
-                norm(ch.name.substringBefore(':').substringBefore('|').take(16)) else " "
-            val tags = norm(LANGUAGE_TAG.findAll(ch.name).joinToString(" ") { it.groupValues[1] })
-            val group = norm(ch.group)
-            return REGION_WORDS.entries.firstOrNull { (_, w) ->
-                w.any { hasWord(prefix, it) || hasWord(tags, it) || hasWord(group, it) }
-            }?.key
-        }
-
         /** Words that only say which copy of a channel it is (its quality, a backup feed). */
         private val COPY_WORDS = setOf(
             "4k", "uhd", "2160", "2160p", "fhd", "1080", "1080p", "1080i", "hd", "720", "720p", "sd", "480", "576",
@@ -854,16 +799,20 @@ internal class SportsMatcher(private val db: EpgDatabase) {
             }
         }
 
+        /**
+         * How much a channel is preferred for any game: 2 in a group you chose (Sports settings),
+         * 1 from your own region (its group or the start of its name says so), else 0.
+         */
         fun preferenceRank(settings: SportsSettings): (LiveChannel) -> Int {
             val groups = settings.preferredGroups.map { it.lowercase().trim() }.toSet()
-            val words = REGION_WORDS[SportsCatalog.regionOf(settings)].orEmpty()
+            val words = ChannelRegionCodes.words(SportsCatalog.regionOf(settings))
             // Channels in another language than the TV's go below the rest (a Spanish feed of the
             // game isn't what most English speakers want first). Your own groups still come first.
             val myLanguage = java.util.Locale.getDefault().language.lowercase()
             return { ch ->
                 when {
                     groups.isNotEmpty() && ch.group.lowercase().trim() in groups -> 2
-                    channelLanguage(ch)?.let { it != myLanguage } == true -> -1
+                    ChannelRegionCodes.languageOf(ch)?.let { it != myLanguage } == true -> -1
                     words.isNotEmpty() && (
                         norm(ch.group).let { g -> words.any { hasWord(g, it) } } ||
                             norm(ch.name.substringBefore(':').substringBefore('|').take(16)).let { n ->

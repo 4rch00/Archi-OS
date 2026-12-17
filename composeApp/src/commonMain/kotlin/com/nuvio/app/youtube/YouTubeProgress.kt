@@ -1,15 +1,25 @@
 package com.nuvio.app.youtube
 
-import android.content.Context
-import android.util.Log
-import com.liskovsoft.sharedutils.prefs.GlobalPreferences
-import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
+import com.nuvio.app.music.engine.data.SyncMap
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONObject
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlin.time.TimeSource
+
+/** Reports watch progress to the signed-in YouTube account. Android uses its YouTube engine; iOS has no sign-in yet. */
+internal expect fun reportYouTubeProgress(videoId: String, positionMs: Long)
 
 /**
  * Watch progress for YouTube videos.
@@ -19,7 +29,6 @@ import org.json.JSONObject
  * YouTube history and carries its watched bar on your other devices.
  */
 object YouTubeProgress {
-    private const val TAG = "YouTubeProgress"
     private const val PREFS = "youtube_progress"
     private const val META_PREFS = "youtube_progress_meta"
     private const val META_PREFIX = "meta:"
@@ -30,25 +39,23 @@ object YouTubeProgress {
     /** Each report to YouTube is a few requests; once every this often is plenty. */
     private const val REPORT_EVERY_MS = 20_000L
 
-    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "yt-progress").apply { isDaemon = true } }
-    private val lastReported = ConcurrentHashMap<String, Long>()
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
+    private val lastReported = SyncMap<String, Long>()
+    private val processStart = TimeSource.Monotonic.markNow()
     private val _changes = MutableStateFlow(0L)
     @Volatile private var lastChangeAt = 0L
 
     /** Bumped when local progress or the saved video details change. */
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private fun metaPrefs(context: Context) =
-        context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+    private fun monoMs(): Long = processStart.elapsedNow().inWholeMilliseconds
 
     private fun changed(force: Boolean = false) {
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = monoMs()
         if (!force && now - lastChangeAt < 5_000L) return
         lastChangeAt = now
-        _changes.value = System.currentTimeMillis()
+        _changes.value = Clock.System.now().toEpochMilliseconds()
     }
 
     /** A video that has been started but not finished, with enough details to draw a card. */
@@ -65,53 +72,46 @@ object YouTubeProgress {
      * Remember the video's title and thumbnail, so Home can show it after a restart. The player
      * still supplies the position; this only covers the details.
      */
-    fun remember(context: Context, videoId: String?, title: String?, poster: String?) {
+    fun remember(videoId: String?, title: String?, poster: String?) {
         val id = videoId?.takeIf { it.isNotBlank() } ?: return
         val name = title?.trim()?.takeIf { it.isNotBlank() } ?: return
-        val meta = JSONObject().put("title", name).put("poster", poster.orEmpty()).toString()
-        metaPrefs(context).edit()
-            .putString(META_PREFIX + id, meta)
-            .putLong(AT_PREFIX + id, System.currentTimeMillis())
-            .apply()
+        val meta = buildJsonObject {
+            put("title", name)
+            put("poster", poster.orEmpty())
+        }.toString()
+        YouTubePrefs.putString(META_PREFS, META_PREFIX + id, meta)
+        YouTubePrefs.putLong(META_PREFS, AT_PREFIX + id, Clock.System.now().toEpochMilliseconds())
         changed(force = true)
     }
 
     fun isYouTubeId(contentId: String?) = contentId?.startsWith(ID_PREFIX) == true
 
     /** Called by the player with where it's got to. Safe to call often. */
-    fun record(context: Context, contentId: String?, positionMs: Long, durationMs: Long) {
+    fun record(contentId: String?, positionMs: Long, durationMs: Long) {
         val videoId = contentId?.removePrefix(ID_PREFIX)?.takeIf { it.isNotBlank() } ?: return
         if (positionMs < 1000) return
-        val app = context.applicationContext
         runCatching {
-            prefs(app).edit()
-                .putString(videoId, "$positionMs,$durationMs").apply()
-            metaPrefs(app).edit().putLong(AT_PREFIX + videoId, System.currentTimeMillis()).apply()
+            YouTubePrefs.putString(PREFS, videoId, "$positionMs,$durationMs")
+            YouTubePrefs.putLong(META_PREFS, AT_PREFIX + videoId, Clock.System.now().toEpochMilliseconds())
         }
         changed()
 
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = monoMs()
         val last = lastReported[videoId] ?: 0L
         // Always report the end of a video; otherwise keep to the interval.
         val finished = durationMs > 0 && positionMs >= durationMs - 5_000L
         if (!finished && now - last < REPORT_EVERY_MS) return
         lastReported[videoId] = now
 
-        worker.execute {
-            runCatching {
-                GlobalPreferences.instance(app)
-                val service = YouTubeServiceManager.instance()
-                if (!service.signInService.isSigned) return@execute
-                service.mediaItemService.updateHistoryPosition(videoId, positionMs / 1000f)
-                Log.i(TAG, "reported $videoId at ${positionMs / 1000}s")
-            }.onFailure { Log.w(TAG, "couldn't report $videoId", it) }
+        scope.launch {
+            runCatching { reportYouTubeProgress(videoId, positionMs) }
         }
     }
 
     /** Where this device got to in a video, and how long the video is, in milliseconds; null if it hasn't played it. */
-    fun localState(context: Context, videoId: String?): Pair<Long, Long>? {
+    fun localState(videoId: String?): Pair<Long, Long>? {
         if (videoId == null) return null
-        val v = runCatching { prefs(context).getString(videoId, null) }.getOrNull() ?: return null
+        val v = runCatching { YouTubePrefs.getString(PREFS, videoId) }.getOrNull() ?: return null
         val parts = v.split(',')
         val pos = parts.getOrNull(0)?.toLongOrNull() ?: return null
         val dur = parts.getOrNull(1)?.toLongOrNull() ?: return null
@@ -119,9 +119,9 @@ object YouTubeProgress {
     }
 
     /** How much of the video you've watched, 0 to 100, from this device. */
-    fun localPercent(context: Context, videoId: String?): Int {
+    fun localPercent(videoId: String?): Int {
         if (videoId == null) return 0
-        val v = runCatching { prefs(context).getString(videoId, null) }.getOrNull() ?: return 0
+        val v = runCatching { YouTubePrefs.getString(PREFS, videoId) }.getOrNull() ?: return 0
         val parts = v.split(',')
         val pos = parts.getOrNull(0)?.toLongOrNull() ?: return 0
         val dur = parts.getOrNull(1)?.toLongOrNull() ?: return 0
@@ -130,24 +130,19 @@ object YouTubeProgress {
     }
 
     /** Videos started but not finished, newest first, with the details needed for a Home card. */
-    fun localEntries(context: Context): List<YouTubeContinueEntry> {
-        val app = context.applicationContext
-        val progress = runCatching { prefs(app).all }.getOrDefault(emptyMap())
-        val meta = runCatching { metaPrefs(app).all }.getOrDefault(emptyMap())
+    fun localEntries(): List<YouTubeContinueEntry> {
         val out = ArrayList<YouTubeContinueEntry>()
-        progress.forEach { (videoId, value) ->
-            val raw = value as? String ?: return@forEach
+        for (videoId in YouTubePrefs.keys(PREFS)) {
+            val raw = YouTubePrefs.getString(PREFS, videoId) ?: continue
             val parts = raw.split(',')
-            val pos = parts.getOrNull(0)?.toLongOrNull() ?: return@forEach
-            val dur = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
-            if (dur <= 0 || pos < 1_000L || pos >= dur - 5_000L) return@forEach
-            val metaRaw = meta[META_PREFIX + videoId] as? String ?: return@forEach
-            val obj = runCatching { JSONObject(metaRaw) }.getOrNull() ?: return@forEach
-            val title = obj.optString("title").trim().takeIf { it.isNotBlank() } ?: return@forEach
-            val poster = obj.optString("poster").trim().takeIf { it.isNotBlank() }
-            val at = (meta[AT_PREFIX + videoId] as? Long)
-                ?: (meta[AT_PREFIX + videoId] as? Int)?.toLong()
-                ?: 0L
+            val pos = parts.getOrNull(0)?.toLongOrNull() ?: continue
+            val dur = parts.getOrNull(1)?.toLongOrNull() ?: continue
+            if (dur <= 0 || pos < 1_000L || pos >= dur - 5_000L) continue
+            val metaRaw = YouTubePrefs.getString(META_PREFS, META_PREFIX + videoId) ?: continue
+            val obj = runCatching { json.parseToJsonElement(metaRaw) as? JsonObject }.getOrNull() ?: continue
+            val title = (obj["title"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val poster = (obj["poster"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
+            val at = YouTubePrefs.getLong(META_PREFS, AT_PREFIX + videoId, 0L)
             out += YouTubeContinueEntry(
                 videoId = videoId,
                 title = title,
@@ -161,9 +156,10 @@ object YouTubeProgress {
     }
 
     /** Forget a video's local progress and details. */
-    fun clear(context: Context, videoId: String) {
-        prefs(context).edit().remove(videoId).apply()
-        metaPrefs(context).edit().remove(META_PREFIX + videoId).remove(AT_PREFIX + videoId).apply()
+    fun clear(videoId: String) {
+        YouTubePrefs.remove(PREFS, videoId)
+        YouTubePrefs.remove(META_PREFS, META_PREFIX + videoId)
+        YouTubePrefs.remove(META_PREFS, AT_PREFIX + videoId)
         changed(force = true)
     }
 }

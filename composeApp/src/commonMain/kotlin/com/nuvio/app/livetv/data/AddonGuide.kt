@@ -3,15 +3,23 @@ package com.nuvio.app.livetv.data
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.livetv.model.LiveTvLoadReport
+import com.nuvio.app.livetv.platform.jsonArray
+import com.nuvio.app.livetv.platform.jsonString
+import com.nuvio.app.livetv.platform.liveTvJson
+import com.nuvio.app.livetv.platform.xmltvUtcTimestamp
+import io.ktor.http.encodeURLParameter
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.Writer
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-import java.util.TreeMap
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * An add-on list's own guide, as the TV app writes it (AddonChannels.writeGuide): each day in the guide window is
@@ -39,7 +47,8 @@ internal object AddonGuide {
     private class Show(val start: Long, val stop: Long, val title: String, val desc: String?, val category: String?, val image: String?)
 
     /**
-     * Writes the list's guide into [out] as XMLTV. Returns how many shows were written. Throws when no day could be read.
+     * Writes the list's guide through [out] as XMLTV (the text chunks are handed to [out] as they are made).
+     * Returns how many shows were written. Throws when no day could be read.
      */
     suspend fun write(
         manifestUrl: String,
@@ -47,21 +56,19 @@ internal object AddonGuide {
         listName: String,
         fromMs: Long,
         toMs: Long,
-        out: Writer,
+        out: (String) -> Unit,
     ): Int = coroutineScope {
-        val utc = TimeZone.getTimeZone("UTC")
-        val dayFormat = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = utc }
         val limit = if ("limit" in addonExtraNames(catalog)) GUIDE_PAGE_LIMIT else null
-        val startMs = maxOf(fromMs, System.currentTimeMillis() - DAY_MS)
-        var day = startMs - Math.floorMod(startMs, DAY_MS)
+        val startMs = maxOf(fromMs, Clock.System.now().toEpochMilliseconds() - DAY_MS)
+        var day = startMs - ((startMs % DAY_MS) + DAY_MS) % DAY_MS
         val channels = LinkedHashMap<String, Pair<String, String?>>()
-        val shows = HashMap<String, TreeMap<Long, Show>>()
+        val shows = HashMap<String, MutableMap<Long, Show>>()
         var answered = 0
         var lastError: Throwable? = null
         var emptyAhead = 0
         var days = 0
         while (day < toMs && days < MAX_GUIDE_DAYS) {
-            val date = dayFormat.format(Date(day))
+            val date = Instant.fromEpochMilliseconds(day).toLocalDateTime(TimeZone.UTC).date.toString()
             val before = shows.values.sumOf { it.size }
             var skip = 0
             var gotDay = false
@@ -72,10 +79,11 @@ internal object AddonGuide {
                     if (skip > 0 || limit != null) add("skip" to skip.toString())
                     limit?.let { add("limit" to it.toString()) }
                 }
-                val segment = extras.joinToString("&") { (k, v) -> "$k=${java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")}" }
+                val segment = extras.joinToString("&") { (k, v) -> "$k=${v.encodeURLParameter()}" }
                 val url = buildAddonResourceUrl(manifestUrl, "catalog", liveCatalogType(catalog.type), catalog.id, segment)
                 val json = try {
-                    JSONObject(AddonChannelRepository.fetchPaced(url, forceRefresh = page > 0))
+                    liveTvJson.parseToJsonElement(AddonChannelRepository.fetchPaced(url, forceRefresh = page > 0)) as? JsonObject
+                        ?: error("The add-on didn't answer with a catalog object")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -84,42 +92,43 @@ internal object AddonGuide {
                     break
                 }
                 gotDay = true
-                val metas = json.optJSONArray("metasDetailed") ?: json.optJSONArray("metas") ?: JSONArray()
-                if (metas.length() == 0) break
+                val metas = json.jsonArray("metasDetailed") ?: json.jsonArray("metas") ?: JsonArray(emptyList())
+                if (metas.isEmpty()) break
                 var newIds = 0
-                for (i in 0 until metas.length()) {
-                    val m = metas.optJSONObject(i) ?: continue
-                    val id = m.optString("id").trim().ifBlank { null } ?: continue
+                for (element in metas) {
+                    val m = element as? JsonObject ?: continue
+                    val id = m.jsonString("id").trim().ifBlank { null } ?: continue
                     if (dayIds.add(id)) newIds++
-                    val name = m.optString("name").trim()
+                    val name = m.jsonString("name").trim()
                     if (id !in channels) {
-                        channels[id] = name to m.optString("logo").ifBlank { m.optString("poster") }.trim().ifBlank { null }
+                        channels[id] = name to m.jsonString("logo").ifBlank { m.jsonString("poster") }.trim().ifBlank { null }
                     }
-                    val videos = m.optJSONArray("videos") ?: continue
-                    val list = shows.getOrPut(id) { TreeMap() }
-                    for (j in 0 until videos.length()) {
-                        val v = videos.optJSONObject(j) ?: continue
-                        val start = guideTime(v.opt("startTime")) ?: continue
-                        val stop = guideTime(v.opt("endTime")) ?: continue
+                    val videos = m.jsonArray("videos") ?: continue
+                    val list = shows.getOrPut(id) { HashMap() }
+                    for (video in videos) {
+                        val v = video as? JsonObject ?: continue
+                        val start = guideTime(v["startTime"]) ?: continue
+                        val stop = guideTime(v["endTime"]) ?: continue
                         if (stop <= start) continue
-                        val title = v.optString("title").trim().ifBlank { v.optString("name").trim() }.ifBlank { null } ?: continue
+                        val title = v.jsonString("title").trim().ifBlank { v.jsonString("name").trim() }.ifBlank { null } ?: continue
+                        val category = (v.jsonArray("genres")?.firstOrNull() as? JsonPrimitive)?.contentOrNull?.trim()?.ifBlank { null }
                         list[start] = Show(
                             start,
                             stop,
                             title,
-                            v.optString("overview").trim().ifBlank { v.optString("description").trim() }.ifBlank { null },
-                            v.optJSONArray("genres")?.optString(0)?.trim()?.ifBlank { null },
-                            v.optString("thumbnail").trim().takeIf { it.startsWith("http://") || it.startsWith("https://") },
+                            v.jsonString("overview").trim().ifBlank { v.jsonString("description").trim() }.ifBlank { null },
+                            category,
+                            v.jsonString("thumbnail").trim().takeIf { it.startsWith("http://") || it.startsWith("https://") },
                         )
                     }
                 }
                 if (newIds == 0) break
-                skip += metas.length()
+                skip += metas.size
             }
             if (gotDay) answered++
             // Past today, two days in a row with nothing: the add-on's guide ends there.
             val added = shows.values.sumOf { it.size } - before
-            if (day > System.currentTimeMillis() && added == 0) {
+            if (day > Clock.System.now().toEpochMilliseconds() && added == 0) {
                 if (++emptyAhead >= 2) break
             } else {
                 emptyAhead = 0
@@ -130,43 +139,43 @@ internal object AddonGuide {
         if (answered == 0) {
             throw IllegalStateException("the add-on gave no guide for any day (${lastError?.message ?: "no answer"})")
         }
-        val stamp = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply { timeZone = utc }
-        fun ts(ms: Long): String = stamp.format(Date(ms))
-        out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tv>\n")
+        fun ts(ms: Long): String = xmltvUtcTimestamp(ms)
+        out("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tv>\n")
         for ((id, info) in channels) {
-            out.write("<channel id=\"${xmlEscape(id)}\">")
-            out.write("<display-name>${xmlEscape(info.first.ifBlank { id })}</display-name>")
+            out("<channel id=\"${xmlEscape(id)}\">")
+            out("<display-name>${xmlEscape(info.first.ifBlank { id })}</display-name>")
             info.second?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let {
-                out.write("<icon src=\"${xmlEscape(it)}\"/>")
+                out("<icon src=\"${xmlEscape(it)}\"/>")
             }
-            out.write("</channel>\n")
+            out("</channel>\n")
         }
         var count = 0
-        for ((id, list) in shows) for (s in list.values) {
-            out.write("<programme channel=\"${xmlEscape(id)}\" start=\"${ts(s.start)}\" stop=\"${ts(s.stop)}\">")
-            out.write("<title>${xmlEscape(s.title)}</title>")
-            s.desc?.let { out.write("<desc>${xmlEscape(it)}</desc>") }
-            s.category?.let { out.write("<category>${xmlEscape(it)}</category>") }
-            s.image?.let { out.write("<icon src=\"${xmlEscape(it)}\"/>") }
-            out.write("</programme>\n")
+        for ((id, list) in shows) for (s in list.values.sortedBy { it.start }) {
+            out("<programme channel=\"${xmlEscape(id)}\" start=\"${ts(s.start)}\" stop=\"${ts(s.stop)}\">")
+            out("<title>${xmlEscape(s.title)}</title>")
+            s.desc?.let { out("<desc>${xmlEscape(it)}</desc>") }
+            s.category?.let { out("<category>${xmlEscape(it)}</category>") }
+            s.image?.let { out("<icon src=\"${xmlEscape(it)}\"/>") }
+            out("</programme>\n")
             count++
         }
-        out.write("</tv>\n")
-        out.flush()
+        out("</tv>\n")
         count
     }
 
     /** An ISO 8601 time ("2026-09-12T18:00:00.000Z", "...+01:00") or epoch time (seconds or milliseconds). */
-    private fun guideTime(v: Any?): Long? {
-        when (v) {
-            null, JSONObject.NULL -> return null
-            is Number -> return v.toLong().let { if (it < 100_000_000_000L) it * 1000 else it }
+    private fun guideTime(value: JsonElement?): Long? {
+        if (value == null || value is JsonNull) return null
+        if (value is JsonPrimitive && !value.isString) {
+            val number = value.content.toDoubleOrNull() ?: return null
+            val ms = number.toLong()
+            return if (ms < 100_000_000_000L) ms * 1000 else ms
         }
-        val s = v.toString().trim().ifBlank { return null }
-        s.toLongOrNull()?.let { return if (it < 100_000_000_000L) it * 1000 else it }
-        return runCatching { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
-            ?: runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
-            ?: runCatching { java.time.LocalDateTime.parse(s).toInstant(java.time.ZoneOffset.UTC).toEpochMilli() }.getOrNull()
+        val text = (value as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (text.isBlank()) return null
+        text.toLongOrNull()?.let { return if (it < 100_000_000_000L) it * 1000 else it }
+        return runCatching { Instant.parse(text).toEpochMilliseconds() }.getOrNull()
+            ?: runCatching { Instant.parse("${text}Z").toEpochMilliseconds() }.getOrNull()
     }
 
     private fun xmlEscape(value: String): String = buildString {

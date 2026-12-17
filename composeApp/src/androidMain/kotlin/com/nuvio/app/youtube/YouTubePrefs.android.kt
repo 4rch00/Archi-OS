@@ -80,6 +80,9 @@ actual object YouTubePrefs {
         prefs(name)?.edit()?.clear()?.apply()
     }
 
+    actual fun keys(name: String): Set<String> =
+        prefs(name)?.all?.keys?.toSet().orEmpty()
+
     actual fun openSecure(encryptedName: String, plainName: String, legacyName: String?) {
         synchronized(opened) {
             if (encryptedName in opened) return

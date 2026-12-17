@@ -1548,8 +1548,7 @@ class LiveTvPreferences(
         // Custom 24/7 channel definitions travel as their own keys, mirrored from their separate
         // per-profile JSON files (see CustomChannels): never through the playlists payload.
         customProfileIds().forEach { pid ->
-            val file = CustomChannels.definitionsFile(appContext.filesDir, pid)
-            val text = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
+            val text = CustomChannels.readRaw(pid)
             if (!text.isNullOrBlank()) {
                 out.put(CustomChannels.syncKeyName(pid), JSONObject().put("t", "str").put("v", text))
             }
@@ -1661,9 +1660,9 @@ class LiveTvPreferences(
             val entry = data.optJSONObject(keyName)
             val text = entry?.optString("v")
             if (!text.isNullOrBlank()) {
-                CustomChannels.saveRaw(appContext.filesDir, pid, text)
+                CustomChannels.saveRaw(pid, text)
             } else if (entry != null || (payloadManifest != null && Keys.customChannels.name in payloadManifest.keys)) {
-                CustomChannels.delete(appContext.filesDir, pid)
+                CustomChannels.delete(pid)
             }
         }
         // Liked Songs and Music playlists: their own store, no Live TV reload for them.

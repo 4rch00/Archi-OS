@@ -77,8 +77,7 @@ class LiveTvRepository(
         .retryOnConnectionFailure(true)
         .apply { ForgivingTls.trustManager?.let { tm -> ForgivingTls.socketFactory?.let { sslSocketFactory(it, tm) } } }
         .build()
-        .also { StalkerLinks.useHttp(it) }
-
+        
     private val baseDir = File(context.filesDir, "livetv")
     private val playlistDir = File(baseDir, "playlists")
     private val epgDir = File(baseDir, "epg")
@@ -362,7 +361,7 @@ class LiveTvRepository(
 
     /** Build-your-own 24/7 channels for the active profile (see CustomChannels). */
     internal fun customChannels(): List<CustomChannelDef> =
-        CustomChannels.load(context.filesDir, activeProfileId())
+        CustomChannels.load(activeProfileId())
 
     internal fun customChannel(id: String): CustomChannelDef? =
         customChannels().firstOrNull { it.id == id }
@@ -411,10 +410,10 @@ class LiveTvRepository(
     /** Takes a custom channel back out of Live TV (its definition and schedule file go too). */
     suspend fun removeCustomChannel(channelId: String): Boolean {
         val profileId = activeProfileId()
-        val defs = CustomChannels.load(context.filesDir, profileId)
+        val defs = CustomChannels.load(profileId)
         if (defs.none { it.id == channelId }) return false
         withContext(Dispatchers.IO) {
-            CustomChannels.save(context.filesDir, profileId, defs.filterNot { it.id == channelId })
+            CustomChannels.save(profileId, defs.filterNot { it.id == channelId })
             seriesScheduleFile(SeriesChannels.playlistIdFor(channelId)).delete()
             synchronized(seriesSchedules) { seriesSchedules.remove(SeriesChannels.playlistIdFor(channelId)) }
         }
@@ -434,9 +433,9 @@ class LiveTvRepository(
     private suspend fun saveCustomChannel(def: CustomChannelDef) {
         val profileId = activeProfileId()
         withContext(Dispatchers.IO) {
-            val defs = CustomChannels.load(context.filesDir, profileId)
+            val defs = CustomChannels.load(profileId)
                 .filterNot { it.id == def.id } + def
-            CustomChannels.save(context.filesDir, profileId, defs)
+            CustomChannels.save(profileId, defs)
             val key = SeriesChannels.playlistIdFor(def.id)
             SeriesChannels.writeSchedule(seriesScheduleFile(key), CustomChannels.scheduleFor(def))
             synchronized(seriesSchedules) { seriesSchedules.remove(key) }
@@ -640,7 +639,7 @@ class LiveTvRepository(
         val entries = SeriesChannels.parseEntries(pl.seriesEntries)
         // Build-your-own channels ride in the same aggregate playlist; their definitions live in
         // their own synced JSON file (see CustomChannels), schedules derived from them here.
-        val customDefs = CustomChannels.load(context.filesDir, activeProfileId())
+        val customDefs = CustomChannels.load(activeProfileId())
         // Nothing registered (e.g. entries lost to an older sync): keep the file we
         // have instead of failing the update or wiping the channels it lists.
         if (entries.isEmpty() && customDefs.isEmpty() && pl.seriesId.isBlank() && target.exists()) {
@@ -1246,7 +1245,7 @@ class LiveTvRepository(
                     getString(Res.string.live_tv_ui_status_loading_channels_count, source.addonName, "%,d".format(count))
                 })
             },
-            savedFile = File(baseDir, "addon_channels.json"),
+            savedFileName = "addon_channels.json",
         )
         showAddonChannels(imported.channels)
         if (lists.isNotEmpty()) {
@@ -3138,7 +3137,7 @@ class LiveTvRepository(
             // Catch-up links are in the server's local time. When the server's time zone differs
             // from the phone's (say the server runs on UTC and the phone is in London in summer),
             // every replay started an hour off. Remember the server's zone for catch-up.
-            val zone = ZoneFinder.fromServerInfo(info.optJSONObject("server_info"))
+            val zone = ZoneFinder.fromServerInfo(info.optJSONObject("server_info")?.let { kotlinx.serialization.json.Json.parseToJsonElement(it.toString()) as? kotlinx.serialization.json.JsonObject })
                 ?: runCatching {
                     // The server names no zone: read it from the provider's own guide instead.
                     val login = "username=" + java.net.URLEncoder.encode(pl.xtreamUsername.trim(), "UTF-8") +
@@ -3292,7 +3291,7 @@ class LiveTvRepository(
                     listName = pl.name,
                     fromMs = now - settings.epgPastHours * HOUR,
                     toMs = now + settings.epgFutureDays * 24L * HOUR,
-                    out = out,
+                    out = { chunk -> out.write(chunk) },
                 )
             }
         } catch (e: Throwable) {
@@ -3424,7 +3423,7 @@ class LiveTvRepository(
         var tz = runCatching {
             val url = "$host/player_api.php?username=" + java.net.URLEncoder.encode(user, "UTF-8") +
                 "&password=" + java.net.URLEncoder.encode(pass, "UTF-8")
-            ZoneFinder.fromServerInfo(JSONObject(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })).optJSONObject("server_info"))
+            ZoneFinder.fromServerInfo(JSONObject(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })).optJSONObject("server_info")?.let { kotlinx.serialization.json.Json.parseToJsonElement(it.toString()) as? kotlinx.serialization.json.JsonObject })
                 ?.first
         }.getOrNull()
         if (tz == null) {

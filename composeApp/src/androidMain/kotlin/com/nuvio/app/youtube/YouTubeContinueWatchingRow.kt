@@ -40,8 +40,8 @@ fun YouTubeContinueWatchingRow() {
     val items by YouTubeContinueWatchingRepository.items.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
-        YouTubeContinueWatchingRepository.refresh(context)
-        YouTubeProgress.changes.collect { YouTubeContinueWatchingRepository.refresh(context) }
+        YouTubeContinueWatchingRepository.refresh()
+        YouTubeProgress.changes.collect { YouTubeContinueWatchingRepository.refresh() }
     }
 
     if (items.isEmpty()) return

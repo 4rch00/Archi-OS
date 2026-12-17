@@ -183,7 +183,7 @@ private fun YouTubeSettingsBody() {
             ) {
                 changed {
                     YouTubeSettings.setContinueWatchingOnHome(it)
-                    YouTubeContinueWatchingRepository.refresh(context)
+                    YouTubeContinueWatchingRepository.refresh()
                 }
             }
             SettingsGroupDivider(isTablet)
@@ -437,7 +437,7 @@ private fun YouTubeSettingsBody() {
             onSelect = { region ->
                 changed {
                     YouTubeSettings.setContentRegion(region)
-                    YouTubeContentRegion.apply(context)
+                    YouTubeContentRegion.apply()
                 }
                 showRegion = false
             },

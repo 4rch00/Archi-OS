@@ -1,7 +1,11 @@
 package com.nuvio.app.livetv.sports
 
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.math.floor
+import kotlin.time.Clock
 
 /**
  * League tables ("standings"): ESPN's for the leagues it covers (any sport with a table, and
@@ -157,32 +161,32 @@ data class Standings(
             return "https://site.api.espn.com/apis/v2/sports/$path/standings" + if (divisions) "?level=3" else ""
         }
 
-        fun parseEspn(league: League, raw: String, now: Long = System.currentTimeMillis()): Standings? {
-            val root = JSONObject(raw)
-            val leaves = ArrayList<Triple<String, String?, JSONObject>>()
+        fun parseEspn(league: League, raw: String, now: Long = Clock.System.now().toEpochMilliseconds()): Standings? {
+            val root = jsonObjectOf(raw)
+            val leaves = ArrayList<Triple<String, String?, JsonObject>>()
             var season: String? = null
-            fun walk(node: JSONObject, parent: String?) {
-                val st = node.optJSONObject("standings")
-                val entries = st?.optJSONArray("entries")
-                if (st != null && entries != null && entries.length() > 0) {
-                    if (season == null) season = st.str("seasonDisplayName") ?: st.opt("season")?.toString()
-                    leaves += Triple(node.str("name") ?: node.str("abbreviation") ?: league.name, parent, node)
+            fun walk(node: JsonObject, parent: String?) {
+                val st = node.obj("standings")
+                val entries = st?.arr("entries")
+                if (st != null && entries != null && entries.isNotEmpty()) {
+                    if (season == null) season = st.strOrNull("seasonDisplayName") ?: st.text("season")
+                    leaves += Triple(node.strOrNull("name") ?: node.strOrNull("abbreviation") ?: league.name, parent, node)
                 }
-                val kids = node.optJSONArray("children") ?: return
+                val kids = node.arr("children") ?: return
                 // A node with children: its name is the parent of what's inside (a conference).
-                val name = node.str("name")
-                for (i in 0 until kids.length()) kids.optJSONObject(i)?.let { walk(it, if (node === root) null else name) }
+                val name = node.strOrNull("name")
+                for (i in 0 until kids.size) kids.objAt(i)?.let { walk(it, if (node === root) null else name) }
             }
             walk(root, null)
             if (leaves.isEmpty()) return null
             // Racing: the drivers' table only (ESPN puts it first).
-            val firstEntry = leaves.first().third.optJSONObject("standings")!!.optJSONArray("entries")!!.optJSONObject(0)
-            val athletes = firstEntry?.has("athlete") == true
+            val firstEntry = leaves.first().third.obj("standings")!!.arr("entries")!!.objAt(0)
+            val athletes = firstEntry?.containsKey("athlete") == true
             val used = if (athletes) leaves.take(1) else leaves
             val statNames = HashSet<String>()
             for ((_, _, node) in used) {
-                val e = node.optJSONObject("standings")?.optJSONArray("entries")?.optJSONObject(0) ?: continue
-                e.optJSONArray("stats").objs().forEach { s -> s.str("name")?.let { statNames += it } }
+                val e = node.obj("standings")?.arr("entries")?.objAt(0) ?: continue
+                (e["stats"] as? JsonArray).objs().forEach { s -> s.strOrNull("name")?.let { statNames += it } }
             }
             val kind = when {
                 athletes -> StandingsKind.RACING
@@ -191,7 +195,7 @@ data class Standings(
                 else -> StandingsKind.RECORD
             }
             val groups = used.map { (name, parent, node) ->
-                val entries = node.optJSONObject("standings")!!.optJSONArray("entries").objs()
+                val entries = node.obj("standings")!!.arr("entries").objs()
                 StandingsGroup(name, parent, parseEntries(entries, kind))
             }
             val anyTies = groups.any { g -> g.rows.any { (it.values["ties"] ?: "0").let { t -> t != "0" && t.isNotBlank() } } }
@@ -206,11 +210,11 @@ data class Standings(
             // A table in the feed's own words (cricket: matches, won, lost, no result, points, net
             // run rate): its columns as it labels them, when the usual ones aren't there.
             if (filled.size < 2 && !athletes) {
-                val first = used.first().third.optJSONObject("standings")?.optJSONArray("entries")?.optJSONObject(0)
-                val own = first?.optJSONArray("stats").objs().mapNotNull { st ->
-                    val name = st.str("name") ?: return@mapNotNull null
-                    if (name in setOf("rank", "rankChange", "clincher", "playoffSeed") || st.str("displayValue").isNullOrBlank()) return@mapNotNull null
-                    c(name, (st.str("abbreviation") ?: st.str("shortDisplayName") ?: st.str("displayName") ?: name).uppercase().take(5))
+                val first = used.first().third.obj("standings")?.arr("entries")?.objAt(0)
+                val own = (first?.let { it["stats"] } as? JsonArray).objs().mapNotNull { st ->
+                    val name = st.strOrNull("name") ?: return@mapNotNull null
+                    if (name in setOf("rank", "rankChange", "clincher", "playoffSeed") || st.strOrNull("displayValue").isNullOrBlank()) return@mapNotNull null
+                    c(name, (st.strOrNull("abbreviation") ?: st.strOrNull("shortDisplayName") ?: st.strOrNull("displayName") ?: name).uppercase().take(5))
                 }.distinctBy { it.key }.take(7)
                 if (own.size >= 2) filled = own
             }
@@ -219,7 +223,7 @@ data class Standings(
 
         private fun c(key: String, label: String) = StandingsColumn(key, label)
 
-        private fun parseEntries(entries: List<JSONObject>, kind: StandingsKind): List<StandingsRow> {
+        private fun parseEntries(entries: List<JsonObject>, kind: StandingsKind): List<StandingsRow> {
             val rows = entries.mapNotNull { e -> runCatching { parseEntry(e, kind) }.getOrNull() }
             // In table order: the feed's own rank, else its seeds (NBA and MLB send their
             // divisions in no particular order), else by record (best first).
@@ -240,47 +244,47 @@ data class Standings(
             }
         }
 
-        private fun parseEntry(e: JSONObject, kind: StandingsKind): StandingsRow? {
-            val team = e.optJSONObject("team")
-            val athlete = e.optJSONObject("athlete")
+        private fun parseEntry(e: JsonObject, kind: StandingsKind): StandingsRow? {
+            val team = e.obj("team")
+            val athlete = e.obj("athlete")
             val who = team ?: athlete ?: return null
-            val id = who.str("id") ?: return null
-            val stats = HashMap<String, JSONObject>()
+            val id = who.strOrNull("id") ?: return null
+            val stats = HashMap<String, JsonObject>()
             var record: String? = null; var home: String? = null; var road: String? = null
-            e.optJSONArray("stats").objs().forEach { s ->
-                val type = s.str("type").orEmpty().lowercase()
+            (e["stats"] as? JsonArray).objs().forEach { s ->
+                val type = s.strOrNull("type").orEmpty().lowercase()
                 when (type) {
-                    "total" -> record = s.str("summary") ?: s.str("displayValue")
-                    "home" -> home = s.str("summary") ?: s.str("displayValue")
-                    "road", "away" -> road = s.str("summary") ?: s.str("displayValue")
+                    "total" -> record = s.strOrNull("summary") ?: s.strOrNull("displayValue")
+                    "home" -> home = s.strOrNull("summary") ?: s.strOrNull("displayValue")
+                    "road", "away" -> road = s.strOrNull("summary") ?: s.strOrNull("displayValue")
                 }
-                s.str("name")?.let { stats[it] = s }
+                s.strOrNull("name")?.let { stats[it] = s }
             }
-            fun shown(name: String): String? = stats[name]?.let { s -> s.str("displayValue")?.trim()?.takeIf { it.isNotEmpty() } }
-            fun num(name: String): Double? = stats[name]?.opt("value")?.let { (it as? Number)?.toDouble() ?: it.toString().toDoubleOrNull() }
+            fun shown(name: String): String? = stats[name]?.let { s -> s.strOrNull("displayValue")?.trim()?.takeIf { it.isNotEmpty() } }
+            fun num(name: String): Double? = stats[name]?.numberOrNull("value")
             val values = HashMap<String, String>()
             // Every stat by its name (the usual columns, and a feed's own ones like cricket's).
             for (k in stats.keys) shown(k)?.let { values[k] = it }
             if (kind == StandingsKind.RACING) (shown("championshipPts") ?: shown("points"))?.let { values["points"] = it }
             if (values["gamesBehind"] == "-") values["gamesBehind"] = "–"
             val rank = num("rank")?.toInt() ?: 0
-            val note = e.optJSONObject("note")
-            val zone = note?.str("description")?.let { d -> StandingsZone(d, parseColor(note.str("color")) ?: zoneColor(d)) }
+            val note = e.obj("note")
+            val zone = note?.strOrNull("description")?.let { d -> StandingsZone(d, parseColor(note.strOrNull("color")) ?: zoneColor(d)) }
             val clinch = shown("clincher")?.takeIf { it != "*" && it.length <= 2 }
-            val clinchText = stats["clincher"]?.str("description")
+            val clinchText = stats["clincher"]?.strOrNull("description")
             val change = num("rankChange")?.toInt()?.takeIf { it != 0 }
             val sortValue = when (kind) {
                 StandingsKind.TABLE, StandingsKind.HOCKEY, StandingsKind.RACING -> (num("points") ?: num("championshipPts") ?: 0.0) * 1000 + (num("pointDifferential") ?: 0.0)
                 StandingsKind.RECORD -> (num("winPercent") ?: 0.0) * 1000 + (num("wins") ?: 0.0)
             }
-            val logo = team?.optJSONArray("logos").objs().firstOrNull()?.str("href")
-                ?: athlete?.optJSONObject("flag")?.str("href")
-            val name = who.str("displayName") ?: who.str("name") ?: return null
+            val logo = (team?.get("logos") as? JsonArray).objs().firstOrNull()?.strOrNull("href")
+                ?: athlete?.obj("flag")?.strOrNull("href")
+            val name = who.strOrNull("displayName") ?: who.strOrNull("name") ?: return null
             return StandingsRow(
                 id = id,
                 name = name,
-                shortName = who.str("shortDisplayName") ?: who.str("shortName") ?: name,
-                abbr = who.str("abbreviation") ?: name.take(3).uppercase(),
+                shortName = who.strOrNull("shortDisplayName") ?: who.strOrNull("shortName") ?: name,
+                abbr = who.strOrNull("abbreviation") ?: name.take(3).uppercase(),
                 logo = logo,
                 pos = rank,
                 values = values,
@@ -301,34 +305,34 @@ data class Standings(
         // ------------------------------------------------------------------ TheSportsDB (shared sports data)
 
         /** The "table" a shared sports data league file carries (written once a day), or null. */
-        fun parseTsdb(league: League, raw: String, now: Long = System.currentTimeMillis()): Standings? {
-            val root = JSONObject(raw)
-            val arr = root.optJSONArray("table") ?: return null
-            if (arr.length() == 0) return null
+        fun parseTsdb(league: League, raw: String, now: Long = Clock.System.now().toEpochMilliseconds()): Standings? {
+            val root = jsonObjectOf(raw)
+            val arr = root.arr("table") ?: return null
+            if (arr.isEmpty()) return null
             val rows = arr.objs().mapNotNull { t ->
-                val id = t.str("id") ?: return@mapNotNull null
-                val name = t.str("name") ?: return@mapNotNull null
+                val id = t.strOrNull("id") ?: return@mapNotNull null
+                val name = t.strOrNull("name") ?: return@mapNotNull null
                 val values = HashMap<String, String>()
-                fun put(k: String, v: Any?) { v?.toString()?.takeIf { it.isNotBlank() && it != "null" }?.let { values[k] = it } }
-                put("gamesPlayed", t.opt("p")); put("wins", t.opt("w")); put("ties", t.opt("d")); put("losses", t.opt("l"))
-                put("pointDifferential", t.opt("gd")?.let { g -> g.toString().toIntOrNull()?.let { if (it > 0) "+$it" else "$it" } ?: g })
-                put("points", t.opt("pts"))
-                val note = t.str("note")
+                fun put(k: String, v: String?) { v?.takeIf { it.isNotBlank() && it != "null" }?.let { values[k] = it } }
+                put("gamesPlayed", t.text("p")); put("wins", t.text("w")); put("ties", t.text("d")); put("losses", t.text("l"))
+                put("pointDifferential", t.text("gd")?.let { g -> g.toIntOrNull()?.let { if (it > 0) "+$it" else "$it" } ?: g })
+                put("points", t.text("pts"))
+                val note = t.strOrNull("note")
                 StandingsRow(
                     id = id, name = name, shortName = name, abbr = name.take(3).uppercase(),
-                    logo = t.str("badge"),
-                    pos = t.optInt("pos", 0),
+                    logo = t.strOrNull("badge"),
+                    pos = t.int("pos", 0),
                     values = values,
-                    form = t.str("form")?.uppercase()?.filter { it in "WDL" }?.takeLast(5)?.ifBlank { null },
+                    form = t.strOrNull("form")?.uppercase()?.filter { it in "WDL" }?.takeLast(5)?.ifBlank { null },
                     zone = note?.let { StandingsZone(it, zoneColor(it)) },
-                    sortValue = (t.optDouble("pts", 0.0)) * 1000 + t.optDouble("gd", 0.0)
+                    sortValue = (t.double("pts", 0.0)) * 1000 + t.double("gd", 0.0)
                 )
             }
             if (rows.isEmpty()) return null
             val sorted = rows.sortedBy { if (it.pos > 0) it.pos else Int.MAX_VALUE }.mapIndexed { i, r -> if (r.pos > 0) r else r.copy(pos = i + 1) }
             val columns = listOf(c("gamesPlayed", "P"), c("wins", "W"), c("ties", "D"), c("losses", "L"), c("pointDifferential", "GD"), c("points", "PTS"))
                 .filter { col -> sorted.any { !it.values[col.key].isNullOrBlank() } }
-            return Standings(league.id, root.str("season"), StandingsKind.TABLE, columns, listOf(StandingsGroup(league.name, null, sorted)), "TheSportsDB", now)
+            return Standings(league.id, root.strOrNull("season"), StandingsKind.TABLE, columns, listOf(StandingsGroup(league.name, null, sorted)), "TheSportsDB", now)
         }
 
         // ------------------------------------------------------------------ form and place changes
@@ -369,24 +373,25 @@ data class Standings(
                     ?: ((r.values["wins"]?.toDoubleOrNull() ?: 0.0) + (r.values["losses"]?.toDoubleOrNull() ?: 0.0) + (r.values["ties"]?.toDoubleOrNull() ?: 0.0)))
                 if (s.kind == StandingsKind.RACING) total += r.values["points"]?.toDoubleOrNull() ?: 0.0
             }
-            val old = runCatching { memory?.let { JSONObject(it) } }.getOrNull()
-            val oldTotal = old?.optDouble("total", -1.0) ?: -1.0
-            fun read(o: JSONObject?): Map<String, Int> {
+            val old = runCatching { memory?.let { jsonObjectOf(it) } }.getOrNull()
+            val oldTotal = old?.double("total", -1.0) ?: -1.0
+            fun read(o: JsonObject?): Map<String, Int> {
                 if (o == null) return emptyMap()
                 val m = HashMap<String, Int>()
-                o.keys().forEach { k -> m[k] = o.optInt(k) }
+                o.keys.forEach { k -> m[k] = o.int(k) }
                 return m
             }
-            val oldNow = read(old?.optJSONObject("now"))
+            val oldNow = read(old?.obj("now"))
             val base: Map<String, Int> = when {
                 old == null -> emptyMap()
                 total > oldTotal -> oldNow // a round was played since: last time's table is the one to compare with
-                else -> read(old.optJSONObject("base"))
+                else -> read(old.obj("base"))
             }
-            val save = JSONObject()
-                .put("total", if (total > oldTotal || old == null) total else oldTotal)
-                .put("now", JSONObject(now as Map<*, *>))
-                .put("base", JSONObject(base as Map<*, *>))
+            val save = buildJsonObject {
+                put("total", if (total > oldTotal || old == null) total else oldTotal)
+                put("now", buildJsonObject { now.forEach { (k, v) -> put(k, v) } })
+                put("base", buildJsonObject { base.forEach { (k, v) -> put(k, v) } })
+            }
             if (base.isEmpty()) return s to save.toString()
             val changed = s.copy(groups = s.groups.map { g ->
                 g.copy(rows = g.rows.map { r ->
@@ -402,10 +407,12 @@ data class Standings(
 
         // ------------------------------------------------------------------ helpers
 
-        private fun JSONObject.str(name: String): String? = optString(name, "").takeIf { it.isNotBlank() && it != "null" }
-        private fun JSONArray?.objs(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
-
-        private fun fmt(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else String.format(java.util.Locale.US, "%.1f", d)
+        private fun fmt(d: Double): String {
+            if (d == floor(d)) return d.toLong().toString()
+            val sign = if (d < 0) "-" else ""
+            val tenths = floor(kotlin.math.abs(d) * 10.0 + 0.5).toLong()
+            return "$sign${tenths / 10}.${tenths % 10}"
+        }
 
         /** "#81D6AC" (or ESPN's occasional "##B5E7CE") as a colour. */
         fun parseColor(s: String?): Long? {
