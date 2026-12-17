@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StarBorder
@@ -74,6 +75,7 @@ import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvLoadReport
 import com.nuvio.app.livetv.model.LiveTvSettings
+import com.nuvio.app.livetv.model.LiveUserState
 import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.model.Reminder
 import kotlin.time.Clock
@@ -119,15 +121,73 @@ fun IosLiveTvScreen(
     val programs by session.programs.collectAsState()
     val epgSources by session.epgSources.collectAsState()
     val userState by session.userState.collectAsState()
+    val unlockedGroups by session.unlockedGroups.collectAsState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
 
     // Per-profile lists from LiveTvPreferences; empty until the stored preferences have loaded.
     val favorites = userState?.favorites.orEmpty()
     val recent = userState?.recent.orEmpty()
     val hiddenKeys = userState?.hiddenChannels.orEmpty()
+    val hiddenGroupIds = userState?.hiddenGroups.orEmpty()
     val favoriteKeys = remember(favorites) { favorites.toSet() }
-    // The channel store keeps hidden channels in its list; the screens leave them out themselves.
-    val visibleChannels = remember(channels, hiddenKeys) { ltvVisibleChannels(channels, hiddenKeys) }
+    // Parental controls: groups needing the PIN right now (none without a 4-digit PIN in settings).
+    val effectiveLockedIds = remember(
+        userState?.lockedGroups,
+        channels,
+        settings.parentalPin,
+        settings.lockAdultContent,
+        unlockedGroups,
+    ) {
+        ltvEffectiveLockedGroupIds(
+            parentalPin = settings.parentalPin,
+            lockedGroups = userState?.lockedGroups.orEmpty(),
+            channels = channels,
+            lockAdultContent = settings.lockAdultContent,
+            unlocked = unlockedGroups,
+        )
+    }
+    // Channels this profile can browse: hidden channels and hidden groups are left out, then any
+    // channel in a locked group that hasn't been opened with the PIN this session. The channel
+    // store keeps hidden channels (and groups) in its list; the screens filter them out here.
+    val browsingChannels = remember(channels, hiddenKeys, hiddenGroupIds) {
+        if (hiddenKeys.isEmpty() && hiddenGroupIds.isEmpty()) {
+            channels
+        } else {
+            channels.filter { it.key !in hiddenKeys && it.groupId !in hiddenGroupIds }
+        }
+    }
+    val lockedChannelKeys = remember(browsingChannels, effectiveLockedIds) {
+        if (effectiveLockedIds.isEmpty()) {
+            emptySet<String>()
+        } else {
+            val keys = HashSet<String>()
+            browsingChannels.forEach { channel -> if (channel.groupId in effectiveLockedIds) keys.add(channel.key) }
+            keys
+        }
+    }
+    val visibleChannels = remember(browsingChannels, lockedChannelKeys) {
+        if (lockedChannelKeys.isEmpty()) browsingChannels else browsingChannels.filter { it.key !in lockedChannelKeys }
+    }
+    // Display group name (what the group chips are labelled with) -> locked group ids under it.
+    val lockedGroupIdsByName: Map<String, Set<String>> = remember(browsingChannels, effectiveLockedIds) {
+        if (effectiveLockedIds.isEmpty()) {
+            emptyMap()
+        } else {
+            val out = LinkedHashMap<String, Set<String>>()
+            browsingChannels.forEach { channel ->
+                if (channel.groupId in effectiveLockedIds) {
+                    val name = channel.group.ifBlank { "Other" }
+                    out[name] = (out[name] ?: emptySet()) + channel.groupId
+                }
+            }
+            out
+        }
+    }
+    val lockedGroupChips = remember(lockedGroupIdsByName, browsingChannels) {
+        lockedGroupIdsByName.entries
+            .map { entry -> entry.key to browsingChannels.count { it.groupId in entry.value } }
+            .sortedBy { it.first.lowercase() }
+    }
 
     var selectedTab by remember { mutableStateOf(IosLiveTvTab.Channels) }
     // Kept on the screen so the filter survives opening the player or another tab for a moment.
@@ -151,6 +211,10 @@ fun IosLiveTvScreen(
     var addEpgError by remember { mutableStateOf<String?>(null) }
     var confirmRemoveEpg by remember { mutableStateOf<EpgSource?>(null) }
     var confirmHideChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    // The full-screen Channels & groups manager (null = closed), opened from Settings.
+    var manageSection by remember { mutableStateOf<LtvManageSection?>(null) }
+    // A locked group waiting for the parental PIN (from a locked chip or from opening a channel).
+    var unlockRequest by remember { mutableStateOf<LtvUnlockRequest?>(null) }
 
     fun notify(text: String, isError: Boolean = false) {
         banner = LtvBanner(text = text, isError = isError)
@@ -192,24 +256,48 @@ fun IosLiveTvScreen(
         }
     }
 
+    // Starts a channel that is allowed to play (playable and not locked, or just unlocked with the PIN).
+    val startChannel: (LiveChannel) -> Unit = { channel ->
+        banner = null
+        onPlay(channel.toPlayRequest())
+        playingChannel = channel
+        // Remember it as recently watched only once the channel actually opens in the player
+        // (blocked / unsupported channels return above), like Android's tapChannel.
+        scope.launch {
+            try {
+                session.recordWatched(channel.key, addToRecent = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (ignored: Throwable) {
+                // A failed history write shouldn't stop playback.
+            }
+        }
+    }
+    // Every play path (Channels, Guide, Sports, Favorites, Recent, the player) goes through here.
     val openChannel: (LiveChannel) -> Unit = { channel ->
         if (!isChannelPlayable(channel)) {
             notify(unsupportedChannelMessage(channel), isError = true)
-        } else {
+        } else if (channel.groupId in effectiveLockedIds) {
             banner = null
-            onPlay(channel.toPlayRequest())
-            playingChannel = channel
-            // Remember it as recently watched only once the channel actually opens in the player
-            // (blocked / unsupported channels return above), like Android's tapChannel.
-            scope.launch {
-                try {
-                    session.recordWatched(channel.key, addToRecent = true)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (ignored: Throwable) {
-                    // A failed history write shouldn't stop playback.
-                }
-            }
+            unlockRequest = LtvUnlockRequest(
+                groupIds = setOf(channel.groupId),
+                groupLabel = channel.group.ifBlank { "this group" },
+                channel = channel,
+            )
+        } else {
+            startChannel(channel)
+        }
+    }
+    // Tapping a locked group chip asks for the PIN; once unlocked the group is selected like a normal chip.
+    val requestGroupUnlock: (String) -> Unit = { name ->
+        val ids = lockedGroupIdsByName[name].orEmpty()
+        if (ids.isNotEmpty()) {
+            banner = null
+            unlockRequest = LtvUnlockRequest(
+                groupIds = ids,
+                groupLabel = name,
+                selectGroup = name,
+            )
         }
     }
 
@@ -337,6 +425,10 @@ fun IosLiveTvScreen(
                             onOpenSettings = { selectedTab = IosLiveTvTab.Settings },
                             onRefresh = refreshEverything,
                             onChannelClick = openChannel,
+                            hiddenGroupIds = hiddenGroupIds,
+                            lockedKeys = lockedChannelKeys,
+                            lockedGroupChips = lockedGroupChips,
+                            onLockedGroupClick = requestGroupUnlock,
                         )
 
                         IosLiveTvTab.Guide -> IosLiveTvGuideTab(
@@ -410,6 +502,8 @@ fun IosLiveTvScreen(
                                     }
                                 }
                             },
+                            lockedGroupChips = lockedGroupChips,
+                            onLockedGroupClick = requestGroupUnlock,
                         )
 
                         IosLiveTvTab.Sports -> IosLiveTvSportsTab(
@@ -516,10 +610,23 @@ fun IosLiveTvScreen(
                             onShowChannel = { key -> runUserAction { session.setChannelHidden(key, false) } },
                             onShowAllHidden = { runUserAction { session.clearHiddenChannels() } },
                             onClearRecent = { runUserAction { session.clearRecent() } },
+                            userState = userState,
+                            onOpenManage = { section -> manageSection = section },
+                            onLockAdultChange = { checked -> saveSettings { it.copy(lockAdultContent = checked) } },
+                            onNotify = { text, isError -> notify(text, isError) },
                         )
                     }
                 }
             }
+        }
+
+        // Full-screen Channels & groups manager (opened from Settings → Channels & groups).
+        manageSection?.let { section ->
+            IosLiveTvManageView(
+                initialSection = section,
+                bottomPadding = bottomPadding,
+                onBack = { manageSection = null },
+            )
         }
 
         if (showAddSheet) {
@@ -655,6 +762,25 @@ fun IosLiveTvScreen(
                     }
                 },
                 onDismiss = { confirmHideChannel = null },
+            )
+        }
+
+        // Parental PIN prompt for a locked group chip or a channel in a locked group trying to play.
+        unlockRequest?.let { request ->
+            LtvPinDialog(
+                title = if (request.channel != null) "Enter your PIN to watch" else "Enter your PIN",
+                expected = settings.parentalPin,
+                onPin = { pin ->
+                    val target = request
+                    unlockRequest = null
+                    if (settings.parentalPin.isNotBlank() && pin == settings.parentalPin) {
+                        session.unlockGroups(target.groupIds)
+                        target.selectGroup?.let { name -> channelGroup = name }
+                        target.channel?.let { channel -> startChannel(channel) }
+                        notify("Unlocked \"${target.groupLabel}\"")
+                    }
+                },
+                onDismiss = { unlockRequest = null },
             )
         }
 
@@ -910,6 +1036,10 @@ private fun IosLiveTvChannelsTab(
     onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
+    hiddenGroupIds: Set<String> = emptySet(),
+    lockedKeys: Set<String> = emptySet(),
+    lockedGroupChips: List<Pair<String, Int>> = emptyList(),
+    onLockedGroupClick: (String) -> Unit = {},
 ) {
     val sources = playlists
     if (sources == null) {
@@ -928,7 +1058,18 @@ private fun IosLiveTvChannelsTab(
         )
         return
     }
-    val visibleChannels = remember(channels, hiddenKeys) { ltvVisibleChannels(channels, hiddenKeys) }
+    // Hidden channels, channels in hidden groups and (until unlocked) channels in locked groups
+    // stay out of the list; the locked groups keep their own chips in the group bar.
+    val notHiddenChannels = remember(channels, hiddenKeys, hiddenGroupIds) {
+        if (hiddenKeys.isEmpty() && hiddenGroupIds.isEmpty()) {
+            channels
+        } else {
+            channels.filter { it.key !in hiddenKeys && it.groupId !in hiddenGroupIds }
+        }
+    }
+    val visibleChannels = remember(notHiddenChannels, lockedKeys) {
+        if (lockedKeys.isEmpty()) notHiddenChannels else notHiddenChannels.filter { it.key !in lockedKeys }
+    }
     val enabledSources = sources.filter { it.liveEnabled }
     // A playlist that has never finished a refresh (and hasn't failed) is still being fetched.
     val waitingForFirstLoad = enabledSources.any { it.lastUpdatedMs == 0L && it.lastError == null }
@@ -967,11 +1108,21 @@ private fun IosLiveTvChannelsTab(
                 )
             }
         }
-        // Channels exist but every one of them is hidden: point at the way back.
-        visibleChannels.isEmpty() -> LtvEmptyState(
+        // Channels exist but every one of them is hidden (or in a hidden group): point at the way back.
+        notHiddenChannels.isEmpty() -> LtvEmptyState(
             icon = Icons.Default.VisibilityOff,
             title = "All channels are hidden",
-            message = "You've hidden every channel. Show them again in Settings → Hidden channels.",
+            message = "You've hidden every channel or group. Show them again in Settings → Hidden channels, or in Channels & groups → Manage groups → Hidden groups.",
+            actionText = "Open Settings",
+            onAction = onOpenSettings,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Channels exist but all of them sit in groups locked with the parental PIN. When there
+        // are locked group chips the browser stays on screen so the PIN prompt can be opened.
+        visibleChannels.isEmpty() && lockedGroupChips.isEmpty() -> LtvEmptyState(
+            icon = Icons.Default.Lock,
+            title = "All channels are locked",
+            message = "Manage locks in Settings → Parental controls, or turn the PIN off there.",
             actionText = "Open Settings",
             onAction = onOpenSettings,
             modifier = Modifier.fillMaxSize(),
@@ -994,6 +1145,8 @@ private fun IosLiveTvChannelsTab(
             bottomPadding = bottomPadding,
             onRefresh = onRefresh,
             onChannelClick = onChannelClick,
+            lockedGroupChips = lockedGroupChips,
+            onLockedGroupClick = onLockedGroupClick,
         )
     }
 }
@@ -1017,6 +1170,8 @@ private fun IosChannelBrowser(
     bottomPadding: Dp,
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
+    lockedGroupChips: List<Pair<String, Int>> = emptyList(),
+    onLockedGroupClick: (String) -> Unit = {},
 ) {
     // [channels] is already without hidden channels (the caller filters them out).
     val groups = remember(channels) { liveTvGroupCounts(channels) }
@@ -1087,6 +1242,19 @@ private fun IosChannelBrowser(
                     onClick = { onSelectedGroupChange(if (selectedGroup == name) null else name) },
                 )
             }
+            // Locked groups stay in the bar with a lock icon; tapping one asks for the PIN.
+            items(lockedGroupChips, key = { entry -> "locked:${entry.first}" }) { entry ->
+                val name = entry.first
+                val count = entry.second
+                LtvGroupChip(
+                    label = name,
+                    count = count,
+                    showCount = settings.showGroupCounts,
+                    selected = false,
+                    icon = Icons.Default.Lock,
+                    onClick = { onLockedGroupClick(name) },
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
 
@@ -1114,6 +1282,12 @@ private fun IosChannelBrowser(
 
         if (visibleChannels.isEmpty()) {
             when {
+                channels.isEmpty() && lockedGroupChips.isNotEmpty() -> LtvEmptyState(
+                    icon = Icons.Default.Lock,
+                    title = "All channels are locked",
+                    message = "Enter your PIN on a locked group above to open its channels, or manage locks in Settings → Parental controls.",
+                    modifier = Modifier.fillMaxSize(),
+                )
                 viewChannels.isEmpty() && selectedView == LtvChannelView.Favorites -> LtvEmptyState(
                     icon = Icons.Default.StarBorder,
                     title = "No favorites yet",
@@ -1450,7 +1624,56 @@ private fun IosLiveTvSettingsTab(
     onShowChannel: (String) -> Unit,
     onShowAllHidden: () -> Unit,
     onClearRecent: () -> Unit,
+    userState: LiveUserState? = null,
+    onOpenManage: (LtvManageSection) -> Unit = {},
+    onLockAdultChange: (Boolean) -> Unit = {},
+    onNotify: (String, Boolean) -> Unit = { _, _ -> },
 ) {
+    val session = remember { IosLiveTvSession }
+    val scope = rememberCoroutineScope()
+    val unlockedGroups by session.unlockedGroups.collectAsState()
+    var pinStep by remember { mutableStateOf<String?>(null) }
+
+    val lockedGroupLabels = remember(
+        settings.parentalPin,
+        userState?.lockedGroups,
+        userState?.groupNames,
+        userState?.customGroups,
+        channels,
+    ) {
+        if (settings.parentalPin.isBlank()) {
+            emptyList<String>()
+        } else {
+            userState?.lockedGroups.orEmpty()
+                .filter { ltvIsChannelGroupId(it) }
+                .map { id ->
+                    ltvLockedGroupLabel(
+                        groupId = id,
+                        groupNames = userState?.groupNames.orEmpty(),
+                        customGroups = userState?.customGroups.orEmpty(),
+                        channels = channels,
+                    )
+                }
+                .distinct()
+                .sortedBy { it.lowercase() }
+        }
+    }
+
+    // Saves a PIN change / removal, closes the PIN prompt on success and reports failures.
+    val runPinAction: (String, suspend () -> Unit) -> Unit = { success, action ->
+        scope.launch {
+            try {
+                action()
+                pinStep = null
+                onNotify(success, false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                onNotify("Couldn't save the PIN: ${e.message ?: "unknown error"}", true)
+            }
+        }
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -1458,6 +1681,21 @@ private fun IosLiveTvSettingsTab(
             .padding(horizontal = 16.dp)
             .padding(bottom = bottomPadding + 24.dp),
     ) {
+        LtvSettingsSection(title = "Channels & groups") {
+            LtvActionRow(
+                title = "Manage channels",
+                description = "Rename channels, change numbers and logos, hide them or reset their edits.",
+                actionText = "Open",
+                onAction = { onOpenManage(LtvManageSection.Channels) },
+            )
+            LtvDivider()
+            LtvActionRow(
+                title = "Manage groups",
+                description = "Rename, reorder, hide or PIN-lock groups, and create your own groups.",
+                actionText = "Open",
+                onAction = { onOpenManage(LtvManageSection.Groups) },
+            )
+        }
         LtvSettingsSection(title = "Channels") {
             LtvSwitchRow(
                 title = "Show channel logos",
@@ -1487,6 +1725,68 @@ private fun IosLiveTvSettingsTab(
                 checked = settings.use24HourClock,
                 onCheckedChange = onUse24HourClockChange,
             )
+        }
+        LtvSettingsSection(title = "Parental controls") {
+            if (settings.parentalPin.isBlank()) {
+                LtvActionRow(
+                    title = "Set a PIN",
+                    description = "Choose 4 digits. You then lock groups from Channels & groups → Manage groups.",
+                    actionText = "Set PIN",
+                    onAction = { pinStep = "set" },
+                )
+                LtvDivider()
+                LtvInfoRow(
+                    title = "PIN",
+                    value = "Not set",
+                    description = "No PIN is set, so no group is locked. Locked groups keep a lock chip in the Channels and Guide group bars and ask for the PIN.",
+                )
+            } else {
+                LtvActionRow(
+                    title = "Change PIN",
+                    description = "Enter your current PIN, then choose a new one.",
+                    actionText = "Change",
+                    onAction = { pinStep = "verify-change" },
+                )
+                LtvDivider()
+                LtvActionRow(
+                    title = "Remove PIN",
+                    description = "Locked groups open freely again and every group lock is cleared.",
+                    actionText = "Remove",
+                    onAction = { pinStep = "verify-remove" },
+                )
+                LtvDivider()
+                LtvSwitchRow(
+                    title = "Lock adult groups automatically",
+                    description = "Groups with an adult name need the PIN too.",
+                    checked = settings.lockAdultContent,
+                    onCheckedChange = onLockAdultChange,
+                )
+                LtvDivider()
+                LtvActionRow(
+                    title = "Lock groups now",
+                    description = if (unlockedGroups.isEmpty()) {
+                        "Groups opened with the PIN stay open until the app restarts."
+                    } else {
+                        "Ask for the PIN again for the groups opened this session."
+                    },
+                    actionText = "Lock now",
+                    onAction = {
+                        session.clearUnlockedGroups()
+                        onNotify("Locked groups now need the PIN again.", false)
+                    },
+                    enabled = unlockedGroups.isNotEmpty(),
+                )
+                LtvDivider()
+                LtvInfoRow(
+                    title = "Locked groups",
+                    value = if (lockedGroupLabels.isEmpty()) "None" else lockedGroupLabels.joinToString(", "),
+                    description = if (lockedGroupLabels.isEmpty()) {
+                        "Lock a group in Channels & groups → Manage groups: tap a group, then Lock with PIN. With the switch above on, groups with an adult name lock automatically too."
+                    } else {
+                        "These groups need the PIN before their channels show or play."
+                    },
+                )
+            }
         }
         LtvRecentlyWatchedSettingsSection(
             favoriteCount = favoriteCount,
@@ -1523,12 +1823,40 @@ private fun IosLiveTvSettingsTab(
         Spacer(Modifier.height(14.dp))
         Text(
             text = "This iOS build has channels, playlists, the guide (EPG) with catch-up replays, Sports, " +
-                "On Demand movies and series, favorites, recent channels, hidden channels and in-app playback. " +
-                "Recordings and parental controls are not available yet.",
+                "On Demand movies and series, favorites, recent channels, hidden channels and groups, " +
+                "channel and group management, parental PIN locks and in-app playback. " +
+                "Recordings are not part of this iOS build yet.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+
+    // Parental PIN prompts, emitted after the column so they draw over the Settings tab.
+    when (pinStep) {
+        "set", "change" -> LtvPinDialog(
+            title = if (pinStep == "change") "Choose a new PIN" else "Set a parental PIN",
+            setting = true,
+            onPin = { pin ->
+                val success = if (pinStep == "change") "PIN changed" else "Parental PIN set"
+                runPinAction(success) { session.setParentalPin(pin) }
+            },
+            onDismiss = { pinStep = null },
+        )
+        "verify-change" -> LtvPinDialog(
+            title = "Enter your current PIN",
+            expected = settings.parentalPin,
+            onPin = { pinStep = "change" },
+            onDismiss = { pinStep = null },
+        )
+        "verify-remove" -> LtvPinDialog(
+            title = "Enter your PIN to remove it",
+            expected = settings.parentalPin,
+            onPin = {
+                runPinAction("PIN removed. Locked groups open freely again.") { session.removeParentalPin() }
+            },
+            onDismiss = { pinStep = null },
         )
     }
 }

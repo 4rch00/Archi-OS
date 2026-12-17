@@ -156,6 +156,7 @@ internal fun LtvGroupChip(
     modifier: Modifier = Modifier,
     count: Int? = null,
     showCount: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     val shape = RoundedCornerShape(50)
     val background = if (selected) LiveTvIosColors.accent else LiveTvIosColors.surface
@@ -170,6 +171,14 @@ internal fun LtvGroupChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = foreground,
+                modifier = Modifier.size(13.dp),
+            )
+        }
         Text(
             text = label,
             color = foreground,

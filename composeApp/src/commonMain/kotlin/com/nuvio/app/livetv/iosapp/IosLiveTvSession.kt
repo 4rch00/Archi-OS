@@ -25,8 +25,11 @@ import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -64,6 +67,30 @@ object IosLiveTvSession {
 
     /** Channels with the user's renames, numbers and logos applied (backed by [LiveTvChannelStore.displayChannels]). */
     val channels: StateFlow<List<LiveChannel>> get() = store.displayChannels
+
+    private val _unlockedGroups = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Group ids opened with the parental PIN during this app session. Kept in memory only: they
+     * are forgotten when the app restarts, when the group is unlocked / deleted, when "Lock now"
+     * is tapped in Settings → Parental controls, or when the PIN is removed.
+     */
+    val unlockedGroups: StateFlow<Set<String>> = _unlockedGroups.asStateFlow()
+
+    /** Marks [ids] as opened with the PIN for the rest of this app session. */
+    fun unlockGroups(ids: Collection<String>) {
+        if (ids.isNotEmpty()) _unlockedGroups.value = _unlockedGroups.value + ids
+    }
+
+    /** Locks one group again (drops its session unlock and/or its saved lock). */
+    fun lockGroup(id: String) {
+        _unlockedGroups.value = _unlockedGroups.value - id
+    }
+
+    /** Re-locks every group opened with the PIN this session. */
+    fun clearUnlockedGroups() {
+        _unlockedGroups.value = emptySet()
+    }
 
     /** Repository status: loading flag, the current step's message and whether the first load finished. */
     val status: StateFlow<LiveTvStatus> get() = repository.status
@@ -243,6 +270,103 @@ object IosLiveTvSession {
 
     suspend fun clearHiddenChannels() {
         prefs.clearHiddenChannels()
+    }
+
+    // ---- Channel edits (names, numbers, logos) ----
+
+    /** Renames a channel; null or blank puts the playlist's name back. */
+    suspend fun setChannelName(key: String, name: String?) {
+        prefs.setChannelName(key, name)
+    }
+
+    /** Sets a channel's logo address; null or blank puts the playlist's / guide's logo back. */
+    suspend fun setChannelLogo(key: String, url: String?) {
+        prefs.setChannelLogo(key, url)
+    }
+
+    /** Renumbers a channel; null puts the playlist's number back. */
+    suspend fun setChannelNumber(key: String, number: Int?) {
+        prefs.setChannelNumber(key, number)
+    }
+
+    /**
+     * Puts every channel's name and number back to the playlist's and drops every changed logo
+     * (the shared `resetChannelEdits` covers names and numbers; logos are cleared one by one).
+     */
+    suspend fun resetAllChannelEdits() {
+        val logoKeys = prefs.userState.first().channelLogos.keys.toList()
+        prefs.resetChannelEdits()
+        logoKeys.forEach { key -> prefs.setChannelLogo(key, null) }
+    }
+
+    // ---- Groups (rename, order, hide, lock, custom groups) ----
+
+    /** Renames a group; null or blank puts the playlist's group name back (custom groups keep theirs). */
+    suspend fun setGroupName(groupId: String, name: String?) {
+        prefs.setGroupName(groupId, name)
+    }
+
+    /** Moves [groupId] by [delta] places inside [currentOrder] (the order currently shown). */
+    suspend fun moveGroup(groupId: String, delta: Int, currentOrder: List<String>) {
+        prefs.moveGroup(groupId, delta, currentOrder)
+    }
+
+    suspend fun setGroupHidden(groupId: String, hidden: Boolean) {
+        prefs.setGroupHidden(groupId, hidden)
+    }
+
+    suspend fun clearHiddenGroups() {
+        prefs.clearHiddenGroups()
+    }
+
+    /** Locks or unlocks a group; unlocking also forgets any session unlock for it. */
+    suspend fun setGroupLocked(groupId: String, locked: Boolean) {
+        prefs.setGroupLocked(groupId, locked)
+        if (!locked) lockGroup(groupId)
+    }
+
+    /** Puts every group's name and the custom group order back to the playlist's. */
+    suspend fun resetGroupEdits() {
+        prefs.resetGroupEdits()
+    }
+
+    /** Creates a custom group and returns its id. */
+    suspend fun createCustomGroup(name: String): String = prefs.createCustomGroup(name)
+
+    /** Deletes a custom group and forgets its lock, hidden flag and session unlock. */
+    suspend fun deleteCustomGroup(groupId: String) {
+        prefs.deleteCustomGroup(groupId)
+        prefs.setGroupLocked(groupId, false)
+        prefs.setGroupHidden(groupId, false)
+        lockGroup(groupId)
+    }
+
+    suspend fun addToCustomGroup(groupId: String, key: String) {
+        prefs.addToCustomGroup(groupId, key)
+    }
+
+    suspend fun removeFromCustomGroup(groupId: String, key: String) {
+        prefs.removeFromCustomGroup(groupId, key)
+    }
+
+    /** Moves a channel by [delta] places inside a custom group. */
+    suspend fun moveInCustomGroup(groupId: String, key: String, delta: Int) {
+        prefs.moveInCustomGroup(groupId, key, delta)
+    }
+
+    // ---- Parental controls ----
+
+    /** Saves a 4-digit parental PIN (blank is handled by [removeParentalPin]). */
+    suspend fun setParentalPin(pin: String) {
+        prefs.updateSettings { it.copy(parentalPin = pin.trim()) }
+    }
+
+    /** Removes the PIN, unlocks every locked group and forgets session unlocks. */
+    suspend fun removeParentalPin() {
+        val locked = prefs.userState.first().lockedGroups
+        prefs.updateSettings { it.copy(parentalPin = "") }
+        locked.forEach { id -> prefs.setGroupLocked(id, false) }
+        clearUnlockedGroups()
     }
 
     /** Saves a show reminder and schedules its local notification (two minutes before start). */

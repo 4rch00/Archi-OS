@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PlayArrow
@@ -169,6 +170,8 @@ internal fun IosLiveTvGuideTab(
     onArchiveNeeded: (List<LiveChannel>) -> Unit = {},
     remindedKeys: Set<String> = emptySet(),
     onToggleReminder: (LiveChannel, EpgProgram) -> Unit = { _, _ -> },
+    lockedGroupChips: List<Pair<String, Int>> = emptyList(),
+    onLockedGroupClick: (String) -> Unit = {},
 ) {
     val sources = playlists
     if (sources == null) {
@@ -204,7 +207,10 @@ internal fun IosLiveTvGuideTab(
             onAction = onOpenPlaylists,
             modifier = Modifier.fillMaxSize(),
         )
-        channels.isEmpty() -> {
+        // Every channel is in a hidden group or locked group: the browser still shows the locked
+        // group chips (and its "no channels" state), so only show "no channels found" when there
+        // is nothing to unlock either.
+        channels.isEmpty() && lockedGroupChips.isEmpty() -> {
             val failed = enabledSources.firstOrNull { it.lastError != null }
             if (failed != null) {
                 LtvErrorState(
@@ -244,6 +250,8 @@ internal fun IosLiveTvGuideTab(
             onArchiveNeeded = onArchiveNeeded,
             remindedKeys = remindedKeys,
             onToggleReminder = onToggleReminder,
+            lockedGroupChips = lockedGroupChips,
+            onLockedGroupClick = onLockedGroupClick,
         )
     }
 }
@@ -268,6 +276,8 @@ private fun IosGuideBrowser(
     onArchiveNeeded: (List<LiveChannel>) -> Unit,
     remindedKeys: Set<String>,
     onToggleReminder: (LiveChannel, EpgProgram) -> Unit,
+    lockedGroupChips: List<Pair<String, Int>>,
+    onLockedGroupClick: (String) -> Unit,
 ) {
     val groups = remember(channels) { liveTvGroupCounts(channels) }
     LaunchedEffect(groups, selectedGroup) {
@@ -343,6 +353,17 @@ private fun IosGuideBrowser(
                     onClick = { onSelectedGroupChange(if (selectedGroup == name) null else name) },
                 )
             }
+            // Locked groups keep a chip (with a lock) so their PIN prompt can be opened right here.
+            items(lockedGroupChips, key = { entry -> "guide-locked:${entry.first}" }) { entry ->
+                LtvGroupChip(
+                    label = entry.first,
+                    count = entry.second,
+                    showCount = settings.showGroupCounts,
+                    selected = false,
+                    icon = Icons.Default.Lock,
+                    onClick = { onLockedGroupClick(entry.first) },
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
 
@@ -394,7 +415,14 @@ private fun IosGuideBrowser(
         val trimmedQuery = query.trim()
         when {
             !hasGuideData -> {
-                if (status.loading || status.quiet || !status.loadedOnce) {
+                if (channels.isEmpty() && lockedGroupChips.isNotEmpty()) {
+                    LtvEmptyState(
+                        icon = Icons.Default.Lock,
+                        title = "All channels are locked",
+                        message = "Enter your PIN on a locked group above to open its channels and guide rows.",
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (status.loading || status.quiet || !status.loadedOnce) {
                     LtvLoadingState(
                         modifier = Modifier.fillMaxSize(),
                         label = status.message?.takeIf { it.isNotBlank() } ?: "Loading guide…",
@@ -411,6 +439,12 @@ private fun IosGuideBrowser(
                     )
                 }
             }
+            guide.rows.isEmpty() && channels.isEmpty() && lockedGroupChips.isNotEmpty() -> LtvEmptyState(
+                icon = Icons.Default.Lock,
+                title = "All channels are locked",
+                message = "Enter your PIN on a locked group above to open its channels and guide rows.",
+                modifier = Modifier.fillMaxSize(),
+            )
             guide.rows.isEmpty() && guide.hiddenByGuideFilter > 0 -> LtvEmptyState(
                 icon = Icons.Default.DateRange,
                 title = "No guide data here",
