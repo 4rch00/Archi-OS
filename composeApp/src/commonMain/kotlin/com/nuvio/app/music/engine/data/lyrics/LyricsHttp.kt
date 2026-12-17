@@ -1,5 +1,6 @@
 package com.nuvio.app.music.engine.data.lyrics
 
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -84,7 +85,7 @@ private suspend fun httpGet(
     http: HttpClient,
     url: String,
     vararg headers: Pair<String, String>,
-): String? = withContext(Dispatchers.IO) {
+): String? = withContext(musicIoDispatcher) {
     runCatching {
         val response = http.get(url) {
             headers.forEach { (name, value) -> header(name, value) }

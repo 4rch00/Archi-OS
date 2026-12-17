@@ -4,6 +4,8 @@ import com.nuvio.app.features.plugins.cryptointerop.CC_SHA1
 import com.nuvio.app.features.plugins.cryptointerop.CC_SHA1_DIGEST_LENGTH
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.refTo
 import platform.Foundation.NSString
@@ -33,3 +35,6 @@ internal actual fun platformNormalizeNfkc(text: String): String =
     NSString.create(string = text).precomposedStringWithCompatibilityMapping
 
 internal actual fun createMusicHttpClientEngine(): HttpClientEngine = Darwin.create()
+
+/** Darwin network calls are already async; CPU-bound work runs on the default pool. */
+internal actual val musicIoDispatcher: CoroutineDispatcher = Dispatchers.Default

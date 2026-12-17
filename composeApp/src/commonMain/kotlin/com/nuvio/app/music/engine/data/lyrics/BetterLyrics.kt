@@ -1,5 +1,6 @@
 package com.nuvio.app.music.engine.data.lyrics
 
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.ktor.http.encodeURLParameter
@@ -42,7 +43,7 @@ object BetterLyrics {
         artist: String,
         durationMs: Long,
         album: String?,
-    ): List<LyricLine>? = withContext(Dispatchers.IO) {
+    ): List<LyricLine>? = withContext(musicIoDispatcher) {
         val url = buildString {
             append(endpoint)
             append("?s=").append(title.encodeURLParameter())

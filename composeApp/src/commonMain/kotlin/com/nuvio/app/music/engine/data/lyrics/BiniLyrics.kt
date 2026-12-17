@@ -1,5 +1,6 @@
 package com.nuvio.app.music.engine.data.lyrics
 
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -54,7 +55,7 @@ object BiniLyrics {
         durationMs: Long,
         album: String? = null,
         isrc: String? = null,
-    ): Hit? = withContext(Dispatchers.IO) {
+    ): Hit? = withContext(musicIoDispatcher) {
         val params = if (!isrc.isNullOrBlank()) {
             // Nothing else is worth sending: the recording is named, and
             // a title alongside it could only ever disagree with it.
@@ -86,7 +87,7 @@ object BiniLyrics {
     suspend fun lyricsFor(
         hit: Hit,
         get: suspend (String) -> String? = { lyricsGet(it) },
-    ): Match? = withContext(Dispatchers.IO) {
+    ): Match? = withContext(musicIoDispatcher) {
         val document = hit.lyricsUrl?.takeIf { it.isNotBlank() } ?: return@withContext null
         val ttml = get(document) ?: return@withContext null
         val lines = TtmlLyrics.parse(ttml).takeIf { it.isNotEmpty() } ?: return@withContext null

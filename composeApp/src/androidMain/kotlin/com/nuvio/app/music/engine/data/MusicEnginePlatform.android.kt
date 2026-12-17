@@ -2,6 +2,8 @@ package com.nuvio.app.music.engine.data
 
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
@@ -20,3 +22,5 @@ internal actual fun platformNormalizeNfkc(text: String): String =
 
 internal actual fun createMusicHttpClientEngine(): HttpClientEngine =
     OkHttp.create { preconfigured = Http.client }
+
+internal actual val musicIoDispatcher: CoroutineDispatcher = Dispatchers.IO

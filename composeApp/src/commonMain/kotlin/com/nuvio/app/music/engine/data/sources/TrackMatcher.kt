@@ -376,7 +376,7 @@ object TrackMatcher {
     )
 
     internal fun parseTitle(raw: String, artist: String = ""): TitleParts {
-        val versions = sortedSetOf<String>()
+        val versions = linkedSetOf<String>()
         val context = mutableSetOf<String>()
         var text = normalize(raw)
 
@@ -440,7 +440,7 @@ object TrackMatcher {
         // words. Standard word splitting and non-alphanumeric filtering fragment
         // these titles into empty or broken strings, so CJK titles keep their
         // raw character sequence intact (stripping only punctuation and whitespace).
-        val containsCJK = text.any { Character.UnicodeBlock.of(it) in CJK_BLOCKS }
+        val containsCJK = text.any { isCjkCodePoint(it.code) }
 
         var words = text.split(WORD_SPLIT)
             .map { it.replace(NON_ALNUM, "") }
@@ -472,7 +472,7 @@ object TrackMatcher {
         return TitleParts(
             words = words,
             core = coreString,
-            versions = versions,
+            versions = versions.sorted().toSet(),
             context = context,
         )
     }
@@ -533,8 +533,18 @@ object TrackMatcher {
     }
 
     private fun containsCJKChar(text: String): Boolean = text.any {
-        Character.UnicodeBlock.of(it) in CJK_BLOCKS
+        isCjkCodePoint(it.code)
     }
+
+    /** Hiragana, Katakana, CJK Unified Ideographs (incl. Ext A/Compatibility) and Hangul Syllables. */
+    private fun isCjkCodePoint(codePoint: Int): Boolean =
+        codePoint in 0x3040..0x309F ||
+            codePoint in 0x30A0..0x30FF ||
+            codePoint in 0x31F0..0x31FF ||
+            codePoint in 0x3400..0x4DBF ||
+            codePoint in 0x4E00..0x9FFF ||
+            codePoint in 0xF900..0xFAFF ||
+            codePoint in 0xAC00..0xD7AF
 
     /** Whether [text] is nothing but (part of) [artist] — the "Artist - Title" upload shape. */
     private fun isArtistName(text: String, artist: String): Boolean {
@@ -848,13 +858,6 @@ object TrackMatcher {
 
     private const val BRACKET_PASSES = 3
     private const val DASH_PASSES = 3
-
-    private val CJK_BLOCKS = setOf(
-        Character.UnicodeBlock.HIRAGANA,
-        Character.UnicodeBlock.KATAKANA,
-        Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS,
-        Character.UnicodeBlock.HANGUL_SYLLABLES,
-    )
 
     private val BRACKETED = Regex("""[(\[]([^()\[\]]*)[)\]]""")
     private val DASH = Regex("""\s+[-–—|]+\s+""")

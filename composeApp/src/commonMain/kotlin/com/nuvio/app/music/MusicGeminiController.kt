@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,7 @@ data class MusicGeminiUiState(
  * listener allowed, and the verified rows.
  */
 internal object MusicGeminiController {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
     private val _state = MutableStateFlow(MusicGeminiUiState())
     val state: StateFlow<MusicGeminiUiState> = _state.asStateFlow()
 

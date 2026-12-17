@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.engine.data.YtMusicRepository
 import com.nuvio.app.music.engine.data.model.BrowseType
 import com.nuvio.app.music.engine.data.model.SearchFilter
@@ -36,7 +37,7 @@ internal object MusicGeminiRepository {
     suspend fun generate(
         apiKey: String,
         settings: GeminiSettings,
-    ): Result<GeminiMusicPicks> = withContext(Dispatchers.IO) {
+    ): Result<GeminiMusicPicks> = withContext(musicIoDispatcher) {
         runCatching {
             val taste = tasteSummary(settings)
             if (taste.isBlank()) {

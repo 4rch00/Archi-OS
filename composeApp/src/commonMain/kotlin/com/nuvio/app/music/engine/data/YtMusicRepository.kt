@@ -1,5 +1,8 @@
 package com.nuvio.app.music.engine.data
 
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+
 import com.nuvio.app.music.engine.data.DebugLog as Log
 import com.nuvio.app.music.engine.data.innertube.Innertube
 import com.nuvio.app.music.engine.data.innertube.InnertubeParser
@@ -157,10 +160,10 @@ object YtMusicRepository {
         // Recents and Top Picks both want the history the moment Home opens;
         // whichever asks second waits for the first and shares its answer
         // instead of sending the same request again.
-        historyMemo?.takeIf { it.cookie == cookie && System.currentTimeMillis() - it.at < HISTORY_SHARE_MS }
+        historyMemo?.takeIf { it.cookie == cookie && Clock.System.now().toEpochMilliseconds() - it.at < HISTORY_SHARE_MS }
             ?.let { return@withLock it.songs }
         InnertubeParser.collectSongsDeep(Innertube.browse(HISTORY)).distinctBy { it.videoId }
-            .also { historyMemo = HistoryMemo(cookie, System.currentTimeMillis(), it) }
+            .also { historyMemo = HistoryMemo(cookie, Clock.System.now().toEpochMilliseconds(), it) }
     }
 
     private val historyLock = Mutex()
@@ -915,7 +918,7 @@ object YtMusicRepository {
             val parsed = InnertubeParser.parseLibraryItemPage(response)
             parsed.items.forEach { item ->
                 val key = item.browseId ?: item.videoId ?: "${item.title}\n${item.subtitle}"
-                out.putIfAbsent(key, item)
+                if (key !in out) out[key] = item
             }
             val token = parsed.continuation ?: break
             if (page++ >= MAX_PAGES) break
@@ -1072,7 +1075,7 @@ object YtMusicRepository {
             val shelf = InnertubeParser.parsePlaylistShelf(response) ?: break
             shelf.songs.forEach { song ->
                 val setVideoId = song.setVideoId ?: error("playlist entry without an id")
-                out.putIfAbsent(setVideoId, song)
+                if (setVideoId !in out) out[setVideoId] = song
             }
             val token = shelf.continuation ?: break
             // Same cap as [songsPaged] — a playlist past it can't be listed
@@ -1202,7 +1205,7 @@ object YtMusicRepository {
         if (Innertube.cookie == null) return@call emptyList()
         val memo = historyMemo
         if (memo != null && memo.cookie == Innertube.cookie &&
-            System.currentTimeMillis() - memo.at < HISTORY_MEMO_MS
+            Clock.System.now().toEpochMilliseconds() - memo.at < HISTORY_MEMO_MS
         ) {
             memo.songs
         } else {
@@ -1218,7 +1221,7 @@ object YtMusicRepository {
     private const val HISTORY_MEMO_MS = 120_000L
 
     private suspend fun <T> call(label: String, block: suspend () -> T): Result<T> =
-        withContext(Dispatchers.IO) {
+        withContext(musicIoDispatcher) {
             runCatching { block() }.recoverCatching { failure ->
                 // Context cookies can rotate while a process is alive. Refresh
                 // once and retry; never loop or silently sign the listener out.

@@ -1,5 +1,6 @@
 package com.nuvio.app.music.engine.data.lyrics
 
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +30,7 @@ object LrcLib {
 
     /** Synced lyrics for a track, or null when nothing usable is published. */
     suspend fun lyrics(title: String, artist: String, durationMs: Long): List<LyricLine>? =
-        withContext(Dispatchers.IO) {
+        withContext(musicIoDispatcher) {
             val cleanTitle = title.clean()
             val cleanArtist = artist.clean()
             val seconds = (durationMs / 1000).toInt()

@@ -1,8 +1,12 @@
 package com.nuvio.app.music.engine.data
 
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** Platform pieces of the shared Music engine. */
+
+/** Dispatcher for blocking/IO work. `Dispatchers.IO` is not public on Kotlin/Native. */
+internal expect val musicIoDispatcher: CoroutineDispatcher
 
 /** The device's language tag, in BCP-47 form (e.g. "en-US"). */
 internal expect fun platformLocaleTag(): String
