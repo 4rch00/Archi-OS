@@ -290,8 +290,9 @@ internal class SpotifyWebClient private constructor(
         var url: String? = "https://api.spotify.com/v1/me/playlists?limit=50"
         var pages = 0
         while (url != null && pages < 20) {
+            val pageUrl = url ?: break
             pages++
-            val body = attemptOrNull { getJson(url, auth = true) } ?: break
+            val body = attemptOrNull { getJson(pageUrl, auth = true) } ?: break
             body.array("items").orEmpty().forEach { item ->
                 val id = item.string("id") ?: return@forEach
                 entries += SpotifyEntry(

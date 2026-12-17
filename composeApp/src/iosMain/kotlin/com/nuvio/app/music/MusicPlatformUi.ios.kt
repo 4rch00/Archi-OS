@@ -11,6 +11,7 @@ import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.music.spotifyweb.SpotifyWebClient
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
+import kotlin.native.ObjCSignatureOverride
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -211,7 +212,7 @@ private class SpotifyLoginController {
         webView = web
 
         val label = UILabel()
-        label.frame = CGRectMake(16.0, 6.0, (width - 32.0).coerceAtLeast(1.0), 44.0)
+        label.setFrame(CGRectMake(16.0, 6.0, (width - 108.0).coerceAtLeast(1.0), 44.0))
         label.autoresizingMask = UIViewAutoresizingFlexibleWidth
         label.numberOfLines = 2
         label.textAlignment = NSTextAlignmentCenter
@@ -238,7 +239,8 @@ private class SpotifyLoginController {
             forControlEvents = UIControlEventTouchUpInside,
         )
         cancelButton.sizeToFit()
-        root.navigationItem.leftBarButtonItem = UIBarButtonItem(customView = cancelButton)
+        cancelButton.setFrame(CGRectMake((width - 86.0).coerceAtLeast(0.0), 8.0, 70.0, 36.0))
+        container.addSubview(cancelButton)
 
         val nav = UINavigationController(rootViewController = root)
         nav.modalPresentationStyle = UIModalPresentationFullScreen
@@ -272,6 +274,7 @@ private class SpotifyLoginController {
         checking = true
         WKWebsiteDataStore.defaultDataStore().httpCookieStore.getAllCookies { cookies ->
             val cookie = cookies
+                .orEmpty()
                 .filterIsInstance<NSHTTPCookie>()
                 .firstOrNull { item ->
                     val value = item.value
@@ -368,10 +371,12 @@ private class SpotifyLoginNavigationDelegate(
         onFinished()
     }
 
+    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didFailNavigation: WKNavigation?, withError: NSError) {
         onFailed(withError)
     }
 
+    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
         onFailed(withError)
     }
