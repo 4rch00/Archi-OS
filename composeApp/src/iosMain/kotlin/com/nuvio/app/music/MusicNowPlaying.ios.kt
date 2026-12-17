@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLSession
+import platform.Foundation.dataTaskWithURL
 import platform.MediaPlayer.MPChangePlaybackPositionCommandEvent
 import platform.MediaPlayer.MPMediaItemArtwork
 import platform.MediaPlayer.MPMediaItemPropertyAlbumTitle

@@ -86,9 +86,9 @@ internal actual object LiveTvReminderPlatform {
                         "Starting now on ${r.channelName}"
                     }
                     val content = UNMutableNotificationContent().apply {
-                        title = r.title
-                        body = text
-                        sound = UNNotificationSound.defaultSound()
+                        setTitle(r.title)
+                        setBody(text)
+                        setSound(UNNotificationSound.defaultSound())
                     }
                     val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
                         delayMs / 1000.0,
@@ -124,9 +124,9 @@ internal actual object LiveTvReminderPlatform {
             refreshAuthorization(requestIfNeeded = true) {
                 alertSerial += 1L
                 val content = UNMutableNotificationContent().apply {
-                    this.title = title
-                    this.body = text
-                    sound = UNNotificationSound.defaultSound()
+                    setTitle(title)
+                    setBody(text)
+                    setSound(UNNotificationSound.defaultSound())
                 }
                 val id = "livetv-alert-" +
                     Clock.System.now().toEpochMilliseconds() + "-" + alertSerial
