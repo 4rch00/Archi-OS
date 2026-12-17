@@ -399,8 +399,9 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         val request = c.toRequest(programs[c.key], now)
         scope.launch {
             val resolved = if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(c.url)) {
+                val live = com.nuvio.app.livetv.LiveTv.get(context)
                 withTimeoutOrNull(35_000L) {
-                    com.nuvio.app.livetv.data.SeriesChannels.resolve(context, request)
+                    com.nuvio.app.livetv.data.SeriesChannels.resolve(request, live.store, live.repository)
                 }
             } else {
                 request

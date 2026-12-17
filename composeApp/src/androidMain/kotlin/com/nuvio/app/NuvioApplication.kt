@@ -90,14 +90,17 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.app.features.livetv.LiveTvHost.calendarBell = { imdb, name -> com.nuvio.app.livetv.ui.rememberLiveTvBell(imdb, name) }
         com.nuvio.app.features.livetv.LiveTvHost.zap = { key, delta -> com.nuvio.app.livetv.ui.zapLiveTv(this, key, delta) }
         com.nuvio.app.features.livetv.LiveTvHost.seriesResolve = { request ->
-            com.nuvio.app.livetv.data.SeriesChannels.resolve(this, request)
+            val live = com.nuvio.app.livetv.LiveTv.get(this@NuvioApplication)
+            com.nuvio.app.livetv.data.SeriesChannels.resolve(request, live.store, live.repository)
         }
         com.nuvio.app.features.livetv.LiveTvHost.seriesChannelActive = { item, imdbId ->
-            com.nuvio.app.livetv.data.SeriesChannels.isSeriesChannelActive(this, item, imdbId)
+            val live = com.nuvio.app.livetv.LiveTv.get(this@NuvioApplication)
+            com.nuvio.app.livetv.data.SeriesChannels.isSeriesChannelActive(live.store, live.profile, item, imdbId)
         }
         com.nuvio.app.features.livetv.LiveTvHost.seriesChannelToggle = { item, imdbId, poster ->
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                com.nuvio.app.livetv.data.SeriesChannels.toggleSeriesChannel(this@NuvioApplication, item, imdbId, poster)
+                val live = com.nuvio.app.livetv.LiveTv.get(this@NuvioApplication)
+                com.nuvio.app.livetv.data.SeriesChannels.toggleSeriesChannel(live.repository, item, imdbId, poster)
             }
         }
         com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog = { item, imdbId, poster, onDone ->

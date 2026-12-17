@@ -3,7 +3,6 @@ package com.nuvio.app.livetv.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class SeriesScheduleShuffleTest {
 
@@ -60,73 +59,53 @@ class SeriesScheduleShuffleTest {
     @Test
     fun `schedule file v2 round-trips parents and shuffle`() {
         val schedule = SeriesSchedule(anchor, episodes, language = "en", shuffle = true, seed = 99L)
-        val file = File.createTempFile("schedule", ".series")
-        try {
-            SeriesChannels.writeSchedule(file, schedule)
-            val read = SeriesChannels.readSchedule(file)
+        val text = SeriesChannels.writeScheduleText(schedule)
+        val read = SeriesChannels.readScheduleText(text)
 
-            assertEquals(schedule.anchorMs, read?.anchorMs)
-            assertEquals(schedule.language, read?.language)
-            assertEquals(true, read?.shuffle)
-            assertEquals(99L, read?.seed)
-            assertEquals(episodes, read?.episodes)
-            // And the read-back schedule plays the same slot order as the original.
-            val probe = anchor + 123_456L
-            assertEquals(schedule.at(probe)?.episode?.videoId, read?.at(probe)?.episode?.videoId)
-        } finally {
-            file.delete()
-        }
+        assertEquals(schedule.anchorMs, read?.anchorMs)
+        assertEquals(schedule.language, read?.language)
+        assertEquals(true, read?.shuffle)
+        assertEquals(99L, read?.seed)
+        assertEquals(episodes, read?.episodes)
+        // And the read-back schedule plays the same slot order as the original.
+        val probe = anchor + 123_456L
+        assertEquals(schedule.at(probe)?.episode?.videoId, read?.at(probe)?.episode?.videoId)
     }
 
     @Test
     fun `shuffle survives a blank language, and broken headers still read as shuffle`() {
         // Custom channels have no language: the header is anchor||shuffle|seed.
         val schedule = SeriesSchedule(anchor, episodes, language = "", shuffle = true, seed = 5L)
-        val file = File.createTempFile("schedule-blank-lang", ".series")
-        try {
-            SeriesChannels.writeSchedule(file, schedule)
-            val read = SeriesChannels.readSchedule(file)
-            assertEquals(true, read?.shuffle)
-            assertEquals("", read?.language)
-            assertEquals(5L, read?.seed)
-            assertEquals(episodes, read?.episodes)
+        val read = SeriesChannels.readScheduleText(SeriesChannels.writeScheduleText(schedule))
+        assertEquals(true, read?.shuffle)
+        assertEquals("", read?.language)
+        assertEquals(5L, read?.seed)
+        assertEquals(episodes, read?.episodes)
 
-            // The old broken shape (flag in the language slot) reads back as shuffle too.
-            file.writeText(
-                "$anchor|shuffle|5\n" +
-                    episodes.joinToString("\n") { ep ->
-                        listOf(ep.videoId, ep.season.toString(), ep.episode.toString(), ep.durationMs.toString(), ep.title)
-                            .joinToString("\t")
-                    } + "\n",
-                Charsets.UTF_8
-            )
-            val legacy = SeriesChannels.readSchedule(file)
-            assertEquals(true, legacy?.shuffle)
-            assertEquals(5L, legacy?.seed)
-            assertEquals("", legacy?.language)
-        } finally {
-            file.delete()
-        }
+        // The old broken shape (flag in the language slot) reads back as shuffle too.
+        val legacyText =
+            "$anchor|shuffle|5\n" +
+                episodes.joinToString("\n") { ep ->
+                    listOf(ep.videoId, ep.season.toString(), ep.episode.toString(), ep.durationMs.toString(), ep.title)
+                        .joinToString("\t")
+                } + "\n"
+        val legacy = SeriesChannels.readScheduleText(legacyText)
+        assertEquals(true, legacy?.shuffle)
+        assertEquals(5L, legacy?.seed)
+        assertEquals("", legacy?.language)
     }
 
     @Test
     fun `legacy schedule files still read as plain order`() {
-        val file = File.createTempFile("schedule-legacy", ".series")
-        try {
-            file.writeText(
-                "$anchor|en\n" +
-                    "s1:1\t1\t1\t60000\tEpisode 1\n" +
-                    "s1:2\t1\t2\t120000\tEpisode 2\n",
-                Charsets.UTF_8
-            )
-            val read = SeriesChannels.readSchedule(file)
+        val text =
+            "$anchor|en\n" +
+                "s1:1\t1\t1\t60000\tEpisode 1\n" +
+                "s1:2\t1\t2\t120000\tEpisode 2\n"
+        val read = SeriesChannels.readScheduleText(text)
 
-            assertEquals(false, read?.shuffle)
-            assertEquals(2, read?.episodes?.size)
-            assertEquals("", read?.episodes?.first()?.parentId)
-            assertEquals(2, read?.at(anchor + 61_000L)?.episode?.episode)
-        } finally {
-            file.delete()
-        }
+        assertEquals(false, read?.shuffle)
+        assertEquals(2, read?.episodes?.size)
+        assertEquals("", read?.episodes?.first()?.parentId)
+        assertEquals(2, read?.at(anchor + 61_000L)?.episode?.episode)
     }
 }

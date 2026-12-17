@@ -6,6 +6,7 @@ import com.nuvio.app.livetv.data.LiveTvChannelStore
 import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvProfile
 import com.nuvio.app.livetv.data.LiveTvRepository
+import com.nuvio.app.livetv.data.SeriesChannels
 import com.nuvio.app.livetv.model.LiveUserState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,7 @@ class LiveTv private constructor(context: Context) {
     val prefs = LiveTvPreferences(profile)
     val guideDb = createEpgStore()
     val repository = LiveTvRepository(prefs, guideDb, profile)
-    val store = LiveTvChannelStore(repository, prefs, context)
+    val store = LiveTvChannelStore(repository, prefs)
     val onDemandDb by lazy { com.nuvio.app.livetv.ondemand.OnDemandDatabase(appContext) }
     val onDemand by lazy { com.nuvio.app.livetv.ondemand.OnDemandRepository(onDemandDb, prefs, repository).also { it.start() } }
     val sports by lazy { com.nuvio.app.livetv.sports.SportsRepository(appContext, prefs, repository, store, guideDb).also { it.start() } }
@@ -133,6 +134,10 @@ class LiveTv private constructor(context: Context) {
     }
 
     companion object {
+        init {
+            SeriesChannels.device4kChecker = ::androidCanDecode4k
+        }
+
         @Volatile private var instance: LiveTv? = null
 
         /** The shared Live TV objects if they exist yet, without making them. */
@@ -144,3 +149,17 @@ class LiveTv private constructor(context: Context) {
             }
     }
 }
+
+/** Whether this device has a hardware decoder that actually supports 3840x2160 (HEVC or AVC). */
+private fun androidCanDecode4k(): Boolean = runCatching {
+    val list = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
+    list.codecInfos.any { info ->
+        !info.isEncoder && info.supportedTypes.any { type ->
+            (type.equals("video/hevc", true) || type.equals("video/avc", true)) &&
+                runCatching {
+                    val vc = info.getCapabilitiesForType(type).videoCapabilities ?: return@runCatching false
+                    vc.supportedWidths.upper >= 3840 && vc.supportedHeights.upper >= 2160
+                }.getOrDefault(false)
+        }
+    }
+}.getOrDefault(false)

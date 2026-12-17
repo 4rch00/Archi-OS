@@ -1,6 +1,11 @@
 package com.nuvio.app.livetv.data
 
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.platform.LiveTvFiles
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,8 +25,7 @@ import kotlinx.coroutines.flow.stateIn
  */
 class LiveTvChannelStore(
     private val repository: LiveTvRepository,
-    private val prefs: LiveTvPreferences,
-    private val context: android.content.Context
+    private val prefs: LiveTvPreferences
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -108,75 +112,83 @@ class LiveTvChannelStore(
         val spaced = channels.groupBy { it.key.substringBefore('|') }.mapValues { (_, list) ->
             com.nuvio.app.livetv.model.ChannelNameEditor.spacePrefixes(list.map { it.name }, terms)
         }
-        val memoKey = raw + "|spaced:" + spaced.values.flatten().toSortedSet().joinToString(",")
+        val memoKey = raw + "|spaced:" + spaced.values.flatten().toSet().sorted().joinToString(",")
         val memo = nameMemo(memoKey)
-        var added = false
+        val addedEntries = HashMap<String, String>()
         val out = HashMap<String, String>(channels.size)
         channels.forEach { c ->
             val sp = spaced[c.key.substringBefore('|')].orEmpty()
             val memoName = if (sp.isEmpty()) c.name else sp.sorted().joinToString(",") + "\u0001" + c.name
-            val n = memo[memoName] ?: com.nuvio.app.livetv.model.ChannelNameEditor.clean(c.name, terms, sp).also {
-                memo[memoName] = it
-                added = true
+            val cached = memo[memoName]
+            val n = cached ?: com.nuvio.app.livetv.model.ChannelNameEditor.clean(c.name, terms, sp).also {
+                addedEntries[memoName] = it
             }
             if (n != c.name) out[c.key] = n
         }
         cleanedCache = out
         cleanedFor = channels to raw
-        if (added) saveMemo(memoKey, channels)
+        if (addedEntries.isNotEmpty()) {
+            synchronized(memoLock) { if (memoFor == memoKey) memo.putAll(addedEntries) }
+            saveMemo(memoKey, channels)
+        }
         return out
     }
 
     // Channel name editor results by original name, for the current list of terms.
-    private val memoLock = Any()
+    private val memoLock = SynchronizedObject()
     @Volatile private var memoFor: String? = null
-    private var memo: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
-    private val memoFile by lazy { java.io.File(java.io.File(context.filesDir, "livetv"), "name_editor_cache.txt") }
+    private var memo: MutableMap<String, String> = HashMap()
     private var saveJob: kotlinx.coroutines.Job? = null
 
     // The cleaning rules are part of the header, so saved results from older rules are dropped.
     private fun memoHeader(raw: String) = "v3|" + raw.replace('\n', ' ')
 
     private fun nameMemo(raw: String): MutableMap<String, String> = synchronized(memoLock) {
-        if (memoFor == raw) return memo
-        val fresh = java.util.concurrent.ConcurrentHashMap<String, String>()
-        // Saved results only count when they were made with exactly these terms.
-        runCatching {
-            if (memoFile.exists()) memoFile.bufferedReader().use { r ->
-                if (r.readLine() == memoHeader(raw)) {
-                    while (true) {
-                        val line = r.readLine() ?: break
-                        val tab = line.indexOf('\t')
-                        if (tab > 0) fresh[line.substring(0, tab)] = line.substring(tab + 1)
+        if (memoFor == raw) {
+            memo
+        } else {
+            val fresh = HashMap<String, String>()
+            // Saved results only count when they were made with exactly these terms.
+            runCatching {
+                val text = LiveTvFiles.read(MEMO_FILE)
+                if (text != null) {
+                    val lines = text.lines()
+                    if (lines.firstOrNull() == memoHeader(raw)) {
+                        for (index in 1 until lines.size) {
+                            val line = lines[index]
+                            val tab = line.indexOf('\t')
+                            if (tab > 0) fresh[line.substring(0, tab)] = line.substring(tab + 1)
+                        }
                     }
                 }
             }
+            memo = fresh
+            memoFor = raw
+            fresh
         }
-        memo = fresh
-        memoFor = raw
-        fresh
     }
 
     /** Saves the results a few seconds later, keeping only names still in the channel list. */
     private fun saveMemo(raw: String, channels: List<LiveChannel>) {
         saveJob?.cancel()
-        saveJob = scope.launch(Dispatchers.IO) {
+        saveJob = scope.launch(musicIoDispatcher) {
             kotlinx.coroutines.delay(3_000)
-            val current = synchronized(memoLock) { if (memoFor == raw) memo else return@launch }
+            val current = synchronized(memoLock) { if (memoFor == raw) HashMap(memo) else null } ?: return@launch
             val names = channels.mapTo(HashSet()) { it.name }
             runCatching {
-                memoFile.parentFile?.mkdirs()
-                val tmp = java.io.File(memoFile.parentFile, memoFile.name + ".tmp")
-                tmp.bufferedWriter().use { w ->
-                    w.write(memoHeader(raw)); w.newLine()
-                    for ((name, cleaned) in current) {
-                        if (name.substringAfter('\u0001') !in names || '\n' in name || '\t' in name || '\n' in cleaned) continue
-                        w.write(name); w.write("\t"); w.write(cleaned); w.newLine()
-                    }
+                val out = StringBuilder()
+                out.append(memoHeader(raw)).append('\n')
+                for ((name, cleaned) in current) {
+                    if (name.substringAfter('\u0001') !in names || '\n' in name || '\t' in name || '\n' in cleaned) continue
+                    out.append(name).append('\t').append(cleaned).append('\n')
                 }
-                if (!tmp.renameTo(memoFile)) { memoFile.delete(); tmp.renameTo(memoFile) }
+                LiveTvFiles.write(MEMO_FILE, out.toString())
             }
         }
+    }
+
+    private companion object {
+        const val MEMO_FILE = "name_editor_cache.txt"
     }
 
     /** "playlist|tvg-id" from a channel key, or null when the channel has no tvg-id. */
@@ -202,7 +214,7 @@ class LiveTvChannelStore(
 
     private fun <T> stableIndex(byKey: Map<String, T>): Map<String, T> {
         val out = HashMap<String, T>()
-        byKey.forEach { (k, v) -> stableId(k)?.let { out.putIfAbsent(it, v) } }
+        byKey.forEach { (k, v) -> stableId(k)?.let { if (it !in out) out[it] = v } }
         return out
     }
 }

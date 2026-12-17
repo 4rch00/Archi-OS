@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
  * logo libraries (their lists are fetched the first time and kept for a week). [query] is what was
  * typed in the search box, instead of the channel's own name.
  */
-private suspend fun logoChoices(live: LiveTv, context: android.content.Context, channel: LiveChannel, query: String): List<LogoChoice> =
+private suspend fun logoChoices(live: LiveTv, channel: LiveChannel, query: String): List<LogoChoice> =
     withContext(Dispatchers.Default) {
         val clean: (String) -> String = { ChannelNameCleaner.clean(it) }
         val norm: (String) -> String = { LiveTvRepository.normalize(clean(it)) }
@@ -95,7 +95,7 @@ private suspend fun logoChoices(live: LiveTv, context: android.content.Context, 
             .sortedByDescending { it.second }
             .take(40)
             .forEach { (c, sc) -> add(c.logo, c.name, c.sourceName, LogoChoice.PLAYLISTS, sc) }
-        LogoLibrary.entries(context).asSequence()
+        LogoLibrary.entries().asSequence()
             .map { it to score(it.key) }
             .filter { it.second > 0 }
             .sortedByDescending { it.second }
@@ -118,7 +118,7 @@ internal fun ChangeLogoDialog(channel: LiveChannel, hasPicked: Boolean, onPick: 
     LaunchedEffect(query) {
         choices = null
         if (query.isNotEmpty()) delay(400)
-        choices = runCatching { logoChoices(live, context, channel, query) }.getOrDefault(emptyList())
+        choices = runCatching { logoChoices(live, channel, query) }.getOrDefault(emptyList())
     }
     AlertDialog(
         onDismissRequest = onDismiss,

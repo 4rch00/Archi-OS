@@ -20,9 +20,9 @@ import kotlinx.serialization.json.put
 /**
  * Shared pieces of the 24/7 series / custom channels used by [com.nuvio.app.livetv.data.LiveTvRepository].
  *
- * Android's `SeriesChannels` object (androidMain) keeps the playback/stream picking and the UI
- * entry points; this reproduces the file and JSON formats it uses (`playlists/<id>.series` and
- * the `seriesEntries` JSON `{i,t,a,n,p}`) so schedules written by either side stay compatible.
+ * The shared `SeriesChannels` object keeps the playback/stream picking and the UI entry points;
+ * this reproduces the file and JSON formats it uses (`playlists/<id>.series` and the
+ * `seriesEntries` JSON `{i,t,a,n,p}`) so schedules written by either side stay compatible.
  */
 internal object LiveTvSeries {
     private const val PREFIX = "series-ref:"
@@ -143,6 +143,10 @@ internal object LiveTvSeries {
     }
 
     fun writeSchedule(name: String, schedule: SeriesSchedule) {
+        if (!LiveTvFiles.write(name, writeScheduleText(schedule))) error("Couldn't save the series schedule")
+    }
+
+    fun writeScheduleText(schedule: SeriesSchedule): String {
         val sb = StringBuilder()
         // The language field is always written (even blank): the shuffle flag behind it
         // must stay in its own field, or the reader below mistakes it for the language.
@@ -164,12 +168,15 @@ internal object LiveTvSeries {
             }
             sb.append(cols.joinToString("\t")).append('\n')
         }
-        if (!LiveTvFiles.write(name, sb.toString())) error("Couldn't save the series schedule")
+        return sb.toString()
     }
 
-    fun readSchedule(name: String): SeriesSchedule? {
+    fun readSchedule(name: String): SeriesSchedule? =
+        LiveTvFiles.read(name)?.let { readScheduleText(it, name) }
+
+    fun readScheduleText(text: String, name: String = ""): SeriesSchedule? {
         return runCatching {
-            val lines = LiveTvFiles.read(name)?.lines() ?: return null
+            val lines = text.lines()
             val head = lines.firstOrNull()?.trim() ?: return null
             val headParts = head.split("|", limit = 4)
             val anchor = headParts[0].toLongOrNull() ?: return null
@@ -197,7 +204,8 @@ internal object LiveTvSeries {
                 )
             }
             if (episodes.isEmpty()) {
-                InAppLogger.warn(TAG, "Schedule ${name.substringAfterLast('/')}: ${lines.size} lines, no episodes parsed (head=${head.take(40)})")
+                val label = name.substringAfterLast('/').ifBlank { "schedule" }
+                InAppLogger.warn(TAG, "Schedule $label: ${lines.size} lines, no episodes parsed (head=${head.take(40)})")
                 null
             } else SeriesSchedule(anchor, episodes, language, shuffle, seed)
         }.getOrNull()
