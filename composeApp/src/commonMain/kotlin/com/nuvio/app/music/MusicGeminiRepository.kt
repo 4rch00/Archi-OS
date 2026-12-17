@@ -6,7 +6,6 @@ import com.nuvio.app.music.engine.data.model.SearchFilter
 import com.nuvio.app.music.engine.data.model.SearchResult
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.engine.data.sources.TrackMatcher
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
@@ -195,7 +194,7 @@ internal object MusicGeminiRepository {
     }
 
     private fun normalize(value: String): String =
-        value.trim().lowercase(Locale.ROOT)
+        value.trim().lowercase()
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
 }

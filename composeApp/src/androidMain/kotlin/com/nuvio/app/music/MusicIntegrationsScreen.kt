@@ -1,4 +1,4 @@
-﻿package com.nuvio.app.music
+package com.nuvio.app.music
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -118,7 +118,7 @@ internal fun MusicIntegrationsScreen(
         MusicScrobbler.init(context)
         MusicAddonRegistry.init(context)
         MusicSpotifyWebSession.init(context)
-        MusicGeminiController.init(context)
+        MusicGeminiController.init()
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
     }
@@ -417,7 +417,7 @@ internal fun MusicIntegrationsScreen(
                                 icon = Icons.Default.Favorite,
                                 label = stringResource(Res.string.music_gemini_remove_key),
                                 onClick = {
-                                    MusicGeminiController.removeKey(context)
+                                    MusicGeminiController.removeKey()
                                     geminiKey = ""
                                     geminiReplacing = false
                                 }
@@ -431,7 +431,7 @@ internal fun MusicIntegrationsScreen(
                                 },
                                 primary = gemini.enabled,
                                 onClick = {
-                                    MusicGeminiController.setEnabled(context, !gemini.enabled)
+                                    MusicGeminiController.setEnabled(!gemini.enabled)
                                 }
                             )
                         }
@@ -451,7 +451,7 @@ internal fun MusicIntegrationsScreen(
                                 primary = true,
                                 enabled = geminiKey.isNotBlank(),
                                 onClick = {
-                                    MusicGeminiController.saveKey(context, geminiKey)
+                                    MusicGeminiController.saveKey(geminiKey)
                                     geminiKey = ""
                                     geminiReplacing = false
                                 }
@@ -615,13 +615,13 @@ internal fun MusicIntegrationsScreen(
                             },
                             primary = true,
                             enabled = gemini.configured && !gemini.generating,
-                            onClick = { MusicGeminiController.generate(context) }
+                            onClick = { MusicGeminiController.generate() }
                         )
                         if (gemini.tracks.isNotEmpty() || gemini.albums.isNotEmpty()) {
                             IntegrationPill(
                                 icon = Icons.Default.Favorite,
                                 label = stringResource(Res.string.music_gemini_clear_suggestions),
-                                onClick = { MusicGeminiController.clearSuggestions(context) }
+                                onClick = { MusicGeminiController.clearSuggestions() }
                             )
                         }
                     }

@@ -1,6 +1,5 @@
 package com.nuvio.app.music
 
-import android.content.Context
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -13,8 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
+import kotlin.time.Clock
 
 data class MusicGeminiUiState(
     val profileId: Int = -1,
@@ -50,10 +49,8 @@ internal object MusicGeminiController {
     private var generateJob: Job? = null
     private var modelsJob: Job? = null
 
-    @Synchronized
-    fun init(context: Context) {
+    fun init() {
         if (initialized) return
-        val app = context.applicationContext
         MusicLibrary.init()
         MusicGeminiSettings.init()
         initialized = true
@@ -61,18 +58,18 @@ internal object MusicGeminiController {
             ProfileRepository.state
                 .map { ProfileRepository.activeProfileId }
                 .distinctUntilChanged()
-                .collect { load(app, it) }
+                .collect { load(it) }
         }
     }
 
-    private fun load(context: Context, profileId: Int) {
+    private fun load(profileId: Int) {
         if (profileId <= 0) return
         if (_state.value.profileId != profileId) {
             modelsJob?.cancel()
             modelsJob = null
         }
         val settings = MusicGeminiSettings.load(profileId)
-        val cached = MusicGeminiCache.load(context, profileId)
+        val cached = MusicGeminiCache.load(profileId)
         _state.value = MusicGeminiUiState(
             profileId = profileId,
             configured = GeminiKeyStore.read(profileId) != null,
@@ -89,7 +86,7 @@ internal object MusicGeminiController {
         )
     }
 
-    fun saveKey(context: Context, key: String) {
+    fun saveKey(key: String) {
         val profileId = currentProfileId() ?: return
         if (key.isBlank()) {
             _state.value = _state.value.copy(
@@ -110,12 +107,12 @@ internal object MusicGeminiController {
         refreshModels()
     }
 
-    fun removeKey(context: Context) {
+    fun removeKey() {
         val profileId = currentProfileId() ?: return
         modelsJob?.cancel()
         modelsJob = null
         GeminiKeyStore.write(profileId, null)
-        MusicGeminiCache.clear(context, profileId)
+        MusicGeminiCache.clear(profileId)
         _state.value = _state.value.copy(
             configured = false,
             availableModels = emptyList(),
@@ -128,14 +125,14 @@ internal object MusicGeminiController {
         )
     }
 
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(enabled: Boolean) {
         val profileId = currentProfileId() ?: return
         MusicGeminiSettings.update(profileId) { it.copy(enabled = enabled) }
         _state.value = _state.value.copy(enabled = enabled)
         if (enabled && _state.value.tracks.isEmpty() && _state.value.albums.isEmpty() &&
             _state.value.configured
         ) {
-            generate(context)
+            generate()
         }
     }
 
@@ -159,7 +156,7 @@ internal object MusicGeminiController {
         modelsJob?.cancel()
         _state.value = _state.value.copy(loadingModels = true, modelLoadError = null)
         modelsJob = scope.launch {
-            val result = withContext(Dispatchers.IO) { MusicGeminiClient.listModels(key) }
+            val result = MusicGeminiClient.listModels(key)
             result.fold(
                 onSuccess = { models ->
                     _state.value = _state.value.copy(
@@ -197,9 +194,8 @@ internal object MusicGeminiController {
         )
     }
 
-    fun generate(context: Context) {
+    fun generate() {
         if (_state.value.generating) return
-        val app = context.applicationContext
         val profileId = currentProfileId() ?: return
         val key = GeminiKeyStore.read(profileId)
         if (key.isNullOrBlank()) {
@@ -212,18 +208,16 @@ internal object MusicGeminiController {
         generateJob?.cancel()
         generateJob = scope.launch {
             _state.value = _state.value.copy(generating = true, error = null, notice = null)
-            val result = withContext(Dispatchers.IO) {
-                MusicGeminiRepository.generate(key, settings)
-            }
+            val result = MusicGeminiRepository.generate(key, settings)
             result.fold(
                 onSuccess = { picks ->
-                    MusicGeminiCache.save(app, profileId, picks)
+                    MusicGeminiCache.save(profileId, picks)
                     MusicGeminiSettings.markGenerated(profileId, "")
                     _state.value = _state.value.copy(
                         generating = false,
                         tracks = picks.tracks,
                         albums = picks.albums,
-                        lastGeneratedAtMs = System.currentTimeMillis(),
+                        lastGeneratedAtMs = Clock.System.now().toEpochMilliseconds(),
                         notice = when {
                             picks.tracks.isEmpty() && picks.albums.isEmpty() ->
                                 MusicText.Localized(Res.string.music_gemini_notice_nothing_playable)
@@ -245,9 +239,9 @@ internal object MusicGeminiController {
         }
     }
 
-    fun clearSuggestions(context: Context) {
+    fun clearSuggestions() {
         val profileId = currentProfileId() ?: return
-        MusicGeminiCache.clear(context, profileId)
+        MusicGeminiCache.clear(profileId)
         _state.value = _state.value.copy(
             tracks = emptyList(),
             albums = emptyList(),

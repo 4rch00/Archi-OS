@@ -291,7 +291,7 @@ fun MusicScreen() {
         MusicPlayer.init(context)
         MusicLibrary.init()
         MusicDownloads.init(context)
-        MusicGeminiController.init(context)
+        MusicGeminiController.init()
         MusicHomeRows.init()
         accountViewModel.refresh()
     }
