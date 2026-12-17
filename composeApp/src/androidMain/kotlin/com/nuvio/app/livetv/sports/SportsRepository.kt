@@ -683,7 +683,7 @@ class SportsRepository(
      * A league's games for the three days around today: one request for the whole range; if the
      * feed won't take that, one request per day; failing that, whatever day the feed picks.
      */
-    private fun fetchScoreboard(l: League, @Suppress("UNUSED_PARAMETER") from: String, @Suppress("UNUSED_PARAMETER") to: String, days: List<String>): List<String> {
+    private suspend fun fetchScoreboard(l: League, @Suppress("UNUSED_PARAMETER") from: String, @Suppress("UNUSED_PARAMETER") to: String, days: List<String>): List<String> {
         // ESPN turns down a range of days ("20261019-20261021": HTTP 400, in every league), so
         // a day at a time (the ESPN check in shared sports data showed it).
         var firstError: Throwable? = null
@@ -704,7 +704,7 @@ class SportsRepository(
      * job being a few minutes behind, doesn't turn into a direct ESPN call for every one of the
      * ~150 leagues this covers, every few minutes.
      */
-    private fun fetchViaSharedCache(l: League, days: List<String>, now: Long): List<String> {
+    private suspend fun fetchViaSharedCache(l: League, days: List<String>, now: Long): List<String> {
         val shared = feeds.espnSharedRaw(l.id)
         val byDay = days.mapIndexed { i, d ->
             // days = [yesterday, today, tomorrow]; today can go a little longer between shared
@@ -728,7 +728,7 @@ class SportsRepository(
      * a schedule, not a live score), falling back to a direct day-at-a-time ESPN call only for a
      * day the cache hasn't reached yet, once this league's own week data has gone stale.
      */
-    private fun fetchWeekViaSharedCache(l: League, singleDays: List<String>, now: Long): List<String> {
+    private suspend fun fetchWeekViaSharedCache(l: League, singleDays: List<String>, now: Long): List<String> {
         val shared = feeds.espnSharedRaw(l.id)
         val byDay = singleDays.map { d -> d to feeds.espnSharedDay(shared, d, 6 * HOUR, now) }
         val have = byDay.mapNotNull { it.second }
@@ -1308,7 +1308,7 @@ class SportsRepository(
         leagueTeams(league)
     }
 
-    private fun leagueTeams(league: League): List<TeamInfo> {
+    private suspend fun leagueTeams(league: League): List<TeamInfo> {
         synchronized(teamCache) { teamCache[league.id] }?.let { return it }
         if (league.espnPath == null) return emptyList()
         val file = File(dir, "teams_${safe(league.id)}.json")
@@ -1366,7 +1366,7 @@ class SportsRepository(
                 runCatching { feeds.summaryJson(league, ev.espnId) }.getOrNull()
             } else null
         } else null
-        return SportsHighlights.load(context, ev, summary)
+        return SportsHighlights.load(ev, summary)
     }
 
     /** The URL to play a picked highlight; NHL links are resolved now. */

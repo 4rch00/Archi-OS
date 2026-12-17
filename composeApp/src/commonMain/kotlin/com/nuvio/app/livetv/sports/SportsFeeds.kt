@@ -1,14 +1,31 @@
 package com.nuvio.app.livetv.sports
 
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
-import java.util.TimeZone
-import java.util.concurrent.TimeUnit
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlin.concurrent.Volatile
+import kotlin.math.roundToLong
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** A goal, touchdown or basket worth listing on the game page. */
 data class ScoringPlay(val clock: String, val teamAbbr: String?, val text: String, val awayScore: String?, val homeScore: String?)
@@ -19,44 +36,43 @@ data class ScoringPlay(val clock: String, val teamAbbr: String?, val text: Strin
  */
 internal class SportsFeeds {
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(40, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .retryOnConnectionFailure(true)
-        .build()
-
-    private fun get(url: String): String {
-        val req = Request.Builder().url(url)
-            .header("Accept", "application/json")
-            // No made-up browser name: ESPN's network turns away requests that claim to be Chrome
-            // but don't connect like it (as on TV).
-            .build()
-        http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
-            return r.body?.string() ?: throw java.io.IOException("empty answer")
+    private val http: HttpClient by lazy {
+        HttpClient(createMusicHttpClientEngine()) {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 20_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 20_000
+            }
         }
+    }
+
+    private suspend fun get(url: String): String {
+        // No made-up browser name: ESPN's network turns away requests that claim to be Chrome
+        // but don't connect like it (as on TV).
+        val r = http.get(url) { header("Accept", "application/json") }
+        if (!r.status.isSuccess()) throw IOException("HTTP ${r.status.value}")
+        if (r.status.value == 204 || r.status.value == 205) throw IOException("empty answer")
+        return r.bodyAsText()
     }
 
     // ------------------------------------------------------------------ ESPN
 
     /** Raw scoreboard for [league] over the days [fromDay]..[toDay] ("yyyyMMdd", US Eastern days). */
-    fun scoreboardRaw(league: League, fromDay: String, toDay: String): String =
+    suspend fun scoreboardRaw(league: League, fromDay: String, toDay: String): String =
         if (OtherFeeds.handles(league.espnPath)) OtherFeeds.scoreboard(league.espnPath!!, fromDay, toDay) { get(it) }
         else get("$ESPN${league.espnPath}/scoreboard?dates=$fromDay-$toDay&limit=1000${league.espnQuery}")
 
     /** One day only (for leagues whose feed won't take a range of days). */
-    fun scoreboardDayRaw(league: League, day: String): String =
+    suspend fun scoreboardDayRaw(league: League, day: String): String =
         if (OtherFeeds.handles(league.espnPath)) OtherFeeds.scoreboard(league.espnPath!!, day, day) { get(it) }
         else get("$ESPN${league.espnPath}/scoreboard?dates=$day&limit=1000${league.espnQuery}")
 
     /** The feed's own pick of days (no date asked for): the last resort. */
-    fun scoreboardDefaultRaw(league: League): String =
+    suspend fun scoreboardDefaultRaw(league: League): String =
         if (OtherFeeds.handles(league.espnPath)) OtherFeeds.scoreboardNow(league.espnPath!!) { get(it) }
         else get("$ESPN${league.espnPath}/scoreboard?limit=1000${league.espnQuery}")
 
-    fun teamsRaw(league: League): String =
+    suspend fun teamsRaw(league: League): String =
         if (OtherFeeds.handles(league.espnPath)) OtherFeeds.teams(league.espnPath!!) { get(it) }
         else get("$ESPN${league.espnPath}/teams?limit=1000")
 
@@ -64,36 +80,36 @@ internal class SportsFeeds {
      * A team's season from ESPN: results and games to come (US sports), or, for football with
      * [fixtures], the games still to play (without it, the results so far).
      */
-    fun teamScheduleRaw(leaguePath: String, teamId: String, fixtures: Boolean): String =
+    suspend fun teamScheduleRaw(leaguePath: String, teamId: String, fixtures: Boolean): String =
         if (OtherFeeds.handles(leaguePath)) { if (fixtures) "{}" else OtherFeeds.teamSchedule(leaguePath, teamId) { get(it) } }
         else get("$ESPN$leaguePath/teams/$teamId/schedule" + if (fixtures) "?fixture=true" else "")
 
-    fun summary(league: League, espnId: String): List<ScoringPlay> = parseSummary(summaryJson(league, espnId))
+    suspend fun summary(league: League, espnId: String): List<ScoringPlay> = parseSummary(summaryJson(league, espnId))
 
     /** A game's whole summary (scoring, stats, leaders, standings, venue…). */
-    fun summaryJson(league: League, espnId: String): JSONObject {
-        if (!OtherFeeds.espnExtras(league.espnPath)) throw java.io.IOException("no game page for this league")
-        if (OtherFeeds.handles(league.espnPath)) return OtherFeeds.summary(league.espnPath!!, espnId) { get(it) }
-        return JSONObject(get("$ESPN${league.espnPath}/summary?event=$espnId"))
+    suspend fun summaryJson(league: League, espnId: String): JsonObject {
+        if (!OtherFeeds.espnExtras(league.espnPath)) throw IOException("no game page for this league")
+        if (OtherFeeds.handles(league.espnPath)) return OtherFeeds.summary(league.espnPath!!, espnId) { get(it) }.toJson()
+        return jsonObjectOf(get("$ESPN${league.espnPath}/summary?event=$espnId"))
     }
 
     /** A league table (ESPN's standings address, see [Standings.espnUrl]). */
-    fun standingsRaw(url: String): String {
+    suspend fun standingsRaw(url: String): String {
         // HockeyTech and Minor League Baseball: their own tables, in ESPN's shape.
         val path = Regex("""/sports/(.+?)/standings""").find(url)?.groupValues?.get(1)
-        if (OtherFeeds.handles(path)) return OtherFeeds.standings(path!!) { get(it) } ?: throw java.io.IOException("no table")
+        if (OtherFeeds.handles(path)) return OtherFeeds.standings(path!!) { get(it) } ?: throw IOException("no table")
         return get(url)
     }
 
     // ------------------------------------------------------------------ sporting-events.org
 
-    fun fixturesRaw(slug: String): String = get("https://sporting-events.org/data/$slug.json")
+    suspend fun fixturesRaw(slug: String): String = get("https://sporting-events.org/data/$slug.json")
 
     /**
      * The wrestling schedule (WWE, AEW…), built by our own data job from the promotions'
      * public event pages. It feeds the Sports page and the guide matching.
      */
-    fun wrestlingRaw(): String {
+    suspend fun wrestlingRaw(): String {
         if (!WRESTLING_FILES_ENABLED) error("Shared sports data is being rebuilt")
         return get(SportsDataConfig.ESPN_DATA_URL + "wrestling.json")
     }
@@ -102,13 +118,13 @@ internal class SportsFeeds {
      * Every sport from TheSportsDB (the shared data job): the leagues and their teams.
      * Off until our own data job is live.
      */
-    fun footballIndexRaw(): String {
+    suspend fun footballIndexRaw(): String {
         if (!TSDB_FILES_ENABLED) error("Shared sports data is being rebuilt")
         return get(SportsDataConfig.ESPN_DATA_URL + "sportsdb/index.json").also { tsdbFolder = "sportsdb/" }
     }
 
     /** One league's games or events (a few weeks back to the end of the season). */
-    fun footballLeagueRaw(tsdbId: String): String {
+    suspend fun footballLeagueRaw(tsdbId: String): String {
         if (!TSDB_FILES_ENABLED) error("Shared sports data is being rebuilt")
         return get(SportsDataConfig.ESPN_DATA_URL + tsdbFolder + "$tsdbId.json")
     }
@@ -116,7 +132,7 @@ internal class SportsFeeds {
     @Volatile private var tsdbFolder = "sportsdb/"
 
     /** A TheSportsDB game's goals, cards, stats and line-ups. Off with the shared files. */
-    fun tsdbGameRaw(tsdbEventId: String): String {
+    suspend fun tsdbGameRaw(tsdbEventId: String): String {
         if (!TSDB_FILES_ENABLED) error("Shared sports data is being rebuilt")
         return get(SportsDataConfig.ESPN_DATA_URL + "sportsdb/games/$tsdbEventId.json")
     }
@@ -127,7 +143,7 @@ internal class SportsFeeds {
      * One league's whole shared-cache file: a daily job asks ESPN so every device doesn't have
      * to. Null when the job hasn't reached this league yet, or the cache can't be reached.
      */
-    fun espnSharedRaw(leagueId: String): String? {
+    suspend fun espnSharedRaw(leagueId: String): String? {
         if (!ESPN_SHARED_CACHE_ENABLED) return null
         val file = "espn/" + safeFileId(leagueId) + ".json"
         val primary = SportsDataConfig.ESPN_DATA_URL
@@ -145,7 +161,7 @@ internal class SportsFeeds {
     fun espnSharedDay(sharedRaw: String?, day: String, maxAgeMs: Long, now: Long): String? {
         if (sharedRaw == null) return null
         return runCatching {
-            val d = JSONObject(sharedRaw).optJSONObject("days")?.optJSONObject(day) ?: return null
+            val d = JObj(sharedRaw).optJObj("days")?.optJObj(day) ?: return null
             if (now - d.optLong("fetchedAt", 0L) > maxAgeMs) null else d.optString("raw").ifBlank { null }
         }.getOrNull()
     }
@@ -174,56 +190,56 @@ internal class SportsFeeds {
             0xFFB71C1C, 0xFF0D47A1, 0xFF1B5E20, 0xFF4A148C, 0xFFE65100, 0xFF006064,
             0xFF880E4F, 0xFF263238, 0xFF33691E, 0xFF1A237E, 0xFFBF360C, 0xFF3E2723
         )
-        private fun clubColor(name: String): Long = CLUB_COLORS[Math.floorMod(name.lowercase(Locale.ROOT).hashCode(), CLUB_COLORS.size)]
+        private fun clubColor(name: String): Long = CLUB_COLORS[name.lowercase().hashCode().mod(CLUB_COLORS.size)]
 
         private fun clubAbbr(name: String): String {
-            val words = name.split(' ', '-').filter { it.isNotBlank() && it.lowercase(Locale.ROOT) !in setOf("fc", "afc", "town", "city", "united", "the", "and", "&") }
+            val words = name.split(' ', '-').filter { it.isNotBlank() && it.lowercase() !in setOf("fc", "afc", "town", "city", "united", "the", "and", "&") }
             return when {
-                words.isEmpty() -> name.take(3).uppercase(Locale.ROOT)
-                words.size == 1 -> words[0].take(3).uppercase(Locale.ROOT)
-                else -> words.take(3).joinToString("") { it.take(1) }.uppercase(Locale.ROOT).padEnd(3, words[0].getOrElse(1) { 'X' }.uppercaseChar())
+                words.isEmpty() -> name.take(3).uppercase()
+                words.size == 1 -> words[0].take(3).uppercase()
+                else -> words.take(3).joinToString("") { it.take(1) }.uppercase().padEnd(3, words[0].getOrElse(1) { 'X' }.uppercaseChar())
             }
         }
 
         fun parseFootballIndex(raw: String): List<TsdbLeague> {
-            val arr = JSONObject(raw).optJSONArray("leagues") ?: return emptyList()
+            val arr = JObj(raw).optJArr("leagues") ?: return emptyList()
             val out = ArrayList<TsdbLeague>()
             for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
+                val o = arr.optJObj(i) ?: continue
                 val tid = o.str("id") ?: continue
                 val name = o.str("name") ?: continue
                 // One that fills one of the app's own leagues ("app": "guide/wwe"): that league,
                 // with its schedule, logo and show logos from here.
                 val own = o.str("app")?.let { SportsCatalog.leagues.firstOrNull { l -> l.id == it } }
                 val brandsFor = own?.id ?: "tsdb/$tid"
-                o.optJSONArray("brands")?.let { b ->
+                o.optJArr("brands")?.let { b ->
                     for (j in 0 until b.length()) {
-                        val br = b.optJSONObject(j) ?: continue
+                        val br = b.optJObj(j) ?: continue
                         val word = br.str("word")?.let { SportsCatalog.norm(it).trim() }?.takeIf { it.isNotEmpty() } ?: continue
                         val url = br.str("badge")?.takeIf { it.startsWith("https://") } ?: continue
-                        brandLogos["$brandsFor|$word"] = url
+                        synchronized(logoLock) { brandLogos["$brandsFor|$word"] = url }
                     }
                 }
                 if (own != null) {
-                    o.str("badge")?.takeIf { it.startsWith("https://") }?.let { leagueLogos[own.id] = it }
+                    o.str("badge")?.takeIf { it.startsWith("https://") }?.let { u -> synchronized(logoLock) { leagueLogos[own.id] = u } }
                     out += TsdbLeague(own, emptyList(), tid, alias = true)
                     continue
                 }
                 // Any sport (rugby league, cricket, racing…): the sport, where it's watched, how
                 // guides name it and how long a game runs come with the league.
                 val sport = o.str("sport")?.let { s -> Sport.entries.firstOrNull { it.name == s } ?: Sport.OTHER } ?: Sport.FOOTBALL
-                val words = o.optJSONArray("words")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } }.orEmpty()
-                val regions = o.optJSONArray("regions")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } }.toSet() }.orEmpty()
+                val words = o.optJArr("words")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } }.orEmpty()
+                val regions = o.optJArr("regions")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } }.toSet() }.orEmpty()
                 val league = League(
-                    id = "tsdb/$tid", sport = sport, name = name, short = o.str("short") ?: name.take(6).uppercase(Locale.ROOT),
+                    id = "tsdb/$tid", sport = sport, name = name, short = o.str("short") ?: name.take(6).uppercase(),
                     kind = if (o.str("kind") == "event") LeagueKind.EVENT else LeagueKind.TEAMS,
                     guideWords = (listOf(name) + words).distinct(), regions = regions,
                     minutes = o.optInt("minutes", 115).takeIf { it > 0 } ?: 115, color = 0xFF2E3B4E
                 )
-                o.str("badge")?.takeIf { it.startsWith("https://") }?.let { leagueLogos[league.id] = it }
-                val teams = o.optJSONArray("teams")?.let { ta ->
+                o.str("badge")?.takeIf { it.startsWith("https://") }?.let { u -> synchronized(logoLock) { leagueLogos[league.id] = u } }
+                val teams = o.optJArr("teams")?.let { ta ->
                     (0 until ta.length()).mapNotNull { k ->
-                        val t = ta.optJSONObject(k) ?: return@mapNotNull null
+                        val t = ta.optJObj(k) ?: return@mapNotNull null
                         val id = t.str("id") ?: return@mapNotNull null
                         val n = t.str("name") ?: return@mapNotNull null
                         clubTeam(league.id, id, n, t.str("badge")?.takeIf { it.startsWith("https://") })
@@ -240,17 +256,17 @@ internal class SportsFeeds {
         )
 
         /** A league's games or events (races, fight cards, wrestling shows), as the Sports page shows them. */
-        fun parseFootballLeague(league: League, raw: String, teams: Map<String, TeamInfo>, now: Long = System.currentTimeMillis()): List<SportsEvent> {
-            val arr = JSONObject(raw).optJSONArray("events") ?: return emptyList()
+        fun parseFootballLeague(league: League, raw: String, teams: Map<String, TeamInfo>, now: Long = Clock.System.now().toEpochMilliseconds()): List<SportsEvent> {
+            val arr = JObj(raw).optJArr("events") ?: return emptyList()
             val out = ArrayList<SportsEvent>()
             for (i in 0 until arr.length()) {
-                val e = arr.optJSONObject(i) ?: continue
+                val e = arr.optJObj(i) ?: continue
                 val id = e.str("id") ?: continue
                 val hasTime = e.optBoolean("hasTime", true)
                 val start = if (hasTime) parseIso(e.str("start")) ?: continue else {
                     val p = e.str("start")?.take(10)?.split('-')?.mapNotNull { it.toIntOrNull() }.orEmpty()
                     if (p.size != 3) continue
-                    Calendar.getInstance().apply { clear(); set(p[0], p[1] - 1, p[2], 0, 0, 0) }.timeInMillis
+                    localMidnight(p[0], p[1], p[2]) ?: continue
                 }
                 // An event with a name instead of two teams (a race, a fight card, a wrestling show).
                 if (e.str("home") == null) {
@@ -278,8 +294,8 @@ internal class SportsFeeds {
                         note = if (!hasTime) "Time to be confirmed" else listOfNotNull(e.str("venue"), e.str("city")).joinToString(" · ").ifBlank { null },
                         about = e.str("about"),
                         // A race's finishing order (or a fight card's results), once it's in.
-                        standings = e.optJSONArray("results")?.let { r ->
-                            (0 until r.length()).mapNotNull { r.optJSONObject(it) }.mapNotNull { x ->
+                        standings = e.optJArr("results")?.let { r ->
+                            (0 until r.length()).mapNotNull { r.optJObj(it) }.mapNotNull { x ->
                                 val n = x.str("name") ?: return@mapNotNull null
                                 Standing(x.optInt("pos", 0).takeIf { it > 0 }?.toString() ?: "", n, x.str("detail"))
                             }
@@ -334,17 +350,17 @@ internal class SportsFeeds {
          * A TheSportsDB game file (see [tsdbGameRaw]) in the shape of ESPN's game summary, so the
          * game page shows its goals, team stats and line-ups like any other game's.
          */
-        fun tsdbSummary(raw: String, ev: SportsEvent): JSONObject {
-            val g = JSONObject(raw)
-            val out = JSONObject()
+        fun tsdbSummary(raw: String, ev: SportsEvent): JsonObject {
+            val g = JObj(raw)
+            val out = JObj()
             val homeAbbr = ev.home?.team?.abbr ?: "HOME"
             val awayAbbr = ev.away?.team?.abbr ?: "AWAY"
             var hs = 0
             var aS = 0
-            val plays = JSONArray()
-            g.optJSONArray("moments")?.let { a ->
+            val plays = JArr()
+            g.optJArr("moments")?.let { a ->
                 for (i in 0 until a.length()) {
-                    val m = a.optJSONObject(i) ?: continue
+                    val m = a.optJObj(i) ?: continue
                     val kind = m.str("kind").orEmpty()
                     val detail = m.str("detail").orEmpty()
                     // Goals and tries (not cards, not misses).
@@ -355,37 +371,37 @@ internal class SportsFeeds {
                     val who = m.str("player") ?: kind
                     val text = who + (m.str("assist")?.let { " (assist: $it)" } ?: "") +
                         (detail.takeIf { it.isNotBlank() && !it.equals("Normal Goal", true) }?.let { " · $it" } ?: "")
-                    plays.put(JSONObject()
-                        .put("clock", JSONObject().put("displayValue", m.str("min")?.let { "$it'" } ?: ""))
-                        .put("team", JSONObject().put("abbreviation", if (home) homeAbbr else awayAbbr))
+                    plays.put(JObj()
+                        .put("clock", JObj().put("displayValue", m.str("min")?.let { "$it'" } ?: ""))
+                        .put("team", JObj().put("abbreviation", if (home) homeAbbr else awayAbbr))
                         .put("text", text).put("awayScore", aS).put("homeScore", hs))
                 }
             }
             out.put("scoringPlays", plays)
             val homeId = ev.home?.team?.id.orEmpty()
             val awayId = ev.away?.team?.id.orEmpty()
-            g.optJSONArray("stats")?.let { a ->
-                fun side(home: Boolean) = JSONArray((0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { st ->
+            g.optJArr("stats")?.let { a ->
+                fun side(home: Boolean) = JArr((0 until a.length()).mapNotNull { a.optJObj(it) }.mapNotNull { st ->
                     val name = st.str("name") ?: return@mapNotNull null
-                    val key = name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "")
-                    JSONObject().put("name", key).put("label", name).put("displayValue", st.optString(if (home) "home" else "away"))
+                    val key = name.lowercase().replace(Regex("[^a-z0-9]+"), "")
+                    JObj().put("name", key).put("label", name).put("displayValue", st.optString(if (home) "home" else "away"))
                 })
-                out.put("boxscore", JSONObject().put("teams", JSONArray()
-                    .put(JSONObject().put("homeAway", "away").put("team", JSONObject().put("id", awayId)).put("statistics", side(false)))
-                    .put(JSONObject().put("homeAway", "home").put("team", JSONObject().put("id", homeId)).put("statistics", side(true)))))
+                out.put("boxscore", JObj().put("teams", JArr()
+                    .put(JObj().put("homeAway", "away").put("team", JObj().put("id", awayId)).put("statistics", side(false)))
+                    .put(JObj().put("homeAway", "home").put("team", JObj().put("id", homeId)).put("statistics", side(true)))))
             }
-            g.optJSONObject("lineups")?.let { l ->
-                val rosters = JSONArray()
+            g.optJObj("lineups")?.let { l ->
+                val rosters = JArr()
                 for ((side, id) in listOf("away" to awayId, "home" to homeId)) {
-                    val ps = l.optJSONArray(side) ?: continue
-                    rosters.put(JSONObject().put("team", JSONObject().put("id", id)).put("roster", JSONArray((0 until ps.length()).mapNotNull { ps.optJSONObject(it) }.map { p ->
-                        JSONObject().put("starter", !p.optBoolean("sub")).put("jersey", p.optString("num"))
-                            .put("athlete", JSONObject().put("displayName", p.optString("name")))
+                    val ps = l.optJArr(side) ?: continue
+                    rosters.put(JObj().put("team", JObj().put("id", id)).put("roster", JArr((0 until ps.length()).mapNotNull { ps.optJObj(it) }.map { p ->
+                        JObj().put("starter", !p.optBoolean("sub")).put("jersey", p.optString("num"))
+                            .put("athlete", JObj().put("displayName", p.optString("name")))
                     })))
                 }
                 out.put("rosters", rosters)
             }
-            return out
+            return out.toJson()
         }
 
         /** The schedule file's league keys -> our leagues. */
@@ -402,28 +418,28 @@ internal class SportsFeeds {
          * TheSportsDB's image server) go to [leagueLogos]. Shows already over are marked ended;
          * ones on now count as live until about two hours after their start.
          */
-        fun parseWrestling(raw: String, now: Long = System.currentTimeMillis()): Map<String, List<SportsEvent>> {
-            val root = JSONObject(raw)
-            root.optJSONArray("leagues")?.let { arr ->
+        fun parseWrestling(raw: String, now: Long = Clock.System.now().toEpochMilliseconds()): Map<String, List<SportsEvent>> {
+            val root = JObj(raw)
+            root.optJArr("leagues")?.let { arr ->
                 for (i in 0 until arr.length()) {
-                    val l = arr.optJSONObject(i) ?: continue
+                    val l = arr.optJObj(i) ?: continue
                     val lid = wrestlingLeague(l.str("key"))
-                    l.optJSONArray("brands")?.let { b ->
+                    l.optJArr("brands")?.let { b ->
                         for (j in 0 until b.length()) {
-                            val br = b.optJSONObject(j) ?: continue
+                            val br = b.optJObj(j) ?: continue
                             val word = br.str("word")?.let { SportsCatalog.norm(it).trim() }?.takeIf { it.isNotEmpty() } ?: continue
                             val url = br.str("badge")?.takeIf { it.startsWith("https://") } ?: continue
-                            brandLogos["$lid|$word"] = url
+                            synchronized(logoLock) { brandLogos["$lid|$word"] = url }
                         }
                     }
                     val badge = l.str("badge")?.takeIf { it.startsWith("https://") } ?: continue
-                    leagueLogos[lid] = badge
+                    synchronized(logoLock) { leagueLogos[lid] = badge }
                 }
             }
             val out = HashMap<String, MutableList<SportsEvent>>()
-            val arr = root.optJSONArray("events") ?: return out
+            val arr = root.optJArr("events") ?: return out
             for (i in 0 until arr.length()) {
-                val e = arr.optJSONObject(i) ?: continue
+                val e = arr.optJObj(i) ?: continue
                 // "NXT - October 20th 2026" -> "NXT" (the card shows the date).
                 val name = e.str("name")?.let { withoutAirDate(it) } ?: continue
                 val leagueId = wrestlingLeague(e.str("league"))
@@ -433,7 +449,7 @@ internal class SportsFeeds {
                 val start = if (hasTime) parseIso(e.str("start")) ?: continue else {
                     val p = e.str("start")?.take(10)?.split('-')?.mapNotNull { it.toIntOrNull() }.orEmpty()
                     if (p.size != 3) continue
-                    Calendar.getInstance().apply { clear(); set(p[0], p[1] - 1, p[2], 0, 0, 0) }.timeInMillis
+                    localMidnight(p[0], p[1], p[2]) ?: continue
                 }
                 val end = start + (league?.minutes ?: 120) * 60_000L
                 out.getOrPut(leagueId) { ArrayList() } += SportsEvent(
@@ -460,16 +476,26 @@ internal class SportsFeeds {
             return out
         }
 
-        private val iso = listOf("yyyy-MM-dd'T'HH:mm'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
+        private val ISO_DATE_TIME = Regex("""^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?Z$""")
 
         fun parseIso(s: String?): Long? {
             if (s.isNullOrBlank()) return null
-            for (p in iso) {
-                val f = SimpleDateFormat(p, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC"); isLenient = false }
-                runCatching { return f.parse(s)?.time }
-            }
-            return null
+            val g = ISO_DATE_TIME.matchEntire(s)?.groupValues ?: return null
+            return runCatching {
+                val nanos = if (g[7].isEmpty()) 0 else g[7].padEnd(3, '0').toInt() * 1_000_000
+                LocalDateTime(
+                    g[1].toInt(), g[2].toInt(), g[3].toInt(),
+                    g[4].toInt(), g[5].toInt(), g[6].ifEmpty { "0" }.toInt(), nanos
+                ).toInstant(TimeZone.UTC).toEpochMilliseconds()
+            }.getOrNull()
         }
+
+        private fun localMidnight(year: Int, month: Int, day: Int): Long? = runCatching {
+            LocalDate(year, month, day).atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        }.getOrNull()
+
+        private fun JArr?.strings(): List<String> =
+            this?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } }.orEmpty()
 
         fun hexColor(s: String?): Long? {
             val h = s?.trim()?.removePrefix("#") ?: return null
@@ -477,11 +503,14 @@ internal class SportsFeeds {
             return h.toLongOrNull(16)?.let { 0xFF000000L or it }
         }
 
-        private fun JSONObject.str(name: String): String? = optString(name, "").takeIf { it.isNotBlank() && it != "null" }
+        private fun JObj.str(name: String): String? = optString(name, "").takeIf { it.isNotBlank() && it != "null" }
 
-        fun team(league: League, t: JSONObject?, athlete: JSONObject? = null): TeamInfo? {
+        fun team(league: League, t: JsonObject?, athlete: JsonObject? = null): TeamInfo? =
+            team(league, t?.let { JObj(it) }, athlete?.let { JObj(it) })
+
+        private fun team(league: League, t: JObj?, athlete: JObj? = null): TeamInfo? {
             if (t != null) {
-                val logo = t.str("logo") ?: t.optJSONArray("logos")?.let { pickLogo(it) }
+                val logo = t.str("logo") ?: t.optJArr("logos")?.let { pickLogo(it) }
                 return TeamInfo(
                     leagueId = league.id,
                     id = t.str("id") ?: return null,
@@ -494,7 +523,7 @@ internal class SportsFeeds {
                         clubColor(t.str("displayName") ?: t.str("name") ?: t.str("id").orEmpty()) else null),
                     altColor = hexColor(t.str("alternateColor")),
                     logo = logo,
-                    record = t.optJSONObject("record")?.optJSONArray("items")?.optJSONObject(0)?.str("summary")
+                    record = t.optJObj("record")?.optJArr("items")?.optJObj(0)?.str("summary")
                 )
             }
             if (athlete != null) {
@@ -508,20 +537,20 @@ internal class SportsFeeds {
                     location = null,
                     color = null,
                     altColor = null,
-                    logo = athlete.optJSONObject("headshot")?.str("href") ?: athlete.optJSONObject("flag")?.str("href")
+                    logo = athlete.optJObj("headshot")?.str("href") ?: athlete.optJObj("flag")?.str("href")
                 )
             }
             return null
         }
 
         /** The normal logo (not the one made for dark backgrounds: ours sit on a light disc). */
-        private fun pickLogo(logos: JSONArray): String? {
+        private fun pickLogo(logos: JArr): String? {
             var first: String? = null
             for (i in 0 until logos.length()) {
-                val l = logos.optJSONObject(i) ?: continue
+                val l = logos.optJObj(i) ?: continue
                 val href = l.str("href") ?: continue
                 if (first == null) first = href
-                val rel = l.optJSONArray("rel").strings()
+                val rel = l.optJArr("rel").strings()
                 if ("default" in rel && "dark" !in rel) return href
             }
             return first
@@ -530,9 +559,9 @@ internal class SportsFeeds {
         private val CLOCK_FIRST = Regex("""^(\d{1,2}:\d{2}(?:\.\d)?)\s*-\s*(.+)$""")
 
         fun parseTeams(league: League, raw: String): List<TeamInfo> {
-            val teams = JSONObject(raw).optJSONArray("sports")?.optJSONObject(0)
-                ?.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("teams") ?: return emptyList()
-            return (0 until teams.length()).mapNotNull { i -> team(league, teams.optJSONObject(i)?.optJSONObject("team")) }
+            val teams = JObj(raw).optJArr("sports")?.optJObj(0)
+                ?.optJArr("leagues")?.optJObj(0)?.optJArr("teams") ?: return emptyList()
+            return (0 until teams.length()).mapNotNull { i -> team(league, teams.optJObj(i)?.optJObj("team")) }
                 .filter { it.fullName.isNotBlank() }
         }
 
@@ -540,20 +569,22 @@ internal class SportsFeeds {
          * League logos from the feed (the version made for dark backgrounds when there is one),
          * by league id: shown on the Sports page's game cards.
          */
-        val leagueLogos = java.util.concurrent.ConcurrentHashMap<String, String>()
+        private val logoLock = SynchronizedObject()
+        val leagueLogos = HashMap<String, String>()
 
         /**
          * Logos for shows with their own branding inside a league ("guide/wwe|nxt" -> NXT's logo),
          * from TheSportsDB by address only, like [leagueLogos].
          */
-        val brandLogos = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val brandLogos = HashMap<String, String>()
 
         /** The logo of the show brand [title] names, if [leagueId] has one ("NXT #860" -> NXT's). */
         fun brandLogo(leagueId: String, title: String): String? {
-            if (brandLogos.isEmpty()) return null
+            val entries = synchronized(logoLock) { brandLogos.map { it.key to it.value } }
+            if (entries.isEmpty()) return null
             val t = SportsCatalog.norm(title)
             val prefix = "$leagueId|"
-            for ((k, v) in brandLogos) {
+            for ((k, v) in entries) {
                 if (k.startsWith(prefix) && SportsCatalog.hasWord(t, k.substring(prefix.length))) return v
             }
             return null
@@ -564,13 +595,13 @@ internal class SportsFeeds {
          * says which (a Champions League game in Arsenal's schedule), otherwise under [league].
          */
         fun parseSchedule(league: League, raw: String): List<SportsEvent> {
-            val events = JSONObject(raw).optJSONArray("events") ?: return emptyList()
+            val events = JObj(raw).optJArr("events") ?: return emptyList()
             val prefix = league.espnPath?.substringBefore('/') ?: return emptyList()
             val out = ArrayList<SportsEvent>()
             for (i in 0 until events.length()) {
-                val ev = events.optJSONObject(i) ?: continue
-                val slug = ev.optJSONObject("league")?.str("slug")
-                    ?: ev.optJSONArray("competitions")?.optJSONObject(0)?.optJSONObject("league")?.str("slug")
+                val ev = events.optJObj(i) ?: continue
+                val slug = ev.optJObj("league")?.str("slug")
+                    ?: ev.optJArr("competitions")?.optJObj(0)?.optJObj("league")?.str("slug")
                 val own = slug?.let { SportsCatalog.league("$prefix/$it") }?.takeIf { it.espnPath != null } ?: league
                 runCatching { parseEvent(own, ev) }.getOrNull()?.let { out += it }
             }
@@ -578,39 +609,40 @@ internal class SportsFeeds {
         }
 
         fun parseScoreboard(league: League, raw: String): List<SportsEvent> {
-            val root = JSONObject(raw)
-            if (!leagueLogos.containsKey(league.id)) runCatching {
-                val logos = root.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("logos")
+            val root = JObj(raw)
+            val hasLogo = synchronized(logoLock) { leagueLogos.containsKey(league.id) }
+            if (!hasLogo) runCatching {
+                val logos = root.optJArr("leagues")?.optJObj(0)?.optJArr("logos")
                 if (logos != null && logos.length() > 0) {
                     var pick: String? = null
                     for (i in 0 until logos.length()) {
-                        val l = logos.optJSONObject(i) ?: continue
+                        val l = logos.optJObj(i) ?: continue
                         val href = l.optString("href").takeIf { it.startsWith("http") } ?: continue
-                        val rel = l.optJSONArray("rel")?.toString().orEmpty()
+                        val rel = l.optJArr("rel")?.toString().orEmpty()
                         if (pick == null) pick = href
                         if ("dark" in rel) { pick = href; break }
                     }
-                    pick?.let { leagueLogos[league.id] = it }
+                    pick?.let { u -> synchronized(logoLock) { leagueLogos[league.id] = u } }
                 }
             }
-            val events = root.optJSONArray("events") ?: return emptyList()
+            val events = root.optJArr("events") ?: return emptyList()
             val out = ArrayList<SportsEvent>()
             for (i in 0 until events.length()) {
-                val ev = events.optJSONObject(i) ?: continue
+                val ev = events.optJObj(i) ?: continue
                 runCatching { parseEvent(league, ev) }.getOrNull()?.let { out += it }
             }
             return out
         }
 
-        private fun parseEvent(league: League, ev: JSONObject): SportsEvent? {
+        private fun parseEvent(league: League, ev: JObj): SportsEvent? {
             val espnId = ev.str("id") ?: return null
             val start = parseIso(ev.str("date")) ?: return null
             val end = parseIso(ev.str("endDate"))
-            val comp = ev.optJSONArray("competitions")?.optJSONObject(0)
+            val comp = ev.optJArr("competitions")?.optJObj(0)
             // An event with several sessions (practice, qualifying, the race): the event's own status.
-            val st = if (league.kind == LeagueKind.EVENT) ev.optJSONObject("status") ?: comp?.optJSONObject("status")
-            else comp?.optJSONObject("status") ?: ev.optJSONObject("status")
-            val type = st?.optJSONObject("type")
+            val st = if (league.kind == LeagueKind.EVENT) ev.optJObj("status") ?: comp?.optJObj("status")
+            else comp?.optJObj("status") ?: ev.optJObj("status")
+            val type = st?.optJObj("type")
             val stateRaw = type?.str("state")
             val name = type?.str("name").orEmpty()
             val state = when {
@@ -620,7 +652,7 @@ internal class SportsFeeds {
                 else -> GameState.PRE
             }
             // Cricket says where the match stands ("India need 45 runs", "Australia won by 5 wickets").
-            val short = (if (league.sport == Sport.CRICKET) st?.str("summary") ?: ev.optJSONObject("status")?.str("summary") else null)
+            val short = (if (league.sport == Sport.CRICKET) st?.str("summary") ?: ev.optJObj("status")?.str("summary") else null)
                 ?: type?.str("shortDetail") ?: type?.str("detail")
             val status = when (state) {
                 GameState.LIVE -> short?.let { s -> CLOCK_FIRST.matchEntire(s)?.let { "${it.groupValues[2]} · ${it.groupValues[1]}" } ?: s }
@@ -633,15 +665,15 @@ internal class SportsFeeds {
             val progress = if (state == GameState.LIVE) progressOf(league, period, clock, st?.str("displayClock")) else null
 
             val broadcasts = LinkedHashSet<String>()
-            comp?.optJSONArray("broadcasts")?.let { a ->
-                for (b in 0 until a.length()) broadcasts += a.optJSONObject(b)?.optJSONArray("names").strings()
+            comp?.optJArr("broadcasts")?.let { a ->
+                for (b in 0 until a.length()) broadcasts += a.optJObj(b)?.optJArr("names").strings()
             }
-            comp?.optJSONArray("geoBroadcasts")?.let { a ->
-                for (b in 0 until a.length()) a.optJSONObject(b)?.optJSONObject("media")?.str("shortName")?.let { broadcasts += it }
+            comp?.optJArr("geoBroadcasts")?.let { a ->
+                for (b in 0 until a.length()) a.optJObj(b)?.optJObj("media")?.str("shortName")?.let { broadcasts += it }
             }
-            val venue = comp?.optJSONObject("venue")?.str("fullName") ?: ev.optJSONObject("circuit")?.str("fullName")
-            val week = ev.optJSONObject("week")?.optInt("number", 0)?.takeIf { it > 0 }?.let { "Week $it" }
-            val headline = comp?.optJSONArray("notes")?.optJSONObject(0)?.str("headline")
+            val venue = comp?.optJObj("venue")?.str("fullName") ?: ev.optJObj("circuit")?.str("fullName")
+            val week = ev.optJObj("week")?.optInt("number", 0)?.takeIf { it > 0 }?.let { "Week $it" }
+            val headline = comp?.optJArr("notes")?.optJObj(0)?.str("headline")
 
             if (league.kind == LeagueKind.EVENT) {
                 // A race weekend (practice, qualifying, the race): go by its sessions, each with
@@ -657,7 +689,7 @@ internal class SportsFeeds {
                 // done (tennis does every evening). It isn't over until its last day.
                 // Likewise "not started" between a tournament's first day and its last (no match on
                 // yet that day): it's under way.
-                val nowMs = System.currentTimeMillis()
+                val nowMs = Clock.System.now().toEpochMilliseconds()
                 // (The end date is the start of the last day, so the last day counts too.)
                 val underWay = multiDay && end != null && end + 24 * 3_600_000L > nowMs && start <= nowMs
                 val evState = if (underWay && (state == GameState.POST || state == GameState.PRE)) GameState.LIVE else state
@@ -674,7 +706,7 @@ internal class SportsFeeds {
                     broadcasts = broadcasts.toList(),
                     espnId = espnId,
                     endMs = end,
-                    note = if (multiDay && end != null) "Until " + SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(java.util.Date(end)) else null,
+                    note = if (multiDay && end != null) "Until " + formatEeeDMMM(end) else null,
                     standings = runCatching {
                         when {
                             // Tennis matches, a fight card's bouts: two at a time.
@@ -686,29 +718,29 @@ internal class SportsFeeds {
                 )
             }
 
-            val competitors = comp?.optJSONArray("competitors") ?: return null
+            val competitors = comp?.optJArr("competitors") ?: return null
             var home: Side? = null
             var away: Side? = null
             for (c in 0 until competitors.length()) {
-                val co = competitors.optJSONObject(c) ?: continue
-                val team = team(league, co.optJSONObject("team"), co.optJSONObject("athlete")) ?: continue
+                val co = competitors.optJObj(c) ?: continue
+                val team = team(league, co.optJObj("team"), co.optJObj("athlete")) ?: continue
                 val scoreAny = co.opt("score")
                 val score = when (scoreAny) {
-                    is JSONObject -> scoreAny.str("displayValue")
+                    is JObj -> scoreAny.str("displayValue")
                     is String -> scoreAny.takeIf { it.isNotBlank() }
                     is Number -> scoreAny.toInt().toString()
                     else -> null
                 }?.takeIf { state != GameState.PRE }
-                val periods = co.optJSONArray("linescores")?.let { a ->
+                val periods = co.optJArr("linescores")?.let { a ->
                     (0 until a.length()).mapNotNull { k ->
-                        val l = a.optJSONObject(k) ?: return@mapNotNull null
+                        val l = a.optJObj(k) ?: return@mapNotNull null
                         l.str("displayValue") ?: l.optDouble("value", Double.NaN).takeIf { !it.isNaN() }?.toInt()?.toString()
                     }
                 }.orEmpty()
                 val side = Side(
                     team = team,
                     score = score,
-                    record = co.optJSONArray("records")?.optJSONObject(0)?.str("summary"),
+                    record = co.optJArr("records")?.optJObj(0)?.str("summary"),
                     winner = co.optBoolean("winner", false),
                     home = co.str("homeAway") == "home",
                     periods = periods
@@ -718,7 +750,7 @@ internal class SportsFeeds {
             val h: Side = home ?: return null
             val a: Side = away ?: return null
 
-            val situation = comp?.optJSONObject("situation")?.let { s ->
+            val situation = comp?.optJObj("situation")?.let { s ->
                 val dd = s.str("downDistanceText") ?: s.str("shortDownDistanceText")
                 val pos = s.str("possession")
                 val who = listOf(h, a).firstOrNull { it.team.id == pos }?.team?.abbr
@@ -752,11 +784,11 @@ internal class SportsFeeds {
         private class RaceSession(val label: String, val start: Long, val state: String, val minutes: Int, val race: Boolean)
 
         /** A session's name as people say it: "Practice 1", "Qualifying", "Sprint", "Race". */
-        private fun sessionOf(c: JSONObject, raceMinutes: Int): RaceSession? {
+        private fun sessionOf(c: JObj, raceMinutes: Int): RaceSession? {
             val at = parseIso(c.str("date")) ?: return null
-            val t = c.optJSONObject("type")
+            val t = c.optJObj("type")
             val abbr = t?.str("abbreviation").orEmpty()
-            val words = listOfNotNull(abbr, t?.str("text"), t?.str("name")).joinToString(" ").lowercase(Locale.ROOT)
+            val words = listOfNotNull(abbr, t?.str("text"), t?.str("name")).joinToString(" ").lowercase()
             val practice = Regex("""\bfp\s?(\d)|practice\s?(\d)?""").find(words)
             val (label, minutes) = when {
                 Regex("""\b(ss|sq)\b|sprint (shootout|qual)""").containsMatchIn(words) -> "Sprint Qualifying" to 45
@@ -769,7 +801,7 @@ internal class SportsFeeds {
                 Regex("""\brace\b""").containsMatchIn(words) || words.trim() == "r" -> "Race" to raceMinutes
                 else -> (t?.str("text") ?: abbr.ifBlank { "Session" }) to 60
             }
-            val state = c.optJSONObject("status")?.optJSONObject("type")?.str("state") ?: "pre"
+            val state = c.optJObj("status")?.optJObj("type")?.str("state") ?: "pre"
             return RaceSession(label, at, state, minutes, label == "Race")
         }
 
@@ -779,16 +811,16 @@ internal class SportsFeeds {
          * its sessions with times; the weekend as a whole is used then.
          */
         private fun raceWeekend(
-            league: League, ev: JSONObject, espnId: String, weekendState: GameState,
+            league: League, ev: JObj, espnId: String, weekendState: GameState,
             broadcasts: List<String>, subtitle: String?
         ): SportsEvent? {
             if (weekendState == GameState.OFF) return null
-            val comps = ev.optJSONArray("competitions") ?: return null
-            val sessions = (0 until comps.length()).mapNotNull { comps.optJSONObject(it)?.let { c -> sessionOf(c, league.minutes) } }
+            val comps = ev.optJArr("competitions") ?: return null
+            val sessions = (0 until comps.length()).mapNotNull { comps.optJObj(it)?.let { c -> sessionOf(c, league.minutes) } }
                 .sortedBy { it.start }
             if (sessions.isEmpty()) return null
             val race = sessions.lastOrNull { it.race } ?: sessions.last()
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             fun endOf(s: RaceSession) = s.start + s.minutes * 60_000L
             // The feed can leave a session "on" for hours after it ended: past twice its length, it's over.
             fun on(s: RaceSession) = s.state == "in" && now < s.start + s.minutes * 2 * 60_000L
@@ -797,7 +829,6 @@ internal class SportsFeeds {
             val live = sessions.lastOrNull { on(it) }
             val raceDone = over(race)
             val next = sessions.firstOrNull { !over(it) && !on(it) && it.start + 30 * 60_000L > now }
-            val dayFormat = SimpleDateFormat("EEEE", Locale.getDefault())
             val (state, at, session) = when {
                 live != null -> Triple(GameState.LIVE, live.start, live)
                 raceDone -> Triple(GameState.POST, race.start, race)
@@ -808,7 +839,7 @@ internal class SportsFeeds {
                 GameState.LIVE -> if (session.race) "Race · Live" else "${session.label} · Live"
                 GameState.PRE -> when {
                     session.race -> "Race"
-                    else -> "Next: ${session.label} · Race ${dayFormat.format(java.util.Date(race.start))}"
+                    else -> "Next: ${session.label} · Race ${formatWeekday(race.start)}"
                 }
                 else -> null
             }
@@ -836,28 +867,28 @@ internal class SportsFeeds {
          * the race itself when the event has practice and qualifying too, otherwise the session
          * with the most drivers or players.
          */
-        private fun standingsOf(ev: JSONObject): List<Standing> {
-            val comps = ev.optJSONArray("competitions") ?: return emptyList()
-            val all = (0 until comps.length()).mapNotNull { comps.optJSONObject(it) }
-                .filter { (it.optJSONArray("competitors")?.length() ?: 0) >= 3 }
+        private fun standingsOf(ev: JObj): List<Standing> {
+            val comps = ev.optJArr("competitions") ?: return emptyList()
+            val all = (0 until comps.length()).mapNotNull { comps.optJObj(it) }
+                .filter { (it.optJArr("competitors")?.length() ?: 0) >= 3 }
             if (all.isEmpty()) return emptyList()
-            fun isRace(c: JSONObject): Boolean {
-                val t = c.optJSONObject("type")
-                val words = listOfNotNull(t?.str("abbreviation"), t?.str("text"), t?.str("name")).joinToString(" ").lowercase(Locale.ROOT)
+            fun isRace(c: JObj): Boolean {
+                val t = c.optJObj("type")
+                val words = listOfNotNull(t?.str("abbreviation"), t?.str("text"), t?.str("name")).joinToString(" ").lowercase()
                 return Regex("""\brace\b""").containsMatchIn(words) || words.trim() == "r"
             }
-            val started = all.filter { c -> c.optJSONObject("status")?.optJSONObject("type")?.str("state") in setOf("in", "post") }
+            val started = all.filter { c -> c.optJObj("status")?.optJObj("type")?.str("state") in setOf("in", "post") }
             val pick = started.lastOrNull { isRace(it) } ?: all.lastOrNull { isRace(it) && it in started }
-                ?: started.maxByOrNull { it.optJSONArray("competitors")?.length() ?: 0 } ?: return emptyList()
-            val list = pick.optJSONArray("competitors") ?: return emptyList()
+                ?: started.maxByOrNull { it.optJArr("competitors")?.length() ?: 0 } ?: return emptyList()
+            val list = pick.optJArr("competitors") ?: return emptyList()
             val rows = (0 until list.length()).mapNotNull { i ->
-                val co = list.optJSONObject(i) ?: return@mapNotNull null
-                val name = co.optJSONObject("athlete")?.let { it.str("displayName") ?: it.str("shortName") ?: it.str("fullName") }
-                    ?: co.optJSONObject("team")?.let { it.str("displayName") ?: it.str("name") }
+                val co = list.optJObj(i) ?: return@mapNotNull null
+                val name = co.optJObj("athlete")?.let { it.str("displayName") ?: it.str("shortName") ?: it.str("fullName") }
+                    ?: co.optJObj("team")?.let { it.str("displayName") ?: it.str("name") }
                     ?: return@mapNotNull null
                 val order = co.optInt("order", 0).takeIf { it > 0 } ?: (i + 1)
                 val score = when (val sc = co.opt("score")) {
-                    is JSONObject -> sc.str("displayValue")
+                    is JObj -> sc.str("displayValue")
                     is String -> sc.takeIf { it.isNotBlank() }
                     else -> null
                 }?.takeIf { it != "0" && it != "-" }
@@ -870,31 +901,31 @@ internal class SportsFeeds {
          * A tennis tournament's matches (the feed groups them by draw: men's singles, women's…):
          * the ones on now, then today's results, then the next ones. "Sinner def. Rune", "6-4 6-3".
          */
-        private fun matchesOf(ev: JSONObject, mainFirst: Boolean = false): List<Standing> {
-            val comps = ArrayList<JSONObject>()
-            ev.optJSONArray("groupings")?.let { g ->
+        private fun matchesOf(ev: JObj, mainFirst: Boolean = false): List<Standing> {
+            val comps = ArrayList<JObj>()
+            ev.optJArr("groupings")?.let { g ->
                 for (i in 0 until g.length()) {
-                    val cs = g.optJSONObject(i)?.optJSONArray("competitions") ?: continue
-                    for (j in 0 until cs.length()) cs.optJSONObject(j)?.let { comps += it }
+                    val cs = g.optJObj(i)?.optJArr("competitions") ?: continue
+                    for (j in 0 until cs.length()) cs.optJObj(j)?.let { comps += it }
                 }
             }
-            ev.optJSONArray("competitions")?.let { cs -> for (j in 0 until cs.length()) cs.optJSONObject(j)?.let { comps += it } }
+            ev.optJArr("competitions")?.let { cs -> for (j in 0 until cs.length()) cs.optJObj(j)?.let { comps += it } }
             class M(val state: String, val at: Long, val line: Standing)
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             val all = comps.mapNotNull { c ->
-                val cos = c.optJSONArray("competitors") ?: return@mapNotNull null
+                val cos = c.optJArr("competitors") ?: return@mapNotNull null
                 if (cos.length() != 2) return@mapNotNull null
-                fun name(co: JSONObject?) = co?.optJSONObject("athlete")?.let { it.str("shortName") ?: it.str("displayName") }
-                    ?: co?.optJSONObject("team")?.str("displayName")
-                val a = cos.optJSONObject(0)
-                val b = cos.optJSONObject(1)
+                fun name(co: JObj?) = co?.optJObj("athlete")?.let { it.str("shortName") ?: it.str("displayName") }
+                    ?: co?.optJObj("team")?.str("displayName")
+                val a = cos.optJObj(0)
+                val b = cos.optJObj(1)
                 val an = name(a) ?: return@mapNotNull null
                 val bn = name(b) ?: return@mapNotNull null
-                val st = c.optJSONObject("status")?.optJSONObject("type")
+                val st = c.optJObj("status")?.optJObj("type")
                 val state = st?.str("state") ?: "pre"
                 val at = parseIso(c.str("date") ?: c.str("startDate")) ?: 0L
-                fun sets(x: JSONObject?) = x?.optJSONArray("linescores")?.let { ls ->
-                    (0 until ls.length()).mapNotNull { k -> ls.optJSONObject(k)?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }?.toInt() }
+                fun sets(x: JObj?) = x?.optJArr("linescores")?.let { ls ->
+                    (0 until ls.length()).mapNotNull { k -> ls.optJObj(k)?.optDouble("value", Double.NaN)?.takeIf { !it.isNaN() }?.toInt() }
                 }.orEmpty()
                 val aw = a?.optBoolean("winner", false) == true
                 val bw = b?.optBoolean("winner", false) == true
@@ -904,7 +935,7 @@ internal class SportsFeeds {
                 val fs = if (bw) sets(b) else sets(a)
                 val ss = if (bw) sets(a) else sets(b)
                 val score = fs.zip(ss).joinToString(" ") { (x, y) -> "$x-$y" }
-                val round = (c.optJSONObject("round")?.str("displayName") ?: c.optJSONObject("type")?.str("abbreviation"))?.let { r ->
+                val round = (c.optJObj("round")?.str("displayName") ?: c.optJObj("type")?.str("abbreviation"))?.let { r ->
                     // Short, for the narrow column: "Quarterfinal" -> "QF", "Round of 16" -> "R16".
                     when {
                         r.contains("quarter", true) -> "QF"
@@ -917,7 +948,7 @@ internal class SportsFeeds {
                 val line = when (state) {
                     "post" -> Standing(round.orEmpty(), if (aw || bw) "$first def. $second" else "$first v $second", score.ifBlank { st?.str("shortDetail") })
                     "in" -> Standing("LIVE", "$an v $bn", score.ifBlank { st?.str("shortDetail") })
-                    else -> Standing(round.orEmpty(), "$an v $bn", if (at > 0) SimpleDateFormat("EEE", Locale.getDefault()).format(java.util.Date(at)) + " " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at)) else null)
+                    else -> Standing(round.orEmpty(), "$an v $bn", if (at > 0) formatEeeTime(at) else null)
                 }
                 M(state, at, line)
             }
@@ -952,17 +983,19 @@ internal class SportsFeeds {
             }
         }
 
-        fun parseSummary(root: JSONObject): List<ScoringPlay> {
+        fun parseSummary(root: JsonObject): List<ScoringPlay> = parseSummary(JObj(root))
+
+        private fun parseSummary(root: JObj): List<ScoringPlay> {
             val out = ArrayList<ScoringPlay>()
-            root.optJSONArray("scoringPlays")?.let { a ->
+            root.optJArr("scoringPlays")?.let { a ->
                 for (i in 0 until a.length()) {
-                    val p = a.optJSONObject(i) ?: continue
-                    val period = p.optJSONObject("period")?.optInt("number", 0) ?: 0
-                    val clock = p.optJSONObject("clock")?.str("displayValue")
-                    val type = p.optJSONObject("scoringType")?.str("abbreviation") ?: p.optJSONObject("type")?.str("abbreviation")
+                    val p = a.optJObj(i) ?: continue
+                    val period = p.optJObj("period")?.optInt("number", 0) ?: 0
+                    val clock = p.optJObj("clock")?.str("displayValue")
+                    val type = p.optJObj("scoringType")?.str("abbreviation") ?: p.optJObj("type")?.str("abbreviation")
                     out += ScoringPlay(
                         clock = listOfNotNull(if (period > 0) periodLabel(period) else null, clock).joinToString(" "),
-                        teamAbbr = p.optJSONObject("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
+                        teamAbbr = p.optJObj("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
                         text = listOfNotNull(type, p.str("text")).joinToString(" · "),
                         awayScore = p.opt("awayScore")?.toString(),
                         homeScore = p.opt("homeScore")?.toString()
@@ -970,59 +1003,59 @@ internal class SportsFeeds {
                 }
             }
             // Hockey, baseball, basketball: no scoring list, but every play, with scoring ones marked.
-            if (out.isEmpty()) root.optJSONArray("plays")?.let { a ->
+            if (out.isEmpty()) root.optJArr("plays")?.let { a ->
                 val abbrs = HashMap<String, String>()
-                root.optJSONObject("header")?.optJSONArray("competitions")?.optJSONObject(0)?.optJSONArray("competitors")?.let { cs ->
+                root.optJObj("header")?.optJArr("competitions")?.optJObj(0)?.optJArr("competitors")?.let { cs ->
                     for (i in 0 until cs.length()) {
-                        val t = cs.optJSONObject(i)?.optJSONObject("team") ?: continue
+                        val t = cs.optJObj(i)?.optJObj("team") ?: continue
                         val id = t.str("id") ?: continue
                         abbrs[id] = t.str("abbreviation") ?: t.str("shortDisplayName") ?: continue
                     }
                 }
                 for (i in 0 until a.length()) {
-                    val p = a.optJSONObject(i) ?: continue
+                    val p = a.optJObj(i) ?: continue
                     if (!p.optBoolean("scoringPlay", false)) continue
-                    val per = p.optJSONObject("period")
+                    val per = p.optJObj("period")
                     val periodText = (per?.str("displayValue")?.replace(Regex("""\s*(Period|Quarter|Half)$""", RegexOption.IGNORE_CASE), ""))
                         ?: per?.optInt("number", 0)?.takeIf { it > 0 }?.let { periodLabel(it) }
-                    val clock = p.optJSONObject("clock")?.str("displayValue")
-                    val team = p.optJSONObject("team")?.let { it.str("abbreviation") ?: it.str("id")?.let { id -> abbrs[id] } }
+                    val clock = p.optJObj("clock")?.str("displayValue")
+                    val team = p.optJObj("team")?.let { it.str("abbreviation") ?: it.str("id")?.let { id -> abbrs[id] } }
                     out += ScoringPlay(
                         clock = listOfNotNull(periodText, clock?.takeIf { it != "0:00" || periodText == null }).joinToString(" "),
                         teamAbbr = team,
-                        text = p.str("text") ?: p.optJSONObject("type")?.str("text") ?: "Score",
+                        text = p.str("text") ?: p.optJObj("type")?.str("text") ?: "Score",
                         awayScore = p.opt("awayScore")?.toString(),
                         homeScore = p.opt("homeScore")?.toString()
                     )
                 }
             }
-            if (out.isEmpty()) root.optJSONArray("keyEvents")?.let { a ->
+            if (out.isEmpty()) root.optJArr("keyEvents")?.let { a ->
                 for (i in 0 until a.length()) {
-                    val p = a.optJSONObject(i) ?: continue
+                    val p = a.optJObj(i) ?: continue
                     // Goals, and rugby's tries, conversions, penalty and drop goals (no "scoring" flag there).
-                    val kind = p.optJSONObject("type")?.str("text").orEmpty()
+                    val kind = p.optJObj("type")?.str("text").orEmpty()
                     val goal = p.optBoolean("scoringPlay", false) ||
                         (SCORE_WORDS.containsMatchIn(kind) && !NOT_SCORED.containsMatchIn(kind))
                     if (!goal) continue
                     out += ScoringPlay(
-                        clock = p.optJSONObject("clock")?.str("displayValue").orEmpty(),
-                        teamAbbr = p.optJSONObject("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
-                        text = p.str("text") ?: p.optJSONObject("type")?.str("text") ?: "Goal",
+                        clock = p.optJObj("clock")?.str("displayValue").orEmpty(),
+                        teamAbbr = p.optJObj("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
+                        text = p.str("text") ?: p.optJObj("type")?.str("text") ?: "Goal",
                         awayScore = null,
                         homeScore = null
                     )
                 }
             }
             // Some summaries (college sports) only list a game's moments under its header.
-            if (out.isEmpty()) root.optJSONObject("header")?.optJSONArray("competitions")?.optJSONObject(0)?.optJSONArray("details")?.let { a ->
+            if (out.isEmpty()) root.optJObj("header")?.optJArr("competitions")?.optJObj(0)?.optJArr("details")?.let { a ->
                 for (i in 0 until a.length()) {
-                    val p = a.optJSONObject(i) ?: continue
+                    val p = a.optJObj(i) ?: continue
                     if (!p.optBoolean("scoringPlay", false)) continue
-                    val who = p.optJSONArray("athletesInvolved")?.optJSONObject(0)?.let { it.str("displayName") ?: it.str("shortName") }
+                    val who = p.optJArr("athletesInvolved")?.optJObj(0)?.let { it.str("displayName") ?: it.str("shortName") }
                     out += ScoringPlay(
-                        clock = p.optJSONObject("clock")?.str("displayValue").orEmpty(),
-                        teamAbbr = p.optJSONObject("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
-                        text = listOfNotNull(p.optJSONObject("type")?.str("text"), who).joinToString(" · ").ifBlank { "Score" },
+                        clock = p.optJObj("clock")?.str("displayValue").orEmpty(),
+                        teamAbbr = p.optJObj("team")?.let { it.str("abbreviation") ?: it.str("displayName") },
+                        text = listOfNotNull(p.optJObj("type")?.str("text"), who).joinToString(" · ").ifBlank { "Score" },
                         awayScore = null,
                         homeScore = null
                     )
@@ -1039,10 +1072,10 @@ internal class SportsFeeds {
 
         /** sporting-events.org: date-only (or dated and timed) events for a sport ESPN doesn't cover. */
         fun parseFixtures(league: League, raw: String): List<SportsEvent> {
-            val arr = JSONObject(raw).optJSONArray("events") ?: return emptyList()
+            val arr = JObj(raw).optJArr("events") ?: return emptyList()
             val out = ArrayList<SportsEvent>()
             for (i in 0 until arr.length()) {
-                val e = arr.optJSONObject(i) ?: continue
+                val e = arr.optJObj(i) ?: continue
                 val date = e.str("date_utc") ?: continue
                 val time = e.str("time_utc")
                 val name = e.str("fixture") ?: continue
@@ -1052,7 +1085,7 @@ internal class SportsFeeds {
                     // A date only: that day on the TV's own calendar.
                     val p = date.split('-').mapNotNull { it.toIntOrNull() }
                     if (p.size != 3) continue
-                    Calendar.getInstance().apply { clear(); set(p[0], p[1] - 1, p[2], 0, 0, 0) }.timeInMillis
+                    localMidnight(p[0], p[1], p[2]) ?: continue
                 }
                 val home = e.str("home_team")
                 val awayTeam = e.str("away_team")
@@ -1094,7 +1127,7 @@ internal object OtherFeeds {
     private const val HOCKEYTECH = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&fmt=json&lang=en"
     private const val MLB = "https://statsapi.mlb.com/api/v1/"
     private val CRICKET_FORMATS = setOf("Test", "ODI", "T20I")
-    private val EASTERN: TimeZone = TimeZone.getTimeZone("America/New_York")
+    private val EASTERN: TimeZone = TimeZone.of("America/New_York")
 
     /** HockeyTech's league codes and the public keys their own sites use. */
     private val HOCKEYTECH_KEYS = mapOf(
@@ -1105,7 +1138,7 @@ internal object OtherFeeds {
 
     /** These feeds have no team colours: a steady one per team, from its name. */
     private val COLOURS = listOf("B71C1C", "0D47A1", "1B5E20", "4A148C", "E65100", "006064", "880E4F", "263238", "33691E", "1A237E", "BF360C", "3E2723")
-    private fun colourOf(name: String) = COLOURS[Math.floorMod(name.lowercase(Locale.ROOT).hashCode(), COLOURS.size)]
+    private fun colourOf(name: String) = COLOURS[name.lowercase().hashCode().mod(COLOURS.size)]
 
     fun handles(path: String?): Boolean = path != null &&
         (path.startsWith("cricket/") || path.startsWith("hockeytech/") || path.startsWith("milb/"))
@@ -1114,13 +1147,17 @@ internal object OtherFeeds {
     fun espnExtras(path: String?): Boolean = path != null && path != "cricket/panel"
 
     private class Kept(val at: Long, val value: Any)
-    private val kept = java.util.concurrent.ConcurrentHashMap<String, Kept>()
+    private val keptLock = SynchronizedObject()
+    private val kept = HashMap<String, Kept>()
 
-    private fun <T : Any> keep(key: String, maxAgeMs: Long, load: () -> T): T {
-        val k = kept[key]
+    private suspend fun <T : Any> keep(key: String, maxAgeMs: Long, load: suspend () -> T): T {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val k = synchronized(keptLock) { kept[key] }
         @Suppress("UNCHECKED_CAST")
-        if (k != null && System.currentTimeMillis() - k.at < maxAgeMs) return k.value as T
-        return load().also { kept[key] = Kept(System.currentTimeMillis(), it) }
+        if (k != null && now - k.at < maxAgeMs) return k.value as T
+        val loaded = load()
+        synchronized(keptLock) { kept[key] = Kept(Clock.System.now().toEpochMilliseconds(), loaded) }
+        return loaded
     }
 
     // ------------------------------------------------------------------ days asked for
@@ -1129,27 +1166,40 @@ internal object OtherFeeds {
     private fun span(from: String, to: String): Pair<String, String> =
         (if (from.length == 6) from + "01" else from) to (if (to.length == 6) to + "31" else to)
 
-    private fun dayKey(ms: Long): String = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = EASTERN }.format(java.util.Date(ms))
+    private fun dayKey(ms: Long): String {
+        val dt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(EASTERN)
+        return "${year4(dt.year)}${twoDigits(dt.month.ordinal + 1)}${twoDigits(dt.day)}"
+    }
 
     private fun isoMs(s: String?): Long? {
         if (s.isNullOrBlank()) return null
-        return runCatching { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
-            ?: runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
-            ?: runCatching { java.time.OffsetDateTime.parse(s.replace(" ", "T") + "Z").toInstant().toEpochMilli() }.getOrNull()
-            ?: runCatching { java.time.Instant.parse(if (s.length == 17 && s.endsWith("Z")) s.dropLast(1) + ":00Z" else s).toEpochMilli() }.getOrNull()
+        return runCatching { Instant.parse(s).toEpochMilliseconds() }.getOrNull()
+            ?: runCatching { Instant.parse(s.replace(" ", "T") + "Z").toEpochMilliseconds() }.getOrNull()
+            ?: runCatching { Instant.parse(if (s.length == 17 && s.endsWith("Z")) s.dropLast(1) + ":00Z" else s).toEpochMilliseconds() }.getOrNull()
     }
 
-    private fun isoOut(ms: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
+    private fun isoOut(ms: Long): String {
+        val dt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.UTC)
+        return "${year4(dt.year)}-${twoDigits(dt.month.ordinal + 1)}-${twoDigits(dt.day)}T${twoDigits(dt.hour)}:${twoDigits(dt.minute)}:${twoDigits(dt.second)}Z"
+    }
+
+    private fun ymdStartMs(s: String): Long? {
+        if (s.length != 8) return null
+        val y = s.substring(0, 4).toIntOrNull() ?: return null
+        val m = s.substring(4, 6).toIntOrNull() ?: return null
+        val d = s.substring(6, 8).toIntOrNull() ?: return null
+        return runCatching { LocalDate(y, m, d).atStartOfDayIn(EASTERN).toEpochMilliseconds() }.getOrNull()
+    }
 
     private fun inSpan(ms: Long?, span: Pair<String, String>): Boolean {
         val d = dayKey(ms ?: return false)
         return d >= span.first && d <= span.second
     }
 
-    private fun eventsJson(list: List<JSONObject>): String = JSONObject().put("events", JSONArray(list)).toString()
+    private fun eventsJson(list: List<JObj>): String = JObj().put("events", JArr(list)).toString()
 
     /** The scoreboard for days [from]..[to] ("yyyyMMdd" or "yyyyMM"), in ESPN's shape. */
-    fun scoreboard(path: String, from: String, to: String, get: (String) -> String): String {
+    suspend fun scoreboard(path: String, from: String, to: String, get: suspend (String) -> String): String {
         val span = span(from, to)
         return when {
             path == "cricket/panel" -> eventsJson(cricketPanel(span, get))
@@ -1160,54 +1210,54 @@ internal object OtherFeeds {
     }
 
     /** Today and the days either side (the feed's own pick, for ESPN). */
-    fun scoreboardNow(path: String, get: (String) -> String): String {
-        val now = System.currentTimeMillis()
+    suspend fun scoreboardNow(path: String, get: suspend (String) -> String): String {
+        val now = Clock.System.now().toEpochMilliseconds()
         return scoreboard(path, dayKey(now - 86_400_000L), dayKey(now + 86_400_000L), get)
     }
 
     /** A league's teams, in the shape of ESPN's teams list. */
-    fun teams(path: String, get: (String) -> String): String {
-        val teams: List<JSONObject> = when {
+    suspend fun teams(path: String, get: suspend (String) -> String): String {
+        val teams: List<JObj> = when {
             // International cricket: the countries playing in the last and next fortnight.
             path == "cricket/panel" -> panelDays(-14, 14, get)
-                .flatMap { ev -> competitorsOf(ev).mapNotNull { it.optJSONObject("team") } }.distinctBy { it.optString("id") }
+                .flatMap { ev -> competitorsOf(ev).mapNotNull { it.optJObj("team") } }.distinctBy { it.optString("id") }
             path.startsWith("cricket/") -> {
-                val now = System.currentTimeMillis()
+                val now = Clock.System.now().toEpochMilliseconds()
                 val y = dayKey(now).take(4).toInt()
                 val evs = cricketSeason(path.removePrefix("cricket/"), "${y - 1}0101" to "${y}1231", get)
-                evs.flatMap { ev -> competitorsOf(ev).mapNotNull { it.optJSONObject("team") } }.distinctBy { it.optString("id") }
+                evs.flatMap { ev -> competitorsOf(ev).mapNotNull { it.optJObj("team") } }.distinctBy { it.optString("id") }
             }
             path.startsWith("hockeytech/") -> hockeyTechTeams(path.removePrefix("hockeytech/"), get)
             else -> milbTeams(path.removePrefix("milb/"), get)
         }
-        val wrapped = JSONArray(teams.map { JSONObject().put("team", it) })
-        return JSONObject().put("sports", JSONArray().put(JSONObject().put("leagues", JSONArray().put(JSONObject().put("teams", wrapped))))).toString()
+        val wrapped = JArr(teams.map { JObj().put("team", it) })
+        return JObj().put("sports", JArr().put(JObj().put("leagues", JArr().put(JObj().put("teams", wrapped))))).toString()
     }
 
     /** A team's games from a few weeks back to a couple of months ahead. */
-    fun teamSchedule(path: String, teamId: String, get: (String) -> String): String {
-        val now = System.currentTimeMillis()
+    suspend fun teamSchedule(path: String, teamId: String, get: suspend (String) -> String): String {
+        val now = Clock.System.now().toEpochMilliseconds()
         val span = dayKey(now - 21 * 86_400_000L) to dayKey(now + 75 * 86_400_000L)
-        val all: List<JSONObject> = when {
+        val all: List<JObj> = when {
             path == "cricket/panel" -> panelDays(-3, 21, get)
             path.startsWith("cricket/") -> cricketSeason(path.removePrefix("cricket/"), span, get).filter { inSpan(isoMs(it.optString("date")), span) }
             path.startsWith("hockeytech/") -> hockeyTech(path.removePrefix("hockeytech/"), span, get)
             else -> milb(path.removePrefix("milb/"), span, get, teamId)
         }
-        return eventsJson(all.filter { ev -> competitorsOf(ev).any { it.optJSONObject("team")?.optString("id") == teamId } })
+        return eventsJson(all.filter { ev -> competitorsOf(ev).any { it.optJObj("team")?.optString("id") == teamId } })
     }
 
-    private fun competitorsOf(ev: JSONObject): List<JSONObject> {
-        val a = ev.optJSONArray("competitions")?.optJSONObject(0)?.optJSONArray("competitors") ?: return emptyList()
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+    private fun competitorsOf(ev: JObj): List<JObj> {
+        val a = ev.optJArr("competitions")?.optJObj(0)?.optJArr("competitors") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJObj(it) }
     }
 
     // ------------------------------------------------------------------ cricket (ESPN)
 
     /** Cricket's short team names are codes ("KKR", "MR"): the cards use the full name instead. */
-    private fun withFullNames(ev: JSONObject): JSONObject {
+    private fun withFullNames(ev: JObj): JObj {
         for (c in competitorsOf(ev)) {
-            val t = c.optJSONObject("team") ?: continue
+            val t = c.optJObj("team") ?: continue
             val full = t.optString("displayName").ifBlank { t.optString("name") }
             val short = t.optString("shortDisplayName")
             if (full.isNotBlank() && (short.isBlank() || short.length <= 4 || short == t.optString("abbreviation"))) t.put("shortDisplayName", full)
@@ -1216,37 +1266,37 @@ internal object OtherFeeds {
     }
 
     /** A franchise league's seasons that touch [span] (ESPN labels them by the year they start or end). */
-    private fun cricketSeason(id: String, span: Pair<String, String>, get: (String) -> String): List<JSONObject> {
-        val default = runCatching { keep("cricket:$id", 30 * 60_000L) { JSONObject(get("${ESPN}cricket/$id/scoreboard")) } }.getOrNull()
-        val years = sortedSetOf(span.first.take(4).toInt(), span.second.take(4).toInt())
-        default?.optJSONArray("leagues")?.optJSONObject(0)?.let { l ->
-            l.optJSONObject("season")?.optInt("year", 0)?.takeIf { it > 2000 }?.let { years += it }
-            l.optJSONArray("links")?.let { links ->
+    private suspend fun cricketSeason(id: String, span: Pair<String, String>, get: suspend (String) -> String): List<JObj> {
+        val default = runCatching { keep("cricket:$id", 30 * 60_000L) { JObj(get("${ESPN}cricket/$id/scoreboard")) } }.getOrNull()
+        val years = mutableSetOf(span.first.take(4).toInt(), span.second.take(4).toInt())
+        default?.optJArr("leagues")?.optJObj(0)?.let { l ->
+            l.optJObj("season")?.optInt("year", 0)?.takeIf { it > 2000 }?.let { years += it }
+            l.optJArr("links")?.let { links ->
                 for (i in 0 until links.length()) {
-                    Regex("""/season/(\d{4})(?:/|$)""").find(links.optJSONObject(i)?.optString("href").orEmpty())?.let { years += it.groupValues[1].toInt() }
+                    Regex("""/season/(\d{4})(?:/|$)""").find(links.optJObj(i)?.optString("href").orEmpty())?.let { years += it.groupValues[1].toInt() }
                 }
             }
         }
-        val out = LinkedHashMap<String, JSONObject>()
-        fun add(root: JSONObject?) {
-            val evs = root?.optJSONArray("events") ?: return
+        val out = LinkedHashMap<String, JObj>()
+        fun add(root: JObj?) {
+            val evs = root?.optJArr("events") ?: return
             for (i in 0 until evs.length()) {
-                val e = evs.optJSONObject(i) ?: continue
+                val e = evs.optJObj(i) ?: continue
                 val eid = e.optString("id")
                 if (eid.isNotBlank()) out[eid] = withFullNames(e)
             }
         }
         add(default)
-        for (y in years) {
-            add(runCatching { keep("cricket:$id:$y", 4 * 60_000L) { JSONObject(get("${ESPN}cricket/$id/scoreboard?season=$y")) } }.getOrNull())
+        for (y in years.sorted()) {
+            add(runCatching { keep("cricket:$id:$y", 4 * 60_000L) { JObj(get("${ESPN}cricket/$id/scoreboard?season=$y")) } }.getOrNull())
         }
         return out.values.toList()
     }
 
     /** International matches from [fromDay] to [toDay] days from today (each day one request, kept a few minutes). */
-    private fun panelDays(fromDay: Int, toDay: Int, get: (String) -> String): List<JSONObject> {
-        val now = System.currentTimeMillis()
-        val out = LinkedHashMap<String, JSONObject>()
+    private suspend fun panelDays(fromDay: Int, toDay: Int, get: suspend (String) -> String): List<JObj> {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val out = LinkedHashMap<String, JObj>()
         for (d in fromDay..toDay) {
             val key = dayKey(now + d * 86_400_000L)
             cricketPanel(key to key, get).forEach { out[it.optString("id")] = it }
@@ -1255,23 +1305,22 @@ internal object OtherFeeds {
     }
 
     /** International matches on the days of [span] (a week at most: the panel is one day a request). */
-    private fun cricketPanel(span: Pair<String, String>, get: (String) -> String): List<JSONObject> {
-        val fmt = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = EASTERN }
-        val first = fmt.parse(span.first)?.time ?: return emptyList()
-        val last = fmt.parse(span.second)?.time ?: return emptyList()
+    private suspend fun cricketPanel(span: Pair<String, String>, get: suspend (String) -> String): List<JObj> {
+        val first = ymdStartMs(span.first) ?: return emptyList()
+        val last = ymdStartMs(span.second) ?: return emptyList()
         if (last - first > 7 * 86_400_000L) return emptyList()
-        val out = LinkedHashMap<String, JSONObject>()
+        val out = LinkedHashMap<String, JObj>()
         var t = first
         while (t <= last) {
-            val day = fmt.format(java.util.Date(t))
+            val day = dayKey(t)
             t += 86_400_000L
-            val root = runCatching { keep("panel:$day", 3 * 60_000L) { JSONObject(get(CRICKET_PANEL + day)) } }.getOrNull() ?: continue
-            val blocks = root.optJSONArray("scores") ?: continue
+            val root = runCatching { keep("panel:$day", 3 * 60_000L) { JObj(get(CRICKET_PANEL + day)) } }.getOrNull() ?: continue
+            val blocks = root.optJArr("scores") ?: continue
             for (b in 0 until blocks.length()) {
-                val evs = blocks.optJSONObject(b)?.optJSONArray("events") ?: continue
+                val evs = blocks.optJObj(b)?.optJArr("events") ?: continue
                 for (i in 0 until evs.length()) {
-                    val e = evs.optJSONObject(i) ?: continue
-                    val card = e.optJSONArray("competitions")?.optJSONObject(0)?.optJSONObject("class")?.optString("generalClassCard")?.trim()
+                    val e = evs.optJObj(i) ?: continue
+                    val card = e.optJArr("competitions")?.optJObj(0)?.optJObj("class")?.optString("generalClassCard")?.trim()
                     if (card !in CRICKET_FORMATS) continue
                     val eid = e.optString("id")
                     if (eid.isNotBlank()) out[eid] = withFullNames(e)
@@ -1283,12 +1332,12 @@ internal object OtherFeeds {
 
     // ------------------------------------------------------------------ HockeyTech
 
-    private fun ht(code: String, view: String, extra: String, get: (String) -> String): JSONObject? {
+    private suspend fun ht(code: String, view: String, extra: String, get: suspend (String) -> String): JObj? {
         val key = HOCKEYTECH_KEYS[code] ?: return null
-        return JSONObject(get("$HOCKEYTECH&view=$view&client_code=$code&key=$key$extra")).optJSONObject("SiteKit")
+        return JObj(get("$HOCKEYTECH&view=$view&client_code=$code&key=$key$extra")).optJObj("SiteKit")
     }
 
-    private fun JSONObject.any(vararg names: String): String? {
+    private fun JObj.any(vararg names: String): String? {
         for (n in names) optString(n, "").trim().takeIf { it.isNotEmpty() && it != "null" }?.let { return it }
         return null
     }
@@ -1298,50 +1347,51 @@ internal object OtherFeeds {
      * usual address (logos/<team>.png) is missing for a few teams (the Springfield Thunderbirds),
      * so the score bar's, which always works, is used for every team it has listed.
      */
-    private val htLogos = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val htLogoLock = SynchronizedObject()
+    private val htLogos = HashMap<String, String>()
 
     /** The score bar: the games of the last and next week, live scores for today's (kept a minute). */
-    private fun htBar(code: String, get: (String) -> String): JSONArray {
+    private suspend fun htBar(code: String, get: suspend (String) -> String): JArr {
         val bar = runCatching {
-            keep("htbar:$code", 60_000L) { ht(code, "scorebar", "&numberofdaysback=7&numberofdaysahead=7", get)?.optJSONArray("Scorebar") ?: JSONArray() }
-        }.getOrNull() ?: JSONArray()
+            keep("htbar:$code", 60_000L) { ht(code, "scorebar", "&numberofdaysback=7&numberofdaysahead=7", get)?.optJArr("Scorebar") ?: JArr() }
+        }.getOrNull() ?: JArr()
         for (i in 0 until bar.length()) {
-            val g = bar.optJSONObject(i) ?: continue
+            val g = bar.optJObj(i) ?: continue
             for (side in listOf("Home", "Visitor")) {
                 val tid = g.any("${side}ID") ?: continue
                 val logo = g.any("${side}Logo")?.takeIf { it.startsWith("http") } ?: continue
-                htLogos["$code:$tid"] = logo.replace("http://", "https://")
+                synchronized(htLogoLock) { htLogos["$code:$tid"] = logo.replace("http://", "https://") }
             }
         }
         return bar
     }
 
-    private fun htLogo(code: String, tid: String) = htLogos["$code:$tid"] ?: "https://assets.leaguestat.com/$code/logos/$tid.png"
+    private fun htLogo(code: String, tid: String) = synchronized(htLogoLock) { htLogos["$code:$tid"] } ?: "https://assets.leaguestat.com/$code/logos/$tid.png"
 
-    private fun hockeyTech(code: String, span: Pair<String, String>, get: (String) -> String): List<JSONObject> {
+    private suspend fun hockeyTech(code: String, span: Pair<String, String>, get: suspend (String) -> String): List<JObj> {
         // The score bar first (it says where each team's logo is), then the season (kept half an
         // hour), with the score bar's games on top for their live scores.
         val bar = htBar(code, get)
-        val season = runCatching { keep("ht:$code", 30 * 60_000L) { ht(code, "schedule", "", get)?.optJSONArray("Schedule") ?: JSONArray() } }.getOrNull() ?: JSONArray()
-        val games = LinkedHashMap<String, JSONObject>()
+        val season = runCatching { keep("ht:$code", 30 * 60_000L) { ht(code, "schedule", "", get)?.optJArr("Schedule") ?: JArr() } }.getOrNull() ?: JArr()
+        val games = LinkedHashMap<String, JObj>()
         for (i in 0 until season.length()) {
-            val g = season.optJSONObject(i) ?: continue
+            val g = season.optJObj(i) ?: continue
             val ev = htEvent(code, g) ?: continue
             if (inSpan(isoMs(ev.optString("date")), span)) games[ev.optString("id")] = ev
         }
         for (i in 0 until bar.length()) {
-            val ev = htEvent(code, bar.optJSONObject(i) ?: continue) ?: continue
+            val ev = htEvent(code, bar.optJObj(i) ?: continue) ?: continue
             if (inSpan(isoMs(ev.optString("date")), span)) games[ev.optString("id")] = ev
         }
         return games.values.toList()
     }
 
     /** One HockeyTech game (the season list and the score bar name things differently). */
-    private fun htEvent(code: String, g: JSONObject): JSONObject? {
+    private fun htEvent(code: String, g: JObj): JObj? {
         val id = g.any("game_id", "ID", "id") ?: return null
         val start = isoMs(g.any("GameDateISO8601")) ?: return null
         val raw = g.any("game_status", "GameStatusStringLong", "GameStatusString").orEmpty()
-        val low = raw.lowercase(Locale.ROOT)
+        val low = raw.lowercase()
         val statusCode = g.any("GameStatus", "status")
         val state = when {
             low.startsWith("final") || statusCode == "4" -> "post"
@@ -1351,13 +1401,13 @@ internal object OtherFeeds {
             else -> "pre"
         }
         val off = low == "ppd" || low.contains("postpon") || low.contains("cancel")
-        fun team(side: String, alt: String): JSONObject? {
+        fun team(side: String, alt: String): JObj? {
             val tid = g.any("${side}_team", "${alt}ID") ?: return null
             val city = g.any("${side}_team_city", "${alt}City").orEmpty()
             val nick = g.any("${side}_team_nickname", "${alt}Nickname").orEmpty()
             val name = listOf(city, nick).filter { it.isNotBlank() }.joinToString(" ").ifBlank { g.any("${side}_team_name", "${alt}LongName") ?: return null }
-            return JSONObject().put("id", tid).put("displayName", name).put("shortDisplayName", nick.ifBlank { name })
-                .put("abbreviation", g.any("${side}_team_code", "${alt}Code") ?: name.take(3).uppercase(Locale.ROOT))
+            return JObj().put("id", tid).put("displayName", name).put("shortDisplayName", nick.ifBlank { name })
+                .put("abbreviation", g.any("${side}_team_code", "${alt}Code") ?: name.take(3).uppercase())
                 .put("location", city.ifBlank { null })
                 .put("logo", htLogo(code, tid)).put("color", colourOf(name))
         }
@@ -1368,69 +1418,69 @@ internal object OtherFeeds {
         val done = state == "post"
         val hN = hs?.toIntOrNull()
         val vN = vs?.toIntOrNull()
-        val type = JSONObject().put("state", state)
+        val type = JObj().put("state", state)
             .put("name", if (off) "STATUS_POSTPONED" else "")
             .put("description", if (off) "Postponed" else raw)
             .put("shortDetail", if (state == "pre") "" else raw.ifBlank { if (done) "Final" else "Live" })
-        val status = JSONObject().put("type", type)
-        fun comp(t: JSONObject, home: Boolean, score: String?, win: Boolean) = JSONObject().put("homeAway", if (home) "home" else "away")
+        val status = JObj().put("type", type)
+        fun comp(t: JObj, home: Boolean, score: String?, win: Boolean) = JObj().put("homeAway", if (home) "home" else "away")
             .put("team", t).put("score", score ?: "").put("winner", win)
-        val competition = JSONObject().put("status", status)
-            .put("competitors", JSONArray().put(comp(home, true, hs, done && hN != null && vN != null && hN > vN)).put(comp(away, false, vs, done && hN != null && vN != null && vN > hN)))
-        g.any("venue_name", "venue_location")?.let { competition.put("venue", JSONObject().put("fullName", it)) }
-        return JSONObject().put("id", "$code-$id").put("date", isoOut(start)).put("status", status)
+        val competition = JObj().put("status", status)
+            .put("competitors", JArr().put(comp(home, true, hs, done && hN != null && vN != null && hN > vN)).put(comp(away, false, vs, done && hN != null && vN != null && vN > hN)))
+        g.any("venue_name", "venue_location")?.let { competition.put("venue", JObj().put("fullName", it)) }
+        return JObj().put("id", "$code-$id").put("date", isoOut(start)).put("status", status)
             .put("name", "${away.optString("displayName")} at ${home.optString("displayName")}")
-            .put("competitions", JSONArray().put(competition))
+            .put("competitions", JArr().put(competition))
     }
 
-    private fun hockeyTechTeams(code: String, get: (String) -> String): List<JSONObject> {
+    private suspend fun hockeyTechTeams(code: String, get: suspend (String) -> String): List<JObj> {
         htBar(code, get)
-        val list = runCatching { keep("htteams:$code", 12 * 3_600_000L) { ht(code, "teamsbyseason", "", get)?.optJSONArray("Teamsbyseason") ?: JSONArray() } }.getOrNull() ?: return emptyList()
+        val list = runCatching { keep("htteams:$code", 12 * 3_600_000L) { ht(code, "teamsbyseason", "", get)?.optJArr("Teamsbyseason") ?: JArr() } }.getOrNull() ?: return emptyList()
         return (0 until list.length()).mapNotNull { i ->
-            val t = list.optJSONObject(i) ?: return@mapNotNull null
+            val t = list.optJObj(i) ?: return@mapNotNull null
             val tid = t.any("id", "team_id") ?: return@mapNotNull null
             val city = t.any("city").orEmpty()
             val nick = t.any("nickname").orEmpty()
             val name = listOf(city, nick).filter { it.isNotBlank() }.joinToString(" ").ifBlank { t.any("name") ?: return@mapNotNull null }
-            JSONObject().put("id", tid).put("displayName", name).put("shortDisplayName", nick.ifBlank { name })
-                .put("abbreviation", t.any("code") ?: name.take(3).uppercase(Locale.ROOT)).put("location", city.ifBlank { null })
+            JObj().put("id", tid).put("displayName", name).put("shortDisplayName", nick.ifBlank { name })
+                .put("abbreviation", t.any("code") ?: name.take(3).uppercase()).put("location", city.ifBlank { null })
                 .put("logo", htLogo(code, tid)).put("color", colourOf(name))
         }
     }
 
     // ------------------------------------------------------------------ Minor League Baseball (MLB Stats API)
 
-    private fun milb(sportId: String, span: Pair<String, String>, get: (String) -> String, teamId: String? = null): List<JSONObject> {
+    private suspend fun milb(sportId: String, span: Pair<String, String>, get: suspend (String) -> String, teamId: String? = null): List<JObj> {
         fun d(k: String) = "${k.take(4)}-${k.substring(4, 6)}-${k.substring(6, 8)}"
-        val today = dayKey(System.currentTimeMillis())
+        val today = dayKey(Clock.System.now().toEpochMilliseconds())
         val live = today >= span.first && today <= span.second
         val url = "${MLB}schedule?sportId=$sportId&startDate=${d(span.first)}&endDate=${d(span.second)}&hydrate=team,venue,linescore,broadcasts(all)" +
             (teamId?.let { "&teamId=$it" } ?: "")
-        val root = runCatching { keep("milb:$url", if (live) 60_000L else 30 * 60_000L) { JSONObject(get(url)) } }.getOrNull() ?: return emptyList()
-        val out = ArrayList<JSONObject>()
-        val dates = root.optJSONArray("dates") ?: return out
+        val root = runCatching { keep("milb:$url", if (live) 60_000L else 30 * 60_000L) { JObj(get(url)) } }.getOrNull() ?: return emptyList()
+        val out = ArrayList<JObj>()
+        val dates = root.optJArr("dates") ?: return out
         for (i in 0 until dates.length()) {
-            val games = dates.optJSONObject(i)?.optJSONArray("games") ?: continue
-            for (j in 0 until games.length()) milbEvent(games.optJSONObject(j) ?: continue)?.let { out += it }
+            val games = dates.optJObj(i)?.optJArr("games") ?: continue
+            for (j in 0 until games.length()) milbEvent(games.optJObj(j) ?: continue)?.let { out += it }
         }
         return out
     }
 
-    private fun milbTeamJson(t: JSONObject?): JSONObject? {
+    private fun milbTeamJson(t: JObj?): JObj? {
         t ?: return null
         val id = t.optInt("id", 0).takeIf { it > 0 }?.toString() ?: return null
         val name = t.optString("name").ifBlank { return null }
-        return JSONObject().put("id", id).put("displayName", name)
+        return JObj().put("id", id).put("displayName", name)
             .put("shortDisplayName", t.optString("teamName").ifBlank { name })
-            .put("abbreviation", t.optString("abbreviation").ifBlank { name.take(3).uppercase(Locale.ROOT) })
+            .put("abbreviation", t.optString("abbreviation").ifBlank { name.take(3).uppercase() })
             .put("location", t.optString("locationName").ifBlank { null })
             .put("logo", "https://www.mlbstatic.com/team-logos/$id.svg").put("color", colourOf(name))
     }
 
-    private fun milbEvent(g: JSONObject): JSONObject? {
+    private fun milbEvent(g: JObj): JObj? {
         val id = g.optLong("gamePk", 0L).takeIf { it > 0 } ?: return null
         val start = isoMs(g.optString("gameDate")) ?: return null
-        val st = g.optJSONObject("status")
+        val st = g.optJObj("status")
         val abstract = st?.optString("abstractGameState").orEmpty()
         val detailed = st?.optString("detailedState").orEmpty()
         val off = Regex("Postponed|Cancelled|Canceled|Suspended", RegexOption.IGNORE_CASE).containsMatchIn(detailed)
@@ -1440,59 +1490,59 @@ internal object OtherFeeds {
             abstract == "Live" -> "in"
             else -> "pre"
         }
-        val line = g.optJSONObject("linescore")
+        val line = g.optJObj("linescore")
         val inning = line?.let { l -> listOf(l.optString("inningState").ifBlank { l.optString("inningHalf") }, l.optString("currentInningOrdinal")).filter { it.isNotBlank() }.joinToString(" ") }.orEmpty()
-        val type = JSONObject().put("state", state)
+        val type = JObj().put("state", state)
             .put("name", if (off) "STATUS_POSTPONED" else "")
             .put("description", if (off) detailed else "")
             .put("shortDetail", when (state) { "in" -> inning.ifBlank { "Live" }; "post" -> "Final"; else -> "" })
-        val status = JSONObject().put("type", type)
-        val teams = g.optJSONObject("teams") ?: return null
+        val status = JObj().put("type", type)
+        val teams = g.optJObj("teams") ?: return null
         // Runs inning by inning, for the line score.
-        val innings = line?.optJSONArray("innings")
-        fun comp(side: String): JSONObject? {
-            val s = teams.optJSONObject(side) ?: return null
-            val t = milbTeamJson(s.optJSONObject("team")) ?: return null
+        val innings = line?.optJArr("innings")
+        fun comp(side: String): JObj? {
+            val s = teams.optJObj(side) ?: return null
+            val t = milbTeamJson(s.optJObj("team")) ?: return null
             val score = if (s.has("score")) s.optInt("score").toString() else ""
-            val c = JSONObject().put("homeAway", side).put("team", t).put("score", score).put("winner", s.optBoolean("isWinner", false))
+            val c = JObj().put("homeAway", side).put("team", t).put("score", score).put("winner", s.optBoolean("isWinner", false))
             if (innings != null && innings.length() > 0 && state != "pre") {
-                c.put("linescores", JSONArray((0 until innings.length()).map { i ->
-                    val r = innings.optJSONObject(i)?.optJSONObject(side)?.opt("runs")
-                    JSONObject().put("displayValue", r?.toString() ?: "-")
+                c.put("linescores", JArr((0 until innings.length()).map { i ->
+                    val r = innings.optJObj(i)?.optJObj(side)?.opt("runs")
+                    JObj().put("displayValue", r?.toString() ?: "-")
                 }))
             }
             return c
         }
         val home = comp("home") ?: return null
         val away = comp("away") ?: return null
-        val competition = JSONObject().put("status", status).put("competitors", JSONArray().put(home).put(away))
+        val competition = JObj().put("status", status).put("competitors", JArr().put(home).put(away))
         // TV (and streaming) it's on.
         val tv = g.objs("broadcasts").filter { it.optString("type").equals("TV", true) || it.optString("type").isBlank() }
             .map { it.optString("name") }.filter { it.isNotBlank() }.distinct()
-        if (tv.isNotEmpty()) competition.put("broadcasts", JSONArray().put(JSONObject().put("names", JSONArray(tv))))
-        g.optJSONObject("venue")?.optString("name")?.takeIf { it.isNotBlank() }?.let { competition.put("venue", JSONObject().put("fullName", it)) }
-        return JSONObject().put("id", "milb-$id").put("date", isoOut(start)).put("status", status)
-            .put("name", "${away.optJSONObject("team")?.optString("displayName")} at ${home.optJSONObject("team")?.optString("displayName")}")
-            .put("competitions", JSONArray().put(competition))
+        if (tv.isNotEmpty()) competition.put("broadcasts", JArr().put(JObj().put("names", JArr(tv))))
+        g.optJObj("venue")?.optString("name")?.takeIf { it.isNotBlank() }?.let { competition.put("venue", JObj().put("fullName", it)) }
+        return JObj().put("id", "milb-$id").put("date", isoOut(start)).put("status", status)
+            .put("name", "${away.optJObj("team")?.optString("displayName")} at ${home.optJObj("team")?.optString("displayName")}")
+            .put("competitions", JArr().put(competition))
     }
 
-    private fun milbTeams(sportId: String, get: (String) -> String): List<JSONObject> {
-        val root = runCatching { keep("milbteams:$sportId", 12 * 3_600_000L) { JSONObject(get("${MLB}teams?sportId=$sportId")) } }.getOrNull() ?: return emptyList()
-        val a = root.optJSONArray("teams") ?: return emptyList()
-        return (0 until a.length()).mapNotNull { milbTeamJson(a.optJSONObject(it)) }
+    private suspend fun milbTeams(sportId: String, get: suspend (String) -> String): List<JObj> {
+        val root = runCatching { keep("milbteams:$sportId", 12 * 3_600_000L) { JObj(get("${MLB}teams?sportId=$sportId")) } }.getOrNull() ?: return emptyList()
+        val a = root.optJArr("teams") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { milbTeamJson(a.optJObj(it)) }
     }
 
     // ------------------------------------------------------------------ game pages and tables
 
     /** A game's details in the shape of ESPN's game summary (scoring, team stats, stars, officials). */
-    fun summary(path: String, eventId: String, get: (String) -> String): JSONObject = when {
+    suspend fun summary(path: String, eventId: String, get: suspend (String) -> String): JObj = when {
         path.startsWith("hockeytech/") -> htSummary(path.removePrefix("hockeytech/"), eventId, get)
         path.startsWith("milb/") -> milbSummary(eventId, get)
-        else -> JSONObject(get("${ESPN}$path/summary?event=$eventId"))
+        else -> JObj(get("${ESPN}$path/summary?event=$eventId"))
     }
 
     /** A league's table in the shape of ESPN's standings, or null when the league has none. */
-    fun standings(path: String, get: (String) -> String): String? = when {
+    suspend fun standings(path: String, get: suspend (String) -> String): String? = when {
         path.startsWith("hockeytech/") -> htStandings(path.removePrefix("hockeytech/"), get)
         path.startsWith("milb/") -> milbStandings(path.removePrefix("milb/"), get)
         else -> null
@@ -1507,26 +1557,26 @@ internal object OtherFeeds {
         return if (open >= 0 && close > open) t.substring(open + 1, close).trim() else t
     }
 
-    private fun stat(name: String, label: String, value: Any?): JSONObject? {
+    private fun stat(name: String, label: String, value: Any?): JObj? {
         val v = value?.toString()?.takeIf { it.isNotBlank() && it != "null" } ?: return null
-        return JSONObject().put("name", name).put("label", label).put("displayName", label).put("displayValue", v)
+        return JObj().put("name", name).put("label", label).put("displayName", label).put("displayValue", v)
     }
 
-    private fun boxTeam(homeAway: String, teamId: String, stats: List<JSONObject?>) = JSONObject()
-        .put("homeAway", homeAway).put("team", JSONObject().put("id", teamId))
-        .put("statistics", JSONArray(stats.filterNotNull()))
+    private fun boxTeam(homeAway: String, teamId: String, stats: List<JObj?>) = JObj()
+        .put("homeAway", homeAway).put("team", JObj().put("id", teamId))
+        .put("statistics", JArr(stats.filterNotNull()))
 
-    private fun leaderGroup(teamId: String, cats: List<Triple<String, String, String>>) = JSONObject()
-        .put("team", JSONObject().put("id", teamId))
-        .put("leaders", JSONArray(cats.map { (cat, name, line) ->
-            JSONObject().put("displayName", cat).put("leaders", JSONArray().put(
-                JSONObject().put("displayValue", line).put("athlete", JSONObject().put("displayName", name))
+    private fun leaderGroup(teamId: String, cats: List<Triple<String, String, String>>) = JObj()
+        .put("team", JObj().put("id", teamId))
+        .put("leaders", JArr(cats.map { (cat, name, line) ->
+            JObj().put("displayName", cat).put("leaders", JArr().put(
+                JObj().put("displayValue", line).put("athlete", JObj().put("displayName", name))
             ))
         }))
 
-    private fun JSONObject.objs(name: String): List<JSONObject> {
-        val a = optJSONArray(name) ?: return emptyList()
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+    private fun JObj.objs(name: String): List<JObj> {
+        val a = optJArr(name) ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJObj(it) }
     }
 
     // ---- HockeyTech
@@ -1536,36 +1586,36 @@ internal object OtherFeeds {
     private val HT_LEAGUE_IDS = mapOf("ahl" to "4", "pwhl" to "1", "ohl" to "1", "whl" to "7", "lhjmq" to "6")
 
     /** The current regular season's number (kept half a day). */
-    private fun htSeason(code: String, get: (String) -> String): String? = runCatching {
+    private suspend fun htSeason(code: String, get: suspend (String) -> String): String? = runCatching {
         keep("htseason:$code", 12 * 3_600_000L) {
-            val list = ht(code, "seasons", "", get)?.optJSONArray("Seasons") ?: JSONArray()
-            val today = java.time.LocalDate.now().toString()
-            val rows = (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+            val list = ht(code, "seasons", "", get)?.optJArr("Seasons") ?: JArr()
+            val today = todayLocalDate().toString()
+            val rows = (0 until list.length()).mapNotNull { list.optJObj(it) }
             val regular = rows.filter { it.optString("playoff") != "1" && it.optString("career") != "0" }
             (regular.firstOrNull { it.optString("start_date") <= today } ?: regular.firstOrNull() ?: rows.firstOrNull())
                 ?.optString("season_id").orEmpty()
         }.ifBlank { null }
     }.getOrNull()
 
-    private fun htName(o: JSONObject?): String? {
+    private fun htName(o: JObj?): String? {
         o ?: return null
         val n = listOf(o.optString("first_name"), o.optString("last_name")).filter { it.isNotBlank() && it != "null" }.joinToString(" ")
         return n.ifBlank { null }
     }
 
-    private fun htSummary(code: String, eventId: String, get: (String) -> String): JSONObject {
-        val key = HOCKEYTECH_KEYS[code] ?: throw java.io.IOException("no key")
+    private suspend fun htSummary(code: String, eventId: String, get: suspend (String) -> String): JObj {
+        val key = HOCKEYTECH_KEYS[code] ?: throw IOException("no key")
         val gameId = eventId.removePrefix("$code-")
         val raw = get("${HT_BASE}feed=gc&tab=gamesummary&game_id=$gameId&key=$key&client_code=$code&lang_code=en&fmt=json")
-        val root = JSONObject(unwrap(raw))
-        val gs = root.optJSONObject("GC")?.optJSONObject("Gamesummary") ?: root.optJSONObject("GC") ?: root
-        val home = gs.optJSONObject("home") ?: JSONObject()
-        val vis = gs.optJSONObject("visitor") ?: JSONObject()
+        val root = JObj(unwrap(raw))
+        val gs = root.optJObj("GC")?.optJObj("Gamesummary") ?: root.optJObj("GC") ?: root
+        val home = gs.optJObj("home") ?: JObj()
+        val vis = gs.optJObj("visitor") ?: JObj()
         val homeId = home.optString("id").ifBlank { home.optString("team_id") }
         val visId = vis.optString("id").ifBlank { vis.optString("team_id") }
         val homeCode = home.optString("code").ifBlank { home.optString("team_code") }
         val visCode = vis.optString("code").ifBlank { vis.optString("team_code") }
-        val out = JSONObject()
+        val out = JObj()
 
         // Goals, in order, with the score after each.
         var hs = 0
@@ -1573,31 +1623,31 @@ internal object OtherFeeds {
         val goals = gs.objs("goals").sortedWith(compareBy({ it.optString("period_id").toIntOrNull() ?: 0 }, { g ->
             g.optString("time").split(':').let { (it.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (it.getOrNull(1)?.toIntOrNull() ?: 0) }
         }))
-        val plays = JSONArray()
+        val plays = JArr()
         for (g in goals) {
             val isHome = g.optString("home") == "1" || g.optString("team_id") == homeId
             if (isHome) hs++ else vs++
-            val scorer = htName(g.optJSONObject("goal_scorer")) ?: "Goal"
-            val assists = listOfNotNull(htName(g.optJSONObject("assist1_player")), htName(g.optJSONObject("assist2_player")))
+            val scorer = htName(g.optJObj("goal_scorer")) ?: "Goal"
+            val assists = listOfNotNull(htName(g.optJObj("assist1_player")), htName(g.optJObj("assist2_player")))
             val tags = listOfNotNull(
                 "PP".takeIf { g.optString("power_play") == "1" }, "SH".takeIf { g.optString("short_handed") == "1" },
                 "EN".takeIf { g.optString("empty_net") == "1" }, "PS".takeIf { g.optString("penalty_shot") == "1" }
             )
             val text = scorer + (if (assists.isNotEmpty()) " (" + assists.joinToString(", ") + ")" else " (unassisted)") +
                 (if (tags.isNotEmpty()) " · " + tags.joinToString(" ") else "")
-            plays.put(JSONObject()
-                .put("period", JSONObject().put("number", g.optString("period_id").toIntOrNull() ?: 0))
-                .put("clock", JSONObject().put("displayValue", g.optString("time")))
-                .put("team", JSONObject().put("abbreviation", g.optJSONObject("goal_scorer")?.optString("team_code")?.takeIf { it.isNotBlank() && it != "null" } ?: if (isHome) homeCode else visCode))
+            plays.put(JObj()
+                .put("period", JObj().put("number", g.optString("period_id").toIntOrNull() ?: 0))
+                .put("clock", JObj().put("displayValue", g.optString("time")))
+                .put("team", JObj().put("abbreviation", g.optJObj("goal_scorer")?.optString("team_code")?.takeIf { it.isNotBlank() && it != "null" } ?: if (isHome) homeCode else visCode))
                 .put("text", text).put("awayScore", vs).put("homeScore", hs))
         }
         out.put("scoringPlays", plays)
 
         // Team stats.
-        fun side(o: String, h: Boolean): Any? = gs.optJSONObject(o)?.opt(if (h) "home" else "visitor")
-        fun teamStats(h: Boolean): List<JSONObject?> {
-            val fo = gs.optJSONObject("totalFaceoffs")?.optJSONObject(if (h) "home" else "visitor")
-            val foPct = fo?.let { f -> val att = f.optInt("att"); if (att > 0) "${Math.round(f.optInt("won") * 100.0 / att)}%" else null }
+        fun side(o: String, h: Boolean): Any? = gs.optJObj(o)?.opt(if (h) "home" else "visitor")
+        fun teamStats(h: Boolean): List<JObj?> {
+            val fo = gs.optJObj("totalFaceoffs")?.optJObj(if (h) "home" else "visitor")
+            val foPct = fo?.let { f -> val att = f.optInt("att"); if (att > 0) "${(f.optInt("won") * 100.0 / att).roundToLong()}%" else null }
             val ppg = side("powerPlayGoals", h)
             val ppc = side("powerPlayCount", h)
             return listOf(
@@ -1609,13 +1659,13 @@ internal object OtherFeeds {
             )
         }
         if (homeId.isNotBlank() && visId.isNotBlank()) {
-            out.put("boxscore", JSONObject().put("teams", JSONArray().put(boxTeam("away", visId, teamStats(false))).put(boxTeam("home", homeId, teamStats(true)))))
+            out.put("boxscore", JObj().put("teams", JArr().put(boxTeam("away", visId, teamStats(false))).put(boxTeam("home", homeId, teamStats(true)))))
         }
 
         // The three stars, with their game.
-        val lineup = HashMap<String, JSONObject>()
+        val lineup = HashMap<String, JObj>()
         for (side in listOf("home_team_lineup", "visitor_team_lineup")) {
-            gs.optJSONObject(side)?.let { l -> (l.objs("players") + l.objs("goalies")).forEach { p -> lineup[p.optString("player_id")] = p } }
+            gs.optJObj(side)?.let { l -> (l.objs("players") + l.objs("goalies")).forEach { p -> lineup[p.optString("player_id")] = p } }
         }
         val stars = gs.objs("threeStars").ifEmpty { gs.objs("mvps") }
         if (stars.isNotEmpty()) {
@@ -1632,37 +1682,37 @@ internal object OtherFeeds {
                 val team = if (st.optString("home") == "1") homeId else visId
                 byTeam.getOrPut(team) { ArrayList() } += Triple(labels[i], name, line)
             }
-            out.put("leaders", JSONArray(byTeam.map { (t, cats) -> leaderGroup(t, cats) }))
+            out.put("leaders", JArr(byTeam.map { (t, cats) -> leaderGroup(t, cats) }))
         }
 
         // Line-ups (the starters).
-        val rosters = JSONArray()
+        val rosters = JArr()
         for ((side, teamId) in listOf("visitor_team_lineup" to visId, "home_team_lineup" to homeId)) {
-            val l = gs.optJSONObject(side) ?: continue
+            val l = gs.optJObj(side) ?: continue
             val players = (l.objs("goalies") + l.objs("players")).map { p ->
-                JSONObject().put("starter", p.optString("start") == "1").put("jersey", p.optString("jersey_number"))
-                    .put("athlete", JSONObject().put("displayName", htName(p) ?: ""))
+                JObj().put("starter", p.optString("start") == "1").put("jersey", p.optString("jersey_number"))
+                    .put("athlete", JObj().put("displayName", htName(p) ?: ""))
             }
-            rosters.put(JSONObject().put("team", JSONObject().put("id", teamId)).put("roster", JSONArray(players)))
+            rosters.put(JObj().put("team", JObj().put("id", teamId)).put("roster", JArr(players)))
         }
         if (rosters.length() > 0) out.put("rosters", rosters)
 
         // Where, how many, who refereed.
         val venueParts = gs.optString("venue").split('|').map { it.trim() }.filter { it.isNotEmpty() }
-        val gi = JSONObject()
+        val gi = JObj()
         venueParts.firstOrNull()?.let { v ->
-            gi.put("venue", JSONObject().put("fullName", v).put("address", JSONObject().put("city", venueParts.getOrNull(1) ?: "")))
+            gi.put("venue", JObj().put("fullName", v).put("address", JObj().put("city", venueParts.getOrNull(1) ?: "")))
         }
-        gs.optJSONObject("meta")?.optString("attendance")?.toIntOrNull()?.takeIf { it > 0 }?.let { gi.put("attendance", it) }
+        gs.optJObj("meta")?.optString("attendance")?.toIntOrNull()?.takeIf { it > 0 }?.let { gi.put("attendance", it) }
         gs.optString("referee1").takeIf { it.isNotBlank() && it != "null" }?.let { r ->
-            gi.put("officials", JSONArray().put(JSONObject().put("displayName", r.replace(Regex("""\s*\(\d+\)$"""), ""))
-                .put("position", JSONObject().put("name", "Referee"))))
+            gi.put("officials", JArr().put(JObj().put("displayName", r.replace(Regex("""\s*\(\d+\)$"""), ""))
+                .put("position", JObj().put("name", "Referee"))))
         }
         if (gi.length() > 0) out.put("gameInfo", gi)
         return out
     }
 
-    private fun htStandings(code: String, get: (String) -> String): String? {
+    private suspend fun htStandings(code: String, get: suspend (String) -> String): String? {
         val key = HOCKEYTECH_KEYS[code] ?: return null
         val season = htSeason(code, get) ?: return null
         val raw = runCatching {
@@ -1672,82 +1722,82 @@ internal object OtherFeeds {
             }
         }.getOrNull() ?: return null
         val text = unwrap(raw)
-        val top: JSONArray = if (text.startsWith("[")) JSONArray(text) else JSONObject(text).optJSONArray("sections") ?: return null
+        val top: JArr = if (text.startsWith("[")) JArr(text) else JObj(text).optJArr("sections") ?: return null
         // Sections, sometimes inside an outer one.
-        val blocks = ArrayList<JSONObject>()
+        val blocks = ArrayList<JObj>()
         for (i in 0 until top.length()) {
-            val sec = top.optJSONObject(i) ?: continue
-            val inner = sec.optJSONArray("sections")
-            if (inner != null && inner.length() > 0) for (j in 0 until inner.length()) inner.optJSONObject(j)?.let { blocks += it } else blocks += sec
+            val sec = top.optJObj(i) ?: continue
+            val inner = sec.optJArr("sections")
+            if (inner != null && inner.length() > 0) for (j in 0 until inner.length()) inner.optJObj(j)?.let { blocks += it } else blocks += sec
         }
-        val children = JSONArray()
+        val children = JArr()
         for (b in blocks) {
-            val entries = JSONArray()
+            val entries = JArr()
             for (d in b.objs("data")) {
-                val row = d.optJSONObject("row") ?: continue
-                val prop = d.optJSONObject("prop")
-                val tid = prop?.optJSONObject("name")?.optString("teamLink")?.takeIf { it.isNotBlank() }
-                    ?: prop?.optJSONObject("team_code")?.optString("teamLink")?.takeIf { it.isNotBlank() } ?: continue
+                val row = d.optJObj("row") ?: continue
+                val prop = d.optJObj("prop")
+                val tid = prop?.optJObj("name")?.optString("teamLink")?.takeIf { it.isNotBlank() }
+                    ?: prop?.optJObj("team_code")?.optString("teamLink")?.takeIf { it.isNotBlank() } ?: continue
                 var name = row.optString("name").ifBlank { row.optString("team_name") }
                 // "x - Montréal Victoire": the letter says they've clinched.
                 val clinch = Regex("""^([a-z*]{1,2})\s*-\s+""").find(name)?.groupValues?.get(1)
                 if (clinch != null) name = name.substringAfter("- ").trim()
-                val abbr = row.optString("team_code").substringAfter("- ").trim().ifBlank { name.take(3).uppercase(Locale.ROOT) }
+                val abbr = row.optString("team_code").substringAfter("- ").trim().ifBlank { name.take(3).uppercase() }
                 fun n(k: String) = row.optString(k).toIntOrNull()
                 val wins = n("wins") ?: listOfNotNull(n("regulation_wins"), n("non_reg_wins")).takeIf { it.isNotEmpty() }?.sum()
                 val otl = listOfNotNull(n("ot_losses"), n("shootout_losses")).takeIf { it.isNotEmpty() }?.sum() ?: n("non_reg_losses")
                 val stats = listOfNotNull(
-                    n("games_played")?.let { JSONObject().put("name", "gamesPlayed").put("displayValue", "$it").put("value", it) },
-                    wins?.let { JSONObject().put("name", "wins").put("displayValue", "$it").put("value", it) },
-                    n("losses")?.let { JSONObject().put("name", "losses").put("displayValue", "$it").put("value", it) },
-                    otl?.let { JSONObject().put("name", "otLosses").put("displayValue", "$it").put("value", it) },
-                    n("points")?.let { JSONObject().put("name", "points").put("displayValue", "$it").put("value", it) },
-                    row.optString("streak").takeIf { it.isNotBlank() && it != "null" }?.let { JSONObject().put("name", "streak").put("displayValue", it) },
-                    (row.optString("rank").toIntOrNull() ?: row.optString("overall_rank").toIntOrNull())?.let { JSONObject().put("name", "rank").put("value", it) },
-                    clinch?.let { JSONObject().put("name", "clincher").put("displayValue", it) }
+                    n("games_played")?.let { JObj().put("name", "gamesPlayed").put("displayValue", "$it").put("value", it) },
+                    wins?.let { JObj().put("name", "wins").put("displayValue", "$it").put("value", it) },
+                    n("losses")?.let { JObj().put("name", "losses").put("displayValue", "$it").put("value", it) },
+                    otl?.let { JObj().put("name", "otLosses").put("displayValue", "$it").put("value", it) },
+                    n("points")?.let { JObj().put("name", "points").put("displayValue", "$it").put("value", it) },
+                    row.optString("streak").takeIf { it.isNotBlank() && it != "null" }?.let { JObj().put("name", "streak").put("displayValue", it) },
+                    (row.optString("rank").toIntOrNull() ?: row.optString("overall_rank").toIntOrNull())?.let { JObj().put("name", "rank").put("value", it) },
+                    clinch?.let { JObj().put("name", "clincher").put("displayValue", it) }
                 )
-                entries.put(JSONObject()
-                    .put("team", JSONObject().put("id", tid).put("displayName", name).put("shortDisplayName", name).put("abbreviation", abbr)
-                        .put("logos", JSONArray().put(JSONObject().put("href", htLogo(code, tid)))))
-                    .put("stats", JSONArray(stats)))
+                entries.put(JObj()
+                    .put("team", JObj().put("id", tid).put("displayName", name).put("shortDisplayName", name).put("abbreviation", abbr)
+                        .put("logos", JArr().put(JObj().put("href", htLogo(code, tid)))))
+                    .put("stats", JArr(stats)))
             }
             if (entries.length() == 0) continue
-            children.put(JSONObject().put("name", b.optString("title").ifBlank { code.uppercase(Locale.ROOT) })
-                .put("standings", JSONObject().put("entries", entries)))
+            children.put(JObj().put("name", b.optString("title").ifBlank { code.uppercase() })
+                .put("standings", JObj().put("entries", entries)))
         }
         if (children.length() == 0) return null
-        return JSONObject().put("children", children).toString()
+        return JObj().put("children", children).toString()
     }
 
     // ---- Minor League Baseball
 
-    private fun milbSummary(eventId: String, get: (String) -> String): JSONObject {
+    private suspend fun milbSummary(eventId: String, get: suspend (String) -> String): JObj {
         val pk = eventId.removePrefix("milb-")
-        val box = JSONObject(get("${MLB}game/$pk/boxscore"))
-        val pbp = runCatching { JSONObject(get("${MLB}game/$pk/playByPlay")) }.getOrNull()
-        val out = JSONObject()
-        val teams = box.optJSONObject("teams") ?: JSONObject()
-        val home = teams.optJSONObject("home") ?: JSONObject()
-        val away = teams.optJSONObject("away") ?: JSONObject()
-        val homeId = home.optJSONObject("team")?.optInt("id")?.toString().orEmpty()
-        val awayId = away.optJSONObject("team")?.optInt("id")?.toString().orEmpty()
-        fun abbr(t: JSONObject) = t.optJSONObject("team")?.let { it.optString("abbreviation").ifBlank { it.optString("teamName") } }.orEmpty()
+        val box = JObj(get("${MLB}game/$pk/boxscore"))
+        val pbp = runCatching { JObj(get("${MLB}game/$pk/playByPlay")) }.getOrNull()
+        val out = JObj()
+        val teams = box.optJObj("teams") ?: JObj()
+        val home = teams.optJObj("home") ?: JObj()
+        val away = teams.optJObj("away") ?: JObj()
+        val homeId = home.optJObj("team")?.optInt("id")?.toString().orEmpty()
+        val awayId = away.optJObj("team")?.optInt("id")?.toString().orEmpty()
+        fun abbr(t: JObj) = t.optJObj("team")?.let { it.optString("abbreviation").ifBlank { it.optString("teamName") } }.orEmpty()
 
         // Scoring plays: "Top 5th · Smith doubles, Jones scores."
-        val plays = JSONArray()
+        val plays = JArr()
         if (pbp != null) {
-            val all = pbp.optJSONArray("allPlays") ?: JSONArray()
-            val idx = pbp.optJSONArray("scoringPlays") ?: JSONArray()
+            val all = pbp.optJArr("allPlays") ?: JArr()
+            val idx = pbp.optJArr("scoringPlays") ?: JArr()
             for (i in 0 until idx.length()) {
-                val p = all.optJSONObject(idx.optInt(i)) ?: continue
-                val about = p.optJSONObject("about") ?: continue
-                val result = p.optJSONObject("result") ?: continue
+                val p = all.optJObj(idx.optInt(i)) ?: continue
+                val about = p.optJObj("about") ?: continue
+                val result = p.optJObj("result") ?: continue
                 val top = about.optString("halfInning") == "top"
                 val inning = about.optInt("inning")
                 val ord = when { inning % 100 in 11..13 -> "${inning}th"; inning % 10 == 1 -> "${inning}st"; inning % 10 == 2 -> "${inning}nd"; inning % 10 == 3 -> "${inning}rd"; else -> "${inning}th" }
-                plays.put(JSONObject()
-                    .put("clock", JSONObject().put("displayValue", (if (top) "Top " else "Bot ") + ord))
-                    .put("team", JSONObject().put("abbreviation", if (top) abbr(away) else abbr(home)))
+                plays.put(JObj()
+                    .put("clock", JObj().put("displayValue", (if (top) "Top " else "Bot ") + ord))
+                    .put("team", JObj().put("abbreviation", if (top) abbr(away) else abbr(home)))
                     .put("text", result.optString("description"))
                     .put("awayScore", result.opt("awayScore")).put("homeScore", result.opt("homeScore")))
             }
@@ -1755,10 +1805,10 @@ internal object OtherFeeds {
         out.put("scoringPlays", plays)
 
         // Team stats.
-        fun teamStats(t: JSONObject): List<JSONObject?> {
-            val ts = t.optJSONObject("teamStats") ?: return emptyList()
-            val bat = ts.optJSONObject("batting") ?: JSONObject()
-            val fld = ts.optJSONObject("fielding") ?: JSONObject()
+        fun teamStats(t: JObj): List<JObj?> {
+            val ts = t.optJObj("teamStats") ?: return emptyList()
+            val bat = ts.optJObj("batting") ?: JObj()
+            val fld = ts.optJObj("fielding") ?: JObj()
             return listOf(
                 stat("hits", "Hits", bat.opt("hits")), stat("runs", "Runs", bat.opt("runs")),
                 stat("errors", "Errors", fld.opt("errors")), stat("homeRuns", "Home Runs", bat.opt("homeRuns")),
@@ -1766,19 +1816,19 @@ internal object OtherFeeds {
                 stat("leftOnBase", "Left on Base", bat.opt("leftOnBase"))
             )
         }
-        out.put("boxscore", JSONObject().put("teams", JSONArray().put(boxTeam("away", awayId, teamStats(away))).put(boxTeam("home", homeId, teamStats(home)))))
+        out.put("boxscore", JObj().put("teams", JArr().put(boxTeam("away", awayId, teamStats(away))).put(boxTeam("home", homeId, teamStats(home)))))
 
         // Each team's best hitter and its pitcher who went longest.
-        fun leaders(t: JSONObject, teamId: String): JSONObject? {
-            val players = t.optJSONObject("players") ?: return null
+        fun leaders(t: JObj, teamId: String): JObj? {
+            val players = t.optJObj("players") ?: return null
             var bestBat: Triple<String, String, Int>? = null
             var bestPitch: Triple<String, String, Double>? = null
             for (k in players.keys()) {
-                val pl = players.optJSONObject(k) ?: continue
-                val name = pl.optJSONObject("person")?.optString("fullName").orEmpty()
+                val pl = players.optJObj(k) ?: continue
+                val name = pl.optJObj("person")?.optString("fullName").orEmpty()
                 if (name.isBlank()) continue
-                val st = pl.optJSONObject("stats") ?: continue
-                st.optJSONObject("batting")?.let { b ->
+                val st = pl.optJObj("stats") ?: continue
+                st.optJObj("batting")?.let { b ->
                     val ab = b.optInt("atBats"); val h = b.optInt("hits"); val hr = b.optInt("homeRuns"); val rbi = b.optInt("rbi")
                     if (ab > 0 || h > 0) {
                         val score = h * 3 + hr * 4 + rbi * 2
@@ -1786,7 +1836,7 @@ internal object OtherFeeds {
                         if (bestBat == null || score > bestBat!!.third) bestBat = Triple(name, line, score)
                     }
                 }
-                st.optJSONObject("pitching")?.let { pi ->
+                st.optJObj("pitching")?.let { pi ->
                     val ip = pi.optString("inningsPitched").toDoubleOrNull() ?: return@let
                     if (ip <= 0) return@let
                     val line = "${pi.optString("inningsPitched")} IP, ${pi.optInt("strikeOuts")} K, ${pi.optInt("earnedRuns")} ER"
@@ -1796,66 +1846,238 @@ internal object OtherFeeds {
             val cats = listOfNotNull(bestBat?.let { Triple("BATTING", it.first, it.second) }, bestPitch?.let { Triple("PITCHING", it.first, it.second) })
             return if (cats.isEmpty()) null else leaderGroup(teamId, cats)
         }
-        val lead = JSONArray()
+        val lead = JArr()
         leaders(away, awayId)?.let { lead.put(it) }
         leaders(home, homeId)?.let { lead.put(it) }
         if (lead.length() > 0) out.put("leaders", lead)
 
         // Attendance, weather, the plate umpire.
-        val gi = JSONObject()
+        val gi = JObj()
         for (inf in box.objs("info")) {
             val label = inf.optString("label")
             val value = inf.optString("value").trim().trimEnd('.')
             when {
                 label.startsWith("Att") -> value.filter { it.isDigit() }.toIntOrNull()?.let { gi.put("attendance", it) }
-                label.startsWith("Weather") -> gi.put("weather", JSONObject().put("displayValue", value))
-                label.startsWith("Venue") -> gi.put("venue", JSONObject().put("fullName", value))
+                label.startsWith("Weather") -> gi.put("weather", JObj().put("displayValue", value))
+                label.startsWith("Venue") -> gi.put("venue", JObj().put("fullName", value))
             }
         }
         box.objs("officials").firstOrNull { it.optString("officialType").contains("Plate", true) }?.let { o ->
-            o.optJSONObject("official")?.optString("fullName")?.takeIf { it.isNotBlank() }?.let { name ->
-                gi.put("officials", JSONArray().put(JSONObject().put("displayName", name).put("position", JSONObject().put("name", "Referee"))))
+            o.optJObj("official")?.optString("fullName")?.takeIf { it.isNotBlank() }?.let { name ->
+                gi.put("officials", JArr().put(JObj().put("displayName", name).put("position", JObj().put("name", "Referee"))))
             }
         }
         if (gi.length() > 0) out.put("gameInfo", gi)
         return out
     }
 
-    private fun milbStandings(sportId: String, get: (String) -> String): String? {
-        val now = java.time.LocalDate.now()
-        val season = if (now.monthValue < 3) now.year - 1 else now.year
-        val leagues = runCatching { keep("milbleagues:$sportId:$season", 12 * 3_600_000L) { JSONObject(get("${MLB}leagues?sportId=$sportId&season=$season")) } }.getOrNull()
+    private suspend fun milbStandings(sportId: String, get: suspend (String) -> String): String? {
+        val now = todayLocalDate()
+        val season = if (now.month.ordinal + 1 < 3) now.year - 1 else now.year
+        val leagues = runCatching { keep("milbleagues:$sportId:$season", 12 * 3_600_000L) { JObj(get("${MLB}leagues?sportId=$sportId&season=$season")) } }.getOrNull()
             ?.objs("leagues").orEmpty()
         if (leagues.isEmpty()) return null
         val leagueNames = leagues.associate { it.optInt("id").toString() to it.optString("name") }
-        val divisions = runCatching { keep("milbdivs:$sportId:$season", 12 * 3_600_000L) { JSONObject(get("${MLB}divisions?sportId=$sportId&season=$season")) } }.getOrNull()
+        val divisions = runCatching { keep("milbdivs:$sportId:$season", 12 * 3_600_000L) { JObj(get("${MLB}divisions?sportId=$sportId&season=$season")) } }.getOrNull()
             ?.objs("divisions").orEmpty().associate { it.optInt("id").toString() to it.optString("name") }
         val raw = runCatching {
             keep("milbstand:$sportId:$season", 30 * 60_000L) {
-                JSONObject(get("${MLB}standings?leagueId=${leagueNames.keys.joinToString(",")}&season=$season&standingsTypes=regularSeason&hydrate=team"))
+                JObj(get("${MLB}standings?leagueId=${leagueNames.keys.joinToString(",")}&season=$season&standingsTypes=regularSeason&hydrate=team"))
             }
         }.getOrNull() ?: return null
-        val children = JSONArray()
+        val children = JArr()
         for (rec in raw.objs("records")) {
-            val divId = rec.optJSONObject("division")?.optInt("id")?.toString()
-            val lgId = rec.optJSONObject("league")?.optInt("id")?.toString()
+            val divId = rec.optJObj("division")?.optInt("id")?.toString()
+            val lgId = rec.optJObj("league")?.optInt("id")?.toString()
             val name = divId?.let { divisions[it] }?.takeIf { it.isNotBlank() } ?: lgId?.let { leagueNames[it] } ?: "Standings"
-            val entries = JSONArray()
+            val entries = JArr()
             for (tr in rec.objs("teamRecords")) {
-                val t = milbTeamJson(tr.optJSONObject("team")) ?: continue
-                t.put("logos", JSONArray().put(JSONObject().put("href", t.optString("logo"))))
-                fun s(n: String, v: Any?) = v?.toString()?.takeIf { it.isNotBlank() && it != "null" }?.let { JSONObject().put("name", n).put("displayValue", it).put("value", it.toDoubleOrNull() ?: 0.0) }
+                val t = milbTeamJson(tr.optJObj("team")) ?: continue
+                t.put("logos", JArr().put(JObj().put("href", t.optString("logo"))))
+                fun s(n: String, v: Any?) = v?.toString()?.takeIf { it.isNotBlank() && it != "null" }?.let { JObj().put("name", n).put("displayValue", it).put("value", it.toDoubleOrNull() ?: 0.0) }
                 val stats = listOfNotNull(
                     s("wins", tr.opt("wins")), s("losses", tr.opt("losses")),
                     s("winPercent", tr.optString("winningPercentage")), s("gamesBehind", tr.optString("gamesBack")),
-                    s("streak", tr.optJSONObject("streak")?.optString("streakCode")),
+                    s("streak", tr.optJObj("streak")?.optString("streakCode")),
                     s("rank", tr.optString("divisionRank").ifBlank { tr.optString("leagueRank") })
                 )
-                entries.put(JSONObject().put("team", t).put("stats", JSONArray(stats)))
+                entries.put(JObj().put("team", t).put("stats", JArr(stats)))
             }
-            if (entries.length() > 0) children.put(JSONObject().put("name", name).put("standings", JSONObject().put("entries", entries)))
+            if (entries.length() > 0) children.put(JObj().put("name", name).put("standings", JObj().put("entries", entries)))
         }
         if (children.length() == 0) return null
-        return JSONObject().put("children", children).toString()
+        return JObj().put("children", children).toString()
     }
+}
+
+
+// ------------------------------------------------------------------ helpers
+
+private fun twoDigits(value: Int): String = if (value in 0..9) "0$value" else value.toString()
+private fun year4(value: Int): String = value.toString().padStart(4, '0')
+
+private val SHORT_WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+private val FULL_WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+private val SHORT_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+private fun todayLocalDate(): LocalDate =
+    Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+private fun formatEeeDMMM(ms: Long): String {
+    val dt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+    return "${SHORT_WEEKDAYS[dt.dayOfWeek.ordinal]} ${dt.day} ${SHORT_MONTHS[dt.month.ordinal]}"
+}
+
+private fun formatWeekday(ms: Long): String {
+    val dt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+    return FULL_WEEKDAYS[dt.dayOfWeek.ordinal]
+}
+
+private fun formatEeeTime(ms: Long): String {
+    val dt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+    val hour12 = if (dt.hour % 12 == 0) 12 else dt.hour % 12
+    val suffix = if (dt.hour < 12) "AM" else "PM"
+    return "${SHORT_WEEKDAYS[dt.dayOfWeek.ordinal]} $hour12:${twoDigits(dt.minute)} $suffix"
+}
+
+/*
+ * Small JSON tree matching the handful of org.json calls the feeds make (the sports feed code
+ * was written against org.json). It is backed by kotlinx.serialization JSON elements, so the
+ * shared code stays multiplatform. Objects are mutable while feeds build their ESPN-shaped
+ * answers; toJson() gives the immutable JsonObject the rest of the shared code reads.
+ */
+
+private val feedJson = Json { isLenient = true; ignoreUnknownKeys = true }
+
+private object JNull {
+    override fun toString(): String = "null"
+}
+
+private fun fromJsonElement(el: JsonElement): Any? = when (el) {
+    is JsonNull -> JNull
+    is JsonObject -> JObj(el)
+    is JsonArray -> JArr(el)
+    is JsonPrimitive -> if (el.isString) el.content else when (el.content) {
+        "true" -> true
+        "false" -> false
+        else -> el.content.toLongOrNull() ?: el.content.toDoubleOrNull() ?: el.content
+    }
+}
+
+private fun toJsonElement(value: Any?): JsonElement = when (value) {
+    null, is JNull -> JsonNull
+    is JObj -> value.toJson()
+    is JArr -> value.toJson()
+    is Boolean -> JsonPrimitive(value)
+    is Number -> JsonPrimitive(value)
+    is String -> JsonPrimitive(value)
+    else -> JsonPrimitive(value.toString())
+}
+
+private fun normalizeJsonValue(value: Any?): Any? = when (value) {
+    null -> JNull
+    is JObj, is JArr, is JNull, is String, is Boolean, is Number -> value
+    else -> value.toString()
+}
+
+private fun jsonStringOf(value: Any?, fallback: String): String = when (value) {
+    null, is JNull -> fallback
+    is String -> value
+    else -> value.toString()
+}
+
+private fun jsonIntOf(value: Any?, fallback: Int): Int = when (value) {
+    is Number -> value.toInt()
+    is String -> value.toIntOrNull() ?: value.toDoubleOrNull()?.toInt() ?: fallback
+    is Boolean -> if (value) 1 else 0
+    else -> fallback
+}
+
+private fun jsonLongOf(value: Any?, fallback: Long): Long = when (value) {
+    is Number -> value.toLong()
+    is String -> value.toLongOrNull() ?: value.toDoubleOrNull()?.toLong() ?: fallback
+    is Boolean -> if (value) 1L else 0L
+    else -> fallback
+}
+
+private fun jsonDoubleOf(value: Any?, fallback: Double): Double = when (value) {
+    is Number -> value.toDouble()
+    is String -> value.toDoubleOrNull() ?: fallback
+    else -> fallback
+}
+
+private fun jsonBoolOf(value: Any?, fallback: Boolean): Boolean = when (value) {
+    is Boolean -> value
+    is String -> when {
+        value.equals("true", ignoreCase = true) -> true
+        value.equals("false", ignoreCase = true) -> false
+        else -> fallback
+    }
+    is Number -> value.toInt() != 0
+    else -> fallback
+}
+
+private fun parseJsonObject(raw: String): LinkedHashMap<String, Any?> {
+    val o = runCatching { feedJson.parseToJsonElement(raw) }.getOrNull() as? JsonObject
+        ?: error("Expected a JSON object")
+    return LinkedHashMap<String, Any?>().apply { for ((k, v) in o) put(k, fromJsonElement(v)) }
+}
+
+private fun parseJsonArray(raw: String): ArrayList<Any?> {
+    val a = runCatching { feedJson.parseToJsonElement(raw) }.getOrNull() as? JsonArray
+        ?: error("Expected a JSON array")
+    return a.mapTo(ArrayList<Any?>()) { fromJsonElement(it) }
+}
+
+internal class JObj private constructor(private val map: LinkedHashMap<String, Any?>) {
+    constructor() : this(LinkedHashMap<String, Any?>())
+    constructor(raw: String) : this(parseJsonObject(raw))
+    constructor(other: JsonObject) : this(LinkedHashMap<String, Any?>().apply { for ((k, v) in other) put(k, fromJsonElement(v)) })
+
+    fun put(name: String, value: Any?): JObj {
+        if (value == null) map.remove(name) else map[name] = normalizeJsonValue(value)
+        return this
+    }
+
+    fun optJObj(name: String): JObj? = map[name] as? JObj
+    fun optJArr(name: String): JArr? = map[name] as? JArr
+    fun optString(name: String, fallback: String = ""): String = jsonStringOf(map[name], fallback)
+    fun opt(name: String): Any? = map[name]
+    fun optInt(name: String, fallback: Int = 0): Int = jsonIntOf(map[name], fallback)
+    fun optLong(name: String, fallback: Long = 0L): Long = jsonLongOf(map[name], fallback)
+    fun optDouble(name: String, fallback: Double = Double.NaN): Double = jsonDoubleOf(map[name], fallback)
+    fun optBoolean(name: String, fallback: Boolean = false): Boolean = jsonBoolOf(map[name], fallback)
+    fun has(name: String): Boolean = map.containsKey(name)
+    fun keys(): Iterator<String> = map.keys.iterator()
+    fun length(): Int = map.size
+
+    fun toJson(): JsonObject = JsonObject(map.mapValues { (_, v) -> toJsonElement(v) })
+    override fun toString(): String = toJson().toString()
+}
+
+internal class JArr private constructor(
+    private val list: MutableList<Any?>,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
+) {
+    constructor() : this(ArrayList(), Unit)
+    constructor(items: Collection<*>) : this(items.mapTo(ArrayList<Any?>()) { normalizeJsonValue(it) }, Unit)
+    constructor(raw: String) : this(parseJsonArray(raw), Unit)
+    constructor(other: JsonArray) : this(other.mapTo(ArrayList<Any?>()) { fromJsonElement(it) }, Unit)
+
+    fun put(value: Any?): JArr {
+        list.add(normalizeJsonValue(value))
+        return this
+    }
+
+    fun length(): Int = list.size
+    fun optJObj(index: Int): JObj? = list.getOrNull(index) as? JObj
+    fun optJArr(index: Int): JArr? = list.getOrNull(index) as? JArr
+    fun optString(index: Int, fallback: String = ""): String = jsonStringOf(list.getOrNull(index), fallback)
+    fun optInt(index: Int, fallback: Int = 0): Int = jsonIntOf(list.getOrNull(index), fallback)
+    fun optLong(index: Int, fallback: Long = 0L): Long = jsonLongOf(list.getOrNull(index), fallback)
+    fun optDouble(index: Int, fallback: Double = Double.NaN): Double = jsonDoubleOf(list.getOrNull(index), fallback)
+    fun optBoolean(index: Int, fallback: Boolean = false): Boolean = jsonBoolOf(list.getOrNull(index), fallback)
+
+    fun toJson(): JsonArray = JsonArray(list.map { toJsonElement(it) })
+    override fun toString(): String = toJson().toString()
 }

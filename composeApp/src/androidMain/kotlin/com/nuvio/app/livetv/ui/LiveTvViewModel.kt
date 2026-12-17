@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nuvio.app.livetv.LiveTv
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.data.CatchupUrlBuilder
+import com.nuvio.app.livetv.data.setPictureShape
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel

@@ -6,6 +6,9 @@ import android.util.Base64
 import android.util.Log
 import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvRepository
+import com.nuvio.app.livetv.data.exportForSync
+import com.nuvio.app.livetv.data.importFromSync
+import com.nuvio.app.livetv.data.syncHasSources
 import com.nuvio.app.music.MusicLibrarySync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -477,8 +480,8 @@ class LiveTvDriveSync(
         removedHere: Set<String>,
         report: com.nuvio.app.livetv.data.AddonMergeReport? = null
     ): JSONObject {
-        val localManifest = com.nuvio.app.livetv.data.SyncManifest.parse(local)
-        val remoteManifest = com.nuvio.app.livetv.data.SyncManifest.parse(remote)
+        val localManifest = com.nuvio.app.livetv.data.AndroidSyncManifest.parse(local)
+        val remoteManifest = com.nuvio.app.livetv.data.AndroidSyncManifest.parse(remote)
         val manifestFields = localManifest?.playlistFields.orEmpty() + remoteManifest?.playlistFields.orEmpty()
         fun baseNameOf(key: String) = key.replace(PROFILE_SUFFIX_RE, "")
         if (base == null) {
@@ -519,7 +522,7 @@ class LiveTvDriveSync(
             // a device that pushes before its first pull would have every other device delete them.
             if (localManifest != null || remoteManifest != null) {
                 val present = out.keys().asSequence().map(::baseNameOf).toSet()
-                com.nuvio.app.livetv.data.SyncManifest.entry(present, manifestFields)?.let {
+                com.nuvio.app.livetv.data.AndroidSyncManifest.entry(present, manifestFields)?.let {
                     out.put(com.nuvio.app.livetv.data.SyncManifest.KEY, it)
                 }
             }
@@ -597,7 +600,7 @@ class LiveTvDriveSync(
             base.keys().forEach { if (baseNameOf(it) !in localNames) claims += baseNameOf(it) }
             val remoteNames = remote.keys().asSequence().map(::baseNameOf).toSet()
             remoteManifest?.keys.orEmpty().forEach { if (it !in remoteNames) claims += it }
-            com.nuvio.app.livetv.data.SyncManifest.entry(claims, manifestFields)?.let {
+            com.nuvio.app.livetv.data.AndroidSyncManifest.entry(claims, manifestFields)?.let {
                 out.put(com.nuvio.app.livetv.data.SyncManifest.KEY, it)
             }
         }

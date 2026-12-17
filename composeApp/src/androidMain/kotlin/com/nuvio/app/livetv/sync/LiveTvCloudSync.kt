@@ -8,6 +8,8 @@ import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.livetv.data.AddonMergeReport
 import com.nuvio.app.livetv.data.LiveTvPreferences
+import com.nuvio.app.livetv.data.exportForSync
+import com.nuvio.app.livetv.data.syncHasSources
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

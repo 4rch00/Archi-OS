@@ -2,7 +2,7 @@ package com.nuvio.app.livetv.data
 
 import android.app.Application
 import com.nuvio.app.livetv.model.PlaylistSource
-import okhttp3.OkHttpClient
+import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -138,13 +138,13 @@ class StalkerPortalTest {
         MockWebServer().use { server ->
             server.dispatcher = portal
             server.start()
-            val client = StalkerClient(server.url("/c/").toString(), "00-1a-79-ab-cd-ef", OkHttpClient())
-            val genres = client.genres()
+            val client = StalkerClient(server.url("/c/").toString(), "00-1a-79-ab-cd-ef")
+            val genres = runBlocking { client.genres() }
             assertEquals("News", genres["3"])
-            val channels = client.channels()
+            val channels = runBlocking { client.channels() }
             assertEquals(1, channels.size)
             assertEquals("ffrt http://localhost/ch/11", channels[0].cmd)
-            val link = client.createLink(channels[0].cmd)
+            val link = runBlocking { client.createLink(channels[0].cmd) }
             assertEquals("http://stream.example/play/11.ts?token=tok1", link)
             // The first address tried that isn't the portal's (the API is at /portal.php) didn't stop it,
             // and later requests carry the token.
@@ -158,11 +158,11 @@ class StalkerPortalTest {
         MockWebServer().use { server ->
             server.dispatcher = portal
             server.start()
-            val client = StalkerClient(server.url("/c/").toString(), "00:1A:79:AB:CD:EF", OkHttpClient())
-            client.login()
+            val client = StalkerClient(server.url("/c/").toString(), "00:1A:79:AB:CD:EF")
+            runBlocking { client.login() }
             // The portal forgets the token (it expired): the next link request gets "nothing", so it signs in again.
             portal.goodToken = "forgotten"
-            val link = client.createLink("ffrt http://localhost/ch/11")
+            val link = runBlocking { client.createLink("ffrt http://localhost/ch/11") }
             assertEquals("http://stream.example/play/11.ts?token=tok2", link)
         }
     }
@@ -172,8 +172,8 @@ class StalkerPortalTest {
         MockWebServer().use { server ->
             server.dispatcher = FakePortal()
             server.start()
-            val client = StalkerClient(server.url("/c/").toString(), "11:22:33:44:55:66", OkHttpClient())
-            val error = runCatching { client.channels() }.exceptionOrNull()
+            val client = StalkerClient(server.url("/c/").toString(), "11:22:33:44:55:66")
+            val error = runBlocking { runCatching { client.channels() }.exceptionOrNull() }
             assertTrue(error is StalkerException, error.toString())
             assertTrue(error!!.message!!.contains("MAC"), error.message)
         }
@@ -185,7 +185,6 @@ class StalkerPortalTest {
         MockWebServer().use { server ->
             server.dispatcher = portal
             server.start()
-            StalkerLinks.useHttp(OkHttpClient())
             StalkerLinks.configure(listOf(PlaylistSource(id = "p1", name = "P", url = "", stalkerPortal = server.url("/c/").toString(), stalkerMac = "00:1A:79:AB:CD:EF")))
             val ch = StalkerChannel("11", "News One", 1, "ffrt http://localhost/ch/11", null, "3", null, 0)
             val saved = StalkerClient.channelUrl("p1", ch, "ts")

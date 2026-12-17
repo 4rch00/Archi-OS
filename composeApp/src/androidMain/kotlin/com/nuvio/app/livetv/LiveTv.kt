@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 class LiveTv private constructor(context: Context) {
     private val appContext = context.applicationContext
     val profile = LiveTvProfile()
-    val prefs = LiveTvPreferences(context, profile)
+    val prefs = LiveTvPreferences(profile)
     val guideDb = EpgDatabase(context)
     val repository = LiveTvRepository(context, prefs, guideDb)
     val store = LiveTvChannelStore(repository, prefs, context)

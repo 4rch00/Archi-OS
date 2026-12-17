@@ -1,12 +1,14 @@
 package com.nuvio.app.livetv.data
 
+import com.nuvio.app.livetv.platform.LiveTvFiles
+import com.nuvio.app.music.MusicPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -16,6 +18,8 @@ class CustomChannelsTest {
 
     @Test
     fun `custom channel definitions round-trip through their JSON file`() {
+        MusicPrefs.initialize(RuntimeEnvironment.getApplication())
+        LiveTvFiles.delete(CustomChannels.definitionsFileName(1))
         val defs = listOf(
             CustomChannelDef(
                 id = "custom_abc123",
@@ -30,16 +34,11 @@ class CustomChannelsTest {
                 )
             )
         )
-        val dir = File.createTempFile("custom-test", "").apply {
-            delete()
-            mkdirs()
-        }
         try {
-            CustomChannels.save(dir, 1, defs)
-
-            assertTrue(CustomChannels.definitionsFile(dir, 1).exists())
-            assertEquals(defs, CustomChannels.load(dir, 1))
-            assertEquals(defs, CustomChannels.loadAll(dir))
+            CustomChannels.save(1, defs)
+            assertTrue(LiveTvFiles.exists(CustomChannels.definitionsFileName(1)))
+            assertEquals(defs, CustomChannels.load(1))
+            assertEquals(defs, CustomChannels.loadAll())
             assertEquals("custom_channels", CustomChannels.syncKeyName(1))
             assertEquals("custom_channels_p2", CustomChannels.syncKeyName(2))
             assertEquals(2, CustomChannels.profileIdOfSyncKey("custom_channels_p2"))
@@ -50,7 +49,7 @@ class CustomChannelsTest {
             assertEquals(2, schedule.episodes.size)
             assertEquals("tt9", schedule.episodes[0].parentId)
         } finally {
-            dir.deleteRecursively()
+            LiveTvFiles.delete(CustomChannels.definitionsFileName(1))
         }
     }
 }
