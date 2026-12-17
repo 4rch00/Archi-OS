@@ -83,11 +83,13 @@ import com.nuvio.app.livetv.record.LiveTvNotice
 import com.nuvio.app.livetv.record.LiveTvRecording
 import com.nuvio.app.livetv.record.RecordingResume
 import com.nuvio.app.livetv.record.RecordingStatus
+import com.nuvio.app.music.shareMusicText
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 
 private enum class IosLiveTvTab(val label: String) {
     Channels("Channels"),
@@ -233,6 +235,8 @@ fun IosLiveTvScreen(
     var manageSection by remember { mutableStateOf<LtvManageSection?>(null) }
     // A locked group waiting for the parental PIN (from a locked chip or from opening a channel).
     var unlockRequest by remember { mutableStateOf<LtvUnlockRequest?>(null) }
+    // "Schedule a recording" dialog opened from the Recordings tab.
+    var showManualSchedule by remember { mutableStateOf(false) }
 
     fun notify(text: String, isError: Boolean = false) {
         banner = LtvBanner(text = text, isError = isError)
@@ -690,6 +694,7 @@ fun IosLiveTvScreen(
                                     notify("Refreshing recordings…")
                                 },
                                 onOpenGuide = { selectedTab = IosLiveTvTab.Guide },
+                                onNewSchedule = { showManualSchedule = true },
                             )
                         }
 
@@ -951,6 +956,19 @@ fun IosLiveTvScreen(
                     }
                 },
                 onDismiss = { confirmHideChannel = null },
+            )
+        }
+
+        // "Schedule a recording" from the Recordings tab: pick channel, start (minutes from now) and length.
+        if (showManualSchedule) {
+            IosLiveTvManualScheduleDialog(
+                channels = visibleChannels,
+                use24Hour = settings.use24HourClock,
+                onDismiss = { showManualSchedule = false },
+                onSchedule = { channel, title, startMs, stopMs ->
+                    showManualSchedule = false
+                    notify(session.scheduler.addManual(channel, title, startMs, stopMs))
+                },
             )
         }
 
@@ -1830,6 +1848,15 @@ private fun IosLiveTvSettingsTab(
     val unlockedGroups by session.unlockedGroups.collectAsState()
     var pinStep by remember { mutableStateOf<String?>(null) }
 
+    // Backup & restore: export preview, paste dialog, and the confirmation before replacing anything.
+    var exportingBackup by remember { mutableStateOf(false) }
+    var exportBackup by remember { mutableStateOf<JsonObject?>(null) }
+    var importOpen by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var importingBackup by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<JsonObject?>(null) }
+
     val lockedGroupLabels = remember(
         settings.parentalPin,
         userState?.lockedGroups,
@@ -1984,6 +2011,43 @@ private fun IosLiveTvSettingsTab(
                 )
             }
         }
+        LtvSettingsSection(title = "Backup & restore") {
+            LtvActionRow(
+                title = "Export backup",
+                description = "Make a JSON backup of your playlists, guide sources, settings, favorites, hidden " +
+                    "channels, renames, reminders and more that you can share or keep.",
+                actionText = if (exportingBackup) "Preparing…" else "Export",
+                enabled = !exportingBackup && !importingBackup,
+                onAction = {
+                    if (!exportingBackup && !importingBackup) {
+                        exportingBackup = true
+                        scope.launch {
+                            try {
+                                exportBackup = session.exportBackupJson()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Throwable) {
+                                onNotify("Couldn't create the backup: ${e.message ?: "unknown error"}", true)
+                            } finally {
+                                exportingBackup = false
+                            }
+                        }
+                    }
+                },
+            )
+            LtvDivider()
+            LtvActionRow(
+                title = "Restore backup",
+                description = "Paste a backup to replace this device's Live TV sources and settings. You'll be " +
+                    "asked to confirm first.",
+                actionText = if (importingBackup) "Restoring…" else "Restore",
+                enabled = !exportingBackup && !importingBackup,
+                onAction = {
+                    importError = null
+                    importOpen = true
+                },
+            )
+        }
         LtvRecentlyWatchedSettingsSection(
             favoriteCount = favoriteCount,
             recentCount = recentCount,
@@ -2019,16 +2083,116 @@ private fun IosLiveTvSettingsTab(
         Spacer(Modifier.height(14.dp))
         Text(
             text = "This iOS build has channels, playlists, the guide (EPG) with catch-up replays, " +
-                "recordings and scheduled recordings, Sports, On Demand movies and series, favorites, " +
-                "recent channels, hidden channels and groups, channel and group management, parental " +
-                "PIN locks and in-app playback. Recordings and scheduled recordings live in the Recordings " +
-                "tab and play from the app's Documents/LiveTvRecordings folder. On iOS a recording runs only " +
-                "while the app is open, a scheduled show triggers a local notification at its start time, " +
-                "and recording to network (SMB) folders isn't available.",
+                "recordings and scheduled recordings (including manual schedules), Sports, On Demand movies " +
+                "and series, favorites, recent channels, hidden channels and groups, channel and group " +
+                "management, parental PIN locks, local backup export and restore, and in-app playback. " +
+                "Recordings and scheduled recordings live in the Recordings tab and play from the app's " +
+                "Documents/LiveTvRecordings folder. On iOS a recording runs only while the app is open, a " +
+                "scheduled show triggers a local notification at its start time, and recording to network " +
+                "(SMB) folders isn't available.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
             modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+
+    // Backup dialogs, emitted after the column so they draw over the Settings tab.
+    exportBackup?.let { data ->
+        val jsonText = remember(data) { ltvBackupPretty(data) }
+        val contents = remember(data) { ltvBackupContents(data) }
+        IosLiveTvBackupExportDialog(
+            json = jsonText,
+            contents = contents,
+            onShare = {
+                runCatching { shareMusicText(jsonText, "Live TV backup") }
+                    .onFailure { onNotify("Couldn't open the share sheet.", true) }
+            },
+            onDismiss = { exportBackup = null },
+        )
+    }
+
+    if (importOpen && pendingRestore == null) {
+        IosLiveTvBackupImportDialog(
+            text = importText,
+            onTextChange = { value ->
+                importText = value
+                if (importError != null) importError = null
+            },
+            error = importError,
+            onDismiss = {
+                if (!importingBackup) {
+                    importOpen = false
+                    importError = null
+                }
+            },
+            onRestore = {
+                importError = null
+                val parsed = ltvParseBackupJson(importText)
+                if (parsed == null) {
+                    importError = if (importText.isBlank()) {
+                        "Paste a backup first."
+                    } else {
+                        "That doesn't look like a Nuvio Live TV backup."
+                    }
+                } else {
+                    pendingRestore = parsed
+                }
+            },
+        )
+    }
+
+    pendingRestore?.let { data ->
+        val contents = remember(data) { ltvBackupContents(data) }
+        val message = remember(contents) {
+            buildString {
+                append("This replaces your Live TV sources and settings on this device with the backup")
+                if (!contents.hasSources) append(" (it has no playlists or guide sources)")
+                append(": playlists, guide sources, favorites, hidden channels, renames, reminders, parental " +
+                    "PIN, On Demand and Sports preferences. ")
+                append("Liked Songs and Music playlists take the backup's copy (songs stored as local files " +
+                    "stay). Recordings and scheduled recordings already on this device are kept. Channels and " +
+                    "the guide are downloaded again. This can't be undone.")
+            }
+        }
+        LtvConfirmDialog(
+            title = "Restore this backup?",
+            message = message,
+            confirmText = "Restore",
+            destructive = true,
+            onConfirm = {
+                pendingRestore = null
+                importOpen = false
+                importingBackup = true
+                scope.launch {
+                    try {
+                        session.importBackupJson(data)
+                        val summary = contents.summary()
+                        importText = ""
+                        importError = null
+                        onNotify(
+                            if (summary.isBlank()) {
+                                "Backup restored. Refreshing channels, guide and On Demand…"
+                            } else {
+                                "Backup restored ($summary). Refreshing channels, guide and On Demand…"
+                            },
+                            false,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        importError = "Couldn't restore the backup: ${e.message ?: "unknown error"}"
+                        importOpen = true
+                    } finally {
+                        importingBackup = false
+                    }
+                }
+            },
+            onDismiss = {
+                pendingRestore = null
+                // Back to the paste dialog, with the pasted text kept.
+                importOpen = true
+            },
         )
     }
 

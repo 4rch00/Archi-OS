@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
 
 /**
@@ -208,6 +209,42 @@ object IosLiveTvSession {
         repository.refreshAll(force = true)
         // Movies and series too (they otherwise update once a day), like Android's Live TV refresh.
         onDemand.refreshNow()
+    }
+
+    // ---- Local backup and restore ----
+
+    /**
+     * The Live TV setup as JSON for a local backup (the same snapshot the app syncs between
+     * devices): playlists, guide sources, settings, favorites, hidden channels and groups,
+     * renames and edits, reminders, parental PIN, On Demand/Sports preferences, custom 24/7
+     * channels and the Music library. Per-TV state (last watched, recent, download status,
+     * recordings and recording schedules) is not part of it.
+     */
+    suspend fun exportBackupJson(): JsonObject = prefs.exportForSyncJson()
+
+    /**
+     * Restores a backup made by [exportBackupJson] (validated by the caller first). Replaces this
+     * device's Live TV sources and settings via [LiveTvPreferences.importFromSyncJson], cleans up
+     * what deleted playlists left behind (saved favorites/hidden channels/reminders, scheduled and
+     * series recordings), forgets this session's parental unlocks (the PIN or locks may differ),
+     * then rebuilds the channel list and guide and refreshes On Demand. Returns the playlist ids
+     * whose address or login changed (they are downloaded again).
+     */
+    suspend fun importBackupJson(data: JsonObject): Set<String> {
+        val beforeIds = prefs.currentPlaylists().mapTo(HashSet()) { it.id }
+        val changed = prefs.importFromSyncJson(data)
+        val afterIds = prefs.currentPlaylists().mapTo(HashSet()) { it.id }
+        // Favorites, hidden channels, reminders and so on left behind by playlists the backup doesn't have.
+        runCatching { prefs.forgetDeletedPlaylists(afterIds) }
+        // Scheduled and series recordings of playlists that are gone.
+        beforeIds.filter { it !in afterIds }.forEach { id -> scheduler.forgetPlaylist(id) }
+        // The backup may carry a different PIN or group locks: ask for the PIN again.
+        clearUnlockedGroups()
+        // Rebuild channels/guide from the restored sources and download new or changed ones.
+        repository.reloadAfterSync(changed)
+        // Movies and series: import restored logins and drop the ones that were removed.
+        onDemand.refreshSoon()
+        return changed
     }
 
     suspend fun addPlaylist(name: String, url: String, userAgent: String = ""): String =
