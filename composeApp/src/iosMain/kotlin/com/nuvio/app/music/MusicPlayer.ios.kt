@@ -117,6 +117,7 @@ actual object MusicPlayer {
         MusicLibrary.init()
         MusicListeningStore.init()
         MusicSettings.init()
+        MusicDownloads.init()
         MusicScrobbler.init()
         MusicWebDav.init()
         MusicAddonRegistry.init()
@@ -272,7 +273,8 @@ actual object MusicPlayer {
                 val seed = current.song
                 if (MusicSettings.autoplay.value && seed != null &&
                     seed.localUri == null && seed.videoId.isNotBlank() &&
-                    !MusicAddonRegistry.isAddonTrack(seed.videoId)
+                    !MusicAddonRegistry.isAddonTrack(seed.videoId) &&
+                    !MusicDownloads.isDownloaded(seed.videoId)
                 ) {
                     _state.update { it.copy(isBuffering = true) }
                     startRadio(seed)
@@ -533,7 +535,8 @@ actual object MusicPlayer {
             song.videoId.startsWith("local:") ||
             song.videoId.startsWith("webdav:") ||
             song.videoId.startsWith("navidrome:") ||
-            MusicAddonRegistry.isAddonTrack(song.videoId)
+            MusicAddonRegistry.isAddonTrack(song.videoId) ||
+            MusicDownloads.isDownloaded(song.videoId)
         ) {
             return
         }
@@ -797,8 +800,10 @@ actual object MusicPlayer {
 
     private suspend fun resolveTrackStreamForSong(song: Song): Result<ResolvedIosStream> =
         withContext(musicIoDispatcher) {
-            // Local files, WebDAV and Navidrome rows carry their own playable URL.
-            val localUri = song.localUri
+            // Local files, WebDAV and Navidrome rows carry their own playable URL; completed
+            // offline downloads resolve to their file under Documents/MusicDownloads.
+            val localUri = song.localUri?.takeIf { it.isNotBlank() }
+                ?: MusicDownloads.downloadedSong(song.videoId)?.localUri
             if (!localUri.isNullOrBlank()) {
                 val url = runCatching {
                     when {
@@ -936,7 +941,7 @@ actual object MusicPlayer {
         val next: Song = current.queue.getOrNull(current.index + 1)
             ?: (if (current.repeatMode == RepeatMode.ALL) current.queue.firstOrNull() else null)
             ?: return
-        if (next.localUri != null) return
+        if (next.localUri != null || MusicDownloads.isDownloaded(next.videoId)) return
         if (MusicAddonRegistry.isAddonTrack(next.videoId)) return
         prefetchJob?.cancel()
         prefetchJob = scope.launch(musicIoDispatcher) {
@@ -963,7 +968,8 @@ actual object MusicPlayer {
         val song = _state.value.song
         val play = wantsPlaying
         if (song != null && retriedFor != song.videoId &&
-            song.localUri == null && !MusicAddonRegistry.isAddonTrack(song.videoId)
+            song.localUri == null && !MusicDownloads.isDownloaded(song.videoId) &&
+            !MusicAddonRegistry.isAddonTrack(song.videoId)
         ) {
             retriedFor = song.videoId
             reloadCurrent(play = play)

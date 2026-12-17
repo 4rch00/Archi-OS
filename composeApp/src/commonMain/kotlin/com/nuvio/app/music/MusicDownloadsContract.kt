@@ -50,10 +50,10 @@ data class MusicDownloadsState(
 /**
  * Offline downloads for the Music section.
  *
- * Media3 owns the download protocol and the cache on Android, and this object owns the bit the
- * UI needs: resolving a Music track to a downloadable stream, keeping the download metadata
- * keyed by video id, and handing playback the downloaded copy when one exists. iOS has no
- * offline download store yet and reports an empty, idle state.
+ * Media3 owns the download protocol and the cache on Android; iOS stores downloaded audio files
+ * under Documents/MusicDownloads with a JSON index. This object owns the bit the UI needs:
+ * resolving a Music track to a downloadable stream, keeping the download metadata keyed by
+ * video id, and handing playback the downloaded copy when one exists.
  */
 expect object MusicDownloads {
     val state: StateFlow<MusicDownloadsState>
