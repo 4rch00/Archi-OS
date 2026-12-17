@@ -198,6 +198,82 @@ class YouTubeiClient(
         }.json
     }
 
+    /**
+     * `POST youtubei/v1/player` (ANDROID_VR then WEB). Returns the raw player response, which
+     * carries `streamingData` and `captions.playerCaptionsTracklistRenderer.captionTracks`.
+     */
+    suspend fun player(videoId: String): JsonObject {
+        val id = videoId.trim()
+        if (id.isEmpty()) throw IllegalArgumentException("videoId is blank")
+        return post("player", CLIENTS) {
+            put("videoId", id)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
+        }.json
+    }
+
+    /**
+     * Caption tracks from the `player` response. Tries ANDROID_VR first and falls back to WEB when
+     * the first client answers without a `captions` block.
+     */
+    suspend fun captionTracks(videoId: String): List<YtCaptionTrack> {
+        val id = videoId.trim()
+        if (id.isEmpty()) throw IllegalArgumentException("videoId is blank")
+        var lastError: Throwable? = null
+        var firstEmpty: List<YtCaptionTrack>? = null
+        for (config in CLIENTS) {
+            try {
+                val root = requestOnce(config, "player") {
+                    put("videoId", id)
+                    put("contentCheckOk", true)
+                    put("racyCheckOk", true)
+                }
+                root.o("responseContext").s("visitorData")?.cleanOrNull()?.let { visitorData = it }
+                val tracks = YouTubeiParser.parseCaptionTracks(root)
+                if (tracks.isNotEmpty()) return tracks
+                if (firstEmpty == null) firstEmpty = tracks
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                lastError = e
+            }
+        }
+        firstEmpty?.let { return it }
+        throw lastError ?: IllegalStateException("YouTube player request failed for every client")
+    }
+
+    /**
+     * `POST youtubei/v1/live_chat/get_live_chat` with a continuation token from a watch page
+     * ([YtWatchInfo.liveChatContinuation]) or a previous live chat page ([YtLiveChatPage.continuation]).
+     * Uses the client that issued the token when it is known.
+     */
+    suspend fun liveChat(continuation: String): JsonObject {
+        val token = continuation.trim()
+        if (token.isEmpty()) throw IllegalArgumentException("continuation is blank")
+        var lastError: Throwable? = null
+        var emptyPage: JsonObject? = null
+        for (config in clientsFor(token)) {
+            try {
+                val root = requestOnce(config, "live_chat/get_live_chat") {
+                    put("continuation", token)
+                }
+                root.o("responseContext").s("visitorData")?.cleanOrNull()?.let { visitorData = it }
+                rememberTokens(root, config.kind)
+                val page = YouTubeiParser.parseLiveChat(root)
+                // A 200 with neither messages nor a next token usually means the other client
+                // config is needed for this token, so try it before reporting an empty chat.
+                if (page.messages.isNotEmpty() || !page.continuation.isNullOrBlank()) return root
+                if (emptyPage == null) emptyPage = root
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                lastError = e
+            }
+        }
+        emptyPage?.let { return it }
+        throw lastError ?: IllegalStateException("YouTube live chat request failed for every client")
+    }
+
     // ---- Request plumbing -----------------------------------------------------
 
     private suspend fun post(
@@ -276,10 +352,16 @@ class YouTubeiClient(
 
     /** Remembers which client issued continuation tokens so later continuation calls return to it. */
     private suspend fun rememberTokens(root: JsonObject, kind: YtClientKind) {
-        val tokens = ArrayList<String>(3)
+        val tokens = ArrayList<String>(5)
         runCatching { YouTubeiParser.findContinuationToken(root) }.getOrNull()?.let { tokens.add(it) }
         runCatching { YouTubeiParser.findRelatedContinuation(root) }.getOrNull()?.let { tokens.add(it) }
         runCatching { YouTubeiParser.findCommentsContinuation(root) }.getOrNull()?.let { tokens.add(it) }
+        runCatching { YouTubeiParser.findLiveChatContinuation(root) }.getOrNull()?.let { tokens.add(it) }
+        if (root.o("continuationContents").o("liveChatContinuation") != null) {
+            runCatching { YouTubeiParser.parseLiveChat(root).continuation }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { tokens.add(it) }
+        }
         if (tokens.isEmpty()) return
         tokenLock.withLock {
             for (token in tokens) {
@@ -422,9 +504,26 @@ object YouTubei {
         YouTubeiParser.parseSearch(json)
     }
 
-    /** Watch-page metadata, related videos and the comment/related continuation tokens. */
+    /** Watch-page metadata, related videos and the comment/related/live-chat continuation tokens. */
     suspend fun watch(videoId: String): Result<YtWatchInfo> = ytResult {
         YouTubeiParser.parseWatch(defaultClient.next(videoId), videoId)
+    }
+
+    /**
+     * Caption/subtitle tracks for [videoId], parsed from the `player` response
+     * (`captions.playerCaptionsTracklistRenderer.captionTracks`). ANDROID_VR is tried first with
+     * WEB as the fallback.
+     */
+    suspend fun captions(videoId: String): Result<List<YtCaptionTrack>> = ytResult {
+        defaultClient.captionTracks(videoId)
+    }
+
+    /**
+     * One page of live chat for a continuation token ([YtWatchInfo.liveChatContinuation] for the
+     * first poll, then [YtLiveChatPage.continuation] from the previous page).
+     */
+    suspend fun liveChat(continuation: String): Result<YtLiveChatPage> = ytResult {
+        YouTubeiParser.parseLiveChat(defaultClient.liveChat(continuation))
     }
 
     /** Next page of related videos (token from [YtWatchInfo.relatedContinuation] or [YtRelatedPage.continuation]). */

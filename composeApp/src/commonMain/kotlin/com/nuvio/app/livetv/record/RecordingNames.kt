@@ -1,9 +1,5 @@
 package com.nuvio.app.livetv.record
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
 /**
  * What a joined recording is called: "Show - S01E02.ts" when the guide gives an episode number,
  * otherwise "Show - 2026-11-21 21.00.ts".
@@ -30,17 +26,13 @@ internal object RecordingNames {
         val title = clean(rec.title)
         val episode = rec.episode?.let { EPISODE_NUMBERS.find(it) }
         if (episode != null) {
-            return String.format(
-                Locale.US,
-                "%s - S%02dE%02d",
-                title,
-                episode.groupValues[1].toInt(),
-                episode.groupValues[2].toInt(),
-            )
+            val season = episode.groupValues[1].toInt().toString().padStart(2, '0')
+            val number = episode.groupValues[2].toInt().toString().padStart(2, '0')
+            return "$title - S${season}E$number"
         }
         // When the guide says it aired, else when it was recorded.
         val aired = rec.programStartMs.takeIf { it > 0 } ?: rec.startedAtMs
-        return title + " - " + SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.US).format(Date(aired))
+        return title + " - " + localDateDotTime(aired)
     }
 
     /** "Name.ts", or "Name - part 2.ts" for the second file of a long recording. */

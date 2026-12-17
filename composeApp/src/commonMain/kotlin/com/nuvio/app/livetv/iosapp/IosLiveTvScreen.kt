@@ -527,6 +527,8 @@ fun IosLiveTvScreen(
                                 showAddSheet = true
                             },
                             onNotify = { text -> notify(text, isError = true) },
+                            userState = userState,
+                            settings = settings,
                         )
 
                         IosLiveTvTab.Playlists -> IosLiveTvPlaylistsTab(
@@ -1684,7 +1686,7 @@ private fun IosLiveTvSettingsTab(
         LtvSettingsSection(title = "Channels & groups") {
             LtvActionRow(
                 title = "Manage channels",
-                description = "Rename channels, change numbers and logos, hide them or reset their edits.",
+                description = "Rename channels, change numbers, logos, guide, audio, captions or quality, hide them or reset their edits.",
                 actionText = "Open",
                 onAction = { onOpenManage(LtvManageSection.Channels) },
             )

@@ -68,8 +68,9 @@ class LiveTv private constructor(context: Context) {
 
     /** Drive sync if it has been started this run (it isn't started just to be switched off). */
     fun driveSyncIfStarted() = if (driveSyncLazy.isInitialized()) driveSyncLazy.value else null
-    val recorder by lazy { com.nuvio.app.livetv.record.LiveTvRecorder(appContext, prefs) }
-    val scheduler by lazy { com.nuvio.app.livetv.record.LiveTvRecordingScheduler(appContext, recorder, repository, prefs) }
+    private val recordings by lazy { com.nuvio.app.livetv.record.LiveTvRecordings(repository, prefs) }
+    val recorder get() = recordings.recorder
+    val scheduler get() = recordings.scheduler
 
     /** Your hidden channels and groups, favourites and names, always at hand. */
     val userState: StateFlow<LiveUserState> =

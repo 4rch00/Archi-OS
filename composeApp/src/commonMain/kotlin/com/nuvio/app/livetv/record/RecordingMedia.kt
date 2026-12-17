@@ -1,9 +1,7 @@
 package com.nuvio.app.livetv.record
 
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.livetv.record.platform.RecordingPlatform
 
 /**
  * Which file a recording plays from, and what the join leaves behind.
@@ -35,8 +33,7 @@ internal object RecordingMedia {
 
     /**
      * The name a recording is published under, on the share and for the joined `.ts`: the show
-     * and when it was recorded, so it reads as itself in a file manager. The recordings folder
-     * used to be named after the internal id (`rec1796062805069`), which told nobody what it was.
+     * and when it was recorded, so it reads as itself in a file manager.
      */
     fun showName(rec: LiveTvRecording): String = showName(rec.title, rec.startedAtMs)
 
@@ -46,8 +43,7 @@ internal object RecordingMedia {
             .trim('_', ' ', '.')
             .take(80)
             .ifBlank { "Recording" }
-        val stamp = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(startedAtMs))
-        return "$clean $stamp"
+        return "$clean ${localDateDashTime(startedAtMs)}"
     }
 
     /** The recording's file: the show and its episode (or when it was recorded), then `.ts`. */
@@ -59,26 +55,13 @@ internal object RecordingMedia {
 
     /**
      * What to take a stored recording for, given whether anything here is actually making it.
-     *
-     * It can only be "recording now" if a job is running for it. Anything else was finished
-     * while its metadata still said RECORDING (the share can be written before the recording is
-     * closed off) and would otherwise read as "recording now" forever, on every device.
-     *
-     * But a folder still saying RECORDING is also exactly what a recording in progress on
-     * *another* device looks like: the mirror uploads metadata as it stands, all the way
-     * through. Settling that at once stamps a healthy recording "app closed before it
-     * finished". So settling waits until the scheduled stop has passed (plus
-     * [SETTLE_GRACE_MS] for the recorder's final upload to land), and a recording that has
-     * most of the show settles without the app-closed note: all that was missed was the last
-     * upload, not the recording itself.
-     *
      * Returns the corrected recording, or null when the stored one is already right — or is
      * still within its scheduled time, and may be being made elsewhere.
      */
     fun settledAfterReRead(
         rec: LiveTvRecording,
         isRecordingHere: Boolean,
-        now: Long = System.currentTimeMillis()
+        now: Long = nowMs()
     ): LiveTvRecording? {
         if (!rec.isRecording || isRecordingHere) return null
         if (rec.stopAtMs > now - SETTLE_GRACE_MS) return null
@@ -97,7 +80,7 @@ internal object RecordingMedia {
      */
     fun afterInterruption(
         rec: LiveTvRecording,
-        now: Long = System.currentTimeMillis()
+        now: Long = nowMs()
     ): LiveTvRecording = rec.copy(
         status = RecordingStatus.DONE,
         endedAtMs = rec.endedAtMs ?: now,
@@ -120,11 +103,17 @@ internal object RecordingMedia {
     }
 
     /**
-     * The file [rec] plays from: its playlist, which the join rewrites to name the one joined
-     * file, or which still lists the pieces while it is being made. Either way the playlist is
-     * what the player opens: a bare MPEG-TS plays but gives no duration and no seek map.
+     * The playlist file [rec] plays from: the join rewrites it to name the one joined file, or it
+     * still lists the pieces while the recording is being made.
      */
-    fun mediaFile(rec: LiveTvRecording): File = File(rec.dir, PLAYLIST)
+    fun mediaPath(rec: LiveTvRecording): String = pathJoin(rec.dir, PLAYLIST)
+
+    /** The joined media file of [rec] (the one file its pieces were folded into), when there is one. */
+    fun joinedPath(rec: LiveTvRecording): String? {
+        val name = rec.joinedFile?.takeIf { it.isNotBlank() } ?: return null
+        val path = pathJoin(rec.dir, name)
+        return path.takeIf { RecordingPlatform.isFile(it) }
+    }
 
     /**
      * Whether the join's output may replace the recording's pieces: it has to be the size the
@@ -132,19 +121,17 @@ internal object RecordingMedia {
      * is a copy (a manual export), so the pieces stay.
      */
     fun mayReplacePieces(joinedPath: String, reportedBytes: Long, recDir: String): Boolean {
-        val joined = File(joinedPath)
         if (reportedBytes <= 0L) return false
-        if (!joined.isFile || joined.length() != reportedBytes) return false
-        return joined.parentFile?.absolutePath == File(recDir).absolutePath
+        if (!RecordingPlatform.isFile(joinedPath) || LiveTvPlatform.fileLength(joinedPath) != reportedBytes) return false
+        return normalizeDirPath(parentPath(joinedPath)) == normalizeDirPath(recDir)
     }
 
     /**
      * What the join leaves in the recording's folder: its joined file and `info.json`. Anything
      * else in there was one of the pieces it was made from.
      */
-    fun piecesToDelete(recDir: String, joinedName: String): List<File> =
-        File(recDir).listFiles()
-            ?.filter { it.name != joinedName && it.name != INFO }
-            ?.toList()
-            .orEmpty()
+    fun piecesToDelete(recDir: String, joinedName: String): List<String> =
+        RecordingPlatform.listDir(recDir)
+            .filter { it != joinedName && it != INFO }
+            .map { pathJoin(recDir, it) }
 }

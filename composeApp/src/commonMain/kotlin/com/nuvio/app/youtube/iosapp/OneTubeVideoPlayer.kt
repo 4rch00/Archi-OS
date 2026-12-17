@@ -38,6 +38,22 @@ class OneTubePlayerController {
 }
 
 /**
+ * One external subtitle track handed to a [OneTubeVideoSurface].
+ *
+ * [url] is the track's source URL (an `http(s)` URL MPV may fetch directly, or a local path).
+ * When [content] is set, the platform implementation writes it to a local `.vtt` file and loads
+ * that file instead (so no extra network fetch or format guessing happens inside MPV). [headers]
+ * are optional extra request headers for the subtitle URL.
+ */
+data class OneTubeSubtitleTrack(
+    val url: String,
+    val language: String,
+    val name: String? = null,
+    val content: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+)
+
+/**
  * Video surface for OneTube watch playback.
  *
  * On iOS it hosts the native MPV player view (see the Nuvio player bridge); on Android, where
@@ -45,6 +61,9 @@ class OneTubePlayerController {
  * optional separate [audioUrl]) and starts at [startPositionMs]; [playWhenReady] drives
  * play/pause. [onState] receives periodic state updates and [onEnded] fires when playback
  * reaches the end.
+ *
+ * [subtitles] are external subtitle tracks (empty = captions off). Changing them switches the
+ * selected external track without reloading the video.
  */
 @Composable
 expect fun OneTubeVideoSurface(
@@ -56,5 +75,6 @@ expect fun OneTubeVideoSurface(
     controller: OneTubePlayerController,
     onState: (OneTubePlayerState) -> Unit,
     onEnded: () -> Unit,
+    subtitles: List<OneTubeSubtitleTrack> = emptyList(),
     modifier: Modifier = Modifier,
 )

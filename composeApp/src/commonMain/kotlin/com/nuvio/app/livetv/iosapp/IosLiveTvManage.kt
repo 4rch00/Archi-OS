@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -31,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -69,6 +73,9 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.CustomGroup
+import com.nuvio.app.livetv.model.EpgAssignment
+import com.nuvio.app.livetv.model.EpgChannelEntry
+import com.nuvio.app.livetv.model.EpgSourceChannels
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveUserState
 import com.nuvio.app.livetv.parental.ParentalControls
@@ -96,6 +103,17 @@ private data class LtvManagedChannel(
     val isRenamed: Boolean,
     val isRenumbered: Boolean,
     val hasCustomLogo: Boolean,
+    val hasGuideOverride: Boolean = false,
+    val hasPlaybackPrefs: Boolean = false,
+)
+
+/** The quality labels a channel can be saved with (blank = default / no saved label). */
+private val LtvChannelQualityOptions = listOf(
+    "" to "Default",
+    "SD" to "SD",
+    "HD" to "HD",
+    "FHD" to "FHD",
+    "4K" to "4K",
 )
 
 /** One group row in Manage groups (standard playlist group, saved-only leftover, or custom group). */
@@ -207,8 +225,8 @@ internal fun ltvLockedGroupLabel(
     return ltvGroupFallbackName(groupId)
 }
 
-/** A one-line text prompt (rename group, new custom group). */
-private data class LtvPromptSpec(
+/** A one-line text prompt (rename group, new custom group, rename On Demand category). */
+internal data class LtvPromptSpec(
     val title: String,
     val label: String,
     val initial: String,
@@ -230,19 +248,28 @@ internal fun IosLiveTvManageView(
     val user by session.userState.collectAsState()
     val settings by session.settings.collectAsState()
     val unlocked by session.unlockedGroups.collectAsState()
+    val guideSources by session.guideSources.collectAsState()
+    val guideSourcesLoading by session.guideSourcesLoading.collectAsState()
 
     var section by remember { mutableStateOf(initialSection) }
     var channelQuery by remember { mutableStateOf("") }
     var banner by remember { mutableStateOf<LtvBanner?>(null) }
     var bannerSerial by remember { mutableStateOf(0) }
     var editChannelKey by remember { mutableStateOf<String?>(null) }
+    var guidePickerKey by remember { mutableStateOf<String?>(null) }
     var actionGroupId by remember { mutableStateOf<String?>(null) }
     var memberGroupId by remember { mutableStateOf<String?>(null) }
     var prompt by remember { mutableStateOf<LtvPromptSpec?>(null) }
     var pinToCreate by remember { mutableStateOf<LtvManagedGroup?>(null) }
     var confirmResetChannels by remember { mutableStateOf(false) }
+    var confirmResetEpg by remember { mutableStateOf(false) }
     var confirmResetGroups by remember { mutableStateOf(false) }
     var confirmDeleteGroup by remember { mutableStateOf<LtvManagedGroup?>(null) }
+
+    // Reading the guides' channel lists only starts when the editor / guide picker needs them.
+    LaunchedEffect(editChannelKey, guidePickerKey) {
+        if (editChannelKey != null || guidePickerKey != null) session.prepareGuidePicker()
+    }
 
     fun notify(text: String, isError: Boolean = false) {
         banner = LtvBanner(text = text, isError = isError)
@@ -388,6 +415,7 @@ internal fun IosLiveTvManageView(
                         bottomPadding = bottomPadding,
                         onEditChannel = { channel -> editChannelKey = channel.key },
                         onResetAll = { confirmResetChannels = true },
+                        onResetEpg = { confirmResetEpg = true },
                     )
                 } else {
                     LtvManageGroupsPane(
@@ -447,14 +475,23 @@ internal fun IosLiveTvManageView(
                     savedName = state.channelNames[channelToEdit.key],
                     savedNumber = state.channelNumbers[channelToEdit.key],
                     savedLogo = state.channelLogos[channelToEdit.key],
+                    savedEpg = state.epgOverrides[channelToEdit.key],
+                    savedAudio = state.channelAudio[channelToEdit.key],
+                    savedCaptions = state.channelCaptions[channelToEdit.key],
+                    savedQuality = state.channelQuality[channelToEdit.key],
+                    guideSources = guideSources,
                     isHidden = channelToEdit.key in state.hiddenChannels,
-                    onSave = { name, number, logo ->
+                    onSave = { name, number, logo, audio, captions, quality ->
                         val key = channelToEdit.key
                         editChannelKey = null
+                        guidePickerKey = null
                         launchAction("Saved \"${channelToEdit.name.ifBlank { "channel" }}\"") {
                             session.setChannelName(key, name)
                             session.setChannelNumber(key, number)
                             session.setChannelLogo(key, logo)
+                            session.setChannelAudio(key, audio)
+                            session.setChannelCaptions(key, captions)
+                            session.setChannelQuality(key, quality)
                         }
                     },
                     onToggleHidden = {
@@ -470,9 +507,41 @@ internal fun IosLiveTvManageView(
                             session.setChannelName(key, null)
                             session.setChannelNumber(key, null)
                             session.setChannelLogo(key, null)
+                            session.setChannelAudio(key, null)
+                            session.setChannelCaptions(key, null)
+                            session.setChannelQuality(key, "")
                         }
                     },
-                    onDismiss = { editChannelKey = null },
+                    onChangeGuide = { guidePickerKey = channelToEdit.key },
+                    onDismiss = {
+                        editChannelKey = null
+                        guidePickerKey = null
+                    },
+                )
+            }
+
+            // "Change guide" picker: shown above the channel editor so unsaved edits are kept.
+            val guideChannel = guidePickerKey?.let { key -> channels.firstOrNull { it.key == key } }
+            if (guideChannel != null) {
+                val currentAssignment = state.epgOverrides[guideChannel.key]
+                LtvGuidePickerDialog(
+                    channel = guideChannel,
+                    current = currentAssignment,
+                    sources = guideSources,
+                    loading = guideSourcesLoading,
+                    onPick = { assignment ->
+                        guidePickerKey = null
+                        val key = guideChannel.key
+                        val label = when {
+                            assignment == null -> "Automatic"
+                            assignment.isNone -> "No guide"
+                            else -> "the picked guide channel"
+                        }
+                        launchAction("Guide for \"${guideChannel.name.ifBlank { "channel" }}\" set to $label") {
+                            session.setEpgOverride(key, assignment)
+                        }
+                    },
+                    onDismiss = { guidePickerKey = null },
                 )
             }
 
@@ -590,7 +659,7 @@ internal fun IosLiveTvManageView(
             if (confirmResetChannels) {
                 LtvConfirmDialog(
                     title = "Reset channel edits?",
-                    message = "Channel names and numbers go back to the playlist's and changed logos are cleared. Hidden channels and favorites stay as they are.",
+                    message = "Channel names and numbers go back to the playlist's; changed logos, preferred audio, captions and quality labels are cleared. Hidden channels, favorites and guide assignments stay as they are.",
                     confirmText = "Reset",
                     destructive = true,
                     onConfirm = {
@@ -598,6 +667,20 @@ internal fun IosLiveTvManageView(
                         launchAction("Channel edits reset") { session.resetAllChannelEdits() }
                     },
                     onDismiss = { confirmResetChannels = false },
+                )
+            }
+
+            if (confirmResetEpg) {
+                LtvConfirmDialog(
+                    title = "Reset guide (EPG) overrides?",
+                    message = "Every channel goes back to automatic guide matching. Channels set to \"No guide\" get their listings back on the next match.",
+                    confirmText = "Reset",
+                    destructive = true,
+                    onConfirm = {
+                        confirmResetEpg = false
+                        launchAction("Guide overrides reset. Rebuilding the guide…") { session.resetEpgOverrides() }
+                    },
+                    onDismiss = { confirmResetEpg = false },
                 )
             }
 
@@ -629,9 +712,20 @@ private fun LtvManageChannelsPane(
     bottomPadding: Dp,
     onEditChannel: (LiveChannel) -> Unit,
     onResetAll: () -> Unit,
+    onResetEpg: () -> Unit,
 ) {
     val hiddenKeys = user.hiddenChannels
-    val prepared = remember(channels, hiddenKeys, user.channelNames, user.channelNumbers, user.channelLogos) {
+    val prepared = remember(
+        channels,
+        hiddenKeys,
+        user.channelNames,
+        user.channelNumbers,
+        user.channelLogos,
+        user.channelAudio,
+        user.channelCaptions,
+        user.channelQuality,
+        user.epgOverrides,
+    ) {
         channels.map { channel ->
             LtvManagedChannel(
                 channel = channel,
@@ -639,6 +733,10 @@ private fun LtvManageChannelsPane(
                 isRenamed = channel.key in user.channelNames,
                 isRenumbered = channel.key in user.channelNumbers,
                 hasCustomLogo = channel.key in user.channelLogos,
+                hasGuideOverride = channel.key in user.epgOverrides,
+                hasPlaybackPrefs = channel.key in user.channelAudio ||
+                    channel.key in user.channelCaptions ||
+                    !user.channelQuality[channel.key].isNullOrBlank(),
             )
         }
     }
@@ -656,7 +754,10 @@ private fun LtvManageChannelsPane(
         }
     }
     val hiddenCount = remember(prepared) { prepared.count { it.isHidden } }
-    val hasEdits = user.channelNames.isNotEmpty() || user.channelNumbers.isNotEmpty() || user.channelLogos.isNotEmpty()
+    val hasEdits = user.channelNames.isNotEmpty() || user.channelNumbers.isNotEmpty() || user.channelLogos.isNotEmpty() ||
+        user.channelAudio.isNotEmpty() || user.channelCaptions.isNotEmpty() ||
+        user.channelQuality.values.any { it.isNotBlank() }
+    val guideOverrideCount = user.epgOverrides.size
     Column(Modifier.fillMaxSize()) {
         LtvSearchField(
             value = query,
@@ -681,7 +782,7 @@ private fun LtvManageChannelsPane(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Tap a channel to rename it, change its number or logo, hide it, or reset its edits.",
+                    text = "Tap a channel to change its name, number, logo, guide, audio, captions or quality, hide it, or reset its edits.",
                     color = LiveTvIosColors.textSecondary,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
@@ -693,6 +794,26 @@ private fun LtvManageChannelsPane(
                 icon = Icons.Default.Refresh,
                 enabled = hasEdits,
             )
+        }
+        if (guideOverrideCount > 0) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "$guideOverrideCount channel${if (guideOverrideCount == 1) "" else "s"} with a hand-picked guide",
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                LtvPillButton(
+                    text = "Reset EPG overrides",
+                    onClick = onResetEpg,
+                    icon = Icons.Default.Refresh,
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
         when {
@@ -788,6 +909,8 @@ private fun LtvManageChannelRow(
                 if (item.isRenamed) "renamed" else null,
                 if (item.isRenumbered) "new number" else null,
                 if (item.hasCustomLogo) "new logo" else null,
+                if (item.hasGuideOverride) "custom guide" else null,
+                if (item.hasPlaybackPrefs) "playback prefs" else null,
             )
             if (edits.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
@@ -1176,7 +1299,7 @@ private fun LtvManageListHeading(title: String, detail: String? = null) {
 }
 
 @Composable
-private fun LtvSmallIconButton(
+internal fun LtvSmallIconButton(
     icon: ImageVector,
     contentDescription: String,
     enabled: Boolean = true,
@@ -1309,9 +1432,9 @@ private fun LtvCustomAddRow(
 
 // ---- Dialogs -----------------------------------------------------------------
 
-/** Centered text prompt card: rename a group or name a new custom group. */
+/** Centered text prompt card: rename a group or channel, name a new custom group or rename an On Demand category. */
 @Composable
-private fun LtvTextPromptDialog(
+internal fun LtvTextPromptDialog(
     spec: LtvPromptSpec,
     onDismiss: () -> Unit,
 ) {
@@ -1376,23 +1499,47 @@ private fun LtvTextPromptDialog(
     }
 }
 
-/** One channel's editor: rename, renumber, logo URL, hide/show and reset its edits. */
+/** One channel's editor: rename, renumber, logo, guide, audio, captions, quality, hide/show and reset. */
 @Composable
 private fun LtvChannelEditDialog(
     channel: LiveChannel,
     savedName: String?,
     savedNumber: Int?,
     savedLogo: String?,
+    savedEpg: EpgAssignment?,
+    savedAudio: String?,
+    savedCaptions: String?,
+    savedQuality: String?,
+    guideSources: List<EpgSourceChannels>,
     isHidden: Boolean,
-    onSave: (name: String?, number: Int?, logo: String?) -> Unit,
+    onSave: (name: String?, number: Int?, logo: String?, audio: String?, captions: String?, quality: String) -> Unit,
     onToggleHidden: () -> Unit,
     onReset: () -> Unit,
+    onChangeGuide: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     PlatformBackHandler(enabled = true) { onDismiss() }
     var name by remember(channel.key) { mutableStateOf(savedName.orEmpty()) }
     var number by remember(channel.key) { mutableStateOf(savedNumber?.toString().orEmpty()) }
     var logo by remember(channel.key) { mutableStateOf(savedLogo.orEmpty()) }
+    var audio by remember(channel.key) { mutableStateOf(savedAudio.orEmpty()) }
+    var captions by remember(channel.key) { mutableStateOf(savedCaptions.orEmpty()) }
+    var quality by remember(channel.key) { mutableStateOf(savedQuality.orEmpty()) }
+    val guideLabel = remember(savedEpg, guideSources) {
+        val epg = savedEpg
+        if (epg == null) {
+            "Automatic — matched from your guide sources"
+        } else if (epg.isNone) {
+            "No guide — listings are not shown"
+        } else {
+            val source = guideSources.firstOrNull { it.sourceId == epg.sourceId }
+            val entry = source?.channels?.firstOrNull { it.id == epg.xmltvId }
+            listOfNotNull(
+                source?.name?.takeIf { it.isNotBlank() } ?: epg.sourceId,
+                entry?.displayName?.takeIf { it.isNotBlank() } ?: epg.xmltvId,
+            ).joinToString(" · ")
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -1458,6 +1605,79 @@ private fun LtvChannelEditDialog(
                 supportingText = "Leave empty to use the playlist's or guide's logo.",
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Guide (EPG)",
+                        color = LiveTvIosColors.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = guideLabel,
+                        color = LiveTvIosColors.text,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                LtvPillButton(text = "Change guide", onClick = onChangeGuide, icon = Icons.Default.Tv)
+            }
+            Spacer(Modifier.height(12.dp))
+            LtvTextField(
+                label = "Preferred audio",
+                value = audio,
+                onValueChange = { audio = it },
+                placeholder = "Default audio track",
+                supportingText = "Saved for this channel as language|label|channels (e.g. en|English|2). Leave empty for default.",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            LtvTextField(
+                label = "Captions",
+                value = captions,
+                onValueChange = { captions = it },
+                placeholder = "Default",
+                supportingText = "Use on or off (or a language code), saved for playback. Leave empty for default.",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Picture quality",
+                color = LiveTvIosColors.textSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.4.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LtvChannelQualityOptions.forEach { (value, label) ->
+                    LtvGroupChip(
+                        label = label,
+                        selected = quality == value,
+                        onClick = { quality = value },
+                    )
+                }
+            }
+            Text(
+                text = "Saved for this channel. Leave on Default to clear the label.",
+                color = LiveTvIosColors.textMuted,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(top = 5.dp),
+            )
             Spacer(Modifier.height(12.dp))
             Row(
                 Modifier.fillMaxWidth(),
@@ -1475,6 +1695,9 @@ private fun LtvChannelEditDialog(
                         name = ""
                         number = ""
                         logo = ""
+                        audio = ""
+                        captions = ""
+                        quality = ""
                         onReset()
                     },
                     icon = Icons.Default.Refresh,
@@ -1494,11 +1717,241 @@ private fun LtvChannelEditDialog(
                             name.trim().ifBlank { null },
                             number.trim().toIntOrNull(),
                             logo.trim().ifBlank { null },
+                            audio.trim().ifBlank { null },
+                            captions.trim().ifBlank { null },
+                            quality,
                         )
                     },
                     accent = true,
                 )
             }
+        }
+    }
+}
+
+/** One hit from the guide picker: a guide source and a channel inside it. */
+private data class LtvGuidePick(
+    val source: EpgSourceChannels,
+    val entry: EpgChannelEntry,
+)
+
+/**
+ * "Change guide" picker: Automatic (null), No guide ([EpgAssignment.None]), or any guide channel
+ * from the loaded guide sources, searched by name or id (seeded with the channel's own name, like
+ * Android's `GuidePickerDialog`).
+ */
+@Composable
+private fun LtvGuidePickerDialog(
+    channel: LiveChannel,
+    current: EpgAssignment?,
+    sources: List<EpgSourceChannels>,
+    loading: Boolean,
+    onPick: (EpgAssignment?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlatformBackHandler(enabled = true) { onDismiss() }
+    var query by remember(channel.key) { mutableStateOf(channel.name.take(30)) }
+    val subtitle = channel.name.ifBlank { "Unnamed channel" } +
+        if (channel.group.isNotBlank()) " · ${channel.group}" else ""
+    val trimmed = query.trim()
+    val results = remember(sources, trimmed) {
+        val q = trimmed.lowercase()
+        if (q.length < 2) {
+            emptyList()
+        } else {
+            sources.asSequence()
+                .flatMap { source ->
+                    source.channels.asSequence()
+                        .filter { entry ->
+                            entry.id.lowercase().contains(q) ||
+                                entry.names.any { name -> name.lowercase().contains(q) }
+                        }
+                        .take(40)
+                        .map { entry -> LtvGuidePick(source, entry) }
+                }
+                .take(80)
+                .toList()
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .imePadding()
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(LiveTvIosColors.surface)
+                .border(1.dp, LiveTvIosColors.border, shape)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(16.dp),
+        ) {
+            Text(
+                text = "Change guide",
+                color = LiveTvIosColors.text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                color = LiveTvIosColors.textSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(10.dp))
+            LtvSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Search guide channels",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            LtvGuidePickerOption(
+                label = "Automatic",
+                detail = "Let the app match this channel from your guide sources",
+                selected = current == null,
+                onClick = { onPick(null) },
+            )
+            LtvGuidePickerOption(
+                label = "No guide",
+                detail = "Don't show listings for this channel, even if a guide matches",
+                selected = current?.isNone == true,
+                onClick = { onPick(EpgAssignment.None) },
+            )
+            Spacer(Modifier.height(6.dp))
+            when {
+                loading && sources.isEmpty() -> LtvLoadingBanner(text = "Reading guide channel lists…")
+                sources.isEmpty() -> Text(
+                    text = "No guide channel lists are available yet. Refresh the guide from the Playlists tab, then open this picker again.",
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                )
+                trimmed.length < 2 -> Text(
+                    text = "Type at least 2 letters of a guide channel's name or id to search " +
+                        "${sources.size} guide source${if (sources.size == 1) "" else "s"}.",
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                )
+                results.isEmpty() -> Text(
+                    text = "No guide channels match \"$trimmed\".",
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                )
+                else -> {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Guide channels",
+                            color = LiveTvIosColors.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${results.size}${if (results.size >= 80) "+" else ""}",
+                            color = LiveTvIosColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        items(results, key = { pick -> "${pick.source.sourceId}|${pick.entry.id}" }) { pick ->
+                            val entry = pick.entry
+                            val source = pick.source
+                            val selected = current != null && current.sourceId == source.sourceId && current.xmltvId == entry.id
+                            val detail = listOfNotNull(
+                                source.name.takeIf { it.isNotBlank() },
+                                entry.id.takeIf { it.isNotBlank() && it != entry.displayName },
+                                if (entry.id in source.usedIds) "in use" else null,
+                            ).joinToString(" · ")
+                            LtvGuidePickerOption(
+                                label = entry.displayName,
+                                detail = detail,
+                                selected = selected,
+                                onClick = { onPick(EpgAssignment(source.sourceId, entry.id)) },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LtvPillButton(text = "Cancel", onClick = onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LtvGuidePickerOption(
+    label: String,
+    detail: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = if (selected) LiveTvIosColors.accent else LiveTvIosColors.text,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail.isNotBlank()) {
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = detail,
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = "Selected",
+                tint = LiveTvIosColors.accent,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

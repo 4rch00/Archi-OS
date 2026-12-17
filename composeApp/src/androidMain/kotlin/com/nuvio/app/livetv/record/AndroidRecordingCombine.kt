@@ -1,11 +1,9 @@
 package com.nuvio.app.livetv.record
 
-import android.content.Context
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.music.MusicPrefs
 import java.io.File
-import java.io.FileOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -15,45 +13,33 @@ import nuvio.composeapp.generated.resources.live_tv_ui_combine_no_config
 import nuvio.composeapp.generated.resources.live_tv_ui_combine_no_pieces
 import nuvio.composeapp.generated.resources.live_tv_ui_combine_not_ts
 import nuvio.composeapp.generated.resources.live_tv_ui_combine_separate
-import nuvio.composeapp.generated.resources.live_tv_ui_combine_smb_only
 import nuvio.composeapp.generated.resources.live_tv_ui_combine_stop_first
 import org.jetbrains.compose.resources.getString
 
-internal data class CombineResult(val destination: String, val bytes: Long)
-
 /**
- * Joins a finished recording's HLS segments into one MPEG-TS file.
- *
- * The output is byte-for-byte the recorded media (no re-encode), so it is exactly as large as
- * the segments. SMB recordings are read from the share; with [toShare] the result is written to
- * an `Exports` folder on the share, otherwise next to the recording on this device.
+ * Exports a finished recording's HLS pieces into the SMB share's `Exports` folder (Android only;
+ * the local export lives in the shared [RecordingCombine]). SMB recordings are read from the
+ * share; local recordings are read locally and the combined file is written to the share.
  */
-internal object RecordingCombine {
+internal object AndroidRecordingCombine {
 
-    private const val EXPORTS = "Exports"
-    private val invalidName = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
-
-    suspend fun combine(
-        context: Context,
+    suspend fun combineToShare(
         rec: LiveTvRecording,
-        toShare: Boolean,
         onProgress: (doneBytes: Long, totalBytes: Long) -> Unit
     ): Result<CombineResult> {
         if (rec.isRecording) {
             return Result.failure(IllegalStateException(getString(Res.string.live_tv_ui_combine_stop_first)))
         }
-        val config = SmbSettings.load(context)
-        if (toShare && config == null) {
+        val context = runCatching { MusicPrefs.applicationContext() }.getOrNull()
+        val config = context?.let { SmbSettings.load(it) }
+        if (config == null) {
             return Result.failure(IllegalStateException(getString(Res.string.live_tv_ui_combine_no_config)))
-        }
-        if (!toShare && rec.smb) {
-            return Result.failure(IllegalStateException(getString(Res.string.live_tv_ui_combine_smb_only)))
         }
 
         val playlist = if (rec.smb) {
-            SmbClient.readText(config!!, "${rec.shareDir}/index.m3u8")
+            SmbClient.readText(config, "${rec.shareDir}/${RecordingMedia.PLAYLIST}")
         } else {
-            runCatching { File(rec.dir, "index.m3u8").readText() }.getOrNull()
+            LiveTvPlatform.readTextFile(pathJoin(rec.dir, RecordingMedia.PLAYLIST))
         } ?: return Result.failure(IllegalStateException(getString(Res.string.live_tv_ui_combine_no_pieces)))
 
         if (isMaster(playlist)) {
@@ -73,9 +59,9 @@ internal object RecordingCombine {
 
         val lengths = pieces.map { piece ->
             if (rec.smb) {
-                SmbClient.length(config!!, "${rec.shareDir}/$piece").coerceAtLeast(0L)
+                SmbClient.length(config, "${rec.shareDir}/$piece").coerceAtLeast(0L)
             } else {
-                File(rec.dir, piece).length()
+                LiveTvPlatform.fileLength(pathJoin(rec.dir, piece))
             }
         }
         val total = lengths.sum()
@@ -83,22 +69,13 @@ internal object RecordingCombine {
             return Result.failure(IllegalStateException(getString(Res.string.live_tv_ui_combine_no_pieces)))
         }
 
-        val name = exportName(rec)
+        val name = RecordingCombine.exportName(rec)
         var output: java.io.OutputStream? = null
-        var localFile: File? = null
         var remotePath: String? = null
         try {
-            if (toShare) {
-                remotePath = uniqueRemote(config!!, "$EXPORTS/$name")
-                output = SmbClient.openOutputStream(config, remotePath)
-                    ?: error(getString(Res.string.live_tv_ui_combine_failed, "couldn't create the file"))
-            } else {
-                val root = File(rec.dir).parentFile
-                    ?: return Result.failure(IllegalStateException(getString(Res.string.live_tv_ui_combine_failed, "no recording folder")))
-                val dir = File(root, EXPORTS).apply { mkdirs() }
-                localFile = uniqueLocal(dir, name)
-                output = FileOutputStream(localFile)
-            }
+            remotePath = uniqueRemote(config, "${RecordingMedia.EXPORTS}/$name")
+            output = SmbClient.openOutputStream(config, remotePath)
+                ?: error(getString(Res.string.live_tv_ui_combine_failed, "couldn't create the file"))
 
             var done = 0L
             var lastReport = 0L
@@ -117,7 +94,7 @@ internal object RecordingCombine {
                 if (rec.smb) {
                     val base = done
                     done += SmbClient.copyTo(
-                        config!!,
+                        config,
                         "${rec.shareDir}/$piece",
                         output!!,
                         cancelled = { !coroutine.isActive },
@@ -139,17 +116,11 @@ internal object RecordingCombine {
             output.close()
             output = null
             onProgress(done, total)
-            val destination = if (toShare) {
-                config!!.label + "/" + remotePath
-            } else {
-                localFile!!.absolutePath
-            }
-            return Result.success(CombineResult(destination, done))
+            return Result.success(CombineResult(config.label + "/" + remotePath, done))
         } catch (error: Exception) {
             runCatching { output?.close() }
-            if (toShare && remotePath != null) runCatching { SmbClient.deleteRecursively(config!!, remotePath) }
-            if (!toShare && localFile != null) runCatching { localFile.delete() }
-            if (error is kotlinx.coroutines.CancellationException) throw error
+            if (remotePath != null) runCatching { SmbClient.deleteRecursively(config, remotePath) }
+            if (error is CancellationException) throw error
             return Result.failure(error)
         }
     }
@@ -160,26 +131,6 @@ internal object RecordingCombine {
     private fun pieces(text: String): List<String> = text.lines().mapNotNull { raw ->
         val line = raw.trim()
         if (line.isEmpty() || line.startsWith("#")) null else line
-    }
-
-    private fun exportName(rec: LiveTvRecording): String {
-        val title = rec.title.trim()
-            .replace(invalidName, "_")
-            .trim('_', ' ', '.')
-            .take(80)
-            .ifBlank { "Recording" }
-        val stamp = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date(rec.startedAtMs))
-        return "$title $stamp.ts"
-    }
-
-    private fun uniqueLocal(dir: File, name: String): File {
-        var file = File(dir, name)
-        var n = 2
-        while (file.exists()) {
-            file = File(dir, "${name.removeSuffix(".ts")} ($n).ts")
-            n++
-        }
-        return file
     }
 
     private fun uniqueRemote(config: SmbConfig, path: String): String {

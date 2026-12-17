@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,12 +75,15 @@ import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.YouTubeSettings
 import com.nuvio.app.youtube.YouTubeSponsorBlock
+import com.nuvio.app.youtube.innertube.YtCaptionTrack
 import com.nuvio.app.youtube.innertube.YtComment
+import com.nuvio.app.youtube.innertube.YtLiveChatMessage
 import com.nuvio.app.youtube.innertube.YtVideoItem
 import com.nuvio.app.youtube.innertube.YtWatchInfo
 import com.nuvio.app.youtube.innertube.YouTubei
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -97,12 +101,18 @@ internal fun IosYouTubeWatchScreen(
     onOpenVideo: (YtVideoItem) -> Unit,
     onOpenChannel: (String, String, String?) -> Unit = { _, _, _ -> },
 ) {
-    PlatformBackHandler(enabled = true) { onBack() }
-
     val scope = rememberCoroutineScope()
     val state = remember(videoId) { IosWatchState(videoId) }
     val listState = rememberLazyListState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
+
+    PlatformBackHandler(enabled = true) {
+        when {
+            state.showCaptionsSheet -> state.showCaptionsSheet = false
+            state.showLiveChat -> state.showLiveChat = false
+            else -> onBack()
+        }
+    }
 
     var playback by remember(videoId) {
         mutableStateOf<IosPlaybackResolution>(IosPlaybackResolution.Loading)
@@ -114,6 +124,22 @@ internal fun IosYouTubeWatchScreen(
 
     LaunchedEffect(videoId) {
         state.load()
+    }
+
+    // Caption tracks come from the player response, separately from the watch metadata.
+    LaunchedEffect(videoId) {
+        state.loadCaptions()
+    }
+
+    // Poll live chat while its panel is open, following the continuation token the API returns.
+    val hasLiveChatToken = !state.liveChatContinuation.isNullOrBlank()
+    LaunchedEffect(videoId, state.showLiveChat, hasLiveChatToken) {
+        if (!state.showLiveChat || !hasLiveChatToken) return@LaunchedEffect
+        while (isActive) {
+            state.pollLiveChatOnce()
+            if (state.liveChatContinuation.isNullOrBlank()) break
+            delay(state.liveChatPollDelayMs())
+        }
     }
 
     LaunchedEffect(videoId, playbackAttempt) {
@@ -155,6 +181,7 @@ internal fun IosYouTubeWatchScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
+                val selectedCaption = state.selectedCaptionTrack()
                 IosWatchPlayer(
                     videoId = videoId,
                     posterUrl = initialPoster,
@@ -163,6 +190,12 @@ internal fun IosYouTubeWatchScreen(
                     resolution = playback,
                     startPositionMs = startPositionMs,
                     relatedNext = state.related.firstOrNull(),
+                    subtitleTrack = state.subtitleTrack,
+                    captionsActive = state.selectedCaptionKey != null && state.subtitleError == null,
+                    captionsLoading = state.subtitleLoading,
+                    captionsLabel = selectedCaption?.let { captionButtonLabel(it) } ?: "CC",
+                    onOpenCaptions = { state.showCaptionsSheet = true },
+                    onOpenLiveChat = { state.showLiveChat = true },
                     onRetryResolve = { playbackAttempt += 1 },
                     onOpenVideo = onOpenVideo,
                     modifier = Modifier.width(playerWidth),
@@ -221,6 +254,20 @@ internal fun IosYouTubeWatchScreen(
                 }
             }
         }
+        if (state.showCaptionsSheet) {
+            IosCaptionsSheet(
+                state = state,
+                scope = scope,
+                onDismiss = { state.showCaptionsSheet = false },
+            )
+        }
+        if (state.showLiveChat) {
+            IosLiveChatSheet(
+                state = state,
+                scope = scope,
+                onDismiss = { state.showLiveChat = false },
+            )
+        }
     }
 }
 
@@ -246,9 +293,31 @@ private class IosWatchState(private val videoId: String) {
     var commentsError by mutableStateOf<String?>(null)
     var commentsCountText by mutableStateOf<String?>(null)
 
+    // Captions: available tracks from the player response, the chosen track and its WebVTT data.
+    var captionTracks by mutableStateOf<List<YtCaptionTrack>>(emptyList())
+    var captionsLoading by mutableStateOf(false)
+    var captionsError by mutableStateOf<String?>(null)
+    var showCaptionsSheet by mutableStateOf(false)
+    var selectedCaptionKey by mutableStateOf<String?>(null)
+    var subtitleTrack by mutableStateOf<OneTubeSubtitleTrack?>(null)
+    var subtitleLoading by mutableStateOf(false)
+    var subtitleError by mutableStateOf<String?>(null)
+
+    // Live chat: continuation token, messages seen so far and polling state.
+    var showLiveChat by mutableStateOf(false)
+    var liveChatContinuation by mutableStateOf<String?>(null)
+    var liveChatMessages by mutableStateOf<List<YtLiveChatMessage>>(emptyList())
+    var liveChatLoading by mutableStateOf(false)
+    var liveChatError by mutableStateOf<String?>(null)
+    var liveChatEnded by mutableStateOf(false)
+    private var liveChatTimeoutMs: Long? = null
+
     private var loadInFlight = false
     private var relatedInFlight = false
     private var commentsInFlight = false
+    private var captionsInFlight = false
+    private var liveChatInFlight = false
+    private var captionRequestId = 0
 
     suspend fun load() {
         if (loadInFlight) return
@@ -265,6 +334,7 @@ private class IosWatchState(private val videoId: String) {
                     relatedError = null
                     commentsContinuation = watch.commentsContinuation
                     commentsCountText = watch.commentsCountText
+                    liveChatContinuation = watch.liveChatContinuation?.takeIf { it.isNotBlank() }
                 },
                 onFailure = { throwable ->
                     error = throwable.message?.takeIf { it.isNotBlank() } ?: "Couldn't load this video"
@@ -361,10 +431,147 @@ private class IosWatchState(private val videoId: String) {
             commentsInFlight = false
         }
     }
+
+    // ---- Captions ----
+
+    suspend fun loadCaptions() {
+        if (captionsInFlight) return
+        captionsInFlight = true
+        captionsLoading = true
+        captionsError = null
+        try {
+            YouTubei.captions(videoId).fold(
+                onSuccess = { tracks ->
+                    captionTracks = tracks
+                    captionsError = null
+                },
+                onFailure = { throwable ->
+                    captionsError = throwable.message?.takeIf { it.isNotBlank() } ?: "Couldn't load captions"
+                },
+            )
+        } finally {
+            captionsLoading = false
+            captionsInFlight = false
+        }
+    }
+
+    fun selectedCaptionTrack(): YtCaptionTrack? {
+        val key = selectedCaptionKey ?: return null
+        return captionTracks.firstOrNull { captionKey(it) == key }
+    }
+
+    /** Selects [track] (or turns captions off when null), fetching and converting its WebVTT text. */
+    suspend fun chooseCaption(track: YtCaptionTrack?) {
+        captionRequestId += 1
+        val requestId = captionRequestId
+        subtitleError = null
+        if (track == null) {
+            selectedCaptionKey = null
+            subtitleTrack = null
+            subtitleLoading = false
+            return
+        }
+        selectedCaptionKey = captionKey(track)
+        subtitleLoading = true
+        val result = OneTubeCaptions.loadVtt(track)
+        // A newer selection (or Off) was made while this track was loading; drop this result.
+        if (requestId != captionRequestId) return
+        result.fold(
+            onSuccess = { vtt ->
+                subtitleTrack = OneTubeSubtitleTrack(
+                    url = track.baseUrl,
+                    language = track.languageCode,
+                    name = captionDisplayName(track),
+                    content = vtt,
+                )
+                subtitleError = null
+            },
+            onFailure = { throwable ->
+                subtitleTrack = null
+                subtitleError = throwable.message?.takeIf { it.isNotBlank() } ?: "Couldn't load captions"
+            },
+        )
+        subtitleLoading = false
+    }
+
+    // ---- Live chat ----
+
+    fun liveChatPollDelayMs(): Long {
+        val suggested = liveChatTimeoutMs ?: return LIVE_CHAT_DEFAULT_POLL_MS
+        return suggested.coerceIn(LIVE_CHAT_MIN_POLL_MS, LIVE_CHAT_MAX_POLL_MS)
+    }
+
+    suspend fun pollLiveChatOnce() {
+        val token = liveChatContinuation?.takeIf { it.isNotBlank() } ?: return
+        if (liveChatInFlight) return
+        liveChatInFlight = true
+        if (liveChatMessages.isEmpty()) liveChatLoading = true
+        try {
+            YouTubei.liveChat(token).fold(
+                onSuccess = { page ->
+                    liveChatError = null
+                    if (page.messages.isNotEmpty()) {
+                        val known = HashSet<String>()
+                        for (message in liveChatMessages) {
+                            message.id?.takeIf { it.isNotBlank() }?.let { known.add(it) }
+                        }
+                        val fresh = page.messages.filter { message ->
+                            val id = message.id?.takeIf { it.isNotBlank() }
+                            id == null || known.add(id)
+                        }
+                        if (fresh.isNotEmpty()) {
+                            liveChatMessages = (liveChatMessages + fresh).takeLast(LIVE_CHAT_MAX_MESSAGES)
+                        }
+                    }
+                    page.timeoutMs?.takeIf { it > 0L }?.let { liveChatTimeoutMs = it }
+                    val next = page.continuation?.takeIf { it.isNotBlank() }
+                    if (next == null) {
+                        liveChatEnded = true
+                        liveChatContinuation = null
+                    } else {
+                        liveChatEnded = false
+                        liveChatContinuation = next
+                    }
+                },
+                onFailure = { throwable ->
+                    // Keep the current token so the poll loop retries on the next tick.
+                    liveChatError = throwable.message?.takeIf { it.isNotBlank() } ?: "Couldn't load live chat"
+                },
+            )
+        } finally {
+            liveChatLoading = false
+            liveChatInFlight = false
+        }
+    }
 }
+
+private const val LIVE_CHAT_DEFAULT_POLL_MS = 4_000L
+private const val LIVE_CHAT_MIN_POLL_MS = 2_000L
+private const val LIVE_CHAT_MAX_POLL_MS = 8_000L
+private const val LIVE_CHAT_MAX_MESSAGES = 200
 
 private fun commentKey(comment: YtComment): String =
     comment.commentId?.takeIf { it.isNotBlank() } ?: "${comment.author}|${comment.text.take(60)}"
+
+private fun captionKey(track: YtCaptionTrack): String =
+    "${track.languageCode}|${track.kind.orEmpty()}|${track.baseUrl.hashCode()}"
+
+private fun captionDisplayName(track: YtCaptionTrack): String =
+    track.name.ifBlank { track.languageCode.ifBlank { "Captions" } }
+
+/** Compact label for the player's CC chip: the track's primary language subtag ("EN", "FR", ...). */
+private fun captionButtonLabel(track: YtCaptionTrack): String {
+    val code = track.languageCode.trim()
+    if (code.isEmpty()) return "CC"
+    return code.substringBefore('-').substringBefore('_').uppercase().take(3)
+}
+
+private fun captionSubtitle(track: YtCaptionTrack): String? {
+    val parts = ArrayList<String>(2)
+    if (track.languageCode.isNotBlank()) parts.add(track.languageCode)
+    if (track.isAutoGenerated) parts.add("Auto-generated")
+    return parts.joinToString(" · ").takeIf { it.isNotBlank() }
+}
 
 // ---- Watch chrome ------------------------------------------------------------
 
@@ -433,6 +640,12 @@ private fun IosWatchPlayer(
     resolution: IosPlaybackResolution,
     startPositionMs: Long,
     relatedNext: YtVideoItem?,
+    subtitleTrack: OneTubeSubtitleTrack?,
+    captionsActive: Boolean,
+    captionsLoading: Boolean,
+    captionsLabel: String,
+    onOpenCaptions: () -> Unit,
+    onOpenLiveChat: () -> Unit,
     onRetryResolve: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -501,6 +714,13 @@ private fun IosWatchPlayer(
                     urls = resolution.urls,
                     startPositionMs = startPositionMs,
                     relatedNext = relatedNext,
+                    isLive = isLive,
+                    subtitleTrack = subtitleTrack,
+                    captionsActive = captionsActive,
+                    captionsLoading = captionsLoading,
+                    captionsLabel = captionsLabel,
+                    onOpenCaptions = onOpenCaptions,
+                    onOpenLiveChat = onOpenLiveChat,
                     onRetryResolve = onRetryResolve,
                     onOpenVideo = onOpenVideo,
                     modifier = Modifier.fillMaxSize(),
@@ -538,6 +758,13 @@ private fun IosReadyPlayer(
     urls: YtPlaybackUrls,
     startPositionMs: Long,
     relatedNext: YtVideoItem?,
+    isLive: Boolean,
+    subtitleTrack: OneTubeSubtitleTrack?,
+    captionsActive: Boolean,
+    captionsLoading: Boolean,
+    captionsLabel: String,
+    onOpenCaptions: () -> Unit,
+    onOpenLiveChat: () -> Unit,
     onRetryResolve: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -548,6 +775,7 @@ private fun IosReadyPlayer(
     val throttle = remember(videoId) { IosProgressThrottle() }
     val latestRelatedNext = rememberUpdatedState(relatedNext)
     val latestOnOpenVideo = rememberUpdatedState(onOpenVideo)
+    val subtitles = remember(subtitleTrack) { listOfNotNull(subtitleTrack) }
 
     // SponsorBlock: community-marked parts of this video, segments already skipped or offered,
     // and the short "Skipped …" notice. Segments come back in seconds; playback is in ms.
@@ -616,6 +844,7 @@ private fun IosReadyPlayer(
             startPositionMs = startPositionMs,
             playWhenReady = playWhenReady,
             controller = controller,
+            subtitles = subtitles,
             onState = { updated ->
                 playerState = updated
                 val hasProgress = updated.positionMs > 0L && updated.durationMs > 0L
@@ -708,6 +937,32 @@ private fun IosReadyPlayer(
                         icon = Icons.Default.PlayArrow,
                         contentDescription = "Play",
                         onClick = togglePlayback,
+                    )
+                }
+            }
+        }
+
+        // Captions and live chat open from the player's top-right corner, opposite the LIVE badge.
+        if (error == null) {
+            Row(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                IosPlayerChip(
+                    label = captionsLabel,
+                    active = captionsActive,
+                    loading = captionsLoading,
+                    onClick = onOpenCaptions,
+                )
+                if (isLive) {
+                    IosPlayerChip(
+                        label = "Chat",
+                        active = false,
+                        loading = false,
+                        onClick = onOpenLiveChat,
                     )
                 }
             }
@@ -861,6 +1116,40 @@ private fun IosRoundPlayerButton(
             contentDescription = contentDescription,
             tint = Color.White,
             modifier = Modifier.size(32.dp),
+        )
+    }
+}
+
+/** Small translucent chip over the player (CC / Chat). Turns accent-colored while active. */
+@Composable
+private fun IosPlayerChip(
+    label: String,
+    active: Boolean,
+    loading: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (active) YtIosColors.accent else Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 1.5.dp,
+                modifier = Modifier.size(11.dp),
+            )
+        }
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
         )
     }
 }
@@ -1461,5 +1750,364 @@ private fun ytReplyLabel(text: String): String {
         if (trimmed == "1") "1 reply" else "$trimmed replies"
     } else {
         trimmed
+    }
+}
+
+// ---- Captions & live chat sheets --------------------------------------------
+
+/** Bottom sheet listing Off plus every caption track of the video; picking one loads its WebVTT. */
+@Composable
+private fun IosCaptionsSheet(
+    state: IosWatchState,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+) {
+    val selectedKey = state.selectedCaptionKey
+    val selected = state.selectedCaptionTrack()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onDismiss),
+    ) {
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.72f)
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .background(YtIosColors.surface)
+                // Swallow taps so they don't reach the scrim behind the sheet.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(top = 12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Captions",
+                        color = YtIosColors.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val status = when {
+                        state.subtitleLoading -> "Loading captions…"
+                        selected != null && state.subtitleError == null -> "On · ${captionDisplayName(selected)}"
+                        else -> "Off"
+                    }
+                    Text(
+                        text = status,
+                        color = YtIosColors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IosPillButton(text = "Done", onClick = onDismiss, accent = true)
+            }
+            state.subtitleError?.let { message ->
+                IosInlineError(
+                    message = message,
+                    onRetry = {
+                        val failed = state.selectedCaptionTrack()
+                        if (failed != null) scope.launch { state.chooseCaption(failed) }
+                    },
+                )
+            }
+            when {
+                state.captionsLoading && state.captionTracks.isEmpty() -> {
+                    IosInlineLoading(text = "Loading captions…")
+                }
+                state.captionsError != null && state.captionTracks.isEmpty() -> {
+                    IosInlineError(
+                        message = state.captionsError.orEmpty(),
+                        onRetry = { scope.launch { state.loadCaptions() } },
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                    ) {
+                        item(key = "captions-off") {
+                            IosCaptionRow(
+                                title = "Off",
+                                subtitle = null,
+                                selected = selectedKey == null,
+                                loading = false,
+                                onClick = { scope.launch { state.chooseCaption(null) } },
+                            )
+                        }
+                        if (state.captionTracks.isEmpty()) {
+                            item(key = "captions-empty") {
+                                Text(
+                                    text = "No captions are available for this video.",
+                                    color = YtIosColors.textMuted,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                )
+                            }
+                        } else {
+                            itemsIndexed(
+                                state.captionTracks,
+                                key = { index, track -> "caption-$index-${captionKey(track)}" },
+                            ) { _, track ->
+                                val key = captionKey(track)
+                                val isSelected = selectedKey == key
+                                IosCaptionRow(
+                                    title = captionDisplayName(track),
+                                    subtitle = captionSubtitle(track),
+                                    selected = isSelected,
+                                    loading = isSelected && state.subtitleLoading,
+                                    failed = isSelected && state.subtitleError != null && !state.subtitleLoading,
+                                    onClick = {
+                                        if (!(isSelected && state.subtitleLoading)) {
+                                            scope.launch { state.chooseCaption(track) }
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosCaptionRow(
+    title: String,
+    subtitle: String?,
+    selected: Boolean,
+    loading: Boolean,
+    failed: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = if (selected) YtIosColors.text else YtIosColors.textSecondary,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = YtIosColors.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        when {
+            loading -> CircularProgressIndicator(
+                color = YtIosColors.accent,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(16.dp),
+            )
+            failed -> Text(
+                text = "!",
+                color = YtIosColors.error,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            selected -> Text(
+                text = "✓",
+                color = YtIosColors.accent,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** Bottom sheet showing live chat messages, newest at the bottom, refreshed while it stays open. */
+@Composable
+private fun IosLiveChatSheet(
+    state: IosWatchState,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onDismiss),
+    ) {
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.72f)
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .background(YtIosColors.surface)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(top = 12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Live chat",
+                        color = YtIosColors.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = when {
+                            state.liveChatEnded -> "Chat has ended"
+                            state.liveChatError != null && state.liveChatMessages.isEmpty() -> "Reconnecting…"
+                            else -> "Messages from the live chat"
+                        },
+                        color = YtIosColors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IosPillButton(text = "Close", onClick = onDismiss)
+            }
+            val hasToken = !state.liveChatContinuation.isNullOrBlank()
+            when {
+                state.liveChatMessages.isEmpty() &&
+                    (state.liveChatLoading || (state.liveChatError == null && hasToken)) -> {
+                    IosInlineLoading(text = "Loading live chat…")
+                }
+                state.liveChatMessages.isEmpty() && state.liveChatError != null -> {
+                    IosInlineError(
+                        message = state.liveChatError.orEmpty(),
+                        onRetry = { scope.launch { state.pollLiveChatOnce() } },
+                    )
+                }
+                state.liveChatMessages.isEmpty() && state.liveChatEnded -> {
+                    IosChatNotice("Live chat has ended.")
+                }
+                state.liveChatMessages.isEmpty() -> {
+                    IosChatNotice("Live chat is off or unavailable for this stream.")
+                }
+                else -> {
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        reverseLayout = true,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (state.liveChatEnded || state.liveChatError != null) {
+                            item(key = "chat-status") {
+                                Text(
+                                    text = if (state.liveChatEnded) "Live chat has ended." else "Reconnecting…",
+                                    color = YtIosColors.textMuted,
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                )
+                            }
+                        }
+                        items(state.liveChatMessages.asReversed()) { message ->
+                            IosChatMessageRow(message = message)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosChatNotice(text: String) {
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = YtIosColors.textMuted,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun IosChatMessageRow(message: YtLiveChatMessage) {
+    val authorColor = when {
+        message.isOwner -> YtIosColors.accent
+        message.isModerator -> Color(0xFF7FB3FF)
+        message.isMember -> Color(0xFF8FD694)
+        else -> YtIosColors.textSecondary
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (message.isPaid) YtIosColors.surfaceRaised else Color.Transparent)
+            .padding(horizontal = if (message.isPaid) 10.dp else 0.dp, vertical = 3.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (message.isOwner || message.isModerator || message.isMember) {
+                IosTag(
+                    text = when {
+                        message.isOwner -> "OWNER"
+                        message.isModerator -> "MOD"
+                        else -> "MEMBER"
+                    },
+                    background = authorColor.copy(alpha = 0.18f),
+                    foreground = authorColor,
+                )
+            }
+            Text(
+                text = message.author,
+                color = authorColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            val amount = message.amountText
+            if (!amount.isNullOrBlank()) {
+                Text(
+                    text = amount,
+                    color = Color(0xFFFFC857),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            } else if (!message.timestampText.isNullOrBlank()) {
+                Text(
+                    text = message.timestampText.orEmpty(),
+                    color = YtIosColors.textMuted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = message.text,
+            color = if (message.isPaid) YtIosColors.text else YtIosColors.textSecondary,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+        )
     }
 }

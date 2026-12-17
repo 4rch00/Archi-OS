@@ -1,10 +1,11 @@
 package com.nuvio.app.livetv.record
 
-import java.io.File
-import java.io.FileOutputStream
-import java.io.RandomAccessFile
-import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
+import com.nuvio.app.livetv.model.LiveTvLoadReport
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.livetv.record.platform.RecordingPlatform
+import io.ktor.http.encodeURLParameter
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Where each piece of a recording ended up, once the pieces are joined into one file.
@@ -25,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   P  <piece> <no> <offset> <length>
  *
  * Pieces are appended, so a join that stops part way only ever loses the piece it was on.
+ * Folders are absolute paths (the shared filesystem helpers in `recording.platform` do the I/O).
  */
 internal class JoinIndex private constructor(
     val mode: Mode?,
@@ -58,19 +60,23 @@ internal class JoinIndex private constructor(
         /** Pieces larger than this can't be appended to one file on many USB drives (FAT32). */
         private const val FOUR_GB = 0xFFFFFFFFL
 
-        fun exists(dir: File): Boolean = File(dir, NAME).isFile
-        fun finished(dir: File): Boolean = File(dir, DONE_NAME).isFile
+        fun exists(dir: String): Boolean = RecordingPlatform.isFile(pathJoin(dir, NAME))
+
+        fun finished(dir: String): Boolean = RecordingPlatform.isFile(pathJoin(dir, DONE_NAME))
 
         /** Starts an index for a new recording; it becomes JOIN or PIECES once pieces are in. */
-        fun start(dir: File) {
+        fun start(dir: String) {
             if (exists(dir)) return
             runCatching {
-                dir.mkdirs()
-                File(dir, NAME).writeText("$HEADER\n")
+                RecordingPlatform.ensureDir(dir)
+                LiveTvPlatform.writeTextFile(pathJoin(dir, NAME), "$HEADER\n")
             }
         }
 
-        fun read(dir: File): JoinIndex? = runCatching { parse(File(dir, NAME).readLines()) }.getOrNull()
+        fun read(dir: String): JoinIndex? = runCatching {
+            val text = LiveTvPlatform.readTextFile(pathJoin(dir, NAME)) ?: return null
+            parse(text.lines())
+        }.getOrNull()
 
         fun parse(lines: List<String>): JoinIndex? {
             if (lines.firstOrNull()?.trim() != HEADER) return null
@@ -101,7 +107,7 @@ internal class JoinIndex private constructor(
 
         /** Rewrites the whole index (its mode or files changed). */
         fun write(
-            dir: File,
+            dir: String,
             mode: Mode?,
             base: String?,
             files: List<JoinFile>,
@@ -115,27 +121,26 @@ internal class JoinIndex private constructor(
                     .append('\t').append(f.path).append('\n')
             }
             pieces.forEach { out.append(pieceLine(it)) }
-            writeAtomically(File(dir, NAME), out.toString())
+            writeAtomically(pathJoin(dir, NAME), out.toString())
         }
 
         /** Appends one joined piece, so a long recording never rewrites the index. */
-        fun addPiece(dir: File, p: JoinPiece) {
+        fun addPiece(dir: String, p: JoinPiece) {
             runCatching {
-                FileOutputStream(File(dir, NAME), true).use {
-                    it.write(pieceLine(p).toByteArray())
+                val writer = RecordingPlatform.openFileWriter(pathJoin(dir, NAME), append = true) ?: return@runCatching
+                try {
+                    val bytes = pieceLine(p).encodeToByteArray()
+                    writer.write(bytes, 0, bytes.size)
+                } finally {
+                    writer.close()
                 }
             }
         }
 
         private fun pieceLine(p: JoinPiece) = "P\t${p.name}\t${p.file}\t${p.offset}\t${p.length}\n"
 
-        private fun writeAtomically(file: File, text: String) {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
+        private fun writeAtomically(path: String, text: String) {
+            LiveTvPlatform.writeTextFile(path, text)
         }
 
         // ── Joining ─────────────────────────────────────────────────────────────────────
@@ -144,19 +149,16 @@ internal class JoinIndex private constructor(
          * Decides once, from the first pieces, whether the recording can be joined: plain TS of
          * one stream, put end to end. Anything else is kept as pieces and says so.
          */
-        fun decide(dir: File, rec: LiveTvRecording): JoinIndex? {
+        fun decide(dir: String, rec: LiveTvRecording): JoinIndex? {
             val idx = read(dir) ?: return null
             if (idx.mode != null) return idx
             val names = playlistOrder(dir)
             if (names.isEmpty()) return idx
-            val playlist = File(dir, Playlist)
-            val text = runCatching { playlist.readText() }.getOrDefault("")
+            val text = LiveTvPlatform.readTextFile(pathJoin(dir, Playlist)).orEmpty()
             // A master (picture and sound apart) or fMP4 can't be put end to end.
             val plainTs = !text.contains("#EXT-X-STREAM-INF") && !text.contains("#EXT-X-MAP") &&
                 names.all { it.endsWith(".ts", ignoreCase = true) } &&
-                runCatching {
-                    File(dir, names.first()).inputStream().use { it.read() == 0x47 }
-                }.getOrDefault(false)
+                startsWithTsSync(pathJoin(dir, names.first()))
             return if (!plainTs) {
                 write(dir, Mode.PIECES, null, emptyList(), emptyList())
                 read(dir)
@@ -175,19 +177,19 @@ internal class JoinIndex private constructor(
          *
          * Returns the index as it now stands.
          */
-        fun join(dir: File, start: JoinIndex): JoinIndex {
+        fun join(dir: String, start: JoinIndex): JoinIndex {
             var idx = start
             if (idx.mode != Mode.JOIN) return idx
             var cur = idx.current ?: return idx
             var length = idx.lengthOf(cur.no)
             for (name in playlistOrder(dir)) {
                 if (idx.pieces.containsKey(name)) continue
-                val piece = File(dir, name)
-                if (!piece.isFile) break
-                val size = piece.length()
+                val piece = pathJoin(dir, name)
+                if (!RecordingPlatform.isFile(piece)) break
+                val size = LiveTvPlatform.fileLength(piece)
                 if (size <= 0L) break
                 try {
-                    append(dir, cur, length, piece)
+                    append(dir, cur, length, piece, size)
                 } catch (e: Exception) {
                     // Some drives can't hold a file past 4 GB: carry on in a second one.
                     if (length > 0 && length + size > FOUR_GB) {
@@ -203,7 +205,7 @@ internal class JoinIndex private constructor(
                         idx = read(dir) ?: return idx
                         cur = next
                         length = 0L
-                        append(dir, cur, length, piece)
+                        append(dir, cur, length, piece, size)
                     } else {
                         throw e
                     }
@@ -211,32 +213,39 @@ internal class JoinIndex private constructor(
                 addPiece(dir, JoinPiece(name, cur.no, length, size))
                 length += size
                 // Only now that the bytes are safely in the joined file.
-                runCatching { piece.delete() }
+                runCatching { RecordingPlatform.delete(piece) }
             }
             return read(dir) ?: idx
         }
 
-        private fun append(dir: File, file: JoinFile, offset: Long, piece: File) {
-            RandomAccessFile(File(dir, file.path), "rw").use { raf ->
-                raf.seek(offset)
-                piece.inputStream().use { input ->
-                    val buf = ByteArray(1 shl 20)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        raf.write(buf, 0, n)
-                    }
+        private fun append(dir: String, file: JoinFile, offset: Long, piecePath: String, size: Long) {
+            val out = RecordingPlatform.openRandomAccessWriter(pathJoin(dir, file.path))
+                ?: error("the joined file couldn't be opened")
+            try {
+                val buf = ByteArray(1 shl 20)
+                var pos = 0L
+                while (pos < size) {
+                    val want = minOf(buf.size.toLong(), size - pos).toInt()
+                    val n = RecordingPlatform.readFileRange(piecePath, pos, buf, 0, want)
+                    if (n <= 0) error("the piece couldn't be read")
+                    if (!out.writeAt(offset + pos, buf, 0, n)) error("the joined file couldn't be written")
+                    pos += n
                 }
-                if (raf.length() < offset + piece.length()) {
-                    throw java.io.IOException("the joined file came out short")
+                if (out.length() < offset + size) {
+                    throw IllegalStateException("the joined file came out short")
                 }
+            } finally {
+                out.close()
             }
         }
 
         /** Cuts off anything past [length], left by a join that stopped part way. */
-        private fun trim(dir: File, file: JoinFile, length: Long) {
-            RandomAccessFile(File(dir, file.path), "rw").use {
-                if (it.length() != length) it.setLength(length)
+        private fun trim(dir: String, file: JoinFile, length: Long) {
+            val out = RecordingPlatform.openRandomAccessWriter(pathJoin(dir, file.path)) ?: return
+            try {
+                if (out.length() != length) out.truncate(length)
+            } finally {
+                out.close()
             }
         }
 
@@ -244,7 +253,7 @@ internal class JoinIndex private constructor(
          * Every piece is in: the joined file takes its final name and the folder is marked done.
          * Safe to call again; a recording that is still being made is left alone.
          */
-        fun finish(dir: File, rec: LiveTvRecording, idx: JoinIndex? = read(dir)): JoinIndex? {
+        fun finish(dir: String, rec: LiveTvRecording, idx: JoinIndex? = read(dir)): JoinIndex? {
             if (idx == null) return null
             if (finished(dir)) return idx
             if (rec.isRecording) return idx
@@ -262,13 +271,13 @@ internal class JoinIndex private constructor(
             }
             // Pieces still here that haven't gone in yet: the join stopped at the first
             // missing piece, so everything after that gap is unjoined. If every piece is
-            // present, joining simply hasn't finished — leave it for the next pass. If
-            // there is a gap, finalize what joined: the recording ends at the gap rather
+            // present, joining simply hasn't finished — leave it for the next pass. If there
+            // is a gap, finalize what joined: the recording ends at the gap rather
             // than never being cleaned up at all (leaving `.part` staging files behind).
             val order = playlistOrder(dir)
             // A gap is a piece that neither joined (its file was consumed) nor is on disk.
-            val hasGap = order.any { it !in idx.pieces && !File(dir, it).isFile }
-            val unjoinedPresent = order.any { it !in idx.pieces && File(dir, it).isFile }
+            val hasGap = order.any { it !in idx.pieces && !RecordingPlatform.isFile(pathJoin(dir, it)) }
+            val unjoinedPresent = order.any { it !in idx.pieces && RecordingPlatform.isFile(pathJoin(dir, it)) }
             if (unjoinedPresent && !hasGap) return idx
             // Per-piece durations from the playlist being replaced, for the playlist below.
             val durations = playlistDurations(dir)
@@ -279,18 +288,18 @@ internal class JoinIndex private constructor(
                 trim(dir, f, idx.lengthOf(f.no))
                 val wanted = f.path.removeSuffix(RecordingNames.IN_PROGRESS)
                 val finalPath = unique(dir, wanted)
-                if (!File(dir, f.path).renameTo(File(dir, finalPath))) {
-                    throw java.io.IOException("couldn't name the joined file")
+                if (!RecordingPlatform.moveFile(pathJoin(dir, f.path), pathJoin(dir, finalPath))) {
+                    throw IllegalStateException("couldn't name the joined file")
                 }
                 f.copy(done = true, path = finalPath)
             }
             if (files.isEmpty()) {
-                if (order.none { File(dir, it).isFile }) markDone(dir)
+                if (order.none { RecordingPlatform.isFile(pathJoin(dir, it)) }) markDone(dir)
                 return idx
             }
             val keptPieces = idx.pieces.values.filter { piece -> files.any { it.no == piece.file } }
-            com.nuvio.app.livetv.model.LiveTvLoadReport.add(
-                "Recording join finish ${dir.name}: kept ${keptPieces.size} piece(s) in " +
+            LiveTvLoadReport.add(
+                "Recording join finish ${fileNameOf(dir)}: kept ${keptPieces.size} piece(s) in " +
                     "${files.size} file(s), dropped ${idx.pieces.size - keptPieces.size} unjoined, gap=$hasGap"
             )
             write(dir, idx.mode, idx.base, files, keptPieces)
@@ -298,9 +307,9 @@ internal class JoinIndex private constructor(
             // needs now. Stale ".part" staging files from interrupted uploads go too: at
             // finish time nothing is being written any more.
             val keep = files.map { it.path }.toSet()
-            dir.listFiles()
-                ?.filter { it.isFile && it.name !in keep && it.name !in META_KEEP }
-                ?.forEach { runCatching { it.delete() } }
+            RecordingPlatform.listDir(dir)
+                .filter { it !in keep && it !in META_KEEP && RecordingPlatform.isFile(pathJoin(dir, it)) }
+                .forEach { deleteQuietly(pathJoin(dir, it)) }
             writeJoinedPlaylist(dir, files, keptPieces, durations, rec.durationSec)
             markDone(dir)
             return read(dir)
@@ -312,7 +321,7 @@ internal class JoinIndex private constructor(
          * URL-decodes the request path, so the encoded form still finds the file.
          */
         private fun encodeSegmentName(name: String): String =
-            URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+            name.encodeURLParameter(spaceToPlus = false)
 
         /**
          * The one-entry VOD playlist for a joined recording's file: the text written both on this
@@ -327,7 +336,7 @@ internal class JoinIndex private constructor(
                 append("#EXT-X-VERSION:6\n")
                 append("#EXT-X-TARGETDURATION:$target\n")
                 append("#EXT-X-PLAYLIST-TYPE:VOD\n")
-                append("#EXTINF:").append(String.format(java.util.Locale.US, "%.3f", seconds))
+                append("#EXTINF:").append(formatFixed3(seconds))
                     .append(",\n")
                 append(encodeSegmentName(mediaName)).append('\n')
                 append("#EXT-X-ENDLIST\n")
@@ -341,8 +350,8 @@ internal class JoinIndex private constructor(
          * finished so nothing treats it as a live stream still growing. Without these the player
          * has no length to seek within.
          */
-        private fun writeVodPlaylist(dir: File, mediaName: String, durationSec: Double) {
-            writeAtomically(File(dir, Playlist), vodPlaylistText(mediaName, durationSec))
+        private fun writeVodPlaylist(dir: String, mediaName: String, durationSec: Double) {
+            writeAtomically(pathJoin(dir, Playlist), vodPlaylistText(mediaName, durationSec))
         }
 
         /** Files a finished folder keeps besides the joined files: metadata, index, playlist. */
@@ -356,7 +365,7 @@ internal class JoinIndex private constructor(
          * else they are estimated from piece lengths against the whole recording.
          */
         private fun writeJoinedPlaylist(
-            dir: File,
+            dir: String,
             files: List<JoinFile>,
             pieces: List<JoinPiece>,
             durations: Map<String, Double>,
@@ -387,18 +396,18 @@ internal class JoinIndex private constructor(
                 append("#EXT-X-PLAYLIST-TYPE:VOD\n")
                 for (piece in ordered) {
                     val file = byNo[piece.file] ?: continue
-                    append("#EXTINF:${String.format(java.util.Locale.US, "%.3f", durationOf(piece))},\n")
+                    append("#EXTINF:${formatFixed3(durationOf(piece))},\n")
                     append("#EXT-X-BYTERANGE:${piece.length}@${piece.offset}\n")
                     append(encodeSegmentName(file.path)).append('\n')
                 }
                 append("#EXT-X-ENDLIST\n")
             }
-            writeAtomically(File(dir, Playlist), text)
+            writeAtomically(pathJoin(dir, Playlist), text)
         }
 
         /** The per-piece durations the current playlist lists, by piece name. */
-        private fun playlistDurations(dir: File): Map<String, Double> {
-            val lines = runCatching { File(dir, Playlist).readLines() }.getOrDefault(emptyList())
+        private fun playlistDurations(dir: String): Map<String, Double> {
+            val lines = LiveTvPlatform.readTextFile(pathJoin(dir, Playlist))?.lines().orEmpty()
             val out = LinkedHashMap<String, Double>()
             var pending: Double? = null
             for (raw in lines) {
@@ -416,17 +425,17 @@ internal class JoinIndex private constructor(
         }
 
         /** Writes the VOD playlist for a recording that was joined before this was recorded. */
-        fun rewritePlaylist(dir: File, durationSec: Double): Boolean {
+        fun rewritePlaylist(dir: String, durationSec: Double): Boolean {
             val idx = read(dir) ?: return false
             if (idx.mode != Mode.JOIN) return false
             val file = idx.files.firstOrNull { it.done }?.path
                 ?: idx.files.firstOrNull()?.path
                 ?: return false
-            if (!File(dir, file).isFile) return false
+            if (!RecordingPlatform.isFile(pathJoin(dir, file))) return false
             // Only when the playlist isn't the per-piece byte-range one yet: an old
             // one-entry playlist gets rewritten, a current one is left alone, so this
             // can run on every start.
-            val current = runCatching { File(dir, Playlist).readText() }.getOrDefault("")
+            val current = LiveTvPlatform.readTextFile(pathJoin(dir, Playlist)).orEmpty()
             if (idx.pieces.isEmpty()) {
                 if (current.contains(file) && current.contains("#EXT-X-ENDLIST")) return false
             } else if (current.contains("#EXT-X-BYTERANGE") && current.contains("#EXT-X-ENDLIST")) {
@@ -437,27 +446,27 @@ internal class JoinIndex private constructor(
         }
 
         /** "Name.ts", with " (2)" added when that name is already in the folder. */
-        private fun unique(dir: File, wanted: String): String {
-            if (!File(dir, wanted).exists()) return wanted
+        private fun unique(dir: String, wanted: String): String {
+            if (!RecordingPlatform.isFile(pathJoin(dir, wanted))) return wanted
             val stem = wanted.removeSuffix(".ts")
             var n = 2
-            while (File(dir, "$stem ($n).ts").exists()) n++
+            while (RecordingPlatform.isFile(pathJoin(dir, "$stem ($n).ts"))) n++
             return "$stem ($n).ts"
         }
 
-        private fun markDone(dir: File) {
-            runCatching { File(dir, DONE_NAME).writeText("") }
+        private fun markDone(dir: String) {
+            runCatching { LiveTvPlatform.writeTextFile(pathJoin(dir, DONE_NAME), "") }
         }
 
-        /** A recording's metadata and joined files: everything a folder needs, besides pieces. */
-        fun isMeta(f: File): Boolean =
-            f.name == "info.json" || f.name == NAME || f.name == DONE_NAME ||
-                f.name.endsWith(".m3u8") || f.name.endsWith(".tmp") || f.name.endsWith(".part") ||
-                f.name.endsWith(".idx.tmp")
+        /** Recording metadata and joined files: everything a folder needs, besides pieces. */
+        fun isMeta(name: String): Boolean =
+            name == "info.json" || name == NAME || name == DONE_NAME ||
+                name.endsWith(".m3u8") || name.endsWith(".tmp") || name.endsWith(".part") ||
+                name.endsWith(".idx.tmp")
 
         /** The pieces index.m3u8 lists, in order. */
-        fun playlistOrder(dir: File): List<String> =
-            runCatching { File(dir, Playlist).readLines() }.getOrDefault(emptyList())
+        fun playlistOrder(dir: String): List<String> =
+            LiveTvPlatform.readTextFile(pathJoin(dir, Playlist)).orEmpty().lines()
                 .map { it.trim() }
                 .filter {
                     it.isNotEmpty() && !it.startsWith("#") && !it.contains('/') &&
@@ -473,20 +482,23 @@ internal class JoinIndex private constructor(
 internal object RecordingPieces {
 
     /** Where a piece is: all of it, or the given part of it. */
-    data class Part(val file: File, val offset: Long, val length: Long)
+    data class Part(val file: String, val offset: Long, val length: Long)
 
     private data class Cached(val modified: Long, val size: Long, val index: JoinIndex)
-    private val cache = ConcurrentHashMap<String, Cached>()
+    private val lock = SynchronizedObject()
+    private val cache = HashMap<String, Cached>()
 
-    private fun index(dir: File): JoinIndex? {
-        val f = File(dir, JoinIndex.NAME)
-        if (!f.isFile) return null
-        val key = dir.absolutePath
-        val modified = f.lastModified()
-        val size = f.length()
-        cache[key]?.takeIf { it.modified == modified && it.size == size }?.let { return it.index }
+    private fun index(dir: String): JoinIndex? {
+        val path = pathJoin(dir, JoinIndex.NAME)
+        if (!RecordingPlatform.isFile(path)) return null
+        val key = normalizeDirPath(dir)
+        val modified = LiveTvPlatform.fileLastModified(path)
+        val size = LiveTvPlatform.fileLength(path)
+        synchronized(lock) {
+            cache[key]?.takeIf { it.modified == modified && it.size == size }?.let { return it.index }
+        }
         val idx = JoinIndex.read(dir) ?: return null
-        cache[key] = Cached(modified, size, idx)
+        synchronized(lock) { cache[key] = Cached(modified, size, idx) }
         return idx
     }
 
@@ -494,7 +506,7 @@ internal object RecordingPieces {
      * The part of the joined file holding piece [name], or null when it isn't joined (a piece
      * still on its own, or a recording kept as pieces).
      */
-    fun find(dir: File, name: String): Part? {
+    fun find(dir: String, name: String): Part? {
         val idx = index(dir) ?: return null
         if (idx.mode != JoinIndex.Mode.JOIN) return null
         // Only pieces the index knows: index.m3u8 and info.json are files of their own.
@@ -502,8 +514,8 @@ internal object RecordingPieces {
         val file = idx.file(piece.file) ?: return null
         if (piece.length <= 0L) return null
         // Not renamed yet: the name in the index is the one being written.
-        val joined = File(dir, file.path)
-        if (!joined.isFile) return null
+        val joined = pathJoin(dir, file.path)
+        if (!RecordingPlatform.isFile(joined)) return null
         return Part(joined, piece.offset, piece.length)
     }
 }

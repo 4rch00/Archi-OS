@@ -1,20 +1,27 @@
 package com.nuvio.app.livetv.record
 
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /** Job-owned state, independent of local/shared folder scans and screen lifecycles. */
 internal class RecordingSessions {
-    private val entries = ConcurrentHashMap<String, LiveTvRecording>()
+    private val lock = SynchronizedObject()
+    private val entries = HashMap<String, LiveTvRecording>()
 
-    fun start(rec: LiveTvRecording) { entries[rec.id] = rec }
-    fun get(id: String): LiveTvRecording? = entries[id]
-    fun snapshot(): List<LiveTvRecording> = entries.values.toList()
-    fun finish(id: String) { entries.remove(id) }
-    fun isEmpty(): Boolean = entries.isEmpty()
+    fun start(rec: LiveTvRecording) { synchronized(lock) { entries[rec.id] = rec } }
+
+    fun get(id: String): LiveTvRecording? = synchronized(lock) { entries[id] }
+
+    fun snapshot(): List<LiveTvRecording> = synchronized(lock) { entries.values.toList() }
+
+    fun finish(id: String) { synchronized(lock) { entries.remove(id) } }
+
+    fun isEmpty(): Boolean = synchronized(lock) { entries.isEmpty() }
 
     fun update(rec: LiveTvRecording) {
-        entries.computeIfPresent(rec.id) { _, owned ->
-            if (owned.dir == rec.dir) rec else owned
+        synchronized(lock) {
+            val owned = entries[rec.id] ?: return
+            if (owned.dir == rec.dir) entries[rec.id] = rec
         }
     }
 }

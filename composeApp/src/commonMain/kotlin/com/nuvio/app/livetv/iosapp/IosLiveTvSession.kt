@@ -7,8 +7,10 @@ import com.nuvio.app.livetv.data.LiveTvRepository
 import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.data.StalkerLinks
 import com.nuvio.app.livetv.data.createEpgStore
+import com.nuvio.app.livetv.model.EpgAssignment
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.EpgSource
+import com.nuvio.app.livetv.model.EpgSourceChannels
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.LiveUserState
@@ -231,6 +233,39 @@ object IosLiveTvSession {
         repository.refreshEpgOnly()
     }
 
+    // ---- Per-channel guide assignment (EPG overrides) ----
+
+    /** Every loaded guide source with its channel list (for the "Change guide" picker). */
+    val guideSources: StateFlow<List<EpgSourceChannels>> get() = repository.epgSources
+
+    /** True while the "Change guide" picker's guide channel lists are being read. */
+    val guideSourcesLoading: StateFlow<Boolean> get() = repository.epgListsLoading
+
+    /** Prepares the guide channel lists for the "Change guide" picker (reads them if not loaded yet). */
+    fun prepareGuidePicker() {
+        repository.ensureEpgDetails()
+        repository.ensureSourceLists()
+    }
+
+    /**
+     * Saves a channel's hand-picked guide (null = automatic matching, [EpgAssignment.None] = no guide
+     * at all, or a guide source's channel) and applies it to the stored guide and the listings on
+     * screen straight away through [LiveTvRepository.applyEpgChanges]. A channel with no guide
+     * has its listings dropped; a hand-picked one reads just that guide channel; automatic goes
+     * back through the same matching a full update uses (or a full re-match if the guide channel
+     * lists aren't ready).
+     */
+    suspend fun setEpgOverride(key: String, assignment: EpgAssignment?) {
+        prefs.setEpgOverride(key, assignment)
+        repository.applyEpgChanges(mapOf(key to assignment))
+    }
+
+    /** Clears every channel's hand-picked guide and re-matches the whole guide from the sources. */
+    suspend fun resetEpgOverrides() {
+        prefs.clearEpgOverrides()
+        repository.rematchEpg()
+    }
+
     suspend fun updateSettings(transform: (LiveTvSettings) -> LiveTvSettings) {
         prefs.updateSettings(transform)
     }
@@ -289,14 +324,40 @@ object IosLiveTvSession {
         prefs.setChannelNumber(key, number)
     }
 
+    /** Preferred audio track for a channel ("language|label|channels"); null or blank puts it back on default. */
+    suspend fun setChannelAudio(key: String, audio: String?) {
+        prefs.setChannelAudio(key, audio?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    /** Captions choice for a channel ("on"/"off" or a language code); null or blank puts it back on default. */
+    suspend fun setChannelCaptions(key: String, captions: String?) {
+        prefs.setChannelCaptions(key, captions?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
     /**
-     * Puts every channel's name and number back to the playlist's and drops every changed logo
-     * (the shared `resetChannelEdits` covers names and numbers; logos are cleared one by one).
+     * Picture-quality label saved for a channel ("4K", "FHD", "HD", "SD"). The shared setter has no
+     * remove, so a blank value resets it to an empty label (no badge, counts as unset).
+     */
+    suspend fun setChannelQuality(key: String, quality: String) {
+        prefs.setChannelQuality(key, quality.trim())
+    }
+
+    /**
+     * Puts every channel's edits back: names and numbers to the playlist's (the shared
+     * `resetChannelEdits`), changed logos, preferred audio and captions cleared, and the saved
+     * quality label blanked. Guide assignments are reset separately with [resetEpgOverrides].
      */
     suspend fun resetAllChannelEdits() {
-        val logoKeys = prefs.userState.first().channelLogos.keys.toList()
+        val state = prefs.userState.first()
+        val logoKeys = state.channelLogos.keys.toList()
+        val audioKeys = state.channelAudio.keys.toList()
+        val captionKeys = state.channelCaptions.keys.toList()
+        val qualityKeys = state.channelQuality.keys.toList()
         prefs.resetChannelEdits()
         logoKeys.forEach { key -> prefs.setChannelLogo(key, null) }
+        audioKeys.forEach { key -> prefs.setChannelAudio(key, null) }
+        captionKeys.forEach { key -> prefs.setChannelCaptions(key, null) }
+        qualityKeys.forEach { key -> prefs.setChannelQuality(key, "") }
     }
 
     // ---- Groups (rename, order, hide, lock, custom groups) ----
@@ -352,6 +413,38 @@ object IosLiveTvSession {
     /** Moves a channel by [delta] places inside a custom group. */
     suspend fun moveInCustomGroup(groupId: String, key: String, delta: Int) {
         prefs.moveInCustomGroup(groupId, key, delta)
+    }
+
+    // ---- On Demand categories, names, order and sorts ----
+
+    /** On Demand: one category's sort (null puts it back on the default sort). */
+    suspend fun setVodSort(uid: String, sort: String?) {
+        prefs.setVodSort(uid, sort)
+    }
+
+    /** On Demand: every category's sort at once (empty map = back to the default sort). */
+    suspend fun setVodSorts(sorts: Map<String, String>) {
+        prefs.setVodSorts(sorts)
+    }
+
+    /** On Demand: hidden categories, their order and your names, saved together (Edit categories → Done). */
+    suspend fun saveVodGroups(hidden: Set<String>, order: List<String>, names: Map<String, String>) {
+        prefs.saveVodGroups(hidden = hidden, order = order, names = names)
+    }
+
+    /** On Demand: shows the given categories again and/or hides others. */
+    suspend fun updateVodHiddenCategories(show: Set<String>, hide: Set<String>) {
+        prefs.updateVodHiddenCategories(show = show, hide = hide)
+    }
+
+    /** On Demand: shows every hidden category again. */
+    suspend fun clearVodHiddenCategories() {
+        prefs.clearVodHiddenCategories()
+    }
+
+    /** Locks or unlocks one On Demand category with the parental PIN ("vod:" + the category's uid). */
+    suspend fun setVodCategoryLocked(uid: String, locked: Boolean) {
+        prefs.setGroupLocked("vod:$uid", locked)
     }
 
     // ---- Parental controls ----

@@ -1,33 +1,50 @@
 package com.nuvio.app.livetv.record
 
-import android.app.AlarmManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.util.Log
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.livetv.data.CatchupUrlBuilder
 import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvRepository
 import com.nuvio.app.livetv.model.CatchupInfo
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.model.LiveTvLoadReport
+import com.nuvio.app.livetv.platform.LiveTvFiles
+import com.nuvio.app.livetv.platform.jsonDouble
+import com.nuvio.app.livetv.platform.jsonInt
+import com.nuvio.app.livetv.platform.jsonLong
+import com.nuvio.app.livetv.platform.jsonObject
+import com.nuvio.app.livetv.platform.jsonString
+import com.nuvio.app.livetv.platform.liveTvJson
+import com.nuvio.app.livetv.record.platform.RecordingPlatform
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import com.nuvio.app.music.musicRandomId
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.File
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /** The channel a recording is set for, saved with it so it can start without loading Live TV. */
 data class ChannelSnapshot(
@@ -44,11 +61,12 @@ data class ChannelSnapshot(
         logo = logo, groupId = "", group = "", number = 0, url = url, headers = headers, catchup = catchup
     )
 
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun toJson(): JsonObject = buildJsonObject {
         put("key", key); put("sourceId", sourceId); put("name", name); put("logo", logo ?: "")
-        put("url", url); put("headers", JSONObject(headers as Map<*, *>))
+        put("url", url)
+        put("headers", buildJsonObject { headers.forEach { (k, v) -> put(k, v) } })
         catchup?.let { c ->
-            put("catchup", JSONObject().apply {
+            put("catchup", buildJsonObject {
                 put("type", c.type); put("source", c.source ?: ""); put("days", c.days); put("correction", c.correctionHours)
             })
         }
@@ -57,16 +75,16 @@ data class ChannelSnapshot(
     companion object {
         fun of(c: LiveChannel) = ChannelSnapshot(c.key, c.sourceId, c.name, c.logo, c.url, c.headers, c.catchup)
 
-        fun fromJson(o: JSONObject): ChannelSnapshot {
-            val h = o.optJSONObject("headers")
+        fun fromJson(o: JsonObject): ChannelSnapshot {
+            val h = o.jsonObject("headers")
             val headers = HashMap<String, String>()
-            h?.keys()?.forEach { k -> headers[k] = h.optString(k) }
-            val c = o.optJSONObject("catchup")?.let {
-                CatchupInfo(it.optString("type"), it.optString("source").ifBlank { null }, it.optInt("days"), it.optDouble("correction", 0.0))
+            h?.forEach { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { headers[k] = it } }
+            val c = o.jsonObject("catchup")?.let {
+                CatchupInfo(it.jsonString("type"), it.jsonString("source").ifBlank { null }, it.jsonInt("days"), it.jsonDouble("correction", 0.0))
             }
             return ChannelSnapshot(
-                o.optString("key"), o.optString("sourceId"), o.optString("name"), o.optString("logo").ifBlank { null },
-                o.optString("url"), headers, c
+                o.jsonString("key"), o.jsonString("sourceId"), o.jsonString("name"), o.jsonString("logo").ifBlank { null },
+                o.jsonString("url"), headers, c
             )
         }
     }
@@ -95,7 +113,7 @@ data class RecordingSchedule(
     val pre: Long get() = if (preMs >= 0) preMs else LiveTvRecordingScheduler.PRE_MS
     val post: Long get() = if (postMs >= 0) postMs else LiveTvRecordingScheduler.POST_MS
 
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("channel", channel.toJson()); put("title", title)
         put("episode", episode ?: ""); put("description", description ?: "")
         put("startMs", startMs); put("stopMs", stopMs); put("useCatchup", useCatchup)
@@ -104,20 +122,20 @@ data class RecordingSchedule(
     }
 
     companion object {
-        fun fromJson(o: JSONObject) = RecordingSchedule(
-            id = o.optString("id"),
-            channel = ChannelSnapshot.fromJson(o.getJSONObject("channel")),
-            title = o.optString("title"),
-            episode = o.optString("episode").ifBlank { null },
-            description = o.optString("description").ifBlank { null },
-            startMs = o.optLong("startMs"),
-            stopMs = o.optLong("stopMs"),
-            useCatchup = o.optBoolean("useCatchup"),
-            seriesId = o.optString("seriesId").ifBlank { null },
-            attempts = o.optInt("attempts"),
-            nextTryMs = o.optLong("nextTryMs"),
-            preMs = o.optLong("preMs", -1L),
-            postMs = o.optLong("postMs", -1L)
+        fun fromJson(o: JsonObject) = RecordingSchedule(
+            id = o.jsonString("id"),
+            channel = ChannelSnapshot.fromJson(o.jsonObject("channel") ?: JsonObject(emptyMap())),
+            title = o.jsonString("title"),
+            episode = o.jsonString("episode").ifBlank { null },
+            description = o.jsonString("description").ifBlank { null },
+            startMs = o.jsonLong("startMs"),
+            stopMs = o.jsonLong("stopMs"),
+            useCatchup = o.jsonBooleanSafe("useCatchup"),
+            seriesId = o.jsonString("seriesId").ifBlank { null },
+            attempts = o.jsonInt("attempts"),
+            nextTryMs = o.jsonLong("nextTryMs"),
+            preMs = o.jsonLong("preMs", -1L),
+            postMs = o.jsonLong("postMs", -1L)
         )
     }
 }
@@ -138,37 +156,53 @@ data class SeriesRule(
 ) {
     val norm: String get() = LiveTvRepository.normalize(title)
 
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("channel", channel.toJson()); put("title", title); put("keepLast", keepLast)
-        put("seen", org.json.JSONArray(seen))
+        put("seen", buildJsonArray { seen.forEach { add(JsonPrimitive(it)) } })
     }
 
     companion object {
-        fun fromJson(o: JSONObject) = SeriesRule(
-            o.optString("id"), ChannelSnapshot.fromJson(o.getJSONObject("channel")), o.optString("title"), o.optInt("keepLast"),
-            o.optJSONArray("seen")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty()
+        fun fromJson(o: JsonObject) = SeriesRule(
+            o.jsonString("id"), ChannelSnapshot.fromJson(o.jsonObject("channel") ?: JsonObject(emptyMap())), o.jsonString("title"), o.jsonInt("keepLast"),
+            (o["seen"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.filter { it.isNotBlank() }.orEmpty()
         )
     }
 }
 
+private fun JsonObject.jsonBooleanSafe(key: String): Boolean {
+    val content = (this[key] as? JsonPrimitive)?.contentOrNull ?: return false
+    return when {
+        content.equals("true", ignoreCase = true) -> true
+        content.equals("false", ignoreCase = true) -> false
+        else -> false
+    }
+}
+
 /**
- * Scheduled recordings: shows set to record from the guide, and series rules. Each one gets an
- * alarm that wakes the app at the right time:
+ * Scheduled recordings: shows set to record from the guide, and series rules.
  *  - Channels with catch-up: after the show ends, the whole show is downloaded from the
- *    provider's catch-up (the box doesn't have to be on at air time, and nothing's lost to a
+ *    provider's catch-up (the device doesn't have to be on at air time, and nothing's lost to a
  *    dropped connection). Tried again later if the provider hasn't got it yet.
  *  - Other channels: recorded live, from 2 minutes before until 5 minutes after.
- * Series rules add each new airing they find in the guide.
+ *  - Series rules add each new airing they find in the guide.
+ *
+ * Schedules are saved in `<filesDir>/livetv/recording_schedules.json`. In-process coroutine
+ * timers fire them while the app is open (both platforms); on Android `RecordingPlatform` also
+ * sets an AlarmManager alarm, and on iOS it schedules a local notification at the same time.
+ * Connection-return retries use the Android network callback; on iOS [RecordingPlatform.isOnline]
+ * is always true so offline retries don't apply.
  */
 class LiveTvRecordingScheduler(
-    private val context: Context,
     private val recorder: LiveTvRecorder,
     private val repository: LiveTvRepository,
     private val prefs: LiveTvPreferences
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
     private val mutex = Mutex()
-    private val file = File(File(context.filesDir, "livetv"), "recording_schedules.json")
+    private val timerLock = SynchronizedObject()
+    private val timers = HashMap<String, Job>()
+    /** Schedule ids whose fire is already running (an alarm and an in-process timer can both arrive). */
+    private val firing = HashSet<String>()
 
     private val _schedules = MutableStateFlow<List<RecordingSchedule>>(emptyList())
     val schedules: StateFlow<List<RecordingSchedule>> = _schedules.asStateFlow()
@@ -183,8 +217,10 @@ class LiveTvRecordingScheduler(
     /** Loads the schedules and sets their alarms (called when the app starts, or by an alarm). */
     @OptIn(FlowPreview::class)
     fun start() {
-        if (started) return
-        started = true
+        synchronized(timerLock) {
+            if (started) return
+            started = true
+        }
         scope.launch {
             prefs.settings.collect { st ->
                 padPreMs = st.recordPreMinutes.coerceAtLeast(0) * 60_000L
@@ -231,7 +267,7 @@ class LiveTvRecordingScheduler(
         if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
             return "Series channels can't be recorded. Download the episode from its series page instead."
         }
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val useCatchup = channel.catchup != null && (channel.catchup.days > 0)
         val title = cleanTitle(program.title)
         if (!useCatchup && now >= program.startMs && now < program.stopMs) {
@@ -244,7 +280,7 @@ class LiveTvRecordingScheduler(
         }
         if (program.stopMs <= now && !useCatchup) return "That show has already been on"
         val s = RecordingSchedule(
-            id = "s" + System.nanoTime(),
+            id = newId("s"),
             channel = ChannelSnapshot.of(channel),
             title = title,
             episode = program.episode,
@@ -301,14 +337,14 @@ class LiveTvRecordingScheduler(
     fun addSeries(channel: LiveChannel, program: EpgProgram): String {
         val title = cleanTitle(program.title)
         seriesFor(channel.key, title)?.let { return "\"$title\" is already set to record" }
-        val rule = SeriesRule("r" + System.nanoTime(), ChannelSnapshot.of(channel), title)
+        val rule = SeriesRule(newId("r"), ChannelSnapshot.of(channel), title)
         scope.launch {
             mutex.withLock {
                 _series.value = _series.value + rule
                 save()
             }
             // The airing you picked: record that one now instead of waiting for a later repeat.
-            if (program.stopMs > System.currentTimeMillis()) add(channel, program, seriesId = rule.id)
+            if (program.stopMs > nowMs()) add(channel, program, seriesId = rule.id)
             expandSeries()
         }
         return "Recording every \"$title\" on ${channel.name}"
@@ -377,7 +413,7 @@ class LiveTvRecordingScheduler(
     private suspend fun expandSeries() {
         val rules = _series.value
         if (rules.isEmpty()) return
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         for (rule in rules) {
             val listings = runCatching { repository.upcomingListings(rule.channel.key, days = 7) }.getOrDefault(emptyList())
             val channel = repository.channels.value.firstOrNull { it.key == rule.channel.key } ?: rule.channel.toChannel()
@@ -401,7 +437,7 @@ class LiveTvRecordingScheduler(
         }
     }
 
-    // ------------------------------------------------------------------ alarms
+    // ------------------------------------------------------------------ timers and alarms
 
     private fun fireTime(s: RecordingSchedule): Long =
         if (s.nextTryMs > 0) s.nextTryMs
@@ -409,10 +445,10 @@ class LiveTvRecordingScheduler(
         else s.startMs - s.pre
 
     private fun armAll() {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         _schedules.value.forEach { s ->
             if (!s.useCatchup && s.stopMs < now) {
-                // Missed while the box was off.
+                // Missed while the device was off.
                 scope.launch { drop(s, "\"${s.title}\" was missed (the box was off or asleep)") }
             } else arm(s)
         }
@@ -423,170 +459,183 @@ class LiveTvRecordingScheduler(
 
     /**
      * Anything whose time has already passed but is still waiting (its alarm came late or not at
-     * all: the box was asleep, the app was force stopped, or Android held the alarm back) starts
+     * all: the device was asleep, the app was force stopped, or the alarm was held back) starts
      * now. Called when the Recordings screen opens.
      */
     fun fireOverdue() {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         _schedules.value.filter { fireTime(it) < now - 60_000L }.forEach { fire(it.id) }
-    }
-
-    private fun pending(s: RecordingSchedule): PendingIntent {
-        val intent = Intent(context, RecordingAlarmReceiver::class.java).setAction(ACTION_FIRE).putExtra(EXTRA_ID, s.id)
-        return PendingIntent.getBroadcast(
-            context, s.id.hashCode(), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
     }
 
     private fun arm(s: RecordingSchedule) {
         val at = fireTime(s)
-        if (at <= System.currentTimeMillis()) { scope.launch { fire(s.id) }; return }
-        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        runCatching {
-            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
-            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(s))
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(s))
-        }.onFailure { Log.w(TAG, "Couldn't set the alarm for ${s.title}", it) }
+        val id = s.id
+        if (at <= nowMs()) {
+            disarmTimer(id)
+            RecordingPlatform.disarmAlarm(id)
+            scope.launch { fire(id) }
+            return
+        }
+        // In-process timer: fires while the app is open (and promptly on iOS, where a suspended
+        // app's notification only alerts the user). Deduplicated with platform alarms by [firing].
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            val waitMs = at - nowMs()
+            if (waitMs > 0) delay(waitMs)
+            fire(id)
+        }
+        val previous = synchronized(timerLock) { timers.put(id, job) }
+        previous?.cancel()
+        job.start()
+        RecordingPlatform.armAlarm(id, at, s.title, s.channel.name)
     }
 
     private fun disarm(s: RecordingSchedule) {
-        val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        runCatching { am.cancel(pending(s)) }
+        disarmTimer(s.id)
+        RecordingPlatform.disarmAlarm(s.id)
+    }
+
+    private fun disarmTimer(id: String) {
+        val job = synchronized(timerLock) { timers.remove(id) }
+        job?.cancel()
     }
 
     /** An alarm went off (or a time already passed): start the recording or the download. */
     fun fire(id: String) {
         scope.launch {
-            if (!started) { load() }
-            val s = _schedules.value.firstOrNull { it.id == id } ?: run { recorder.stopServiceIfIdle(); return@launch }
-            val now = System.currentTimeMillis()
-            if (!s.useCatchup) {
-                if (now >= s.stopMs) { drop(s, "\"${s.title}\" was missed"); return@launch }
-                // Too early (the alarm came early): set it again.
-                if (now < s.startMs - s.pre - 60_000L) { arm(s); recorder.stopServiceIfIdle(); return@launch }
-                val channel = freshChannel(s.channel)
-                // Custom 24/7 series channels are not recorded (see add()).
-                if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
-                    drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
-                    return@launch
-                }
-                markSeen(s)
-                recorder.start(channel, channel.url, s.title, s.episode, s.description, s.startMs, s.stopMs, s.stopMs + s.post,
-                    onFinished = { rec -> s.seriesId?.let { keepOnlyNewest(it) } }, seriesId = s.seriesId)
-                remove(s)
-                LiveTvNotice.show("Recording \"${s.title}\" on ${channel.name}")
-                return@launch
-            }
-            // Catch-up: download the whole show.
-            val channel = freshChannel(s.channel)
-            // Custom 24/7 series channels are not recorded (see add()).
-            if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
-                drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
-                return@launch
-            }
-            val catchup = channel.catchup ?: s.channel.catchup
-            val settings = prefs.currentSettings()
-            val zone = prefs.currentPlaylists().firstOrNull { it.id == channel.sourceId }?.serverTimezone
-            // As when watching catch-up: the guide's shift off, the catch-up shift on.
-            val shift = settings.epgOffsetMinutes * 60_000L - settings.catchupShiftMinutes * 60_000L
-            val url = catchup?.let {
-                CatchupUrlBuilder.build(channel.url, it, s.startMs - s.pre - shift, s.stopMs + s.post - shift, now,
-                    preferHls = settings.catchupPreferHls, serverTimezone = zone)
-            }
-            if (url == null) {
-                // No catch-up link after all: nothing to download.
-                drop(s, "\"${s.title}\" couldn't be saved: this channel's catch-up isn't available")
-                return@launch
-            }
-            // One catch-up download per provider at a time, oldest show first: most accounts allow
-            // one connection, and a second download made the provider close the first part way.
-            val sourceId = channel.sourceId
-            val proceed = synchronized(catchupStarting) {
-                val now2 = System.currentTimeMillis()
-                val earlierWaiting = _schedules.value.any { o ->
-                    o.id != s.id && o.useCatchup && o.channel.sourceId == sourceId &&
-                        o.startMs < s.startMs && o.stopMs + CATCHUP_DELAY_MS <= now2 &&
-                        fireTime(o) <= now2 + QUEUE_WAIT_MS
-                }
-                if (recorder.catchupBusy(sourceId) || (sourceId != null && sourceId in catchupStarting) || earlierWaiting) {
-                    false
-                } else {
-                    if (sourceId != null) catchupStarting += sourceId
-                    true
-                }
-            }
-            if (!proceed) {
-                // Another download from this provider first: check again in a minute (not a try used up).
-                val wait = s.copy(nextTryMs = System.currentTimeMillis() + QUEUE_WAIT_MS)
-                mutex.withLock {
-                    _schedules.value = _schedules.value.map { if (it.id == s.id) wait else it }
-                    save()
-                }
-                arm(wait)
-                recorder.stopServiceIfIdle()
-                return@launch
-            }
+            val claimed = synchronized(timerLock) { firing.add(id) }
+            if (!claimed) return@launch
             try {
-                remove(s)
-                markSeen(s)
-                recorder.start(
-                    channel, url, s.title, s.episode, s.description, s.startMs, s.stopMs,
-                    stopAtMs = now + (s.stopMs - s.startMs) * 3 + 30 * 60_000L,
-                    finite = true,
-                    fallbacks = CatchupUrlBuilder.alternatives(url, zone),
-                    seriesId = s.seriesId,
-                    // Cut off part way: the rest of the show, from a little before where it got to
-                    // (catch-up links often go by the minute, so a few seconds may repeat).
-                    resumeFrom = { doneMs ->
-                        catchup?.let {
-                            val from = s.startMs - s.pre - shift + doneMs - 30_000L
-                            CatchupUrlBuilder.build(channel.url, it, from, s.stopMs + s.post - shift, System.currentTimeMillis(),
-                                preferHls = false, serverTimezone = zone)
-                                // Carrying on happens in the TS download: an m3u8 channel's link in its TS form.
-                                ?.let { link -> CatchupUrlBuilder.tsFallback(link) ?: link }
-                        }
-                    },
-                    expectedSec = (s.stopMs + s.post - (s.startMs - s.pre)) / 1000.0,
-                    onFinished = { rec ->
-                        if (rec.status != RecordingStatus.FAILED) s.seriesId?.let { keepOnlyNewest(it) }
-                        // No connection (the box asleep in standby, Wi-Fi off overnight): that's not the
-                        // show's fault, so it doesn't use up a try. It's tried again while the provider
-                        // still keeps the show, and straight away once the connection is back.
-                        val offline = rec.status == RecordingStatus.FAILED && (!online() || looksOffline(rec.problem))
-                        val keptUntil = s.stopMs + (catchup?.days ?: 1).coerceAtLeast(1) * 24 * 60 * 60_000L - 60 * 60_000L
-                        val retryable = offline || s.attempts < MAX_TRIES
-                        if (rec.status == RecordingStatus.FAILED && retryable && System.currentTimeMillis() < keptUntil) {
-                            // Not ready at the provider yet (or a hiccup): try again in a while.
-                            recorder.delete(rec.id)
-                            if (offline) com.nuvio.app.livetv.model.LiveTvLoadReport.add("\"${s.title}\": no connection, so it's saved once the connection is back")
-                            val retry = s.copy(attempts = if (offline) s.attempts else s.attempts + 1, nextTryMs = System.currentTimeMillis() + RETRY_MS)
-                            scope.launch {
-                                mutex.withLock { _schedules.value = (_schedules.value + retry).sortedBy { it.startMs }; save() }
-                                arm(retry)
-                            }
-                        }
-                    }
-                )
+                fireInternal(id)
             } finally {
-                if (sourceId != null) synchronized(catchupStarting) { catchupStarting -= sourceId }
+                synchronized(timerLock) { firing.remove(id) }
             }
         }
     }
 
+    private suspend fun fireInternal(id: String) {
+        if (!started) { load() }
+        val s = _schedules.value.firstOrNull { it.id == id } ?: run { recorder.stopServiceIfIdle(); return }
+        val now = nowMs()
+        // A retry waiting for its next try (or a duplicate fire from the timer and the platform alarm).
+        if (s.nextTryMs > now) { arm(s); return }
+        if (!s.useCatchup) {
+            if (now >= s.stopMs) { drop(s, "\"${s.title}\" was missed"); return }
+            // Too early (the alarm came early): set it again.
+            if (now < s.startMs - s.pre - 60_000L) { arm(s); recorder.stopServiceIfIdle(); return }
+            val channel = freshChannel(s.channel)
+            // Custom 24/7 series channels are not recorded (see add()).
+            if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
+                drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
+                return
+            }
+            markSeen(s)
+            recorder.start(channel, channel.url, s.title, s.episode, s.description, s.startMs, s.stopMs, s.stopMs + s.post,
+                onFinished = { _ -> s.seriesId?.let { keepOnlyNewest(it) } }, seriesId = s.seriesId)
+            remove(s)
+            LiveTvNotice.show("Recording \"${s.title}\" on ${channel.name}")
+            RecordingPlatform.notifyRecordingStarted(s.title, channel.name)
+            return
+        }
+        // Catch-up: download the whole show.
+        val channel = freshChannel(s.channel)
+        // Custom 24/7 series channels are not recorded (see add()).
+        if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(channel.url)) {
+            drop(s, "\"${s.title}\" can't be recorded: series channels play from the add-ons. Download the episode from its series page instead.")
+            return
+        }
+        val catchup = channel.catchup ?: s.channel.catchup
+        val settings = prefs.currentSettings()
+        val zone = prefs.currentPlaylists().firstOrNull { it.id == channel.sourceId }?.serverTimezone
+        // As when watching catch-up: the guide's shift off, the catch-up shift on.
+        val shift = settings.epgOffsetMinutes * 60_000L - settings.catchupShiftMinutes * 60_000L
+        val url = catchup?.let {
+            CatchupUrlBuilder.build(channel.url, it, s.startMs - s.pre - shift, s.stopMs + s.post - shift, now,
+                preferHls = settings.catchupPreferHls, serverTimezone = zone)
+        }
+        if (url == null) {
+            // No catch-up link after all: nothing to download.
+            drop(s, "\"${s.title}\" couldn't be saved: this channel's catch-up isn't available")
+            return
+        }
+        // One catch-up download per provider at a time, oldest show first: most accounts allow
+        // one connection, and a second download made the provider close the first part way.
+        val sourceId = channel.sourceId
+        val proceed = synchronized(catchupLock) {
+            val now2 = nowMs()
+            val earlierWaiting = _schedules.value.any { o ->
+                o.id != s.id && o.useCatchup && o.channel.sourceId == sourceId &&
+                    o.startMs < s.startMs && o.stopMs + CATCHUP_DELAY_MS <= now2 &&
+                    fireTime(o) <= now2 + QUEUE_WAIT_MS
+            }
+            if (recorder.catchupBusy(sourceId) || sourceId in catchupStarting || earlierWaiting) {
+                false
+            } else {
+                catchupStarting += sourceId
+                true
+            }
+        }
+        if (!proceed) {
+            // Another download from this provider first: check again in a minute (not a try used up).
+            val wait = s.copy(nextTryMs = nowMs() + QUEUE_WAIT_MS)
+            mutex.withLock {
+                _schedules.value = _schedules.value.map { if (it.id == s.id) wait else it }
+                save()
+            }
+            arm(wait)
+            recorder.stopServiceIfIdle()
+            return
+        }
+        try {
+            remove(s)
+            markSeen(s)
+            recorder.start(
+                channel, url, s.title, s.episode, s.description, s.startMs, s.stopMs,
+                stopAtMs = now + (s.stopMs - s.startMs) * 3 + 30 * 60_000L,
+                finite = true,
+                fallbacks = CatchupUrlBuilder.alternatives(url, zone),
+                seriesId = s.seriesId,
+                // Cut off part way: the rest of the show, from a little before where it got to
+                // (catch-up links often go by the minute, so a few seconds may repeat).
+                resumeFrom = { doneMs ->
+                    catchup?.let {
+                        val from = s.startMs - s.pre - shift + doneMs - 30_000L
+                        CatchupUrlBuilder.build(channel.url, it, from, s.stopMs + s.post - shift, nowMs(),
+                            preferHls = false, serverTimezone = zone)
+                            // Carrying on happens in the TS download: an m3u8 channel's link in its TS form.
+                            ?.let { link -> CatchupUrlBuilder.tsFallback(link) ?: link }
+                    }
+                },
+                expectedSec = (s.stopMs + s.post - (s.startMs - s.pre)) / 1000.0,
+                onFinished = { rec ->
+                    if (rec.status != RecordingStatus.FAILED) s.seriesId?.let { keepOnlyNewest(it) }
+                    // No connection (the device asleep in standby, Wi-Fi off overnight): that's not the
+                    // show's fault, so it doesn't use up a try. It's tried again while the provider
+                    // still keeps the show, and straight away once the connection is back.
+                    val offline = rec.status == RecordingStatus.FAILED && (!RecordingPlatform.isOnline() || looksOffline(rec.problem))
+                    val keptUntil = s.stopMs + (catchup?.days ?: 1).coerceAtLeast(1) * 24 * 60 * 60_000L - 60 * 60_000L
+                    val retryable = offline || s.attempts < MAX_TRIES
+                    if (rec.status == RecordingStatus.FAILED && retryable && nowMs() < keptUntil) {
+                        // Not ready at the provider yet (or a hiccup): try again in a while.
+                        recorder.delete(rec.id)
+                        if (offline) LiveTvLoadReport.add("\"${s.title}\": no connection, so it's saved once the connection is back")
+                        val retry = s.copy(attempts = if (offline) s.attempts else s.attempts + 1, nextTryMs = nowMs() + RETRY_MS)
+                        scope.launch {
+                            mutex.withLock { _schedules.value = (_schedules.value + retry).sortedBy { it.startMs }; save() }
+                            arm(retry)
+                        }
+                    }
+                }
+            )
+        } finally {
+            synchronized(catchupLock) { catchupStarting -= sourceId }
+        }
+    }
+
     /** Providers whose catch-up download is just being started (before the recorder reports it). */
-    private val catchupStarting = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val catchupLock = SynchronizedObject()
+    private val catchupStarting = HashSet<String>()
 
     // ------------------------------------------------------------------ connection
-
-    private val connectivity get() = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-
-    /** Whether the app can reach the internet right now (false while Android has it cut off). */
-    private fun online(): Boolean = runCatching {
-        val cm = connectivity ?: return@runCatching true
-        val n = cm.activeNetwork ?: return@runCatching false
-        cm.getNetworkCapabilities(n)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }.getOrDefault(true)
 
     /** Failures that mean "no connection at all", not "the provider said no". */
     private fun looksOffline(problem: String?): Boolean {
@@ -598,30 +647,24 @@ class LiveTvRecordingScheduler(
     @Volatile private var watchingNetwork = false
 
     /**
-     * When the connection comes back (the box woke up), catch-up saves that are waiting for
+     * When the connection comes back (the device woke up), catch-up saves that are waiting for
      * their next try go now instead of at their set time.
      */
     private fun watchNetwork() {
         if (watchingNetwork) return
         watchingNetwork = true
-        runCatching {
-            connectivity?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) = retryWaitingSoon()
-                override fun onBlockedStatusChanged(network: android.net.Network, blocked: Boolean) {
-                    if (!blocked) retryWaitingSoon()
-                }
-            })
-        }.onFailure { Log.w(TAG, "Couldn't watch the connection", it) }
+        runCatching { RecordingPlatform.watchNetwork { retryWaitingSoon() } }
+            .onFailure { InAppLogger.warn(TAG, "Couldn't watch the connection: ${it.message}") }
     }
 
-    private var retryJob: kotlinx.coroutines.Job? = null
+    @Volatile private var retryJob: Job? = null
 
     private fun retryWaitingSoon() {
         // Several "connection back" signals in a row start it once.
         retryJob?.cancel()
         retryJob = scope.launch {
-            kotlinx.coroutines.delay(20_000) // let the connection settle
-            val now = System.currentTimeMillis()
+            delay(20_000) // let the connection settle
+            val now = nowMs()
             val waiting = _schedules.value.filter { it.useCatchup && it.nextTryMs > now }
             if (waiting.isEmpty()) return@launch
             mutex.withLock {
@@ -653,36 +696,39 @@ class LiveTvRecordingScheduler(
             _schedules.value = _schedules.value.filterNot { it.id == s.id }
             save()
         }
+        disarm(s)
     }
 
     private suspend fun drop(s: RecordingSchedule, message: String) {
         remove(s)
         recorder.stopServiceIfIdle()
         LiveTvNotice.show(message)
-        com.nuvio.app.livetv.model.LiveTvLoadReport.add(message)
+        LiveTvLoadReport.add(message)
     }
 
     // ------------------------------------------------------------------ saving
 
     private fun save() {
         runCatching {
-            file.parentFile?.mkdirs()
-            val o = JSONObject()
-            o.put("schedules", JSONArray().apply { _schedules.value.forEach { put(it.toJson()) } })
-            o.put("series", JSONArray().apply { _series.value.forEach { put(it.toJson()) } })
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(o.toString())
-            if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+            val o = buildJsonObject {
+                put("schedules", buildJsonArray { _schedules.value.forEach { add(it.toJson()) } })
+                put("series", buildJsonArray { _series.value.forEach { add(it.toJson()) } })
+            }
+            LiveTvFiles.write(SCHEDULES_FILE, o.toString())
         }
     }
 
     private suspend fun load() = mutex.withLock {
-        val o = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return@withLock
-        val s = o.optJSONArray("schedules")
-        val r = o.optJSONArray("series")
-        _schedules.value = (0 until (s?.length() ?: 0)).mapNotNull { i -> runCatching { RecordingSchedule.fromJson(s!!.getJSONObject(i)) }.getOrNull() }
-            .sortedBy { it.startMs }
-        _series.value = (0 until (r?.length() ?: 0)).mapNotNull { i -> runCatching { SeriesRule.fromJson(r!!.getJSONObject(i)) }.getOrNull() }
+        val raw = LiveTvFiles.read(SCHEDULES_FILE) ?: return@withLock
+        val o = runCatching { liveTvJson.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return@withLock
+        val s = o["schedules"] as? JsonArray
+        val r = o["series"] as? JsonArray
+        _schedules.value = (s ?: JsonArray(emptyList())).mapNotNull { element ->
+            runCatching { RecordingSchedule.fromJson(element as JsonObject) }.getOrNull()
+        }.sortedBy { it.startMs }
+        _series.value = (r ?: JsonArray(emptyList())).mapNotNull { element ->
+            runCatching { SeriesRule.fromJson(element as JsonObject) }.getOrNull()
+        }
     }
 
     /** A show's name without the marks guides add ("[NEW]", "(Live)", "HD"). */
@@ -690,13 +736,20 @@ class LiveTvRecordingScheduler(
         raw.replace(Regex("""\s*[\[(](new|live|hd|repeat|rpt|r)[\])]""", RegexOption.IGNORE_CASE), "").trim().ifBlank { raw.trim() }
 
     private fun timeLabel(ms: Long): String {
-        val sameDay = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).let { it.format(java.util.Date(ms)) == it.format(java.util.Date()) }
-        val fmt = if (sameDay) "h:mm a" else "EEE h:mm a"
-        return java.text.SimpleDateFormat(fmt, java.util.Locale.getDefault()).format(java.util.Date(ms))
+        val sameDay = localDateKey(ms) == localDateKey(nowMs())
+        val dt = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
+        val hour12 = if (dt.hour % 12 == 0) 12 else dt.hour % 12
+        val minute = dt.minute.toString().padStart(2, '0')
+        val suffix = if (dt.hour < 12) "AM" else "PM"
+        val day = if (sameDay) "" else SHORT_WEEKDAYS[dt.dayOfWeek.ordinal.coerceIn(0, 6)] + " "
+        return "$day$hour12:$minute $suffix"
     }
+
+    private fun newId(prefix: String): String = prefix + Clock.System.now().toEpochMilliseconds() + musicRandomId().take(4)
 
     companion object {
         private const val TAG = "LiveTvRecScheduler"
+        private const val SCHEDULES_FILE = "recording_schedules.json"
         const val ACTION_FIRE = "com.nuvio.app.livetv.RECORD"
         const val EXTRA_ID = "id"
         /** Live recordings start this early and run this late. */
@@ -709,6 +762,7 @@ class LiveTvRecordingScheduler(
         const val RETRY_MS = 30 * 60_000L
         const val MAX_TRIES = 3
 
+        private val SHORT_WEEKDAYS = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         private val SE = Regex("""(?i)\bS(?:eason)?\s*0*(\d{1,3})\s*[\-.:,x]?\s*E(?:p(?:isode)?)?\s*0*(\d{1,4})\b""")
         private val SXE = Regex("""\b0*(\d{1,2})\s*x\s*0*(\d{1,4})\b""")
         private val XMLTV_NS = Regex("""^\s*(\d{1,3})\s*(?:/\s*\d+)?\s*\.\s*(\d{1,4})""")
@@ -727,24 +781,6 @@ class LiveTvRecordingScheduler(
             SXE.find(e)?.let { return "s${it.groupValues[1].toInt()}e${it.groupValues[2].toInt()}" }
             EP_ONLY.find(e)?.let { return "e${it.groupValues[1].toInt()}" }
             return "x:" + e.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { return null }
-        }
-    }
-}
-
-/** Wakes the app for a scheduled recording, and sets the alarms again after the box restarts. */
-class RecordingAlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        val scheduler = runCatching { com.nuvio.app.livetv.LiveTv.get(context).scheduler }.getOrNull() ?: return
-        when (intent.action) {
-            LiveTvRecordingScheduler.ACTION_FIRE -> {
-                val id = intent.getStringExtra(LiveTvRecordingScheduler.EXTRA_ID) ?: return
-                // Keep the app awake long enough for the recording service to take over.
-                val pending = goAsync()
-                LiveTvRecordingService.start(context.applicationContext)
-                scheduler.fire(id)
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { pending.finish() } }, 8_000)
-            }
-            else -> scheduler.start() // boot: set the alarms again
         }
     }
 }

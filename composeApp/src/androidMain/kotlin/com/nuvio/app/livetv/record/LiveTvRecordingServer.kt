@@ -178,7 +178,7 @@ object LiveTvRecordingServer {
         if (method.equals("HEAD", ignoreCase = true)) return@use
 
         if (joined != null) {
-            RandomAccessFile(joined.file, "r").use { raf ->
+            RandomAccessFile(File(joined.file), "r").use { raf ->
                 raf.seek(joined.offset + start)
                 copyTo({ buffer, offset, length -> raf.read(buffer, offset, length) }, out, count)
             }

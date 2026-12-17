@@ -27,6 +27,7 @@ actual fun OneTubeVideoSurface(
     controller: OneTubePlayerController,
     onState: (OneTubePlayerState) -> Unit,
     onEnded: () -> Unit,
+    subtitles: List<OneTubeSubtitleTrack>,
     modifier: Modifier,
 ) {
     LaunchedEffect(Unit) {

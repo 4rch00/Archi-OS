@@ -420,7 +420,7 @@ fun LiveTvSettingsContent() {
             StepperRow(stringResource(Res.string.live_tv_ui_keep_recording_after_the_show), "${settings.recordPostMinutes} minutes",
                 onMinus = { change { it.copy(recordPostMinutes = (it.recordPostMinutes - 1).coerceAtLeast(0)) } },
                 onPlus = { change { it.copy(recordPostMinutes = (it.recordPostMinutes + 1).coerceAtMost(60)) } })
-            val storage = remember { com.nuvio.app.livetv.record.RecordingStorage.choices(context) }
+            val storage = remember { com.nuvio.app.livetv.record.RecordingStorage.choices() }
             ChoiceRow(
                 stringResource(Res.string.live_tv_ui_save_recordings_to),
                 storage.firstOrNull { it.id == settings.recordingStorage }?.label ?: stringResource(Res.string.live_tv_ui_this_device),

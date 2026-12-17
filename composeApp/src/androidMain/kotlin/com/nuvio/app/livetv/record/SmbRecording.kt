@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.nuvio.app.livetv.record.platform.RecordingMirror
 import jcifs.CIFSContext
 import jcifs.config.PropertyConfiguration
 import jcifs.context.BaseContext
@@ -401,7 +402,7 @@ internal class SmbMirror(
     private val remoteDir: String,
     private val onUploaded: (totalBytes: Long) -> Unit = {},
     private val onProblem: (String) -> Unit = {},
-) {
+) : RecordingMirror {
     @Volatile private var running = false
     @Volatile private var thread: Thread? = null
     private val uploaded = HashMap<String, Pair<Long, Long>>()
@@ -410,7 +411,7 @@ internal class SmbMirror(
     @Volatile var lastProblem: String? = null
         private set
 
-    fun start() {
+    override fun start() {
         if (running) return
         running = true
         thread = kotlin.concurrent.thread(name = "smb-mirror", isDaemon = true) {
@@ -421,7 +422,7 @@ internal class SmbMirror(
         }
     }
 
-    fun stop() {
+    override fun stop() {
         running = false
         val t = thread
         runCatching { t?.join(5_000L) }
@@ -429,7 +430,7 @@ internal class SmbMirror(
     }
 
     /** Stops the mirror thread and waits (up to [timeoutMs]) for it to actually exit; false if it is still going. */
-    fun stopAndWait(timeoutMs: Long): Boolean {
+    override fun stopAndWait(timeoutMs: Long): Boolean {
         running = false
         val t = thread
         runCatching { t?.join(timeoutMs) }
@@ -439,7 +440,7 @@ internal class SmbMirror(
     }
 
     /** Uploads the last files, then removes media from the local staging folder. */
-    fun finish(): Boolean {
+    override fun finish(): Boolean {
         stop()
         return sync(final = true)
     }

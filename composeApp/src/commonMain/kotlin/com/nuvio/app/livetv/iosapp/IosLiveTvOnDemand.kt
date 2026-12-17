@@ -1,7 +1,9 @@
 package com.nuvio.app.livetv.iosapp
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,14 +27,27 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -55,6 +73,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.livetv.model.LiveTvSettings
+import com.nuvio.app.livetv.model.LiveUserState
 import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.ondemand.OnDemandRepository
 import com.nuvio.app.livetv.ondemand.VodCategory
@@ -63,7 +84,9 @@ import com.nuvio.app.livetv.ondemand.VodInfo
 import com.nuvio.app.livetv.ondemand.VodItem
 import com.nuvio.app.livetv.ondemand.VodKind
 import com.nuvio.app.livetv.ondemand.VodResume
+import com.nuvio.app.livetv.ondemand.VodSort
 import com.nuvio.app.livetv.ondemand.VodTitles
+import com.nuvio.app.livetv.parental.ParentalControls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,10 +109,14 @@ internal fun IosLiveTvOnDemandTab(
     onAddSource: () -> Unit,
     onNotify: (String) -> Unit,
     modifier: Modifier = Modifier,
+    userState: LiveUserState? = null,
+    settings: LiveTvSettings = LiveTvSettings(),
 ) {
     val hasContent by repo.hasContent.collectAsState()
     val version by repo.version.collectAsState()
     val status by repo.status.collectAsState()
+    val session = remember { IosLiveTvSession }
+    val unlockedIds by session.unlockedGroups.collectAsState()
 
     // All state (and the two loaders) sits before the early returns so the grid position and the
     // loaded titles survive opening a series' details.
@@ -104,6 +131,12 @@ internal fun IosLiveTvOnDemandTab(
     var more by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
+    // Sort picked for the selected category (or "all:" + kind when All is selected).
+    var sort by remember { mutableStateOf(VodSort.DEFAULT) }
+    var sortSeed by remember { mutableStateOf(1L) }
+    var showSortPicker by remember { mutableStateOf(false) }
+    var manageCategories by remember { mutableStateOf(false) }
+    var askPinFor by remember { mutableStateOf<VodCategory?>(null) }
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -114,8 +147,61 @@ internal fun IosLiveTvOnDemandTab(
         focusManager.clearFocus()
     }
 
+    // Your On Demand category settings: hidden categories, names, order, sorts and PIN locks.
+    val hiddenCategories = userState?.vodHiddenCategories.orEmpty()
+    val groupOrder = userState?.vodGroupOrder.orEmpty()
+    val groupNames = userState?.vodGroupNames.orEmpty()
+    val sorts = userState?.vodSorts.orEmpty()
+    val lockedGroupIds = userState?.lockedGroups.orEmpty()
+
     val selectedCategory = categories.firstOrNull { it.uid == categoryUid }
     val trimmedQuery = query.trim()
+
+    // Categories hidden on this kind, for the "Show hidden" chip.
+    val hiddenForKind = remember(hiddenCategories, kind) {
+        hiddenCategories.filter { it.startsWith(kind.key + ":") }.toSet()
+    }
+
+    // Categories that need the parental PIN right now: locked by hand ("vod:" + uid in
+    // lockedGroups) or, with "Lock adult categories automatically" on, an adult-looking name.
+    val lockedCategories = remember(
+        categories,
+        lockedGroupIds,
+        settings.parentalPin,
+        settings.lockAdultContent,
+        groupNames,
+        unlockedIds,
+    ) {
+        if (settings.parentalPin.length < 4) {
+            emptySet<String>()
+        } else {
+            categories.filter { category ->
+                val lockId = "vod:${category.uid}"
+                if (lockId in unlockedIds) return@filter false
+                lockId in lockedGroupIds ||
+                    (settings.lockAdultContent && (
+                        ParentalControls.isAdult(category.name) ||
+                            ParentalControls.isAdult(groupNames[category.uid].orEmpty())
+                    ))
+            }.map { it.uid }.toSet()
+        }
+    }
+    // What the list and search leave out: hidden categories plus locked ones not opened yet.
+    val hiddenNow = remember(hiddenCategories, lockedCategories) { hiddenCategories + lockedCategories }
+
+    // The provider's categories for this kind as you arranged them (names, order, hidden left out).
+    val displayCategories = remember(categories, hiddenCategories, groupOrder, groupNames) {
+        val rank = groupOrder.withIndex().associate { it.value to it.index }
+        categories.filter { it.uid !in hiddenCategories }
+            .sortedBy { rank[it.uid] ?: Int.MAX_VALUE }
+            .map { category ->
+                val renamed = groupNames[category.uid]?.takeIf { it.isNotBlank() }
+                if (renamed != null) category.copy(name = renamed) else category
+            }
+    }
+    val selectedCategoryLabel = selectedCategory?.let { category ->
+        groupNames[category.uid]?.takeIf { it.isNotBlank() } ?: category.name
+    }
 
     // The provider's categories for this kind (re-read after every import or kind change).
     LaunchedEffect(kind, version, hasContent) {
@@ -128,25 +214,56 @@ internal fun IosLiveTvOnDemandTab(
         val current = categoryUid
         if (current != null && loaded.none { it.uid == current }) categoryUid = null
     }
+    // A category you hid (or locked) while it was selected drops the selection.
+    LaunchedEffect(hiddenNow) {
+        val current = categoryUid
+        if (current != null && current in hiddenNow) categoryUid = null
+    }
+
+    // Each list remembers the sort you picked there (or the default sort from Settings).
+    val sortKey = categoryUid ?: "all:${kind.key}"
+    LaunchedEffect(kind, categoryUid, sorts, settings.vodDefaultSort) {
+        val saved = sorts[sortKey] ?: settings.vodDefaultSort.takeIf { it != "DEFAULT" }
+        val parsed = VodSort.parse(saved)
+        if (parsed != null) {
+            sort = parsed.first
+            sortSeed = parsed.second
+        } else {
+            sort = VodSort.DEFAULT
+            sortSeed = 1L
+        }
+    }
 
     // First page (or search results), reloaded whenever the filters or the catalog change.
     // Typing in the search box waits a moment so each letter doesn't start its own search.
-    LaunchedEffect(kind, selectedCategory?.uid, trimmedQuery, version, attempt, hasContent) {
+    LaunchedEffect(
+        kind,
+        selectedCategory?.uid,
+        trimmedQuery,
+        version,
+        attempt,
+        hasContent,
+        hiddenNow,
+        sort,
+        sortSeed,
+    ) {
         if (!hasContent) return@LaunchedEffect
         loading = true
         loadError = null
         if (trimmedQuery.isNotEmpty()) delay(300L)
         try {
             val first = if (trimmedQuery.isNotEmpty()) {
-                repo.search(kind, trimmedQuery, emptySet())
+                repo.search(kind, trimmedQuery, hiddenNow, sort = sort)
             } else {
                 repo.items(
                     kind = kind,
                     category = selectedCategory,
-                    hidden = emptySet(),
+                    hidden = hiddenNow,
                     newestFirst = false,
                     limit = VOD_PAGE_SIZE,
                     offset = 0,
+                    sort = sort,
+                    seed = sortSeed,
                 )
             }
             items = first
@@ -164,7 +281,7 @@ internal fun IosLiveTvOnDemandTab(
     }
 
     // A new filter starts at the top of the grid; coming back from a series keeps the position.
-    LaunchedEffect(kind, selectedCategory?.uid, trimmedQuery) {
+    LaunchedEffect(kind, selectedCategory?.uid, trimmedQuery, sort, sortSeed) {
         gridState.scrollToItem(0)
     }
 
@@ -177,10 +294,12 @@ internal fun IosLiveTvOnDemandTab(
                     val next = repo.items(
                         kind = kind,
                         category = selectedCategory,
-                        hidden = emptySet(),
+                        hidden = hiddenNow,
                         newestFirst = false,
                         limit = VOD_PAGE_SIZE,
                         offset = items.size,
+                        sort = sort,
+                        seed = sortSeed,
                     )
                     if (next.isEmpty()) {
                         more = false
@@ -227,6 +346,36 @@ internal fun IosLiveTvOnDemandTab(
         return
     }
 
+    val pickSort: (VodSort) -> Unit = { picked ->
+        val encoded = VodSort.encode(picked)
+        val parsedPick = VodSort.parse(encoded)
+        sort = picked
+        sortSeed = parsedPick?.second ?: 1L
+        scope.launch {
+            try {
+                session.setVodSort(sortKey, encoded)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val saved = VodSort.parse(sorts[sortKey] ?: settings.vodDefaultSort.takeIf { it != "DEFAULT" })
+                sort = saved?.first ?: VodSort.DEFAULT
+                sortSeed = saved?.second ?: 1L
+                onNotify("Couldn't save the sort: ${e.message ?: "unknown error"}")
+            }
+        }
+    }
+    val clearSort: (String?) -> Unit = { uid ->
+        scope.launch {
+            try {
+                if (uid == null) session.setVodSorts(emptyMap()) else session.setVodSort(uid, null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                onNotify("Couldn't reset the sort: ${e.message ?: "unknown error"}")
+            }
+        }
+    }
+
     Column(modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
@@ -253,6 +402,19 @@ internal fun IosLiveTvOnDemandTab(
                     }
                 },
             )
+            Spacer(Modifier.weight(1f))
+            LtvVodRoundIconButton(
+                icon = Icons.Default.Sort,
+                contentDescription = "Sort titles",
+                active = sort != VodSort.DEFAULT,
+                onClick = { showSortPicker = true },
+            )
+            LtvVodRoundIconButton(
+                icon = Icons.Default.Edit,
+                contentDescription = "Edit categories",
+                active = hiddenCategories.isNotEmpty() || groupNames.isNotEmpty() || groupOrder.isNotEmpty(),
+                onClick = { manageCategories = true },
+            )
         }
         LtvSearchField(
             value = query,
@@ -260,7 +422,8 @@ internal fun IosLiveTvOnDemandTab(
             placeholder = if (kind == VodKind.MOVIE) "Search movies" else "Search series",
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        // Category chips; hidden while searching (search covers the whole kind, like Android).
+        // Category chips (hidden categories left out, your order and names applied); hidden while
+        // searching, because search covers the whole kind, like Android.
         if (trimmedQuery.isEmpty()) {
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -268,7 +431,8 @@ internal fun IosLiveTvOnDemandTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "od-cat-all") {
-                    val total = categories.sumOf { it.count }
+                    val hideKeys = hiddenNow
+                    val total = displayCategories.filter { it.uid !in hideKeys }.sumOf { it.count }
                     LtvGroupChip(
                         label = "All",
                         count = total.takeIf { it > 0 },
@@ -276,14 +440,42 @@ internal fun IosLiveTvOnDemandTab(
                         onClick = { categoryUid = null },
                     )
                 }
-                items(categories, key = { category -> "od-cat:${category.uid}" }) { category ->
-                    val selected = selectedCategory?.uid == category.uid
+                items(displayCategories, key = { category -> "od-cat:${category.uid}" }) { category ->
+                    val selected = categoryUid == category.uid
+                    val locked = category.uid in lockedCategories
                     LtvGroupChip(
                         label = category.name,
                         count = category.count,
                         selected = selected,
-                        onClick = { categoryUid = if (selected) null else category.uid },
+                        icon = if (locked) Icons.Default.Lock else null,
+                        onClick = {
+                            if (locked) {
+                                askPinFor = category
+                            } else {
+                                categoryUid = if (selected) null else category.uid
+                            }
+                        },
                     )
+                }
+                if (hiddenForKind.isNotEmpty()) {
+                    item(key = "od-cat-hidden") {
+                        LtvGroupChip(
+                            label = "Show hidden (${hiddenForKind.size})",
+                            selected = false,
+                            icon = Icons.Default.Visibility,
+                            onClick = {
+                                scope.launch {
+                                    try {
+                                        session.updateVodHiddenCategories(show = hiddenForKind, hide = emptySet())
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        onNotify("Couldn't show the hidden categories: ${e.message ?: "unknown error"}")
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -316,7 +508,7 @@ internal fun IosLiveTvOnDemandTab(
                 modifier = bodyModifier,
             )
             items.isEmpty() -> {
-                val selectedName = selectedCategory?.name
+                val selectedName = selectedCategoryLabel
                 val searching = trimmedQuery.isNotEmpty()
                 val clearSearch: () -> Unit = { query = "" }
                 val refreshOnDemand: () -> Unit = { repo.refreshNow() }
@@ -407,6 +599,567 @@ internal fun IosLiveTvOnDemandTab(
                     }
                 }
             }
+        }
+    }
+
+    if (showSortPicker) {
+        LtvVodSortDialog(
+            current = sort,
+            hasSavedSort = sorts.containsKey(sortKey),
+            hasAnySavedSorts = sorts.isNotEmpty(),
+            onPick = { picked ->
+                showSortPicker = false
+                pickSort(picked)
+            },
+            onResetThis = {
+                showSortPicker = false
+                clearSort(sortKey)
+            },
+            onResetAll = {
+                showSortPicker = false
+                clearSort(null)
+            },
+            onDismiss = { showSortPicker = false },
+        )
+    }
+
+    if (manageCategories) {
+        LtvVodCategoriesDialog(
+            kind = kind,
+            categories = categories,
+            onDismiss = { manageCategories = false },
+            onNotify = onNotify,
+        )
+    }
+
+    askPinFor?.let { category ->
+        val label = groupNames[category.uid]?.takeIf { it.isNotBlank() } ?: category.name
+        LtvPinDialog(
+            title = "Enter your PIN to open \"$label\"",
+            expected = settings.parentalPin,
+            onPin = {
+                askPinFor = null
+                session.unlockGroups(setOf("vod:${category.uid}"))
+                categoryUid = category.uid
+            },
+            onDismiss = { askPinFor = null },
+        )
+    }
+}
+
+/** Small round icon button used in the On Demand header (sort, edit categories). */
+@Composable
+private fun LtvVodRoundIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(LiveTvIosColors.surface)
+            .border(1.dp, LiveTvIosColors.border, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (active) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/** Sort picker for the current On Demand list (category or All for this kind). */
+@Composable
+private fun LtvVodSortDialog(
+    current: VodSort,
+    hasSavedSort: Boolean,
+    hasAnySavedSorts: Boolean,
+    onPick: (VodSort) -> Unit,
+    onResetThis: () -> Unit,
+    onResetAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PlatformBackHandler(enabled = true) { onDismiss() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(LiveTvIosColors.surface)
+                .border(1.dp, LiveTvIosColors.border, shape)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            Text(
+                text = "Sort by",
+                color = LiveTvIosColors.text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Saved for the list you are looking at (this category, or All for this kind).",
+                color = LiveTvIosColors.textSecondary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            VodSort.entries.forEach { option ->
+                val selected = option == current
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onPick(option) }
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = option.label,
+                        color = if (selected) LiveTvIosColors.accent else LiveTvIosColors.text,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = LiveTvIosColors.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+            }
+            if (hasSavedSort || hasAnySavedSorts) {
+                Spacer(Modifier.height(6.dp))
+                LtvDivider()
+                Spacer(Modifier.height(8.dp))
+                if (hasSavedSort) {
+                    LtvPillButton(
+                        text = "Use default sort for this list",
+                        onClick = onResetThis,
+                        icon = Icons.Default.Refresh,
+                    )
+                }
+                if (hasSavedSort && hasAnySavedSorts) Spacer(Modifier.height(6.dp))
+                if (hasAnySavedSorts) {
+                    LtvPillButton(
+                        text = "Reset all sort choices",
+                        onClick = onResetAll,
+                        icon = Icons.Default.Refresh,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LtvPillButton(text = "Cancel", onClick = onDismiss)
+            }
+        }
+    }
+}
+
+/**
+ * "Edit categories": hide or show the provider's categories, rename them (tap a name), reorder
+ * them with the arrows and lock/unlock them with the parental PIN. Changes to visibility, order
+ * and names are saved together on Done ([IosLiveTvSession.saveVodGroups]); locks apply at once.
+ */
+@Composable
+private fun LtvVodCategoriesDialog(
+    kind: VodKind,
+    categories: List<VodCategory>,
+    onDismiss: () -> Unit,
+    onNotify: (String) -> Unit,
+) {
+    val session = remember { IosLiveTvSession }
+    val user by session.userState.collectAsState()
+    val settings by session.settings.collectAsState()
+    val state = user
+    if (state == null) {
+        PlatformBackHandler(enabled = true) { onDismiss() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.68f))
+                .clickable(onClick = onDismiss)
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            LtvLoadingBanner(text = "Loading categories…")
+        }
+    } else {
+        LtvVodCategoriesDialogContent(
+            kind = kind,
+            categories = categories,
+            state = state,
+            settings = settings,
+            onDismiss = onDismiss,
+            onNotify = onNotify,
+        )
+    }
+}
+
+@Composable
+private fun LtvVodCategoriesDialogContent(
+    kind: VodKind,
+    categories: List<VodCategory>,
+    state: LiveUserState,
+    settings: LiveTvSettings,
+    onDismiss: () -> Unit,
+    onNotify: (String) -> Unit,
+) {
+    val session = remember { IosLiveTvSession }
+    val scope = rememberCoroutineScope()
+    PlatformBackHandler(enabled = true) { onDismiss() }
+
+    val kindPrefix = kind.key + ":"
+    val savedOrder = state.vodGroupOrder
+    val savedHidden = state.vodHiddenCategories
+    val savedNames = state.vodGroupNames
+    val savedLocked = state.lockedGroups
+    val kindUids = remember(categories) { categories.mapTo(LinkedHashSet()) { it.uid } }
+    val byUid = remember(categories) { categories.associateBy { it.uid } }
+    var order by remember(categories) {
+        val rank = savedOrder.withIndex().associate { it.value to it.index }
+        mutableStateOf(categories.sortedBy { rank[it.uid] ?: Int.MAX_VALUE }.map { it.uid })
+    }
+    var hidden by remember(categories) { mutableStateOf(savedHidden) }
+    var names by remember(categories) { mutableStateOf(savedNames) }
+    var renameTarget by remember { mutableStateOf<VodCategory?>(null) }
+    var pinTarget by remember { mutableStateOf<VodCategory?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val hasPin = settings.parentalPin.length >= 4
+
+    fun runAction(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                onNotify("Couldn't save the change: ${e.message ?: "unknown error"}")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val saveAndClose: () -> Unit = {
+        if (!busy) {
+            val otherHidden = savedHidden.filter { !it.startsWith(kindPrefix) }.toSet()
+            val currentHidden = hidden.filter { it.startsWith(kindPrefix) && it in kindUids }.toSet()
+            val finalHidden = otherHidden + currentHidden
+            val otherOrder = savedOrder.filter { !it.startsWith(kindPrefix) }
+            val finalOrder = order.filter { it in kindUids } + otherOrder
+            val otherNames = savedNames.filterKeys { !it.startsWith(kindPrefix) }
+            val currentNames = names.filterKeys { it.startsWith(kindPrefix) && it in kindUids }
+                .filterValues { it.isNotBlank() }
+            val finalNames = otherNames + currentNames
+            busy = true
+            scope.launch {
+                try {
+                    session.saveVodGroups(finalHidden, finalOrder, finalNames)
+                    onDismiss()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    busy = false
+                    onNotify("Couldn't save the categories: ${e.message ?: "unknown error"}")
+                }
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(LiveTvIosColors.surface)
+                .border(1.dp, LiveTvIosColors.border, shape)
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(16.dp),
+        ) {
+            Text(
+                text = if (kind == VodKind.MOVIE) "Edit movie categories" else "Edit series categories",
+                color = LiveTvIosColors.text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "Switch a category off to hide it from the chips and lists. Tap a name to rename it, use the arrows to reorder. Locked categories need your parental PIN.",
+                color = LiveTvIosColors.textSecondary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LtvPillButton(
+                    text = "Show all hidden",
+                    onClick = {
+                        runAction {
+                            session.clearVodHiddenCategories()
+                            hidden = emptySet()
+                        }
+                    },
+                    icon = Icons.Default.Visibility,
+                    enabled = !busy && (savedHidden.isNotEmpty() || hidden.isNotEmpty()),
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "${order.size} categor${if (order.size == 1) "y" else "ies"}",
+                    color = LiveTvIosColors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+
+            if (order.isEmpty()) {
+                LtvInlineEmptyCard(
+                    title = "No categories yet",
+                    message = "Categories come from your provider's catalog for this kind once it has been imported.",
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    itemsIndexed(order, key = { _, uid -> uid }) { index, uid ->
+                        val category = byUid[uid] ?: return@itemsIndexed
+                        val shown = uid !in hidden
+                        val customName = names[uid]?.takeIf { it.isNotBlank() }
+                        val displayName = customName ?: category.name
+                        val lockId = "vod:$uid"
+                        val explicitlyLocked = lockId in savedLocked
+                        val autoLocked = hasPin && settings.lockAdultContent && (
+                            ParentalControls.isAdult(category.name) ||
+                                ParentalControls.isAdult(displayName)
+                            )
+                        LtvVodCategoryEditRow(
+                            name = displayName,
+                            detail = buildString {
+                                append(category.count).append(" title").append(if (category.count == 1) "" else "s")
+                                if (customName != null) append(" · renamed")
+                                if (autoLocked) append(" · adult (auto-lock)")
+                            },
+                            shown = shown,
+                            locked = explicitlyLocked,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < order.lastIndex,
+                            onShownChange = { show ->
+                                hidden = if (show) hidden - uid else hidden + uid
+                            },
+                            onRename = { renameTarget = category },
+                            onToggleLock = {
+                                when {
+                                    explicitlyLocked -> runAction {
+                                        session.setVodCategoryLocked(uid, false)
+                                    }
+                                    !hasPin -> pinTarget = category
+                                    else -> runAction {
+                                        session.setVodCategoryLocked(uid, true)
+                                    }
+                                }
+                            },
+                            onMoveUp = {
+                                if (index > 0) {
+                                    val next = order.toMutableList()
+                                    val tmp = next[index]
+                                    next[index] = next[index - 1]
+                                    next[index - 1] = tmp
+                                    order = next
+                                }
+                            },
+                            onMoveDown = {
+                                if (index < order.lastIndex) {
+                                    val next = order.toMutableList()
+                                    val tmp = next[index]
+                                    next[index] = next[index + 1]
+                                    next[index + 1] = tmp
+                                    order = next
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LtvPillButton(text = "Cancel", onClick = onDismiss, enabled = !busy)
+                LtvPillButton(text = "Done", onClick = saveAndClose, accent = true, enabled = !busy)
+            }
+        }
+    }
+
+    renameTarget?.let { category ->
+        val uid = category.uid
+        LtvTextPromptDialog(
+            spec = LtvPromptSpec(
+                title = "Rename category",
+                label = "Category name",
+                initial = names[uid]?.takeIf { it.isNotBlank() } ?: category.name,
+                placeholder = category.name,
+                hint = "Leave it empty to go back to the provider's name.",
+                confirmText = "Save",
+                onConfirm = { text ->
+                    val trimmed = text.trim()
+                    names = if (trimmed.isBlank()) names - uid else names + (uid to trimmed)
+                    renameTarget = null
+                },
+            ),
+            onDismiss = { renameTarget = null },
+        )
+    }
+
+    pinTarget?.let { category ->
+        val uid = category.uid
+        val label = names[uid]?.takeIf { it.isNotBlank() } ?: category.name
+        LtvPinDialog(
+            title = "Set a PIN to lock \"$label\"",
+            setting = true,
+            onPin = { newPin ->
+                pinTarget = null
+                runAction {
+                    session.setParentalPin(newPin)
+                    session.setVodCategoryLocked(uid, true)
+                }
+            },
+            onDismiss = { pinTarget = null },
+        )
+    }
+}
+
+/** One category row in "Edit categories": show/hide switch, tap-to-rename name, lock, reorder arrows. */
+@Composable
+private fun LtvVodCategoryEditRow(
+    name: String,
+    detail: String,
+    shown: Boolean,
+    locked: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onShownChange: (Boolean) -> Unit,
+    onRename: () -> Unit,
+    onToggleLock: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LiveTvIosColors.surfaceRaised)
+            .padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Switch(
+                checked = shown,
+                onCheckedChange = onShownChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = LiveTvIosColors.accent,
+                    checkedBorderColor = LiveTvIosColors.accent,
+                    uncheckedThumbColor = LiveTvIosColors.textSecondary,
+                    uncheckedTrackColor = LiveTvIosColors.surface,
+                    uncheckedBorderColor = LiveTvIosColors.border,
+                ),
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onRename)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = name,
+                    color = if (shown) LiveTvIosColors.text else LiveTvIosColors.textMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = detail,
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            LtvSmallIconButton(
+                icon = if (locked) Icons.Default.Lock else Icons.Default.LockOpen,
+                contentDescription = if (locked) "Remove PIN lock" else "Lock with PIN",
+                tint = if (locked) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+                onClick = onToggleLock,
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            LtvSmallIconButton(
+                icon = Icons.Default.KeyboardArrowUp,
+                contentDescription = "Move category up",
+                enabled = canMoveUp,
+                onClick = onMoveUp,
+            )
+            LtvSmallIconButton(
+                icon = Icons.Default.KeyboardArrowDown,
+                contentDescription = "Move category down",
+                enabled = canMoveDown,
+                onClick = onMoveDown,
+            )
         }
     }
 }

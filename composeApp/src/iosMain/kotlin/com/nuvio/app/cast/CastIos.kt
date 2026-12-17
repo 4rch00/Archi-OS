@@ -12,6 +12,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import platform.UIKit.UIAlertAction
 import platform.UIKit.UIAlertActionStyleCancel
@@ -27,9 +29,9 @@ import platform.UIKit.UIViewController
  * description fetching and SOAP work over Ktor, so once a TV is chosen the shared player's cast
  * overlay and controls work on iOS too.
  *
- * Only DLNA renderers are found (Google Cast's iOS SDK is not integrated). Streams that need the
- * phone-side relay (loopback URLs or provider headers) can't be sent, because that relay only
- * exists in the Android build.
+ * Only DLNA renderers are found (Google Cast's iOS SDK is not integrated). Loopback / phone-local
+ * streams and streams needing provider headers are relayed over the phone's Wi-Fi address by
+ * [IosCastRelay]; plain public http(s) links are handed to the renderer directly.
  */
 fun installIosCastHost() {
     if (CastHost.chooser != null) return
@@ -46,14 +48,20 @@ fun installIosCastHost() {
 
 /**
  * iOS glue between [CastHost] and the shared [DlnaCast] UPnP AVTransport core, mirroring the
- * Android `DlnaCastController` minus Google Cast and the phone-side relay. State lives here; the
- * TV picker is a pair of native `UIAlertController` alerts (searching, then choose / rescan).
+ * Android `DlnaCastController` minus Google Cast, with [IosCastRelay] standing in for Android's
+ * `CastRelay`. State lives here; the TV picker is a pair of native `UIAlertController` alerts
+ * (searching, then choose / rescan).
  */
 private object IosDlnaCast {
     private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
 
+    /** Serialises relay preparation/stop decisions with stale-load cleanup (stop/select flip [loadGeneration]). */
+    private val relayMutex = Mutex()
+
     @kotlin.concurrent.Volatile private var active: DlnaRenderer? = null
     @kotlin.concurrent.Volatile private var lastLive = false
+    @kotlin.concurrent.Volatile private var loadGeneration: Long = 0L
+    private var loadJob: Job? = null
     private var pollingJob: Job? = null
     private var discoveryJob: Job? = null
 
@@ -142,53 +150,84 @@ private object IosDlnaCast {
 
     fun load(request: CastLoad): Boolean {
         val renderer = active ?: return false
+        // Unsupported non-HTTP links (and Stalker links, resolved below) fail synchronously; every
+        // http(s) link is accepted and prepared off the UI thread like the Stalker handshake.
+        if (!StalkerLinks.isStalker(request.url) && !isHttpUrl(request.url)) return false
         lastLive = request.live
-        if (StalkerLinks.isStalker(request.url)) {
-            // Resolving a saved Stalker link is a network call; do it off the UI thread with the
-            // rest of the cast handshake.
-            scope.launch {
-                val sourceUrl = try {
+        val generation = ++loadGeneration
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            val sourceUrl = if (StalkerLinks.isStalker(request.url)) {
+                // Resolving a saved Stalker link is a network call; do it off the UI thread with the
+                // rest of the cast handshake.
+                try {
                     StalkerLinks.resolveAsync(request.url)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (error: Throwable) {
-                    publishMessage("This channel's stream link couldn't be resolved (${error.message ?: "portal error"}).")
+                    if (active === renderer && generation == loadGeneration) {
+                        publishMessage("This channel's stream link couldn't be resolved (${error.message ?: "portal error"}).")
+                    }
                     return@launch
                 }
-                val mediaUrl = castUrlFor(request, sourceUrl)
-                if (mediaUrl == null) {
-                    publishMessage("This stream only plays on this device, so it can't be sent to the TV.")
-                    return@launch
-                }
-                sendToRenderer(renderer, request, mediaUrl)
+            } else {
+                request.url
             }
-            return true
+            // Only one load may prepare or stop the relay at a time; a newer load waits here until
+            // this one is done (and cancels it), so a stale load can't kill the newer relay session.
+            val prepared = relayMutex.withLock {
+                if (active !== renderer || generation != loadGeneration) return@withLock null
+                val url = try {
+                    castUrlFor(request, sourceUrl)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Throwable) {
+                    null
+                }
+                if (active !== renderer || generation != loadGeneration) {
+                    // A stop or newer load overtook us while the relay was being prepared.
+                    IosCastRelay.stop()
+                    return@withLock null
+                }
+                url
+            }
+            if (active !== renderer || generation != loadGeneration) return@launch
+            if (prepared == null) {
+                publishMessage("This stream only plays on this device, so it can't be sent to the TV.")
+                return@launch
+            }
+            sendToRenderer(renderer, request, prepared, generation)
         }
-        val mediaUrl = castUrlFor(request, request.url) ?: return false
-        scope.launch { sendToRenderer(renderer, request, mediaUrl) }
         return true
     }
 
-    private suspend fun sendToRenderer(renderer: DlnaRenderer, request: CastLoad, mediaUrl: String) {
+    private suspend fun sendToRenderer(renderer: DlnaRenderer, request: CastLoad, mediaUrl: String, generation: Long) {
         val contentType = mimeFor(request.url, request.live, request.filename)
         val setResult = DlnaCast.setAvTransportUri(renderer, mediaUrl, request.title, contentType)
-        if (active !== renderer) return
+        if (active !== renderer || generation != loadGeneration) return
         if (setResult.isFailure) {
+            // The load failed, so nothing on the TV needs the relay any more.
+            IosCastRelay.stop()
             publishMessage("The TV refused this stream (${setResult.exceptionOrNull()?.message ?: "UPnP error"}).")
             return
         }
         val play = DlnaCast.play(renderer)
-        if (active !== renderer) return
+        if (active !== renderer || generation != loadGeneration) return
         publishMessage(if (play.isFailure) "The TV loaded the stream but couldn't start playback." else null)
         if (play.isSuccess) CastHost.ui.value = CastHost.ui.value?.copy(playing = true, message = null)
     }
 
     fun select(renderer: DlnaRenderer) {
         val previous = active
+        active = renderer
+        loadGeneration++
+        loadJob?.cancel()
+        loadJob = null
+        // A new renderer/session starts clean: drop any previous relay socket and its session.
+        IosCastRelay.stop()
         if (previous != null && previous !== renderer) {
             scope.launch { DlnaCast.stop(previous) }
         }
-        active = renderer
         lastLive = false
         CastHost.lastPositionMs = 0L
         CastHost.ui.value = CastUi(deviceName = renderer.name, message = "Connecting…")
@@ -211,12 +250,19 @@ private object IosDlnaCast {
     }
 
     fun stop() {
-        val renderer = active ?: return
-        val current = CastHost.ui.value
-        if (current != null) CastHost.lastPositionMs = current.positionMs
+        val renderer = active
         active = null
+        loadGeneration++
+        loadJob?.cancel()
+        loadJob = null
         pollingJob?.cancel()
         pollingJob = null
+        // Casting ended: clear the relay session and close its Wi-Fi socket, even if a load was
+        // still preparing it (its stale-load cleanup will notice the generation bump).
+        IosCastRelay.stop()
+        if (renderer == null) return
+        val current = CastHost.ui.value
+        if (current != null) CastHost.lastPositionMs = current.positionMs
         scope.launch { DlnaCast.stop(renderer) }
         CastHost.ui.value = null
     }
@@ -278,13 +324,14 @@ private fun topViewController(): UIViewController? {
 }
 
 /**
- * The URL handed to the TV for [request]: the TV fetches it itself with no provider headers, so
- * loopback / phone-local links and header-protected streams (which the Android build relays over
- * Wi-Fi) are refused here.
+ * The URL handed to the TV for [request], mirroring Android `CastController.castUrlFor`: live
+ * links ask for the provider's HLS playlist beside the `.ts` channel, then plain public http(s)
+ * links are passed straight to the TV. Loopback / phone-local links and streams with provider
+ * headers (which the TV can't reach or authenticate itself) are prepared through [IosCastRelay]
+ * and are handed over as the relay's Wi-Fi URL; null means this stream can't be cast.
  */
-private fun castUrlFor(request: CastLoad, sourceUrl: String): String? {
-    if (!sourceUrl.startsWith("http://", ignoreCase = true) && !sourceUrl.startsWith("https://", ignoreCase = true)) return null
-    if (request.headers.isNotEmpty()) return null
+private suspend fun castUrlFor(request: CastLoad, sourceUrl: String): String? {
+    if (!isHttpUrl(sourceUrl)) return null
     var url = sourceUrl
     if (request.live) {
         val queryStart = url.indexOf('?')
@@ -296,9 +343,16 @@ private fun castUrlFor(request: CastLoad, sourceUrl: String): String? {
             else -> url
         }
     }
-    if (isPhoneLocalUrl(url)) return null
+    if (isPhoneLocalUrl(url) || request.headers.isNotEmpty()) {
+        return IosCastRelay.prepare(url, request.headers, request.live)
+    }
+    // A plain public link needs no relay; drop any session left from the previous stream.
+    IosCastRelay.stop()
     return url
 }
+
+private fun isHttpUrl(url: String): Boolean =
+    url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
 
 private fun isPhoneLocalUrl(url: String): Boolean {
     val authority = url.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#')

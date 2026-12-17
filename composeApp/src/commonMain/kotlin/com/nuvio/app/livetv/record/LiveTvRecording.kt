@@ -1,6 +1,13 @@
 package com.nuvio.app.livetv.record
 
-import org.json.JSONObject
+import com.nuvio.app.livetv.platform.jsonBoolean
+import com.nuvio.app.livetv.platform.jsonDouble
+import com.nuvio.app.livetv.platform.jsonLong
+import com.nuvio.app.livetv.platform.jsonString
+import com.nuvio.app.livetv.platform.liveTvJson
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** Where a recording is up to. */
 enum class RecordingStatus { RECORDING, DONE, FAILED }
@@ -53,7 +60,7 @@ data class LiveTvRecording(
 ) {
     val isRecording: Boolean get() = status == RecordingStatus.RECORDING
 
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("channelKey", channelKey); put("channelName", channelName)
         put("channelLogo", channelLogo ?: ""); put("title", title)
         put("episode", episode ?: ""); put("description", description ?: "")
@@ -70,32 +77,37 @@ data class LiveTvRecording(
     }
 
     companion object {
-        fun fromJson(o: JSONObject, dir: String): LiveTvRecording? = runCatching {
+        /** Reads `info.json`; [dir] is the folder the recording lives in (not stored in the file). */
+        fun fromJson(o: JsonObject, dir: String): LiveTvRecording? = runCatching {
             LiveTvRecording(
-                id = o.getString("id"),
-                channelKey = o.optString("channelKey"),
-                channelName = o.optString("channelName"),
-                channelLogo = o.optString("channelLogo").ifBlank { null },
-                title = o.optString("title").ifBlank { "Recording" },
-                episode = o.optString("episode").ifBlank { null },
-                description = o.optString("description").ifBlank { null },
-                programStartMs = o.optLong("programStartMs"),
-                programStopMs = o.optLong("programStopMs"),
-                startedAtMs = o.optLong("startedAtMs"),
-                stopAtMs = o.optLong("stopAtMs"),
-                endedAtMs = o.optLong("endedAtMs").takeIf { it > 0 },
-                status = runCatching { RecordingStatus.valueOf(o.optString("status")) }.getOrDefault(RecordingStatus.DONE),
-                durationSec = o.optDouble("durationSec", 0.0),
-                sizeBytes = o.optLong("sizeBytes"),
-                problem = o.optString("problem").ifBlank { null },
+                id = o.jsonString("id"),
+                channelKey = o.jsonString("channelKey"),
+                channelName = o.jsonString("channelName"),
+                channelLogo = o.jsonString("channelLogo").ifBlank { null },
+                title = o.jsonString("title").ifBlank { "Recording" },
+                episode = o.jsonString("episode").ifBlank { null },
+                description = o.jsonString("description").ifBlank { null },
+                programStartMs = o.jsonLong("programStartMs"),
+                programStopMs = o.jsonLong("programStopMs"),
+                startedAtMs = o.jsonLong("startedAtMs"),
+                stopAtMs = o.jsonLong("stopAtMs"),
+                endedAtMs = o.jsonLong("endedAtMs").takeIf { it > 0 },
+                status = runCatching { RecordingStatus.valueOf(o.jsonString("status")) }.getOrDefault(RecordingStatus.DONE),
+                durationSec = o.jsonDouble("durationSec", 0.0),
+                sizeBytes = o.jsonLong("sizeBytes"),
+                problem = o.jsonString("problem").ifBlank { null },
                 dir = dir,
-                seriesId = o.optString("seriesId").ifBlank { null },
-                fromCatchup = o.optBoolean("fromCatchup", false),
-                smb = o.optBoolean("smb", false),
-                smbDir = o.optString("smbDir").ifBlank { null },
-                joinedFile = o.optString("joinedFile").ifBlank { null },
+                seriesId = o.jsonString("seriesId").ifBlank { null },
+                fromCatchup = o.jsonBoolean("fromCatchup", false),
+                smb = o.jsonBoolean("smb", false),
+                smbDir = o.jsonString("smbDir").ifBlank { null },
+                joinedFile = o.jsonString("joinedFile").ifBlank { null },
             )
         }.getOrNull()
+
+        /** Reads `info.json` text; null when the text isn't a recording's metadata. */
+        fun fromJsonText(text: String, dir: String): LiveTvRecording? =
+            runCatching { liveTvJson.parseToJsonElement(text) as? JsonObject }.getOrNull()?.let { fromJson(it, dir) }
     }
 }
 

@@ -105,6 +105,21 @@ object YouTubeiParser {
         runCatching { buildPlaylistPage(json, playlistId) }.getOrElse { YtPlaylistPage(playlistId = playlistId) }
 
     /**
+     * Parses the caption/subtitle tracks from a `player` response
+     * (`captions.playerCaptionsTracklistRenderer.captionTracks[]`). A `next` watch response that
+     * happens to carry the same block is accepted too.
+     */
+    fun parseCaptionTracks(json: JsonObject): List<YtCaptionTrack> =
+        runCatching { buildCaptionTracks(json) }.getOrElse { emptyList() }
+
+    /**
+     * Parses one page of `live_chat/get_live_chat`: text messages, paid messages/stickers,
+     * memberships and the pinned banner, plus the continuation token for the next poll.
+     */
+    fun parseLiveChat(json: JsonObject): YtLiveChatPage =
+        runCatching { buildLiveChatPage(json) }.getOrElse { YtLiveChatPage() }
+
+    /**
      * Finds the next continuation token in a response, handling the shapes observed live:
      * 1. `continuationItemRenderer.continuationEndpoint.continuationCommand.token`
      *    (also `commandExecutorCommand.commands[].continuationCommand.token` and `button.buttonRenderer.command`)
@@ -217,6 +232,36 @@ object YouTubeiParser {
             }
             for (header in collectObjects(json, "commentsHeaderRenderer")) {
                 (header.o("countText").ytText() ?: header.o("contextualInfo").ytText())?.cleanOrNull()?.let { return it }
+            }
+            null
+        }.getOrNull()
+    }
+
+    /**
+     * Live chat continuation token from a watch `next` response (live streams only). Verified shapes:
+     * - ANDROID_VR: `contents.singleColumnWatchNextResults.conversationBar.liveChatRenderer.continuations[].reloadContinuationData.continuation`
+     * - WEB: `contents.twoColumnWatchNextResults.conversationBar.liveChatRenderer.continuations[]`
+     * Also accepts a `liveChatRenderer` inside a live-chat engagement panel.
+     */
+    internal fun findLiveChatContinuation(json: JsonObject): String? {
+        return runCatching {
+            val contents = json.o("contents")
+            liveChatRendererToken(contents.o("singleColumnWatchNextResults").o("conversationBar").o("liveChatRenderer"))?.let { return it }
+            liveChatRendererToken(contents.o("twoColumnWatchNextResults").o("conversationBar").o("liveChatRenderer"))?.let { return it }
+            if (json.a("engagementPanels") != null) {
+                for (panel in collectObjects(json, "engagementPanelSectionListRenderer")) {
+                    val id = panel.s("panelIdentifier").orEmpty()
+                    val targetId = panel.s("targetId").orEmpty()
+                    if (
+                        id.contains("live-chat", ignoreCase = true) || id.contains("live_chat", ignoreCase = true) ||
+                        targetId.contains("live-chat", ignoreCase = true) || targetId.contains("live_chat", ignoreCase = true)
+                    ) {
+                        val content = panel.o("content")
+                        liveChatRendererToken(content.o("liveChatRenderer"))?.let { return it }
+                        liveChatRendererToken(panel.o("liveChatRenderer"))?.let { return it }
+                        findContinuationToken(content ?: panel)?.let { return it }
+                    }
+                }
             }
             null
         }.getOrNull()
@@ -632,6 +677,8 @@ private fun buildWatchInfo(json: JsonObject, requestedVideoId: String): YtWatchI
         relatedContinuation = YouTubeiParser.findRelatedContinuation(json),
         commentsContinuation = YouTubeiParser.findCommentsContinuation(json),
         commentsCountText = YouTubeiParser.findCommentsCountText(json),
+        captionTracks = YouTubeiParser.parseCaptionTracks(json),
+        liveChatContinuation = YouTubeiParser.findLiveChatContinuation(json),
     )
 }
 
@@ -1368,6 +1415,213 @@ private fun findCommentsPanel(json: JsonObject): JsonObject? {
         if (id.contains("comment", ignoreCase = true) || targetId.contains("comment", ignoreCase = true)) return panel
     }
     return null
+}
+
+// ---- Captions & live chat ---------------------------------------------------
+
+/** `captions.playerCaptionsTracklistRenderer.captionTracks[]` from a player (or watch) response. */
+private fun buildCaptionTracks(json: JsonObject): List<YtCaptionTrack> {
+    val renderer = json.o("captions").o("playerCaptionsTracklistRenderer")
+        ?: collectObjects(json, "playerCaptionsTracklistRenderer").firstOrNull()
+        ?: return emptyList()
+    val tracks = renderer.a("captionTracks") ?: return emptyList()
+    val out = ArrayList<YtCaptionTrack>(tracks.size)
+    for (el in tracks) {
+        val track = el as? JsonObject ?: continue
+        val baseUrl = (track.s("baseUrl") ?: track.s("url"))?.cleanOrNull() ?: continue
+        val languageCode = track.s("languageCode")?.cleanOrNull()
+            ?: track.s("lang")?.cleanOrNull()
+            ?: track.s("vssId")?.removePrefix(".")?.cleanOrNull()
+            ?: ""
+        val name = track.o("name").ytText()?.cleanOrNull()
+            ?: languageCode.ifBlank { "Unknown" }
+        out += YtCaptionTrack(
+            languageCode = languageCode,
+            name = name,
+            baseUrl = baseUrl,
+            kind = track.s("kind")?.cleanOrNull(),
+            isTranslatable = track.boolVal("isTranslatable") == true,
+        )
+    }
+    return out
+}
+
+/** Continuation token inside a `liveChatRenderer` (`continuations[].reloadContinuationData.continuation` etc.). */
+private fun liveChatRendererToken(renderer: JsonObject?): String? {
+    renderer ?: return null
+    val continuations = renderer.a("continuations").orEmpty()
+    for (key in arrayOf("reloadContinuationData", "invalidationContinuationData", "timedContinuationData", "nextContinuationData")) {
+        for (el in continuations) {
+            (el as? JsonObject)?.o(key)?.s("continuation")?.cleanOrNull()?.let { return it }
+        }
+    }
+    // Some variants put the token directly on the continuation item.
+    for (el in continuations) {
+        (el as? JsonObject)?.s("continuation")?.cleanOrNull()?.let { return it }
+    }
+    return null
+}
+
+private fun buildLiveChatPage(json: JsonObject): YtLiveChatPage {
+    val continuation = json.o("continuationContents").o("liveChatContinuation")
+        ?: collectObjects(json, "liveChatContinuation").firstOrNull()
+        ?: return YtLiveChatPage()
+    val messages = ArrayList<YtLiveChatMessage>()
+    for (el in continuation.a("actions").orEmpty()) {
+        val action = el as? JsonObject ?: continue
+        parseLiveChatAction(action)?.let(messages::add)
+    }
+    var nextContinuation: String? = null
+    var timeoutMs: Long? = null
+    for (el in continuation.a("continuations").orEmpty()) {
+        val item = el as? JsonObject ?: continue
+        // Prefer timedContinuationData (it carries timeoutMs), then invalidation and the classic ones.
+        for (key in arrayOf("timedContinuationData", "invalidationContinuationData", "reloadContinuationData", "nextContinuationData")) {
+            val data = item.o(key) ?: continue
+            val token = data.s("continuation")?.cleanOrNull() ?: continue
+            if (nextContinuation == null) nextContinuation = token
+            if (timeoutMs == null) timeoutMs = data.intVal("timeoutMs")?.toLong()?.takeIf { it > 0L }
+            break
+        }
+    }
+    return YtLiveChatPage(
+        messages = messages,
+        continuation = nextContinuation,
+        timeoutMs = timeoutMs,
+    )
+}
+
+private fun parseLiveChatAction(action: JsonObject): YtLiveChatMessage? {
+    action.o("addChatItemAction").o("item")?.let { item ->
+        parseLiveChatItem(item)?.let { return it }
+    }
+    val banner = action.o("addBannerToLiveChatCommand").o("bannerRenderer").o("liveChatBannerRenderer")
+    if (banner != null) {
+        banner.o("contents")?.let { contents ->
+            parseLiveChatItem(contents)?.let { return it }
+        }
+        val header = banner.o("header").o("liveChatBannerHeaderRenderer")
+        val headerText = header.o("text").ytText()?.cleanOrNull() ?: header.ytText()?.cleanOrNull()
+        if (!headerText.isNullOrBlank()) {
+            return YtLiveChatMessage(id = null, author = "Pinned", text = headerText)
+        }
+    }
+    return null
+}
+
+private fun parseLiveChatItem(item: JsonObject): YtLiveChatMessage? {
+    item.o("liveChatTextMessageRenderer")?.let { r ->
+        val author = r.o("authorName").ytText()?.cleanOrNull() ?: return null
+        val text = liveChatMessageText(r.o("message")) ?: return null
+        return liveChatMessageFromRenderer(r, author, text)
+    }
+    item.o("liveChatPaidMessageRenderer")?.let { r ->
+        val author = r.o("authorName").ytText()?.cleanOrNull() ?: return null
+        val text = liveChatMessageText(r.o("message"))?.takeIf { it.isNotBlank() } ?: "Sent a Super Chat"
+        return liveChatMessageFromRenderer(r, author, text).copy(
+            amountText = r.o("purchaseAmountText").ytText()?.cleanOrNull(),
+            isPaid = true,
+        )
+    }
+    item.o("liveChatPaidStickerRenderer")?.let { r ->
+        val author = r.o("authorName").ytText()?.cleanOrNull() ?: return null
+        return liveChatMessageFromRenderer(r, author, "Sent a sticker").copy(
+            amountText = r.o("purchaseAmountText").ytText()?.cleanOrNull(),
+            isPaid = true,
+        )
+    }
+    item.o("liveChatMembershipRenderer")?.let { r ->
+        val author = r.o("authorName").ytText()?.cleanOrNull() ?: return null
+        val text = liveChatMessageText(r.o("message"))
+            ?: liveChatMessageText(r.o("headerSubtext"))
+            ?: liveChatMessageText(r.o("headerPrimaryText"))
+            ?: "Joined as a member"
+        return liveChatMessageFromRenderer(r, author, text).copy(isMember = true)
+    }
+    item.o("liveChatSponsorshipsGiftPurchaseAnnouncementRenderer")?.let { r ->
+        val header = r.o("header").o("liveChatSponsorshipsHeaderRenderer")
+        val author = header.o("authorName").ytText()?.cleanOrNull()
+            ?: r.o("authorName").ytText()?.cleanOrNull()
+            ?: "Someone"
+        val text = liveChatMessageText(header.o("primaryText"))
+            ?: liveChatMessageText(r.o("primaryText"))
+            ?: "Gifted a membership"
+        return YtLiveChatMessage(
+            id = r.s("id")?.cleanOrNull(),
+            author = author,
+            text = text,
+            amountText = null,
+            isPaid = true,
+        )
+    }
+    return null
+}
+
+private fun liveChatMessageFromRenderer(
+    renderer: JsonObject,
+    author: String,
+    text: String,
+): YtLiveChatMessage {
+    val badges = liveChatBadges(renderer)
+    return YtLiveChatMessage(
+        id = renderer.s("id")?.cleanOrNull(),
+        author = author,
+        text = text,
+        timestampText = renderer.o("timestampText").ytText()?.cleanOrNull(),
+        isMember = badges.member,
+        isModerator = badges.moderator,
+        isOwner = badges.owner,
+    )
+}
+
+private data class LiveChatBadges(
+    val member: Boolean = false,
+    val moderator: Boolean = false,
+    val owner: Boolean = false,
+)
+
+private fun liveChatBadges(renderer: JsonObject): LiveChatBadges {
+    var member = false
+    var moderator = false
+    var owner = false
+    for (el in renderer.a("authorBadges").orEmpty()) {
+        val badge = (el as? JsonObject)?.o("liveChatAuthorBadgeRenderer") ?: continue
+        val icon = badge.o("icon")?.s("iconType").orEmpty()
+        val tooltip = badge.s("tooltip").orEmpty()
+        val hasCustomThumbnail = badge.o("customThumbnail") != null
+        when {
+            icon.equals("OWNER", ignoreCase = true) || tooltip.contains("owner", ignoreCase = true) -> owner = true
+            icon.equals("MODERATOR", ignoreCase = true) || tooltip.contains("moderator", ignoreCase = true) -> moderator = true
+            icon.equals("MEMBER", ignoreCase = true) || hasCustomThumbnail || tooltip.contains("member", ignoreCase = true) -> member = true
+        }
+    }
+    return LiveChatBadges(member = member, moderator = moderator, owner = owner)
+}
+
+/** Text of a live chat message: `simpleText`, `runs[].text` or `runs[].emoji.shortcuts`. */
+private fun liveChatMessageText(element: JsonElement?): String? {
+    if (element == null || element is JsonNull) return null
+    val obj = element as? JsonObject ?: return element.ytText()
+    obj.s("simpleText")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    val runs = obj.a("runs") ?: return obj.ytText()
+    val builder = StringBuilder()
+    for (runEl in runs) {
+        val run = runEl as? JsonObject ?: continue
+        val text = run.s("text")
+        if (text != null) {
+            builder.append(text)
+            continue
+        }
+        val emoji = run.o("emoji") ?: continue
+        val shortcut = emoji.a("shortcuts")?.firstNotNullOfOrNull { shortcutEl ->
+            (shortcutEl as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
+        }
+        val replacement = shortcut
+            ?: emoji.s("emojiId")?.takeIf { it.isNotEmpty() }
+            ?: emoji.s("accessibilityLabel")?.takeIf { it.isNotEmpty() }
+        if (replacement != null) builder.append(replacement)
+    }
+    return builder.toString().trim().takeIf { it.isNotEmpty() }
 }
 
 // ---- Item routing / buckets -------------------------------------------------
