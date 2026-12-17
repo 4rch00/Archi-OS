@@ -1,6 +1,6 @@
 package com.nuvio.app.music.engine.data.lyrics
 
-import com.nuvio.app.music.engine.data.Http
+import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -9,8 +9,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Request
 import kotlin.math.abs
 
 /**
@@ -42,13 +40,10 @@ object LrcLib {
             synced?.let(::parseLrc)?.takeIf { it.isNotEmpty() }
         }
 
-    private fun exactMatch(title: String, artist: String, seconds: Int): String? {
-        val url = "$BASE/get".toHttpUrl().newBuilder()
-            .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
-            .addQueryParameter("duration", seconds.toString())
-            .build()
-        val body = get(url.toString()) ?: return null
+    private suspend fun exactMatch(title: String, artist: String, seconds: Int): String? {
+        val url = "$BASE/get?track_name=${title.encodeURLParameter()}" +
+            "&artist_name=${artist.encodeURLParameter()}&duration=$seconds"
+        val body = lyricsGet(url) ?: return null
         return (json.parseToJsonElement(body) as? JsonObject)
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
     }
@@ -57,12 +52,10 @@ object LrcLib {
      * Fuzzy fallback. Prefers whichever hit is closest in length to what we're
      * actually playing — same song, different edit, would drift otherwise.
      */
-    private fun bestSearchHit(title: String, artist: String, seconds: Int): String? {
-        val url = "$BASE/search".toHttpUrl().newBuilder()
-            .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
-            .build()
-        val body = get(url.toString()) ?: return null
+    private suspend fun bestSearchHit(title: String, artist: String, seconds: Int): String? {
+        val url = "$BASE/search?track_name=${title.encodeURLParameter()}" +
+            "&artist_name=${artist.encodeURLParameter()}"
+        val body = lyricsGet(url) ?: return null
         val hits = json.parseToJsonElement(body) as? JsonArray ?: return null
         return hits.mapNotNull { it as? JsonObject }
             .filter { it["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true }
@@ -71,14 +64,6 @@ object LrcLib {
                 abs(d - seconds)
             }
             ?.get("syncedLyrics")?.jsonPrimitive?.contentOrNull
-    }
-
-    private fun get(url: String): String? {
-        val request = Request.Builder().url(url).header("User-Agent", AGENT).build()
-        Http.client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            return response.body?.string()
-        }
     }
 
     /**

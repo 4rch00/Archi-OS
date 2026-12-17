@@ -2,7 +2,7 @@ package com.nuvio.app.music.engine.data.lyrics
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import io.ktor.http.encodeURLParameter
 
 /**
  * Word-timed lyrics from BetterLyrics — the backend behind the YouTube Music
@@ -43,17 +43,16 @@ object BetterLyrics {
         durationMs: Long,
         album: String?,
     ): List<LyricLine>? = withContext(Dispatchers.IO) {
-        val url = endpoint.toHttpUrl().newBuilder()
-            .addQueryParameter("s", title)
-            .addQueryParameter("a", artist)
-            .apply {
-                val seconds = durationMs / 1000
-                if (seconds > 0) addQueryParameter("d", seconds.toString())
-                if (!album.isNullOrBlank()) addQueryParameter("al", album)
-            }
-            .build()
+        val url = buildString {
+            append(endpoint)
+            append("?s=").append(title.encodeURLParameter())
+            append("&a=").append(artist.encodeURLParameter())
+            val seconds = durationMs / 1000
+            if (seconds > 0) append("&d=").append(seconds)
+            if (!album.isNullOrBlank()) append("&al=").append(album.encodeURLParameter())
+        }
 
-        val body = lyricsGet(url.toString()) ?: return@withContext null
+        val body = lyricsGet(url) ?: return@withContext null
         ProviderLyrics.parse(body)
     }
 }

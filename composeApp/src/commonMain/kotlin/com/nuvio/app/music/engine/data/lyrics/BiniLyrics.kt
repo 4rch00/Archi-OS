@@ -4,7 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import io.ktor.http.encodeURLParameter
 
 /**
  * Apple Music TTML again, from a third host — and the only one here that will
@@ -55,25 +55,24 @@ object BiniLyrics {
         album: String? = null,
         isrc: String? = null,
     ): Hit? = withContext(Dispatchers.IO) {
-        val url = BASE.toHttpUrl().newBuilder()
-            .apply {
-                if (!isrc.isNullOrBlank()) {
-                    // Nothing else is worth sending: the recording is named, and
-                    // a title alongside it could only ever disagree with it.
-                    addQueryParameter("isrc", isrc)
-                } else {
-                    addQueryParameter("track", title)
-                    addQueryParameter("artist", artist)
-                    if (!album.isNullOrBlank()) addQueryParameter("album", album)
-                    val seconds = durationMs / 1000
-                    if (seconds > 0) addQueryParameter("duration", seconds.toString())
-                }
-            }
-            .build()
+        val params = if (!isrc.isNullOrBlank()) {
+            // Nothing else is worth sending: the recording is named, and
+            // a title alongside it could only ever disagree with it.
+            "isrc=" + isrc.encodeURLParameter()
+        } else {
+            buildList {
+                add("track=" + title.encodeURLParameter())
+                add("artist=" + artist.encodeURLParameter())
+                if (!album.isNullOrBlank()) add("album=" + album.encodeURLParameter())
+                val seconds = durationMs / 1000
+                if (seconds > 0) add("duration=$seconds")
+            }.joinToString("&")
+        }
+        val url = "$BASE?$params"
 
         // A miss is a 404 here rather than an empty result set, which
         // [lyricsGet] already turns into a null.
-        val body = lyricsGet(url.toString()) ?: return@withContext null
+        val body = lyricsGet(url) ?: return@withContext null
         val response = runCatching { lyricsJson.decodeFromString<Response>(body) }.getOrNull()
             ?: return@withContext null
         response.results?.firstOrNull()
