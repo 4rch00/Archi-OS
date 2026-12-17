@@ -2,8 +2,7 @@ package com.nuvio.app.music.engine.data.sources
 
 import com.nuvio.app.music.engine.data.model.Song
 import kotlin.math.abs
-import java.text.Normalizer
-import java.util.Locale
+import com.nuvio.app.music.engine.data.platformNormalizeNfkc
 
 /**
  * Decides whether one catalogue's track is the same recording as another's,
@@ -558,8 +557,8 @@ object TrackMatcher {
      * every non-Latin catalogue out of matching entirely.
      */
     internal fun normalize(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFKC)
-            .lowercase(Locale.ROOT)
+        platformNormalizeNfkc(text)
+            .lowercase()
             .replace("&", " and ")
             .replace(CJK_OPEN, "(")
             .replace(CJK_CLOSE, ")")

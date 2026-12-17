@@ -35,25 +35,24 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
+
 
 /** Suspend API over Innertube. Every call returns a Result so the UI can show a real error. */
 object YtMusicRepository {
 
     private const val TAG = "BitChord"
-    private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
+    private val moodGenreShelfCache = SyncMap<String, List<HomeShelf>>()
     // Includes unchanged video fallbacks as well as successful matches. The
     // queue prefetcher asks before a track becomes current; remembering its
     // answer makes the eventual player switch use the exact rendition whose
     // bytes were warmed, without repeating a 10–30 second catalogue search.
-    private val audioVersionCache = ConcurrentHashMap<String, Song>()
+    private val audioVersionCache = SyncMap<String, Song>()
     // Cache for video version lookups from audio tracks (null means no video found).
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    private val videoVersionCache = SyncMap<String, Song?>()
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
-    private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
+    private val versionTimeMaps = SyncMap<Pair<String, String>, VersionTimeMap>()
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
@@ -807,7 +806,7 @@ object YtMusicRepository {
      * fill-in, the playback service's own paging — and each of them only ever
      * calls [moreSongs] with it.
      */
-    private val showByToken = ConcurrentHashMap<String, String>()
+    private val showByToken = SyncMap<String, String>()
 
     /**
      * Whether [browseId] is a playlist the account made — see
