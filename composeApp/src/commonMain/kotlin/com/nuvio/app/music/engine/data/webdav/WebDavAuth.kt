@@ -1,5 +1,7 @@
 package com.nuvio.app.music.engine.data.webdav
 
+import kotlin.concurrent.Volatile
+
 /**
  * In-memory credentials for [com.nuvio.app.music.engine.data.Http]'s interceptor.
  *

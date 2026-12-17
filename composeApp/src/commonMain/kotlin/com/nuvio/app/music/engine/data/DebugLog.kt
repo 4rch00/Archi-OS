@@ -1,5 +1,7 @@
 package com.nuvio.app.music.engine.data
 
+import kotlin.concurrent.Volatile
+
 /**
  * Debug logging for code both applications run.
  *
