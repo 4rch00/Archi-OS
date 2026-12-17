@@ -225,10 +225,11 @@ actual object LocalMusicRepository {
      * (title, artist or album name). Returns null when the file has no such tag or the tags
      * can't be read, so callers fall back to the file name and "Unknown Artist".
      */
-    private fun metadataString(asset: AVURLAsset, identifier: String): String? = runCatching {
+    private fun metadataString(asset: AVURLAsset, identifier: String?): String? = runCatching {
+        val key = identifier?.takeIf { it.isNotBlank() } ?: return@runCatching null
         val items = AVMetadataItem.metadataItemsFromArray(
             metadataItems = asset.commonMetadata,
-            filteredByIdentifier = identifier,
+            filteredByIdentifier = key,
         ).filterIsInstance<AVMetadataItem>()
         for (item in items) {
             val text = (item.value as? String)?.trim()

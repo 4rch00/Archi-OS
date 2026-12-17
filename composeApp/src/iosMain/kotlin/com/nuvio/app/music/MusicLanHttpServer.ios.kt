@@ -146,10 +146,11 @@ internal class MusicLanHttpServer(
             throw IllegalStateException("Couldn't listen on the local network.")
         }
         val bound = alloc<sockaddr_in>()
-        val boundLength = alloc<UIntVar>()
-        boundLength.value = sizeOf<sockaddr_in>().toUInt()
-        if (getsockname(fd, bound.ptr.reinterpret<sockaddr>(), boundLength.ptr) != 0) {
-            throw IllegalStateException("Couldn't read the local server port.")
+        val length = intArrayOf(sizeOf<sockaddr_in>().toInt())
+        length.usePinned { pinned ->
+            if (getsockname(fd, bound.ptr.reinterpret<sockaddr>(), pinned.addressOf(0).reinterpret<UIntVar>()) != 0) {
+                throw IllegalStateException("Couldn't read the local server port.")
+            }
         }
         networkPortToHost(bound.sin_port)
     }
