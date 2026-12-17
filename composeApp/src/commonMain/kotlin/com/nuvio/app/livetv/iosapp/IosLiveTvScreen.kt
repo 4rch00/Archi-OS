@@ -75,6 +75,7 @@ import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvLoadReport
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.PlaylistSource
+import com.nuvio.app.livetv.model.Reminder
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -372,6 +373,43 @@ fun IosLiveTvScreen(
                                 }
                             },
                             onArchiveNeeded = { list -> session.repository.loadXtreamArchive(list) },
+                            remindedKeys = remember(userState?.reminders) {
+                                userState?.reminders
+                                    ?.map { guideReminderId(it.channelKey, it.startMs) }
+                                    ?.toSet()
+                                    .orEmpty()
+                            },
+                            onToggleReminder = { channel, program ->
+                                val alreadyReminded = userState?.reminders?.any {
+                                    it.channelKey == channel.key && it.startMs == program.startMs
+                                } == true
+                                val showTitle = program.displayTitle().ifBlank { "Untitled" }
+                                scope.launch {
+                                    try {
+                                        if (alreadyReminded) {
+                                            session.removeReminder(channel.key, program.startMs)
+                                            notify("Reminder removed for $showTitle")
+                                        } else {
+                                            session.addReminder(
+                                                Reminder(
+                                                    channelKey = channel.key,
+                                                    channelName = channel.name,
+                                                    title = showTitle,
+                                                    startMs = program.startMs,
+                                                )
+                                            )
+                                            notify("Reminder set for $showTitle")
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        notify(
+                                            "Couldn't save the reminder: ${e.message ?: "unknown error"}",
+                                            isError = true,
+                                        )
+                                    }
+                                }
+                            },
                         )
 
                         IosLiveTvTab.Sports -> IosLiveTvSportsTab(

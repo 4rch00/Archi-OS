@@ -13,6 +13,7 @@ import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.LiveUserState
 import com.nuvio.app.livetv.model.PlaylistSource
+import com.nuvio.app.livetv.model.Reminder
 import com.nuvio.app.livetv.ondemand.OnDemandRepository
 import com.nuvio.app.livetv.ondemand.OnDemandStore
 import com.nuvio.app.livetv.ondemand.createOnDemandStore
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * The shared Live TV stack for the iOS app, built once on first use (the counterpart of the
@@ -124,6 +126,20 @@ object IosLiveTvSession {
                         } + "  \u00B7  ${alert.league.name}",
                     )
                     SportsLive.done(alert)
+                }
+            }
+        }
+        // Keep iOS local notifications in step with the profile's show/game reminders: prune ones
+        // that started more than 30 minutes ago and (re)schedule the rest.
+        scope.launch {
+            userState.collect { state ->
+                val reminders = state?.reminders ?: return@collect
+                val now = Clock.System.now().toEpochMilliseconds()
+                val stale = reminders.any { it.startMs + 30 * 60_000L < now }
+                if (stale) {
+                    prefs.pruneReminders(now)
+                } else {
+                    LiveTvReminders.scheduleAll(reminders)
                 }
             }
         }
@@ -227,6 +243,18 @@ object IosLiveTvSession {
 
     suspend fun clearHiddenChannels() {
         prefs.clearHiddenChannels()
+    }
+
+    /** Saves a show reminder and schedules its local notification (two minutes before start). */
+    suspend fun addReminder(reminder: Reminder) {
+        prefs.addReminder(reminder)
+        LiveTvReminders.schedule(reminder)
+    }
+
+    /** Removes a show reminder and cancels its pending local notification. */
+    suspend fun removeReminder(channelKey: String, startMs: Long) {
+        prefs.removeReminder(channelKey, startMs)
+        LiveTvReminders.cancel(Reminder(channelKey, "", "", startMs))
     }
 
     /**

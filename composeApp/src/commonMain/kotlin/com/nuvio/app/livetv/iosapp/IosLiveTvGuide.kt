@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -70,6 +72,9 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 // ---- Guide helpers -----------------------------------------------------------
+
+/** Stable key for a reminder on one channel's programme, matching [com.nuvio.app.livetv.model.Reminder]. */
+internal fun guideReminderId(channelKey: String, startMs: Long): String = "$channelKey|$startMs"
 
 /** "20:05" on a 24-hour clock, "8:05 PM" otherwise, in the device's time zone. */
 internal fun formatGuideTime(epochMs: Long, use24Hour: Boolean): String {
@@ -162,6 +167,8 @@ internal fun IosLiveTvGuideTab(
     onChannelClick: (LiveChannel) -> Unit,
     onPlayCatchup: (LiveChannel, EpgProgram) -> Unit = { _, _ -> },
     onArchiveNeeded: (List<LiveChannel>) -> Unit = {},
+    remindedKeys: Set<String> = emptySet(),
+    onToggleReminder: (LiveChannel, EpgProgram) -> Unit = { _, _ -> },
 ) {
     val sources = playlists
     if (sources == null) {
@@ -235,6 +242,8 @@ internal fun IosLiveTvGuideTab(
             onChannelClick = onChannelClick,
             onPlayCatchup = onPlayCatchup,
             onArchiveNeeded = onArchiveNeeded,
+            remindedKeys = remindedKeys,
+            onToggleReminder = onToggleReminder,
         )
     }
 }
@@ -257,6 +266,8 @@ private fun IosGuideBrowser(
     onChannelClick: (LiveChannel) -> Unit,
     onPlayCatchup: (LiveChannel, EpgProgram) -> Unit,
     onArchiveNeeded: (List<LiveChannel>) -> Unit,
+    remindedKeys: Set<String>,
+    onToggleReminder: (LiveChannel, EpgProgram) -> Unit,
 ) {
     val groups = remember(channels) { liveTvGroupCounts(channels) }
     LaunchedEffect(groups, selectedGroup) {
@@ -442,6 +453,8 @@ private fun IosGuideBrowser(
                         onClick = { onChannelClick(row.channel) },
                         catchupAvailable = row.channel.catchup != null,
                         onCatchUp = { catchupChannel = row.channel },
+                        remindedKeys = remindedKeys,
+                        onToggleReminder = { program -> onToggleReminder(row.channel, program) },
                     )
                 }
             }
@@ -461,6 +474,8 @@ private fun LtvGuideChannelRow(
     modifier: Modifier = Modifier,
     catchupAvailable: Boolean = false,
     onCatchUp: (() -> Unit)? = null,
+    remindedKeys: Set<String> = emptySet(),
+    onToggleReminder: ((EpgProgram) -> Unit)? = null,
 ) {
     val channel = row.channel
     val current = row.current
@@ -583,6 +598,27 @@ private fun LtvGuideChannelRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (onToggleReminder != null) {
+                    val reminded = guideReminderId(channel.key, next.startMs) in remindedKeys
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (reminded) LiveTvIosColors.accent.copy(alpha = 0.18f)
+                                else Color.Transparent
+                            )
+                            .clickable { onToggleReminder(next) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (reminded) Icons.Default.Notifications else Icons.Default.NotificationsNone,
+                            contentDescription = if (reminded) "Remove reminder" else "Remind me",
+                            tint = if (reminded) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
         if (catchupAvailable && onCatchUp != null) {
