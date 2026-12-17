@@ -1,6 +1,5 @@
 package com.nuvio.app.music
 
-import android.content.Context
 import com.nuvio.app.music.engine.data.YtMusicRepository
 import com.nuvio.app.music.engine.data.model.SearchFilter
 import com.nuvio.app.music.engine.data.model.SearchResult
@@ -13,21 +12,10 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class SpotifyImportResult(
-    val playlistName: String,
-    val imported: Int,
-    val matched: Int,
-    val total: Int
-)
-
 /**
- * Imports a public Spotify playlist by reading the track list from its embed page. Each entry is
- * matched to a YouTube Music song and written into a normal local playlist.
- *
- * No Spotify account, API key or token is involved; this only reads what the public embed page
- * already exposes.
+ * Android implementation of the public Spotify playlist import.
  */
-object MusicSpotifyImport {
+actual object MusicSpotifyImport {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
@@ -35,8 +23,7 @@ object MusicSpotifyImport {
 
     private val idPattern = Regex("""(?:playlist/|playlist:)([A-Za-z0-9]+)""")
 
-    suspend fun import(
-        context: Context,
+    actual suspend fun import(
         playlistUrl: String,
         onProgress: suspend (done: Int, total: Int) -> Unit
     ): Result<SpotifyImportResult> = withContext(Dispatchers.IO) {

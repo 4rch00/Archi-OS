@@ -7,8 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
 /**
- * Music lives in Android-only code. The Android app sets [screen] at start-up; on other
- * platforms the tab is not shown.
+ * Music lives in code installed by each platform. The Android app sets [screen] at start-up and
+ * the iOS app sets it from `installIosMusicHost()`; the tab is shown only when installed and the
+ * Music section is enabled in settings.
  */
 object MusicHost {
     var screen: (@Composable (Modifier) -> Unit)? = null

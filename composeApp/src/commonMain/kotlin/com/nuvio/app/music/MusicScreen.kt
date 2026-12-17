@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,10 +59,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,11 +81,9 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.features.music.MusicHost
 import com.nuvio.app.music.engine.data.model.BrowseType
-import com.nuvio.app.R
 import com.nuvio.app.music.engine.data.model.HomeShelf
 import com.nuvio.app.music.engine.data.model.ShelfItem
 import com.nuvio.app.music.engine.data.model.Song
-import com.nuvio.app.youtube.YouTubeAccountViewModel
 import com.nuvio.app.music.LocalOpenSidebar
 import com.nuvio.app.music.LocalSidebarExpanded
 import nuvio.composeapp.generated.resources.Res
@@ -124,7 +120,6 @@ private fun Song.hasMusicVideo(): Boolean =
  */
 @Composable
 fun MusicScreen() {
-    val context = LocalContext.current
     val viewModel: MusicViewModel = viewModel { MusicViewModel() }
     val state by viewModel.state.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
@@ -134,8 +129,8 @@ fun MusicScreen() {
     val gemini by MusicGeminiController.state.collectAsState()
     val homeRows by MusicHomeRows.config.collectAsState()
     val party by MusicPartyManager.state.collectAsState()
-    val accountViewModel: YouTubeAccountViewModel = viewModel { YouTubeAccountViewModel(context) }
-    val account by accountViewModel.state.collectAsState()
+    val account by MusicYouTubeAccount.state.collectAsState()
+
     // Read once here: the callbacks below run outside composition.
     val youtubeMusicAccountLabel = stringResource(Res.string.music_ui_youtube_music_account)
     val artistLabel = stringResource(Res.string.music_ui_artist)
@@ -176,7 +171,6 @@ fun MusicScreen() {
     val openNuvioSidebar = LocalOpenSidebar.current
     val sidebarExpanded = LocalSidebarExpanded.current
     val openPlaylist = playlists.firstOrNull { it.id == openPlaylistId }
-    val view = LocalView.current
 
     /** Opens the video for [song], or returns to Now Playing when it has none. */
     fun showVideoFor(song: Song, startPositionMs: Long, keepMini: Boolean = false) {
@@ -269,10 +263,7 @@ fun MusicScreen() {
     // awake while music is actually playing (or between tracks), while a party is waiting for
     // guests, and let it sleep again when playback stops or the Music section is left.
     val keepAwake = playback.isPlaying || playback.isBuffering || party.running
-    DisposableEffect(keepAwake) {
-        view.keepScreenOn = keepAwake
-        onDispose { view.keepScreenOn = false }
-    }
+    KeepMusicScreenAwake(keepAwake)
 
     // Mobile playback keeps running in the background (the foreground service owns the
     // player). Leaving the Music tab, or the app, only saves the queue position.
@@ -293,7 +284,7 @@ fun MusicScreen() {
         MusicDownloads.init()
         MusicGeminiController.init()
         MusicHomeRows.init()
-        accountViewModel.refresh()
+        MusicYouTubeAccount.refresh()
     }
 
     LaunchedEffect(profileState.activeProfile?.profileIndex) {
@@ -384,7 +375,7 @@ fun MusicScreen() {
         if (state.detail.open) showNowPlaying = false
     }
 
-    BackHandler(
+    PlatformBackHandler(
         enabled = showNowPlaying || state.detail.open ||
             state.explore.selected != null || openPlaylistId != null
     ) {
@@ -399,7 +390,7 @@ fun MusicScreen() {
     // Music is a menu page like Live TV/Sports. At its root, Back opens Nuvio's side menu
     // instead of letting the navigation stack pop back to Home. Overlays and the open menu
     // keep their own Back handling.
-    BackHandler(enabled = !musicOverlayOpen && !sidebarExpanded) {
+    PlatformBackHandler(enabled = !musicOverlayOpen && !sidebarExpanded) {
         openNuvioSidebar()
     }
 
@@ -639,7 +630,7 @@ fun MusicScreen() {
                         onRefreshAccount = viewModel::refreshAccountLibrary,
                         onSignIn = {
                             showAccount = true
-                            accountViewModel.startSignIn()
+                            MusicYouTubeAccount.startSignIn()
                         },
                         onManageAccount = { showAccount = true },
                         onPlayAccountLiked = { index ->
@@ -814,16 +805,16 @@ fun MusicScreen() {
                 account = account,
                 profileName = profileName,
                 onClose = { showAccount = false },
-                onSignIn = { accountViewModel.startSignIn() },
-                onCancelSignIn = { accountViewModel.cancelSignIn() },
+                onSignIn = { MusicYouTubeAccount.startSignIn() },
+                onCancelSignIn = { MusicYouTubeAccount.cancelSignIn() },
                 onSelectAccount = { id ->
-                    accountViewModel.selectAccount(id) { viewModel.reloadForAccount() }
+                    MusicYouTubeAccount.selectAccount(id) { viewModel.reloadForAccount() }
                 },
-                onAddAccount = { accountViewModel.startSignIn() },
+                onAddAccount = { MusicYouTubeAccount.startSignIn() },
                 onSignOut = {
-                    accountViewModel.signOut { viewModel.reloadForAccount() }
+                    MusicYouTubeAccount.signOut { viewModel.reloadForAccount() }
                 },
-                onLinkToNuvioOne = accountViewModel::linkToNuvioOne
+                onLinkToNuvioOne = MusicYouTubeAccount::linkToNuvioOne
             )
         }
     }
@@ -1098,7 +1089,7 @@ private fun RowScope.MusicNavItems(
 private fun MusicBrand(modifier: Modifier = Modifier, compact: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Image(
-            painter = painterResource(R.drawable.nuvio_one_icon),
+            painter = painterResource(Res.drawable.nuvio_one_icon),
             contentDescription = null,
             modifier = Modifier
                 .size(if (compact) 30.dp else 34.dp)

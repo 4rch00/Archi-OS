@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -123,7 +123,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.audio.MusicBitPerfectUsb
-import com.nuvio.app.sharePlainText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -148,7 +147,6 @@ internal fun MusicNowPlayingScreen(
     onOpenArtist: (browseId: String?, name: String, thumbnailUrl: String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val state by MusicPlayer.state.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
@@ -235,15 +233,15 @@ internal fun MusicNowPlayingScreen(
         }
     }
 
-    BackHandler(enabled = !showPlaylistPicker && activePanel == null) {
+    PlatformBackHandler(enabled = !showPlaylistPicker && activePanel == null) {
         onClose()
     }
 
-    BackHandler(enabled = showPlaylistPicker) {
+    PlatformBackHandler(enabled = showPlaylistPicker) {
         showPlaylistPicker = false
     }
 
-    BackHandler(enabled = activePanel != null && !showPlaylistPicker) {
+    PlatformBackHandler(enabled = activePanel != null && !showPlaylistPicker) {
         activePanel = null
     }
 
@@ -374,11 +372,7 @@ internal fun MusicNowPlayingScreen(
                                 if (song.artist.isNotBlank()) append(" — ${song.artist}")
                                 publicId?.let { append("\nhttps://music.youtube.com/watch?v=$it") }
                             }
-                            sharePlainText(
-                                context = context,
-                                chooserTitle = shareLabel,
-                                text = trackText,
-                            )
+                            shareMusicText(text = trackText, chooserTitle = shareLabel)
                         },
                     )
                 }

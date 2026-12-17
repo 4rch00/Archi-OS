@@ -1,8 +1,6 @@
 package com.nuvio.app.music
 
-import android.os.Environment
-import android.os.StatFs
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -67,7 +65,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -78,7 +75,6 @@ import androidx.compose.material3.Text
 import com.nuvio.app.livetv.ui.PickDialog
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.coroutines.launch
-import java.util.Locale
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
@@ -93,7 +89,6 @@ internal fun MusicDownloadsScreen(
     onClose: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
 ) {
-    val context = LocalContext.current
     val downloads by MusicDownloads.state.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
     val closeFocus = remember { FocusRequester() }
@@ -112,11 +107,7 @@ internal fun MusicDownloadsScreen(
     val active = downloads.active
     val failed = downloads.failed
     val freeBytes = remember(downloads.items) {
-        runCatching {
-            val root = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
-                ?: context.filesDir
-            StatFs(root.path).availableBytes
-        }.getOrDefault(0L)
+        runCatching { musicDownloadsFreeBytes() }.getOrDefault(0L)
     }
 
     LaunchedEffect(Unit) {
@@ -125,7 +116,7 @@ internal fun MusicDownloadsScreen(
         runCatching { closeFocus.requestFocus() }
     }
 
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(enabled = true, onBack = onClose)
 
     pendingFolderStart?.let { start ->
         DownloadLocationPicker(
@@ -330,7 +321,6 @@ internal fun MusicDownloadsScreen(
                                         exportIndeterminate = true
                                         exportMessage = null
                                         MusicExporter.exportInBackground(
-                                            context = context,
                                             song = item.song,
                                             format = format,
                                             onUpdate = { update ->
@@ -343,11 +333,11 @@ internal fun MusicDownloadsScreen(
                                             exportMessage = when (result) {
                                                 MusicExportResult.Exported ->
                                                     "\"${item.song.title}\" exported to " +
-                                                        "${MusicExporter.ExportAttempt.lastSavedLocation}"
+                                                        "${ExportAttempt.lastSavedLocation}"
                                                 MusicExportResult.NotExportable ->
-                                                    "\"${item.song.title}\": ${MusicExporter.ExportAttempt.lastReason ?: "no single-file audio format"}"
+                                                    "\"${item.song.title}\": ${ExportAttempt.lastReason ?: "no single-file audio format"}"
                                                 MusicExportResult.Failed ->
-                                                    "\"${item.song.title}\" failed. ${MusicExporter.ExportAttempt.lastReason.orEmpty()}"
+                                                    "\"${item.song.title}\" failed. ${ExportAttempt.lastReason.orEmpty()}"
                                             }
                                         }
                                         }
@@ -397,7 +387,7 @@ private fun DownloadRow(
     } else {
         stringResource(
             Res.string.music_ui_saved_as,
-            savedAs.joinToString(" · ") { it.uppercase(Locale.ROOT) },
+            savedAs.joinToString(" · ") { it.uppercase() },
         )
     }
     var formatMenuOpen by remember { mutableStateOf(false) }
@@ -801,20 +791,4 @@ private fun MusicDownloadItem.statusLabel(): String = when (status) {
     MusicDownloadStatus.PAUSED -> "Paused · ${(progress * 100).toInt()}%"
     MusicDownloadStatus.COMPLETE -> kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_downloaded_offline) }
     MusicDownloadStatus.FAILED -> kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_download_failed_retry) }
-}
-
-internal fun formatDownloadBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 MB"
-    val units = arrayOf("B", "KB", "MB", "GB")
-    var value = bytes.toDouble()
-    var index = 0
-    while (value >= 1000 && index < units.lastIndex) {
-        value /= 1000.0
-        index++
-    }
-    return if (index <= 1) {
-        String.format(Locale.US, "%.0f %s", value, units[index])
-    } else {
-        String.format(Locale.US, "%.1f %s", value, units[index])
-    }
 }

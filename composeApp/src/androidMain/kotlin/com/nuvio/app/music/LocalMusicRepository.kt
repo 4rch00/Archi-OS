@@ -31,7 +31,7 @@ import java.util.Locale
  * volumes under /storage and /mnt/usb are walked as well. Files found by both are de-duplicated
  * by path.
  */
-object LocalMusicRepository {
+actual object LocalMusicRepository {
     private const val TAG = "LocalMusic"
     private const val MAX_DEPTH = 6
     private const val ART_DIR = "local_music_art"
@@ -43,30 +43,32 @@ object LocalMusicRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _tracks = MutableStateFlow<List<Song>>(emptyList())
-    val tracks: StateFlow<List<Song>> = _tracks.asStateFlow()
+    actual val tracks: StateFlow<List<Song>> = _tracks.asStateFlow()
 
     private val _scanning = MutableStateFlow(false)
-    val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+    actual val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    actual val error: StateFlow<String?> = _error.asStateFlow()
 
-    fun requiredPermission(): String =
+    actual fun requiredPermission(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
         } else {
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
 
-    fun hasPermission(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-            ContextCompat.checkSelfPermission(context, requiredPermission()) ==
+    actual fun hasPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val app = MusicPrefs.applicationContext() ?: return false
+        return ContextCompat.checkSelfPermission(app, requiredPermission()) ==
             PackageManager.PERMISSION_GRANTED
+    }
 
-    fun scan(context: Context) {
+    actual fun scan() {
         if (_scanning.value) return
-        val app = context.applicationContext
-        if (!hasPermission(app)) {
+        val app = MusicPrefs.applicationContext()
+        if (app == null || !hasPermission()) {
             _error.value = "Storage access is needed to scan for music files."
             return
         }

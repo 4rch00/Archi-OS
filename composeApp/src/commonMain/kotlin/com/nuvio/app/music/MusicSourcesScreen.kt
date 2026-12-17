@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +45,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +65,6 @@ import org.jetbrains.compose.resources.getString
  */
 @Composable
 internal fun MusicSourcesScreen(onClose: () -> Unit) {
-    val context = LocalContext.current
     val addons by MusicAddonRegistry.configs.collectAsState()
     val lossless by MusicLosslessOutput.state.collectAsState()
     val preferAddons by MusicSettings.preferAddonSources.collectAsState()
@@ -88,7 +86,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
     }
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(enabled = true, onBack = onClose)
 
     fun report(text: String, error: Boolean = false) {
         message = text

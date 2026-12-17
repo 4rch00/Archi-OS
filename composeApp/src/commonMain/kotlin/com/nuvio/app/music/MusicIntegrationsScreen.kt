@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,7 +48,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +75,6 @@ internal fun MusicIntegrationsScreen(
     onOpenNavidrome: () -> Unit,
     onOpenSources: () -> Unit
 ) {
-    val context = LocalContext.current
     val lastFm by MusicScrobbler.config.collectAsState()
     val webDav by MusicWebDav.config.collectAsState()
     val navidrome by MusicNavidrome.config.collectAsState()
@@ -104,10 +102,8 @@ internal fun MusicIntegrationsScreen(
     var geminiReplacing by remember { mutableStateOf(false) }
     var geminiModelMenuOpen by remember { mutableStateOf(false) }
     var spotifyMessage by remember { mutableStateOf<String?>(null) }
-    val spotifyLogin = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
+    val spotifyLogin = rememberMusicSpotifyLoginLauncher { connected ->
+        if (connected) {
             spotifyMessage = kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_spotify_connected) }
         }
     }
@@ -117,7 +113,7 @@ internal fun MusicIntegrationsScreen(
         MusicNavidrome.init()
         MusicScrobbler.init()
         MusicAddonRegistry.init()
-        MusicSpotifyWebSession.init(context)
+        MusicSpotifyWebSession.init()
         MusicGeminiController.init()
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
@@ -127,7 +123,7 @@ internal fun MusicIntegrationsScreen(
         if (gemini.configured) MusicGeminiController.refreshModels()
     }
 
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(enabled = true, onBack = onClose)
 
     Box(Modifier.fillMaxSize().background(MusicPalette.background)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 8.dp)) {
@@ -347,11 +343,9 @@ internal fun MusicIntegrationsScreen(
                             enabled = !webSync.busy,
                             onClick = {
                                 if (spotifyWeb.connected) {
-                                    MusicSpotifyWebSync.sync(context)
+                                    MusicSpotifyWebSync.sync()
                                 } else {
-                                    spotifyLogin.launch(
-                                        android.content.Intent(context, SpotifyLoginActivity::class.java)
-                                    )
+                                    spotifyLogin()
                                 }
                             }
                         )
@@ -361,7 +355,7 @@ internal fun MusicIntegrationsScreen(
                                 label = stringResource(Res.string.settings_debrid_disconnect),
                                 enabled = !webSync.busy,
                                 onClick = {
-                                    MusicSpotifyWebSession.clear(context)
+                                    MusicSpotifyWebSession.clear()
                                     MusicSpotifyWebSync.reset()
                                     spotifyMessage = kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_spotify_disconnected) }
                                 }
@@ -676,7 +670,6 @@ internal fun MusicIntegrationsScreen(
                                     importError = null
                                     scope.launch {
                                         MusicSpotifyImport.import(
-                                            context,
                                             spotifyUrl,
                                             onProgress = { done, total ->
                                                 withContext(Dispatchers.Main) {

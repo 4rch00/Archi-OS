@@ -6,16 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class SpotifyWebSessionState(
-    val connected: Boolean = false,
-    val accountName: String? = null
-)
-
 /**
- * The desktop-style Spotify session: the `sp_dc` cookie captured from a real Spotify sign-in.
- * It is stored in the same Keystore-backed store as the other Music secrets and is never logged.
+ * Android implementation of the desktop-style Spotify session storage.
  */
-object MusicSpotifyWebSession {
+actual object MusicSpotifyWebSession {
     private const val PREFS_ENCRYPTED = "music_spotify_web_secure"
     private const val PREFS_PLAIN = "music_spotify_web"
     private const val KEY_COOKIE = "sp_dc"
@@ -23,7 +17,12 @@ object MusicSpotifyWebSession {
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(SpotifyWebSessionState())
-    val state: StateFlow<SpotifyWebSessionState> = _state.asStateFlow()
+    actual val state: StateFlow<SpotifyWebSessionState> = _state.asStateFlow()
+
+    actual fun init() {
+        val context = MusicPrefs.applicationContext() ?: return
+        init(context)
+    }
 
     @Synchronized
     fun init(context: Context) {
@@ -42,9 +41,14 @@ object MusicSpotifyWebSession {
         )
     }
 
-    fun cookie(context: Context): String {
-        init(context)
+    actual fun cookie(): String {
+        init()
         return prefs?.getString(KEY_COOKIE, null).orEmpty()
+    }
+
+    actual fun save(cookie: String, accountName: String?) {
+        val context = MusicPrefs.applicationContext() ?: return
+        save(context, cookie, accountName)
     }
 
     fun save(context: Context, cookie: String, accountName: String?) {
@@ -59,7 +63,8 @@ object MusicSpotifyWebSession {
         _state.value = SpotifyWebSessionState(connected = true, accountName = cleanName)
     }
 
-    fun clear(context: Context) {
+    actual fun clear() {
+        val context = MusicPrefs.applicationContext() ?: return
         init(context)
         prefs?.edit()
             ?.remove(KEY_COOKIE)

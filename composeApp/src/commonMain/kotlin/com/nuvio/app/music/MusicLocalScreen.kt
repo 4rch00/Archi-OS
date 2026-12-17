@@ -1,8 +1,5 @@
 package com.nuvio.app.music
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +44,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,7 +59,6 @@ internal fun MusicLocalScreen(
     onPlay: (List<Song>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val tracks by LocalMusicRepository.tracks.collectAsState()
     val scanning by LocalMusicRepository.scanning.collectAsState()
     val error by LocalMusicRepository.error.collectAsState()
@@ -71,23 +66,21 @@ internal fun MusicLocalScreen(
     val share by MusicShareServerManager.state.collectAsState()
     val drive by MusicDriveUploader.state.collectAsState()
     LaunchedEffect(Unit) {
-        MusicDriveUploader.init(context)
+        MusicDriveUploader.init()
     }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val hasPermission = remember(permissionRevision) {
-        LocalMusicRepository.hasPermission(context)
+        LocalMusicRepository.hasPermission()
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
+    val permissionLauncher = rememberMusicPermissionLauncher { granted ->
         permissionRevision++
-        if (granted) LocalMusicRepository.scan(context)
+        if (granted) LocalMusicRepository.scan()
     }
 
     LaunchedEffect(hasPermission) {
         if (hasPermission && tracks.isEmpty() && !scanning) {
-            LocalMusicRepository.scan(context)
+            LocalMusicRepository.scan()
         }
     }
 
@@ -130,9 +123,9 @@ internal fun MusicLocalScreen(
                         modifier = Modifier.focusRequester(scanFocus),
                         onClick = {
                             if (hasPermission) {
-                                LocalMusicRepository.scan(context)
+                                LocalMusicRepository.scan()
                             } else {
-                                permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                                permissionLauncher(LocalMusicRepository.requiredPermission())
                             }
                         }
                     )
@@ -146,7 +139,7 @@ internal fun MusicLocalScreen(
                             } else if (hasPermission) {
                                 MusicShareServerManager.start()
                             } else {
-                                permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                                permissionLauncher(LocalMusicRepository.requiredPermission())
                             }
                         }
                     )
@@ -163,9 +156,9 @@ internal fun MusicLocalScreen(
                             when {
                                 drive.signIn != null -> MusicDriveUploader.cancelSignIn()
                                 drive.connected -> {
-                                    if (tracks.isNotEmpty()) MusicDriveUploader.uploadAll(context)
+                                    if (tracks.isNotEmpty()) MusicDriveUploader.uploadAll()
                                 }
-                                else -> MusicDriveUploader.connect(context)
+                                else -> MusicDriveUploader.connect()
                             }
                         }
                     )
@@ -200,7 +193,7 @@ internal fun MusicLocalScreen(
                         if (hasPermission) {
                             MusicShareServerManager.start()
                         } else {
-                            permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                            permissionLauncher(LocalMusicRepository.requiredPermission())
                         }
                     },
                     onStop = { MusicShareServerManager.stop() }
@@ -213,9 +206,9 @@ internal fun MusicLocalScreen(
                 LocalDrivePanel(
                     state = drive,
                     trackCount = tracks.size,
-                    onConnect = { MusicDriveUploader.connect(context) },
+                    onConnect = { MusicDriveUploader.connect() },
                     onCancel = { MusicDriveUploader.cancelSignIn() },
-                    onUpload = { MusicDriveUploader.uploadAll(context) },
+                    onUpload = { MusicDriveUploader.uploadAll() },
                     onDisconnect = { MusicDriveUploader.disconnect() }
                 )
             }
@@ -229,7 +222,7 @@ internal fun MusicLocalScreen(
                     message = stringResource(Res.string.music_ui_nuvio_needs_permission_to_read_music_files_on_this_device_an),
                     actionLabel = stringResource(Res.string.music_ui_allow_access),
                     onClick = {
-                        permissionLauncher.launch(LocalMusicRepository.requiredPermission())
+                        permissionLauncher(LocalMusicRepository.requiredPermission())
                     },
                     modifier = Modifier.padding(horizontal = 26.dp)
                 )
@@ -257,7 +250,7 @@ internal fun MusicLocalScreen(
             item(key = "local-error") {
                 MusicErrorState(
                     message = error.orEmpty(),
-                    onRetry = { LocalMusicRepository.scan(context) },
+                    onRetry = { LocalMusicRepository.scan() },
                     modifier = Modifier.fillMaxWidth().height(280.dp)
                 )
             }
@@ -268,7 +261,7 @@ internal fun MusicLocalScreen(
                     title = stringResource(Res.string.music_ui_no_music_found),
                     message = stringResource(Res.string.music_ui_plug_in_a_usb_drive_with_audio_files_then_press_scan),
                     actionLabel = stringResource(Res.string.music_ui_scan_again),
-                    onClick = { LocalMusicRepository.scan(context) },
+                    onClick = { LocalMusicRepository.scan() },
                     modifier = Modifier.padding(horizontal = 26.dp)
                 )
             }

@@ -188,7 +188,7 @@ object MusicStreamResolver {
             ?.let { mapOf("User-Agent" to it) }
             .orEmpty()
 
-        MusicExporter.ExportAttempt.note(
+        ExportAttempt.note(
             "formats: url=${info.urlFormats?.size ?: 0} " +
                 "adaptive=${info.adaptiveFormats?.size ?: 0} " +
                 "dash=${info.dashManifestUrl != null} hls=${info.hlsManifestUrl != null} " +
@@ -199,7 +199,7 @@ object MusicStreamResolver {
             .orEmpty()
             .firstOrNull { !it.url.isNullOrBlank() }
         if (progressive != null) {
-            MusicExporter.ExportAttempt.note("chose urlFormat ${progressive.mimeType} (may carry video)")
+            ExportAttempt.note("chose urlFormat ${progressive.mimeType} (may carry video)")
             return ResolvedMusicStream(
                 videoId = videoId,
                 url = progressive.url!!,
@@ -213,7 +213,7 @@ object MusicStreamResolver {
         // byte ranges (the DASH profile is isoff-on-demand), so the whole file can be fetched with
         // a plain GET — that is what export needs.
         val adaptive = bestAdaptiveAudio(info.adaptiveFormats.orEmpty())
-        MusicExporter.ExportAttempt.note(
+        ExportAttempt.note(
             "adaptive pick: ${adaptive?.mimeType} bitrate=${adaptive?.bitrate} otf=${adaptive?.isOtf} " +
                 "candidates=" + info.adaptiveFormats.orEmpty()
                     .joinToString { "${it.mimeType}/${it.bitrate}/otf=${it.isOtf}/url=${!it.url.isNullOrBlank()}" }

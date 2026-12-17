@@ -113,18 +113,18 @@ import org.jetbrains.compose.resources.getString
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun MusicVideoPlayerScreen(
+internal actual fun MusicVideoPlayerScreen(
     video: Song,
     startPositionMs: Long,
-    minimized: Boolean = false,
-    onMinimize: (videoPositionMs: Long) -> Unit = {},
-    onExpand: (videoPositionMs: Long) -> Unit = {},
+    minimized: Boolean,
+    onMinimize: (videoPositionMs: Long) -> Unit,
+    onExpand: (videoPositionMs: Long) -> Unit,
     onClose: (videoPositionMs: Long) -> Unit,
-    onSkip: (direction: Int) -> Unit = {},
-    onSelectQueue: (index: Int) -> Unit = {},
-    onEnded: () -> Unit = {},
-    pipGestureModifier: Modifier = Modifier,
-    modifier: Modifier = Modifier
+    onSkip: (direction: Int) -> Unit,
+    onSelectQueue: (index: Int) -> Unit,
+    onEnded: () -> Unit,
+    pipGestureModifier: Modifier,
+    modifier: Modifier
 ) {
     val context = LocalContext.current
     val view = LocalView.current

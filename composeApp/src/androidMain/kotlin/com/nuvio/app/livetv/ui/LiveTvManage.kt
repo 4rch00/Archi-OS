@@ -265,30 +265,6 @@ internal fun HiddenDialog(
     )
 }
 
-/** Pick one of a list. */
-@Composable
-internal fun PickDialog(
-    title: String,
-    options: List<Pair<String, String>>,
-    emptyText: String = stringResource(Res.string.live_tv_ui_nothing_to_pick),
-    extra: Pair<String, () -> Unit>? = null,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            if (options.isEmpty() && extra == null) Text(emptyText)
-            else LazyColumn(Modifier.fillMaxWidth()) {
-                if (extra != null) item { ActionRow(extra.first) { extra.second() } }
-                items(options, key = { it.first }) { (id, label) -> ActionRow(label) { onPick(id) } }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
-    )
-}
-
 /** Choose which guide channel feeds a playlist channel. */
 @Composable
 internal fun GuidePickerDialog(

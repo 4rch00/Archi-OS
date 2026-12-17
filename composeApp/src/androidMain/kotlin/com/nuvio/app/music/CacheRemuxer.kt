@@ -89,11 +89,11 @@ internal object CacheRemuxer {
                     val state = transformer.getProgress(holder)
                     if (state != lastState) {
                         lastState = state
-                        MusicExporter.ExportAttempt.note("transformer progress state=$state")
+                        ExportAttempt.note("transformer progress state=$state")
                     }
                     if (state == Transformer.PROGRESS_STATE_AVAILABLE && holder.progress != lastValue) {
                         lastValue = holder.progress
-                        MusicExporter.ExportAttempt.note("transformer progress value=${holder.progress}")
+                        ExportAttempt.note("transformer progress value=${holder.progress}")
                     }
                     // Transformer only reports a few steps for a copy, so the bar also follows the
                     // output file's growth against the bytes the download stored. Capped below 100%
@@ -112,11 +112,11 @@ internal object CacheRemuxer {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, result: ExportResult) {
                     poller.removeCallbacks(poll)
                     // Says whether audio was copied (transmuxed) or decoded and re-encoded.
-                    MusicExporter.ExportAttempt.note(
+                    ExportAttempt.note(
                         "audio conversion=${result.audioConversionProcess} " +
                             "video conversion=${result.videoConversionProcess}"
                     )
-                    MusicExporter.ExportAttempt.note(
+                    ExportAttempt.note(
                         "cache: ${cacheStats.cachedBytes} bytes served from cache, " +
                             "${cacheStats.ignoredCount} cache bypasses (last reason ${cacheStats.lastIgnoredReason})"
                     )
@@ -179,19 +179,19 @@ internal object CacheRemuxer {
                     out.write(chunk, 0, read)
                 }
                 val xml = out.toString(Charsets.UTF_8.name())
-                MusicExporter.ExportAttempt.note("manifest ${xml.length} chars")
+                ExportAttempt.note("manifest ${xml.length} chars")
                 Regex("""<Representation\b[^>]*>""").findAll(xml).take(30).forEach {
-                    MusicExporter.ExportAttempt.note("rep ${it.value.take(220)}")
+                    ExportAttempt.note("rep ${it.value.take(220)}")
                 }
                 Regex("""<(SegmentBase|SegmentList|SegmentTemplate|Initialization|BaseURL)\b[^>]*>""")
                     .findAll(xml).take(12).forEach {
-                        MusicExporter.ExportAttempt.note("seg ${it.value.take(120)}")
+                        ExportAttempt.note("seg ${it.value.take(120)}")
                     }
             } finally {
                 runCatching { source.close() }
             }
         }.onFailure {
-            MusicExporter.ExportAttempt.note("manifest probe failed: ${it::class.simpleName}: ${it.message}")
+            ExportAttempt.note("manifest probe failed: ${it::class.simpleName}: ${it.message}")
         }
     }
 

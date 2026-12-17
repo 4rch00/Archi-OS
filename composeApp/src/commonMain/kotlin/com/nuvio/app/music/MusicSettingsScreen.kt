@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.settings.DownloadLocationPicker
 import com.nuvio.app.features.settings.formatUriForDisplay
 import androidx.compose.foundation.background
@@ -53,7 +53,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -103,7 +102,6 @@ import org.jetbrains.compose.resources.stringResource
 /** Playback, sound and timer preferences for the Music section. */
 @Composable
 internal fun MusicSettingsScreen(onClose: () -> Unit) {
-    val context = LocalContext.current
     val audioQuality by MusicSettings.audioQuality.collectAsState()
     val autoplay by MusicSettings.autoplay.collectAsState()
     val skipSilence by MusicSettings.skipSilence.collectAsState()
@@ -142,7 +140,7 @@ internal fun MusicSettingsScreen(onClose: () -> Unit) {
         }
     }
 
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(enabled = true, onBack = onClose)
 
     Box(
         Modifier

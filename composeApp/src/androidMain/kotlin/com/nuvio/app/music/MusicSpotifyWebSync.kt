@@ -27,19 +27,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.json.JSONObject
 
-data class SpotifyWebSyncState(
-    val busy: Boolean = false,
-    val progress: MusicText? = null,
-    val result: MusicText? = null,
-    val error: MusicText? = null
-)
-
 /**
- * Copies the linked Spotify account's playlists and Liked Songs into the local Music library,
- * using the desktop-style `sp_dc` web-player client. Matching is the same YouTube Music search
- * the public playlist import uses; re-syncing reuses the local playlists made last time.
+ * Android implementation of the Spotify library sync.
  */
-object MusicSpotifyWebSync {
+actual object MusicSpotifyWebSync {
     private const val PREFS = "nuvio_music_spotify_web_sync"
     private const val KEY_PLAYLIST_MAP = "playlist_map"
     private const val KEY_TRACK_MAP = "track_map"
@@ -63,7 +54,7 @@ object MusicSpotifyWebSync {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(SpotifyWebSyncState())
-    val state: StateFlow<SpotifyWebSyncState> = _state.asStateFlow()
+    actual val state: StateFlow<SpotifyWebSyncState> = _state.asStateFlow()
 
     /** Adaptive gap between search chunks; raised when YouTube pushes back. */
     @Volatile
@@ -93,15 +84,15 @@ object MusicSpotifyWebSync {
         val liked: Int
     )
 
-    fun sync(context: Context) {
+    actual fun sync() {
         if (_state.value.busy) return
-        val app = context.applicationContext
+        val app = MusicPrefs.applicationContext() ?: return
         _state.value = SpotifyWebSyncState(
             busy = true,
             progress = MusicText.Localized(Res.string.music_spotify_reading_library),
         )
         scope.launch {
-            val cookie = MusicSpotifyWebSession.cookie(app)
+            val cookie = MusicSpotifyWebSession.cookie()
             if (cookie.isBlank()) {
                 _state.value = SpotifyWebSyncState(
                     error = MusicText.Localized(Res.string.music_spotify_link_first),
@@ -534,7 +525,7 @@ object MusicSpotifyWebSync {
         return playlist.id
     }
 
-    fun reset() {
+    actual fun reset() {
         _state.value = SpotifyWebSyncState()
     }
 

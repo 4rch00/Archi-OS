@@ -70,7 +70,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
+import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -89,7 +89,6 @@ import com.nuvio.app.music.engine.data.model.HomeShelf
 import com.nuvio.app.music.engine.data.model.ShelfItem
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.engine.data.model.artworkAt
-import com.nuvio.app.R
 import kotlin.math.abs
 import kotlin.math.max
 import nuvio.composeapp.generated.resources.*
@@ -115,15 +114,17 @@ internal object MusicPalette {
 }
 
 /** Schibsted Grotesk: the Music section's single sans family, close to the streaming apps. */
-internal val MusicSans = FontFamily(
-    Font(R.font.schibsted_grotesk_regular, FontWeight.Normal),
-    Font(R.font.schibsted_grotesk_medium, FontWeight.Medium),
-    Font(R.font.schibsted_grotesk_semibold, FontWeight.SemiBold),
-    Font(R.font.schibsted_grotesk_bold, FontWeight.Bold)
-)
+internal val MusicSans: FontFamily
+    @Composable get() = FontFamily(
+        Font(Res.font.schibsted_grotesk_regular, FontWeight.Normal),
+        Font(Res.font.schibsted_grotesk_medium, FontWeight.Medium),
+        Font(Res.font.schibsted_grotesk_semibold, FontWeight.SemiBold),
+        Font(Res.font.schibsted_grotesk_bold, FontWeight.Bold)
+    )
 
 /** The display face is the same family, so headings and lyrics share one voice. */
-internal val MusicDisplay = MusicSans
+internal val MusicDisplay: FontFamily
+    @Composable get() = MusicSans
 
 private val MusicAuroraPairs = listOf(
     Color(0xFF7C3AED) to Color(0xFF22D3EE),

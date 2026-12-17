@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +54,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +64,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.nuvio.app.youtube.YouTubeAccountState
-import com.nuvio.app.youtube.YouTubeSignInReturn
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
@@ -83,7 +81,7 @@ internal fun MusicAccountScreen(
     onSignOut: () -> Unit,
     onLinkToNuvioOne: () -> Unit
 ) {
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(enabled = true, onBack = onClose)
 
     val firstActionFocus = remember { FocusRequester() }
 
@@ -160,7 +158,6 @@ private fun SignInCodePanel(
     onCancel: () -> Unit,
     firstActionFocus: FocusRequester
 ) {
-    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val link = account.activateLink
     val code = account.code.orEmpty()
@@ -201,7 +198,7 @@ private fun SignInCodePanel(
             icon = Icons.Default.PlayArrow,
             label = stringResource(Res.string.music_ui_open_youtube),
             firstFocus = firstActionFocus,
-            onClick = { link?.let { YouTubeSignInReturn.openActivatePage(context, it) } }
+            onClick = { link?.let { openYouTubeActivatePage(it) } }
         )
         Row(
             Modifier.fillMaxWidth(),

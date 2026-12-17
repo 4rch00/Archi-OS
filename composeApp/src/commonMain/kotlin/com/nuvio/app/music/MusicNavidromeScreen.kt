@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,7 +154,7 @@ internal fun MusicNavidromeScreen(
         detailLoading = false
     }
 
-    BackHandler {
+    PlatformBackHandler(enabled = true) {
         when {
             albumDetail != null -> albumDetail = null
             playlistDetail != null -> playlistDetail = null

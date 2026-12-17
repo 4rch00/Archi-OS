@@ -1,6 +1,6 @@
 package com.nuvio.app.music
 
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,7 +81,7 @@ internal fun MusicSearchScreen(
         if (editing) runCatching { textFocus.requestFocus() }
     }
 
-    BackHandler(enabled = editing) {
+    PlatformBackHandler(enabled = editing) {
         editing = false
         keyboard?.hide()
     }

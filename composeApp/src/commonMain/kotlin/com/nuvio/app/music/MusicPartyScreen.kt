@@ -1,7 +1,6 @@
 package com.nuvio.app.music
 
-import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,7 +61,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -73,8 +71,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.MultiFormatWriter
 import com.nuvio.app.music.engine.data.model.Song
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +89,7 @@ internal fun MusicPartyScreen(onClose: () -> Unit) {
     val controlsFocus = remember { FocusRequester() }
     val windowInfo = LocalWindowInfo.current
 
-    BackHandler(onBack = onClose)
+    PlatformBackHandler(enabled = true, onBack = onClose)
 
     // The overlay's dialog window takes focus after its content composes; wait for that
     // rather than guessing a delay, then hand the remote to the main action.
@@ -524,7 +520,7 @@ private fun PartyActiveContent(
 
 @Composable
 private fun PartyQrCard(url: String?) {
-    val bitmap = rememberQrBitmap(url)
+    val bitmap = rememberMusicQrImage(url)
     Column(
         Modifier
             .fillMaxWidth()
@@ -544,7 +540,7 @@ private fun PartyQrCard(url: String?) {
         ) {
             if (bitmap != null) {
                 Image(
-                    bitmap = bitmap.asImageBitmap(),
+                    bitmap = bitmap,
                     contentDescription = stringResource(Res.string.music_ui_party_join_qr_code),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
@@ -1077,24 +1073,5 @@ private fun PartyNotice(
             color = if (error) MusicPalette.error else MusicPalette.textSecondary,
             fontSize = 11.sp
         )
-    }
-}
-
-@Composable
-private fun rememberQrBitmap(content: String?): Bitmap? = remember(content) {
-    content?.let { value ->
-        runCatching {
-            val matrix = MultiFormatWriter().encode(value, BarcodeFormat.QR_CODE, 640, 640)
-            val width = matrix.width
-            val height = matrix.height
-            val pixels = IntArray(width * height) { index ->
-                if (matrix.get(index % width, index / width)) {
-                    0xFF000000.toInt()
-                } else {
-                    0xFFFFFFFF.toInt()
-                }
-            }
-            Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        }.getOrNull()
     }
 }
