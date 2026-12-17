@@ -52,6 +52,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Nuvio uses your local network to connect to media servers and to find and cast to TVs and media devices.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Nuvio uses Face ID to unlock your profile.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_ssdp._udp</string>
