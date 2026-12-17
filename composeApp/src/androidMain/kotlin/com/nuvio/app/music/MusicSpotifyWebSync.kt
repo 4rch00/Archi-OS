@@ -109,7 +109,7 @@ object MusicSpotifyWebSync {
                 return@launch
             }
             val result = runCatching {
-                MusicLibrary.init(app)
+                MusicLibrary.init()
                 matchConcurrency = MATCH_CONCURRENCY
                 minPaceMs = MATCH_PAUSE_MS
                 paceMs = minPaceMs

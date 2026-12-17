@@ -21,7 +21,7 @@ object MusicLibrarySync {
     val KEYS = setOf(KEY_LIKED, KEY_PLAYLISTS)
 
     fun export(context: Context): Map<String, JSONObject> {
-        MusicLibrary.init(context)
+        MusicLibrary.init()
         val liked = JSONArray()
         MusicLibrary.liked.value.filter { it.syncable() }.forEach { liked.put(encodeSong(it)) }
         val playlists = JSONArray()
@@ -49,7 +49,7 @@ object MusicLibrarySync {
 
     /** Writes the synced library here, keeping this device's local-file songs. True if anything changed. */
     fun import(context: Context, data: JSONObject): Boolean {
-        MusicLibrary.init(context)
+        MusicLibrary.init()
         var changed = false
         data.optJSONObject(KEY_LIKED)?.optString("v")?.let { raw ->
             val synced = runCatching { readArray(raw).mapNotNull(::decodeSong) }.getOrNull() ?: return@let

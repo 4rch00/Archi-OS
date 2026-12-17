@@ -1,7 +1,7 @@
-﻿package com.nuvio.app.music
+package com.nuvio.app.music
 
 import androidx.compose.runtime.Composable
-import java.io.IOException
+import kotlinx.io.IOException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

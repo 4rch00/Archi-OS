@@ -137,8 +137,8 @@ class MusicViewModel(
     private var curationJob: Job? = null
 
     init {
-        MusicLibrary.init(context)
-        MusicListeningStore.init(context)
+        MusicLibrary.init()
+        MusicListeningStore.init()
         MusicAccountRepository.init(context)
         MusicAddonRegistry.init(context)
         viewModelScope.launch {

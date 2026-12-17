@@ -130,8 +130,8 @@ internal fun MusicSettingsScreen(onClose: () -> Unit) {
     val windowInfo = LocalWindowInfo.current
 
     LaunchedEffect(Unit) {
-        MusicSettings.init(context)
-        MusicHomeRows.init(context)
+        MusicSettings.init()
+        MusicHomeRows.init()
     }
     LaunchedEffect(windowInfo) {
         snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->

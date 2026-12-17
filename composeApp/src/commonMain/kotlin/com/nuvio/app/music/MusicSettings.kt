@@ -1,7 +1,7 @@
 package com.nuvio.app.music
 
-import android.content.Context
-import android.content.SharedPreferences
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,7 +65,8 @@ object MusicSettings {
     private const val KEY_FILTER_EXPLICIT_LYRICS = "filter_explicit_lyrics"
     private const val KEY_EXPORTED = "exported_tracks"
 
-    private var prefs: SharedPreferences? = null
+    private val lock = SynchronizedObject()
+    private var initialized = false
 
     private val _audioQuality = MutableStateFlow(MusicAudioQuality.HIGH)
     val audioQuality: StateFlow<MusicAudioQuality> = _audioQuality.asStateFlow()
@@ -124,32 +125,35 @@ object MusicSettings {
     private val _filterExplicitLyrics = MutableStateFlow(false)
     val filterExplicitLyrics: StateFlow<Boolean> = _filterExplicitLyrics.asStateFlow()
 
-    @Synchronized
-    fun init(context: Context) {
-        if (prefs != null) return
-        val store = context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs = store
+    fun init() {
+        synchronized(lock) {
+            if (initialized) return
+            initialized = true
+            load()
+        }
+    }
+
+    private fun load() {
         _audioQuality.value = runCatching {
-            MusicAudioQuality.valueOf(store.getString(KEY_QUALITY, null).orEmpty())
+            MusicAudioQuality.valueOf(MusicPrefs.getString(PREFS_NAME, KEY_QUALITY).orEmpty())
         }.getOrDefault(MusicAudioQuality.HIGH)
-        _autoplay.value = store.getBoolean(KEY_AUTOPLAY, true)
-        _skipSilence.value = store.getBoolean(KEY_SKIP_SILENCE, false)
-        _playbackSpeed.value = store.getFloat(KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
-        _fadeSeconds.value = store.getInt(KEY_FADE, 0).coerceIn(0, 4)
+        _autoplay.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_AUTOPLAY, true)
+        _skipSilence.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_SKIP_SILENCE, false)
+        _playbackSpeed.value = MusicPrefs.getFloat(PREFS_NAME, KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
+        _fadeSeconds.value = MusicPrefs.getInt(PREFS_NAME, KEY_FADE, 0).coerceIn(0, 4)
         _equalizerPreset.value = runCatching {
-            MusicEqualizerPreset.valueOf(store.getString(KEY_EQUALIZER, null).orEmpty())
+            MusicEqualizerPreset.valueOf(MusicPrefs.getString(PREFS_NAME, KEY_EQUALIZER).orEmpty())
         }.getOrDefault(MusicEqualizerPreset.OFF)
         _downloadQuality.value = runCatching {
-            MusicAudioQuality.valueOf(store.getString(KEY_DOWNLOAD_QUALITY, null).orEmpty())
+            MusicAudioQuality.valueOf(MusicPrefs.getString(PREFS_NAME, KEY_DOWNLOAD_QUALITY).orEmpty())
         }.getOrDefault(MusicAudioQuality.HIGH)
-        _wifiOnlyDownloads.value = store.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
-        _preferAddonSources.value = store.getBoolean(KEY_PREFER_ADDON_SOURCES, true)
-        _bitPerfectUsb.value = store.getBoolean(KEY_BIT_PERFECT_USB, false)
-        _exportTreeUri.value = store.getString(KEY_EXPORT_TREE_URI, null)
-        _filterExplicit.value = store.getBoolean(KEY_FILTER_EXPLICIT, false)
-        _filterExplicitLyrics.value = store.getBoolean(KEY_FILTER_EXPLICIT_LYRICS, false)
-        _exportedTracks.value = store.getStringSet(KEY_EXPORTED, emptySet()).orEmpty().toSet()
+        _wifiOnlyDownloads.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_WIFI_ONLY_DOWNLOADS, true)
+        _preferAddonSources.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_PREFER_ADDON_SOURCES, true)
+        _bitPerfectUsb.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_BIT_PERFECT_USB, false)
+        _exportTreeUri.value = MusicPrefs.getString(PREFS_NAME, KEY_EXPORT_TREE_URI)
+        _filterExplicit.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_FILTER_EXPLICIT, false)
+        _filterExplicitLyrics.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_FILTER_EXPLICIT_LYRICS, false)
+        _exportedTracks.value = MusicPrefs.getStringSet(PREFS_NAME, KEY_EXPORTED).orEmpty()
     }
 
     /** Remembers that [videoId] was exported as [extension], so its row can say so. */
@@ -157,80 +161,78 @@ object MusicSettings {
         val entry = "$videoId|$extension"
         if (entry in _exportedTracks.value) return
         _exportedTracks.value = _exportedTracks.value + entry
-        edit { putStringSet(KEY_EXPORTED, _exportedTracks.value) }
+        MusicPrefs.putStringSet(PREFS_NAME, KEY_EXPORTED, _exportedTracks.value)
     }
 
     fun setAudioQuality(value: MusicAudioQuality) {
         _audioQuality.value = value
-        edit { putString(KEY_QUALITY, value.name) }
+        MusicPrefs.putString(PREFS_NAME, KEY_QUALITY, value.name)
     }
 
     fun setAutoplay(value: Boolean) {
         _autoplay.value = value
-        edit { putBoolean(KEY_AUTOPLAY, value) }
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_AUTOPLAY, value)
     }
 
     fun setSkipSilence(value: Boolean) {
         _skipSilence.value = value
-        edit { putBoolean(KEY_SKIP_SILENCE, value) }
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_SKIP_SILENCE, value)
     }
 
     fun setPlaybackSpeed(value: Float) {
         val safe = value.coerceIn(0.5f, 2.0f)
         _playbackSpeed.value = safe
-        edit { putFloat(KEY_SPEED, safe) }
+        MusicPrefs.putFloat(PREFS_NAME, KEY_SPEED, safe)
     }
 
     fun setFadeSeconds(value: Int) {
         val safe = value.coerceIn(0, 4)
         _fadeSeconds.value = safe
-        edit { putInt(KEY_FADE, safe) }
+        MusicPrefs.putInt(PREFS_NAME, KEY_FADE, safe)
     }
 
     fun setEqualizerPreset(value: MusicEqualizerPreset) {
         _equalizerPreset.value = value
-        edit { putString(KEY_EQUALIZER, value.name) }
+        MusicPrefs.putString(PREFS_NAME, KEY_EQUALIZER, value.name)
     }
 
     fun setDownloadQuality(value: MusicAudioQuality) {
         _downloadQuality.value = value
-        edit { putString(KEY_DOWNLOAD_QUALITY, value.name) }
+        MusicPrefs.putString(PREFS_NAME, KEY_DOWNLOAD_QUALITY, value.name)
     }
 
     fun setWifiOnlyDownloads(value: Boolean) {
         _wifiOnlyDownloads.value = value
-        edit { putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value) }
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_WIFI_ONLY_DOWNLOADS, value)
     }
 
     fun setPreferAddonSources(value: Boolean) {
         _preferAddonSources.value = value
-        edit { putBoolean(KEY_PREFER_ADDON_SOURCES, value) }
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_PREFER_ADDON_SOURCES, value)
     }
 
     fun setBitPerfectUsb(value: Boolean) {
         _bitPerfectUsb.value = value
-        edit { putBoolean(KEY_BIT_PERFECT_USB, value) }
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_BIT_PERFECT_USB, value)
     }
 
     /** Sets the folder exported tracks go to. Null clears it, and downloads then wait for a folder to be picked. */
     fun setExportTreeUri(value: String?) {
         _exportTreeUri.value = value
-        edit { if (value == null) remove(KEY_EXPORT_TREE_URI) else putString(KEY_EXPORT_TREE_URI, value) }
+        if (value == null) {
+            MusicPrefs.remove(PREFS_NAME, KEY_EXPORT_TREE_URI)
+        } else {
+            MusicPrefs.putString(PREFS_NAME, KEY_EXPORT_TREE_URI, value)
+        }
     }
 
     fun setFilterExplicit(value: Boolean) {
         _filterExplicit.value = value
-        edit { putBoolean(KEY_FILTER_EXPLICIT, value) }
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_FILTER_EXPLICIT, value)
     }
 
     fun setFilterExplicitLyrics(value: Boolean) {
         _filterExplicitLyrics.value = value
-        edit { putBoolean(KEY_FILTER_EXPLICIT_LYRICS, value) }
-    }
-
-    private inline fun edit(block: SharedPreferences.Editor.() -> Unit) {
-        val editor = prefs?.edit() ?: return
-        editor.block()
-        editor.apply()
+        MusicPrefs.putBoolean(PREFS_NAME, KEY_FILTER_EXPLICIT_LYRICS, value)
     }
 }

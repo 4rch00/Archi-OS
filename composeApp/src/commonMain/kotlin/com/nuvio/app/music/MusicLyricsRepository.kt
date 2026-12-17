@@ -13,7 +13,7 @@ import com.nuvio.app.music.engine.data.model.durationMillis
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
+import com.nuvio.app.music.engine.data.SyncMap
 
 /**
  * Lyrics for a track, trying BitChord's word-synced providers first and falling back to
@@ -36,7 +36,7 @@ object MusicLyricsRepository {
     private const val PROVIDER_TIMEOUT_MS = 5_000L
     private const val YOUTUBE_TIMEOUT_MS = 4_000L
 
-    private val cache = ConcurrentHashMap<String, Lyrics>()
+    private val cache = SyncMap<String, Lyrics>()
 
     fun cached(videoId: String): Lyrics? = cache[videoId]
 

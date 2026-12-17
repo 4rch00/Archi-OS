@@ -149,10 +149,10 @@ object MusicPlayer {
         if (player != null) return
         val app = context.applicationContext
         appContext = app
-        MusicLibrary.init(app)
-        MusicListeningStore.init(app)
+        MusicLibrary.init()
+        MusicListeningStore.init()
         MusicStreamResolver.init(app)
-        MusicSettings.init(app)
+        MusicSettings.init()
         MusicBitPerfectUsb.init(app)
         MusicDownloads.init(app)
         MusicWebDav.init(app)

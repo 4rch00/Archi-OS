@@ -1,14 +1,16 @@
 package com.nuvio.app.music
 
-import android.content.Context
-import android.content.SharedPreferences
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.music.engine.data.model.HomeShelf
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.*
-import org.json.JSONArray
 import org.jetbrains.compose.resources.StringResource
 
 /** The personal rows the mobile Music Home can show above the service feed. */
@@ -143,70 +145,78 @@ internal object MusicHomeRows {
     private const val SERVICE_HIDDEN = "service_hidden"
     private const val ROW_ORDER = "row_order"
 
-    private var prefs: SharedPreferences? = null
+    private val lock = SynchronizedObject()
+    private val json = Json
+    private var initialized = false
     private var profileId: Int = -1
     private var loadedProfileId: Int? = null
 
     private val _config = MutableStateFlow(MusicHomeRowConfig())
     val config: StateFlow<MusicHomeRowConfig> = _config.asStateFlow()
 
-    @Synchronized
-    fun init(context: Context) {
-        if (prefs != null) return
-        prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        useProfile(ProfileRepository.activeProfileId)
+    fun init() {
+        synchronized(lock) {
+            if (initialized) return
+            initialized = true
+            useProfileLocked(ProfileRepository.activeProfileId)
+        }
     }
 
-    @Synchronized
     fun useProfile(id: Int) {
+        synchronized(lock) { useProfileLocked(id) }
+    }
+
+    private fun useProfileLocked(id: Int) {
         if (id == loadedProfileId) {
             profileId = id
             return
         }
         profileId = id
-        val store = prefs ?: return
         val key = { name: String -> "$id.$name" }
-        val savedOrder = store.getString(key(ORDER), "").orEmpty()
+        val savedOrder = MusicPrefs.getString(PREFS_NAME, key(ORDER)).orEmpty()
             .split(',')
             .mapNotNull(MusicHomeRow::fromId)
         val order = (savedOrder + MusicHomeRow.entries)
             .distinct()
             .toList()
-        val hidden = store.getStringSet(key(HIDDEN), emptySet()).orEmpty()
+        val hidden = MusicPrefs.getStringSet(PREFS_NAME, key(HIDDEN)).orEmpty()
             .mapNotNull(MusicHomeRow::fromId)
             .toSet()
         val serviceShelves = _config.value.serviceShelves
         val availableServiceIds = serviceShelves.map(MusicServiceHomeRow::id)
         val availableServiceIdSet = availableServiceIds.toSet()
-        val savedServiceOrder = readStringList(store.getString(key(SERVICE_ORDER), null))
+        val savedServiceOrder = readStringList(MusicPrefs.getString(PREFS_NAME, key(SERVICE_ORDER)))
         val serviceShelfOrder = if (availableServiceIds.isEmpty()) {
             savedServiceOrder
         } else {
             (savedServiceOrder.filter { it in availableServiceIdSet } + availableServiceIds).distinct()
         }
-        val savedRowOrder = readStringList(store.getString(key(ROW_ORDER), null))
+        val savedRowOrder = readStringList(MusicPrefs.getString(PREFS_NAME, key(ROW_ORDER)))
         val rowOrder = if (savedRowOrder.isNotEmpty()) {
             (savedRowOrder + order.map { it.id } + serviceShelfOrder + availableServiceIds).distinct()
         } else {
             val services = serviceShelfOrder.ifEmpty { availableServiceIds }
             (services.take(1) + order.map { it.id } + services.drop(1)).distinct()
         }
-        val hiddenServiceShelves = readStringList(store.getString(key(SERVICE_HIDDEN), null)).toSet()
+        val hiddenServiceShelves = readStringList(MusicPrefs.getString(PREFS_NAME, key(SERVICE_HIDDEN))).toSet()
         _config.value = MusicHomeRowConfig(
             order = order,
             hidden = hidden,
             serviceShelves = serviceShelves,
             serviceShelfOrder = serviceShelfOrder,
             hiddenServiceShelves = hiddenServiceShelves,
-            pinLibrary = store.getBoolean(key(PIN_LIBRARY), false),
+            pinLibrary = MusicPrefs.getBoolean(PREFS_NAME, key(PIN_LIBRARY), false),
             rowOrder = rowOrder,
         )
         loadedProfileId = id
     }
 
     /** Refresh available service shelves without disturbing the listener's saved order/visibility. */
-    @Synchronized
     fun syncServiceShelves(shelves: List<HomeShelf>) {
+        synchronized(lock) { syncServiceShelvesLocked(shelves) }
+    }
+
+    private fun syncServiceShelvesLocked(shelves: List<HomeShelf>) {
         val rows = shelves.asSequence()
             .filter { it.items.isNotEmpty() }
             .map { shelf ->
@@ -231,28 +241,30 @@ internal object MusicHomeRows {
         )
         if (serviceOrder != current.serviceShelfOrder || rowOrder != current.rowOrder) {
             write { id ->
-                putString("$id.$SERVICE_ORDER", JSONArray(serviceOrder).toString())
-                putString("$id.$ROW_ORDER", JSONArray(rowOrder).toString())
+                MusicPrefs.putString(PREFS_NAME, "$id.$SERVICE_ORDER", json.encodeToString(serviceOrder))
+                MusicPrefs.putString(PREFS_NAME, "$id.$ROW_ORDER", json.encodeToString(rowOrder))
             }
         }
     }
 
     fun moveSettingsRow(rowId: String, delta: Int): MusicHomeRowConfig {
-        val current = _config.value
-        val displayedIds = current.orderedSettingsRows().map { it.id }
-        val fullOrder = current.normalizedRowOrder()
-        val rowOrder = moveMusicHomeRowId(fullOrder, displayedIds, rowId, delta)
-        if (rowOrder == fullOrder) return current
-        val personalOrder = rowOrder.mapNotNull(MusicHomeRow::fromId).distinct()
-        val serviceOrder = rowOrder.filter { it.startsWith("service:") }
-        val next = current.copy(order = personalOrder, serviceShelfOrder = serviceOrder, rowOrder = rowOrder)
-        _config.value = next
-        write { id ->
-            putString("$id.$ORDER", personalOrder.joinToString(",") { it.id })
-            putString("$id.$SERVICE_ORDER", JSONArray(serviceOrder).toString())
-            putString("$id.$ROW_ORDER", JSONArray(rowOrder).toString())
+        synchronized(lock) {
+            val current = _config.value
+            val displayedIds = current.orderedSettingsRows().map { it.id }
+            val fullOrder = current.normalizedRowOrder()
+            val rowOrder = moveMusicHomeRowId(fullOrder, displayedIds, rowId, delta)
+            if (rowOrder == fullOrder) return current
+            val personalOrder = rowOrder.mapNotNull(MusicHomeRow::fromId).distinct()
+            val serviceOrder = rowOrder.filter { it.startsWith("service:") }
+            val next = current.copy(order = personalOrder, serviceShelfOrder = serviceOrder, rowOrder = rowOrder)
+            _config.value = next
+            write { id ->
+                MusicPrefs.putString(PREFS_NAME, "$id.$ORDER", personalOrder.joinToString(",") { it.id })
+                MusicPrefs.putString(PREFS_NAME, "$id.$SERVICE_ORDER", json.encodeToString(serviceOrder))
+                MusicPrefs.putString(PREFS_NAME, "$id.$ROW_ORDER", json.encodeToString(rowOrder))
+            }
+            return next
         }
-        return next
     }
 
     fun move(row: MusicHomeRow, delta: Int): MusicHomeRowConfig {
@@ -260,12 +272,14 @@ internal object MusicHomeRows {
     }
 
     fun toggleHidden(row: MusicHomeRow): MusicHomeRowConfig {
-        val current = _config.value
-        val hidden = if (row in current.hidden) current.hidden - row else current.hidden + row
-        val next = current.copy(hidden = hidden)
-        _config.value = next
-        write { id -> putStringSet("$id.$HIDDEN", hidden.mapTo(HashSet()) { it.id }) }
-        return next
+        synchronized(lock) {
+            val current = _config.value
+            val hidden = if (row in current.hidden) current.hidden - row else current.hidden + row
+            val next = current.copy(hidden = hidden)
+            _config.value = next
+            write { id -> MusicPrefs.putStringSet(PREFS_NAME, "$id.$HIDDEN", hidden.mapTo(HashSet()) { it.id }) }
+            return next
+        }
     }
 
     fun moveServiceShelf(rowId: String, delta: Int): MusicHomeRowConfig {
@@ -273,55 +287,60 @@ internal object MusicHomeRows {
     }
 
     fun toggleHiddenServiceShelf(rowId: String): MusicHomeRowConfig {
-        val current = _config.value
-        val hidden = if (rowId in current.hiddenServiceShelves) {
-            current.hiddenServiceShelves - rowId
-        } else {
-            current.hiddenServiceShelves + rowId
+        synchronized(lock) {
+            val current = _config.value
+            val hidden = if (rowId in current.hiddenServiceShelves) {
+                current.hiddenServiceShelves - rowId
+            } else {
+                current.hiddenServiceShelves + rowId
+            }
+            val next = current.copy(hiddenServiceShelves = hidden)
+            _config.value = next
+            write { id -> MusicPrefs.putString(PREFS_NAME, "$id.$SERVICE_HIDDEN", json.encodeToString(hidden.sorted())) }
+            return next
         }
-        val next = current.copy(hiddenServiceShelves = hidden)
-        _config.value = next
-        write { id -> putString("$id.$SERVICE_HIDDEN", JSONArray(hidden.sorted()).toString()) }
-        return next
     }
 
     fun setPinLibrary(enabled: Boolean): MusicHomeRowConfig {
-        val next = _config.value.copy(pinLibrary = enabled)
-        _config.value = next
-        write { id -> putBoolean("$id.$PIN_LIBRARY", enabled) }
-        return next
+        synchronized(lock) {
+            val next = _config.value.copy(pinLibrary = enabled)
+            _config.value = next
+            write { id -> MusicPrefs.putBoolean(PREFS_NAME, "$id.$PIN_LIBRARY", enabled) }
+            return next
+        }
     }
 
     fun reset(): MusicHomeRowConfig {
-        val current = _config.value
-        val serviceOrder = current.serviceShelves.map { it.id }
-        val next = MusicHomeRowConfig(
-            serviceShelves = current.serviceShelves,
-            serviceShelfOrder = serviceOrder,
-            rowOrder = serviceOrder.take(1) + MusicHomeRow.entries.map { it.id } + serviceOrder.drop(1),
-        )
-        _config.value = next
-        write { id ->
-            remove("$id.$ORDER")
-            remove("$id.$HIDDEN")
-            remove("$id.$PIN_LIBRARY")
-            remove("$id.$SERVICE_ORDER")
-            remove("$id.$SERVICE_HIDDEN")
-            putString("$id.$ROW_ORDER", JSONArray(next.rowOrder).toString())
+        synchronized(lock) {
+            val current = _config.value
+            val serviceOrder = current.serviceShelves.map { it.id }
+            val next = MusicHomeRowConfig(
+                serviceShelves = current.serviceShelves,
+                serviceShelfOrder = serviceOrder,
+                rowOrder = serviceOrder.take(1) + MusicHomeRow.entries.map { it.id } + serviceOrder.drop(1),
+            )
+            _config.value = next
+            write { id ->
+                MusicPrefs.remove(PREFS_NAME, "$id.$ORDER")
+                MusicPrefs.remove(PREFS_NAME, "$id.$HIDDEN")
+                MusicPrefs.remove(PREFS_NAME, "$id.$PIN_LIBRARY")
+                MusicPrefs.remove(PREFS_NAME, "$id.$SERVICE_ORDER")
+                MusicPrefs.remove(PREFS_NAME, "$id.$SERVICE_HIDDEN")
+                MusicPrefs.putString(PREFS_NAME, "$id.$ROW_ORDER", json.encodeToString(next.rowOrder))
+            }
+            return next
         }
-        return next
     }
 
-    private fun readStringList(value: String?): List<String> = runCatching {
-        val array = JSONArray(value ?: "[]")
-        List(array.length()) { array.optString(it) }.filter { it.isNotBlank() }
-    }.getOrDefault(emptyList())
+    private fun readStringList(value: String?): List<String> {
+        if (value.isNullOrBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<String>>(value) }
+            .getOrDefault(emptyList())
+            .filter { it.isNotBlank() }
+    }
 
-    private inline fun write(block: SharedPreferences.Editor.(Int) -> Unit) {
-        val store = prefs ?: return
+    private inline fun write(block: (Int) -> Unit) {
         if (profileId <= 0) return
-        val editor = store.edit()
-        editor.block(profileId)
-        editor.apply()
+        block(profileId)
     }
 }

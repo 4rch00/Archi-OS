@@ -84,7 +84,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
         MusicAddonRegistry.init(context)
         MusicLosslessOutput.init(context)
         MusicLosslessOutput.refresh()
-        MusicSettings.init(context)
+        MusicSettings.init()
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
     }

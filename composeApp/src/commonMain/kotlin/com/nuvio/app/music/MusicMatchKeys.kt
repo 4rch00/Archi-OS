@@ -1,7 +1,5 @@
 package com.nuvio.app.music
 
-import java.util.Locale
-
 /**
  * Stable keys for "is this the same recording?" checks inside the local Music library.
  *
@@ -32,7 +30,7 @@ internal object MusicMatchKeys {
         "${titleKey(title)}|${artistKey(artist)}"
 
     fun titleKey(value: String): String {
-        var text = value.lowercase(Locale.ROOT).trim()
+        var text = value.lowercase().trim()
         text = text.replace("'", "").replace("\u2019", "")
         val versions = mutableListOf<String>()
         text = BRACKETS.replace(text) { match ->
@@ -52,14 +50,14 @@ internal object MusicMatchKeys {
     }
 
     private fun versionWords(value: String): String {
-        val words = NON_WORD.replace(value.lowercase(Locale.ROOT), " ")
+        val words = NON_WORD.replace(value.lowercase(), " ")
             .split(' ')
             .filter { it in VERSION_WORDS }
         return words.distinct().joinToString(" ")
     }
 
     fun artistKey(value: String): String {
-        var text = value.lowercase(Locale.ROOT).trim()
+        var text = value.lowercase().trim()
         text = text.replace("'", "").replace("\u2019", "")
         text = text.substringBefore(",").substringBefore(" & ")
         text = text.substringBefore(" feat").substringBefore(" ft.")

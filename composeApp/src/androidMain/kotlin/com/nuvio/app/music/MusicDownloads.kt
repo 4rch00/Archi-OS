@@ -134,7 +134,7 @@ object MusicDownloads {
         if (initialized) return
         val app = context.applicationContext
         appContext = app
-        MusicSettings.init(app)
+        MusicSettings.init()
 
         val root = app.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
             ?: File(app.filesDir, "Music")

@@ -639,7 +639,7 @@ class LiveTvPreferences(
         (deviceStore.data.first()[Keys.removedSources] ?: emptySet()) +
             // Liked songs and Music playlists removed here (Music library sync).
             run {
-                MusicLibrary.init(appContext)
+                MusicLibrary.init()
                 MusicLibrary.syncRemovedIds()
             }
 

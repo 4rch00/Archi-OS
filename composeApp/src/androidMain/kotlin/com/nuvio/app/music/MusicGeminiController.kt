@@ -54,8 +54,8 @@ internal object MusicGeminiController {
     fun init(context: Context) {
         if (initialized) return
         val app = context.applicationContext
-        MusicLibrary.init(app)
-        MusicGeminiSettings.init(app)
+        MusicLibrary.init()
+        MusicGeminiSettings.init()
         initialized = true
         scope.launch {
             ProfileRepository.state

@@ -156,6 +156,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             com.nuvio.app.music.MusicNowPlayingPill(modifier, onOpen)
         }
         com.nuvio.app.music.MusicWidgetUpdater.startIfPlaced(this)
+        com.nuvio.app.music.MusicPrefs.initialize(this)
         DnsPlatform.initialize(this)
     }
 

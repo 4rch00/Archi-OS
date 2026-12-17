@@ -1,9 +1,9 @@
 package com.nuvio.app.music
 
-import android.content.Context
-import android.content.SharedPreferences
-import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.MusicFilters.isYouTubeTrack
+import com.nuvio.app.music.engine.data.model.Song
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Clock
 
 @Serializable
 internal data class MusicTrackListen(
@@ -58,7 +59,8 @@ internal object MusicListeningStore {
         encodeDefaults = true
     }
 
-    private var prefs: SharedPreferences? = null
+    private val lock = SynchronizedObject()
+    private var initialized = false
     private var tracks: List<MusicTrackListen> = emptyList()
     private var artists: List<MusicArtistListen> = emptyList()
     private val _revision = MutableStateFlow(0L)
@@ -71,28 +73,31 @@ internal object MusicListeningStore {
     var artistCount: Int = 0
         private set
 
-    @Synchronized
-    fun init(context: Context) {
-        if (prefs != null) return
-        val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs = store
-        runCatching {
-            val raw = store.getString(KEY_PAYLOAD, null) ?: return@runCatching
-            val payload = json.decodeFromString<MusicListeningPayload>(raw)
-            tracks = payload.tracks
-            artists = payload.artists
-            recalculateStats()
+    fun init() {
+        synchronized(lock) {
+            if (initialized) return
+            initialized = true
+            runCatching {
+                val raw = MusicPrefs.getString(PREFS_NAME, KEY_PAYLOAD) ?: return@runCatching
+                val payload = json.decodeFromString<MusicListeningPayload>(raw)
+                tracks = payload.tracks
+                artists = payload.artists
+                recalculateStats()
+            }
         }
     }
 
     /** Records one real listen of [song]. Safe to call from the player's main thread. */
-    @Synchronized
     fun record(song: Song) {
+        synchronized(lock) { recordLocked(song) }
+    }
+
+    private fun recordLocked(song: Song) {
         val title = song.title.trim()
         if (song.videoId.isBlank() || title.isBlank()) return
         // Local files cannot seed a YouTube radio or be replayed from a personal row.
         if (!song.isYouTubeTrack()) return
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val leadArtist = MusicFilters.splitArtistNames(song.artist).firstOrNull() ?: song.artist
         val artist = MusicFilters.cleanArtistName(leadArtist).ifBlank { "Unknown Artist" }
         val artistKey = MusicFilters.normalizeArtistName(leadArtist)
@@ -132,24 +137,26 @@ internal object MusicListeningStore {
         _revision.value++
     }
 
-    fun heardIds(): Set<String> = synchronized(this) {
+    fun heardIds(): Set<String> = synchronized(lock) {
         tracks.mapTo(HashSet()) { it.videoId }
     }
 
-    fun topTracks(limit: Int = 8): List<MusicTrackListen> = synchronized(this) {
+    fun topTracks(limit: Int = 8): List<MusicTrackListen> = synchronized(lock) {
         tracks.take(limit)
     }
 
-    fun topArtists(limit: Int = 6): List<MusicArtistListen> = synchronized(this) {
+    fun topArtists(limit: Int = 6): List<MusicArtistListen> = synchronized(lock) {
         artists.take(limit)
     }
 
-    fun clear() = synchronized(this) {
-        tracks = emptyList()
-        artists = emptyList()
-        recalculateStats()
-        prefs?.edit()?.remove(KEY_PAYLOAD)?.apply()
-        _revision.value++
+    fun clear() {
+        synchronized(lock) {
+            tracks = emptyList()
+            artists = emptyList()
+            recalculateStats()
+            MusicPrefs.remove(PREFS_NAME, KEY_PAYLOAD)
+            _revision.value++
+        }
     }
 
     private fun recalculateStats() {
@@ -159,11 +166,8 @@ internal object MusicListeningStore {
     }
 
     private fun persist() {
-        val store = prefs ?: return
         runCatching {
-            store.edit()
-                .putString(KEY_PAYLOAD, json.encodeToString(MusicListeningPayload(tracks, artists)))
-                .apply()
+            MusicPrefs.putString(PREFS_NAME, KEY_PAYLOAD, json.encodeToString(MusicListeningPayload(tracks, artists)))
         }
     }
 }
