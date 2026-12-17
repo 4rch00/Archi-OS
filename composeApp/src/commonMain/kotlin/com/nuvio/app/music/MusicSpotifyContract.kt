@@ -53,7 +53,8 @@ expect object MusicSpotifyWebSync {
 
 /**
  * The desktop-style Spotify session: the `sp_dc` cookie captured from a real Spotify sign-in.
- * It is stored in the same Keystore-backed store as the other Music secrets and is never logged.
+ * On Android it is stored in the same Keystore-backed store as the other Music secrets; on iOS
+ * it is kept in `NSUserDefaults`. It is never logged.
  */
 expect object MusicSpotifyWebSession {
     val state: StateFlow<SpotifyWebSessionState>
