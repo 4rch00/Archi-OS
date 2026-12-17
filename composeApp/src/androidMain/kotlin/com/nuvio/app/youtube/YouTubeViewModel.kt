@@ -29,20 +29,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.yt_tab_channels
-import nuvio.composeapp.generated.resources.yt_tab_gaming
-import nuvio.composeapp.generated.resources.yt_tab_history
-import nuvio.composeapp.generated.resources.yt_tab_home
-import nuvio.composeapp.generated.resources.yt_tab_live
-import nuvio.composeapp.generated.resources.yt_tab_music
-import nuvio.composeapp.generated.resources.yt_tab_news
-import nuvio.composeapp.generated.resources.yt_tab_playlists
-import nuvio.composeapp.generated.resources.yt_tab_shorts
-import nuvio.composeapp.generated.resources.yt_tab_sports
-import nuvio.composeapp.generated.resources.yt_tab_subscriptions
-import org.jetbrains.compose.resources.StringResource
-
 enum class YtKind { VIDEO, CHANNEL, PLAYLIST }
 
 /** One card. Kept separate from MediaServiceCore's types so the UI never touches them. */
@@ -91,27 +77,6 @@ data class YtRow(
     internal val group: MediaGroup? = null,
     val canLoadMore: Boolean = false,
 )
-
-/** The feeds along the top. Grid feeds are one long list; the others are rows of videos. */
-enum class YtTab(
-    val title: String,
-    val titleRes: StringResource,
-    val needsSignIn: Boolean = false,
-    val grid: Boolean = false,
-) {
-    // No Trending: YouTube retired that page, and its requests are now refused.
-    HOME("Home", Res.string.yt_tab_home),
-    SUBSCRIPTIONS("Subscriptions", Res.string.yt_tab_subscriptions, needsSignIn = true, grid = true),
-    HISTORY("History", Res.string.yt_tab_history, needsSignIn = true, grid = true),
-    PLAYLISTS("Playlists", Res.string.yt_tab_playlists, needsSignIn = true, grid = true),
-    LIVE("Live", Res.string.yt_tab_live),
-    MUSIC("Music", Res.string.yt_tab_music),
-    GAMING("Gaming", Res.string.yt_tab_gaming),
-    NEWS("News", Res.string.yt_tab_news),
-    SPORTS("Sports", Res.string.yt_tab_sports),
-    SHORTS("Shorts", Res.string.yt_tab_shorts, grid = true),
-    CHANNELS("Channels", Res.string.yt_tab_channels, needsSignIn = true, grid = true)
-}
 
 data class YtUiState(
     val tab: YtTab = YtTab.HOME,
@@ -209,7 +174,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     init {
         OneTubeStreamRefresh.register(streamRefreshSource)
-        selectTab(YouTubeSettings.lastTab(context))
+        selectTab(YouTubeSettings.lastTab())
     }
 
     override fun onCleared() {
@@ -224,7 +189,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         backStack.clear()
         filtersOn = tab != YtTab.HISTORY && tab != YtTab.SHORTS
         channelBlockOn = true
-        YouTubeSettings.setLastTab(context, tab)
+        YouTubeSettings.setLastTab(tab)
         _state.update { YtUiState(tab = tab, signedIn = it.signedIn, loading = true) }
         val rowsSource: (() -> io.reactivex.Observable<List<MediaGroup>>)? = when (tab) {
             YtTab.HOME -> { { content.homeObserve } }
@@ -655,14 +620,14 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         val id = item.videoId ?: return item
         val (title, thumb) = deArrow[id] ?: return item
         return item.copy(
-            title = title?.takeIf { it.isNotBlank() && YouTubeSettings.deArrowTitles(context) } ?: item.title,
-            thumbnail = thumb?.takeIf { it.isNotBlank() && YouTubeSettings.deArrowThumbnails(context) } ?: item.thumbnail
+            title = title?.takeIf { it.isNotBlank() && YouTubeSettings.deArrowTitles() } ?: item.title,
+            thumbnail = thumb?.takeIf { it.isNotBlank() && YouTubeSettings.deArrowThumbnails() } ?: item.thumbnail
         )
     }
 
     /** Looks up DeArrow data for what's on screen, and swaps it in as each answer arrives. */
     private fun fetchDeArrow() {
-        if (!YouTubeSettings.deArrowTitles(context) && !YouTubeSettings.deArrowThumbnails(context)) return
+        if (!YouTubeSettings.deArrowTitles() && !YouTubeSettings.deArrowThumbnails()) return
         val s = _state.value
         val ids = (s.rows.flatMap { it.items } + s.grid).mapNotNull { it.videoId }.filter { deArrowAsked.add(it) }.take(60)
         if (ids.isEmpty()) return
@@ -690,8 +655,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private var hiddenChannelIds: Set<String> = emptySet()
 
     private fun refreshHidden() {
-        hiddenWords = YouTubeSettings.hiddenKeywords(context)
-        hiddenChannelIds = YouTubeSettings.hiddenChannels(context).map { it.first }.toSet()
+        hiddenWords = YouTubeSettings.hiddenKeywords()
+        hiddenChannelIds = YouTubeSettings.hiddenChannels().map { it.first }.toSet()
     }
 
     private fun toItems(g: MediaGroup): List<YtItem> = g.mediaItems.orEmpty().filter(::allowed).mapNotNull(::toItem)
@@ -700,14 +665,14 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private fun allowed(i: MediaItem): Boolean {
         if (!filtersOn) return true
         if (i.type == MediaItem.TYPE_CHANNEL || i.type == MediaItem.TYPE_PLAYLIST) return true
-        if (i.isShorts && YouTubeSettings.hideShorts(context)) return false
-        if (i.isUpcoming && YouTubeSettings.hideUpcoming(context)) return false
+        if (i.isShorts && YouTubeSettings.hideShorts()) return false
+        if (i.isUpcoming && YouTubeSettings.hideUpcoming()) return false
         if (hiddenWords.isNotEmpty()) {
             val text = "${i.title.orEmpty()} ${i.author.orEmpty()}".lowercase()
             if (hiddenWords.any { it in text }) return false
         }
         if (channelBlockOn && i.channelId != null && i.channelId in hiddenChannelIds) return false
-        if (YouTubeSettings.hideWatched(context)) {
+        if (YouTubeSettings.hideWatched()) {
             val watched = maxOf(i.percentWatched, YouTubeProgress.localPercent(context, i.videoId))
             if (watched >= WATCHED_PERCENT) return false
         }

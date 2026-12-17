@@ -110,11 +110,11 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
         if (settingsVersion != YouTubeSession.appliedSettingsVersion) {
             YouTubeSession.appliedSettingsVersion = settingsVersion
             tabsVersion++
-            vm.selectTab(YouTubeSettings.visibleTabs(context).let { if (state.tab in it) state.tab else it.first() })
+            vm.selectTab(YouTubeSettings.visibleTabs().let { if (state.tab in it) state.tab else it.first() })
         }
     }
-    val tabs = remember(tabsVersion) { YouTubeSettings.visibleTabs(context) }
-    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) }
+    val tabs = remember(tabsVersion) { YouTubeSettings.visibleTabs() }
+    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview() }
 
     LaunchedEffect(Unit) { accounts.refresh() }
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
@@ -131,7 +131,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->
             YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
-            if (item.isShorts || YouTubeSettings.legacyWatchPage(context)) {
+            if (item.isShorts || YouTubeSettings.legacyWatchPage()) {
                 // Shorts keep the fullscreen vertical player, like the official app's shorts viewer.
                 // The old watch page setting hands every video off to the full player instead.
                 onPlay(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, p.startPositionMs))
@@ -327,7 +327,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     }
     }
     val mini = miniPlayable
-    if (mini != null && !YouTubeSettings.legacyWatchPage(context)) {
+    if (mini != null && !YouTubeSettings.legacyWatchPage()) {
         WatchMiniPlayer(
             holder = watchHolder,
             playable = mini,
@@ -347,7 +347,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
         YouTubeSettingsSheet(onClose = {
             showSettings = false
             tabsVersion++
-            vm.selectTab(YouTubeSettings.visibleTabs(context).let { if (state.tab in it) state.tab else it.first() })
+            vm.selectTab(YouTubeSettings.visibleTabs().let { if (state.tab in it) state.tab else it.first() })
         })
     }
 

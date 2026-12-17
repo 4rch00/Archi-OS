@@ -1,5 +1,9 @@
 package com.nuvio.app.livetv.model
 
+import com.nuvio.app.core.auth.currentDeviceClientMetadata
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+
 /**
  * How smoothly each screen draws on this box, for the start-up report: the share of frames that
  * came too late (a stutter). Counted per screen and written as one line once a screen has been
@@ -31,8 +35,13 @@ object LiveSmoothness {
         }
     }
 
-    @Synchronized
+    private val lock = SynchronizedObject()
+
     fun frame(screen: String?, slow: Boolean) {
+        synchronized(lock) { record(screen, slow) }
+    }
+
+    private fun record(screen: String?, slow: Boolean) {
         val s = screen?.takeIf { it.isNotBlank() } ?: return
         if (s != current) {
             current?.let { report(it) }
@@ -49,8 +58,11 @@ object LiveSmoothness {
         val t = tallies[screen] ?: return
         if (t.frames < 300) return
         val pct = t.slow * 100.0 / t.frames
-        val shown = if (pct < 10) String.format(java.util.Locale.US, "%.1f", pct) else pct.toInt().toString()
-        LiveTvLoadReport.add("Smoothness: ${label(screen)} $shown% slow frames (${t.frames} frames, ${android.os.Build.MODEL})")
+        val shown = if (pct < 10) {
+            val tenths = kotlin.math.round(pct * 10).toInt()
+            "${tenths / 10}.${tenths % 10}"
+        } else pct.toInt().toString()
+        LiveTvLoadReport.add("Smoothness: ${label(screen)} $shown% slow frames (${t.frames} frames, ${currentDeviceClientMetadata().deviceName})")
         tallies.remove(screen)
     }
 }

@@ -171,18 +171,18 @@ private fun YouTubeSettingsBody() {
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_autoplay),
                 description = stringResource(Res.string.youtube_settings_autoplay_description),
-                checked = YouTubeSettings.autoplayNext(context),
+                checked = YouTubeSettings.autoplayNext(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setAutoplayNext(context, it) } }
+            ) { changed { YouTubeSettings.setAutoplayNext(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_continue_watching),
                 description = stringResource(Res.string.youtube_settings_continue_watching_description),
-                checked = YouTubeSettings.continueWatchingOnHome(context),
+                checked = YouTubeSettings.continueWatchingOnHome(),
                 isTablet = isTablet,
             ) {
                 changed {
-                    YouTubeSettings.setContinueWatchingOnHome(context, it)
+                    YouTubeSettings.setContinueWatchingOnHome(it)
                     YouTubeContinueWatchingRepository.refresh(context)
                 }
             }
@@ -190,9 +190,9 @@ private fun YouTubeSettingsBody() {
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_legacy_watch),
                 description = stringResource(Res.string.youtube_settings_legacy_watch_description),
-                checked = YouTubeSettings.legacyWatchPage(context),
+                checked = YouTubeSettings.legacyWatchPage(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setLegacyWatchPage(context, it) } }
+            ) { changed { YouTubeSettings.setLegacyWatchPage(it) } }
             SettingsGroupDivider(isTablet)
             SettingsNavigationRow(
                 title = stringResource(Res.string.youtube_settings_start_at),
@@ -200,7 +200,7 @@ private fun YouTubeSettingsBody() {
                 isTablet = isTablet,
                 trailingContent = {
                     Text(
-                        YouTubeSettings.qualityLabel(YouTubeSettings.preferredHeight(context)),
+                        YouTubeSettings.qualityLabel(YouTubeSettings.preferredHeight()),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -209,8 +209,7 @@ private fun YouTubeSettingsBody() {
                 val choices = YouTubeSettings.qualityChoices
                 changed {
                     YouTubeSettings.setPreferredHeight(
-                        context,
-                        choices[(choices.indexOf(YouTubeSettings.preferredHeight(context)) + 1) % choices.size],
+                        choices[(choices.indexOf(YouTubeSettings.preferredHeight()) + 1) % choices.size],
                     )
                 }
             }
@@ -221,7 +220,7 @@ private fun YouTubeSettingsBody() {
                 isTablet = isTablet,
                 trailingContent = {
                     Text(
-                        YouTubeSettings.codecLabel(YouTubeSettings.codecPreference(context)),
+                        YouTubeSettings.codecLabel(YouTubeSettings.codecPreference()),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -230,8 +229,7 @@ private fun YouTubeSettingsBody() {
                 val choices = YouTubeSettings.codecChoices
                 changed {
                     YouTubeSettings.setCodecPreference(
-                        context,
-                        choices[(choices.indexOf(YouTubeSettings.codecPreference(context)) + 1) % choices.size],
+                        choices[(choices.indexOf(YouTubeSettings.codecPreference()) + 1) % choices.size],
                     )
                 }
             }
@@ -239,33 +237,33 @@ private fun YouTubeSettingsBody() {
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_remember_tab),
                 description = stringResource(Res.string.youtube_settings_remember_tab_description),
-                checked = YouTubeSettings.rememberLastTab(context),
+                checked = YouTubeSettings.rememberLastTab(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setRememberLastTab(context, it) } }
+            ) { changed { YouTubeSettings.setRememberLastTab(it) } }
         }
 
         SettingsBlock(stringResource(Res.string.youtube_settings_section_sponsorblock), isTablet) {
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_skip_marked),
                 description = stringResource(Res.string.youtube_settings_skip_marked_description),
-                checked = YouTubeSettings.sponsorBlockEnabled(context),
+                checked = YouTubeSettings.sponsorBlockEnabled(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setSponsorBlockEnabled(context, it) } }
+            ) { changed { YouTubeSettings.setSponsorBlockEnabled(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_ask_before_skipping),
                 description = stringResource(Res.string.youtube_settings_ask_before_skipping_description),
-                checked = YouTubeSettings.sponsorAsk(context),
+                checked = YouTubeSettings.sponsorAsk(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setSponsorAsk(context, it) } }
+            ) { changed { YouTubeSettings.setSponsorAsk(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_show_notice),
                 description = null,
-                checked = YouTubeSettings.sponsorNotice(context),
+                checked = YouTubeSettings.sponsorNotice(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setSponsorNotice(context, it) } }
-            val on = YouTubeSettings.sponsorCategoriesOn(context)
+            ) { changed { YouTubeSettings.setSponsorNotice(it) } }
+            val on = YouTubeSettings.sponsorCategoriesOn()
             YouTubeSettings.sponsorCategories.forEach { (id, labelRes) ->
                 SettingsGroupDivider(isTablet)
                 SettingsSwitchRow(
@@ -273,7 +271,7 @@ private fun YouTubeSettingsBody() {
                     description = null,
                     checked = id in on,
                     isTablet = isTablet,
-                ) { changed { YouTubeSettings.setSponsorCategory(context, id, it) } }
+                ) { changed { YouTubeSettings.setSponsorCategory(id, it) } }
             }
         }
 
@@ -281,9 +279,9 @@ private fun YouTubeSettingsBody() {
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_feed_preview),
                 description = stringResource(Res.string.youtube_settings_feed_preview_description),
-                checked = YouTubeSettings.feedPreview(context),
+                checked = YouTubeSettings.feedPreview(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setFeedPreview(context, it) } }
+            ) { changed { YouTubeSettings.setFeedPreview(it) } }
             SettingsGroupDivider(isTablet)
             SettingsNavigationRow(
                 title = stringResource(Res.string.youtube_settings_content_region),
@@ -291,7 +289,7 @@ private fun YouTubeSettingsBody() {
                 isTablet = isTablet,
                 trailingContent = {
                     Text(
-                        contentRegionLabel(YouTubeSettings.contentRegion(context)),
+                        contentRegionLabel(YouTubeSettings.contentRegion()),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -301,42 +299,42 @@ private fun YouTubeSettingsBody() {
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_hide_shorts),
                 description = null,
-                checked = YouTubeSettings.hideShorts(context),
+                checked = YouTubeSettings.hideShorts(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setHideShorts(context, it) } }
+            ) { changed { YouTubeSettings.setHideShorts(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_hide_watched),
                 description = null,
-                checked = YouTubeSettings.hideWatched(context),
+                checked = YouTubeSettings.hideWatched(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setHideWatched(context, it) } }
+            ) { changed { YouTubeSettings.setHideWatched(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_hide_upcoming),
                 description = stringResource(Res.string.youtube_settings_hide_upcoming_description),
-                checked = YouTubeSettings.hideUpcoming(context),
+                checked = YouTubeSettings.hideUpcoming(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setHideUpcoming(context, it) } }
+            ) { changed { YouTubeSettings.setHideUpcoming(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_dearrow_titles),
                 description = stringResource(Res.string.youtube_settings_dearrow_titles_description),
-                checked = YouTubeSettings.deArrowTitles(context),
+                checked = YouTubeSettings.deArrowTitles(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setDeArrowTitles(context, it) } }
+            ) { changed { YouTubeSettings.setDeArrowTitles(it) } }
             SettingsGroupDivider(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.youtube_settings_dearrow_thumbnails),
                 description = stringResource(Res.string.youtube_settings_dearrow_thumbnails_description),
-                checked = YouTubeSettings.deArrowThumbnails(context),
+                checked = YouTubeSettings.deArrowThumbnails(),
                 isTablet = isTablet,
-            ) { changed { YouTubeSettings.setDeArrowThumbnails(context, it) } }
+            ) { changed { YouTubeSettings.setDeArrowThumbnails(it) } }
         }
 
         SettingsBlock(stringResource(Res.string.youtube_settings_section_tabs), isTablet) {
-            val hidden = YouTubeSettings.hiddenTabs(context)
-            val order = YouTubeSettings.tabOrder(context)
+            val hidden = YouTubeSettings.hiddenTabs()
+            val order = YouTubeSettings.tabOrder()
             order.forEachIndexed { i, tab ->
                 if (i > 0) SettingsGroupDivider(isTablet)
                 Row(
@@ -347,16 +345,16 @@ private fun YouTubeSettingsBody() {
                     IconButton(
                         enabled = i > 0,
                         onClick = {
-                            changed { YouTubeSettings.setTabOrder(context, order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }
+                            changed { YouTubeSettings.setTabOrder(order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }
                         },
                     ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(Res.string.settings_playback_toolbar_move_up)) }
                     IconButton(
                         enabled = i < order.lastIndex,
                         onClick = {
-                            changed { YouTubeSettings.setTabOrder(context, order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }
+                            changed { YouTubeSettings.setTabOrder(order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }
                         },
                     ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(Res.string.settings_playback_toolbar_move_down)) }
-                    Switch(checked = tab.name !in hidden, onCheckedChange = { changed { YouTubeSettings.setTabVisible(context, tab, it) } })
+                    Switch(checked = tab.name !in hidden, onCheckedChange = { changed { YouTubeSettings.setTabVisible(tab, it) } })
                 }
             }
         }
@@ -382,23 +380,23 @@ private fun YouTubeSettingsBody() {
                     placeholder = { Text(stringResource(Res.string.youtube_settings_hidden_word_placeholder)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
-                        if (word.isNotBlank()) changed { YouTubeSettings.addHiddenKeyword(context, word.trim()) }
+                        if (word.isNotBlank()) changed { YouTubeSettings.addHiddenKeyword(word.trim()) }
                         word = ""
                     }),
                 )
                 Button(onClick = {
-                    if (word.isNotBlank()) changed { YouTubeSettings.addHiddenKeyword(context, word.trim()) }
+                    if (word.isNotBlank()) changed { YouTubeSettings.addHiddenKeyword(word.trim()) }
                     word = ""
                 }) { Text(stringResource(Res.string.youtube_settings_add)) }
             }
-            YouTubeSettings.hiddenKeywords(context).forEachIndexed { i, kw ->
+            YouTubeSettings.hiddenKeywords().forEachIndexed { i, kw ->
                 SettingsGroupDivider(isTablet)
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(kw, Modifier.weight(1f))
-                    TextButton(onClick = { changed { YouTubeSettings.removeHiddenKeyword(context, kw) } }) {
+                    TextButton(onClick = { changed { YouTubeSettings.removeHiddenKeyword(kw) } }) {
                         Text(stringResource(Res.string.action_remove))
                     }
                 }
@@ -406,7 +404,7 @@ private fun YouTubeSettingsBody() {
         }
 
         SettingsBlock(stringResource(Res.string.youtube_settings_section_hidden_channels), isTablet) {
-            val channels = YouTubeSettings.hiddenChannels(context)
+            val channels = YouTubeSettings.hiddenChannels()
             if (channels.isEmpty()) {
                 Text(
                     stringResource(Res.string.youtube_settings_no_hidden_channels),
@@ -422,7 +420,7 @@ private fun YouTubeSettingsBody() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(name, Modifier.weight(1f))
-                    TextButton(onClick = { changed { YouTubeSettings.unhideChannel(context, id) } }) {
+                    TextButton(onClick = { changed { YouTubeSettings.unhideChannel(id) } }) {
                         Text(stringResource(Res.string.youtube_settings_show_again))
                     }
                 }
@@ -435,10 +433,10 @@ private fun YouTubeSettingsBody() {
     YouTubeSignInDialog(accounts, account)
     if (showRegion) {
         ContentRegionDialog(
-            current = YouTubeSettings.contentRegion(context),
+            current = YouTubeSettings.contentRegion(),
             onSelect = { region ->
                 changed {
-                    YouTubeSettings.setContentRegion(context, region)
+                    YouTubeSettings.setContentRegion(region)
                     YouTubeContentRegion.apply(context)
                 }
                 showRegion = false

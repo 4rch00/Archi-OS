@@ -7,6 +7,6 @@ import com.liskovsoft.googlecommon.common.locale.LocaleManager
 internal object YouTubeContentRegion {
     /** Applies the saved choice before the YouTube feeds load. */
     fun apply(context: Context) {
-        LocaleManager.setCountryOverride(YouTubeSettings.contentRegion(context).takeIf { it.isNotBlank() })
+        LocaleManager.setCountryOverride(YouTubeSettings.contentRegion().takeIf { it.isNotBlank() })
     }
 }

@@ -39,7 +39,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -143,8 +142,8 @@ private fun MusicHomeFeed(
             is MusicHomeSettingsRow.Service -> row.shelf.id in pinnedServiceIds
         }
     }
-    val compact = LocalConfiguration.current.screenWidthDp < 600
-    val short = LocalConfiguration.current.screenHeightDp < 560
+    val compact = rememberMusicScreenSizeDp().width < 600
+    val short = rememberMusicScreenSizeDp().height < 560
     val jumpBackTitle = stringResource(Res.string.music_ui_jump_back_in)
     val yourPlaylistsTitle = stringResource(Res.string.music_home_your_playlists)
     val playlistTrackLabels = localPlaylists.map {

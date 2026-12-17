@@ -239,7 +239,7 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
             _state.update { it.copy(message = runBlocking { getString(Res.string.youtube_ui_no_channel_hide) }) }
             return
         }
-        YouTubeSettings.hideChannel(context, id, info.author.ifBlank { runBlocking { getString(Res.string.youtube_ui_this_channel) } })
+        YouTubeSettings.hideChannel(id, info.author.ifBlank { runBlocking { getString(Res.string.youtube_ui_this_channel) } })
         _state.update { it.copy(message = runBlocking { getString(Res.string.youtube_ui_hidden_channel, info.author) }) }
     }
 

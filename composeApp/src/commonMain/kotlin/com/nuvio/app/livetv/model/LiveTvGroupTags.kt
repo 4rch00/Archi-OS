@@ -1,7 +1,6 @@
 package com.nuvio.app.livetv.model
 
-import java.text.Normalizer
-import java.util.Locale
+import com.nuvio.app.music.engine.data.platformNormalizeNfd
 
 /**
  * Tags taken from channel group titles ("US | Entertainment", "AR | Arabic", "Sky Sports AR").
@@ -51,7 +50,7 @@ internal object LiveTvGroupTags {
             tokens.forEach { raw ->
                 val key = normalize(raw)
                 if (!isUseful(key)) return@forEach
-                labels.putIfAbsent(key, raw)
+                if (key !in labels) labels[key] = raw
                 channelKeys.getOrPut(key) { HashSet() } += channel.key
                 groupIds.getOrPut(key) { HashSet() } += channel.groupId
             }
@@ -127,7 +126,7 @@ internal object LiveTvGroupTags {
         value.trim().lowercase().replace(whitespace, " ")
 
     private fun fold(value: String): String =
-        Normalizer.normalize(value, Normalizer.Form.NFD)
+        platformNormalizeNfd(value)
             .replace(accents, "")
             .trim()
             .lowercase()
@@ -159,12 +158,9 @@ internal object LiveTvGroupTags {
      */
     private val countryWords: Set<String> by lazy {
         val out = HashSet<String>()
-        for (code in Locale.getISOCountries()) {
+        for ((code, name) in isoCountryNames) {
             out += fold(code)
-            for (locale in listOf(Locale.ENGLISH, Locale.getDefault())) {
-                val name = Locale("", code).getDisplayCountry(locale)
-                if (name.isNotBlank()) out += fold(name)
-            }
+            if (name.isNotBlank()) out += fold(name)
         }
         out += listOf(
             "uk", "usa", "uae", "ksa", "tur", "turkiye", "czech republic", "north macedonia",

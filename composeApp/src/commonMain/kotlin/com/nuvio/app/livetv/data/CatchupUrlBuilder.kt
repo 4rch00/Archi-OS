@@ -1,10 +1,12 @@
 package com.nuvio.app.livetv.data
 
 import com.nuvio.app.livetv.model.CatchupInfo
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * Builds archive (catch-up) URLs for the common provider formats:
@@ -24,7 +26,7 @@ object CatchupUrlBuilder {
         catchup: CatchupInfo,
         startMs: Long,
         stopMs: Long,
-        nowMs: Long = System.currentTimeMillis(),
+        nowMs: Long = Clock.System.now().toEpochMilliseconds(),
         /** Xtream: ask for HLS (.m3u8) instead of TS. */
         preferHls: Boolean = false,
         /** Xtream: the server's time zone (catch-up times are in server time). */
@@ -84,10 +86,10 @@ object CatchupUrlBuilder {
         val (host, user, pass, id) = m.destructured
         // HLS (.m3u8) replays come with a length, so the seek bar and skipping work properly.
         val ext = if (preferHls) ".m3u8" else m.groupValues[5].ifEmpty { ".ts" }
-        val fmt = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US)
-        serverTimezone?.takeIf { it.isNotBlank() }?.let { fmt.timeZone = java.util.TimeZone.getTimeZone(it) }
+        val zone = serverTimezone?.takeIf { it.isNotBlank() }?.let { zoneOf(it) ?: TimeZone.UTC }
+            ?: TimeZone.currentSystemDefault()
         val minutes = (duration / 60).coerceAtLeast(1)
-        return "$host/timeshift/$user/$pass/$minutes/${fmt.format(Date(startMs))}/$id$ext$query"
+        return "$host/timeshift/$user/$pass/$minutes/${formatStamp(startMs, zone)}/$id$ext$query"
     }
 
     /**
@@ -133,14 +135,13 @@ object CatchupUrlBuilder {
         // timeshift.php form (some panels only answer this).
         out += "$host/streaming/timeshift.php?username=$user&password=$pass&stream=$id&start=$stamp&duration=$minutes"
         // Same request with the time written in the other clock (server vs device).
-        val fmt = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US)
-        val serverZone = serverTimezone?.takeIf { it.isNotBlank() }?.let { java.util.TimeZone.getTimeZone(it) }
-        fmt.timeZone = serverZone ?: java.util.TimeZone.getDefault()
-        val startMs = runCatching { fmt.parse(stamp)?.time }.getOrNull()
+        val serverZone = serverTimezone?.takeIf { it.isNotBlank() }?.let { zoneOf(it) ?: TimeZone.UTC }
+        val startMs = parseStamp(stamp, serverZone ?: TimeZone.currentSystemDefault())
         if (startMs != null) {
-            val other = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.US).apply {
-                timeZone = if (serverZone != null) java.util.TimeZone.getDefault() else java.util.TimeZone.getTimeZone("UTC")
-            }.format(Date(startMs))
+            val other = formatStamp(
+                startMs,
+                if (serverZone != null) TimeZone.currentSystemDefault() else TimeZone.UTC
+            )
             if (other != stamp) out += "$host/timeshift/$user/$pass/$minutes/$other/$id${ext.ifEmpty { ".ts" }}$query"
         }
         out.remove(url)
@@ -184,32 +185,67 @@ object CatchupUrlBuilder {
             out = out.replace("\${$k}", v.toString()).replace("{$k}", v.toString())
         }
         // Bare {Y}{m}{d}{H}{M}{S} refer to the program start in local time.
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = start * 1000 }
+        val local = Instant.fromEpochMilliseconds(start * 1000).toLocalDateTime(TimeZone.currentSystemDefault())
         out = out
-            .replace("{Y}", "%04d".format(cal.get(java.util.Calendar.YEAR)))
-            .replace("{m}", "%02d".format(cal.get(java.util.Calendar.MONTH) + 1))
-            .replace("{d}", "%02d".format(cal.get(java.util.Calendar.DAY_OF_MONTH)))
-            .replace("{H}", "%02d".format(cal.get(java.util.Calendar.HOUR_OF_DAY)))
-            .replace("{M}", "%02d".format(cal.get(java.util.Calendar.MINUTE)))
-            .replace("{S}", "%02d".format(cal.get(java.util.Calendar.SECOND)))
+            .replace("{Y}", year4(local.year))
+            .replace("{m}", two(local.month.ordinal + 1))
+            .replace("{d}", two(local.day))
+            .replace("{H}", two(local.hour))
+            .replace("{M}", two(local.minute))
+            .replace("{S}", two(local.second))
         return out
     }
 
     private fun formatPattern(pattern: String, epochSec: Long): String {
-        val javaPattern = buildString {
-            pattern.forEach { c ->
-                append(
-                    when (c) {
-                        'Y' -> "yyyy"; 'm' -> "MM"; 'd' -> "dd"
-                        'H' -> "HH"; 'M' -> "mm"; 'S' -> "ss"
-                        else -> if (c.isLetter()) "'$c'" else c.toString()
-                    }
-                )
-            }
-        }
         return runCatching {
-            SimpleDateFormat(javaPattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-                .format(Date(epochSec * 1000))
+            val dt = Instant.fromEpochMilliseconds(epochSec * 1000).toLocalDateTime(TimeZone.UTC)
+            buildString {
+                pattern.forEach { c ->
+                    when (c) {
+                        'Y' -> append(year4(dt.year))
+                        'm' -> append(two(dt.month.ordinal + 1))
+                        'd' -> append(two(dt.day))
+                        'H' -> append(two(dt.hour))
+                        'M' -> append(two(dt.minute))
+                        'S' -> append(two(dt.second))
+                        else -> append(c)
+                    }
+                }
+            }
         }.getOrDefault(epochSec.toString())
+    }
+
+    private fun two(value: Int): String = if (value in 0..9) "0$value" else value.toString()
+
+    private fun year4(value: Int): String = value.toString().padStart(4, '0')
+
+    private fun formatStamp(epochMs: Long, zone: TimeZone): String {
+        val dt = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(zone)
+        return "${year4(dt.year)}-${two(dt.month.ordinal + 1)}-${two(dt.day)}:${two(dt.hour)}-${two(dt.minute)}"
+    }
+
+    private val STAMP = Regex("""^(\d{1,4})-(\d{1,2})-(\d{1,2}):(\d{1,2})-(\d{1,2})$""")
+
+    private fun parseStamp(value: String, zone: TimeZone): Long? = runCatching {
+        val m = STAMP.matchEntire(value) ?: return@runCatching null
+        val (y, mo, d, h, mi) = m.destructured
+        LocalDateTime(y.toInt(), mo.toInt(), d.toInt(), h.toInt(), mi.toInt(), 0, 0)
+            .toInstant(zone).toEpochMilliseconds()
+    }.getOrNull()
+
+    private val GMT_OFFSET = Regex("""^(?:GMT|UTC)?\s*([+-])(\d{1,2})(?::?(\d{2}))?$""", RegexOption.IGNORE_CASE)
+
+    /** A named or fixed-offset zone; null for blank, UTC for names the platform doesn't know (like TimeZone.getTimeZone). */
+    private fun zoneOf(name: String?): TimeZone? {
+        val n = name?.trim().orEmpty()
+        if (n.isEmpty()) return null
+        runCatching { TimeZone.of(n) }.getOrNull()?.let { return it }
+        GMT_OFFSET.matchEntire(n)?.let { m ->
+            val sign = if (m.groupValues[1] == "-") "-" else "+"
+            val hours = m.groupValues[2].padStart(2, '0')
+            val minutes = m.groupValues[3].ifEmpty { "00" }.padStart(2, '0')
+            runCatching { TimeZone.of("$sign$hours:$minutes") }.getOrNull()?.let { return it }
+        }
+        return TimeZone.UTC
     }
 }

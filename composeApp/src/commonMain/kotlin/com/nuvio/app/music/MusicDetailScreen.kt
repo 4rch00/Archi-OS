@@ -43,7 +43,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -236,7 +235,7 @@ private fun MusicDetailHeader(
         label = stringResource(Res.string.music_ui_musicdetaildownloadprogress)
     )
 
-    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val compact = rememberMusicScreenSizeDp().width < 600
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

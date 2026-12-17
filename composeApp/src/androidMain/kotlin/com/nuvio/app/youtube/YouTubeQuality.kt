@@ -36,7 +36,7 @@ fun ExoPlayer.pinnedHeight(): Int {
 
 /** Tells the player which video format to prefer when a size comes in several. */
 fun ExoPlayer.applyCodecPreference(context: Context) {
-    val order = YouTubeSettings.codecMimeOrder(context)
+    val order = YouTubeSettings.codecMimeOrder()
     trackSelectionParameters = trackSelectionParameters.buildUpon()
         .setPreferredVideoMimeTypes(*order.toTypedArray())
         .build()
@@ -46,7 +46,7 @@ fun ExoPlayer.applyCodecPreference(context: Context) {
 fun ExoPlayer.selectQuality(context: Context, height: Int) {
     val params = trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
     if (height > 0) {
-        val order = YouTubeSettings.codecMimeOrder(context)
+        val order = YouTubeSettings.codecMimeOrder()
         var bestGroup: androidx.media3.common.TrackGroup? = null
         var bestIndex = -1
         var bestBitrate = -1
@@ -84,7 +84,7 @@ fun YouTubeQualityEffect(videoId: String) {
             if (heights.isEmpty()) return
             applied = true
             player.applyCodecPreference(context)
-            val preferred = YouTubeSettings.preferredHeight(context)
+            val preferred = YouTubeSettings.preferredHeight()
             if (preferred > 0) {
                 player.selectQuality(context, heights.firstOrNull { it <= preferred } ?: heights.last())
             }
@@ -108,7 +108,7 @@ fun YouTubeSpeedEffect(videoId: String) {
         fun apply() {
             if (applied) return
             applied = true
-            val saved = YouTubeSettings.playbackSpeed(context)
+            val saved = YouTubeSettings.playbackSpeed()
             if (saved > 0f && saved != 1f) player.setPlaybackSpeed(saved)
         }
         val listener = object : Player.Listener {
@@ -117,7 +117,7 @@ fun YouTubeSpeedEffect(videoId: String) {
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-                if (applied) YouTubeSettings.setPlaybackSpeed(context, playbackParameters.speed)
+                if (applied) YouTubeSettings.setPlaybackSpeed(playbackParameters.speed)
             }
         }
         player.addListener(listener)

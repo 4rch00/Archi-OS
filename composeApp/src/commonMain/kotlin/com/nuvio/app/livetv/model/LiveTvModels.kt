@@ -1,5 +1,15 @@
 package com.nuvio.app.livetv.model
 
+import com.nuvio.app.core.auth.currentDeviceClientMetadata
+import io.ktor.http.Url
+import io.ktor.http.decodeURLQueryComponent
+import io.ktor.http.encodeURLParameter
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
 /**
  * A user-added M3U playlist. Xtream Codes logins are stored as a playlist too; the
  * URL is built from the server, username and password when the source is refreshed.
@@ -100,7 +110,7 @@ data class PlaylistSource(
     /** Just scheme://host:port, even if a full link (get.php?..., player_api.php, /c/) was pasted. */
     fun xtreamBase(): String = cleanXtreamServer(xtreamServer)
 
-    private fun enc(s: String) = java.net.URLEncoder.encode(s.trim(), "UTF-8")
+    private fun enc(s: String) = s.trim().encodeURLParameter(spaceToPlus = true)
 
     companion object {
         /** [sourceType] of an add-on channel list. */
@@ -149,11 +159,17 @@ data class PlaylistSource(
             var s = tidyLink(fixed)
             if (s.isEmpty()) return s
             if (!s.startsWith("http://", true) && !s.startsWith("https://", true)) s = "http://$s"
+            if (s.any { it.isWhitespace() || it.code < 0x20 }) return s.trimEnd('/')
             return runCatching {
-                val u = java.net.URI(s)
-                val host = u.host ?: return@runCatching s.trimEnd('/')
-                val port = if (u.port > 0) ":${u.port}" else ""
-                "${u.scheme.lowercase()}://$host$port"
+                val schemeEnd = s.indexOf("://")
+                val normalized = s.substring(0, schemeEnd).lowercase() + s.substring(schemeEnd)
+                val authority = normalized.substring(schemeEnd + 3)
+                    .substringBefore('/').substringBefore('?').substringBefore('#')
+                if (authority.isEmpty()) return@runCatching s.trimEnd('/')
+                val u = Url(normalized)
+                val host = u.host.takeIf { it.isNotEmpty() } ?: return@runCatching s.trimEnd('/')
+                val port = if (u.specifiedPort > 0) ":${u.specifiedPort}" else ""
+                "${u.protocol.name}://$host$port"
             }.getOrDefault(s.trimEnd('/'))
         }
 
@@ -162,7 +178,7 @@ data class PlaylistSource(
             val query = raw.substringAfter('?', "")
             if (query.isEmpty()) return null
             val params = query.split('&').associate {
-                it.substringBefore('=').lowercase() to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+                it.substringBefore('=').lowercase() to it.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true)
             }
             val user = params["username"].orEmpty()
             val pass = params["password"].orEmpty()
@@ -296,16 +312,18 @@ data class PlaylistAccount(
     val checkedAtMs: Long = 0L
 ) {
     /** Whole days left (0 on the last day), or null with no expiry date. */
-    fun daysLeft(now: Long = System.currentTimeMillis()): Long? =
+    fun daysLeft(now: Long = Clock.System.now().toEpochMilliseconds()): Long? =
         if (expiresAtMs > 0) ((expiresAtMs - now) / 86_400_000L).coerceAtLeast(0) else null
 
     /** Seven days or less to go. */
-    fun expiringSoon(now: Long = System.currentTimeMillis()): Boolean = (daysLeft(now) ?: Long.MAX_VALUE) <= 7
+    fun expiringSoon(now: Long = Clock.System.now().toEpochMilliseconds()): Boolean = (daysLeft(now) ?: Long.MAX_VALUE) <= 7
 
     /** "12 Mar 2027 (148 days)", "20 Oct 2026 (today)", or null. */
-    fun expiryLabel(now: Long = System.currentTimeMillis()): String? {
+    fun expiryLabel(now: Long = Clock.System.now().toEpochMilliseconds()): String? {
         val days = daysLeft(now) ?: return null
-        val date = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(expiresAtMs))
+        val dt = Instant.fromEpochMilliseconds(expiresAtMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val month = expiryMonths[dt.month.ordinal]
+        val date = "${dt.day} $month ${dt.year.toString().padStart(4, '0')}"
         val left = when {
             expiresAtMs <= now -> "expired"
             days == 0L -> "today"
@@ -315,6 +333,8 @@ data class PlaylistAccount(
         return "$date ($left)"
     }
 }
+
+private val expiryMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 data class LiveTvSettings(
     val showInSidebar: Boolean = true,
@@ -854,16 +874,16 @@ object LiveTvLoadReport {
     val buildLine: String
         get() = "Build: kit $KIT_STAMP · Nuvio mobile"
 
-    private val startedAt = System.currentTimeMillis()
+    private val startedAt = Clock.System.now().toEpochMilliseconds()
     val lines = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
     fun add(text: String) {
-        val t = (System.currentTimeMillis() - startedAt) / 100 / 10.0
+        val t = (Clock.System.now().toEpochMilliseconds() - startedAt) / 100 / 10.0
         lines.value = (lines.value + "+${t}s  $text").takeLast(160)
     }
 
     /** The device, for the top of the short report. */
     val deviceLine: String
-        get() = "Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+        get() = currentDeviceClientMetadata().let { "${it.platform} · ${it.deviceName}" }
 
     /**
      * The report cut down to fit one Discord message (2,000 characters) without losing what
@@ -899,7 +919,10 @@ object ReportShortener {
             val secs = m?.groupValues?.get(1)?.toDoubleOrNull()
             val time = when {
                 secs == null -> ""
-                secs < 10 -> "%.1fs".format(java.util.Locale.US, secs)
+                secs < 10 -> {
+                    val tenths = kotlin.math.round(secs * 10).toInt()
+                    "${tenths / 10}.${tenths % 10}s"
+                }
                 else -> "${secs.toLong()}s"
             }
             var text = if (m != null) raw.substring(m.value.length) else raw

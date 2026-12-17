@@ -378,7 +378,7 @@ class OnDemandRepository(
         if (!file.exists()) error("the playlist hasn't been downloaded yet")
         // Only movie and episode links are kept, so a huge channel list isn't held in memory.
         val parsed = file.bufferedReader().use { reader ->
-            M3uParser.parse(reader) { url -> LiveTvRepository.isVodEntry(url) }
+            M3uParser.parse(reader.lineSequence()) { url -> LiveTvRepository.isVodEntry(url) }
         }
         val categories = LinkedHashMap<String, String>()
         fun groupOf(entry: com.nuvio.app.livetv.data.M3uEntry): String =

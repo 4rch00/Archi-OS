@@ -78,7 +78,7 @@ fun YouTubePlayerOverlay(
     if (YouTubeSession.chatOn) YouTubeChatOverlay(videoId)
     val vm = YouTubeSession.feed ?: return
     val next by vm.upNext.collectAsStateWithLifecycle()
-    val autoplay = YouTubeSettings.autoplayNext(context)
+    val autoplay = YouTubeSettings.autoplayNext()
     val remaining = durationMs - positionMs
     // A live stream has no end to run up to.
     val live = YouTubePlayerHandle.player?.isCurrentMediaItemLive == true

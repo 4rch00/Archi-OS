@@ -62,7 +62,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +110,7 @@ internal fun MusicPartyScreen(onClose: () -> Unit) {
             .background(MusicPalette.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        val compact = LocalConfiguration.current.screenWidthDp < 600
+        val compact = rememberMusicScreenSizeDp().width < 600
         Column(
             Modifier
                 .fillMaxSize()

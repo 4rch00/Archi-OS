@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -181,7 +182,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                                     working = true
                                     report("")
                                     scope.launch {
-                                        val result = withContext(Dispatchers.IO) {
+                                        val result = withContext(musicIoDispatcher) {
                                             MusicAddonRegistry.add(url)
                                         }
                                         result.fold(
@@ -296,7 +297,7 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
                                         testingId = addon.id
                                         report("")
                                         scope.launch {
-                                            val result = withContext(Dispatchers.IO) {
+                                            val result = withContext(musicIoDispatcher) {
                                                 MusicAddonRegistry.test(addon.baseUrl)
                                             }
                                             result.fold(

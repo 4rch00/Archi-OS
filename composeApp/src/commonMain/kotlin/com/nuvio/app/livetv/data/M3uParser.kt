@@ -1,7 +1,10 @@
 package com.nuvio.app.livetv.data
 
 import com.nuvio.app.livetv.model.CatchupInfo
-import java.io.BufferedReader
+import io.ktor.http.decodeURLQueryComponent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** Raw channel entry as read from a playlist, before numbering and keying. */
 data class M3uEntry(
@@ -32,7 +35,7 @@ object M3uParser {
     private val attrRegex = Regex("""([A-Za-z0-9_\-]+)\s*=\s*"([^"]*)"""")
     private val attrRegexUnquoted = Regex("""([A-Za-z0-9_\-]+)\s*=\s*([^\s",]+)""")
 
-    fun parse(reader: BufferedReader, keepUrl: (String) -> Boolean = { true }): M3uPlaylist {
+    fun parse(lines: Sequence<String>, keepUrl: (String) -> Boolean = { true }): M3uPlaylist {
         val epgUrls = mutableListOf<String>()
         val entries = ArrayList<M3uEntry>(4096)
 
@@ -45,7 +48,7 @@ object M3uParser {
         // used for every channel that doesn't set its own.
         val headerCatchup = mutableMapOf<String, String>()
 
-        reader.lineSequence().forEach { rawLine ->
+        lines.forEach { rawLine ->
             val line = rawLine.trim().removePrefix("\uFEFF")
             if (line.isEmpty()) return@forEach
             when {
@@ -88,8 +91,11 @@ object M3uParser {
                 }
                 // TiviMate-style request headers: #EXTHTTP:{"User-Agent":"…","Referer":"…"}
                 line.startsWith("#EXTHTTP:", ignoreCase = true) -> runCatching {
-                    val o = org.json.JSONObject(line.substringAfter(':'))
-                    o.keys().forEach { k -> pendingHeaders[normalizeHeader(k)] = o.optString(k) }
+                    val o = Json.parseToJsonElement(line.substringAfter(':')).jsonObject
+                    o.forEach { (k, v) ->
+                        val value = (v as? JsonPrimitive)?.content ?: v.toString()
+                        pendingHeaders[normalizeHeader(k)] = value
+                    }
                 }
                 line.startsWith("#") -> Unit
                 else -> {
@@ -102,7 +108,7 @@ object M3uParser {
                             if (!v.isNullOrBlank()) v.split('&').forEach { part ->
                                 val k = part.substringBefore('=').trim()
                                 if (k.isNotEmpty()) pendingHeaders[normalizeHeader(k)] =
-                                    runCatching { java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8") }.getOrDefault(part.substringAfter('=', ""))
+                                    runCatching { part.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true) }.getOrDefault(part.substringAfter('=', ""))
                             }
                         }
                         // Skip entries the caller doesn't need before building all their metadata.
@@ -145,13 +151,13 @@ object M3uParser {
         val headers = LinkedHashMap<String, String>()
         parts.getOrNull(1)?.takeIf { it.contains('=') }?.split('&')?.forEach { h ->
             val k = h.substringBefore('=').trim()
-            if (k.isNotEmpty()) headers[normalizeHeader(k)] = java.net.URLDecoder.decode(h.substringAfter('=', ""), "UTF-8")
+            if (k.isNotEmpty()) headers[normalizeHeader(k)] = h.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true)
         }
         // Newer Kodi style: license request headers on their own line.
         props["license_headers"]?.takeIf { it.isNotBlank() }?.split('&')?.forEach { h ->
             val k = h.substringBefore('=').trim()
             if (k.isNotEmpty()) headers[normalizeHeader(k)] =
-                runCatching { java.net.URLDecoder.decode(h.substringAfter('=', ""), "UTF-8") }.getOrDefault(h.substringAfter('=', ""))
+                runCatching { h.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true) }.getOrDefault(h.substringAfter('=', ""))
         }
         if (license.isBlank() && scheme != "clearkey") return null
         return com.nuvio.app.livetv.model.DrmInfo(
@@ -181,7 +187,7 @@ object M3uParser {
             url = urlLine.substring(0, pipe)
             urlLine.substring(pipe + 1).split('&').forEach { part ->
                 val k = part.substringBefore('=').trim()
-                val v = java.net.URLDecoder.decode(part.substringAfter('=', ""), "UTF-8")
+                val v = part.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true)
                 if (k.isNotEmpty()) headers[normalizeHeader(k)] = v
             }
         }

@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,7 +112,7 @@ private fun MoodList(
     modifier: Modifier = Modifier
 ) {
     val firstMoodFocus = remember { FocusRequester() }
-    val screenWidth = LocalConfiguration.current.screenWidthDp
+    val screenWidth = rememberMusicScreenSizeDp().width
     val columns = if (screenWidth < 600) 2 else 3
     val gridPadding = if (screenWidth < 600) 16.dp else 26.dp
     val artistLabel = stringResource(Res.string.music_ui_artist)
@@ -248,7 +247,7 @@ private fun curatedSongShelf(title: String, songs: List<Song>, subtitle: String 
 
 @Composable
 private fun ExploreHeader() {
-    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val compact = rememberMusicScreenSizeDp().width < 600
     Column(
         Modifier.fillMaxWidth().padding(
             start = if (compact) 24.dp else 26.dp,

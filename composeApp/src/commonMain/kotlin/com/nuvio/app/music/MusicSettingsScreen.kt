@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
@@ -148,7 +147,7 @@ internal fun MusicSettingsScreen(onClose: () -> Unit) {
             .background(MusicPalette.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        val compact = LocalConfiguration.current.screenWidthDp < 600
+        val compact = rememberMusicScreenSizeDp().width < 600
         Column(
             Modifier
                 .fillMaxSize()

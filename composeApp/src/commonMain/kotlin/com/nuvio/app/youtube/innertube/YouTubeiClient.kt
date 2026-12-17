@@ -1,0 +1,432 @@
+package com.nuvio.app.youtube.innertube
+
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+private const val INNERTUBE_BASE = "https://www.youtube.com/youtubei/v1"
+private const val HOME_BROWSE_ID = "FEwhat_to_watch"
+private const val VIDEO_SEARCH_PARAMS = "EgIQAQ%3D%3D"
+private const val SHORTS_SEARCH_PARAMS = "EgIYAQ%3D%3D"
+private const val MAX_REMEMBERED_TOKENS = 128
+
+/**
+ * Multiplatform, anonymous YouTube InnerTube client for the native OneTube section.
+ *
+ * Sends JSON `POST` requests to `https://www.youtube.com/youtubei/v1/<endpoint>?prettyPrint=false&key=...`
+ * with the `ANDROID_VR` client (Quest 3, verified live) as primary and the `WEB` client as fallback.
+ * Both `hl`/`gl` come from [localeTag] (defaults to `en`/`US`).
+ *
+ * ### Live verification (curl/Python probes against youtube.com while building this file)
+ * - **ANDROID_VR** answered HTTP 200 with usable payloads for:
+ *   - `browse` `browseId=FEwhat_to_watch` -> `contents.singleColumnBrowseResultsRenderer.tabs[0]...sectionListRenderer.contents[].shelfRenderer`
+ *     (67 `compactVideoRenderer` items across 5 shelves) and its continuation via
+ *     `continuationContents.sectionListContinuation.contents[].shelfRenderer`.
+ *   - `search` `query=...&params=EgIQAQ%3D%3D` -> `contents.sectionListRenderer.contents[0].itemSectionRenderer.contents[].compactVideoRenderer`
+ *     (20 videos); continuation token in `itemSectionRenderer.continuations[0].nextContinuationData.continuation`,
+ *     continuation page in `continuationContents.itemSectionContinuation.contents[]` (19 videos).
+ *   - `next` `videoId=dQw4w9WgXcQ` (normal video) and `videoId=Mfm4BU605KA` (live stream) ->
+ *     `singleColumnWatchNextResults.results.watchNextTabbedResultsRenderer.tabs[0]...videoMetadataRenderer`
+ *     + related `compactVideoRenderer` items in `tabs[1]`; related continuation via
+ *     `continuationContents.itemSectionContinuation.contents[]` (20 videos).
+ *   - Comments: `next` with the comments token from `engagementPanels[0]` ->
+ *     `continuationContents.sectionListContinuation.contents[1].itemSectionRenderer.contents[].commentThreadRenderer.comment.commentRenderer`
+ *     (20 comments), next page via `itemSectionRenderer.continuations[0].nextContinuationData.continuation`.
+ * - **WEB** answered HTTP 200 and was verified for:
+ *   - `search` `params=EgIQAQ%3D%3D` -> `twoColumnSearchResultsRenderer...` with classic `videoRenderer` rows (20);
+ *     `params=EgIYAQ%3D%3D` (Shorts) -> `gridShelfViewModel.contents[].shortsLockupViewModel` (25 Shorts);
+ *     continuation via `onResponseReceivedCommands[].appendContinuationItemsAction.continuationItems[]`.
+ *   - `next` `videoId=dQw4w9WgXcQ` -> `twoColumnWatchNextResults.results.results.contents[]`
+ *     (`videoPrimaryInfoRenderer`, `videoSecondaryInfoRenderer`), related `lockupViewModel` rows in
+ *     `secondaryResults.secondaryResults.results[]`, and continuation via `onResponseReceivedEndpoints[]`.
+ *   - Comments continuation via `onResponseReceivedEndpoints[].reloadContinuationItemsCommand` +
+ *     `frameworkUpdates...commentEntityPayload`.
+ *   - `browse` `FEwhat_to_watch` returned only a `feedNudgeRenderer` (no items) anonymously, so WEB is a
+ *     parser-supported fallback but ANDROID_VR is the working Home client. `browseId` values other than
+ *     `FEwhat_to_watch` (e.g. `FEshorts`, `FEtrending`) were rejected by ANDROID_VR with HTTP 400 in testing.
+ *   - The `IOS` client still answered but returns ViewModel/elementRenderer shapes (`compactVideoModel`),
+ *     so it was not used.
+ *
+ * ### Session state
+ * - `visitorData` is captured from `responseContext.visitorData` and replayed in the client context and
+ *   `X-Goog-Visitor-Id` header. This matters: an anonymous ANDROID_VR Home continuation called without a
+ *   visitor id came back empty (with a refresh token); with `visitorData` it returned the shelves directly.
+ * - Continuation tokens are remembered together with the client config that issued them, so
+ *   continuation calls (`search`, `next`, `browse`) automatically go back to the issuing client.
+ *   Tokens are only valid for the life of this client instance (they are not persisted).
+ *
+ * `Result`-returning convenience helpers live on [YouTubei]; for a non-default locale construct
+ * `YouTubeiClient(localeTag)` and use the raw `JsonObject` methods with [YouTubeiParser].
+ */
+class YouTubeiClient(
+    localeTag: String = "en-US",
+) {
+    private val hl: String
+    private val gl: String
+
+    @Volatile
+    private var visitorData: String? = null
+
+    private val tokenClients = LinkedHashMap<String, YtClientKind>()
+    private val tokenLock = Mutex()
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private val http by lazy {
+        HttpClient(createMusicHttpClientEngine()) {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 20_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 20_000
+            }
+        }
+    }
+
+    init {
+        val (language, region) = localeParts(localeTag)
+        hl = language
+        gl = region
+    }
+
+    // ---- Public raw API (returns the parsed JSON envelope) --------------------
+
+    /**
+     * `POST youtubei/v1/browse`. Pass [browseId] (e.g. `FEwhat_to_watch`) or [continuation] (or both).
+     * Verified live: `FEwhat_to_watch` + continuation with ANDROID_VR.
+     */
+    suspend fun browse(browseId: String, params: String? = null, continuation: String? = null): JsonObject {
+        val id = browseId.trim()
+        if (continuation.isNullOrBlank() && id.isEmpty()) throw IllegalArgumentException("browseId is blank")
+        val order = clientsFor(continuation)
+        return post("browse", order) {
+            if (!continuation.isNullOrBlank()) {
+                put("continuation", continuation)
+                if (id.isNotEmpty()) put("browseId", id)
+            } else {
+                put("browseId", id)
+                params?.cleanOrNull()?.let { put("params", it) }
+            }
+        }.json
+    }
+
+    /**
+     * `POST youtubei/v1/search`. When [continuation] is non-null, [query] is ignored and only the
+     * continuation token is sent (verified live for ANDROID_VR and WEB search continuations).
+     */
+    suspend fun search(query: String, params: String? = null, continuation: String? = null): JsonObject {
+        val q = query.trim()
+        if (continuation.isNullOrBlank() && q.isEmpty()) throw IllegalArgumentException("query is blank")
+        val order = clientsFor(continuation)
+        return post("search", order) {
+            if (!continuation.isNullOrBlank()) {
+                put("continuation", continuation)
+            } else {
+                put("query", q)
+                params?.cleanOrNull()?.let { put("params", it) }
+            }
+        }.json
+    }
+
+    /**
+     * Shorts search. Uses the WEB client first because it is the config that honours the Shorts filter
+     * (`params=EgIYAQ%3D%3D`, verified live); ANDROID_VR ignores that filter and returns regular videos.
+     */
+    suspend fun searchShorts(query: String, continuation: String? = null): JsonObject {
+        val q = query.trim()
+        if (continuation.isNullOrBlank() && q.isEmpty()) throw IllegalArgumentException("query is blank")
+        val order = listOf(WEB_CLIENT) + clientsFor(continuation).filter { it.kind != YtClientKind.WEB }
+        return post("search", order) {
+            if (!continuation.isNullOrBlank()) {
+                put("continuation", continuation)
+            } else {
+                put("query", q)
+                put("params", SHORTS_SEARCH_PARAMS)
+            }
+        }.json
+    }
+
+    /**
+     * `POST youtubei/v1/next`. Used for watch metadata, related-video pages and comments pages:
+     * - watch: `next(videoId)`
+     * - related page: `next(videoId, continuation = relatedContinuation)`
+     * - comments page: `next(videoId = "", continuation = commentsContinuation)`
+     */
+    suspend fun next(videoId: String, playlistId: String? = null, continuation: String? = null): JsonObject {
+        val id = videoId.trim()
+        if (continuation.isNullOrBlank() && id.isEmpty()) throw IllegalArgumentException("videoId is blank")
+        val order = clientsFor(continuation)
+        return post("next", order) {
+            if (!continuation.isNullOrBlank()) {
+                put("continuation", continuation)
+                if (id.isNotEmpty()) put("videoId", id)
+            } else {
+                put("videoId", id)
+                playlistId?.cleanOrNull()?.let { put("playlistId", it) }
+            }
+        }.json
+    }
+
+    // ---- Request plumbing -----------------------------------------------------
+
+    private suspend fun post(
+        endpoint: String,
+        clients: List<ClientConfig>,
+        body: JsonObjectBuilder.() -> Unit,
+    ): YtResponse {
+        var lastError: Throwable? = null
+        for (config in clients) {
+            try {
+                val root = requestOnce(config, endpoint, body)
+                root.o("responseContext").s("visitorData")?.cleanOrNull()?.let { visitorData = it }
+                rememberTokens(root, config.kind)
+                return YtResponse(root, config.kind)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException("YouTube $endpoint request failed for every client")
+    }
+
+    private suspend fun requestOnce(
+        config: ClientConfig,
+        endpoint: String,
+        body: JsonObjectBuilder.() -> Unit,
+    ): JsonObject {
+        val visitor = visitorData
+        val payload = buildJsonObject {
+            put(
+                "context",
+                buildJsonObject {
+                    put(
+                        "client",
+                        buildJsonObject {
+                            put("clientName", config.clientName)
+                            put("clientVersion", config.clientVersion)
+                            config.deviceMake?.let { put("deviceMake", it) }
+                            config.deviceModel?.let { put("deviceModel", it) }
+                            config.androidSdkVersion?.let { put("androidSdkVersion", it) }
+                            config.osName?.let { put("osName", it) }
+                            config.osVersion?.let { put("osVersion", it) }
+                            put("hl", hl)
+                            put("gl", gl)
+                            visitor?.let { put("visitorData", it) }
+                        },
+                    )
+                },
+            )
+            apply(body)
+        }
+        val url = "$INNERTUBE_BASE/$endpoint?prettyPrint=false&key=${config.apiKey}"
+        val (status, raw) = withContext(musicIoDispatcher) {
+            val response = http.post(url) {
+                header("User-Agent", config.userAgent)
+                header("X-YouTube-Client-Name", config.clientNameHeader)
+                header("X-YouTube-Client-Version", config.clientVersion)
+                visitor?.let { header("X-Goog-Visitor-Id", it) }
+                contentType(ContentType.Application.Json)
+                setBody(payload.toString())
+            }
+            response.status.value to response.bodyAsText()
+        }
+        if (status !in 200..299) {
+            throw IllegalStateException("YouTube $endpoint request failed for ${config.clientName} (HTTP $status)")
+        }
+        val root = json.parseToJsonElement(raw) as? JsonObject
+            ?: throw IllegalStateException("YouTube $endpoint response from ${config.clientName} was not a JSON object")
+        root["error"]?.let { error ->
+            val message = (error as? JsonObject)?.s("message")?.take(160) ?: error.toString().take(160)
+            throw IllegalStateException("YouTube $endpoint returned an error for ${config.clientName}: $message")
+        }
+        return root
+    }
+
+    /** Remembers which client issued continuation tokens so later continuation calls return to it. */
+    private suspend fun rememberTokens(root: JsonObject, kind: YtClientKind) {
+        val tokens = ArrayList<String>(3)
+        runCatching { YouTubeiParser.findContinuationToken(root) }.getOrNull()?.let { tokens.add(it) }
+        runCatching { YouTubeiParser.findRelatedContinuation(root) }.getOrNull()?.let { tokens.add(it) }
+        runCatching { YouTubeiParser.findCommentsContinuation(root) }.getOrNull()?.let { tokens.add(it) }
+        if (tokens.isEmpty()) return
+        tokenLock.withLock {
+            for (token in tokens) {
+                if (tokenClients.size >= MAX_REMEMBERED_TOKENS) tokenClients.clear()
+                tokenClients[token] = kind
+            }
+        }
+    }
+
+    private suspend fun clientsFor(continuation: String?): List<ClientConfig> {
+        if (continuation.isNullOrBlank()) return CLIENTS
+        val recorded = tokenLock.withLock { tokenClients[continuation] }
+        val preferred = recorded?.let { kind -> CLIENTS.firstOrNull { it.kind == kind } } ?: return CLIENTS
+        return listOf(preferred) + CLIENTS.filter { it.kind != recorded }
+    }
+
+    // ---- Client configs -------------------------------------------------------
+
+    private enum class YtClientKind { VR, WEB }
+
+    private data class ClientConfig(
+        val kind: YtClientKind,
+        val clientName: String,
+        val clientVersion: String,
+        val clientNameHeader: String,
+        val apiKey: String,
+        val userAgent: String,
+        val deviceMake: String? = null,
+        val deviceModel: String? = null,
+        val androidSdkVersion: Int? = null,
+        val osName: String? = null,
+        val osVersion: String? = null,
+    )
+
+    private data class YtResponse(val json: JsonObject, val kind: YtClientKind)
+
+    private companion object {
+        /** ANDROID_VR (Quest 3) — verified live for home, search, watch, continuations and comments. */
+        val VR_CLIENT = ClientConfig(
+            kind = YtClientKind.VR,
+            clientName = "ANDROID_VR",
+            clientVersion = "1.62.27",
+            clientNameHeader = "ANDROID_VR",
+            apiKey = "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip",
+            deviceMake = "Oculus",
+            deviceModel = "Quest 3",
+            androidSdkVersion = 32,
+            osName = "Android",
+            osVersion = "12",
+        )
+
+        /** WEB — verified live for video search, Shorts search, watch and continuations. */
+        val WEB_CLIENT = ClientConfig(
+            kind = YtClientKind.WEB,
+            clientName = "WEB",
+            clientVersion = "2.20250101.00.00",
+            clientNameHeader = "1",
+            apiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
+            userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+        )
+
+        val CLIENTS = listOf(VR_CLIENT, WEB_CLIENT)
+
+        /** "en-US" -> (hl=en, gl=US); missing language falls back to "en", missing region to "US". */
+        fun localeParts(localeTag: String): Pair<String, String> {
+            val parts = localeTag.trim().replace('_', '-').split('-').filter { it.isNotBlank() }
+            val language = parts.firstOrNull()
+                ?.takeIf { it.length in 2..3 && it.all { c -> c.isLetter() } }
+                ?.lowercase()
+                ?: "en"
+            val region = parts.drop(1)
+                .lastOrNull { it.length == 2 && it.all { c -> c.isLetter() } }
+                ?.uppercase()
+                ?: "US"
+            return language to region
+        }
+    }
+}
+
+/**
+ * Convenience facade over a shared default [YouTubeiClient] (`hl=en`, `gl=US`).
+ * Every call returns [Result] and never throws for network/parse failures (cancellation is rethrown).
+ *
+ * ```
+ * val home = YouTubei.home()                      // first Home page
+ * val more = home.getOrNull()?.continuation?.let { YouTubei.home(it) }
+ * val videos = YouTubei.search("lofi hip hop")    // regular videos
+ * val shorts = YouTubei.search("funny shorts", shorts = true)
+ * val watch = YouTubei.watch("dQw4w9WgXcQ")       // metadata + related + comment tokens
+ * val comments = watch.getOrNull()?.commentsContinuation?.let { YouTubei.comments(it) }
+ * ```
+ */
+object YouTubei {
+    private val defaultClient by lazy { YouTubeiClient() }
+
+    /**
+     * Home feed (`browseId=FEwhat_to_watch`, ANDROID_VR). With a [continuation] token from the previous
+     * page this fetches the next page; if YouTube answers with an empty refresh token instead of shelves
+     * (possible when no visitor id was captured yet) the refresh token is followed once automatically.
+     */
+    suspend fun home(continuation: String? = null): Result<YtHomeFeed> = ytResult {
+        val token = continuation?.cleanOrNull()
+        val first = if (token == null) {
+            defaultClient.browse(HOME_BROWSE_ID)
+        } else {
+            defaultClient.browse(HOME_BROWSE_ID, continuation = token)
+        }
+        var feed = YouTubeiParser.parseHome(first)
+        if (feed.shelves.isEmpty() && token != null) {
+            val reload = YouTubeiParser.reloadContinuationToken(first)
+            if (reload != null && reload != token) {
+                val second = defaultClient.browse(HOME_BROWSE_ID, continuation = reload)
+                feed = YouTubeiParser.parseHome(second)
+            }
+        }
+        feed
+    }
+
+    /**
+     * Search. [shorts] = false uses the ANDROID_VR video search (`params=EgIQAQ%3D%3D`);
+     * [shorts] = true uses the WEB Shorts search (`params=EgIYAQ%3D%3D`).
+     */
+    suspend fun search(query: String, shorts: Boolean = false): Result<YtSearchResults> = ytResult {
+        val json = if (shorts) {
+            defaultClient.searchShorts(query)
+        } else {
+            defaultClient.search(query, params = VIDEO_SEARCH_PARAMS)
+        }
+        YouTubeiParser.parseSearch(json)
+    }
+
+    /** Next page of [search]; pass the same [shorts] flag the first page was fetched with. */
+    suspend fun searchContinuation(continuation: String, shorts: Boolean = false): Result<YtSearchResults> = ytResult {
+        val json = if (shorts) {
+            defaultClient.searchShorts("", continuation = continuation)
+        } else {
+            defaultClient.search("", continuation = continuation)
+        }
+        YouTubeiParser.parseSearch(json)
+    }
+
+    /** Watch-page metadata, related videos and the comment/related continuation tokens. */
+    suspend fun watch(videoId: String): Result<YtWatchInfo> = ytResult {
+        YouTubeiParser.parseWatch(defaultClient.next(videoId), videoId)
+    }
+
+    /** Next page of related videos (token from [YtWatchInfo.relatedContinuation] or [YtRelatedPage.continuation]). */
+    suspend fun related(videoId: String, continuation: String): Result<YtRelatedPage> = ytResult {
+        YouTubeiParser.parseRelated(defaultClient.next(videoId, continuation = continuation))
+    }
+
+    /** Next comments page (token from [YtWatchInfo.commentsContinuation] or [YtCommentsPage.continuation]). */
+    suspend fun comments(continuation: String): Result<YtCommentsPage> = ytResult {
+        YouTubeiParser.parseComments(defaultClient.next(videoId = "", continuation = continuation))
+    }
+}
+
+private suspend fun <T> ytResult(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Result.failure(e)
+}

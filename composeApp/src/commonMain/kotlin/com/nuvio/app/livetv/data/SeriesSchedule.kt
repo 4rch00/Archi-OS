@@ -1,7 +1,6 @@
 package com.nuvio.app.livetv.data
 
 import com.nuvio.app.livetv.model.EpgProgram
-import java.util.Locale
 import kotlin.random.Random
 
 /**
@@ -38,8 +37,8 @@ data class SeriesSchedule(
         val total = totalMs
         if (episodes.isEmpty() || total <= 0L) return null
         val elapsed = timeMs - anchorMs
-        val cycle = Math.floorDiv(elapsed, total)
-        val intoCycle = Math.floorMod(elapsed, total)
+        val cycle = elapsed.floorDiv(total)
+        val intoCycle = elapsed - cycle * total
         val cycleStart = anchorMs + cycle * total
         var acc = 0L
         for (index in orderForCycle(cycle)) {
@@ -59,7 +58,7 @@ data class SeriesSchedule(
         val total = totalMs
         val first = at(fromMs) ?: return emptyList()
         val out = ArrayList<EpgProgram>()
-        var cycle = Math.floorDiv(first.startsMs - anchorMs, total)
+        var cycle = (first.startsMs - anchorMs).floorDiv(total)
         var order = orderForCycle(cycle)
         var position = order.indexOf(first.index)
         if (position < 0) return emptyList()
@@ -93,8 +92,11 @@ data class SeriesSchedule(
 
         fun episodeLabel(season: Int?, episode: Int?): String? {
             if (season == null || episode == null) return null
-            return String.format(Locale.ROOT, "S%02dE%02d", season, episode)
+            return "S${twoDigits(season)}E${twoDigits(episode)}"
         }
+
+        private fun twoDigits(value: Int): String =
+            if (value in 0..9) "0$value" else value.toString()
 
         /** An episode's nominal runtime: its own, else the series', else the fallback. */
         fun durationMsOrDefault(
@@ -110,7 +112,7 @@ data class SeriesSchedule(
 
         /** "1 h 30 m", "1:30", "45 min" and plain numbers of minutes, or null. */
         fun parseRuntimeMinutes(raw: String?): Int? {
-            val s = raw?.trim()?.lowercase(Locale.ROOT).orEmpty()
+            val s = raw?.trim()?.lowercase().orEmpty()
             if (s.isEmpty()) return null
             val hMatch = Regex("(\\d+)\\s*h").find(s)
             if (hMatch != null) {

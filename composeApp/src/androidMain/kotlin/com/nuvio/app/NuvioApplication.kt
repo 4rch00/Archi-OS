@@ -43,6 +43,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             runCatching { com.nuvio.app.core.diagnostics.DebugReportBuilder.buildAndUpload(this) }
         }
         com.nuvio.app.cast.CastController.install(this)
+        // Preference stores used by the shared YouTube/Music code (and the region picker below).
+        com.nuvio.app.youtube.YouTubePrefs.initialize(this)
+        com.nuvio.app.music.MusicPrefs.initialize(this)
         // 1Tube: apply the chosen YouTube content region before the first feed request.
         com.nuvio.app.youtube.YouTubeContentRegion.apply(this)
         // 1Tube: the YouTube page lives in Android-only code and is plugged in here.
@@ -50,10 +53,10 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             com.nuvio.app.youtube.YouTubePlayerPanel(videoId, onDismiss)
         }
         com.nuvio.app.features.youtube.YouTubeHost.sponsorSegments = { videoId ->
-            com.nuvio.app.youtube.YouTubeSponsorBlock.segments(this, videoId)
+            com.nuvio.app.youtube.YouTubeSponsorBlock.segments(videoId)
         }
         com.nuvio.app.features.youtube.YouTubeHost.sponsorAutoSkip = {
-            !com.nuvio.app.youtube.YouTubeSettings.sponsorAsk(this)
+            !com.nuvio.app.youtube.YouTubeSettings.sponsorAsk()
         }
         com.nuvio.app.features.youtube.YouTubeHost.playerOverlay = { videoId, position, duration, ended, playNext ->
             com.nuvio.app.youtube.YouTubePlayerOverlay(videoId, position, duration, ended, playNext)
@@ -156,7 +159,6 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             com.nuvio.app.music.MusicNowPlayingPill(modifier, onOpen)
         }
         com.nuvio.app.music.MusicWidgetUpdater.startIfPlaced(this)
-        com.nuvio.app.music.MusicPrefs.initialize(this)
         DnsPlatform.initialize(this)
     }
 

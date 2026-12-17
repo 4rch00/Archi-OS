@@ -121,6 +121,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.audio.MusicBitPerfectUsb
 import kotlinx.coroutines.Dispatchers
@@ -464,7 +465,7 @@ internal fun MusicNowPlayingScreen(
                                     song?.let {
                                         val likedNow = MusicLibrary.toggleLike(it)
                                         when {
-                                            it.videoId.startsWith("navidrome:") -> scope.launch(Dispatchers.IO) {
+                                            it.videoId.startsWith("navidrome:") -> scope.launch(musicIoDispatcher) {
                                                 MusicNavidrome.setStarred(it, likedNow)
                                             }
                                             it.localUri.isNullOrBlank() -> MusicAccountRepository.syncLike(it, likedNow)
@@ -652,7 +653,7 @@ internal fun MusicNowPlayingScreen(
                                         val likedNow = MusicLibrary.toggleLike(it)
                                         when {
                                             it.videoId.startsWith("navidrome:") ->
-                                                scope.launch(Dispatchers.IO) {
+                                                scope.launch(musicIoDispatcher) {
                                                     MusicNavidrome.setStarred(it, likedNow)
                                                 }
                                             it.localUri.isNullOrBlank() ->
@@ -1197,8 +1198,12 @@ private fun SignalPathSection(title: String, value: String, detail: String) {
 }
 
 private fun formatSignalSampleRate(sampleRateHz: Int): String {
-    val khz = sampleRateHz / 1000f
-    val text = if (sampleRateHz % 1000 == 0) (sampleRateHz / 1000).toString() else "%.1f".format(khz)
+    val text = if (sampleRateHz % 1000 == 0) {
+        (sampleRateHz / 1000).toString()
+    } else {
+        val tenths = (sampleRateHz + 50) / 100
+        "${tenths / 10}.${tenths % 10}"
+    }
     return "$text kHz"
 }
 

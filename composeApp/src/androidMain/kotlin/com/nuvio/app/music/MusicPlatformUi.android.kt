@@ -12,8 +12,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import com.nuvio.app.sharePlainText
@@ -99,4 +101,10 @@ actual fun musicDownloadsFreeBytes(): Long {
             ?: context.filesDir
         android.os.StatFs(root.path).availableBytes
     }.getOrDefault(0L)
+}
+
+@Composable
+actual fun rememberMusicScreenSizeDp(): IntSize {
+    val configuration = LocalConfiguration.current
+    return IntSize(configuration.screenWidthDp, configuration.screenHeightDp)
 }

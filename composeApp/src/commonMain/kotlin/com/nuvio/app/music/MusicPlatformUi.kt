@@ -2,6 +2,7 @@ package com.nuvio.app.music
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
 
 /** Keeps the screen on while music playback is active. */
 @Composable
@@ -27,3 +28,7 @@ expect fun rememberMusicPermissionLauncher(onResult: (Boolean) -> Unit): (String
 
 /** Free bytes on the Music downloads volume, or 0 when unknown. */
 expect fun musicDownloadsFreeBytes(): Long
+
+/** Screen width/height in dp (points on iOS), used for compact-layout decisions. */
+@Composable
+expect fun rememberMusicScreenSizeDp(): IntSize

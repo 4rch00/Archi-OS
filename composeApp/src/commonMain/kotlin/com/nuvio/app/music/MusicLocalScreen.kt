@@ -43,7 +43,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,7 +91,7 @@ internal fun MusicLocalScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "local-header") {
-            val compact = LocalConfiguration.current.screenWidthDp < 600
+            val compact = rememberMusicScreenSizeDp().width < 600
             val titleBlock: @Composable (Modifier) -> Unit = { blockModifier ->
                 Column(blockModifier) {
                     Text(

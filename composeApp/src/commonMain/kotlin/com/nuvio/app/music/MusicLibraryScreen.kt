@@ -57,7 +57,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -114,7 +113,7 @@ internal fun MusicLibraryScreen(
         runCatching { contentState.animateScrollToItem(0) }
     }
 
-    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val compact = rememberMusicScreenSizeDp().width < 600
     val header: @Composable (Modifier) -> Unit = { headerModifier ->
         Column(headerModifier) {
             Text(
@@ -845,7 +844,7 @@ private data class LibraryHeroModel(
 
 @Composable
 private fun LibraryHero(model: LibraryHeroModel) {
-    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val compact = rememberMusicScreenSizeDp().width < 600
     val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier

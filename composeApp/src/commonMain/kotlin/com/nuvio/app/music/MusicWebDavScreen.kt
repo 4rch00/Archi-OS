@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import com.nuvio.app.music.engine.data.model.Song
+import io.ktor.http.decodeURLQueryComponent
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -569,7 +570,7 @@ private fun webDavSong(entry: WebDavEntry): Song = Song(
 
 private fun folderLabel(url: String, rootUrl: String): String {
     if (url == rootUrl) return kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_music_library) }
-    val decoded = runCatching { java.net.URLDecoder.decode(url, "UTF-8") }.getOrDefault(url)
+    val decoded = runCatching { url.decodeURLQueryComponent(plusIsSpace = false) }.getOrDefault(url)
     return decoded.trimEnd('/').substringAfterLast('/').ifBlank { kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_folder) } }
 }
 

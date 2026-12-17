@@ -13,7 +13,7 @@ object YouTubeContinueWatchingRepository {
     val items: StateFlow<List<YouTubeContinueWatchingItem>> = _items.asStateFlow()
 
     fun refresh(context: Context) {
-        _items.value = if (YouTubeSettings.continueWatchingOnHome(context)) {
+        _items.value = if (YouTubeSettings.continueWatchingOnHome()) {
             YouTubeProgress.localEntries(context).map {
                 YouTubeContinueWatchingItem(
                     videoId = it.videoId,

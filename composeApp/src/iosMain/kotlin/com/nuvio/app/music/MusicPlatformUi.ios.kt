@@ -4,9 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
 import platform.Foundation.NSURL
-import platform.UIKit.UIApplication
 import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIApplication
+import platform.UIKit.UIScreen
 
 @Composable
 actual fun KeepMusicScreenAwake(enabled: Boolean) {
@@ -20,10 +24,6 @@ actual fun shareMusicText(text: String, chooserTitle: String) {
     runCatching {
         val root = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
         val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
-        sheet.popoverPresentationController?.let { popover ->
-            popover.sourceView = root.view
-            popover.sourceRect = root.view.bounds
-        }
         root.presentViewController(sheet, animated = true, completion = null)
     }
 }
@@ -48,3 +48,10 @@ actual fun rememberMusicPermissionLauncher(onResult: (Boolean) -> Unit): (String
     remember { { _ -> onResult(true) } }
 
 actual fun musicDownloadsFreeBytes(): Long = 0L
+
+@OptIn(ExperimentalForeignApi::class)
+@Composable
+actual fun rememberMusicScreenSizeDp(): IntSize {
+    val bounds = UIScreen.mainScreen.bounds
+    return bounds.useContents { IntSize(size.width.toInt(), size.height.toInt()) }
+}

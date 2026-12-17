@@ -57,7 +57,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -121,8 +121,8 @@ internal fun MusicNavidromeScreen(
         if (!config.configured) return@LaunchedEffect
         loading = true
         error = null
-        val albumsResult = withContext(Dispatchers.IO) { MusicNavidrome.albums() }
-        val playlistsResult = withContext(Dispatchers.IO) { MusicNavidrome.playlists() }
+        val albumsResult = withContext(musicIoDispatcher) { MusicNavidrome.albums() }
+        val playlistsResult = withContext(musicIoDispatcher) { MusicNavidrome.playlists() }
         albumsResult.onSuccess { albums = it }
         playlistsResult.onSuccess { playlists = it }
         error = albumsResult.exceptionOrNull()?.message
@@ -135,7 +135,7 @@ internal fun MusicNavidromeScreen(
         if (albumDetail?.songs?.isNotEmpty() == true) return@LaunchedEffect
         detailLoading = true
         detailError = null
-        withContext(Dispatchers.IO) { MusicNavidrome.album(album.id) }.fold(
+        withContext(musicIoDispatcher) { MusicNavidrome.album(album.id) }.fold(
             onSuccess = { albumDetail = it },
             onFailure = { detailError = it.message ?: kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_couldn_t_load_that_album) } }
         )
@@ -147,7 +147,7 @@ internal fun MusicNavidromeScreen(
         if (playlistDetail?.songs?.isNotEmpty() == true) return@LaunchedEffect
         detailLoading = true
         detailError = null
-        withContext(Dispatchers.IO) { MusicNavidrome.playlist(playlist.id) }.fold(
+        withContext(musicIoDispatcher) { MusicNavidrome.playlist(playlist.id) }.fold(
             onSuccess = { playlistDetail = it },
             onFailure = { detailError = it.message ?: kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_couldn_t_load_that_playlist) } }
         )
@@ -233,7 +233,7 @@ internal fun MusicNavidromeScreen(
                     },
                     onConnect = { url, user, password, done, failed ->
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) {
+                            val result = withContext(musicIoDispatcher) {
                                 MusicNavidrome.connect(url, user, password)
                             }
                             result.fold(

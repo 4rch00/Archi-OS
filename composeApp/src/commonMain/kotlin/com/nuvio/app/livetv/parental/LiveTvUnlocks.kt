@@ -1,6 +1,8 @@
 package com.nuvio.app.livetv.parental
 
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Groups and On Demand categories opened with the PIN, and when. How long they stay open is a setting:
@@ -13,18 +15,24 @@ object LiveTvUnlocks {
     /** Stay open until the app is closed. */
     const val UNTIL_CLOSED = 0
 
-    private val opened = ConcurrentHashMap<String, Long>()
+    private val lock = SynchronizedObject()
+    private val opened = HashMap<String, Long>()
 
-    fun unlock(id: String) { opened[id] = System.currentTimeMillis() }
-
-    /** What's open now, given the setting; anything past its time is locked again. */
-    fun active(relockMinutes: Int): Set<String> {
-        if (relockMinutes > 0) {
-            val limit = System.currentTimeMillis() - relockMinutes * 60_000L
-            opened.entries.removeAll { it.value < limit }
-        }
-        return opened.keys.toSet()
+    fun unlock(id: String) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        synchronized(lock) { opened[id] = now }
     }
 
-    fun lockAll() = opened.clear()
+    /** What's open now, given the setting; anything past its time is locked again. */
+    fun active(relockMinutes: Int): Set<String> = synchronized(lock) {
+        if (relockMinutes > 0) {
+            val limit = Clock.System.now().toEpochMilliseconds() - relockMinutes * 60_000L
+            opened.entries.removeAll { it.value < limit }
+        }
+        opened.keys.toSet()
+    }
+
+    fun lockAll() {
+        synchronized(lock) { opened.clear() }
+    }
 }

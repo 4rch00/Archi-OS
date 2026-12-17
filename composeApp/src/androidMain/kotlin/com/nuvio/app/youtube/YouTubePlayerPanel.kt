@@ -252,7 +252,7 @@ private fun Quality() {
     @Suppress("UNUSED_EXPRESSION") version
     val heights = remember(version) { player.availableHeights() }
     val pinned = player.pinnedHeight()
-    var codec by remember { mutableStateOf(YouTubeSettings.codecPreference(context)) }
+    var codec by remember { mutableStateOf(YouTubeSettings.codecPreference()) }
     LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(stringResource(Res.string.stream_info_codec), style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
@@ -262,7 +262,7 @@ private fun Quality() {
                         selected = codec == choice,
                         onClick = {
                             codec = choice
-                            YouTubeSettings.setCodecPreference(context, choice)
+                            YouTubeSettings.setCodecPreference(choice)
                             player.applyCodecPreference(context)
                             // Pick the same size again so it's in the new codec.
                             if (player.pinnedHeight() > 0) player.selectQuality(context, player.pinnedHeight())
