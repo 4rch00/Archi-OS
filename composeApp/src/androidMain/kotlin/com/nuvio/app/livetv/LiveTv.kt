@@ -22,7 +22,7 @@ class LiveTv private constructor(context: Context) {
     val profile = LiveTvProfile()
     val prefs = LiveTvPreferences(profile)
     val guideDb = createEpgStore()
-    val repository = LiveTvRepository(context, prefs, guideDb)
+    val repository = LiveTvRepository(prefs, guideDb, profile)
     val store = LiveTvChannelStore(repository, prefs, context)
     val onDemandDb by lazy { com.nuvio.app.livetv.ondemand.OnDemandDatabase(appContext) }
     val onDemand by lazy { com.nuvio.app.livetv.ondemand.OnDemandRepository(onDemandDb, prefs, repository).also { it.start() } }

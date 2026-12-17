@@ -374,8 +374,8 @@ class OnDemandRepository(
     private fun cleanField(value: String): String = value.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
 
     private fun importM3u(pl: PlaylistSource, kind: VodKind) {
-        val file = repository.m3uFile(pl.id)
-        if (!file.exists()) error("the playlist hasn't been downloaded yet")
+        val file = repository.m3uFilePath(pl.id)?.let { java.io.File(it) }
+        if (file == null || !file.exists()) error("the playlist hasn't been downloaded yet")
         // Only movie and episode links are kept, so a huge channel list isn't held in memory.
         val parsed = file.bufferedReader().use { reader ->
             M3uParser.parse(reader.lineSequence()) { url -> LiveTvRepository.isVodEntry(url) }
@@ -453,7 +453,7 @@ class OnDemandRepository(
                 cleanField(entry.logo?.takeIf { it.startsWith("http") }.orEmpty())
             ).joinToString("\t")
         }
-        repository.m3uEpisodesFile(pl.id).writeText(lines.joinToString("\n"))
+        repository.m3uEpisodesFilePath(pl.id)?.let { java.io.File(it).writeText(lines.joinToString("\n")) }
         _status.value = OnDemandStatus(true, "Storing ${shows.size} series from ${pl.name}…")
         db.replace(pl.id, kind, categories.entries.map { it.key to it.value }, shows.values.asSequence())
         com.nuvio.app.livetv.model.LiveTvLoadReport.add(
@@ -469,7 +469,7 @@ class OnDemandRepository(
         val rows = ArrayList<VodEpisode>()
         val prefix = item.id + "\t"
         runCatching {
-            val file = repository.m3uEpisodesFile(pl.id)
+            val file = repository.m3uEpisodesFilePath(pl.id)?.let { java.io.File(it) } ?: return@runCatching
             if (!file.exists()) return@runCatching
             file.useLines { lines ->
                 for (line in lines) {

@@ -1,7 +1,6 @@
 package com.nuvio.app.livetv.data
 
-import android.content.Context
-import android.util.Log
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.livetv.model.AddonChannelSource
 import com.nuvio.app.livetv.model.EpgAssignment
@@ -16,8 +15,44 @@ import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.model.PlaylistAccount
 import com.nuvio.app.livetv.model.PlaylistGroupOrder
+import com.nuvio.app.livetv.platform.LiveTvBackground
+import com.nuvio.app.livetv.platform.LiveTvDataReader
+import com.nuvio.app.livetv.platform.LiveTvDataWriter
+import com.nuvio.app.livetv.platform.LiveTvFiles
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.livetv.platform.LiveTvSeries
+import com.nuvio.app.livetv.platform.jsonArray
+import com.nuvio.app.livetv.platform.jsonObject
+import com.nuvio.app.livetv.platform.jsonString
+import com.nuvio.app.livetv.platform.liveTvJson
+import com.nuvio.app.livetv.platform.showLiveTvNotice
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import com.nuvio.app.music.engine.data.platformMd5Hex
+import com.nuvio.app.music.engine.data.platformSha1Hex
+import com.nuvio.app.music.musicRandomId
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Url
+import io.ktor.http.contentLength
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readAvailable
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.math.floor
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,16 +67,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.io.BufferedInputStream
-import java.io.File
-import java.io.InputStream
-import java.security.MessageDigest
-import java.util.UUID
-import java.util.concurrent.TimeUnit
-import java.util.zip.GZIPInputStream
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.io.IOException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -55,32 +91,27 @@ data class LiveTvStatus(
 )
 
 class LiveTvRepository(
-    private val context: Context,
     private val prefs: LiveTvPreferences,
-    private val guideDb: EpgStore
+    private val guideDb: EpgStore,
+    private val profile: LiveTvProfile = LiveTvProfile()
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
 
     private fun activeProfileId(): Int =
-        runCatching { com.nuvio.app.livetv.LiveTv.get(context).profile.activeProfileId.value }.getOrDefault(1)
+        runCatching { profile.activeProfileId.value }.getOrDefault(1)
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
     private val mutex = Mutex()
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS)
-        // A provider that trickles data forever would otherwise hold up every other update
-        // (deleting a playlist, turning one off) until the app is restarted.
-        .callTimeout(10, TimeUnit.MINUTES)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .retryOnConnectionFailure(true)
-        .apply { ForgivingTls.trustManager?.let { tm -> ForgivingTls.socketFactory?.let { sslSocketFactory(it, tm) } } }
-        .build()
-        
-    private val baseDir = File(context.filesDir, "livetv")
-    private val playlistDir = File(baseDir, "playlists")
-    private val epgDir = File(baseDir, "epg")
+    private val http: HttpClient = HttpClient(createMusicHttpClientEngine()) {
+        install(HttpTimeout) {
+            connectTimeoutMillis = 20_000
+            socketTimeoutMillis = 90_000
+            requestTimeoutMillis = 10 * 60_000L
+        }
+        followRedirects = true
+    }
 
     private val _channels = MutableStateFlow<List<LiveChannel>>(emptyList())
     val channels: StateFlow<List<LiveChannel>> = _channels.asStateFlow()
@@ -115,7 +146,7 @@ class LiveTvRepository(
             runCatching {
                 val n = prefs.collapseAddonDuplicates()
                 if (n > 0) LIVE_REPORT.add("Took out $n duplicate add-on list(s)")
-            }.onFailure { Log.w(TAG, "Duplicate add-on list clean-up failed", it) }
+            }.onFailure { InAppLogger.warn(TAG, "Duplicate add-on list clean-up failed: ${it.message}") }
             // Settings left behind by playlists deleted before this was done on delete (or deleted on another
             // device and synced here). Not with no playlists at all: a fresh install or a restore still on its way.
             runCatching {
@@ -124,7 +155,7 @@ class LiveTvRepository(
                     val n = prefs.forgetDeletedPlaylists(ids)
                     if (n > 0) LIVE_REPORT.add("Took out $n saved settings for channels and groups of deleted playlists")
                 }
-            }.onFailure { Log.w(TAG, "Clean-up of deleted playlists failed", it) }
+            }.onFailure { InAppLogger.warn(TAG, "Clean-up of deleted playlists failed: ${it.message}") }
             // A playlist running out within a week: say so (once per app start).
             runCatching {
                 val names = prefs.currentPlaylists().associate { it.id to it.name }
@@ -145,7 +176,7 @@ class LiveTvRepository(
             // until the box restarted or someone pressed Update now.
             while (true) {
                 delay(STALE_CHECK_MS)
-                runCatching { refreshStale() }.onFailure { Log.w(TAG, "Update check failed", it) }
+                runCatching { refreshStale() }.onFailure { InAppLogger.warn(TAG, "Update check failed: ${it.message}") }
             }
         }
     }
@@ -187,12 +218,12 @@ class LiveTvRepository(
     }
 
     // Automatic updates run at low priority, so the screen and video stay smooth meanwhile.
-    private suspend fun refreshStale() = withContext(BackgroundWork.quiet) { refreshInternal(forcePlaylists = false, forceEpg = false) }
+    private suspend fun refreshStale() = withContext(LiveTvBackground.quiet) { refreshInternal(forcePlaylists = false, forceEpg = false) }
 
     // ---------------------------------------------------------------- sources CRUD
 
     suspend fun addPlaylist(name: String, url: String, userAgent: String = ""): String {
-        val id = UUID.randomUUID().toString()
+        val id = musicRandomId()
         prefs.updatePlaylists { it + PlaylistSource(id = id, name = name.ifBlank { "Playlist" }, url = url.trim(), userAgent = userAgent.trim()) }
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = setOf(id)) }
         return id
@@ -206,7 +237,7 @@ class LiveTvRepository(
         importVod: Boolean = true,
         importLive: Boolean = true
     ): String {
-        val id = UUID.randomUUID().toString()
+        val id = musicRandomId()
         // Accept a pasted full link: keep just the server, and take the login from it if needed.
         val fromLink = PlaylistSource.credentialsFromLink(server)
         val user = username.trim().ifBlank { fromLink?.first.orEmpty() }
@@ -226,7 +257,7 @@ class LiveTvRepository(
 
     /** A Stalker (Ministra) portal: its address and the MAC address it knows this device by. */
     suspend fun addStalker(name: String, portal: String, mac: String): String {
-        val id = UUID.randomUUID().toString()
+        val id = musicRandomId()
         prefs.updatePlaylists {
             it + PlaylistSource(
                 id = id, name = name.ifBlank { "Portal" }, url = "",
@@ -288,9 +319,9 @@ class LiveTvRepository(
         runCatching {
             val n = prefs.forgetDeletedPlaylists(prefs.currentPlaylists().mapTo(HashSet()) { it.id })
             if (n > 0) LIVE_REPORT.add("Playlist deleted: took out $n saved settings for its channels and groups")
-        }.onFailure { Log.w(TAG, "Clean-up of deleted playlist failed", it) }
-        File(playlistDir, "$id.m3u").delete()
-        groupOrderFile(id).delete()
+        }.onFailure { InAppLogger.warn(TAG, "Clean-up of deleted playlist failed: ${it.message}") }
+        LiveTvFiles.delete(playlistFile(id))
+        LiveTvFiles.delete(groupOrderFile(id))
         embeddedEpgUrls.remove(id)
         dropPlaylistNow(id)
         scope.launch { rebuild() }
@@ -305,11 +336,11 @@ class LiveTvRepository(
         meta: com.nuvio.app.features.details.MetaDetails,
         posterOverride: String? = null
     ): Boolean {
-        val seriesId = SeriesChannels.canonicalId(meta.id, meta.imdbId)
+        val seriesId = LiveTvSeries.canonicalId(meta.id, meta.imdbId)
         if (seriesId.isBlank()) return false
         if (hasSeriesChannel(setOf(seriesId))) return false
-        val anchorMs = System.currentTimeMillis()
-        val schedule = SeriesChannels.scheduleFromMeta(meta, anchorMs)
+        val anchorMs = nowMs()
+        val schedule = LiveTvSeries.scheduleFromMeta(meta, anchorMs)
         check(schedule.episodes.isNotEmpty()) { "No episodes" }
         val type = meta.type.ifBlank { "series" }
         return createSeriesPlaylist(
@@ -325,7 +356,7 @@ class LiveTvRepository(
     /** Whether any of [ids] already runs as a series channel on this profile (aggregate or legacy). */
     suspend fun hasSeriesChannel(ids: Set<String>): Boolean =
         prefs.currentPlaylists().any { pl ->
-            pl.isSeries && (pl.seriesId in ids || SeriesChannels.entryIds(pl).any { it in ids })
+            pl.isSeries && (pl.seriesId in ids || LiveTvSeries.entryIds(pl).any { it in ids })
         }
 
     /** Takes a series channel (by any of its ids) back out of Live TV. Returns true when one was removed. */
@@ -337,15 +368,15 @@ class LiveTvRepository(
             return true
         }
         val aggregate = playlists.firstOrNull {
-            it.id == SeriesChannels.AGGREGATE_ID && SeriesChannels.entryIds(it).any { id -> id in ids }
+            it.id == LiveTvSeries.AGGREGATE_ID && LiveTvSeries.entryIds(it).any { id -> id in ids }
         } ?: return false
-        val removed = SeriesChannels.entryIds(aggregate).filter { it in ids }
+        val removed = LiveTvSeries.entryIds(aggregate).filter { it in ids }
         removed.forEach { sid ->
-            val key = SeriesChannels.playlistIdFor(sid)
-            seriesScheduleFile(key).delete()
-            synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+            val key = LiveTvSeries.playlistIdFor(sid)
+            LiveTvFiles.delete(seriesScheduleFile(key))
+            synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
         }
-        val remaining = SeriesChannels.withoutEntries(aggregate.seriesEntries, ids)
+        val remaining = LiveTvSeries.withoutEntries(aggregate.seriesEntries, ids)
         if (remaining == "[]" && customChannels().isEmpty()) {
             removePlaylist(aggregate.id)
         } else {
@@ -380,7 +411,7 @@ class LiveTvRepository(
             id = CustomChannels.newId(),
             name = name.ifBlank { "Custom 24/7" },
             poster = poster.orEmpty(),
-            anchorMs = System.currentTimeMillis(),
+            anchorMs = nowMs(),
             shuffle = shuffle,
             entries = clean
         )
@@ -393,7 +424,7 @@ class LiveTvRepository(
         val clean = def.entries.distinctBy { it.key() }
             .filter { it.durationMs > 0L && it.videoId.isNotBlank() && it.parentId.isNotBlank() }
         if (clean.isEmpty()) return false
-        saveCustomChannel(def.copy(entries = clean, anchorMs = System.currentTimeMillis()))
+        saveCustomChannel(def.copy(entries = clean, anchorMs = nowMs()))
         return true
     }
 
@@ -403,7 +434,7 @@ class LiveTvRepository(
         val merged = (def.entries + entries).distinctBy { it.key() }
             .filter { it.durationMs > 0L && it.videoId.isNotBlank() && it.parentId.isNotBlank() }
         if (merged.size == def.entries.size) return true
-        saveCustomChannel(def.copy(entries = merged, anchorMs = System.currentTimeMillis()))
+        saveCustomChannel(def.copy(entries = merged, anchorMs = nowMs()))
         return true
     }
 
@@ -412,15 +443,15 @@ class LiveTvRepository(
         val profileId = activeProfileId()
         val defs = CustomChannels.load(profileId)
         if (defs.none { it.id == channelId }) return false
-        withContext(Dispatchers.IO) {
+        withContext(musicIoDispatcher) {
             CustomChannels.save(profileId, defs.filterNot { it.id == channelId })
-            seriesScheduleFile(SeriesChannels.playlistIdFor(channelId)).delete()
-            synchronized(seriesSchedules) { seriesSchedules.remove(SeriesChannels.playlistIdFor(channelId)) }
+            LiveTvFiles.delete(seriesScheduleFile(LiveTvSeries.playlistIdFor(channelId)))
+            synchronized(seriesSchedulesLock) { seriesSchedules.remove(LiveTvSeries.playlistIdFor(channelId)) }
         }
         if (defs.size <= 1) {
             // Nothing custom left: drop the aggregate playlist when it holds no series channels either.
-            val aggregate = prefs.currentPlaylists().firstOrNull { it.id == SeriesChannels.AGGREGATE_ID }
-            if (aggregate != null && SeriesChannels.parseEntries(aggregate.seriesEntries).isEmpty()) {
+            val aggregate = prefs.currentPlaylists().firstOrNull { it.id == LiveTvSeries.AGGREGATE_ID }
+            if (aggregate != null && LiveTvSeries.parseEntries(aggregate.seriesEntries).isEmpty()) {
                 removePlaylist(aggregate.id)
                 return true
             }
@@ -432,27 +463,27 @@ class LiveTvRepository(
     /** Saves one definition (its JSON file and schedule file first), then refreshes the 24/7 playlist. */
     private suspend fun saveCustomChannel(def: CustomChannelDef) {
         val profileId = activeProfileId()
-        withContext(Dispatchers.IO) {
+        withContext(musicIoDispatcher) {
             val defs = CustomChannels.load(profileId)
                 .filterNot { it.id == def.id } + def
             CustomChannels.save(profileId, defs)
-            val key = SeriesChannels.playlistIdFor(def.id)
-            SeriesChannels.writeSchedule(seriesScheduleFile(key), CustomChannels.scheduleFor(def))
-            synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+            val key = LiveTvSeries.playlistIdFor(def.id)
+            LiveTvSeries.writeSchedule(seriesScheduleFile(key), CustomChannels.scheduleFor(def))
+            synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
         }
         // The channel rides in the one aggregate playlist, created here when a custom channel is
         // the first thing in it (its generated text comes from the definitions, see downloadSeriesList).
         // When it already exists, don't write the playlists at all: an unchanged save still wakes
         // every playlists collector (sync, sessions, guide matching) for no reason. seriesEntries
         // stays "[]" so the source counts as a series playlist with no registered series yet.
-        if (prefs.currentPlaylists().none { it.id == SeriesChannels.AGGREGATE_ID }) {
+        if (prefs.currentPlaylists().none { it.id == LiveTvSeries.AGGREGATE_ID }) {
             prefs.updatePlaylists { list ->
-                if (list.any { it.id == SeriesChannels.AGGREGATE_ID }) {
+                if (list.any { it.id == LiveTvSeries.AGGREGATE_ID }) {
                     list
                 } else {
                     list + PlaylistSource(
-                        id = SeriesChannels.AGGREGATE_ID,
-                        name = SeriesChannels.AGGREGATE_NAME,
+                        id = LiveTvSeries.AGGREGATE_ID,
+                        name = LiveTvSeries.AGGREGATE_NAME,
                         url = "",
                         sourceType = PlaylistSource.SERIES_TYPE,
                         seriesEntries = "[]",
@@ -476,14 +507,14 @@ class LiveTvRepository(
         if (hasSeriesChannel(setOf(seriesId))) return false
         // The episode order is saved with the playlist file, before the playlist itself, so the
         // channel never exists without its schedule. Keyed by the series' own deterministic id
-        // (see SeriesChannels.playlistIdFor), shared by legacy and aggregate channels alike.
-        val scheduleKey = SeriesChannels.playlistIdFor(seriesId)
-        SeriesChannels.writeSchedule(seriesScheduleFile(scheduleKey), schedule)
+        // (see LiveTvSeries.playlistIdFor), shared by legacy and aggregate channels alike.
+        val scheduleKey = LiveTvSeries.playlistIdFor(seriesId)
+        LiveTvSeries.writeSchedule(seriesScheduleFile(scheduleKey), schedule)
         LIVE_REPORT.add(
             "Series channel \"$name\" created: ${schedule.episodes.size} episodes, language=${schedule.language.ifBlank { "unknown" }}"
         )
         // Every custom series channel lives in the one "Nuvio One 24/7" playlist.
-        val entry = SeriesChannels.Entry(
+        val entry = LiveTvSeries.Entry(
             seriesId = seriesId,
             type = type.ifBlank { "series" },
             anchorMs = anchorMs,
@@ -491,21 +522,21 @@ class LiveTvRepository(
             poster = poster.orEmpty()
         )
         prefs.updatePlaylists { list ->
-            val existing = list.firstOrNull { it.id == SeriesChannels.AGGREGATE_ID }
+            val existing = list.firstOrNull { it.id == LiveTvSeries.AGGREGATE_ID }
             if (existing == null) {
                 list + PlaylistSource(
-                    id = SeriesChannels.AGGREGATE_ID,
-                    name = SeriesChannels.AGGREGATE_NAME,
+                    id = LiveTvSeries.AGGREGATE_ID,
+                    name = LiveTvSeries.AGGREGATE_NAME,
                     url = "",
                     sourceType = PlaylistSource.SERIES_TYPE,
-                    seriesEntries = SeriesChannels.withEntry("", entry),
+                    seriesEntries = LiveTvSeries.withEntry("", entry),
                     importVod = false,
                     useEmbeddedEpg = false
                 )
             } else {
                 list.map {
-                    if (it.id == SeriesChannels.AGGREGATE_ID) {
-                        it.copy(seriesEntries = SeriesChannels.withEntry(it.seriesEntries, entry))
+                    if (it.id == LiveTvSeries.AGGREGATE_ID) {
+                        it.copy(seriesEntries = LiveTvSeries.withEntry(it.seriesEntries, entry))
                     } else it
                 }
             }
@@ -519,20 +550,18 @@ class LiveTvRepository(
      * current channel list — adding a series channel must not re-read every other playlist or
      * re-download guides, the way a full refresh would.
      */
-    private suspend fun rebuildSeriesChannelsOnly() = withContext(Dispatchers.IO) {
-        val pl = prefs.currentPlaylists().firstOrNull { it.id == SeriesChannels.AGGREGATE_ID }
-        val file = playlistFile(SeriesChannels.AGGREGATE_ID)
+    private suspend fun rebuildSeriesChannelsOnly() = withContext(musicIoDispatcher) {
+        val pl = prefs.currentPlaylists().firstOrNull { it.id == LiveTvSeries.AGGREGATE_ID }
+        val file = playlistFile(LiveTvSeries.AGGREGATE_ID)
         if (pl != null) runCatching { downloadSeriesList(pl, file) }
-        val others = _channels.value.filterNot { it.sourceId == SeriesChannels.AGGREGATE_ID }
+        val others = _channels.value.filterNot { it.sourceId == LiveTvSeries.AGGREGATE_ID }
         val oldSeriesKeys = _channels.value
-            .filter { it.sourceId == SeriesChannels.AGGREGATE_ID }
+            .filter { it.sourceId == LiveTvSeries.AGGREGATE_ID }
             .mapTo(HashSet()) { it.key }
         val fresh = ArrayList<LiveChannel>()
-        if (pl != null && pl.liveEnabled && file.exists()) {
+        if (pl != null && pl.liveEnabled && LiveTvFiles.exists(file)) {
             val parsed = runCatching {
-                openMaybeGzip(file).bufferedReader().use { reader ->
-                    M3uParser.parse(reader) { url -> !isVodEntry(url) }
-                }
+                M3uParser.parse(readTextMaybeGzip(file).lineSequence()) { url -> !isVodEntry(url) }
             }.getOrNull()
             if (parsed != null) {
                 val multi = prefs.currentPlaylists().filter { it.liveEnabled }
@@ -579,25 +608,26 @@ class LiveTvRepository(
     }
 
     /** A series channel's saved episode order (its playout schedule), beside its playlist file. */
-    private fun seriesScheduleFile(id: String) = File(playlistDir, "$id.series")
+    private fun seriesScheduleFile(id: String) = "playlists/$id.series"
 
-    /** Series schedules by playlist id, with the file stamp they were read at. Guarded by itself. */
+    /** Series schedules by playlist id, with the file stamp they were read at. Guarded by its lock. */
     private val seriesSchedules = HashMap<String, Pair<Pair<Long, Long>, SeriesSchedule>>()
+    private val seriesSchedulesLock = SynchronizedObject()
 
     /** A series channel's schedule as saved now (re-read when its file changed), or null. */
     internal fun seriesScheduleFor(channel: LiveChannel): SeriesSchedule? {
-        val key = SeriesChannels.scheduleKeyFor(channel)
-        val f = seriesScheduleFile(key)
-        if (!f.exists()) {
-            synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+        val key = LiveTvSeries.scheduleKeyFor(channel)
+        val name = seriesScheduleFile(key)
+        if (!LiveTvFiles.exists(name)) {
+            synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
             return null
         }
-        val stamp = f.lastModified() to f.length()
-        synchronized(seriesSchedules) {
+        val stamp = LiveTvFiles.lastModified(name) to LiveTvFiles.length(name)
+        synchronized(seriesSchedulesLock) {
             seriesSchedules[key]?.takeIf { it.first == stamp }?.let { return it.second }
         }
-        val schedule = SeriesChannels.readSchedule(f) ?: return null
-        synchronized(seriesSchedules) { seriesSchedules[key] = stamp to schedule }
+        val schedule = LiveTvSeries.readSchedule(name) ?: return null
+        synchronized(seriesSchedulesLock) { seriesSchedules[key] = stamp to schedule }
         return schedule
     }
 
@@ -621,7 +651,7 @@ class LiveTvRepository(
     ): Map<String, List<EpgProgram>> {
         val out = HashMap(read)
         _channels.value.forEach { ch ->
-            if (!SeriesChannels.is24Ref(ch.url)) return@forEach
+            if (!LiveTvSeries.is24Ref(ch.url)) return@forEach
             val generated = seriesProgramsFor(ch, fromMs, toMs) ?: return@forEach
             val merged = (out[ch.key].orEmpty() + generated).distinctBy { it.startMs }.sortedBy { it.startMs }
             if (merged.isEmpty()) out.remove(ch.key) else out[ch.key] = merged
@@ -634,15 +664,14 @@ class LiveTvRepository(
      * carrying its placeholder link. A series whose episode schedule can't be read or fetched is
      * skipped this refresh and retried next time. Returns true when the list changed.
      */
-    private suspend fun downloadSeriesList(pl: PlaylistSource, target: File): Boolean {
-        target.parentFile?.mkdirs()
-        val entries = SeriesChannels.parseEntries(pl.seriesEntries)
+    private suspend fun downloadSeriesList(pl: PlaylistSource, target: String): Boolean {
+        val entries = LiveTvSeries.parseEntries(pl.seriesEntries)
         // Build-your-own channels ride in the same aggregate playlist; their definitions live in
         // their own synced JSON file (see CustomChannels), schedules derived from them here.
         val customDefs = CustomChannels.load(activeProfileId())
         // Nothing registered (e.g. entries lost to an older sync): keep the file we
         // have instead of failing the update or wiping the channels it lists.
-        if (entries.isEmpty() && customDefs.isEmpty() && pl.seriesId.isBlank() && target.exists()) {
+        if (entries.isEmpty() && customDefs.isEmpty() && pl.seriesId.isBlank() && LiveTvFiles.exists(target)) {
             LIVE_REPORT.add("24/7 playlist \"${pl.name}\" has no registered series; kept existing channels")
             return false
         }
@@ -650,13 +679,13 @@ class LiveTvRepository(
             val sb = StringBuilder("#EXTM3U\n")
             var written = 0
             for (entry in entries) {
-                val key = SeriesChannels.playlistIdFor(entry.seriesId)
+                val key = LiveTvSeries.playlistIdFor(entry.seriesId)
                 val scheduleFile = seriesScheduleFile(key)
-                var schedule = SeriesChannels.readSchedule(scheduleFile)
+                var schedule = LiveTvSeries.readSchedule(scheduleFile)
                 if (schedule == null) {
-                    schedule = SeriesChannels.fetchSchedule(entry.type, entry.seriesId, entry.anchorMs)
+                    schedule = LiveTvSeries.fetchSchedule(entry.type, entry.seriesId, entry.anchorMs)
                     if (schedule != null) {
-                        SeriesChannels.writeSchedule(scheduleFile, schedule)
+                        LiveTvSeries.writeSchedule(scheduleFile, schedule)
                         LIVE_REPORT.add("Series channel \"${entry.name}\": episode schedule fetched and saved (${schedule.episodes.size} episodes)")
                     }
                 }
@@ -666,65 +695,63 @@ class LiveTvRepository(
                 }
                 if (entry.anchorMs > 0L && schedule.anchorMs != entry.anchorMs) {
                     schedule = schedule.copy(anchorMs = entry.anchorMs)
-                    SeriesChannels.writeSchedule(scheduleFile, schedule)
+                    LiveTvSeries.writeSchedule(scheduleFile, schedule)
                 }
-                synchronized(seriesSchedules) { seriesSchedules.remove(key) }
-                val link = SeriesChannels.ref(schedule.anchorMs, entry.type, entry.seriesId)
-                sb.append(SeriesChannels.entryText(entry.name, entry.poster.takeIf { it.isNotBlank() }, link))
+                synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
+                val link = LiveTvSeries.ref(schedule.anchorMs, entry.type, entry.seriesId)
+                sb.append(LiveTvSeries.entryText(entry.name, entry.poster.takeIf { it.isNotBlank() }, link))
                 written++
             }
             for (def in customDefs) {
-                val key = SeriesChannels.playlistIdFor(def.id)
+                val key = LiveTvSeries.playlistIdFor(def.id)
                 val scheduleFile = seriesScheduleFile(key)
-                var schedule = SeriesChannels.readSchedule(scheduleFile)
+                var schedule = LiveTvSeries.readSchedule(scheduleFile)
                 if (schedule == null) {
                     schedule = CustomChannels.scheduleFor(def)
-                    SeriesChannels.writeSchedule(scheduleFile, schedule)
+                    LiveTvSeries.writeSchedule(scheduleFile, schedule)
                 } else if (schedule.anchorMs != def.anchorMs || schedule.shuffle != def.shuffle || schedule.episodes.size != def.entries.size) {
                     // The synced definition wins: a schedule file from an older lineup must not
                     // keep the channel on the old anchor, order mode or entry list.
                     schedule = CustomChannels.scheduleFor(def)
-                    SeriesChannels.writeSchedule(scheduleFile, schedule)
+                    LiveTvSeries.writeSchedule(scheduleFile, schedule)
                 }
-                synchronized(seriesSchedules) { seriesSchedules.remove(key) }
-                val link = SeriesChannels.customRef(def.anchorMs, def.id)
-                sb.append(SeriesChannels.entryText(def.name, def.poster.takeIf { it.isNotBlank() }, link))
+                synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
+                val link = LiveTvSeries.customRef(def.anchorMs, def.id)
+                sb.append(LiveTvSeries.entryText(def.name, def.poster.takeIf { it.isNotBlank() }, link))
                 written++
             }
             if (written == 0) {
-                throw java.io.IOException("Couldn't get the episodes for ${pl.name}. Check your add-ons, then update the playlist again.")
+                throw IOException("Couldn't get the episodes for ${pl.name}. Check your add-ons, then update the playlist again.")
             }
             sb.toString()
         } else {
             // Legacy one-series playlist (its own channel, anchor and poster on the source).
             val scheduleFile = seriesScheduleFile(pl.id)
-            var schedule = SeriesChannels.readSchedule(scheduleFile)
+            var schedule = LiveTvSeries.readSchedule(scheduleFile)
             if (schedule == null) {
-                schedule = SeriesChannels.fetchSchedule(pl.seriesType, pl.seriesId, pl.seriesAnchorMs)
-                if (schedule != null) SeriesChannels.writeSchedule(scheduleFile, schedule)
+                schedule = LiveTvSeries.fetchSchedule(pl.seriesType, pl.seriesId, pl.seriesAnchorMs)
+                if (schedule != null) LiveTvSeries.writeSchedule(scheduleFile, schedule)
             }
             if (schedule == null) {
-                throw java.io.IOException("Couldn't get the episodes for ${pl.name}. Check your add-ons, then update the playlist again.")
+                throw IOException("Couldn't get the episodes for ${pl.name}. Check your add-ons, then update the playlist again.")
             }
             // The playlist's saved loop start wins (it syncs; the schedule file may be from before it).
             if (pl.seriesAnchorMs > 0L && schedule.anchorMs != pl.seriesAnchorMs) {
                 schedule = schedule.copy(anchorMs = pl.seriesAnchorMs)
-                SeriesChannels.writeSchedule(scheduleFile, schedule)
+                LiveTvSeries.writeSchedule(scheduleFile, schedule)
             }
-            synchronized(seriesSchedules) { seriesSchedules.remove(pl.id) }
-            val link = SeriesChannels.ref(schedule.anchorMs, pl.seriesType, pl.seriesId)
-            SeriesChannels.playlistText(pl.name, pl.seriesPoster.takeIf { it.isNotBlank() }, link)
+            synchronized(seriesSchedulesLock) { seriesSchedules.remove(pl.id) }
+            val link = LiveTvSeries.ref(schedule.anchorMs, pl.seriesType, pl.seriesId)
+            LiveTvSeries.playlistText(pl.name, pl.seriesPoster.takeIf { it.isNotBlank() }, link)
         }
-        val old = if (target.exists()) File(target.parentFile, target.name + ".prev").also { target.copyTo(it, overwrite = true) } else null
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        try {
-            tmp.bufferedWriter().use { it.write(text) }
-            if (!tmp.renameTo(target)) { tmp.copyTo(target, overwrite = true); tmp.delete() }
-        } finally {
-            if (tmp.exists()) tmp.delete()
-        }
+        val prev = "$target.prev"
+        val old = if (LiveTvFiles.exists(target)) {
+            if (!LiveTvFiles.copy(target, prev)) throw IOException("Couldn't keep the old playlist")
+            prev
+        } else null
+        if (!LiveTvFiles.write(target, text)) throw IOException("Couldn't save the series playlist")
         val unchanged = old != null && sameDecoded(old, target)
-        old?.delete()
+        old?.let { LiveTvFiles.delete(it) }
         if (!unchanged) markChanged(target)
         return !unchanged
     }
@@ -743,7 +770,7 @@ class LiveTvRepository(
 
     suspend fun setPlaylistEnabled(id: String, enabled: Boolean) {
         // When it changed travels with it: the most recent on/off change wins across devices.
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         prefs.updatePlaylists { list -> list.map { if (it.id == id) it.copy(enabled = enabled, enabledAt = now) else it } }
         if (!enabled) dropPlaylistNow(id)
         // Rebuild from the cached files first (turning a playlist on or off downloads nothing,
@@ -767,7 +794,7 @@ class LiveTvRepository(
     }
 
     suspend fun addEpg(name: String, url: String): String {
-        val id = UUID.randomUUID().toString()
+        val id = musicRandomId()
         prefs.updateEpgSources { it + EpgSource(id = id, name = name.ifBlank { "EPG" }, url = url.trim()) }
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = setOf(id)) }
         return id
@@ -780,7 +807,7 @@ class LiveTvRepository(
 
     suspend fun removeEpg(id: String) {
         prefs.updateEpgSources { list -> list.filterNot { it.id == id } }
-        File(epgDir, "$id.xml").delete()
+        LiveTvFiles.delete(epgFile(id))
         scope.launch { rebuild() }
     }
 
@@ -795,81 +822,80 @@ class LiveTvRepository(
     // ---------------------------------------------------------------- core
 
     private suspend fun loadFromCache() {
-        if (_epgLogos.value.isEmpty()) _epgLogos.value = withContext(Dispatchers.IO) { readEpgLogos() }
+        if (_epgLogos.value.isEmpty()) _epgLogos.value = withContext(musicIoDispatcher) { readEpgLogos() }
         mutex.withLock { rebuildLocked() }
     }
 
     // ---------------------------------------------------------------- logos from the guide
 
-    private val epgLogosFile get() = File(baseDir, "epg_logos.json")
+    private val epgLogosFileName = "epg_logos.json"
     private val _epgLogos = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Channel key -> the logo its matched guide channel has (playlists can prefer these). */
     val epgLogos: StateFlow<Map<String, String>> = _epgLogos.asStateFlow()
 
     private fun readEpgLogos(): Map<String, String> = runCatching {
-        val f = epgLogosFile
-        if (!f.exists()) return@runCatching emptyMap<String, String>()
-        val o = org.json.JSONObject(f.readText())
-        val out = HashMap<String, String>(o.length())
-        o.keys().forEach { k -> o.optString(k).takeIf { it.isNotBlank() }?.let { out[k] = it } }
+        if (!LiveTvFiles.exists(epgLogosFileName)) return@runCatching emptyMap<String, String>()
+        val text = LiveTvFiles.read(epgLogosFileName) ?: return@runCatching emptyMap<String, String>()
+        val o = liveTvJson.parseToJsonElement(text) as? JsonObject ?: return@runCatching emptyMap<String, String>()
+        val out = HashMap<String, String>(o.size)
+        o.keys.forEach { k -> o.jsonString(k).takeIf { it.isNotBlank() }?.let { out[k] = it } }
         out
     }.getOrDefault(emptyMap())
 
     // ---- The guides' channel lists (Assign EPG), kept between app starts.
-    private val sourceListsFile get() = File(baseDir, "epg_channel_lists.bin")
+    private val sourceListsFileName = "epg_channel_lists.bin"
 
     /** Which guide files the saved lists came from (each file's size and contents stamp). */
     private fun sourceListsStamp(targets: List<EpgTarget>): String = targets.joinToString(",") { targetStamp(it) }
 
     private fun saveSourceLists(targets: List<EpgTarget>, lists: List<EpgSourceChannels>) {
         runCatching {
-            val tmp = File(baseDir, sourceListsFile.name + ".tmp")
-            java.io.DataOutputStream(java.io.BufferedOutputStream(java.util.zip.GZIPOutputStream(tmp.outputStream()))).use { out ->
-                out.writeInt(SOURCE_LISTS_VERSION)
-                out.writeUTF(sourceListsStamp(targets))
-                out.writeInt(lists.size)
-                lists.forEach { l ->
-                    out.writeUTF(l.sourceId); out.writeUTF(l.name); out.writeUTF(l.label)
-                    out.writeInt(l.channels.size)
-                    l.channels.forEach { e ->
-                        out.writeUTF(e.id)
-                        out.writeInt(e.names.size)
-                        e.names.forEach { out.writeUTF(it.take(500)) }
-                        out.writeUTF(e.icon.orEmpty().take(2000))
-                    }
+            val out = LiveTvDataWriter()
+            out.writeInt(SOURCE_LISTS_VERSION)
+            out.writeUTF(sourceListsStamp(targets))
+            out.writeInt(lists.size)
+            lists.forEach { l ->
+                out.writeUTF(l.sourceId); out.writeUTF(l.name); out.writeUTF(l.label)
+                out.writeInt(l.channels.size)
+                l.channels.forEach { e ->
+                    out.writeUTF(e.id)
+                    out.writeInt(e.names.size)
+                    e.names.forEach { out.writeUTF(it.take(500)) }
+                    out.writeUTF(e.icon.orEmpty().take(2000))
                 }
             }
-            if (!tmp.renameTo(sourceListsFile)) { tmp.copyTo(sourceListsFile, overwrite = true); tmp.delete() }
-        }.onFailure { Log.w(TAG, "Couldn't save the guides' channel lists", it) }
+            val bytes = LiveTvPlatform.gzipBytes(out.toByteArray(), bestSpeed = false) ?: error("gzip failed")
+            if (!LiveTvFiles.writeBytes(sourceListsFileName, bytes)) error("write failed")
+        }.onFailure { InAppLogger.warn(TAG, "Couldn't save the guides' channel lists: ${it.message}") }
     }
 
     /** Loads the saved lists if they still match the guide files; marks what's in use. */
     private suspend fun loadSourceLists(targets: List<EpgTarget>) {
-        val f = sourceListsFile
-        if (!f.exists()) {
+        if (!LiveTvFiles.exists(sourceListsFileName)) {
             LIVE_REPORT.add("Assign EPG lists: none saved yet (read when Assign EPG is first opened)")
             return
         }
         val lists = runCatching {
-            java.io.DataInputStream(java.io.BufferedInputStream(java.util.zip.GZIPInputStream(f.inputStream()))).use { input ->
-                if (input.readInt() != SOURCE_LISTS_VERSION) return@use null
-                if (input.readUTF() != sourceListsStamp(targets)) return@use null
-                val n = input.readInt()
-                (0 until n).map {
-                    val sourceId = input.readUTF(); val name = input.readUTF(); val label = input.readUTF()
-                    val count = input.readInt()
-                    val entries = ArrayList<EpgChannelEntry>(count)
-                    repeat(count) {
-                        val id = input.readUTF()
-                        val names = (0 until input.readInt()).map { input.readUTF() }
-                        val icon = input.readUTF().ifBlank { null }
-                        entries += EpgChannelEntry(id, names, icon)
-                    }
-                    EpgSourceChannels(sourceId, name, label, entries)
+            val raw = LiveTvFiles.readBytes(sourceListsFileName) ?: error("missing")
+            val bytes = LiveTvPlatform.gunzipBytes(raw) ?: error("not gzip")
+            val input = LiveTvDataReader(bytes)
+            if (input.readInt() != SOURCE_LISTS_VERSION) return@runCatching null
+            if (input.readUTF() != sourceListsStamp(targets)) return@runCatching null
+            val n = input.readInt()
+            (0 until n).map {
+                val sourceId = input.readUTF(); val name = input.readUTF(); val label = input.readUTF()
+                val count = input.readInt()
+                val entries = ArrayList<EpgChannelEntry>(count)
+                repeat(count) {
+                    val id = input.readUTF()
+                    val names = (0 until input.readInt()).map { input.readUTF() }
+                    val icon = input.readUTF().ifBlank { null }
+                    entries += EpgChannelEntry(id, names, icon)
                 }
+                EpgSourceChannels(sourceId, name, label, entries)
             }
-        }.onFailure { Log.w(TAG, "Couldn't read the guides' channel lists", it) }.getOrNull()
+        }.onFailure { InAppLogger.warn(TAG, "Couldn't read the guides' channel lists: ${it.message}") }.getOrNull()
         if (lists == null) {
             LIVE_REPORT.add("Assign EPG lists: saved copy out of date (read when Assign EPG is first opened)")
             return
@@ -901,7 +927,7 @@ class LiveTvRepository(
     fun ensureSourceLists() {
         if (_epgSources.value.isNotEmpty() || _epgListsLoading.value) return
         _epgListsLoading.value = true
-        scope.launch(Dispatchers.IO) {
+        scope.launch(musicIoDispatcher) {
             try {
                 readSourceLists(collectEpgTargets())
             } finally {
@@ -915,19 +941,17 @@ class LiveTvRepository(
         val lists = ArrayList<EpgSourceChannels>()
         for (t in targets) {
             val file = epgFile(t.fileId)
-            if (!file.exists()) continue
+            if (!LiveTvFiles.exists(file)) continue
             val channels: Map<String, XmltvChannel> = try {
-                openMaybeGzip(file).use { input ->
-                    XmltvParser.parse(input, 0L, 0L) { xc -> throw ChannelListRead(LinkedHashMap(xc)) }
-                }
+                XmltvParser.parse(readTextMaybeGzip(file), 0L, 0L) { xc -> throw ChannelListRead(LinkedHashMap(xc)) }
                 emptyMap()
             } catch (e: ChannelListRead) {
                 e.channels
             } catch (e: Exception) {
-                Log.w(TAG, "Couldn't read the channel list of ${t.name}", e)
+                InAppLogger.warn(TAG, "Couldn't read the channel list of ${t.name}: ${e.message}")
                 emptyMap()
             }
-            val label = runCatching { java.net.URI(t.url).host?.removePrefix("www.") }.getOrNull()
+            val label = runCatching { Url(t.url.trim()).host }.getOrNull()?.removePrefix("www.")
                 ?.takeIf { it.isNotBlank() } ?: t.name
             lists += EpgSourceChannels(
                 t.fileId, t.name, label,
@@ -947,10 +971,8 @@ class LiveTvRepository(
 
     private fun saveEpgLogos(map: Map<String, String>) {
         runCatching {
-            val o = org.json.JSONObject()
-            map.forEach { (k, v) -> o.put(k, v) }
-            baseDir.mkdirs()
-            epgLogosFile.writeText(o.toString())
+            val o = buildJsonObject { map.forEach { (k, v) -> put(k, v) } }
+            LiveTvFiles.write(epgLogosFileName, o.toString())
         }
     }
 
@@ -989,11 +1011,11 @@ class LiveTvRepository(
         automatic: Boolean
     ) {
         if (!automatic) manualQueued.value = false
-        val t0Update = System.currentTimeMillis()
+        val t0Update = nowMs()
         LIVE_REPORT.add(if (automatic) "Update check started" else "Update started")
         try { refreshBody(forcePlaylists, forceEpg, forceIds, automatic) }
-        finally { LIVE_REPORT.add("Update finished in ${(System.currentTimeMillis() - t0Update) / 1000} s") }
-        runCatching { sweepLeftoverFiles() }.onFailure { Log.w(TAG, "Leftover file sweep failed", it) }
+        finally { LIVE_REPORT.add("Update finished in ${(nowMs() - t0Update) / 1000} s") }
+        runCatching { sweepLeftoverFiles() }.onFailure { InAppLogger.warn(TAG, "Leftover file sweep failed: ${it.message}") }
     }
 
     /**
@@ -1005,23 +1027,24 @@ class LiveTvRepository(
      * a source being added right now, is left alone (one turned back on is downloaded again).
      */
     private suspend fun sweepLeftoverFiles() {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val oldEnough = now - 14L * 24 * HOUR
         val guideIds = collectEpgTargets().mapTo(HashSet()) { it.fileId }
         prefs.currentEpgSources().forEach { guideIds += it.id }
         val playlistIds = prefs.currentPlaylists().mapTo(HashSet()) { it.id }
         var freed = 0L
         var count = 0
-        fun sweep(dir: File, idOf: (String) -> String, keep: Set<String>) {
-            dir.listFiles()?.forEach { f ->
-                if (!f.isFile || f.lastModified() > oldEnough) return@forEach
-                if (idOf(f.name) in keep) return@forEach
-                val size = f.length()
-                if (f.delete()) { freed += size; count++ }
+        fun sweep(dir: String, idOf: (String) -> String, keep: Set<String>) {
+            LiveTvFiles.listNamesIn(dir).forEach { name ->
+                val path = "$dir/$name"
+                if (LiveTvFiles.lastModified(path) > oldEnough) return@forEach
+                if (idOf(name) in keep) return@forEach
+                val size = LiveTvFiles.length(path)
+                if (LiveTvFiles.delete(path)) { freed += size; count++ }
             }
         }
-        sweep(epgDir, { it.substringBefore(".xml").substringBefore(".tmp") }, guideIds)
-        sweep(playlistDir, { it.substringBefore(".m3u").substringBefore(".tmp") }, playlistIds)
+        sweep("epg", { it.substringBefore(".xml").substringBefore(".tmp") }, guideIds)
+        sweep("playlists", { it.substringBefore(".m3u").substringBefore(".tmp") }, playlistIds)
         if (count > 0) LIVE_REPORT.add("Cleanup: deleted $count saved guide/playlist files no source uses (${freed / (1024 * 1024)} MB freed)")
     }
 
@@ -1032,15 +1055,15 @@ class LiveTvRepository(
         automatic: Boolean
     ) {
         val settings = prefs.currentSettings()
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val playlists = prefs.currentPlaylists().filter { it.liveEnabled }
         var changed = false
         // Automatic checks wait while a movie or episode is playing in Nuvio's player (unless
         // an update you asked for is waiting behind this one).
         suspend fun outOfTheWay() {
-            if (!automatic || !BackgroundWork.nuvioPlaying.value || manualQueued.value) return
+            if (!automatic || !LiveTvBackground.nuvioPlaying.value || manualQueued.value) return
             LIVE_REPORT.add("Update check waiting while Nuvio's player is open")
-            kotlinx.coroutines.flow.combine(BackgroundWork.nuvioPlaying, manualQueued) { playing, manual -> !playing || manual }
+            kotlinx.coroutines.flow.combine(LiveTvBackground.nuvioPlaying, manualQueued) { playing, manual -> !playing || manual }
                 .first { it }
         }
 
@@ -1049,32 +1072,32 @@ class LiveTvRepository(
             if (pl.isAddon) continue
             outOfTheWay()
             val file = playlistFile(pl.id)
-            val stale = !file.exists() ||
-                now - file.lastModified() > settings.playlistRefreshHours.coerceAtLeast(1) * HOUR
+            val stale = !LiveTvFiles.exists(file) ||
+                now - LiveTvFiles.lastModified(file) > settings.playlistRefreshHours.coerceAtLeast(1) * HOUR
             // 24/7 series playlists are generated on this device: they are only re-read when
             // forced by id (create/remove) or first created, never on the automatic cycle.
             if ((forcePlaylists || stale || pl.id in forceIds) &&
-                !(pl.isSeries && file.exists() && pl.id !in forceIds)
+                !(pl.isSeries && LiveTvFiles.exists(file) && pl.id !in forceIds)
             ) {
                 LIVE_REPORT.add("Checking playlist \"${pl.name}\" for updates")
                 setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_updating_playlist, pl.name))
-                val before = if (file.exists()) file.length() to file.lastModified() else null
+                val before = if (LiveTvFiles.exists(file)) LiveTvFiles.length(file) to LiveTvFiles.lastModified(file) else null
                 val result = runCatching {
                     if (pl.isStalker) {
                         // Rebuilt from the portal each time, like an Xtream list: unchanged if identical to before.
-                        val old = if (file.exists()) File(file.parentFile, file.name + ".prev").also { file.copyTo(it, overwrite = true) } else null
+                        val old = copyForComparison(file)
                         downloadStalker(pl, file)
                         val unchanged = old != null && sameDecoded(old, file)
-                        old?.delete()
+                        old?.let { LiveTvFiles.delete(it) }
                         if (!unchanged) markChanged(file)
                         LIVE_REPORT.add(if (unchanged) "Portal \"${pl.name}\": no changes" else "Portal \"${pl.name}\": new content")
                         !unchanged
                     } else if (pl.isXtream) {
-                        val old = if (file.exists()) File(file.parentFile, file.name + ".prev").also { file.copyTo(it, overwrite = true) } else null
+                        val old = copyForComparison(file)
                         downloadXtream(pl, file)
                         // Xtream lists are rebuilt each time: unchanged if identical to before.
                         val unchanged = old != null && sameDecoded(old, file)
-                        old?.delete()
+                        old?.let { LiveTvFiles.delete(it) }
                         if (!unchanged) markChanged(file)
                         LIVE_REPORT.add(if (unchanged) "Playlist \"${pl.name}\": no changes" else "Playlist \"${pl.name}\": new content")
                         !unchanged
@@ -1085,10 +1108,11 @@ class LiveTvRepository(
                 // M3U links from Xtream providers (get.php with a login): the account's details.
                 if (!pl.isXtream && !pl.isStalker && !pl.isSeries) refreshM3uAccount(pl)
                 val err = result.exceptionOrNull()?.let { e ->
-                    when (e) {
-                        is java.net.UnknownHostException -> "Couldn't find the provider's server (${e.message?.substringAfter("\"")?.substringBefore("\"") ?: "address"}). Check the address, your internet, or try again later."
-                        is java.net.SocketTimeoutException -> "The provider took too long to answer (timeout). It may be busy; try again later."
-                        else -> e.message ?: e.javaClass.simpleName
+                    val unknownHost = unknownHostName(e)
+                    when {
+                        unknownHost != null -> "Couldn't find the provider's server ($unknownHost). Check the address, your internet, or try again later."
+                        isTimeoutError(e) -> "The provider took too long to answer (timeout). It may be busy; try again later."
+                        else -> e.message ?: e::class.simpleName
                     }
                 }
                 prefs.updatePlaylists { list ->
@@ -1097,10 +1121,10 @@ class LiveTvRepository(
                     }
                 }
                 if (err != null) {
-                    Log.w(TAG, "Playlist ${pl.name} failed: $err")
+                    InAppLogger.warn(TAG, "Playlist ${pl.name} failed: $err")
                     LIVE_REPORT.add("Playlist \"${pl.name}\" failed: $err" + if (pl.isXtream) " (Xtream login: server ${if (pl.xtreamServer.isBlank()) "missing" else "set"}, user ${if (pl.xtreamUsername.isBlank()) "missing" else "set"}, password ${if (pl.xtreamPassword.isBlank()) "missing" else "set"})" else "")
                 }
-                if (result.getOrNull() == true || (before == null && file.exists())) changed = true
+                if (result.getOrNull() == true || (before == null && LiveTvFiles.exists(file))) changed = true
             }
         }
 
@@ -1119,11 +1143,11 @@ class LiveTvRepository(
         for (target in epgTargets) {
             outOfTheWay()
             val file = epgFile(target.fileId)
-            val stale = !file.exists() ||
-                now - file.lastModified() > settings.epgRefreshHours.coerceAtLeast(1) * HOUR
+            val stale = !LiveTvFiles.exists(file) ||
+                now - LiveTvFiles.lastModified(file) > settings.epgRefreshHours.coerceAtLeast(1) * HOUR
             // A playlist saved again (its login, user agent…): its own guide is downloaded again too.
             val forcedHere = target.sourceId in forceIds || target.playlistId in forceIds
-            if (forceEpg || stale || forcedHere || guideHoles || (target.sourceId == null && changed && !file.exists())) {
+            if (forceEpg || stale || forcedHere || guideHoles || (target.sourceId == null && changed && !LiveTvFiles.exists(file))) {
                 setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_downloading_guide, target.name))
                 LIVE_REPORT.add("Downloading guide \"${target.name}\" (user agent: ${target.userAgent.ifBlank { "app default" }})")
                 val result = runCatching {
@@ -1137,14 +1161,14 @@ class LiveTvRepository(
                     )
                 }
                 if (result.getOrNull() == true) changed = true
-                val err = result.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+                val err = result.exceptionOrNull()?.let { it.message ?: it::class.simpleName }
                 if (target.sourceId != null) {
                     prefs.updateEpgSources { list ->
                         list.map { if (it.id == target.sourceId) it.copy(lastUpdatedMs = if (err == null) now else it.lastUpdatedMs, lastError = err) else it }
                     }
                 }
                 if (err != null) {
-                    Log.w(TAG, "EPG ${target.name} failed: $err")
+                    InAppLogger.warn(TAG, "EPG ${target.name} failed: $err")
                     LIVE_REPORT.add("Guide \"${target.name}\" failed: $err")
                 }
             }
@@ -1172,17 +1196,17 @@ class LiveTvRepository(
         setStatus(loading = true, message = null, quiet = true)
         // The channel list as it was last read, when no playlist has changed since: Live TV
         // (Favorites included) appears straight away instead of re-reading every playlist file.
-        var t0 = System.currentTimeMillis()
+        var t0 = nowMs()
         // The stored guide is read at the same time as the channel list (it only has to be
         // checked against the channels afterwards), so the two waits overlap.
-        val guidePreRead = scope.async(Dispatchers.IO) { preReadGuide() }
+        val guidePreRead = scope.async(musicIoDispatcher) { preReadGuide() }
         if (!loadSavedChannels()) {
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_loading_channels))
             buildChannels()
             saveChannels()
-            LIVE_REPORT.add("Channels re-read from playlists: ${_channels.value.size} in ${System.currentTimeMillis() - t0} ms")
+            LIVE_REPORT.add("Channels re-read from playlists: ${_channels.value.size} in ${nowMs() - t0} ms")
         } else {
-            LIVE_REPORT.add("Saved channel list used: ${_channels.value.size} channels in ${System.currentTimeMillis() - t0} ms")
+            LIVE_REPORT.add("Saved channel list used: ${_channels.value.size} channels in ${nowMs() - t0} ms")
         }
         loadAddonChannels(force = false)
         loadGroupOrder()
@@ -1190,16 +1214,16 @@ class LiveTvRepository(
         val settings = prefs.currentSettings()
         // The guide as it was last matched, if nothing it depends on has changed: the guide
         // fills in straight away instead of re-reading every guide file at each start.
-        t0 = System.currentTimeMillis()
+        t0 = nowMs()
         if (!loadGuideFromDb(settings, targets, guidePreRead.await())) {
             if (dropRemovedPlaylistsFromGuide(settings, targets)) {
-                LIVE_REPORT.add("Guide kept: turned-off playlists' channels taken out in ${System.currentTimeMillis() - t0} ms")
+                LIVE_REPORT.add("Guide kept: turned-off playlists' channels taken out in ${nowMs() - t0} ms")
             } else {
                 buildPrograms(settings, targets)
-                LIVE_REPORT.add("Guide re-read from guide files in ${System.currentTimeMillis() - t0} ms")
+                LIVE_REPORT.add("Guide re-read from guide files in ${nowMs() - t0} ms")
             }
         } else {
-            LIVE_REPORT.add("Stored guide used: ${_programs.value.size} channels with listings in ${System.currentTimeMillis() - t0} ms")
+            LIVE_REPORT.add("Stored guide used: ${_programs.value.size} channels with listings in ${nowMs() - t0} ms")
         }
         _status.value = LiveTvStatus(loading = false, loadedOnce = true)
     }
@@ -1242,14 +1266,14 @@ class LiveTvRepository(
             onChannels = ::showAddonChannels,
             onProgress = { source, count ->
                 setStatus(loading = true, message = kotlinx.coroutines.runBlocking {
-                    getString(Res.string.live_tv_ui_status_loading_channels_count, source.addonName, "%,d".format(count))
+                    getString(Res.string.live_tv_ui_status_loading_channels_count, source.addonName, formatCount(count))
                 })
             },
             savedFileName = "addon_channels.json",
         )
         showAddonChannels(imported.channels)
         if (lists.isNotEmpty()) {
-            val now = System.currentTimeMillis()
+            val now = nowMs()
             prefs.updatePlaylists { current ->
                 current.map { pl ->
                     if (!pl.isAddon) pl else pl.copy(
@@ -1260,7 +1284,7 @@ class LiveTvRepository(
                 }
             }
         }
-        Log.i(TAG, "Add-on lists on=${sources.count { it.enabled }}, imported=${imported.channels.size}, errors=${imported.errors.size}")
+        InAppLogger.info(TAG, "Add-on lists on=${sources.count { it.enabled }}, imported=${imported.channels.size}, errors=${imported.errors.size}")
         LIVE_REPORT.add("Add-on Live TV catalogs: ${imported.channels.size} channels")
     }
 
@@ -1334,7 +1358,7 @@ class LiveTvRepository(
     /** An add-on list switched on or off: its channels are added to or taken out of the guide. */
     suspend fun setAddonListEnabled(id: String, enabled: Boolean) {
         // When it changed travels with it: the most recent on/off change wins across devices.
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         prefs.updatePlaylists { list -> list.map { if (it.id == id) it.copy(enabled = enabled, enabledAt = now) else it } }
         refreshAddonChannels(force = true)
     }
@@ -1349,7 +1373,7 @@ class LiveTvRepository(
 
     // ---------------------------------------------------------------- saved channel list
 
-    private val savedChannelsFile get() = File(baseDir, "channels_cache3.bin")
+    private val savedChannelsFile = "channels_cache3.bin"
 
     /** Everything the channel list is built from; a different value means it must be re-read. */
     private suspend fun channelsFingerprint(): String {
@@ -1357,7 +1381,7 @@ class LiveTvRepository(
         prefs.currentPlaylists().filter { it.liveEnabled }.forEach { pl ->
             val f = playlistFile(pl.id)
             sb.append(pl.id).append(':').append(pl.name.hashCode()).append(':').append(pl.userAgent.hashCode())
-                .append(':').append(f.length()).append(':').append(contentStamp(f)).append(',')
+                .append(':').append(LiveTvFiles.length(f)).append(':').append(contentStamp(f)).append(',')
         }
         return sb.toString()
     }
@@ -1367,70 +1391,69 @@ class LiveTvRepository(
      * bigger file on TV boxes), and text that repeats across channels (playlist, group,
      * catch-up type) stored once and referred to by number. Faster to read, less memory.
      */
-    private suspend fun loadSavedChannels(): Boolean = withContext(Dispatchers.IO) {
-        runCatching { File(baseDir, "channels_cache.bin").delete() } // the old zipped format
-        val file = savedChannelsFile
-        if (!file.exists()) return@withContext false
+    private suspend fun loadSavedChannels(): Boolean = withContext(musicIoDispatcher) {
+        runCatching { LiveTvFiles.delete("channels_cache.bin") } // the old zipped format
+        if (!LiveTvFiles.exists(savedChannelsFile)) return@withContext false
         val expected = channelsFingerprint()
         runCatching {
-            java.io.DataInputStream(java.io.BufferedInputStream(file.inputStream(), 256 * 1024)).use { input ->
-                val stored = input.readUTF()
-                if (stored != expected) {
-                    LIVE_REPORT.add("Saved channel list out of date: ${fingerprintDiff(stored, expected)}")
-                    return@withContext false
-                }
-                val epg = HashMap<String, List<String>>()
-                repeat(input.readInt()) {
-                    val id = input.readUTF()
-                    epg[id] = List(input.readInt()) { input.readUTF() }
-                }
-                val table = Array(input.readInt()) { input.readUTF() }
-                fun shared(): String = table[input.readInt()]
-                fun opt(): String? = if (input.readBoolean()) input.readUTF() else null
-                val count = input.readInt()
-                // An empty saved list is never trusted: it can be left from a load that didn't finish (add-on lists,
-                // or a slow read), and then nothing would ever read the playlists again. Read them again instead.
-                if (count == 0) {
-                    LIVE_REPORT.add("Saved channel list is empty, reading the playlists again")
-                    return@withContext false
-                }
-                val list = ArrayList<LiveChannel>(count)
-                repeat(count) {
-                    val key = input.readUTF()
-                    val sourceId = shared()
-                    val sourceName = shared()
-                    val name = input.readUTF()
-                    val tvgId = opt()
-                    val tvgName = opt()
-                    val logo = opt()
-                    val groupId = shared()
-                    val group = shared()
-                    val number = input.readInt()
-                    val url = input.readUTF()
-                    val headerCount = input.readInt()
-                    val headers: Map<String, String> = if (headerCount == 0) emptyMap()
-                    else HashMap<String, String>(headerCount * 2).apply { repeat(headerCount) { put(shared(), input.readUTF()) } }
-                    val catchup = if (input.readBoolean()) CatchupInfo(shared(), opt(), input.readInt(), input.readDouble()) else null
-                    val drm = if (input.readBoolean()) {
-                        val scheme = shared()
-                        val license = input.readUTF()
-                        val lh = HashMap<String, String>().apply { repeat(input.readInt()) { put(input.readUTF(), input.readUTF()) } }
-                        com.nuvio.app.livetv.model.DrmInfo(scheme, license, lh, opt())
-                    } else null
-                    list += LiveChannel(key, sourceId, sourceName, name, tvgId, tvgName, logo, groupId, group, number, url, headers, catchup, drm)
-                }
-                embeddedEpgUrls.clear()
-                embeddedEpgUrls.putAll(epg)
-                _channels.value = list
-                true
+            val raw = LiveTvFiles.readBytes(savedChannelsFile) ?: return@withContext false
+            val input = LiveTvDataReader(raw)
+            val stored = input.readUTF()
+            if (stored != expected) {
+                LIVE_REPORT.add("Saved channel list out of date: ${fingerprintDiff(stored, expected)}")
+                return@withContext false
             }
+            val epg = HashMap<String, List<String>>()
+            repeat(input.readInt()) {
+                val id = input.readUTF()
+                epg[id] = List(input.readInt()) { input.readUTF() }
+            }
+            val table = Array(input.readInt()) { input.readUTF() }
+            fun shared(): String = table[input.readInt()]
+            fun opt(): String? = if (input.readBoolean()) input.readUTF() else null
+            val count = input.readInt()
+            // An empty saved list is never trusted: it can be left from a load that didn't finish (add-on lists,
+            // or a slow read), and then nothing would ever read the playlists again. Read them again instead.
+            if (count == 0) {
+                LIVE_REPORT.add("Saved channel list is empty, reading the playlists again")
+                return@withContext false
+            }
+            val list = ArrayList<LiveChannel>(count)
+            repeat(count) {
+                val key = input.readUTF()
+                val sourceId = shared()
+                val sourceName = shared()
+                val name = input.readUTF()
+                val tvgId = opt()
+                val tvgName = opt()
+                val logo = opt()
+                val groupId = shared()
+                val group = shared()
+                val number = input.readInt()
+                val url = input.readUTF()
+                val headerCount = input.readInt()
+                val headers: Map<String, String> = if (headerCount == 0) emptyMap()
+                else HashMap<String, String>(headerCount * 2).apply { repeat(headerCount) { put(shared(), input.readUTF()) } }
+                val catchup = if (input.readBoolean()) CatchupInfo(shared(), opt(), input.readInt(), input.readDouble()) else null
+                val drm = if (input.readBoolean()) {
+                    val scheme = shared()
+                    val license = input.readUTF()
+                    val lh = HashMap<String, String>().apply { repeat(input.readInt()) { put(input.readUTF(), input.readUTF()) } }
+                    com.nuvio.app.livetv.model.DrmInfo(scheme, license, lh, opt())
+                } else null
+                list += LiveChannel(key, sourceId, sourceName, name, tvgId, tvgName, logo, groupId, group, number, url, headers, catchup, drm)
+            }
+            embeddedEpgUrls.clear()
+            embeddedEpgUrls.putAll(epg)
+            _channels.value = list
+            true
         }.getOrElse {
-            Log.w(TAG, "Saved channel list unreadable", it)
+            InAppLogger.warn(TAG, "Saved channel list unreadable: ${it.message}")
             false
         }
     }
 
-    private suspend fun saveChannels() = withContext(Dispatchers.IO) {
+    private suspend fun saveChannels() = withContext(musicIoDispatcher) {
         val fingerprint = channelsFingerprint()
         runCatching {
             val list = _channels.value
@@ -1443,37 +1466,35 @@ class LiveTvRepository(
                 c.catchup?.let { id(it.type) }
                 c.drm?.let { id(it.scheme) }
             }
-            val tmp = File(baseDir, "channels_cache3.tmp")
-            java.io.DataOutputStream(java.io.BufferedOutputStream(tmp.outputStream(), 256 * 1024)).use { out ->
-                fun opt(v: String?) { out.writeBoolean(v != null); if (v != null) out.writeUTF(v) }
-                out.writeUTF(fingerprint)
-                out.writeInt(embeddedEpgUrls.size)
-                embeddedEpgUrls.forEach { (eid, urls) -> out.writeUTF(eid); out.writeInt(urls.size); urls.forEach { out.writeUTF(it) } }
-                out.writeInt(index.size)
-                index.keys.forEach { out.writeUTF(it) }
-                out.writeInt(list.size)
-                list.forEach { c ->
-                    out.writeUTF(c.key)
-                    out.writeInt(index.getValue(c.sourceId)); out.writeInt(index.getValue(c.sourceName))
-                    out.writeUTF(c.name)
-                    opt(c.tvgId); opt(c.tvgName); opt(c.logo)
-                    out.writeInt(index.getValue(c.groupId)); out.writeInt(index.getValue(c.group))
-                    out.writeInt(c.number)
-                    out.writeUTF(c.url)
-                    out.writeInt(c.headers.size)
-                    c.headers.forEach { (k, v) -> out.writeInt(index.getValue(k)); out.writeUTF(v) }
-                    out.writeBoolean(c.catchup != null)
-                    c.catchup?.let { cu -> out.writeInt(index.getValue(cu.type)); opt(cu.source); out.writeInt(cu.days); out.writeDouble(cu.correctionHours) }
-                    out.writeBoolean(c.drm != null)
-                    c.drm?.let { d ->
-                        out.writeInt(index.getValue(d.scheme)); out.writeUTF(d.license)
-                        out.writeInt(d.licenseHeaders.size); d.licenseHeaders.forEach { (k, v) -> out.writeUTF(k); out.writeUTF(v) }
-                        opt(d.manifestType)
-                    }
+            val out = LiveTvDataWriter(256 * 1024)
+            fun opt(v: String?) { out.writeBoolean(v != null); if (v != null) out.writeUTF(v) }
+            out.writeUTF(fingerprint)
+            out.writeInt(embeddedEpgUrls.size)
+            embeddedEpgUrls.forEach { (eid, urls) -> out.writeUTF(eid); out.writeInt(urls.size); urls.forEach { out.writeUTF(it) } }
+            out.writeInt(index.size)
+            index.keys.forEach { out.writeUTF(it) }
+            out.writeInt(list.size)
+            list.forEach { c ->
+                out.writeUTF(c.key)
+                out.writeInt(index.getValue(c.sourceId)); out.writeInt(index.getValue(c.sourceName))
+                out.writeUTF(c.name)
+                opt(c.tvgId); opt(c.tvgName); opt(c.logo)
+                out.writeInt(index.getValue(c.groupId)); out.writeInt(index.getValue(c.group))
+                out.writeInt(c.number)
+                out.writeUTF(c.url)
+                out.writeInt(c.headers.size)
+                c.headers.forEach { (k, v) -> out.writeInt(index.getValue(k)); out.writeUTF(v) }
+                out.writeBoolean(c.catchup != null)
+                c.catchup?.let { cu -> out.writeInt(index.getValue(cu.type)); opt(cu.source); out.writeInt(cu.days); out.writeDouble(cu.correctionHours) }
+                out.writeBoolean(c.drm != null)
+                c.drm?.let { d ->
+                    out.writeInt(index.getValue(d.scheme)); out.writeUTF(d.license)
+                    out.writeInt(d.licenseHeaders.size); d.licenseHeaders.forEach { (k, v) -> out.writeUTF(k); out.writeUTF(v) }
+                    opt(d.manifestType)
                 }
             }
-            if (!tmp.renameTo(savedChannelsFile)) { tmp.copyTo(savedChannelsFile, overwrite = true); tmp.delete() }
-        }.onFailure { Log.w(TAG, "Couldn't save the channel list", it) }
+            if (!LiveTvFiles.writeBytes(savedChannelsFile, out.toByteArray())) error("write failed")
+        }.onFailure { InAppLogger.warn(TAG, "Couldn't save the channel list: ${it.message}") }
     }
 
     // ---------------------------------------------------------------- saved guide
@@ -1484,27 +1505,27 @@ class LiveTvRepository(
     // ---------------------------------------------------------------- hidden channels
 
     /** The channels the stored guide left out (hidden in every profile), as last stored. */
-    private val skippedFile get() = File(baseDir, "guide_skipped.txt")
+    private val skippedFile = "guide_skipped.txt"
     @Volatile private var guideSkipped: Set<String>? = null
 
     private fun saveSkipped(keys: Set<String>) {
         guideSkipped = keys
         runCatching {
-            val tmp = File(baseDir, skippedFile.name + ".tmp")
-            java.io.DataOutputStream(java.io.BufferedOutputStream(java.util.zip.GZIPOutputStream(tmp.outputStream()))).use { out ->
-                out.writeInt(keys.size)
-                keys.forEach { out.writeUTF(it) }
-            }
-            if (!tmp.renameTo(skippedFile)) { tmp.copyTo(skippedFile, overwrite = true); tmp.delete() }
+            val out = LiveTvDataWriter()
+            out.writeInt(keys.size)
+            keys.forEach { out.writeUTF(it) }
+            val bytes = LiveTvPlatform.gzipBytes(out.toByteArray(), bestSpeed = false) ?: error("gzip failed")
+            if (!LiveTvFiles.writeBytes(skippedFile, bytes)) error("write failed")
         }
     }
 
     /** Null for a guide stored before channels were left out (it has everything). */
     private fun loadSkipped(): Set<String>? = guideSkipped ?: runCatching {
-        if (!skippedFile.exists()) return@runCatching null
-        java.io.DataInputStream(java.io.BufferedInputStream(java.util.zip.GZIPInputStream(skippedFile.inputStream()))).use { input ->
-            HashSet<String>().apply { repeat(input.readInt()) { add(input.readUTF()) } }
-        }
+        if (!LiveTvFiles.exists(skippedFile)) return@runCatching null
+        val raw = LiveTvFiles.readBytes(skippedFile) ?: return@runCatching null
+        val bytes = LiveTvPlatform.gunzipBytes(raw) ?: error("not gzip")
+        val input = LiveTvDataReader(bytes)
+        HashSet<String>().apply { repeat(input.readInt()) { add(input.readUTF()) } }
     }.getOrNull()?.also { guideSkipped = it }
 
     private var hiddenWatch: kotlinx.coroutines.Job? = null
@@ -1526,7 +1547,7 @@ class LiveTvRepository(
      *  - newly hidden channels: their listings are deleted (nothing is read);
      *  - channels shown again: the guide is read from the saved guide files, so they get listings.
      */
-    private suspend fun syncHidden() = withContext(Dispatchers.IO) {
+    private suspend fun syncHidden() = withContext(musicIoDispatcher) {
         if (!guideInDb) return@withContext
         val channels = _channels.value
         if (channels.isEmpty()) return@withContext
@@ -1544,7 +1565,7 @@ class LiveTvRepository(
         }
         val newlyHidden = nowHidden - skipped
         if (newlyHidden.isEmpty()) return@withContext
-        runCatching { guideDb.deleteChannels(newlyHidden) }.onFailure { Log.w(TAG, "Couldn't drop hidden listings", it) }
+        runCatching { guideDb.deleteChannels(newlyHidden) }.onFailure { InAppLogger.warn(TAG, "Couldn't drop hidden listings: ${it.message}") }
         _programs.value = _programs.value - newlyHidden
         saveSkipped(skipped.filterTo(HashSet()) { it in keys } + newlyHidden)
         scheduleCompact()
@@ -1557,8 +1578,8 @@ class LiveTvRepository(
         compactJob?.cancel()
         compactJob = scope.launch {
             delay(30_000)
-            BackgroundWork.awaitIdle()
-            mutex.withLock { withContext(Dispatchers.IO) { guideDb.compact() } }
+            LiveTvBackground.awaitIdle()
+            mutex.withLock { withContext(musicIoDispatcher) { guideDb.compact() } }
         }
     }
 
@@ -1574,7 +1595,7 @@ class LiveTvRepository(
         ensureSourceLists()
     }
 
-    private val savedGuideFile get() = File(baseDir, "guide_cache.bin")
+    private val savedGuideFile = "guide_cache.bin"
 
     // ---------------------------------------------------------------- guide database
 
@@ -1590,7 +1611,7 @@ class LiveTvRepository(
     @Volatile private var holeRefreshTried = false
     private val rangeMutex = Mutex()
 
-    private fun defaultWindow(now: Long = System.currentTimeMillis()) = (now - 3 * HOUR) to (now + 12 * HOUR + RANGE_SLACK_MS)
+    private fun defaultWindow(now: Long = nowMs()) = (now - 3 * HOUR) to (now + 12 * HOUR + RANGE_SLACK_MS)
 
     /**
      * Opening Live TV: if the guide database matches the current guide and channels, read just
@@ -1600,15 +1621,15 @@ class LiveTvRepository(
     private class GuidePreRead(val fingerprint: String?, val from: Long, val to: Long, val window: Map<String, List<EpgProgram>>)
 
     /** Channels to fill in first: the group you were last looking at, and your Favorites. */
-    private val priorityFile get() = File(baseDir, "guide_priority.txt")
+    private val priorityFile = "guide_priority.txt"
 
     private fun priorityKeys(): List<String> =
-        runCatching { priorityFile.readLines().filter { it.isNotBlank() } }.getOrDefault(emptyList())
+        runCatching { LiveTvFiles.read(priorityFile)?.lines()?.filter { it.isNotBlank() } }.getOrNull().orEmpty()
 
     /** Loads these channels' listings straight away if they aren't loaded yet (the group you open). */
     fun loadChannelsNow(keys: List<String>) {
         if (!guideInDb || keys.isEmpty()) return
-        scope.launch(Dispatchers.IO) {
+        scope.launch(musicIoDispatcher) {
             val missing = keys.distinct().filter { it !in _programs.value }
             if (missing.isEmpty()) return@launch
             val got = runCatching { guideDb.range(loadedFrom, loadedTo, light = true, channels = missing) }.getOrNull() ?: return@launch
@@ -1623,8 +1644,8 @@ class LiveTvRepository(
     fun rememberPriority(keys: List<String>) {
         val list = keys.distinct().take(600)
         if (list.isEmpty()) return
-        scope.launch(Dispatchers.IO) {
-            runCatching { priorityFile.writeText(list.joinToString("\n")) }
+        scope.launch(musicIoDispatcher) {
+            runCatching { LiveTvFiles.write(priorityFile, list.joinToString("\n")) }
             if (!guideInDb) return@launch
             val missing = list.filter { it !in _programs.value }
             if (missing.isEmpty()) return@launch
@@ -1634,7 +1655,7 @@ class LiveTvRepository(
     }
 
     private fun preReadGuide(): GuidePreRead? = runCatching {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val from = now - 60 * 60 * 1000L
         val to = now + 4 * HOUR
         val fp = guideDb.fingerprint() ?: return@runCatching null
@@ -1648,16 +1669,16 @@ class LiveTvRepository(
      * channels you were last looking at straight away (read ahead, short form), then fill in all
      * the others in the background. Instant, however big the guide is.
      */
-    private suspend fun loadGuideFromDb(settings: LiveTvSettings, targets: List<EpgTarget>, pre: GuidePreRead?): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun loadGuideFromDb(settings: LiveTvSettings, targets: List<EpgTarget>, pre: GuidePreRead?): Boolean = withContext(musicIoDispatcher) {
         if (_channels.value.isEmpty()) return@withContext false
-        runCatching { savedGuideFile.delete() } // the old single-file copy isn't used any more
+        runCatching { LiveTvFiles.delete(savedGuideFile) } // the old single-file copy isn't used any more
         val expected = guideFingerprint(settings, targets)
         val stored = pre?.fingerprint ?: runCatching { guideDb.fingerprint() }.getOrNull()
         if (stored != expected) {
             LIVE_REPORT.add(if (stored == null) "No stored guide yet" else "Stored guide out of date: ${fingerprintDiff(stored, expected)}")
             return@withContext false
         }
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val from = pre?.from ?: (now - 60 * 60 * 1000L)
         val to = pre?.to ?: (now + 4 * HOUR)
         _programs.value = mergeSeriesPrograms(pre?.window.orEmpty(), from, to)
@@ -1670,13 +1691,13 @@ class LiveTvRepository(
         epgDetailsPending = true
         // The guides' channel lists (for Assign EPG), saved last time the guides were read, so
         // they're ready without a Full Scan.
-        if (_epgSources.value.isEmpty()) scope.launch(Dispatchers.IO) { loadSourceLists(targets) }
+        if (_epgSources.value.isEmpty()) scope.launch(musicIoDispatcher) { loadSourceLists(targets) }
         LIVE_REPORT.add("First channels' listings ready: ${_programs.value.size} channels")
         // Everything else (short form, the usual hours), in the background, in one read.
-        rangeBusy.set(true)
-        scope.launch(BackgroundWork.reads) {
+        rangeBusy.value = true
+        scope.launch(LiveTvBackground.reads) {
           try {
-            val t0 = System.currentTimeMillis()
+            val t0 = nowMs()
             val (fullFrom, fullTo) = defaultWindow()
             val rest = runCatching { guideDb.range(fullFrom, fullTo, light = true) }.getOrNull()
             if (rest != null) rangeMutex.withLock {
@@ -1686,7 +1707,7 @@ class LiveTvRepository(
                 loadedFrom = minOf(loadedFrom, fullFrom)
                 loadedTo = maxOf(loadedTo, fullTo)
             }
-            LIVE_REPORT.add("All channels' listings ready: ${_programs.value.size} channels in ${System.currentTimeMillis() - t0} ms")
+            LIVE_REPORT.add("All channels' listings ready: ${_programs.value.size} channels in ${nowMs() - t0} ms")
             // The stored guide has nothing for now or the next hours (it was stored empty, or
             // all of it has run out): it was still taken as up to date, so the guide stayed
             // empty until a playlist or guide changed. Match the guide files again now (and
@@ -1697,7 +1718,7 @@ class LiveTvRepository(
             val missing = matched.count { _programs.value[it].isNullOrEmpty() }
             // At most once every 3 hours (a download, even an unchanged one, resets the file's
             // date), so a guide that simply has no listings for many channels isn't fetched at every start.
-            val checkedRecently = targets.none { System.currentTimeMillis() - epgFile(it.fileId).lastModified() > 3 * HOUR }
+            val checkedRecently = targets.none { nowMs() - LiveTvFiles.lastModified(epgFile(it.fileId)) > 3 * HOUR }
             // And once per run of the app: a provider whose guide simply lacks many channels would
             // otherwise have the whole guide downloaded and read again every few hours, which
             // makes the app crawl while it works.
@@ -1716,7 +1737,7 @@ class LiveTvRepository(
                 scope.launch { runCatching { refreshStale() } }
             }
           } finally {
-            rangeBusy.set(false)
+            rangeBusy.value = false
             pendingRange?.let { (f, t) -> pendingRange = null; ensureRange(f, t) }
           }
         }
@@ -1728,8 +1749,8 @@ class LiveTvRepository(
         private set
 
     /** One show's full details (description, cast…), from the stored guide. */
-    suspend fun programDetails(channelKey: String, startMs: Long): EpgProgram? = withContext(Dispatchers.IO) {
-        _channels.value.firstOrNull { it.key == channelKey && SeriesChannels.is24Ref(it.url) }?.let { ch ->
+    suspend fun programDetails(channelKey: String, startMs: Long): EpgProgram? = withContext(musicIoDispatcher) {
+        _channels.value.firstOrNull { it.key == channelKey && LiveTvSeries.is24Ref(it.url) }?.let { ch ->
             return@withContext seriesProgramsFor(ch, startMs - 48 * HOUR, startMs + 48 * HOUR)
                 ?.firstOrNull { it.startMs == startMs }
         }
@@ -1741,10 +1762,10 @@ class LiveTvRepository(
      * catch-up). Reads only what's missing; does nothing when the database isn't in use.
      */
     /** A big read is running: further requests wait for it instead of starting another. */
-    private val rangeBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val rangeBusy = atomic(false)
 
     /** True while the guide is being read in bulk (start-up): other big guide searches wait for it. */
-    fun guideReadBusy(): Boolean = rangeBusy.get()
+    fun guideReadBusy(): Boolean = rangeBusy.value
     @Volatile private var pendingRange: Pair<Long, Long>? = null
 
     fun ensureRange(fromMs: Long, toMs: Long) {
@@ -1756,7 +1777,7 @@ class LiveTvRepository(
             pendingRange = if (p == null) fromMs to toMs else minOf(p.first, fromMs) to maxOf(p.second, toMs)
             return
         }
-        scope.launch(BackgroundWork.reads) {
+        scope.launch(LiveTvBackground.reads) {
           try {
             // Read without holding the lock (a big read used to make everything else wait for it,
             // like a group you just opened); only the merge is locked.
@@ -1796,7 +1817,7 @@ class LiveTvRepository(
                 loadedTo = maxOf(to, loadedTo)
             }
           } finally {
-            rangeBusy.set(false)
+            rangeBusy.value = false
             pendingRange?.let { (f, t) -> pendingRange = null; ensureRange(f, t) }
           }
         }
@@ -1814,12 +1835,12 @@ class LiveTvRepository(
      */
     private fun dropOldHours(fromMs: Long) {
         if (!guideInDb || loadedFrom == Long.MAX_VALUE) return
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         if (now - lastDropAt < 30 * 60_000L) return
         val cutoff = minOf(fromMs - RANGE_SLACK_MS, now - 24 * HOUR)
         if (loadedFrom >= cutoff) return
         lastDropAt = now
-        scope.launch(BackgroundWork.quiet) {
+        scope.launch(LiveTvBackground.quiet) {
             rangeMutex.withLock {
                 if (loadedFrom >= cutoff) return@withLock
                 val cur = _programs.value
@@ -1843,7 +1864,7 @@ class LiveTvRepository(
     // ---------------------------------------------------------------- a group's full guide
 
     /** Channels whose listings are loaded for the whole guide (as many days ahead as set). */
-    private val fullRangeChannels = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val fullRangeChannels = LockedSet<String>()
 
     /**
      * Goes up each time the guide in memory is replaced with just the hours around now (a guide
@@ -1866,9 +1887,9 @@ class LiveTvRepository(
         val todo = channelKeys.take(MAX_FULL_RANGE_CHANNELS).filter { it !in fullRangeChannels }
         if (todo.isEmpty()) return
         fullRangeJob?.cancel()
-        fullRangeJob = scope.launch(BackgroundWork.reads) {
+        fullRangeJob = scope.launch(LiveTvBackground.reads) {
             val settings = prefs.currentSettings()
-            val now = System.currentTimeMillis()
+            val now = nowMs()
             val from = now - settings.epgPastHours.coerceAtLeast(1) * HOUR
             val to = now + settings.epgFutureDays.coerceAtLeast(1) * 24 * HOUR
             // A batch at a time, so the first channels fill in quickly and a group change
@@ -1901,7 +1922,7 @@ class LiveTvRepository(
     // ---------------------------------------------------------------- Xtream catch-up archive
 
     /** Channels whose archive listings were already fetched this session. */
-    private val archiveFetched = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val archiveFetched = LockedSet<String>()
     private val archivePermits = kotlinx.coroutines.sync.Semaphore(3)
     @Volatile private var archivePausedUntil = 0L
     @Volatile private var apiFillReported = false
@@ -1923,7 +1944,7 @@ class LiveTvRepository(
         if (wanted.isEmpty()) return
 
         wanted.forEach { archiveFetched += it.key }
-        if (System.currentTimeMillis() < archivePausedUntil) {
+        if (nowMs() < archivePausedUntil) {
             wanted.forEach { archiveFetched -= it.key }
             return
         }
@@ -1937,36 +1958,34 @@ class LiveTvRepository(
                 archivePermits.withPermit {
                     // The provider said "too many requests": leave it alone for a few minutes, so
                     // these lookups never stand between you and playing something.
-                    if (System.currentTimeMillis() < archivePausedUntil) { archiveFetched -= ch.key; return@withPermit }
+                    if (nowMs() < archivePausedUntil) { archiveFetched -= ch.key; return@withPermit }
                     runCatching {
                         val url = "${pl.xtreamBase()}/player_api.php?username=" +
-                            java.net.URLEncoder.encode(pl.xtreamUsername.trim(), "UTF-8") +
-                            "&password=" + java.net.URLEncoder.encode(pl.xtreamPassword.trim(), "UTF-8") +
+                            urlEncode(pl.xtreamUsername.trim()) +
+                            "&password=" + urlEncode(pl.xtreamPassword.trim()) +
                             "&action=get_simple_data_table&stream_id=$streamId"
-                        val json = JSONObject(getText(url, pl.userAgent.ifBlank { DEFAULT_UA }))
-                        val arr = json.optJSONArray("epg_listings") ?: return@runCatching
-                        fun b64(v: String): String = runCatching {
-                            String(android.util.Base64.decode(v, android.util.Base64.DEFAULT), Charsets.UTF_8)
-                        }.getOrDefault(v)
+                        val json = liveTvJson.parseToJsonElement(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })) as JsonObject
+                        val arr = json.jsonArray("epg_listings") ?: return@runCatching
+                        fun b64(v: String): String = decodeBase64Text(v)
                         val list = ArrayList<EpgProgram>()
-                        for (i in 0 until arr.length()) {
-                            val o = arr.optJSONObject(i) ?: continue
-                            val start = o.optString("start_timestamp").toLongOrNull()?.times(1000) ?: continue
-                            val stop = o.optString("stop_timestamp").toLongOrNull()?.times(1000)
-                                ?: o.optString("end_timestamp").toLongOrNull()?.times(1000) ?: continue
+                        for (element in arr) {
+                            val o = element as? JsonObject ?: continue
+                            val start = o.jsonString("start_timestamp").toLongOrNull()?.times(1000) ?: continue
+                            val stop = o.jsonString("stop_timestamp").toLongOrNull()?.times(1000)
+                                ?: o.jsonString("end_timestamp").toLongOrNull()?.times(1000) ?: continue
                             if (stop <= start) continue
-                            val title = b64(o.optString("title")).trim()
+                            val title = b64(o.jsonString("title")).trim()
                             if (title.isEmpty()) continue
                             list += EpgProgram(
                                 startMs = start,
                                 stopMs = stop,
                                 title = title,
-                                description = b64(o.optString("description")).trim().takeIf { it.isNotEmpty() }
+                                description = b64(o.jsonString("description")).trim().takeIf { it.isNotEmpty() }
                             )
                         }
                         if (list.isEmpty()) return@runCatching
                         list.sortBy { it.startMs }
-                        val now = System.currentTimeMillis()
+                        val now = nowMs()
                         // Keep what the guide file already has from about now on; the archive
                         // fills in the past.
                         val pastEnd = minOf(now, list.last().stopMs)
@@ -1992,9 +2011,9 @@ class LiveTvRepository(
                             LIVE_REPORT.add("Guide: listings for channels the guide file doesn't cover are coming from the Xtream API (first: ${ch.name})")
                         }
                     }.onFailure {
-                        Log.w(TAG, "Catch-up archive for ${ch.name} unavailable", it)
+                        InAppLogger.warn(TAG, "Catch-up archive for ${ch.name} unavailable: ${it.message}")
                         if (it.message?.contains("429") == true) {
-                            archivePausedUntil = System.currentTimeMillis() + 5 * 60_000L
+                            archivePausedUntil = nowMs() + 5 * 60_000L
                             archiveFetched -= ch.key
                             LIVE_REPORT.add("Provider said too many requests (HTTP 429): catch-up lookups paused for 5 minutes")
                         }
@@ -2006,9 +2025,9 @@ class LiveTvRepository(
 
     /** One channel's whole schedule (overlay mode's days, catch-up following into later shows). */
     /** A channel's listings from an hour ago to [days] ahead (series recordings look through these). */
-    suspend fun upcomingListings(channelKey: String, days: Int): List<EpgProgram> = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        _channels.value.firstOrNull { it.key == channelKey && SeriesChannels.is24Ref(it.url) }?.let { ch ->
+    suspend fun upcomingListings(channelKey: String, days: Int): List<EpgProgram> = withContext(musicIoDispatcher) {
+        val now = nowMs()
+        _channels.value.firstOrNull { it.key == channelKey && LiveTvSeries.is24Ref(it.url) }?.let { ch ->
             return@withContext seriesProgramsFor(ch, now - HOUR, now + days * 24 * HOUR).orEmpty()
         }
         if (!guideInDb) return@withContext _programs.value[channelKey].orEmpty()
@@ -2019,7 +2038,7 @@ class LiveTvRepository(
     fun ensureChannelSchedule(channelKey: String) {
         if (!guideInDb) return
         scope.launch {
-            val now = System.currentTimeMillis()
+            val now = nowMs()
             val settings = prefs.currentSettings()
             val list = runCatching {
                 guideDb.channelRange(channelKey, now - settings.epgPastHours.coerceAtLeast(1) * HOUR,
@@ -2039,7 +2058,7 @@ class LiveTvRepository(
         sb.append(settings.epgPastHours).append('|').append(settings.epgFutureDays).append('|')
         targets.forEach { t ->
             val f = epgFile(t.fileId)
-            sb.append(t.fileId).append(':').append(f.length()).append(':').append(contentStamp(f)).append(',')
+            sb.append(t.fileId).append(':').append(LiveTvFiles.length(f)).append(':').append(contentStamp(f)).append(',')
         }
         sb.append('|').append(overrides.hashCode())
         sb.append('|').append(_channels.value.size).append(':').append(_channels.value.sumOf { it.key.hashCode().toLong() })
@@ -2049,7 +2068,7 @@ class LiveTvRepository(
     /** One guide file as the fingerprint sees it (also the format of the Assign EPG lists' stamp). */
     private fun targetStamp(t: EpgTarget): String {
         val f = epgFile(t.fileId)
-        return t.fileId + ":" + f.length() + ":" + contentStamp(f)
+        return t.fileId + ":" + LiveTvFiles.length(f) + ":" + contentStamp(f)
     }
 
     /**
@@ -2060,16 +2079,17 @@ class LiveTvRepository(
      */
     private suspend fun guideParts(settings: LiveTvSettings, targets: List<EpgTarget>, fingerprint: String): String {
         val overrides = prefs.userState.first().epgOverrides
-        val playlists = JSONObject()
-        _channels.value.groupBy { it.sourceId }.forEach { (id, list) ->
-            playlists.put(id, "${list.size}:${list.sumOf { it.key.hashCode().toLong() }}")
+        val playlists = buildJsonObject {
+            _channels.value.groupBy { it.sourceId }.forEach { (id, list) ->
+                put(id, "${list.size}:${list.sumOf { it.key.hashCode().toLong() }}")
+            }
         }
-        return JSONObject()
-            .put("fp", fingerprint)
-            .put("base", "$GUIDE_CACHE_VERSION|${settings.epgPastHours}|${settings.epgFutureDays}|${overrides.hashCode()}")
-            .put("targets", org.json.JSONArray(targets.map { targetStamp(it) }))
-            .put("playlists", playlists)
-            .toString()
+        return buildJsonObject {
+            put("fp", fingerprint)
+            put("base", "$GUIDE_CACHE_VERSION|${settings.epgPastHours}|${settings.epgFutureDays}|${overrides.hashCode()}")
+            put("targets", buildJsonArray { targets.forEach { add(JsonPrimitive(targetStamp(it))) } })
+            put("playlists", playlists)
+        }.toString()
     }
 
     /**
@@ -2083,21 +2103,21 @@ class LiveTvRepository(
      * order (a playlist's built-in guide may go with it, as long as no remaining channel was
      * matched to it). Otherwise (or for a guide stored by an older version) false: read it all.
      */
-    private suspend fun dropRemovedPlaylistsFromGuide(settings: LiveTvSettings, targets: List<EpgTarget>): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun dropRemovedPlaylistsFromGuide(settings: LiveTvSettings, targets: List<EpgTarget>): Boolean = withContext(musicIoDispatcher) {
         val channels = _channels.value
         if (channels.isEmpty()) return@withContext false
         val stored = runCatching { guideDb.fingerprint() }.getOrNull() ?: return@withContext false
-        val old = runCatching { guideDb.parts()?.let { JSONObject(it) } }.getOrNull() ?: return@withContext false
-        if (old.optString("fp") != stored) return@withContext false
+        val old = runCatching { guideDb.parts()?.let { liveTvJson.parseToJsonElement(it) as? JsonObject } }.getOrNull() ?: return@withContext false
+        if (old.jsonString("fp") != stored) return@withContext false
         val fingerprint = guideFingerprint(settings, targets)
         val partsText = guideParts(settings, targets, fingerprint)
-        val now = JSONObject(partsText)
-        if (old.optString("base") != now.optString("base")) return@withContext false
+        val now = runCatching { liveTvJson.parseToJsonElement(partsText) as? JsonObject }.getOrNull() ?: return@withContext false
+        if (old.jsonString("base") != now.jsonString("base")) return@withContext false
 
         // Guide files: the remaining ones unchanged and in the same order, the rest only taken away.
-        fun list(o: JSONObject): List<String> {
-            val a = o.optJSONArray("targets") ?: return emptyList()
-            return List(a.length()) { a.getString(it) }
+        fun list(o: JsonObject): List<String> {
+            val a = o.jsonArray("targets") ?: return emptyList()
+            return a.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         }
         val oldTargets = list(old)
         val newTargets = list(now)
@@ -2108,10 +2128,10 @@ class LiveTvRepository(
         val removedTargets = oldTargets.map { it.substringBefore(':') }.filterTo(HashSet()) { it !in keptTargetIds }
 
         // Playlists: every one still on has exactly the channels it had.
-        val oldPl = old.optJSONObject("playlists") ?: return@withContext false
-        val newPl = now.getJSONObject("playlists")
-        for (id in newPl.keys()) if (oldPl.optString(id) != newPl.getString(id)) return@withContext false
-        val removedPlaylists = oldPl.keys().asSequence().filterTo(HashSet()) { !newPl.has(it) }
+        val oldPl = old.jsonObject("playlists") ?: return@withContext false
+        val newPl = now.jsonObject("playlists") ?: return@withContext false
+        for (id in newPl.keys) if (oldPl.jsonString(id) != newPl.jsonString(id)) return@withContext false
+        val removedPlaylists = oldPl.keys.filterTo(HashSet()) { it !in newPl }
         if (removedPlaylists.isEmpty()) return@withContext false
 
         val keys = channels.mapTo(HashSet()) { it.key }
@@ -2131,7 +2151,7 @@ class LiveTvRepository(
         val lostPinned = overrides.filter { (key, a) -> key in keys && a.sourceId in removedTargets }.keys
 
         runCatching { guideDb.dropPlaylists(removedPlaylists, newlyHidden + lostPinned, fingerprint, partsText) }
-            .onFailure { Log.w(TAG, "Couldn't take turned-off playlists out of the guide", it); return@withContext false }
+            .onFailure { InAppLogger.warn(TAG, "Couldn't take turned-off playlists out of the guide: ${it.message}"); return@withContext false }
         saveSkipped(skipped + newlyHidden)
         val logos = _epgLogos.value.filterKeys { it in keys && it !in lostPinned }
         if (logos.size != _epgLogos.value.size) { _epgLogos.value = logos; saveEpgLogos(logos) }
@@ -2150,111 +2170,24 @@ class LiveTvRepository(
         if (_epgSources.value.isNotEmpty()) {
             _epgSources.value = _epgSources.value.filter { it.sourceId !in removed }
         }
-        val f = sourceListsFile
-        if (!f.exists()) return
+        if (!LiveTvFiles.exists(sourceListsFileName)) return
         val lists = runCatching {
-            java.io.DataInputStream(java.io.BufferedInputStream(java.util.zip.GZIPInputStream(f.inputStream()))).use { input ->
-                if (input.readInt() != SOURCE_LISTS_VERSION) return@use null
-                if (input.readUTF() != oldStamps.joinToString(",")) return@use null
-                List(input.readInt()) {
-                    val sourceId = input.readUTF(); val name = input.readUTF(); val label = input.readUTF()
-                    val entries = List(input.readInt()) {
-                        val id = input.readUTF()
-                        val names = List(input.readInt()) { input.readUTF() }
-                        EpgChannelEntry(id, names, input.readUTF().ifBlank { null })
-                    }
-                    EpgSourceChannels(sourceId, name, label, entries)
+            val raw = LiveTvFiles.readBytes(sourceListsFileName) ?: error("missing")
+            val bytes = LiveTvPlatform.gunzipBytes(raw) ?: error("not gzip")
+            val input = LiveTvDataReader(bytes)
+            if (input.readInt() != SOURCE_LISTS_VERSION) return@runCatching null
+            if (input.readUTF() != oldStamps.joinToString(",")) return@runCatching null
+            List(input.readInt()) {
+                val sourceId = input.readUTF(); val name = input.readUTF(); val label = input.readUTF()
+                val entries = List(input.readInt()) {
+                    val id = input.readUTF()
+                    val names = List(input.readInt()) { input.readUTF() }
+                    EpgChannelEntry(id, names, input.readUTF().ifBlank { null })
                 }
+                EpgSourceChannels(sourceId, name, label, entries)
             }
         }.getOrNull() ?: return
         saveSourceLists(targets, lists.filter { it.sourceId !in removed })
-    }
-
-    private suspend fun loadSavedGuide(settings: LiveTvSettings, targets: List<EpgTarget>): Boolean = withContext(Dispatchers.IO) {
-        val file = savedGuideFile
-        if (!file.exists() || _channels.value.isEmpty()) return@withContext false
-        val expected = guideFingerprint(settings, targets)
-        runCatching {
-            java.io.DataInputStream(java.io.BufferedInputStream(java.util.zip.GZIPInputStream(file.inputStream()), 64 * 1024)).use { input ->
-                if (input.readUTF() != expected) return@withContext false
-                val programs = HashMap<String, List<EpgProgram>>()
-                repeat(input.readInt()) {
-                    val key = input.readUTF()
-                    val list = ArrayList<EpgProgram>()
-                    repeat(input.readInt()) {
-                        val start = input.readLong()
-                        val stop = input.readLong()
-                        val title = input.readUTF()
-                        val desc = readOpt(input)
-                        val category = readOpt(input)
-                        val episode = XmltvParser.cleanEpisode(readOpt(input))
-                        val icon = readOpt(input)
-                        val year = input.readInt().takeIf { it > 0 }
-                        val people = List(input.readInt()) { input.readUTF() }
-                        list += EpgProgram(start, stop, title, desc, category, episode, icon, year, people)
-                    }
-                    programs[key] = list
-                }
-                val auto = HashMap<String, EpgAssignment>()
-                repeat(input.readInt()) {
-                    auto[input.readUTF()] = EpgAssignment(input.readUTF(), input.readUTF())
-                }
-                // Drop shows that have ended since the cache was saved (outside the window).
-                val windowStart = System.currentTimeMillis() - settings.epgPastHours.coerceAtLeast(1) * HOUR
-                _programs.value = mergeSeriesPrograms(
-                    programs.mapValues { (_, l) -> l.filter { it.stopMs > windowStart } },
-                    windowStart, windowStart + 7 * 24 * HOUR
-                )
-                _autoMatches.value = auto
-                epgDetailsPending = true
-                true
-            }
-        }.getOrElse {
-            Log.w(TAG, "Saved guide unreadable", it)
-            false
-        }
-    }
-
-    private fun saveGuide(fingerprint: String, programs: Map<String, List<EpgProgram>>, auto: Map<String, EpgAssignment>) {
-        // Huge guides (hundreds of thousands of listings) would make a very large file that's
-        // slow to write and read; those are simply re-matched at start as before.
-        if (programs.values.sumOf { it.size } > MAX_SAVED_LISTINGS) {
-            savedGuideFile.delete()
-            return
-        }
-        runCatching {
-            val tmp = File(baseDir, "guide_cache.tmp")
-            java.io.DataOutputStream(java.io.BufferedOutputStream(java.util.zip.GZIPOutputStream(tmp.outputStream()), 64 * 1024)).use { out ->
-                out.writeUTF(fingerprint)
-                out.writeInt(programs.size)
-                programs.forEach { (key, list) ->
-                    out.writeUTF(key)
-                    out.writeInt(list.size)
-                    list.forEach { p ->
-                        out.writeLong(p.startMs)
-                        out.writeLong(p.stopMs)
-                        out.writeUTF(p.title.take(500))
-                        writeOpt(out, p.description?.take(4000))
-                        writeOpt(out, p.category?.take(200))
-                        writeOpt(out, p.episode?.take(200))
-                        writeOpt(out, p.icon?.take(1000))
-                        out.writeInt(p.year ?: 0)
-                        out.writeInt(p.people.size.coerceAtMost(20))
-                        p.people.take(20).forEach { out.writeUTF(it.take(200)) }
-                    }
-                }
-                out.writeInt(auto.size)
-                auto.forEach { (key, a) -> out.writeUTF(key); out.writeUTF(a.sourceId); out.writeUTF(a.xmltvId) }
-            }
-            if (!tmp.renameTo(savedGuideFile)) { tmp.copyTo(savedGuideFile, overwrite = true); tmp.delete() }
-        }.onFailure { Log.w(TAG, "Couldn't save the guide", it) }
-    }
-
-    private fun readOpt(input: java.io.DataInputStream): String? = if (input.readBoolean()) input.readUTF() else null
-
-    private fun writeOpt(out: java.io.DataOutputStream, value: String?) {
-        out.writeBoolean(value != null)
-        if (value != null) out.writeUTF(value)
     }
 
     private fun setStatus(loading: Boolean, message: String?, quiet: Boolean = false) {
@@ -2278,7 +2211,7 @@ class LiveTvRepository(
         // guide link) is asked for with that playlist's user agent, like the playlist itself:
         // some servers answer a different user agent with a different (or empty) guide.
         val allPlaylists = prefs.currentPlaylists()
-        fun hostOf(u: String) = runCatching { java.net.URI(u.trim()).host?.lowercase() }.getOrNull()
+        fun hostOf(u: String) = runCatching { Url(u.trim()).host.lowercase() }.getOrNull()
         prefs.currentEpgSources().filter { it.enabled && it.url.isNotBlank() }.forEach { src ->
             val host = hostOf(src.url)
             val ua = allPlaylists.firstOrNull { pl ->
@@ -2306,7 +2239,7 @@ class LiveTvRepository(
 
     private val embeddedEpgUrls = HashMap<String, List<String>>()
 
-    private suspend fun buildChannels() = withContext(Dispatchers.IO) {
+    private suspend fun buildChannels() = withContext(musicIoDispatcher) {
         loadGroupOrder()
         val playlists = prefs.currentPlaylists().filter { it.liveEnabled }
         // Category ids get the playlist's id only when more than one IPTV playlist is on. Add-on lists don't count:
@@ -2317,14 +2250,12 @@ class LiveTvRepository(
         var counter = 1
         for ((plIndex, pl) in playlists.withIndex()) {
             val file = playlistFile(pl.id)
-            if (!file.exists()) continue
+            if (!LiveTvFiles.exists(file)) continue
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_reading_channels_from, pl.name) + (if (playlists.size > 1) getString(Res.string.live_tv_ui_status_step, plIndex + 1, playlists.size) else "") + "…")
             val parsed = runCatching {
-                openMaybeGzip(file).bufferedReader().use { reader ->
-                    M3uParser.parse(reader) { url -> !isVodEntry(url) }
-                }
+                M3uParser.parse(readTextMaybeGzip(file).lineSequence()) { url -> !isVodEntry(url) }
             }
-                .onFailure { Log.w(TAG, "Parse ${pl.name} failed", it) }
+                .onFailure { InAppLogger.warn(TAG, "Parse ${pl.name} failed: ${it.message}") }
                 .getOrNull() ?: continue
             embeddedEpgUrls[pl.id] = parsed.epgUrls
             for (e in parsed.entries) {
@@ -2363,13 +2294,13 @@ class LiveTvRepository(
     }
 
     private suspend fun buildPrograms(settings: LiveTvSettings, targets: List<EpgTarget>) {
-        val t0 = System.currentTimeMillis()
-        BackgroundWork.guideBuilding.value = true
-        try { BackgroundWork.heavy { buildProgramsInner(settings, targets) } } finally { BackgroundWork.guideBuilding.value = false }
-        LIVE_REPORT.add("Guide matched and stored: ${_programs.value.size} channels in ${System.currentTimeMillis() - t0} ms")
+        val t0 = nowMs()
+        LiveTvBackground.guideBuilding.value = true
+        try { LiveTvBackground.heavy { buildProgramsInner(settings, targets) } } finally { LiveTvBackground.guideBuilding.value = false }
+        LIVE_REPORT.add("Guide matched and stored: ${_programs.value.size} channels in ${nowMs() - t0} ms")
     }
 
-    private suspend fun buildProgramsInner(settings: LiveTvSettings, targets: List<EpgTarget>) = withContext(Dispatchers.IO) {
+    private suspend fun buildProgramsInner(settings: LiveTvSettings, targets: List<EpgTarget>) = withContext(musicIoDispatcher) {
         val all = _channels.value
         if (all.isEmpty()) {
             _programs.value = emptyMap()
@@ -2390,10 +2321,11 @@ class LiveTvRepository(
         run {
             val counts = all.groupingBy { it.sourceId }.eachCount()
             LIVE_REPORT.add("Playlists: " + counts.entries.sortedByDescending { it.value }.joinToString { "${it.key.take(12)} ${it.value}" })
-            val rt = Runtime.getRuntime()
-            LIVE_REPORT.add("Memory before matching: ${(rt.totalMemory() - rt.freeMemory()) / 1048576} of ${rt.maxMemory() / 1048576} MB")
+            val used = LiveTvPlatform.memoryUsedBytes()
+            val max = LiveTvPlatform.memoryMaxBytes()
+            LIVE_REPORT.add("Memory before matching: ${used / 1048576} of ${max / 1048576} MB")
         }
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val windowStart = now - settings.epgPastHours.coerceAtLeast(1) * HOUR
         val windowEnd = now + settings.epgFutureDays.coerceAtLeast(1) * 24 * HOUR
 
@@ -2446,7 +2378,7 @@ class LiveTvRepository(
 
         for ((order, target) in targets.withIndex()) {
             val file = epgFile(target.fileId)
-            if (!file.exists()) { LIVE_REPORT.add("Guide \"${target.name}\": no file downloaded yet"); continue }
+            if (!LiveTvFiles.exists(file)) { LIVE_REPORT.add("Guide \"${target.name}\": no file downloaded yet"); continue }
             val src = target.fileId
             val stageStamp = targetStamp(target) + "|" + matchStamp
             // Reusing a guide read earlier (when its file hasn't changed) is switched off for now:
@@ -2477,59 +2409,60 @@ class LiveTvRepository(
                 // Memory nearly full (a huge playlist): reading another guide would freeze the
                 // app, so it's left for later and the report says so.
                 if (order > 0) {
-                    val rt = Runtime.getRuntime()
-                    fun used() = rt.totalMemory() - rt.freeMemory()
-                    if (used() > rt.maxMemory() * 0.85) System.gc()
-                    if (used() > rt.maxMemory() * 0.85) {
-                        LIVE_REPORT.add("Guide \"${target.name}\" skipped: memory nearly full (${used() / 1048576} of ${rt.maxMemory() / 1048576} MB)")
-                        setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_too_little_memory, target.name))
-                        continue
+                    val max = LiveTvPlatform.memoryMaxBytes()
+                    if (max > 0L) {
+                        if (LiveTvPlatform.memoryUsedBytes() > max * 0.85) LiveTvPlatform.collectGarbage()
+                        val used = LiveTvPlatform.memoryUsedBytes()
+                        if (used > max * 0.85) {
+                            LIVE_REPORT.add("Guide \"${target.name}\" skipped: memory nearly full (${used / 1048576} of ${max / 1048576} MB)")
+                            setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_too_little_memory, target.name))
+                            continue
+                        }
                     }
                 }
                 // How far through each guide file it is, so a big guide doesn't look frozen.
-                val fileSize = file.length().coerceAtLeast(1L)
+                val fileSize = LiveTvFiles.length(file).coerceAtLeast(1L)
                 var shownAt = 0L
                 val showProgress: (Long) -> Unit = { done ->
-                    val now = System.currentTimeMillis()
+                    val now = nowMs()
                     if (now - shownAt > 750) {
                         shownAt = now
                         setStatus(loading = true, message = kotlinx.coroutines.runBlocking { getString(Res.string.live_tv_ui_status_reading_guide_progress, target.name, step, (done * 100 / fileSize).coerceIn(0, 99)) } + "%")
                     }
                 }
-                val readStart = System.currentTimeMillis()
+                val readStart = nowMs()
                 val writer = runCatching { guideDb.startStage(src) }
-                    .onFailure { Log.w(TAG, "Couldn't start storing ${target.name}", it) }.getOrNull()
+                    .onFailure { InAppLogger.warn(TAG, "Couldn't start storing ${target.name}: ${it.message}") }.getOrNull()
                 if (writer == null) { LIVE_REPORT.add("Guide \"${target.name}\": couldn't be stored"); continue }
                 val parsed = runCatching {
-                    openMaybeGzip(file, showProgress).use { input ->
-                        XmltvParser.parse(
-                            input, windowStart, windowEnd,
-                            // No channel list in this guide: keep only shows for channels the matching
-                            // below can use (the same id / name test) or picked by hand.
-                            keepUnlisted = { id ->
-                                byTvgId.containsKey(id.lowercase()) || byName.containsKey(normalize(id)) || byName.containsKey(idName(id)) ||
-                                    pinnedHere.values.any { it.xmltvId == id }
-                            },
-                            // Each channel's shows go to the database as soon as they're read.
-                            onPrograms = { xid, list ->
-                                val cleaned = cleanListings(list)
-                                writer.add(xid, cleaned) { isPlaceholder(it) }
-                                keepWindow(src, xid, cleaned)
-                            },
-                            selectChannels = { xmlChannels ->
-                                matchList(xmlChannels.values.map { it.id to it.displayNames })
-                                if (xmlChannels.isEmpty()) null
-                                else idHits.keys + nameHits.keys + pinnedHere.values.map { it.xmltvId }
-                            }
-                        )
-                    }
+                    val text = readTextMaybeGzip(file, showProgress)
+                    XmltvParser.parse(
+                        text, windowStart, windowEnd,
+                        // No channel list in this guide: keep only shows for channels the matching
+                        // below can use (the same id / name test) or picked by hand.
+                        keepUnlisted = { id ->
+                            byTvgId.containsKey(id.lowercase()) || byName.containsKey(normalize(id)) || byName.containsKey(idName(id)) ||
+                                pinnedHere.values.any { it.xmltvId == id }
+                        },
+                        // Each channel's shows go to the database as soon as they're read.
+                        onPrograms = { xid, list ->
+                            val cleaned = cleanListings(list)
+                            writer.add(xid, cleaned) { isPlaceholder(it) }
+                            keepWindow(src, xid, cleaned)
+                        },
+                        selectChannels = { xmlChannels ->
+                            matchList(xmlChannels.values.map { it.id to it.displayNames })
+                            if (xmlChannels.isEmpty()) null
+                            else idHits.keys + nameHits.keys + pinnedHere.values.map { it.xmltvId }
+                        }
+                    )
                 }.onFailure {
                     writer.abort()
-                    Log.w(TAG, "EPG parse ${target.name} failed", it)
+                    InAppLogger.warn(TAG, "EPG parse ${target.name} failed: ${it.message}")
                     val start = runCatching {
-                        openMaybeGzip(file).use { inp -> String(inp.readNBytesCompat(120), Charsets.UTF_8) }
+                        readTextMaybeGzip(file).take(120)
                     }.getOrDefault("").replace(Regex("\\s+"), " ").trim()
-                    LIVE_REPORT.add("Guide \"${target.name}\" couldn't be read (${it.message?.take(140) ?: it.javaClass.simpleName}); ${file.length() / 1024} KB starting \"$start\"")
+                    LIVE_REPORT.add("Guide \"${target.name}\" couldn't be read (${it.message?.take(140) ?: it::class.simpleName}); ${LiveTvFiles.length(file) / 1024} KB starting \"$start\"")
                 }.getOrNull() ?: continue
                 parsed.error?.let { err ->
                     LIVE_REPORT.add("Guide \"${target.name}\" is broken at $err. Kept what was read before that.")
@@ -2541,9 +2474,9 @@ class LiveTvRepository(
                     parsed.programChannelIds.map { EpgChannelEntry(it, emptyList(), null) }
                 }
                 meta = runCatching { writer.finish(stageStamp, entries.map { Triple(it.id, it.names, it.icon) }) }
-                    .onFailure { writer.abort(); Log.w(TAG, "Couldn't store ${target.name}", it) }
+                    .onFailure { writer.abort(); InAppLogger.warn(TAG, "Couldn't store ${target.name}: ${it.message}") }
                     .getOrNull() ?: run { LIVE_REPORT.add("Guide \"${target.name}\": couldn't be stored"); continue }
-                LIVE_REPORT.add("Guide \"${target.name}\": read and set aside in ${(System.currentTimeMillis() - readStart) / 1000} s (${meta.values.sumOf { it.count }} listings)")
+                LIVE_REPORT.add("Guide \"${target.name}\": read and set aside in ${(nowMs() - readStart) / 1000} s (${meta.values.sumOf { it.count }} listings)")
             }
             // A reused guide's window copies come from its stored copy.
             if (reuse) runCatching {
@@ -2551,7 +2484,7 @@ class LiveTvRepository(
             }
 
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_matching_guide, target.name, step))
-            val label = runCatching { java.net.URI(target.url).host?.removePrefix("www.") }.getOrNull()
+            val label = runCatching { Url(target.url.trim()).host }.getOrNull()?.removePrefix("www.")
                 ?.takeIf { it.isNotBlank() } ?: target.name
             sourceMeta += Triple(target, label, entries.sortedBy { it.displayName.lowercase() })
             // How far ahead this guide's listings actually go (the file's own last show), so a
@@ -2560,14 +2493,13 @@ class LiveTvRepository(
                 val lastStop = meta.values.maxOfOrNull { it.lastStop } ?: 0L
                 // A guide whose listings have all run out: the next download asks for the whole
                 // file (not "only if changed"), in case a cache keeps answering "not changed".
-                if (lastStop in 1 until System.currentTimeMillis()) {
-                    runCatching { File(file.parentFile, file.name + ".meta").delete() }
+                if (lastStop in 1 until nowMs()) {
+                    runCatching { LiveTvFiles.delete("$file.meta") }
                 }
                 if (lastStop > 0) {
-                    val fmt = java.text.SimpleDateFormat("EEE d MMM, h:mm a", java.util.Locale.getDefault())
-                    val hours = ((lastStop - System.currentTimeMillis()) / HOUR).coerceAtLeast(0)
+                    val hours = ((lastStop - nowMs()) / HOUR).coerceAtLeast(0)
                     LIVE_REPORT.add(
-                        "Guide \"${target.name}\": listings until ${fmt.format(java.util.Date(lastStop))} " +
+                        "Guide \"${target.name}\": listings until ${formatGuideLastStop(lastStop)} " +
                             "(about $hours hours ahead; set to ${settings.epgFutureDays} days)"
                     )
                 }
@@ -2604,8 +2536,9 @@ class LiveTvRepository(
             // "0 programs matched" can be told apart: ids that don't line up, a guide with no
             // listings for these days, or no channels left to match.
             run {
-                val rt = Runtime.getRuntime()
-                LIVE_REPORT.add("  memory after reading \"${target.name}\": ${(rt.totalMemory() - rt.freeMemory()) / 1048576} of ${rt.maxMemory() / 1048576} MB")
+                val used = LiveTvPlatform.memoryUsedBytes()
+                val max = LiveTvPlatform.memoryMaxBytes()
+                LIVE_REPORT.add("  memory after reading \"${target.name}\": ${used / 1048576} of ${max / 1048576} MB")
             }
             val matchedChannels = (idHits.values.flatten() + nameHits.values.flatten()).mapTo(HashSet()) { it.key }.size
             LIVE_REPORT.add(
@@ -2661,12 +2594,12 @@ class LiveTvRepository(
         // The guide shown: from the staged guides, the chosen one for each channel (hand-picked
         // ones as given), all in one step.
         val choice = auto.filterKeys { it !in pinned }
-        val storeStart = System.currentTimeMillis()
+        val storeStart = nowMs()
         val stored = runCatching {
             val fp = guideFingerprint(settings, targets)
             guideDb.replaceAllFromStage(fp, choice, pinned, auto, guideParts(settings, targets, fp), windowStart, windowEnd)
-        }.onFailure { Log.w(TAG, "Couldn't store the guide", it) }.isSuccess
-        LIVE_REPORT.add("Guide: best guide per channel stored in ${(System.currentTimeMillis() - storeStart) / 1000} s")
+        }.onFailure { InAppLogger.warn(TAG, "Couldn't store the guide: ${it.message}") }.isSuccess
+        LIVE_REPORT.add("Guide: best guide per channel stored in ${(nowMs() - storeStart) / 1000} s")
         // The guides' working copies aren't kept once the guide is built (they'd double the storage).
         runCatching { guideDb.dropStagesExcept(emptyList()) }
         // The hours around now, in memory (short form: details come from the database).
@@ -2710,7 +2643,7 @@ class LiveTvRepository(
         guideRank(real, idMatch, listings.maxOfOrNull { it.stopMs } ?: 0L, order)
 
     private fun guideRank(real: Boolean, idMatch: Boolean, lastStop: Long, order: Int): Long {
-        val halfDaysAhead = ((lastStop - System.currentTimeMillis()).coerceAtLeast(0L) / (12 * HOUR)).coerceAtMost(999L)
+        val halfDaysAhead = ((lastStop - nowMs()).coerceAtLeast(0L) / (12 * HOUR)).coerceAtMost(999L)
         return (if (real) 4_000_000L else 0L) + (if (idMatch) 2_000_000L else 0L) + halfDaysAhead * 1_000L - order
     }
 
@@ -2770,11 +2703,17 @@ class LiveTvRepository(
     }
 
     // Guides repeat the same few titles a million times: each is checked once.
-    private val placeholderCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val placeholderCacheLock = SynchronizedObject()
+    private val placeholderCache = HashMap<String, Boolean>()
 
     private fun isPlaceholder(title: String): Boolean {
-        if (placeholderCache.size > 50_000) placeholderCache.clear()
-        return placeholderCache.getOrPut(title) { PLACEHOLDER_TITLES.matches(title.trim().lowercase()) }
+        synchronized(placeholderCacheLock) {
+            if (placeholderCache.size > 50_000) placeholderCache.clear()
+            placeholderCache[title]?.let { return it }
+        }
+        val result = PLACEHOLDER_TITLES.matches(title.trim().lowercase())
+        synchronized(placeholderCacheLock) { placeholderCache[title] = result }
+        return result
     }
 
     /**
@@ -2793,7 +2732,7 @@ class LiveTvRepository(
         scope.launch {
             mutex.withLock {
                 val quick = runCatching { applyEpgChangesQuick(changes) }
-                    .onFailure { Log.w(TAG, "Quick EPG change failed; full re-match", it) }
+                    .onFailure { InAppLogger.warn(TAG, "Quick EPG change failed; full re-match: ${it.message}") }
                     .getOrDefault(false)
                 if (!quick) {
                     LIVE_REPORT.add("Assign EPG: guide channel lists not ready, so every guide was read")
@@ -2805,10 +2744,10 @@ class LiveTvRepository(
         }
     }
 
-    private suspend fun applyEpgChangesQuick(changes: Map<String, EpgAssignment?>): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun applyEpgChangesQuick(changes: Map<String, EpgAssignment?>): Boolean = withContext(musicIoDispatcher) {
         val settings = prefs.currentSettings()
         val targets = collectEpgTargets()
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         val windowStart = now - settings.epgPastHours.coerceAtLeast(1) * HOUR
         val windowEnd = now + settings.epgFutureDays.coerceAtLeast(1) * 24 * HOUR
         val assigned = changes.filterValues { it != null && !it.isNone }.mapValues { it.value!! }
@@ -2844,11 +2783,9 @@ class LiveTvRepository(
         for ((sourceId, wanted) in wantedBySource) {
             val target = targets.firstOrNull { it.fileId == sourceId } ?: continue
             val file = epgFile(target.fileId)
-            if (!file.exists()) continue
+            if (!LiveTvFiles.exists(file)) continue
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_reading_guide, target.name))
-            val parsed = openMaybeGzip(file).use { input ->
-                XmltvParser.parse(input, windowStart, windowEnd) { wanted }
-            }
+            val parsed = XmltvParser.parse(readTextMaybeGzip(file), windowStart, windowEnd) { wanted }
             programsBySource[sourceId] = parsed.programs
             iconsBySource[sourceId] = parsed.channels.mapNotNull { (id, ch) -> ch.icon?.takeIf { it.isNotBlank() }?.let { id to it } }.toMap()
         }
@@ -2922,16 +2859,16 @@ class LiveTvRepository(
 
     // ---------------------------------------------------------------- IO helpers
 
-    private fun playlistFile(id: String) = File(playlistDir, "$id.m3u")
+    private fun playlistFile(id: String) = "playlists/$id.m3u"
 
     /** The downloaded playlist file, for the On Demand importer. */
-    fun m3uFile(id: String): File = playlistFile(id)
+    fun m3uFilePath(id: String): String? = LiveTvFiles.path(playlistFile(id))
 
     /** The M3U series' episode index, written by the On Demand importer. */
-    fun m3uEpisodesFile(id: String): File = File(playlistDir, "$id.episodes")
+    fun m3uEpisodesFilePath(id: String): String? = LiveTvFiles.path("playlists/$id.episodes")
 
     /** An Xtream login's group names in the provider's order (see [PlaylistGroupOrder]). */
-    private fun groupOrderFile(id: String) = File(playlistDir, "$id.groups")
+    private fun groupOrderFile(id: String) = "playlists/$id.groups"
 
     /** The providers' own group order, for the guide's group list. */
     private suspend fun loadGroupOrder() {
@@ -2941,16 +2878,17 @@ class LiveTvRepository(
             val multi = playlists.count { !it.isAddon && !it.isSeries } > 1
             val ranks = HashMap<String, Int>()
             for (pl in playlists) {
-                val f = groupOrderFile(pl.id)
-                if (!f.exists()) continue
-                f.readLines().filter { it.isNotBlank() }.forEachIndexed { i, name ->
-                    ranks.putIfAbsent(if (multi) "${pl.id}::$name" else name, i)
+                val name = groupOrderFile(pl.id)
+                if (!LiveTvFiles.exists(name)) continue
+                LiveTvFiles.read(name)?.lines()?.filter { it.isNotBlank() }?.forEachIndexed { i, group ->
+                    ranks.putIfAbsent(if (multi) "${pl.id}::$group" else group, i)
                 }
             }
             ranks
         }.getOrDefault(emptyMap())
     }
-    private fun epgFile(id: String) = File(epgDir, "$id.xml")
+
+    private fun epgFile(id: String) = "epg/$id.xml"
 
     /**
      * Downloads [url] to [target]. Returns false when nothing changed: the server said "not
@@ -2959,7 +2897,7 @@ class LiveTvRepository(
      */
     private suspend fun download(
         url: String,
-        target: File,
+        target: String,
         userAgent: String,
         progressLabel: String? = null,
         /** Ask for the whole file, not "only if changed" (Update now: a cache that wrongly
@@ -2967,7 +2905,7 @@ class LiveTvRepository(
         full: Boolean = false,
         /** Name for the Start-Up Report line saying what came back (guides only). */
         reportAs: String? = null
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = withContext(musicIoDispatcher) {
         require(url.isNotBlank()) { "No URL set" }
         // A Stalker portal's guide isn't a file on a server: it's asked for and written as XMLTV.
         if (url.startsWith(StalkerLinks.EPG_SCHEME)) {
@@ -2977,84 +2915,65 @@ class LiveTvRepository(
         if (url.startsWith(AddonGuide.SCHEME)) {
             return@withContext downloadAddonGuide(url.removePrefix(AddonGuide.SCHEME), target)
         }
-        target.parentFile?.mkdirs()
-        val meta = File(target.parentFile, target.name + ".meta")
-        val (etag, lastModified) = if (!full && target.exists() && meta.exists()) {
-            meta.readLines().let { it.getOrNull(0).orEmpty() to it.getOrNull(1).orEmpty() }
+        val meta = "$target.meta"
+        val (etag, lastModified) = if (!full && LiveTvFiles.exists(target) && LiveTvFiles.exists(meta)) {
+            (LiveTvFiles.read(meta)?.lines() ?: emptyList()).let { it.getOrNull(0).orEmpty() to it.getOrNull(1).orEmpty() }
         } else "" to ""
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
-            .apply {
-                if (etag.isNotBlank()) header("If-None-Match", etag)
-                if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
-            }
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 304 && target.exists()) {
-                target.setLastModified(System.currentTimeMillis()) // checked again after the usual interval
-                reportAs?.let { LIVE_REPORT.add("Guide \"$it\": server said not changed since last time; kept the copy we have") }
-                return@withContext false
-            }
-            if (!response.isSuccessful) error(httpError(response.code))
-            val body = response.body ?: error("Empty response")
-            val tmp = File(target.parentFile, target.name + ".tmp")
-            // With a label: how much has come in so far, so a big download doesn't look frozen.
-            val total = body.contentLength().takeIf { it > 0 }
-            body.byteStream().use { raw ->
-                // Saved zipped: guide files (XMLTV) and big playlists shrink to about a tenth,
-                // and plain guides of several hundred MB made the app take up close to 1 GB.
-                // Ones that already arrive zipped (.xml.gz) are kept as they are.
-                val input = BufferedInputStream(raw, 64 * 1024)
-                input.mark(2)
-                val alreadyZipped = input.read() == 0x1f && input.read() == 0x8b
-                input.reset()
-                val fileOut = tmp.outputStream()
-                (if (alreadyZipped) fileOut else fastGzip(fileOut)).use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var read = 0L
-                    var shownAt = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        read += n
-                        if (progressLabel != null) {
-                            val now = System.currentTimeMillis()
-                            if (now - shownAt > 750) {
-                                shownAt = now
-                                setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_progress, progressLabel) + sizeLabel(read) + (total?.let { getString(Res.string.live_tv_ui_status_of, sizeLabel(it)) } ?: ""))
-                            }
-                        }
-                    }
+        val response = http.get(url) {
+            header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
+            if (etag.isNotBlank()) header("If-None-Match", etag)
+            if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
+        }
+        if (response.status.value == 304 && LiveTvFiles.exists(target)) {
+            LiveTvFiles.setLastModified(target, nowMs()) // checked again after the usual interval
+            reportAs?.let { LIVE_REPORT.add("Guide \"$it\": server said not changed since last time; kept the copy we have") }
+            return@withContext false
+        }
+        if (!response.status.isSuccess()) error(httpError(response.status.value))
+        // With a label: how much has come in so far, so a big download doesn't look frozen.
+        val total = response.contentLength()?.takeIf { it > 0 }
+        val raw = LiveTvDataWriter(64 * 1024)
+        val channel = response.bodyAsChannel()
+        val buf = ByteArray(64 * 1024)
+        var read = 0L
+        var shownAt = 0L
+        while (true) {
+            val n = channel.readAvailable(buf, 0, buf.size)
+            if (n == -1) break
+            if (n == 0) continue
+            raw.write(buf, 0, n)
+            read += n
+            if (progressLabel != null) {
+                val now = nowMs()
+                if (now - shownAt > 750) {
+                    shownAt = now
+                    setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_progress, progressLabel) + sizeLabel(read) + (total?.let { getString(Res.string.live_tv_ui_status_of, sizeLabel(it)) } ?: ""))
                 }
             }
-            if (tmp.length() == 0L) {
-                tmp.delete()
-                error("Empty response")
-            }
-            runCatching {
-                meta.writeText(response.header("ETag").orEmpty() + "\n" + response.header("Last-Modified").orEmpty())
-            }
-            val same = target.exists() && (
-                if (isGzip(target) == isGzip(tmp)) target.length() == tmp.length() && sameContent(target, tmp)
-                else sameDecoded(target, tmp)
-            )
-            val serverDate = response.header("Last-Modified")?.let { " (server's date: $it)" }.orEmpty()
-            if (same) {
-                tmp.delete()
-                target.setLastModified(System.currentTimeMillis())
-                reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded ${sizeLabel(target.length())} zipped, same as the copy we had$serverDate") }
-                return@withContext false
-            }
-            reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded, new copy ${sizeLabel(tmp.length())} zipped$serverDate") }
-            if (!tmp.renameTo(target)) {
-                tmp.copyTo(target, overwrite = true)
-                tmp.delete()
-            }
-            markChanged(target)
-            true
         }
+        val bodyBytes = raw.toByteArray()
+        // Saved zipped: guide files (XMLTV) and big playlists shrink to about a tenth,
+        // and plain guides of several hundred MB made the app take up close to 1 GB.
+        // Ones that already arrive zipped (.xml.gz) are kept as they are.
+        val stored = if (isGzipBytes(bodyBytes)) bodyBytes else (LiveTvPlatform.gzipBytes(bodyBytes, bestSpeed = true) ?: error("Couldn't compress the download"))
+        if (stored.isEmpty()) error("Empty response")
+        runCatching {
+            LiveTvFiles.write(meta, response.headers["ETag"].orEmpty() + "\n" + response.headers["Last-Modified"].orEmpty())
+        }
+        val same = LiveTvFiles.exists(target) && (
+            if (isGzipFile(target) == isGzipBytes(stored)) LiveTvFiles.length(target) == stored.size.toLong() && sameContent(target, stored)
+            else sameDecoded(target, stored)
+        )
+        val serverDate = response.headers["Last-Modified"]?.let { " (server's date: $it)" }.orEmpty()
+        if (same) {
+            LiveTvFiles.setLastModified(target, nowMs())
+            reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded ${sizeLabel(LiveTvFiles.length(target))} zipped, same as the copy we had$serverDate") }
+            return@withContext false
+        }
+        reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded, new copy ${sizeLabel(stored.size.toLong())} zipped$serverDate") }
+        if (!LiveTvFiles.writeBytes(target, stored)) error("Couldn't save the download")
+        markChanged(target)
+        true
     }
 
     /**
@@ -3062,56 +2981,60 @@ class LiveTvRepository(
      * against this, not the file's date: the date is also bumped every time an update finds
      * nothing new, which used to make every restart re-read all playlists and guides.
      */
-    private fun stampFile(f: File) = File(f.parentFile, f.name + ".stamp")
+    private fun stampFile(f: String) = "$f.stamp"
 
-    private fun contentStamp(f: File): String =
-        runCatching { stampFile(f).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: "${f.length()}"
+    private fun contentStamp(f: String): String =
+        runCatching { LiveTvFiles.read(stampFile(f))?.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: LiveTvFiles.length(f).toString()
 
-    private fun markChanged(f: File) {
-        runCatching { stampFile(f).writeText(System.currentTimeMillis().toString()) }
+    private fun markChanged(f: String) {
+        runCatching { LiveTvFiles.write(stampFile(f), nowMs().toString()) }
     }
 
-    private fun isGzip(f: File): Boolean = runCatching {
-        f.inputStream().use { val a = it.read(); val b = it.read(); a == 0x1f && b == 0x8b }
-    }.getOrDefault(false)
+    private fun isGzipFile(f: String): Boolean {
+        val prefix = LiveTvFiles.readPrefix(f, 2) ?: return false
+        return isGzipBytes(prefix)
+    }
+
+    private fun isGzipBytes(bytes: ByteArray): Boolean =
+        bytes.size >= 2 && (bytes[0].toInt() and 0xFF) == 0x1f && (bytes[1].toInt() and 0xFF) == 0x8b
+
+    private fun maybeGunzip(bytes: ByteArray): ByteArray =
+        if (isGzipBytes(bytes)) (LiveTvPlatform.gunzipBytes(bytes) ?: throw IOException("Couldn't unzip"))
+        else bytes
 
     /**
      * Same content once unzipped. A saved copy is zipped to save space after each update, so a
      * fresh plain download never matched it byte for byte: a playlist that hadn't changed at all
      * was reported as "new content" at every start, redoing every guide and the Sports search.
      */
-    private fun sameDecoded(a: File, b: File): Boolean = runCatching {
-        fun digest(f: File): ByteArray {
-            val md = java.security.MessageDigest.getInstance("MD5")
-            openMaybeGzip(f).use { input ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    md.update(buf, 0, n)
-                }
-            }
-            return md.digest()
-        }
-        digest(a).contentEquals(digest(b))
-    }.getOrDefault(false)
+    private fun sameDecoded(a: String, b: String): Boolean {
+        val other = LiveTvFiles.readBytes(b) ?: return false
+        return sameDecoded(a, other)
+    }
 
-    private fun sameContent(a: File, b: File): Boolean = runCatching {
-        fun digest(f: File): ByteArray {
-            val md = java.security.MessageDigest.getInstance("MD5")
-            f.inputStream().use { input ->
-                val buf = ByteArray(64 * 1024)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    md.update(buf, 0, n)
-                }
-            }
-            return md.digest()
-        }
-        digest(a).contentEquals(digest(b))
-    }.getOrDefault(false)
+    private fun sameDecoded(a: String, b: ByteArray): Boolean {
+        return runCatching {
+            val left = maybeGunzip(LiveTvFiles.readBytes(a) ?: return false)
+            val right = maybeGunzip(b)
+            platformMd5Hex(left) == platformMd5Hex(right)
+        }.getOrDefault(false)
+    }
+
+    private fun sameContent(a: String, b: ByteArray): Boolean {
+        return runCatching {
+            val left = LiveTvFiles.readBytes(a) ?: return false
+            platformMd5Hex(left) == platformMd5Hex(b)
+        }.getOrDefault(false)
+    }
+
+    /** Keeps the current file under `<name>.prev` for an "unchanged?" comparison after a re-download. */
+    private fun copyForComparison(file: String): String? {
+        if (!LiveTvFiles.exists(file)) return null
+        val prev = "$file.prev"
+        if (!LiveTvFiles.copy(file, prev)) throw IOException("Couldn't keep the old copy")
+        return prev
+    }
 
     // ---------------------------------------------------------------- Xtream Codes API
 
@@ -3122,26 +3045,27 @@ class LiveTvRepository(
      * get.php playlist, which many panels time out on (HTTP 502) or switch off. Falls back to
      * get.php if the API isn't available.
      */
-    private suspend fun downloadXtream(pl: PlaylistSource, target: File) = withContext(Dispatchers.IO) {
+    private suspend fun downloadXtream(pl: PlaylistSource, target: String) = withContext(musicIoDispatcher) {
         require(pl.xtreamBase().isNotBlank()) { "No server set" }
         require(pl.xtreamUsername.isNotBlank() && pl.xtreamPassword.isNotBlank()) { "Username and password are required" }
         val api = pl.xtreamApiUrl()
         val apiResult = runCatching {
             // 1. Account
-            val info = JSONObject(getText(api, pl.userAgent))
+            val info = liveTvJson.parseToJsonElement(getText(api, pl.userAgent)) as? JsonObject
+                ?: error("Not an Xtream API response")
             // Which stream formats this account may use (some panels turn off .ts and only
             // allow .m3u8; asking for .ts then fails on every channel with "bad http status").
-            allowedFormats = info.optJSONObject("user_info")?.optJSONArray("allowed_output_formats")?.let { arr ->
-                (0 until arr.length()).map { arr.optString(it).lowercase() }.toSet()
+            allowedFormats = info.jsonObject("user_info")?.jsonArray("allowed_output_formats")?.let { arr ->
+                arr.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.lowercase() }.toSet()
             } ?: emptySet()
             // Catch-up links are in the server's local time. When the server's time zone differs
             // from the phone's (say the server runs on UTC and the phone is in London in summer),
             // every replay started an hour off. Remember the server's zone for catch-up.
-            val zone = ZoneFinder.fromServerInfo(info.optJSONObject("server_info")?.let { kotlinx.serialization.json.Json.parseToJsonElement(it.toString()) as? kotlinx.serialization.json.JsonObject })
+            val zone = ZoneFinder.fromServerInfo(info.jsonObject("server_info"))
                 ?: runCatching {
                     // The server names no zone: read it from the provider's own guide instead.
-                    val login = "username=" + java.net.URLEncoder.encode(pl.xtreamUsername.trim(), "UTF-8") +
-                        "&password=" + java.net.URLEncoder.encode(pl.xtreamPassword.trim(), "UTF-8")
+                    val login = "username=" + urlEncode(pl.xtreamUsername.trim()) +
+                        "&password=" + urlEncode(pl.xtreamPassword.trim())
                     probeText("${pl.xtreamBase()}/xmltv.php?$login", pl.userAgent)?.let { ZoneFinder.fromGuide(it) }
                 }.getOrNull()
             zone?.let { (tz, why) ->
@@ -3150,55 +3074,58 @@ class LiveTvRepository(
                 }
                 LIVE_REPORT.add("Server time zone for \"${pl.name}\": $tz ($why)")
             }
-            info.optJSONObject("user_info")?.let { ui ->
+            info.jsonObject("user_info")?.let { ui ->
                 accountOf(ui)?.let { saveAccount(pl, it) }
-                if (ui.optString("auth") == "0") throw XtreamLoginError("Login failed: check the username and password")
-                val status = ui.optString("status")
+                if (ui.jsonString("auth") == "0") throw XtreamLoginError("Login failed: check the username and password")
+                val status = ui.jsonString("status")
                 if (status.isNotBlank() && !status.equals("Active", ignoreCase = true)) {
                     throw XtreamLoginError("Account $status")
                 }
-                ui.optString("exp_date").toLongOrNull()?.let { exp ->
-                    if (exp > 0 && exp * 1000 < System.currentTimeMillis()) {
-                        val date = java.text.DateFormat.getDateInstance().format(java.util.Date(exp * 1000))
+                ui.jsonString("exp_date").toLongOrNull()?.let { exp ->
+                    if (exp > 0 && exp * 1000 < nowMs()) {
+                        val date = formatExpiryDate(exp * 1000)
                         throw XtreamLoginError("Account expired on $date")
                     }
                 }
-            } ?: if (info.has("user_info")) Unit else error("Not an Xtream API response")
+            } ?: if (info.containsKey("user_info")) Unit else error("Not an Xtream API response")
 
             // 2. Categories (in the provider's order, kept for the guide's group list)
             val categories = HashMap<String, String>()
             val categoryOrder = ArrayList<String>()
             runCatching {
-                val arr = org.json.JSONArray(getText("$api&action=get_live_categories", pl.userAgent))
-                for (i in 0 until arr.length()) {
-                    val c = arr.optJSONObject(i) ?: continue
-                    categories[c.optString("category_id")] = c.optString("category_name")
-                    c.optString("category_name").ifBlank { null }?.let { categoryOrder += it }
+                val parsed = runCatching {
+                    liveTvJson.parseToJsonElement(getText("$api&action=get_live_categories", pl.userAgent))
+                }.getOrNull() as? JsonArray ?: return@runCatching
+                for (element in parsed) {
+                    val c = element as? JsonObject ?: continue
+                    categories[c.jsonString("category_id")] = c.jsonString("category_name")
+                    c.jsonString("category_name").ifBlank { null }?.let { categoryOrder += it }
                 }
             }
             if (categoryOrder.isNotEmpty()) runCatching {
-                groupOrderFile(pl.id).writeText(categoryOrder.joinToString("\n") { it.replace("\n", " ").replace("\"", "'").trim() })
+                LiveTvFiles.write(groupOrderFile(pl.id), categoryOrder.joinToString("\n") { it.replace("\n", " ").replace("\"", "'").trim() })
             }
 
-            // 3. Live streams, streamed straight into an M3U file
+            // 3. Live streams, written straight into an M3U file
             writeXtreamPlaylist(pl, "$api&action=get_live_streams", categories, target)
         }
         val error = apiResult.exceptionOrNull() ?: return@withContext
         if (error is XtreamLoginError) throw error
-        Log.w(TAG, "Xtream API failed for ${pl.name}, trying get.php: ${error.message}")
+        InAppLogger.warn(TAG, "Xtream API failed for ${pl.name}, trying get.php: ${error.message}")
         // Fallback: the classic one-shot playlist. If that fails too, report the API error.
         runCatching { download(pl.resolvedUrl(), target, pl.userAgent) }
             .onFailure { throw IllegalStateException(error.message ?: it.message) }
     }
 
     /** The channels of the portals loaded this run, so the guide doesn't have to ask for them again. */
-    private val stalkerChannels = java.util.concurrent.ConcurrentHashMap<String, List<StalkerChannel>>()
+    private val stalkerChannelsLock = SynchronizedObject()
+    private val stalkerChannels = HashMap<String, List<StalkerChannel>>()
 
     /**
      * A Stalker portal's channels, written as an M3U file like any other source. Each channel's link is a
      * stalker:// address that only turns into a real (temporary) stream link when it plays.
      */
-    private suspend fun downloadStalker(pl: PlaylistSource, target: File) = withContext(Dispatchers.IO) {
+    private suspend fun downloadStalker(pl: PlaylistSource, target: String) = withContext(musicIoDispatcher) {
         require(pl.stalkerPortal.isNotBlank()) { "No portal address set" }
         require(StalkerClient.isValidMac(pl.stalkerMac)) { "The MAC address should look like 00:1A:79:AB:CD:EF" }
         StalkerLinks.configure(prefs.currentPlaylists())
@@ -3208,51 +3135,40 @@ class LiveTvRepository(
         setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_loading_channels_from, pl.name))
         val channels = client.channels()
         if (channels.isEmpty()) error("The portal returned no channels. Check that this MAC address is registered with your provider.")
-        stalkerChannels[pl.id] = channels
+        synchronized(stalkerChannelsLock) { stalkerChannels[pl.id] = channels }
         // What the streams are (HLS or MPEG-TS) is learned once, from the first channel's link, so the
         // player knows how to open them without asking the portal first.
         val format = runCatching { StalkerClient.formatOf(client.createLink(channels.first().cmd)) }.getOrDefault("auto")
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        fastGzip(tmp.outputStream()).bufferedWriter().use { out ->
-            out.write("#EXTM3U\n")
-            for (ch in channels) {
-                val title = ch.name
-                val group = genres[ch.genreId]?.takeIf { it.isNotBlank() && it != "*" } ?: "Uncategorized"
-                fun attr(k: String, v: String?) = if (v.isNullOrBlank()) "" else " $k=\"${v.replace("\"", "'")}\""
-                out.write("#EXTINF:-1" + attr("tvg-id", StalkerClient.tvgId(ch)) + attr("tvg-name", title) + attr("tvg-logo", ch.logo) +
-                    attr("group-title", group) + attr("tvg-chno", ch.number.toString()) + ",$title\n")
-                out.write("#EXTVLCOPT:http-user-agent=${StalkerClient.STB_USER_AGENT}\n")
-                out.write(StalkerClient.channelUrl(pl.id, ch, format) + "\n")
-            }
+        val sb = StringBuilder("#EXTM3U\n")
+        for (ch in channels) {
+            val title = ch.name
+            val group = genres[ch.genreId]?.takeIf { it.isNotBlank() && it != "*" } ?: "Uncategorized"
+            fun attr(k: String, v: String?) = if (v.isNullOrBlank()) "" else " $k=\"${v.replace("\"", "'")}\""
+            sb.append("#EXTINF:-1" + attr("tvg-id", StalkerClient.tvgId(ch)) + attr("tvg-name", title) + attr("tvg-logo", ch.logo) +
+                attr("group-title", group) + attr("tvg-chno", ch.number.toString()) + ",$title\n")
+            sb.append("#EXTVLCOPT:http-user-agent=${StalkerClient.STB_USER_AGENT}\n")
+            sb.append(StalkerClient.channelUrl(pl.id, ch, format) + "\n")
         }
-        if (!tmp.renameTo(target)) {
-            tmp.copyTo(target, overwrite = true)
-            tmp.delete()
-        }
+        val gz = LiveTvPlatform.gzipBytes(sb.toString().encodeToByteArray(), bestSpeed = true) ?: error("Couldn't compress the playlist")
+        if (!LiveTvFiles.writeBytes(target, gz)) error("Couldn't save the playlist")
     }
 
     /** A portal's programme guide as an XMLTV file. Returns whether it changed. */
-    private suspend fun downloadStalkerGuide(sourceId: String, target: File): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun downloadStalkerGuide(sourceId: String, target: String): Boolean = withContext(musicIoDispatcher) {
         StalkerLinks.configure(prefs.currentPlaylists())
         val client = StalkerLinks.client(sourceId) ?: error("Portal not set up")
-        val channels = stalkerChannels[sourceId] ?: client.channels().also { stalkerChannels[sourceId] = it }
+        val channels = synchronized(stalkerChannelsLock) { stalkerChannels[sourceId] }
+            ?: client.channels().also { list -> synchronized(stalkerChannelsLock) { stalkerChannels[sourceId] = list } }
         val guide = client.guide(hours = 48)
         if (guide.isEmpty()) error("The portal doesn't offer a guide")
         val xml = StalkerClient.xmltv(channels.map { StalkerClient.tvgId(it) to it }, guide)
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        fastGzip(tmp.outputStream()).bufferedWriter().use { it.write(xml) }
-        val same = target.exists() && sameDecoded(target, tmp)
+        val gz = LiveTvPlatform.gzipBytes(xml.encodeToByteArray(), bestSpeed = true) ?: error("Couldn't compress the guide")
+        val same = LiveTvFiles.exists(target) && sameDecoded(target, gz)
         if (same) {
-            tmp.delete()
-            target.setLastModified(System.currentTimeMillis())
+            LiveTvFiles.setLastModified(target, nowMs())
             return@withContext false
         }
-        if (!tmp.renameTo(target)) {
-            tmp.copyTo(target, overwrite = true)
-            tmp.delete()
-        }
+        if (!LiveTvFiles.writeBytes(target, gz)) error("Couldn't save the guide")
         markChanged(target)
         true
     }
@@ -3276,42 +3192,28 @@ class LiveTvRepository(
      * An add-on list's guide as XMLTV: the days from the guide settings' past hours to its future days, as the TV app
      * writes them. Returns whether it changed.
      */
-    private suspend fun downloadAddonGuide(playlistId: String, target: File): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun downloadAddonGuide(playlistId: String, target: String): Boolean = withContext(musicIoDispatcher) {
         val pl = prefs.currentPlaylists().firstOrNull { it.id == playlistId } ?: error("List not found")
         val (transportUrl, catalog) = addonGuideSourceOf(pl) ?: error("The add-on isn't installed or can't give a guide")
         val settings = prefs.currentSettings()
-        val now = System.currentTimeMillis()
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        val shows = try {
-            fastGzip(tmp.outputStream()).bufferedWriter().use { out ->
-                AddonGuide.write(
-                    manifestUrl = transportUrl,
-                    catalog = catalog,
-                    listName = pl.name,
-                    fromMs = now - settings.epgPastHours * HOUR,
-                    toMs = now + settings.epgFutureDays * 24L * HOUR,
-                    out = { chunk -> out.write(chunk) },
-                )
-            }
-        } catch (e: Throwable) {
-            tmp.delete()
-            throw e
-        }
-        if (shows == 0) {
-            tmp.delete()
-            error("The add-on gave no shows for the guide")
-        }
-        val same = target.exists() && sameDecoded(target, tmp)
+        val now = nowMs()
+        val text = StringBuilder()
+        val shows = AddonGuide.write(
+            manifestUrl = transportUrl,
+            catalog = catalog,
+            listName = pl.name,
+            fromMs = now - settings.epgPastHours * HOUR,
+            toMs = now + settings.epgFutureDays * 24L * HOUR,
+            out = { chunk -> text.append(chunk) },
+        )
+        if (shows == 0) error("The add-on gave no shows for the guide")
+        val gz = LiveTvPlatform.gzipBytes(text.toString().encodeToByteArray(), bestSpeed = true) ?: error("Couldn't compress the guide")
+        val same = LiveTvFiles.exists(target) && sameDecoded(target, gz)
         if (same) {
-            tmp.delete()
-            target.setLastModified(System.currentTimeMillis())
+            LiveTvFiles.setLastModified(target, nowMs())
             return@withContext false
         }
-        if (!tmp.renameTo(target)) {
-            tmp.copyTo(target, overwrite = true)
-            tmp.delete()
-        }
+        if (!LiveTvFiles.writeBytes(target, gz)) error("Couldn't save the guide")
         markChanged(target)
         LIVE_REPORT.add("Add-on guide \"${pl.name}\": $shows shows")
         true
@@ -3329,83 +3231,65 @@ class LiveTvRepository(
         else -> if (allowedFormats.isNotEmpty() && "ts" !in allowedFormats && "m3u8" in allowedFormats) "m3u8" else "ts"
     }
 
-    private fun writeXtreamPlaylist(pl: PlaylistSource, url: String, categories: Map<String, String>, target: File) {
+    private suspend fun writeXtreamPlaylist(pl: PlaylistSource, url: String, categories: Map<String, String>, target: String) {
         val ext = xtreamExtension(pl)
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".tmp")
         val base = pl.xtreamBase()
-        val user = java.net.URLEncoder.encode(pl.xtreamUsername.trim(), "UTF-8")
-        val pass = java.net.URLEncoder.encode(pl.xtreamPassword.trim(), "UTF-8")
+        val user = urlEncode(pl.xtreamUsername.trim())
+        val pass = urlEncode(pl.xtreamPassword.trim())
         var count = 0
-        val request = Request.Builder().url(url).header("User-Agent", pl.userAgent.ifBlank { DEFAULT_UA }).build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error(httpError(response.code))
-            val body = response.body ?: error("Empty response")
-            // Written zipped straight away (like downloads), instead of saved plain and zipped
-            // again afterwards, which read and wrote the whole list a second time.
-            fastGzip(tmp.outputStream()).bufferedWriter().use { out ->
-                out.write("#EXTM3U\n")
-                android.util.JsonReader(body.charStream()).use { reader ->
-                    // Most panels send a list; some send the channels keyed by number instead
-                    // ({"0": {...}, "1": {...}}), which failed with "Expected BEGIN_ARRAY but was
-                    // BEGIN_OBJECT". Both are read.
-                    val keyed = reader.peek() == android.util.JsonToken.BEGIN_OBJECT
-                    if (keyed) reader.beginObject() else reader.beginArray()
-                    while (reader.hasNext()) {
-                        if (keyed) {
-                            reader.nextName()
-                            if (reader.peek() != android.util.JsonToken.BEGIN_OBJECT) { reader.skipValue(); continue }
-                        }
-                        val f = HashMap<String, String>()
-                        reader.beginObject()
-                        while (reader.hasNext()) {
-                            val name = reader.nextName()
-                            when (reader.peek()) {
-                                android.util.JsonToken.STRING -> f[name] = reader.nextString()
-                                android.util.JsonToken.NUMBER -> f[name] = reader.nextString()
-                                android.util.JsonToken.BOOLEAN -> f[name] = reader.nextBoolean().toString()
-                                else -> reader.skipValue()
-                            }
-                        }
-                        reader.endObject()
-                        val streamId = f["stream_id"]
-                        if (streamId.isNullOrBlank()) continue
-                        val title = (f["name"] ?: "Channel $streamId").replace("\n", " ").trim()
-                        val attrs = buildString {
-                            fun attr(k: String, v: String?) {
-                                if (!v.isNullOrBlank()) append(" $k=\"${v.replace("\"", "'")}\"")
-                            }
-                            attr("tvg-id", f["epg_channel_id"])
-                            attr("tvg-name", title)
-                            attr("tvg-logo", f["stream_icon"])
-                            attr("group-title", categories[f["category_id"]] ?: "Uncategorized")
-                            attr("tvg-chno", f["num"])
-                            if (f["tv_archive"] == "1") {
-                                attr("catchup", "xc")
-                                attr("catchup-days", f["tv_archive_duration"]?.takeIf { it != "0" } ?: "1")
-                            }
-                        }
-                        out.write("#EXTINF:-1$attrs,$title\n")
-                        out.write("$base/live/$user/$pass/$streamId.$ext\n")
-                        count++
-                        if (count % 500 == 0) setStatus(loading = true, message = kotlinx.coroutines.runBlocking { getString(Res.string.live_tv_ui_status_loading_channels_count, pl.name, "%,d".format(count)) })
-                    }
-                    if (keyed) reader.endObject() else reader.endArray()
+        val response = http.get(url) {
+            header("User-Agent", pl.userAgent.ifBlank { DEFAULT_UA })
+        }
+        if (!response.status.isSuccess()) error(httpError(response.status.value))
+        val body = response.bodyAsText()
+        val root = liveTvJson.parseToJsonElement(body)
+        // Most panels send a list; some send the channels keyed by number instead
+        // ({"0": {...}, "1": {...}}), which failed with "Expected BEGIN_ARRAY but was
+        // BEGIN_OBJECT". Both are read.
+        val objects: List<JsonObject> = when (root) {
+            is JsonArray -> root.mapNotNull { it as? JsonObject }
+            is JsonObject -> root.values.mapNotNull { it as? JsonObject }
+            else -> error("Unexpected Xtream response")
+        }
+        val sb = StringBuilder("#EXTM3U\n")
+        for (o in objects) {
+            val f = HashMap<String, String>()
+            for ((name, value) in o) {
+                if (value is JsonNull) continue
+                val primitive = value as? JsonPrimitive ?: continue
+                f[name] = primitive.content
+            }
+            val streamId = f["stream_id"]
+            if (streamId.isNullOrBlank()) continue
+            val title = (f["name"] ?: "Channel $streamId").replace("\n", " ").trim()
+            val attrs = buildString {
+                fun attr(k: String, v: String?) {
+                    if (!v.isNullOrBlank()) append(" $k=\"${v.replace("\"", "'")}\"")
+                }
+                attr("tvg-id", f["epg_channel_id"])
+                attr("tvg-name", title)
+                attr("tvg-logo", f["stream_icon"])
+                attr("group-title", categories[f["category_id"]] ?: "Uncategorized")
+                attr("tvg-chno", f["num"])
+                if (f["tv_archive"] == "1") {
+                    attr("catchup", "xc")
+                    attr("catchup-days", f["tv_archive_duration"]?.takeIf { it != "0" } ?: "1")
                 }
             }
+            sb.append("#EXTINF:-1$attrs,$title\n")
+            sb.append("$base/live/$user/$pass/$streamId.$ext\n")
+            count++
+            if (count % 500 == 0) setStatus(loading = true, message = kotlinx.coroutines.runBlocking { getString(Res.string.live_tv_ui_status_loading_channels_count, pl.name, formatCount(count)) })
         }
-        if (count == 0) {
-            tmp.delete()
-            error("The provider returned no live channels")
-        }
-        if (!tmp.renameTo(target)) {
-            tmp.copyTo(target, overwrite = true)
-            tmp.delete()
-        }
+        if (count == 0) error("The provider returned no live channels")
+        // Written zipped straight away (like downloads), instead of saved plain and zipped
+        // again afterwards, which read and wrote the whole list a second time.
+        val gz = LiveTvPlatform.gzipBytes(sb.toString().encodeToByteArray(), bestSpeed = true) ?: error("Couldn't compress the playlist")
+        if (!LiveTvFiles.writeBytes(target, gz)) error("Couldn't save the playlist")
     }
 
     /** Playlists whose server time zone was already looked up this session. */
-    private val zoneTried = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val zoneTried = LockedSet<String>()
 
     /**
      * M3U playlists from Xtream servers: the server's time zone, learned from the server the
@@ -3413,7 +3297,7 @@ class LiveTvRepository(
      * once. Catch-up links are in server time; without it, replays could start hours off or be
      * refused. Xtream logins already learn it when they load.
      */
-    suspend fun learnServerZone(channel: LiveChannel): String? = withContext(Dispatchers.IO) {
+    suspend fun learnServerZone(channel: LiveChannel): String? = withContext(musicIoDispatcher) {
         val pl = prefs.currentPlaylists().firstOrNull { it.id == channel.sourceId } ?: return@withContext null
         pl.serverTimezone.takeIf { it.isNotBlank() }?.let { return@withContext it }
         if (!zoneTried.add(pl.id)) return@withContext null
@@ -3421,16 +3305,16 @@ class LiveTvRepository(
             .find(channel.url) ?: return@withContext null
         val (host, user, pass) = m.destructured
         var tz = runCatching {
-            val url = "$host/player_api.php?username=" + java.net.URLEncoder.encode(user, "UTF-8") +
-                "&password=" + java.net.URLEncoder.encode(pass, "UTF-8")
-            ZoneFinder.fromServerInfo(JSONObject(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })).optJSONObject("server_info")?.let { kotlinx.serialization.json.Json.parseToJsonElement(it.toString()) as? kotlinx.serialization.json.JsonObject })
-                ?.first
+            val url = "$host/player_api.php?username=" + urlEncode(user) +
+                "&password=" + urlEncode(pass)
+            val parsed = liveTvJson.parseToJsonElement(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })) as? JsonObject
+            ZoneFinder.fromServerInfo(parsed?.jsonObject("server_info"))?.first
         }.getOrNull()
         if (tz == null) {
             // The server names no zone: work it out from the provider's own guide.
             tz = runCatching {
-                val guide = "$host/xmltv.php?username=" + java.net.URLEncoder.encode(user, "UTF-8") +
-                    "&password=" + java.net.URLEncoder.encode(pass, "UTF-8")
+                val guide = "$host/xmltv.php?username=" + urlEncode(user) +
+                    "&password=" + urlEncode(pass)
                 probeText(guide, pl.userAgent.ifBlank { DEFAULT_UA })?.let { ZoneFinder.fromGuide(it)?.first }
             }.getOrNull()
         }
@@ -3440,15 +3324,15 @@ class LiveTvRepository(
     }
 
     /** Xtream user_info → the account details worth showing. */
-    private fun accountOf(ui: JSONObject): PlaylistAccount? {
-        if (ui.optString("auth") == "0") return null
-        val exp = ui.optString("exp_date").toLongOrNull()?.takeIf { it > 0 }?.times(1000) ?: 0L
+    private fun accountOf(ui: JsonObject): PlaylistAccount? {
+        if (ui.jsonString("auth") == "0") return null
+        val exp = ui.jsonString("exp_date").toLongOrNull()?.takeIf { it > 0 }?.times(1000) ?: 0L
         return PlaylistAccount(
             expiresAtMs = exp,
-            status = ui.optString("status"),
-            maxConnections = ui.optString("max_connections").toIntOrNull() ?: 0,
-            activeConnections = ui.optString("active_cons").toIntOrNull() ?: 0,
-            checkedAtMs = System.currentTimeMillis()
+            status = ui.jsonString("status"),
+            maxConnections = ui.jsonString("max_connections").toIntOrNull() ?: 0,
+            activeConnections = ui.jsonString("active_cons").toIntOrNull() ?: 0,
+            checkedAtMs = nowMs()
         )
     }
 
@@ -3458,14 +3342,14 @@ class LiveTvRepository(
         warnIfExpiring(pl.id, pl.name, a)
     }
 
-    private val expiryWarned = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val expiryWarned = LockedSet<String>()
 
     private fun warnIfExpiring(id: String, name: String, a: PlaylistAccount) {
         if (!a.expiringSoon() || !expiryWarned.add(id)) return
         val days = a.daysLeft() ?: return
-        com.nuvio.app.livetv.record.LiveTvNotice.show(
+        showLiveTvNotice(
             when {
-                a.expiresAtMs <= System.currentTimeMillis() -> "\"$name\" has expired"
+                a.expiresAtMs <= nowMs() -> "\"$name\" has expired"
                 days == 0L -> "\"$name\" expires today"
                 days == 1L -> "\"$name\" expires tomorrow"
                 else -> "\"$name\" expires in $days days"
@@ -3477,50 +3361,60 @@ class LiveTvRepository(
      * An M3U link from an Xtream provider (…/get.php?username=…&password=…): the same server's
      * player_api.php has the account's expiry date and connections.
      */
-    private suspend fun refreshM3uAccount(pl: PlaylistSource) = withContext(Dispatchers.IO) {
+    private suspend fun refreshM3uAccount(pl: PlaylistSource) = withContext(musicIoDispatcher) {
         val api = m3uAccountUrl(pl.url) ?: return@withContext
         runCatching {
-            val ui = JSONObject(getText(api, pl.userAgent.ifBlank { DEFAULT_UA })).optJSONObject("user_info")
+            val ui = (liveTvJson.parseToJsonElement(getText(api, pl.userAgent.ifBlank { DEFAULT_UA })) as? JsonObject)
+                ?.jsonObject("user_info")
                 ?: return@runCatching
             accountOf(ui)?.let { saveAccount(pl, it) }
         }
     }
 
     private fun m3uAccountUrl(url: String): String? = runCatching {
-        val u = java.net.URI(url.trim())
-        if (u.path?.endsWith("get.php", ignoreCase = true) != true) return@runCatching null
-        val q = (u.rawQuery ?: return@runCatching null).split('&')
-            .associate { it.substringBefore('=').lowercase() to it.substringAfter('=', "") }
+        val t = url.trim()
+        val schemeEnd = t.indexOf("://")
+        if (schemeEnd <= 0) return@runCatching null
+        val scheme = t.substring(0, schemeEnd)
+        val rest = t.substring(schemeEnd + 3)
+        val pathStart = rest.indexOfAny(charArrayOf('/', '?', '#')).let { if (it < 0) rest.length else it }
+        val authority = rest.substring(0, pathStart)
+        val pathAndQuery = rest.substring(pathStart)
+        val path = pathAndQuery.substringBefore('?').substringBefore('#')
+        if (!path.endsWith("get.php", ignoreCase = true)) return@runCatching null
+        val query = pathAndQuery.substringAfter('?', "").substringBefore('#')
+        if (query.isEmpty()) return@runCatching null
+        val q = query.split('&').associate { it.substringBefore('=').lowercase() to it.substringAfter('=', "") }
         val user = q["username"]?.takeIf { it.isNotBlank() } ?: return@runCatching null
         val pass = q["password"] ?: return@runCatching null
-        "${u.scheme}://${u.rawAuthority}/player_api.php?username=$user&password=$pass"
+        "$scheme://$authority/player_api.php?username=$user&password=$pass"
     }.getOrNull()
 
-    private fun getText(url: String, userAgent: String): String {
-        val request = Request.Builder().url(url).header("User-Agent", userAgent.ifBlank { DEFAULT_UA }).build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error(httpError(response.code))
-            return response.body?.string() ?: error("Empty response")
+    private suspend fun getText(url: String, userAgent: String): String {
+        val response = http.get(url) {
+            header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
         }
+        if (!response.status.isSuccess()) error(httpError(response.status.value))
+        return response.bodyAsText()
     }
 
     /** The first [maxBytes] of [url], for a quick look at a big guide without downloading it all. */
-    private fun probeText(url: String, userAgent: String, maxBytes: Int = 16 * 1024): String? = runCatching {
-        val request = Request.Builder().url(url)
-            .header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
-            .header("Range", "bytes=0-${maxBytes - 1}")
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@use null
-            val body = response.body?.byteStream() ?: return@use null
+    private suspend fun probeText(url: String, userAgent: String, maxBytes: Int = 16 * 1024): String? = runCatching {
+        http.prepareGet(url) {
+            header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
+            header("Range", "bytes=0-${maxBytes - 1}")
+        }.execute { response ->
+            if (!response.status.isSuccess()) return@execute null
+            val channel = response.bodyAsChannel()
             val buf = ByteArray(maxBytes)
             var n = 0
             while (n < maxBytes) {
-                val k = body.read(buf, n, maxBytes - n)
-                if (k <= 0) break
+                val k = channel.readAvailable(buf, n, maxBytes - n)
+                if (k == -1) break
+                if (k == 0) continue
                 n += k
             }
-            String(buf, 0, n, Charsets.UTF_8)
+            buf.decodeToString(0, n)
         }
     }.getOrNull()
 
@@ -3537,57 +3431,117 @@ class LiveTvRepository(
         else -> "HTTP $code"
     }
 
-    /** A zip stream at the fastest setting: a TV box's processor matters more than the last few MB. */
-    private fun fastGzip(out: java.io.OutputStream): java.io.OutputStream =
-        object : java.util.zip.GZIPOutputStream(java.io.BufferedOutputStream(out, 64 * 1024), 64 * 1024) {
-            init { def.setLevel(java.util.zip.Deflater.BEST_SPEED) }
-        }
-
     /**
      * Zips a saved guide or playlist that isn't zipped yet. Its "last changed" stamp is kept, so
      * this doesn't count as new content (the saved guide is read again once, as its size changed).
      */
-    private fun zipInPlace(file: File) {
+    private fun zipInPlace(file: String) {
         runCatching {
-            if (!file.exists() || file.length() < 1024 * 1024) return
-            val zipped = file.inputStream().use { val a = it.read(); val b = it.read(); a == 0x1f && b == 0x8b }
-            if (zipped) return
-            val tmp = File(file.parentFile, file.name + ".zip.tmp")
-            file.inputStream().use { input -> fastGzip(tmp.outputStream()).use { out -> input.copyTo(out, 64 * 1024) } }
-            val modified = file.lastModified()
-            if (!stampFile(file).exists()) markChanged(file)
-            if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
-            file.setLastModified(modified)
-            LIVE_REPORT.add("Saved \"${file.name}\" zipped to save space")
-        }.onFailure { Log.w(TAG, "Couldn't zip ${file.name}", it) }
+            if (!LiveTvFiles.exists(file) || LiveTvFiles.length(file) < 1024 * 1024) return
+            if (isGzipFile(file)) return
+            val bytes = LiveTvFiles.readBytes(file) ?: return
+            val zipped = LiveTvPlatform.gzipBytes(bytes, bestSpeed = true) ?: return
+            val modified = LiveTvFiles.lastModified(file)
+            if (!LiveTvFiles.exists(stampFile(file))) markChanged(file)
+            if (!LiveTvFiles.writeBytes(file, zipped)) return
+            LiveTvFiles.setLastModified(file, modified)
+            LIVE_REPORT.add("Saved \"${file.substringAfterLast('/')}\" zipped to save space")
+        }.onFailure { InAppLogger.warn(TAG, "Couldn't zip ${file.substringAfterLast('/')}: ${it.message}") }
     }
 
-    private fun openMaybeGzip(file: File, onProgress: ((Long) -> Unit)? = null): InputStream {
-        val raw: InputStream = if (onProgress == null) file.inputStream() else ProgressInputStream(file.inputStream(), onProgress)
-        val input = BufferedInputStream(raw, 64 * 1024)
-        input.mark(2)
-        val b1 = input.read()
-        val b2 = input.read()
-        input.reset()
-        return if (b1 == 0x1f && b2 == 0x8b) BufferedInputStream(GZIPInputStream(input, 64 * 1024)) else input
+    /** Reads a saved guide or playlist file as UTF-8 text, unzipping it when it is gzip-compressed. */
+    private fun readTextMaybeGzip(file: String, onProgress: ((Long) -> Unit)? = null): String {
+        val raw = LiveTvFiles.readBytes(file) ?: throw IOException("Couldn't read ${file.substringAfterLast('/')}")
+        onProgress?.invoke(raw.size.toLong())
+        val bytes = if (isGzipBytes(raw)) {
+            LiveTvPlatform.gunzipBytes(raw) ?: throw IOException("Couldn't unzip ${file.substringAfterLast('/')}")
+        } else raw
+        return bytes.decodeToString()
     }
 
     private fun sizeLabel(bytes: Long): String = when {
-        bytes >= 1024L * 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f GB", bytes / (1024.0 * 1024 * 1024))
-        bytes >= 1024L * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
+        bytes >= 1024L * 1024 * 1024 -> oneDecimal(bytes / (1024.0 * 1024 * 1024)) + " GB"
+        bytes >= 1024L * 1024 -> oneDecimal(bytes / (1024.0 * 1024)) + " MB"
         else -> "${bytes / 1024} KB"
     }
 
-    /** Counts what's been read from a file, for "Reading guide… 45%". */
-    private class ProgressInputStream(inner: InputStream, private val onProgress: (Long) -> Unit) : java.io.FilterInputStream(inner) {
-        private var done = 0L
-        override fun read(): Int = super.read().also { if (it >= 0) { done++; onProgress(done) } }
-        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) { done += it; onProgress(done) } }
-        override fun skip(n: Long): Long = super.skip(n).also { done += it }
+    /** One decimal place, like String.format(Locale.US, "%.1f", value). */
+    private fun oneDecimal(value: Double): String {
+        val scaled = floor(value * 10.0 + 0.5).toLong()
+        return "${scaled / 10}.${scaled % 10}"
     }
 
-    private fun sha1(s: String): String =
-        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+    private fun sha1(s: String): String = platformSha1Hex(s.encodeToByteArray()).take(16)
+
+    /** "%,d" style thousands separators for counts. */
+    private fun formatCount(value: Int): String {
+        val s = value.toString()
+        val negative = s.startsWith("-")
+        val digits = if (negative) s.substring(1) else s
+        val out = StringBuilder()
+        for ((i, ch) in digits.withIndex()) {
+            if (i > 0 && (digits.length - i) % 3 == 0) out.append(',')
+            out.append(ch)
+        }
+        return if (negative) "-$out" else out.toString()
+    }
+
+    /** URL-friendly encoding for query values (Java URLEncoder style: spaces as "+"). */
+    private fun urlEncode(value: String): String = value.encodeURLParameter(spaceToPlus = true)
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun decodeBase64Text(value: String): String = runCatching {
+        val cleaned = value.filterNot { it.isWhitespace() }
+        if (cleaned.isEmpty()) return@runCatching ""
+        val padded = if (cleaned.length % 4 == 0) cleaned else cleaned.padEnd(cleaned.length + (4 - cleaned.length % 4), '=')
+        Base64.Default.decode(padded).decodeToString()
+    }.getOrDefault(value)
+
+    /** The host of a "Couldn't find the server" error, or null when [error] is something else. */
+    private fun unknownHostName(error: Throwable): String? {
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            val simple = cause::class.simpleName.orEmpty()
+            if (simple.contains("UnknownHost", ignoreCase = true) || simple.contains("UnresolvedAddress", ignoreCase = true)) {
+                val message = cause.message?.takeIf { it.isNotBlank() }
+                return message?.substringAfter('"')?.substringBefore('"')?.takeIf { it.isNotBlank() } ?: "address"
+            }
+            cause = cause.cause
+        }
+        return null
+    }
+
+    private fun isTimeoutError(error: Throwable): Boolean {
+        var cause: Throwable? = error
+        var depth = 0
+        while (cause != null && depth++ < 8) {
+            if (cause::class.simpleName.orEmpty().contains("Timeout", ignoreCase = true)) return true
+            cause = cause.cause
+        }
+        return false
+    }
+
+    private val shortWeekdays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    private val shortMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    /** "Thu 17 Dec, 3:05 PM" (the old SimpleDateFormat "EEE d MMM, h:mm a"). */
+    private fun formatGuideLastStop(epochMs: Long): String {
+        val dt = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val weekday = shortWeekdays.getOrElse(dt.date.dayOfWeek.ordinal) { "" }
+        val month = shortMonths.getOrElse(dt.month.ordinal) { "" }
+        val hour12 = if (dt.hour % 12 == 0) 12 else dt.hour % 12
+        val ampm = if (dt.hour < 12) "AM" else "PM"
+        val minute = dt.minute.toString().padStart(2, '0')
+        return "$weekday ${dt.day} $month, $hour12:$minute $ampm"
+    }
+
+    /** "Dec 17, 2026" (the old DateFormat.getDateInstance() default). */
+    private fun formatExpiryDate(epochMs: Long): String {
+        val dt = Instant.fromEpochMilliseconds(epochMs).toLocalDateTime(TimeZone.currentSystemDefault())
+        val month = shortMonths.getOrElse(dt.month.ordinal) { "" }
+        return "$month ${dt.day}, ${dt.year.toString().padStart(4, '0')}"
+    }
 
     companion object {
         private const val TAG = "LiveTvRepository"
@@ -3605,7 +3559,6 @@ class LiveTvRepository(
         // couldn't read (quoted #EXTVLCOPT values, newer Kodi DRM lines). As on TV.
         // 8: series channels' placeholder links were filtered out as VOD entries; read once more.
         private const val CHANNELS_CACHE_VERSION = 8
-        private const val MAX_SAVED_LISTINGS = 300_000
         /** Titles guides use when they have no real listing. */
         private val PLACEHOLDER_TITLES = Regex(
             """(programming|program|programme|no information|no info|no program information|no programme information|""" +
@@ -3618,7 +3571,7 @@ class LiveTvRepository(
         /** A movie or episode in an M3U (by its link), not a live channel. A series channel's
          * placeholder link contains "/series/" too, but it is a live channel (as on TV). */
         fun isVodEntry(url: String): Boolean =
-            !SeriesChannels.is24Ref(url) && (VOD_PATH.containsMatchIn(url) || VOD_EXT.containsMatchIn(url))
+            !LiveTvSeries.is24Ref(url) && (VOD_PATH.containsMatchIn(url) || VOD_EXT.containsMatchIn(url))
 
         /** "Programming", "No information", "To Be Announced"… (no real show to show a poster for). */
         fun isPlaceholderTitle(title: String): Boolean = PLACEHOLDER_TITLES.matches(title.trim().lowercase())
@@ -3646,14 +3599,22 @@ class LiveTvRepository(
     }
 }
 
-/** Up to [n] bytes from the start of a stream (InputStream.readNBytes needs Android 13). */
-private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
-    val buf = ByteArray(n)
-    var total = 0
-    while (total < n) {
-        val r = read(buf, total, n - total)
-        if (r < 0) break
-        total += r
-    }
-    return buf.copyOf(total)
+/** A small thread-safe set used for the repository's in-memory bookkeeping sets. */
+private class LockedSet<T> {
+    private val lock = SynchronizedObject()
+    private val items = HashSet<T>()
+
+    operator fun contains(value: T): Boolean = synchronized(lock) { value in items }
+
+    operator fun plusAssign(value: T) { synchronized(lock) { items.add(value) } }
+
+    operator fun plusAssign(values: Collection<T>) { synchronized(lock) { items.addAll(values) } }
+
+    operator fun minusAssign(value: T) { synchronized(lock) { items.remove(value) } }
+
+    fun add(value: T): Boolean = synchronized(lock) { items.add(value) }
+
+    fun removeAll(values: Collection<T>) { synchronized(lock) { items.removeAll(values.toSet()) } }
+
+    fun clear() { synchronized(lock) { items.clear() } }
 }
