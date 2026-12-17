@@ -28,7 +28,8 @@ data class MusicPartyState(
  * The TV owns the YouTube Music session and the queue. Phones only send a video id;
  * everything else is looked up on this device, so guests never need an account or an app.
  *
- * Android runs the LAN HTTP server; iOS is a stub for now.
+ * Android and iOS run a small LAN HTTP server for the party page; guests only send a song id and
+ * the host device looks everything else up.
  */
 expect object MusicPartyManager {
     val state: StateFlow<MusicPartyState>
