@@ -25,7 +25,7 @@ class LiveTv private constructor(context: Context) {
     val guideDb = createEpgStore()
     val repository = LiveTvRepository(prefs, guideDb, profile)
     val store = LiveTvChannelStore(repository, prefs)
-    val onDemandDb by lazy { com.nuvio.app.livetv.ondemand.OnDemandDatabase(appContext) }
+    val onDemandDb: com.nuvio.app.livetv.ondemand.OnDemandStore by lazy { com.nuvio.app.livetv.ondemand.createOnDemandStore() }
     val onDemand by lazy { com.nuvio.app.livetv.ondemand.OnDemandRepository(onDemandDb, prefs, repository).also { it.start() } }
     val sports by lazy { com.nuvio.app.livetv.sports.SportsRepository(appContext, prefs, repository, store, guideDb).also { it.start() } }
     val calendar by lazy { com.nuvio.app.livetv.calendar.MobileCalendar(appContext) }
@@ -50,6 +50,7 @@ class LiveTv private constructor(context: Context) {
         runCatching { prefs.epgSources.first().forEach { repository.removeEpg(it.id) } }
         runCatching { prefs.clearAll() }
         runCatching { guideDb.clear() }
+        runCatching { com.nuvio.app.livetv.ondemand.VodResume.clear() }
         // With no playlists left, an On Demand refresh drops every title it held.
         runCatching { onDemand.refresh(force = true) }
         runCatching {

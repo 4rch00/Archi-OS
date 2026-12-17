@@ -9,6 +9,7 @@ import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.features.autosync.AutoSyncPreferencesIos
+import com.nuvio.app.livetv.iosapp.installIosLiveTvHost
 import com.nuvio.app.music.installIosMusicHost
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.youtube.iosapp.installIosYouTubeHost
@@ -116,6 +117,7 @@ private fun nuvioComposeViewController(
 ): UIViewController {
     installIosMusicHost()
     installIosYouTubeHost()
+    installIosLiveTvHost()
     installIosCastHost()
     AutoSyncPreferencesIos.initialize()
     return ComposeUIViewController(

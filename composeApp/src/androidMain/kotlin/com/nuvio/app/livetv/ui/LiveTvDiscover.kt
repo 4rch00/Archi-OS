@@ -168,7 +168,7 @@ fun LiveTvHomeRow(onPlay: (LiveTvPlayRequest) -> Unit) {
         runCatching { live.repository.ensureRange(now - 30 * 60_000L, now + 6 * 3_600_000L) }
     }
     var resume by remember { mutableStateOf<List<com.nuvio.app.livetv.ondemand.VodResume.Entry>>(emptyList()) }
-    LaunchedEffect(Unit) { resume = com.nuvio.app.livetv.ondemand.VodResume.unfinished(context).take(15) }
+    LaunchedEffect(Unit) { resume = com.nuvio.app.livetv.ondemand.VodResume.unfinished().take(15) }
     if (settings.onDemandHomeRowEnabled && resume.isNotEmpty()) Column(Modifier.padding(bottom = 12.dp)) {
         Text(stringResource(Res.string.live_tv_ui_continue_watching_u00b7_on_demand), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

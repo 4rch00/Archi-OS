@@ -649,10 +649,10 @@ internal fun OnDemandDetails(repo: OnDemandRepository, item: VodItem, onPlay: (L
     }
     fun play(url: String, name: String, poster: String?) {
         val art = poster ?: item.icon
-        com.nuvio.app.livetv.ondemand.VodResume.remember(appContext, name, art, url, emptyMap())
+        com.nuvio.app.livetv.ondemand.VodResume.remember(name, art, url, emptyMap())
         onPlay(LiveTvPlayRequest(
             url = url, title = name, poster = art, channelKey = com.nuvio.app.livetv.ondemand.VodResume.keyFor(url),
-            startPositionMs = com.nuvio.app.livetv.ondemand.VodResume.positionFor(appContext, url).takeIf { it > 0 },
+            startPositionMs = com.nuvio.app.livetv.ondemand.VodResume.positionFor(url).takeIf { it > 0 },
         ))
         onDismiss()
     }
@@ -680,7 +680,7 @@ internal fun OnDemandDetails(repo: OnDemandRepository, item: VodItem, onPlay: (L
                 title = "$title  S${ep.season}E${ep.episode}",
                 poster = art,
                 channelKey = com.nuvio.app.livetv.ondemand.VodResume.keyFor(ep.url),
-                startPositionMs = com.nuvio.app.livetv.ondemand.VodResume.positionFor(appContext, ep.url)
+                startPositionMs = com.nuvio.app.livetv.ondemand.VodResume.positionFor(ep.url)
                     .takeIf { it > 0 },
                 vod = true,
                 vodSeriesTitle = title,

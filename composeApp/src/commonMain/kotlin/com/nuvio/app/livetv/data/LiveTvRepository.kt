@@ -2881,7 +2881,8 @@ class LiveTvRepository(
                 val name = groupOrderFile(pl.id)
                 if (!LiveTvFiles.exists(name)) continue
                 LiveTvFiles.read(name)?.lines()?.filter { it.isNotBlank() }?.forEachIndexed { i, group ->
-                    ranks.putIfAbsent(if (multi) "${pl.id}::$group" else group, i)
+                    val key = if (multi) "${pl.id}::$group" else group
+                    if (key !in ranks) ranks[key] = i
                 }
             }
             ranks

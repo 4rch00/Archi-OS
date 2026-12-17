@@ -1,0 +1,406 @@
+package com.nuvio.app.livetv.iosapp
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.livetv.data.StalkerLinks
+import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.youtube.iosapp.OneTubePlayerController
+import com.nuvio.app.youtube.iosapp.OneTubePlayerState
+import com.nuvio.app.youtube.iosapp.OneTubeVideoSurface
+import kotlinx.coroutines.CancellationException
+
+/**
+ * In-screen Live TV player: a 16:9 player box (MPV through [OneTubeVideoSurface]) with a back
+ * button and the channel title, channel info and a quick list of the other channels in the same
+ * group. Leaving sets `playingChannel = null` on the screen, which disposes the surface (and its
+ * native player) again.
+ *
+ * Stalker portal channels save `stalker://` links; those are exchanged for a real stream link
+ * through [IosLiveTvSession.resolveStreamUrl] before playback starts.
+ */
+@Composable
+internal fun IosLiveTvPlayerView(
+    channel: LiveChannel,
+    switchCandidates: List<LiveChannel>,
+    showLogos: Boolean,
+    showNumbers: Boolean,
+    onSwitchChannel: (LiveChannel) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlatformBackHandler(enabled = true) { onClose() }
+
+    val session = remember { IosLiveTvSession }
+    var streamUrl by remember(channel.key) { mutableStateOf<String?>(null) }
+    var resolveError by remember(channel.key) { mutableStateOf<String?>(null) }
+    var resolving by remember(channel.key) { mutableStateOf(StalkerLinks.isStalker(channel.url)) }
+    var attempt by remember(channel.key) { mutableStateOf(0) }
+
+    LaunchedEffect(channel.key, attempt) {
+        val raw = channel.url
+        if (!StalkerLinks.isStalker(raw)) {
+            streamUrl = raw
+            resolveError = null
+            resolving = false
+            return@LaunchedEffect
+        }
+        resolving = true
+        resolveError = null
+        streamUrl = null
+        try {
+            streamUrl = session.resolveStreamUrl(raw)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            resolveError = e.message?.takeIf { it.isNotBlank() }
+                ?: "The portal didn't return a stream link for this channel."
+        } finally {
+            resolving = false
+        }
+    }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(LiveTvIosColors.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        // Cap the player so landscape phones and tablets still have room for the info below it.
+        val playerWidth = minOf(maxWidth - 24.dp, 720.dp, maxHeight * 0.5f * (16f / 9f)).coerceAtLeast(0.dp)
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onClose)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = LiveTvIosColors.text,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = "Back",
+                        color = LiveTvIosColors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = channel.name.ifBlank { "Live TV" },
+                    color = LiveTvIosColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                LtvLiveBadge(Modifier.padding(end = 6.dp))
+            }
+
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val shape = RoundedCornerShape(14.dp)
+                Box(
+                    Modifier
+                        .width(playerWidth)
+                        .aspectRatio(16f / 9f)
+                        .clip(shape)
+                        .background(Color.Black)
+                        .border(1.dp, LiveTvIosColors.border, shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val url = streamUrl
+                    val error = resolveError
+                    when {
+                        resolving -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Connecting to portal…",
+                                color = Color.White.copy(alpha = 0.86f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        error != null -> Column(
+                            Modifier.padding(horizontal = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "Couldn't open this channel",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = error,
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            LtvPillButton(
+                                text = "Retry",
+                                onClick = { attempt += 1 },
+                                icon = Icons.Default.Refresh,
+                            )
+                        }
+                        url != null -> key(url) {
+                            LtvChannelSurface(
+                                streamUrl = url,
+                                headers = channel.headers,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text(
+                    text = channel.name.ifBlank { "Unnamed channel" },
+                    color = LiveTvIosColors.text,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = listOfNotNull(
+                    if (showNumbers && channel.number > 0) "#${channel.number}" else null,
+                    channel.group.takeIf { it.isNotBlank() },
+                    channel.sourceName.takeIf { it.isNotBlank() }?.let { "from $it" },
+                ).joinToString(" · ")
+                if (subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = subtitle,
+                        color = LiveTvIosColors.textSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (switchCandidates.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "More in ${channel.group.ifBlank { "your list" }}",
+                    color = LiveTvIosColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                ) {
+                    items(switchCandidates, key = { it.key }) { candidate ->
+                        LtvChannelRow(
+                            channel = candidate,
+                            showLogo = showLogos,
+                            showNumber = showNumbers,
+                            onClick = { onSwitchChannel(candidate) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The MPV surface for one stream URL, with loading spinner, error + retry overlay and a small
+ * play/pause control. Plays from the start with the channel's HTTP headers.
+ */
+@Composable
+private fun LtvChannelSurface(
+    streamUrl: String,
+    headers: Map<String, String>,
+    modifier: Modifier = Modifier,
+) {
+    val controller = remember(streamUrl) { OneTubePlayerController() }
+    var state by remember(streamUrl) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
+    var playWhenReady by remember(streamUrl) { mutableStateOf(true) }
+
+    val togglePlayback: () -> Unit = {
+        if (state.isPlaying) {
+            playWhenReady = false
+            controller.togglePlay()
+        } else {
+            playWhenReady = true
+            controller.togglePlay()
+        }
+    }
+
+    Box(modifier) {
+        OneTubeVideoSurface(
+            videoUrl = streamUrl,
+            audioUrl = null,
+            headers = headers,
+            startPositionMs = 0L,
+            playWhenReady = playWhenReady,
+            controller = controller,
+            onState = { updated -> state = updated },
+            onEnded = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        val error = state.error
+        when {
+            error != null -> {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "Playback error",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = error,
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LtvPillButton(
+                        text = "Retry",
+                        onClick = { controller.retry() },
+                        icon = Icons.Default.Refresh,
+                    )
+                }
+            }
+            state.isEnded -> {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LtvPillButton(
+                        text = "Reconnect",
+                        onClick = { controller.retry() },
+                        icon = Icons.Default.Refresh,
+                    )
+                }
+            }
+            state.isLoading && !state.isPlaying -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+        }
+
+        if (error == null && !state.isEnded) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(onClick = togglePlayback)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (state.isPlaying) "Pause" else "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = if (state.isPlaying) "Pause" else "Play",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

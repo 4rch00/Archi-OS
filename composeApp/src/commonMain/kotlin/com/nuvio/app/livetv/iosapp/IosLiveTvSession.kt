@@ -1,0 +1,112 @@
+package com.nuvio.app.livetv.iosapp
+
+import com.nuvio.app.livetv.data.LiveTvChannelStore
+import com.nuvio.app.livetv.data.LiveTvPreferences
+import com.nuvio.app.livetv.data.LiveTvProfile
+import com.nuvio.app.livetv.data.LiveTvRepository
+import com.nuvio.app.livetv.data.LiveTvStatus
+import com.nuvio.app.livetv.data.StalkerLinks
+import com.nuvio.app.livetv.data.createEpgStore
+import com.nuvio.app.livetv.model.EpgProgram
+import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.model.LiveTvSettings
+import com.nuvio.app.livetv.model.PlaylistSource
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * The shared Live TV stack for the iOS app, built once on first use (the counterpart of the
+ * Android-only `LiveTv` singleton). All the real work lives in the shared commonMain classes:
+ * [LiveTvProfile], [LiveTvPreferences], the platform guide store, [LiveTvRepository] and
+ * [LiveTvChannelStore]. Storage is NSUserDefaults + the Live TV files/cache folders on iOS.
+ */
+object IosLiveTvSession {
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
+
+    val profile = LiveTvProfile()
+    val prefs = LiveTvPreferences(profile)
+    val guideDb = createEpgStore()
+    val repository = LiveTvRepository(prefs, guideDb, profile)
+    val store = LiveTvChannelStore(repository, prefs)
+
+    /** Channels with the user's renames, numbers and logos applied (backed by [LiveTvChannelStore.displayChannels]). */
+    val channels: StateFlow<List<LiveChannel>> get() = store.displayChannels
+
+    /** Repository status: loading flag, the current step's message and whether the first load finished. */
+    val status: StateFlow<LiveTvStatus> get() = repository.status
+
+    /** Guide listings by channel key (empty until a guide has been loaded). */
+    val programs: StateFlow<Map<String, List<EpgProgram>>> get() = repository.programs
+
+    /** The raw playlists flow from preferences. */
+    val playlistsFlow: Flow<List<PlaylistSource>> get() = prefs.playlists
+
+    /**
+     * Saved playlists as a [StateFlow]. Starts as `null` until the stored preferences have been
+     * read, so the screen can tell "still reading" apart from "no sources yet".
+     */
+    val playlists: StateFlow<List<PlaylistSource>?> =
+        prefs.playlists.stateIn<List<PlaylistSource>?>(scope, SharingStarted.Eagerly, null)
+
+    /** Saved Live TV settings (defaults until the stored preferences have been read). */
+    val settings: StateFlow<LiveTvSettings> =
+        prefs.settings.stateIn(scope, SharingStarted.Eagerly, LiveTvSettings())
+
+    init {
+        // Keep Stalker portals' addresses and MACs current so saved stalker:// channel links resolve.
+        scope.launch {
+            prefs.playlists.collect { StalkerLinks.configure(it) }
+        }
+        // Same start-up path as the Android app: load the saved channels/guide from cache, refresh
+        // anything stale (new M3U / Xtream / Stalker playlists have no saved file yet, so they are
+        // downloaded and imported here) and keep checking every 30 minutes while the app is open.
+        repository.ensureLoaded()
+    }
+
+    /** Called when the Live TV screen opens: updates playlists/guide if their refresh interval has passed. */
+    fun refreshIfStale() {
+        repository.refreshIfStale()
+    }
+
+    /** Explicit refresh ("Update now" / refresh button): re-downloads every enabled playlist and guide. */
+    fun refresh() {
+        repository.refreshAll(force = true)
+    }
+
+    suspend fun addPlaylist(name: String, url: String, userAgent: String = ""): String =
+        repository.addPlaylist(name, url, userAgent)
+
+    suspend fun addXtream(name: String, server: String, username: String, password: String): String =
+        repository.addXtream(name, server, username, password)
+
+    suspend fun addStalker(name: String, portal: String, mac: String): String =
+        repository.addStalker(name, portal, mac)
+
+    suspend fun removePlaylist(id: String) {
+        repository.removePlaylist(id)
+    }
+
+    suspend fun setPlaylistEnabled(id: String, enabled: Boolean) {
+        repository.setPlaylistEnabled(id, enabled)
+    }
+
+    suspend fun updatePlaylist(input: PlaylistSource) {
+        repository.updatePlaylist(input)
+    }
+
+    suspend fun updateSettings(transform: (LiveTvSettings) -> LiveTvSettings) {
+        prefs.updateSettings(transform)
+    }
+
+    /**
+     * Turns a channel's saved link into the real stream link: Stalker portals hand out short-lived
+     * links (stalker://… links are exchanged for them through [StalkerLinks]); other links pass through.
+     */
+    suspend fun resolveStreamUrl(url: String): String = StalkerLinks.resolveAsync(url)
+}

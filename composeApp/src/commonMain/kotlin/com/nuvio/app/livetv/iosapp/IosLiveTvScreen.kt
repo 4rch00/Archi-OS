@@ -1,0 +1,1233 @@
+package com.nuvio.app.livetv.iosapp
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.livetv.LiveTvPlayRequest
+import com.nuvio.app.livetv.data.LiveTvStatus
+import com.nuvio.app.livetv.data.StalkerClient
+import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.model.LiveTvLoadReport
+import com.nuvio.app.livetv.model.LiveTvSettings
+import com.nuvio.app.livetv.model.PlaylistSource
+import io.ktor.http.Url
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private enum class IosLiveTvTab(val label: String) {
+    Channels("Channels"),
+    Playlists("Playlists"),
+    Settings("Settings"),
+}
+
+private enum class AddSourceMode(val label: String) {
+    M3u("M3U"),
+    Xtream("Xtream"),
+    Stalker("Stalker"),
+}
+
+/**
+ * The Live TV screen for iOS: the Channels tab (group filter, search, in-screen player), the
+ * Playlists tab (add M3U / Xtream / Stalker sources, refresh, enable/disable, remove) and a small
+ * Settings tab. All data and downloads come from the shared Live TV stack via [IosLiveTvSession].
+ */
+@Composable
+fun IosLiveTvScreen(
+    modifier: Modifier = Modifier,
+    onPlay: (LiveTvPlayRequest) -> Unit = {},
+) {
+    val session = remember { IosLiveTvSession }
+    val scope = rememberCoroutineScope()
+    val channels by session.channels.collectAsState()
+    val playlists by session.playlists.collectAsState()
+    val settings by session.settings.collectAsState()
+    val status by session.status.collectAsState()
+    val programs by session.programs.collectAsState()
+    val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
+
+    var selectedTab by remember { mutableStateOf(IosLiveTvTab.Channels) }
+    // Kept on the screen so the filter survives opening the player or another tab for a moment.
+    var channelQuery by remember { mutableStateOf("") }
+    var channelGroup by remember { mutableStateOf<String?>(null) }
+    var playingChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    var banner by remember { mutableStateOf<LtvBanner?>(null) }
+    var bannerSerial by remember { mutableStateOf(0) }
+    var showAddSheet by remember { mutableStateOf(false) }
+    var addSubmitting by remember { mutableStateOf(false) }
+    var addError by remember { mutableStateOf<String?>(null) }
+    var confirmRemove by remember { mutableStateOf<PlaylistSource?>(null) }
+
+    fun notify(text: String, isError: Boolean = false) {
+        banner = LtvBanner(text = text, isError = isError)
+        bannerSerial += 1
+    }
+
+    // Opening Live TV: update anything past its refresh interval once the start-up check has run.
+    LaunchedEffect(Unit) {
+        session.refreshIfStale()
+    }
+
+    // Transient messages dismiss themselves (errors stay a little longer).
+    LaunchedEffect(bannerSerial) {
+        val current = banner
+        if (current != null) {
+            delay(if (current.isError) 7_000L else 4_500L)
+            banner = null
+        }
+    }
+
+    val refreshing = status.loading
+
+    val refreshEverything: () -> Unit = {
+        if (playlists.isNullOrEmpty()) {
+            notify("Nothing to refresh yet. Add a source first.")
+        } else {
+            session.refresh()
+            notify("Refreshing playlists and guide…")
+        }
+    }
+
+    val openChannel: (LiveChannel) -> Unit = { channel ->
+        if (!isChannelPlayable(channel)) {
+            notify(unsupportedChannelMessage(channel), isError = true)
+        } else {
+            banner = null
+            onPlay(channel.toPlayRequest())
+            playingChannel = channel
+        }
+    }
+
+    val submitAdd: (suspend () -> Unit, String) -> Unit = { action, successText ->
+        if (!addSubmitting) {
+            addSubmitting = true
+            addError = null
+            scope.launch {
+                try {
+                    action()
+                    addSubmitting = false
+                    showAddSheet = false
+                    notify(successText)
+                } catch (e: CancellationException) {
+                    addSubmitting = false
+                    throw e
+                } catch (e: Throwable) {
+                    addError = e.message?.takeIf { it.isNotBlank() } ?: "Couldn't add the source."
+                    addSubmitting = false
+                }
+            }
+        }
+    }
+
+    val saveSettings: ((LiveTvSettings) -> LiveTvSettings) -> Unit = { transform ->
+        scope.launch {
+            try {
+                session.updateSettings(transform)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                notify("Couldn't save the setting: ${e.message ?: "unknown error"}", isError = true)
+            }
+        }
+    }
+
+    Box(modifier.fillMaxSize().background(LiveTvIosColors.background)) {
+        val playing = playingChannel
+        if (playing != null) {
+            val switchCandidates = remember(channels, playing.key) {
+                channels.asSequence()
+                    .filter { it.groupId == playing.groupId && it.key != playing.key && isChannelPlayable(it) }
+                    .take(100)
+                    .toList()
+            }
+            key(playing.key) {
+                IosLiveTvPlayerView(
+                    channel = playing,
+                    switchCandidates = switchCandidates,
+                    showLogos = settings.showChannelLogos,
+                    showNumbers = settings.showChannelNumbers,
+                    onSwitchChannel = { next ->
+                        if (isChannelPlayable(next)) {
+                            onPlay(next.toPlayRequest())
+                            playingChannel = next
+                        }
+                    },
+                    onClose = { playingChannel = null },
+                )
+            }
+        } else {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                IosLiveTvTopBar(
+                    tab = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    refreshing = refreshing,
+                    onRefresh = refreshEverything,
+                    onAdd = {
+                        addError = null
+                        showAddSheet = true
+                    },
+                )
+                banner?.let { current ->
+                    LtvBannerBar(banner = current, onDismiss = { banner = null })
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (selectedTab) {
+                        IosLiveTvTab.Channels -> IosLiveTvChannelsTab(
+                            channels = channels,
+                            playlists = playlists,
+                            status = status,
+                            settings = settings,
+                            query = channelQuery,
+                            selectedGroup = channelGroup,
+                            onQueryChange = { channelQuery = it },
+                            onSelectedGroupChange = { channelGroup = it },
+                            bottomPadding = bottomPadding,
+                            onAddSource = {
+                                addError = null
+                                showAddSheet = true
+                            },
+                            onOpenPlaylists = { selectedTab = IosLiveTvTab.Playlists },
+                            onRefresh = refreshEverything,
+                            onChannelClick = openChannel,
+                        )
+
+                        IosLiveTvTab.Playlists -> IosLiveTvPlaylistsTab(
+                            playlists = playlists,
+                            status = status,
+                            refreshing = refreshing,
+                            bottomPadding = bottomPadding,
+                            onAddSource = {
+                                addError = null
+                                showAddSheet = true
+                            },
+                            onRefreshAll = refreshEverything,
+                            onToggleEnabled = { source, enabled ->
+                                scope.launch {
+                                    try {
+                                        session.setPlaylistEnabled(source.id, enabled)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        notify(
+                                            "Couldn't update \"${source.name}\": ${e.message ?: "unknown error"}",
+                                            isError = true,
+                                        )
+                                    }
+                                }
+                            },
+                            onRefreshPlaylist = { source ->
+                                val latest = playlists?.firstOrNull { it.id == source.id } ?: source
+                                scope.launch {
+                                    try {
+                                        session.updatePlaylist(latest)
+                                        notify("Refreshing \"${latest.name}\"…")
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        notify(
+                                            "Couldn't refresh \"${latest.name}\": ${e.message ?: "unknown error"}",
+                                            isError = true,
+                                        )
+                                    }
+                                }
+                            },
+                            onRemoveRequest = { source -> confirmRemove = source },
+                        )
+
+                        IosLiveTvTab.Settings -> IosLiveTvSettingsTab(
+                            settings = settings,
+                            playlists = playlists,
+                            channelCount = channels.size,
+                            guideChannelCount = programs.count { entry -> entry.value.isNotEmpty() },
+                            status = status,
+                            bottomPadding = bottomPadding,
+                            onShowLogosChange = { checked -> saveSettings { it.copy(showChannelLogos = checked) } },
+                            onShowNumbersChange = { checked -> saveSettings { it.copy(showChannelNumbers = checked) } },
+                            onShowGroupCountsChange = { checked -> saveSettings { it.copy(showGroupCounts = checked) } },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showAddSheet) {
+            IosAddSourceSheet(
+                submitting = addSubmitting,
+                error = addError,
+                onDismiss = {
+                    if (!addSubmitting) {
+                        showAddSheet = false
+                        addError = null
+                    }
+                },
+                onSubmitM3u = { name, url, userAgent ->
+                    submitAdd(
+                        { session.addPlaylist(name, url, userAgent) },
+                        "Added \"${name.ifBlank { "Playlist" }}\". Fetching channels…",
+                    )
+                },
+                onSubmitXtream = { name, server, username, password ->
+                    submitAdd(
+                        { session.addXtream(name, server, username, password) },
+                        "Added \"${name.ifBlank { "Xtream" }}\". Fetching channels…",
+                    )
+                },
+                onSubmitStalker = { name, portal, mac ->
+                    submitAdd(
+                        { session.addStalker(name, portal, mac) },
+                        "Added \"${name.ifBlank { "Portal" }}\". Connecting to the portal…",
+                    )
+                },
+            )
+        }
+
+        confirmRemove?.let { target ->
+            LtvConfirmDialog(
+                title = "Remove \"${target.name.ifBlank { "Playlist" }}\"?",
+                message = "Its channels leave your list straight away. You can add the source again later.",
+                confirmText = "Remove",
+                destructive = true,
+                onConfirm = {
+                    confirmRemove = null
+                    scope.launch {
+                        try {
+                            session.removePlaylist(target.id)
+                            notify("Removed \"${target.name.ifBlank { "Playlist" }}\"")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            notify(
+                                "Couldn't remove \"${target.name}\": ${e.message ?: "unknown error"}",
+                                isError = true,
+                            )
+                        }
+                    }
+                },
+                onDismiss = { confirmRemove = null },
+            )
+        }
+    }
+}
+
+// ---- Helpers -----------------------------------------------------------------
+
+private fun isChannelPlayable(channel: LiveChannel): Boolean =
+    channel.addon == null && channel.drm == null && channel.url.isNotBlank()
+
+private fun unsupportedChannelMessage(channel: LiveChannel): String = when {
+    channel.addon != null ->
+        "\"${channel.name}\" comes from an add-on. Add-on channels aren't supported on iOS yet."
+    channel.drm != null ->
+        "\"${channel.name}\" is DRM-protected. DRM playback isn't supported on iOS yet."
+    else ->
+        "\"${channel.name}\" has no stream link."
+}
+
+private fun LiveChannel.toPlayRequest(): LiveTvPlayRequest = LiveTvPlayRequest(
+    url = url,
+    title = name,
+    poster = logo,
+    channelKey = key,
+    headers = headers,
+)
+
+private fun playlistKindLabel(source: PlaylistSource): String = when {
+    source.isStalker -> "Stalker portal"
+    source.isXtream -> "Xtream"
+    source.isAddon -> "Add-on list"
+    source.isSeries -> "24/7 channel"
+    else -> "M3U playlist"
+}
+
+/** Just the server part of a source for the subtitle under its name. */
+private fun playlistHost(source: PlaylistSource): String {
+    val raw = when {
+        source.isStalker -> source.stalkerPortal
+        source.isXtream -> source.xtreamServer
+        else -> source.url
+    }.trim()
+    if (raw.isBlank()) return ""
+    return runCatching {
+        val address = if (raw.contains("://")) raw else "http://$raw"
+        val parsed = Url(address)
+        val port = parsed.specifiedPort
+        val host = if (port > 0 && port != 80 && port != 443) "${parsed.host}:$port" else parsed.host
+        host.takeIf { it.isNotBlank() } ?: raw
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: raw.substringAfter("://").substringBefore('/')
+}
+
+/** Keeps the HTTPS switch in step with a typed or pasted address; null leaves it as the user set it. */
+private fun syncHttpsFromAddress(text: String): Boolean? {
+    val typed = text.trimStart()
+    return when {
+        typed.startsWith("https://", ignoreCase = true) -> true
+        typed.startsWith("http://", ignoreCase = true) -> false
+        else -> null
+    }
+}
+
+// ---- Top bar -----------------------------------------------------------------
+
+@Composable
+private fun IosLiveTvTopBar(
+    tab: IosLiveTvTab,
+    onTabSelected: (IosLiveTvTab) -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onAdd: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().background(LiveTvIosColors.background)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(LiveTvIosColors.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LiveTv,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Live TV",
+                color = LiveTvIosColors.text,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !refreshing, onClick = onRefresh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (refreshing) {
+                    CircularProgressIndicator(
+                        color = LiveTvIosColors.textSecondary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh",
+                        tint = LiveTvIosColors.textSecondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(2.dp))
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add source",
+                    tint = LiveTvIosColors.textSecondary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IosLiveTvTab.entries.forEach { item ->
+                val selected = item == tab
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onTabSelected(item) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = item.label,
+                        color = if (selected) LiveTvIosColors.text else LiveTvIosColors.textSecondary,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Box(
+                        Modifier
+                            .width(if (selected) 22.dp else 0.dp)
+                            .height(2.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(if (selected) LiveTvIosColors.accent else Color.Transparent),
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(LiveTvIosColors.border.copy(alpha = 0.6f)),
+        )
+    }
+}
+
+// ---- Channels tab ------------------------------------------------------------
+
+@Composable
+private fun IosLiveTvChannelsTab(
+    channels: List<LiveChannel>,
+    playlists: List<PlaylistSource>?,
+    status: LiveTvStatus,
+    settings: LiveTvSettings,
+    query: String,
+    selectedGroup: String?,
+    onQueryChange: (String) -> Unit,
+    onSelectedGroupChange: (String?) -> Unit,
+    bottomPadding: Dp,
+    onAddSource: () -> Unit,
+    onOpenPlaylists: () -> Unit,
+    onRefresh: () -> Unit,
+    onChannelClick: (LiveChannel) -> Unit,
+) {
+    val sources = playlists
+    if (sources == null) {
+        LtvLoadingState(modifier = Modifier.fillMaxSize(), label = "Loading…")
+        return
+    }
+    if (sources.isEmpty()) {
+        LtvEmptyState(
+            icon = Icons.Default.LiveTv,
+            title = "No playlists yet",
+            message = "Add an M3U playlist, an Xtream login or a Stalker portal to start watching Live TV.",
+            actionText = "Add playlist",
+            actionIcon = Icons.Default.Add,
+            onAction = onAddSource,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+    val enabledSources = sources.filter { it.liveEnabled }
+    // A playlist that has never finished a refresh (and hasn't failed) is still being fetched.
+    val waitingForFirstLoad = enabledSources.any { it.lastUpdatedMs == 0L && it.lastError == null }
+    val initialLoading = channels.isEmpty() && (status.loading || !status.loadedOnce || waitingForFirstLoad)
+    when {
+        initialLoading -> LtvLoadingState(
+            modifier = Modifier.fillMaxSize(),
+            label = status.message?.takeIf { it.isNotBlank() } ?: "Loading channels…",
+        )
+        channels.isEmpty() && enabledSources.isEmpty() -> LtvEmptyState(
+            icon = Icons.Default.Tv,
+            title = "No active playlists",
+            message = "Every playlist is turned off. Turn one on in the Playlists tab to load its channels.",
+            actionText = "Open Playlists",
+            onAction = onOpenPlaylists,
+            modifier = Modifier.fillMaxSize(),
+        )
+        channels.isEmpty() -> {
+            val failed = enabledSources.firstOrNull { it.lastError != null }
+            if (failed != null) {
+                LtvErrorState(
+                    title = "Couldn't load channels",
+                    message = "${failed.name}: ${failed.lastError.orEmpty()}",
+                    onRetry = onRefresh,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                LtvEmptyState(
+                    icon = Icons.Default.Tv,
+                    title = "No channels found",
+                    message = "Your playlists loaded but have no live channels. Check the link or login in the Playlists tab.",
+                    actionText = "Refresh",
+                    actionIcon = Icons.Default.Refresh,
+                    onAction = onRefresh,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        else -> IosChannelBrowser(
+            channels = channels,
+            status = status,
+            settings = settings,
+            query = query,
+            selectedGroup = selectedGroup,
+            onQueryChange = onQueryChange,
+            onSelectedGroupChange = onSelectedGroupChange,
+            failedSource = enabledSources.firstOrNull { it.lastError != null },
+            bottomPadding = bottomPadding,
+            onRefresh = onRefresh,
+            onChannelClick = onChannelClick,
+        )
+    }
+}
+
+@Composable
+private fun IosChannelBrowser(
+    channels: List<LiveChannel>,
+    status: LiveTvStatus,
+    settings: LiveTvSettings,
+    query: String,
+    selectedGroup: String?,
+    onQueryChange: (String) -> Unit,
+    onSelectedGroupChange: (String?) -> Unit,
+    failedSource: PlaylistSource?,
+    bottomPadding: Dp,
+    onRefresh: () -> Unit,
+    onChannelClick: (LiveChannel) -> Unit,
+) {
+    val groups = remember(channels) {
+        channels.groupBy { it.group.ifBlank { "Other" } }
+            .map { entry -> entry.key to entry.value.size }
+            .sortedBy { it.first.lowercase() }
+    }
+    LaunchedEffect(groups, selectedGroup) {
+        if (selectedGroup != null && groups.none { it.first == selectedGroup }) onSelectedGroupChange(null)
+    }
+    val visibleChannels = remember(channels, selectedGroup, query) {
+        val q = query.trim().lowercase()
+        val group = selectedGroup
+        channels.filter { channel ->
+            (group == null || channel.group.ifBlank { "Other" } == group) &&
+                (q.isEmpty() || channel.name.lowercase().contains(q))
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        LtvSearchField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = "Search channels",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "group-all") {
+                LtvGroupChip(
+                    label = "All",
+                    count = channels.size,
+                    showCount = settings.showGroupCounts,
+                    selected = selectedGroup == null,
+                    onClick = { onSelectedGroupChange(null) },
+                )
+            }
+            items(groups, key = { entry -> entry.first }) { entry ->
+                val name = entry.first
+                val count = entry.second
+                LtvGroupChip(
+                    label = name,
+                    count = count,
+                    showCount = settings.showGroupCounts,
+                    selected = selectedGroup == name,
+                    onClick = { onSelectedGroupChange(if (selectedGroup == name) null else name) },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        val loadingNotice = if (status.loading || status.quiet) {
+            status.message?.takeIf { it.isNotBlank() } ?: "Updating playlists and guide…"
+        } else {
+            null
+        }
+        if (loadingNotice != null || failedSource != null) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (loadingNotice != null) {
+                    LtvLoadingBanner(text = loadingNotice)
+                }
+                if (failedSource != null) {
+                    LtvErrorBanner(
+                        text = "${failedSource.name}: ${failedSource.lastError.orEmpty()}",
+                        onRetry = onRefresh,
+                    )
+                }
+            }
+        }
+
+        if (visibleChannels.isEmpty()) {
+            LtvEmptyState(
+                icon = Icons.Default.Search,
+                title = if (query.isNotBlank()) "No channels match \"${query.trim()}\"" else "No channels in this group",
+                message = if (query.isNotBlank()) "Try a different name or clear the search." else "Pick another group above.",
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 2.dp, bottom = bottomPadding + 24.dp),
+            ) {
+                items(visibleChannels, key = { channel -> channel.key }) { channel ->
+                    LtvChannelRow(
+                        channel = channel,
+                        showLogo = settings.showChannelLogos,
+                        showNumber = settings.showChannelNumbers,
+                        onClick = { onChannelClick(channel) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---- Playlists tab -----------------------------------------------------------
+
+@Composable
+private fun IosLiveTvPlaylistsTab(
+    playlists: List<PlaylistSource>?,
+    status: LiveTvStatus,
+    refreshing: Boolean,
+    bottomPadding: Dp,
+    onAddSource: () -> Unit,
+    onRefreshAll: () -> Unit,
+    onToggleEnabled: (PlaylistSource, Boolean) -> Unit,
+    onRefreshPlaylist: (PlaylistSource) -> Unit,
+    onRemoveRequest: (PlaylistSource) -> Unit,
+) {
+    val sources = playlists
+    if (sources == null) {
+        LtvLoadingState(modifier = Modifier.fillMaxSize(), label = "Loading…")
+        return
+    }
+    if (sources.isEmpty()) {
+        LtvEmptyState(
+            icon = Icons.Default.Add,
+            title = "No sources yet",
+            message = "Add an M3U playlist link, an Xtream Codes login or a Stalker portal. Each source's channels then appear in the Channels tab.",
+            actionText = "Add source",
+            actionIcon = Icons.Default.Add,
+            onAction = onAddSource,
+            modifier = Modifier.fillMaxSize(),
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomPadding + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "playlists-actions") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val totalChannels = sources.sumOf { it.channelCount }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Sources",
+                        color = LiveTvIosColors.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "${sources.size} source${if (sources.size == 1) "" else "s"}" +
+                            if (totalChannels > 0) " · $totalChannels channels" else "",
+                        color = LiveTvIosColors.textSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                LtvPillButton(text = "Add", onClick = onAddSource, icon = Icons.Default.Add, accent = true)
+                LtvPillButton(
+                    text = if (refreshing) "Updating…" else "Refresh all",
+                    onClick = onRefreshAll,
+                    icon = Icons.Default.Refresh,
+                    enabled = !refreshing,
+                )
+            }
+        }
+        if (refreshing) {
+            item(key = "playlists-loading") {
+                LtvLoadingBanner(text = status.message?.takeIf { it.isNotBlank() } ?: "Updating playlists and guide…")
+            }
+        }
+        items(sources, key = { source -> source.id }) { source ->
+            LtvPlaylistCard(
+                source = source,
+                refreshing = refreshing,
+                onToggleEnabled = { enabled -> onToggleEnabled(source, enabled) },
+                onRefresh = { onRefreshPlaylist(source) },
+                onRemove = { onRemoveRequest(source) },
+            )
+        }
+        item(key = "playlists-note") {
+            Text(
+                text = "Guide (EPG) sources, On Demand and recordings aren't part of this iOS build yet.",
+                color = LiveTvIosColors.textMuted,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LtvPlaylistCard(
+    source: PlaylistSource,
+    refreshing: Boolean,
+    onToggleEnabled: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LiveTvIosColors.surface)
+            .border(1.dp, LiveTvIosColors.border, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = source.name.ifBlank { "Playlist" },
+                        color = if (source.enabled) LiveTvIosColors.text else LiveTvIosColors.textMuted,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!source.enabled) {
+                        LtvTag(text = "OFF")
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+                val details = listOfNotNull(
+                    playlistKindLabel(source),
+                    playlistHost(source).takeIf { it.isNotBlank() },
+                    "${source.channelCount} channel${if (source.channelCount == 1) "" else "s"}"
+                        .takeIf { source.channelCount > 0 || source.lastError == null },
+                ).joinToString(" · ")
+                Text(
+                    text = details,
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Switch(
+                checked = source.enabled,
+                onCheckedChange = onToggleEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = LiveTvIosColors.accent,
+                    checkedBorderColor = LiveTvIosColors.accent,
+                    uncheckedThumbColor = LiveTvIosColors.textSecondary,
+                    uncheckedTrackColor = LiveTvIosColors.surfaceRaised,
+                    uncheckedBorderColor = LiveTvIosColors.border,
+                ),
+            )
+        }
+        val error = source.lastError
+        if (!error.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = error,
+                color = LiveTvIosColors.error,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LtvPillButton(
+                text = "Refresh",
+                onClick = onRefresh,
+                icon = Icons.Default.Refresh,
+                enabled = source.enabled && !refreshing,
+            )
+            Spacer(Modifier.weight(1f))
+            LtvPillButton(
+                text = "Remove",
+                onClick = onRemove,
+                icon = Icons.Default.Delete,
+            )
+        }
+    }
+}
+
+// ---- Settings tab ------------------------------------------------------------
+
+@Composable
+private fun IosLiveTvSettingsTab(
+    settings: LiveTvSettings,
+    playlists: List<PlaylistSource>?,
+    channelCount: Int,
+    guideChannelCount: Int,
+    status: LiveTvStatus,
+    bottomPadding: Dp,
+    onShowLogosChange: (Boolean) -> Unit,
+    onShowNumbersChange: (Boolean) -> Unit,
+    onShowGroupCountsChange: (Boolean) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = bottomPadding + 24.dp),
+    ) {
+        LtvSettingsSection(title = "Channels") {
+            LtvSwitchRow(
+                title = "Show channel logos",
+                description = "Load each channel's logo next to its name.",
+                checked = settings.showChannelLogos,
+                onCheckedChange = onShowLogosChange,
+            )
+            LtvDivider()
+            LtvSwitchRow(
+                title = "Show channel numbers",
+                description = "Show the channel number in the subtitle under each name.",
+                checked = settings.showChannelNumbers,
+                onCheckedChange = onShowNumbersChange,
+            )
+            LtvDivider()
+            LtvSwitchRow(
+                title = "Show group counts",
+                description = "Show how many channels each group has in the filter bar.",
+                checked = settings.showGroupCounts,
+                onCheckedChange = onShowGroupCountsChange,
+            )
+        }
+        LtvSettingsSection(title = "Status") {
+            LtvInfoRow(title = "Sources", value = playlists?.size?.toString() ?: "—")
+            LtvDivider()
+            LtvInfoRow(title = "Channels", value = channelCount.toString())
+            LtvDivider()
+            LtvInfoRow(
+                title = "Guide listings",
+                value = if (guideChannelCount > 0) "$guideChannelCount channels" else "None yet",
+            )
+            LtvDivider()
+            LtvInfoRow(
+                title = "State",
+                value = when {
+                    status.loading -> status.message?.takeIf { it.isNotBlank() } ?: "Updating…"
+                    status.loadedOnce -> "Ready"
+                    else -> "Loading…"
+                },
+            )
+            LtvDivider()
+            LtvInfoRow(title = "Live TV kit", value = LiveTvLoadReport.KIT_STAMP)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "This is the first iOS Live TV milestone: channels, playlists and in-app playback. " +
+                "The guide (EPG), favorites, recordings, catch-up, On Demand, Sports and parental controls are not available yet.",
+            color = LiveTvIosColors.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+// ---- Add source sheet --------------------------------------------------------
+
+@Composable
+private fun IosAddSourceSheet(
+    submitting: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSubmitM3u: (name: String, url: String, userAgent: String) -> Unit,
+    onSubmitXtream: (name: String, server: String, username: String, password: String) -> Unit,
+    onSubmitStalker: (name: String, portal: String, mac: String) -> Unit,
+) {
+    PlatformBackHandler(enabled = !submitting) { onDismiss() }
+
+    var mode by remember { mutableStateOf(AddSourceMode.M3u) }
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var urlHttps by remember { mutableStateOf(false) }
+    var userAgent by remember { mutableStateOf("") }
+    var server by remember { mutableStateOf("") }
+    var serverHttps by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var portal by remember { mutableStateOf("") }
+    var mac by remember { mutableStateOf("") }
+
+    val macValid = StalkerClient.isValidMac(mac)
+    val ready = when (mode) {
+        AddSourceMode.M3u -> url.isNotBlank()
+        AddSourceMode.Xtream -> server.isNotBlank()
+        AddSourceMode.Stalker -> portal.isNotBlank() && macValid
+    }
+    val submit: () -> Unit = {
+        if (!submitting && ready) {
+            when (mode) {
+                AddSourceMode.M3u ->
+                    onSubmitM3u(name, PlaylistSource.completePlaylistAddress(url, urlHttps), userAgent)
+                AddSourceMode.Xtream ->
+                    onSubmitXtream(name, PlaylistSource.completePlaylistAddress(server, serverHttps), username, password)
+                AddSourceMode.Stalker ->
+                    onSubmitStalker(name, portal, mac)
+            }
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(LiveTvIosColors.background)
+            // Swallow taps so nothing behind the sheet reacts.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Add source",
+                    color = LiveTvIosColors.text,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                LtvPillButton(text = "Cancel", onClick = onDismiss, enabled = !submitting)
+                Spacer(Modifier.width(8.dp))
+                LtvPillButton(
+                    text = if (submitting) "Adding…" else "Add",
+                    onClick = submit,
+                    accent = true,
+                    enabled = ready && !submitting,
+                )
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AddSourceMode.entries.forEach { item ->
+                        LtvGroupChip(
+                            label = item.label,
+                            selected = mode == item,
+                            onClick = { if (!submitting) mode = item },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = when (mode) {
+                        AddSourceMode.M3u ->
+                            "Paste an M3U or M3U8 playlist link. Its channels and any guide link inside the playlist are loaded automatically."
+                        AddSourceMode.Xtream ->
+                            "Sign in with your Xtream Codes server, username and password to load the provider's live channels."
+                        AddSourceMode.Stalker ->
+                            "Connect a Stalker (Ministra) portal with the MAC address your provider registered for this device."
+                    },
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                LtvTextField(
+                    label = "Name (optional)",
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = when (mode) {
+                        AddSourceMode.M3u -> "My playlist"
+                        AddSourceMode.Xtream -> "My Xtream login"
+                        AddSourceMode.Stalker -> "My portal"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                when (mode) {
+                    AddSourceMode.M3u -> {
+                        LtvTextField(
+                            label = "Playlist URL",
+                            value = url,
+                            onValueChange = { text ->
+                                url = text
+                                syncHttpsFromAddress(text)?.let { urlHttps = it }
+                            },
+                            placeholder = "host/playlist.m3u",
+                            keyboardType = KeyboardType.Uri,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LtvSwitchRow(
+                            title = "Use HTTPS",
+                            description = "Connect with an encrypted https:// link.",
+                            checked = urlHttps,
+                            onCheckedChange = { checked ->
+                                urlHttps = checked
+                                url = PlaylistSource.stripPlaylistAddressScheme(url)
+                            },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LtvTextField(
+                            label = "User-Agent (optional)",
+                            value = userAgent,
+                            onValueChange = { userAgent = it },
+                            placeholder = "e.g. VLC/3.0.20",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    AddSourceMode.Xtream -> {
+                        LtvTextField(
+                            label = "Server",
+                            value = server,
+                            onValueChange = { text ->
+                                server = text
+                                syncHttpsFromAddress(text)?.let { serverHttps = it }
+                            },
+                            placeholder = "host:port",
+                            keyboardType = KeyboardType.Uri,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LtvSwitchRow(
+                            title = "Use HTTPS",
+                            description = "Connect with an encrypted https:// link.",
+                            checked = serverHttps,
+                            onCheckedChange = { checked ->
+                                serverHttps = checked
+                                server = PlaylistSource.stripPlaylistAddressScheme(server)
+                            },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LtvTextField(
+                            label = "Username",
+                            value = username,
+                            onValueChange = { username = it },
+                            placeholder = "Username",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LtvTextField(
+                            label = "Password",
+                            value = password,
+                            onValueChange = { password = it },
+                            placeholder = "Password",
+                            password = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    AddSourceMode.Stalker -> {
+                        LtvTextField(
+                            label = "Portal URL",
+                            value = portal,
+                            onValueChange = { portal = it },
+                            placeholder = "http://host:port/c/",
+                            keyboardType = KeyboardType.Uri,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LtvTextField(
+                            label = "MAC address",
+                            value = mac,
+                            onValueChange = { mac = it },
+                            placeholder = "00:1A:79:AB:CD:EF",
+                            isError = mac.isNotBlank() && !macValid,
+                            supportingText = if (mac.isNotBlank() && !macValid) {
+                                "That doesn't look like a MAC address. Use the one your provider registered (00:1A:79:AB:CD:EF)."
+                            } else {
+                                "Use the MAC address your provider registered for you."
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                val message = error
+                if (!message.isNullOrBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = message,
+                        color = LiveTvIosColors.error,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+}

@@ -118,7 +118,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                     position, duration,
                 )
             } else if (contentId.startsWith("livetv:vod:")) {
-                com.nuvio.app.livetv.ondemand.VodResume.save(this, contentId, position, duration)
+                com.nuvio.app.livetv.ondemand.VodResume.save(contentId, position, duration)
             } else if (!contentId.startsWith("livetv:")) {
                 com.nuvio.app.youtube.YouTubeProgress.record(contentId, position, duration)
             }
