@@ -32,7 +32,10 @@ internal data class MusicExportUpdate(val phase: String, val fraction: Float?)
  *
  * On Android 10+ the file is published through MediaStore, which needs no permission and makes it
  * visible to file managers and other players. Older releases fall back to a plain file under
- * Music/Nuvio. iOS has no shared-storage exporter wired yet, so an export reports failure.
+ * Music/Nuvio. On iOS an export copies an already-local/downloaded audio file or streams the
+ * track's audio-only format into `Documents/MusicExports/`, which the Files app and Finder expose
+ * through file sharing; there is no MP3 encoder on iOS, so an MP3 request on a non-MP3 source
+ * reports [MusicExportResult.NotExportable] with a reason suggesting M4A.
  */
 internal expect object MusicExporter {
     /** Starts an export that keeps running if the screen goes away. */

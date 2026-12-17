@@ -19,6 +19,10 @@ import com.nuvio.app.livetv.model.Reminder
 import com.nuvio.app.livetv.ondemand.OnDemandRepository
 import com.nuvio.app.livetv.ondemand.OnDemandStore
 import com.nuvio.app.livetv.ondemand.createOnDemandStore
+import com.nuvio.app.livetv.record.LiveTvRecorder
+import com.nuvio.app.livetv.record.LiveTvRecording
+import com.nuvio.app.livetv.record.LiveTvRecordingScheduler
+import com.nuvio.app.livetv.record.LiveTvRecordings
 import com.nuvio.app.livetv.reminders.LiveTvReminders
 import com.nuvio.app.livetv.sports.SportsAuto
 import com.nuvio.app.livetv.sports.SportsLive
@@ -59,6 +63,19 @@ object IosLiveTvSession {
      * Android's `LiveTv.onDemand`; `onDemand.start()` runs once below from the session initialiser.
      */
     val onDemand: OnDemandRepository = OnDemandRepository(onDemandStore, prefs, repository)
+
+    /**
+     * Recordings and scheduled recordings: the shared recorder + scheduler wired to iOS actuals
+     * (files under `<Documents>/LiveTvRecordings`, in-process timers, local notifications).
+     * Started once in `init` below (loads saved recordings, re-arms schedules and notifications).
+     */
+    val recordings: LiveTvRecordings = LiveTvRecordings(repository, prefs)
+
+    /** The recording engine: recordings list, Record now, stop/delete/combine, playback URLs. */
+    val recorder: LiveTvRecorder get() = recordings.recorder
+
+    /** Scheduled recordings and series rules (the Guide's record toggles and catch-up downloads). */
+    val scheduler: LiveTvRecordingScheduler get() = recordings.scheduler
 
     /**
      * Sports: scores, teams, and which of your channels show each game (the Sports tab). Same
@@ -176,6 +193,9 @@ object IosLiveTvSession {
         // anything stale (new M3U / Xtream / Stalker playlists have no saved file yet, so they are
         // downloaded and imported here) and keep checking every 30 minutes while the app is open.
         repository.ensureLoaded()
+        // Recordings: loads the saved recordings from disk, re-arms scheduled recordings and
+        // their local notifications, and keeps looking for new series airings.
+        recordings.start()
     }
 
     /** Called when the Live TV screen opens: updates playlists/guide if their refresh interval has passed. */
@@ -201,6 +221,9 @@ object IosLiveTvSession {
 
     suspend fun removePlaylist(id: String) {
         repository.removePlaylist(id)
+        // Drops manual and series recordings for the removed playlist, like Android's
+        // LiveTvViewModel.removePlaylist.
+        scheduler.forgetPlaylist(id)
     }
 
     suspend fun setPlaylistEnabled(id: String, enabled: Boolean) {
@@ -472,6 +495,65 @@ object IosLiveTvSession {
     suspend fun removeReminder(channelKey: String, startMs: Long) {
         prefs.removeReminder(channelKey, startMs)
         LiveTvReminders.cancel(Reminder(channelKey, "", "", startMs))
+    }
+
+    // ---- Recordings and scheduled recordings ----
+
+    /** Starts recording [channel] from now for [minutes]; null when the channel can't be recorded. */
+    fun recordNow(channel: LiveChannel, title: String, minutes: Int): LiveTvRecording? =
+        recorder.recordNow(channel, title, minutes)
+
+    /** Stops a recording now; what has been recorded so far is kept. */
+    fun stopRecording(id: String) {
+        recorder.stop(id)
+    }
+
+    /** Deletes a recording (stopping it first if it's still going). */
+    fun deleteRecording(id: String) {
+        recorder.delete(id)
+    }
+
+    /** Joins a finished recording's pieces into one file (local Exports folder; no SMB on iOS). */
+    fun combineRecording(id: String, toShare: Boolean = false) {
+        recorder.combine(id, toShare = toShare)
+    }
+
+    /** Re-reads the recordings folders (called when the Recordings tab opens / Refresh is tapped). */
+    fun refreshRecordings() {
+        recorder.refresh()
+    }
+
+    /** Sets [program] on [channel] to record; returns the message to show. */
+    fun scheduleProgram(channel: LiveChannel, program: EpgProgram): String =
+        scheduler.add(channel, program)
+
+    /** Takes a scheduled show on [channelKey] that starts at [startMs] off the schedule. */
+    fun cancelProgram(channelKey: String, startMs: Long) {
+        scheduler.cancel(channelKey, startMs)
+    }
+
+    /** Cancels one scheduled recording by its schedule id. */
+    fun cancelSchedule(id: String) {
+        scheduler.cancel(id)
+    }
+
+    /** Records every airing of [program]'s show on [channel]; returns the message to show. */
+    fun addSeries(channel: LiveChannel, program: EpgProgram): String =
+        scheduler.addSeries(channel, program)
+
+    /** Stops a series rule (and cancels the airings it set that haven't started). */
+    fun removeSeries(id: String) {
+        scheduler.removeSeries(id)
+    }
+
+    /** "Keep the last N" for a series rule (0 keeps them all). */
+    fun setSeriesKeepLast(id: String, keepLast: Int) {
+        scheduler.setKeep(id, keepLast)
+    }
+
+    /** Starts any scheduled recordings whose time passed while the app wasn't running timers. */
+    fun fireOverdueSchedules() {
+        scheduler.fireOverdue()
     }
 
     /**

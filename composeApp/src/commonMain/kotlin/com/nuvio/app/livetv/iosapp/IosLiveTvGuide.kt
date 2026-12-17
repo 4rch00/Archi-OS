@@ -24,13 +24,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tv
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.livetv.data.CatchupUrlBuilder
+import com.nuvio.app.livetv.data.LiveTvRepository
 import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.EpgSource
@@ -76,6 +80,22 @@ import kotlin.time.Instant
 
 /** Stable key for a reminder on one channel's programme, matching [com.nuvio.app.livetv.model.Reminder]. */
 internal fun guideReminderId(channelKey: String, startMs: Long): String = "$channelKey|$startMs"
+
+/** Stable key for a scheduled recording on one channel's programme (channel + start time). */
+internal fun guideRecordId(channelKey: String, startMs: Long): String = "$channelKey|$startMs"
+
+private val guideSeriesTitleMarks =
+    Regex("""\s*[\[(](new|live|hd|repeat|rpt|r)[\])]""", RegexOption.IGNORE_CASE)
+
+/**
+ * Stable key for a series rule on one channel's show: the same cleaned, normalised title the
+ * recording scheduler stores for its series rules, so the Guide's series button can tell
+ * whether a show is already set to record every airing.
+ */
+internal fun guideSeriesKey(channelKey: String, title: String): String {
+    val cleaned = title.replace(guideSeriesTitleMarks, "").trim().ifBlank { title.trim() }
+    return "$channelKey|" + LiveTvRepository.normalize(cleaned)
+}
 
 /** "20:05" on a 24-hour clock, "8:05 PM" otherwise, in the device's time zone. */
 internal fun formatGuideTime(epochMs: Long, use24Hour: Boolean): String {
@@ -170,6 +190,10 @@ internal fun IosLiveTvGuideTab(
     onArchiveNeeded: (List<LiveChannel>) -> Unit = {},
     remindedKeys: Set<String> = emptySet(),
     onToggleReminder: (LiveChannel, EpgProgram) -> Unit = { _, _ -> },
+    scheduledKeys: Set<String> = emptySet(),
+    onToggleRecord: ((LiveChannel, EpgProgram) -> Unit)? = null,
+    seriesKeys: Set<String> = emptySet(),
+    onToggleSeries: ((LiveChannel, EpgProgram) -> Unit)? = null,
     lockedGroupChips: List<Pair<String, Int>> = emptyList(),
     onLockedGroupClick: (String) -> Unit = {},
 ) {
@@ -250,6 +274,10 @@ internal fun IosLiveTvGuideTab(
             onArchiveNeeded = onArchiveNeeded,
             remindedKeys = remindedKeys,
             onToggleReminder = onToggleReminder,
+            scheduledKeys = scheduledKeys,
+            onToggleRecord = onToggleRecord,
+            seriesKeys = seriesKeys,
+            onToggleSeries = onToggleSeries,
             lockedGroupChips = lockedGroupChips,
             onLockedGroupClick = onLockedGroupClick,
         )
@@ -276,6 +304,10 @@ private fun IosGuideBrowser(
     onArchiveNeeded: (List<LiveChannel>) -> Unit,
     remindedKeys: Set<String>,
     onToggleReminder: (LiveChannel, EpgProgram) -> Unit,
+    scheduledKeys: Set<String>,
+    onToggleRecord: ((LiveChannel, EpgProgram) -> Unit)?,
+    seriesKeys: Set<String>,
+    onToggleSeries: ((LiveChannel, EpgProgram) -> Unit)?,
     lockedGroupChips: List<Pair<String, Int>>,
     onLockedGroupClick: (String) -> Unit,
 ) {
@@ -489,6 +521,10 @@ private fun IosGuideBrowser(
                         onCatchUp = { catchupChannel = row.channel },
                         remindedKeys = remindedKeys,
                         onToggleReminder = { program -> onToggleReminder(row.channel, program) },
+                        scheduledKeys = scheduledKeys,
+                        onToggleRecord = onToggleRecord,
+                        seriesKeys = seriesKeys,
+                        onToggleSeries = onToggleSeries,
                     )
                 }
             }
@@ -510,6 +546,10 @@ private fun LtvGuideChannelRow(
     onCatchUp: (() -> Unit)? = null,
     remindedKeys: Set<String> = emptySet(),
     onToggleReminder: ((EpgProgram) -> Unit)? = null,
+    scheduledKeys: Set<String> = emptySet(),
+    onToggleRecord: ((LiveChannel, EpgProgram) -> Unit)? = null,
+    seriesKeys: Set<String> = emptySet(),
+    onToggleSeries: ((LiveChannel, EpgProgram) -> Unit)? = null,
 ) {
     val channel = row.channel
     val current = row.current
@@ -650,6 +690,48 @@ private fun LtvGuideChannelRow(
                             contentDescription = if (reminded) "Remove reminder" else "Remind me",
                             tint = if (reminded) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
                             modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                if (onToggleRecord != null) {
+                    val recorded = guideRecordId(channel.key, next.startMs) in scheduledKeys
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (recorded) LiveTvIosColors.accent.copy(alpha = 0.18f)
+                                else Color.Transparent
+                            )
+                            .clickable { onToggleRecord(channel, next) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (recorded) Icons.Default.FiberManualRecord else Icons.Default.RadioButtonUnchecked,
+                            contentDescription = if (recorded) "Cancel recording" else "Record programme",
+                            tint = if (recorded) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+                            modifier = Modifier.size(if (recorded) 15.dp else 18.dp),
+                        )
+                    }
+                }
+                if (onToggleSeries != null) {
+                    val seriesSet = guideSeriesKey(channel.key, next.title) in seriesKeys
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (seriesSet) LiveTvIosColors.accent.copy(alpha = 0.18f)
+                                else Color.Transparent
+                            )
+                            .clickable { onToggleSeries(channel, next) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Autorenew,
+                            contentDescription = if (seriesSet) "Stop series recording" else "Record series",
+                            tint = if (seriesSet) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }

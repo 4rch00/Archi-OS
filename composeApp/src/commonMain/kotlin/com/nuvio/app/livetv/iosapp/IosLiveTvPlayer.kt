@@ -29,8 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -64,6 +66,7 @@ import com.nuvio.app.features.cast.CastUi
 import com.nuvio.app.livetv.data.StalkerLinks
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.ondemand.VodResume
+import com.nuvio.app.livetv.record.RecordingResume
 import com.nuvio.app.youtube.iosapp.OneTubePlayerController
 import com.nuvio.app.youtube.iosapp.OneTubePlayerState
 import com.nuvio.app.youtube.iosapp.OneTubeVideoSurface
@@ -82,6 +85,11 @@ import kotlin.time.Clock
  * [favoriteKeys] holds the channel keys that are favorites and [onToggleFavorite] toggles one by
  * key; when given, the top bar gets a star for [channel] and the channel switcher rows get stars
  * too.
+ *
+ * Recording: when [onRecordNow] (or [onStopRecording] while [isRecording]) is given the top bar
+ * gets a record button (outlined ring → filled red dot while recording). The screen starts a
+ * 60-minute recording through the session recorder and passes [isRecording] from the recordings
+ * list, so the button follows the real recording state.
  */
 @Composable
 internal fun IosLiveTvPlayerView(
@@ -94,6 +102,9 @@ internal fun IosLiveTvPlayerView(
     modifier: Modifier = Modifier,
     favoriteKeys: Set<String> = emptySet(),
     onToggleFavorite: ((String) -> Unit)? = null,
+    isRecording: Boolean = false,
+    onRecordNow: (() -> Unit)? = null,
+    onStopRecording: (() -> Unit)? = null,
 ) {
     PlatformBackHandler(enabled = true) { onClose() }
 
@@ -232,6 +243,36 @@ internal fun IosLiveTvPlayerView(
                             contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                             tint = if (isFavorite) LiveTvIosColors.favorite else LiveTvIosColors.textSecondary,
                             modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(2.dp))
+                }
+                val recordClick: (() -> Unit)? = if (isRecording) onStopRecording else onRecordNow
+                if (recordClick != null) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isRecording) LiveTvIosColors.accent.copy(alpha = 0.18f)
+                                else Color.Transparent
+                            )
+                            .clickable(onClick = recordClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isRecording) {
+                                Icons.Default.FiberManualRecord
+                            } else {
+                                Icons.Default.RadioButtonUnchecked
+                            },
+                            contentDescription = if (isRecording) {
+                                "Stop recording"
+                            } else {
+                                "Record now (60 min)"
+                            },
+                            tint = if (isRecording) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+                            modifier = Modifier.size(if (isRecording) 17.dp else 20.dp),
                         )
                     }
                     Spacer(Modifier.width(2.dp))
@@ -513,6 +554,12 @@ internal data class IosVodPlayback(
     val plot: String? = null,
     /** Small badge in the player header: "ON DEMAND" for provider titles, "CATCH UP" for archive replays. */
     val tag: String = "ON DEMAND",
+    /**
+     * Set when this is a saved Live TV recording: progress goes to [RecordingResume] for this
+     * recording id instead of On Demand's [VodResume], and casting is left out (the URL is a
+     * local `file://` path only this device can open).
+     */
+    val recordingId: String? = null,
 )
 
 /**
@@ -520,6 +567,8 @@ internal data class IosVodPlayback(
  * ([OneTubeVideoSurface]) as the channel player, with resume support. Playback starts at
  * [IosVodPlayback.startPositionMs] (read from [VodResume] before opening), the position is saved
  * to [VodResume] while playing and when leaving, and a finished title offers "Play again".
+ * For recordings ([IosVodPlayback.recordingId] set) the saved position lives in
+ * [RecordingResume] instead.
  */
 @Composable
 internal fun IosLiveTvVodPlayerView(
@@ -529,8 +578,20 @@ internal fun IosLiveTvVodPlayerView(
 ) {
     PlatformBackHandler(enabled = true) { onClose() }
 
-    // Same content id shape the shared player reports on Android: "livetv:vod:<key>".
-    val contentId = remember(playback.url) { "livetv:" + VodResume.keyFor(playback.url) }
+    // Same content id shape the shared player reports on Android: "livetv:vod:<key>" for On
+    // Demand; recordings use RecordingResume's own "rec:<recordingId>" id.
+    val recordingId = playback.recordingId
+    val contentId = remember(playback.url, recordingId) {
+        if (recordingId != null) RecordingResume.contentIdFor(recordingId)
+        else "livetv:" + VodResume.keyFor(playback.url)
+    }
+    val saveProgress: (positionMs: Long, durationMs: Long) -> Unit = remember(contentId, recordingId) {
+        if (recordingId != null) {
+            { positionMs, durationMs -> RecordingResume.save(contentId, positionMs, durationMs) }
+        } else {
+            { positionMs, durationMs -> VodResume.save(contentId, positionMs, durationMs) }
+        }
+    }
     var session by remember(playback.url) { mutableStateOf(0) }
     // Latest player state, kept in a state holder that this composable never reads while composing
     // (so the 250 ms player ticks don't recompose the screen); reading it on dispose saves where
@@ -544,7 +605,8 @@ internal fun IosLiveTvVodPlayerView(
     // phone shows the cast panel; stopping casts picks the title up again where the TV got to.
     val castChooser = CastHost.chooser
     val castUi by CastHost.ui.collectAsState()
-    val casting = castUi != null
+    // Recordings play from a local file only this device can open: casting is left out for them.
+    val casting = castUi != null && recordingId == null
     var wasCasting by remember(playback.url) { mutableStateOf(false) }
 
     LaunchedEffect(casting) {
@@ -583,10 +645,10 @@ internal fun IosLiveTvVodPlayerView(
         }
     }
 
-    DisposableEffect(playback.url) {
+    DisposableEffect(playback.url, recordingId) {
         onDispose {
             val s = latestState.value
-            if (s.positionMs >= 1_000L) VodResume.save(contentId, s.positionMs, s.durationMs)
+            if (s.positionMs >= 1_000L) saveProgress(s.positionMs, s.durationMs)
         }
     }
 
@@ -637,7 +699,7 @@ internal fun IosLiveTvVodPlayerView(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 4.dp),
                 )
-                if (castChooser != null) {
+                if (castChooser != null && recordingId == null) {
                     Box(
                         Modifier
                             .size(36.dp)
@@ -670,7 +732,7 @@ internal fun IosLiveTvVodPlayerView(
                         .background(Color.Black)
                         .border(1.dp, LiveTvIosColors.border, shape),
                 ) {
-                    val castState = castUi
+                    val castState = if (recordingId == null) castUi else null
                     if (castState != null) {
                         LtvCastingPanel(ui = castState, modifier = Modifier.fillMaxSize())
                     } else {
@@ -689,7 +751,7 @@ internal fun IosLiveTvVodPlayerView(
                                     if (periodic || finished) {
                                         lastSavedAtMs = now
                                         if (finished) savedEnd = true
-                                        VodResume.save(contentId, updated.positionMs, updated.durationMs)
+                                        saveProgress(updated.positionMs, updated.durationMs)
                                     }
                                 },
                                 onReplay = {

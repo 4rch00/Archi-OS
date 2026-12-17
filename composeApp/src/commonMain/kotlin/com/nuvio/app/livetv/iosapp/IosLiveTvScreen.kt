@@ -78,6 +78,11 @@ import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.LiveUserState
 import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.model.Reminder
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.livetv.record.LiveTvNotice
+import com.nuvio.app.livetv.record.LiveTvRecording
+import com.nuvio.app.livetv.record.RecordingResume
+import com.nuvio.app.livetv.record.RecordingStatus
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -87,6 +92,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private enum class IosLiveTvTab(val label: String) {
     Channels("Channels"),
     Guide("Guide"),
+    Recordings("Recordings"),
     Sports("Sports"),
     OnDemand("On Demand"),
     Playlists("Playlists"),
@@ -101,7 +107,9 @@ private enum class AddSourceMode(val label: String) {
 
 /**
  * The Live TV screen for iOS: the Channels tab (group filter, search, in-screen player), the
- * Guide tab (what's on now and next from the EPG), the On Demand tab (movies and series imported
+ * Guide tab (what's on now and next from the EPG, with reminder, record and series toggles), the
+ * Recordings tab (what's recording now, scheduled shows and series rules, saved recordings with
+ * playback, combine and delete), the Sports tab, the On Demand tab (movies and series imported
  * from the user's sources, with categories, search, series details and in-screen playback), the
  * Playlists tab (add M3U / Xtream / Stalker sources and XMLTV guide links, refresh,
  * enable/disable, remove) and a small Settings tab. All data and downloads come from the shared
@@ -122,6 +130,12 @@ fun IosLiveTvScreen(
     val epgSources by session.epgSources.collectAsState()
     val userState by session.userState.collectAsState()
     val unlockedGroups by session.unlockedGroups.collectAsState()
+    // Recordings and scheduled recordings from the shared recorder/scheduler.
+    val recordings by session.recorder.recordings.collectAsState()
+    val schedules by session.scheduler.schedules.collectAsState()
+    val seriesRules by session.scheduler.series.collectAsState()
+    val combineProgress by session.recorder.combineProgress.collectAsState()
+    val liveNotice by LiveTvNotice.current.collectAsState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
 
     // Per-profile lists from LiveTvPreferences; empty until the stored preferences have loaded.
@@ -200,6 +214,10 @@ fun IosLiveTvScreen(
     var playingChannel by remember { mutableStateOf<LiveChannel?>(null) }
     // An On Demand movie/episode playing over the screen (the tab stays composed underneath).
     var vodPlayback by remember { mutableStateOf<IosVodPlayback?>(null) }
+    // Bumped when the in-screen player closes so the Recordings tab re-reads RecordingResume.
+    var resumeRevision by remember { mutableStateOf(0) }
+    // Bumped when the Recordings tab opens / refreshes so storage numbers are re-read.
+    var recordingsRefreshTick by remember { mutableStateOf(0) }
     var banner by remember { mutableStateOf<LtvBanner?>(null) }
     var bannerSerial by remember { mutableStateOf(0) }
     var showAddSheet by remember { mutableStateOf(false) }
@@ -219,6 +237,23 @@ fun IosLiveTvScreen(
     fun notify(text: String, isError: Boolean = false) {
         banner = LtvBanner(text = text, isError = isError)
         bannerSerial += 1
+    }
+
+    // Messages from the recorder/scheduler (failed recordings, combine results, missed
+    // schedules, low storage) show in the same banner as the screen's own.
+    LaunchedEffect(liveNotice) {
+        val current = liveNotice ?: return@LaunchedEffect
+        notify(current.text)
+        LiveTvNotice.clear(current)
+    }
+
+    // Opening the Recordings tab re-reads the recording folders and starts anything overdue.
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == IosLiveTvTab.Recordings) {
+            session.recorder.refresh()
+            session.scheduler.fireOverdue()
+            recordingsRefreshTick += 1
+        }
     }
 
     // Opening Live TV: update anything past its refresh interval once the start-up check has run.
@@ -348,6 +383,45 @@ fun IosLiveTvScreen(
         }
     }
 
+    // Plays a saved (or still growing) recording in the in-screen player. Progress is kept per
+    // recording in RecordingResume, so playback carries on from where it was left.
+    val playRecording: (LiveTvRecording) -> Unit = { rec ->
+        banner = null
+        val url = session.recorder.playUrl(rec)
+        val mediaPath = session.recorder.playbackPath(rec)
+        if (url.isBlank() || !LiveTvPlatform.fileExists(mediaPath)) {
+            notify(
+                if (rec.isRecording) {
+                    "Still recording — this one can be watched once its first part is saved."
+                } else {
+                    "This recording's file is missing."
+                },
+                isError = true,
+            )
+        } else {
+            val resumePos = if (rec.status == RecordingStatus.FAILED) {
+                0L
+            } else {
+                RecordingResume.load(RecordingResume.contentIdFor(rec.id))?.first?.takeIf { it >= 5_000L } ?: 0L
+            }
+            val plot = listOfNotNull(
+                rec.episode?.takeIf { it.isNotBlank() },
+                rec.description?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+                .ifBlank { rec.problem.orEmpty() }
+                .takeIf { it.isNotBlank() }
+            vodPlayback = IosVodPlayback(
+                url = url,
+                title = rec.title.ifBlank { rec.channelName.ifBlank { "Recording" } },
+                startPositionMs = resumePos,
+                subtitle = rec.channelName.takeIf { it.isNotBlank() },
+                plot = plot,
+                tag = if (rec.isRecording) "RECORDING" else "RECORDED",
+                recordingId = rec.id,
+            )
+        }
+    }
+
     Box(modifier.fillMaxSize().background(LiveTvIosColors.background)) {
         val playing = playingChannel
         if (playing != null) {
@@ -357,6 +431,7 @@ fun IosLiveTvScreen(
                     .take(100)
                     .toList()
             }
+            val playingRecording = recordings.firstOrNull { it.channelKey == playing.key && it.isRecording }
             key(playing.key) {
                 IosLiveTvPlayerView(
                     channel = playing,
@@ -381,7 +456,37 @@ fun IosLiveTvScreen(
                     onClose = { playingChannel = null },
                     favoriteKeys = favoriteKeys,
                     onToggleFavorite = toggleFavorite,
+                    isRecording = playingRecording != null,
+                    onRecordNow = {
+                        // 60 minutes by default; the recorder shows a notice for 24/7 channels and
+                        // low storage, which the notice collector turns into the banner below.
+                        val rec = session.recordNow(playing, playing.name.ifBlank { "Live TV" }, 60)
+                        if (rec != null && rec.isRecording) notify("Recording started (60 min)")
+                    },
+                    onStopRecording = {
+                        val active = recordings.firstOrNull { it.channelKey == playing.key && it.isRecording }
+                        if (active != null) {
+                            session.stopRecording(active.id)
+                            notify("Stopping recording…")
+                        }
+                    },
                 )
+            }
+            // The transient banner also draws over the player (below its top bar) so "Recording
+            // started", "Stopping recording…" and recorder notices are visible while watching.
+            banner?.let { current ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 50.dp),
+                ) {
+                    LtvBannerBar(
+                        banner = current,
+                        onDismiss = { banner = null },
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                }
             }
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -502,9 +607,91 @@ fun IosLiveTvScreen(
                                     }
                                 }
                             },
+                            scheduledKeys = remember(schedules) {
+                                schedules.map { guideRecordId(it.channel.key, it.startMs) }.toSet()
+                            },
+                            onToggleRecord = { channel, program ->
+                                val showTitle = program.displayTitle().ifBlank { program.title.ifBlank { "that show" } }
+                                if (session.scheduler.isScheduled(channel.key, program)) {
+                                    session.cancelProgram(channel.key, program.startMs)
+                                    notify("Recording cancelled for $showTitle")
+                                } else {
+                                    notify(session.scheduleProgram(channel, program))
+                                }
+                            },
+                            seriesKeys = remember(seriesRules) {
+                                seriesRules.map { guideSeriesKey(it.channel.key, it.title) }.toSet()
+                            },
+                            onToggleSeries = { channel, program ->
+                                val key = guideSeriesKey(channel.key, program.title)
+                                val existing = seriesRules.firstOrNull {
+                                    guideSeriesKey(it.channel.key, it.title) == key
+                                }
+                                val showTitle = program.title.ifBlank { "that show" }
+                                if (existing != null) {
+                                    session.removeSeries(existing.id)
+                                    notify("Series recording cancelled for $showTitle")
+                                } else {
+                                    notify(session.addSeries(channel, program))
+                                }
+                            },
                             lockedGroupChips = lockedGroupChips,
                             onLockedGroupClick = requestGroupUnlock,
                         )
+
+                        IosLiveTvTab.Recordings -> {
+                            val storage = remember(recordingsRefreshTick) { session.recorder.currentStorage() }
+                            val freeBytes = remember(recordingsRefreshTick) { session.recorder.freeBytes() }
+                            IosLiveTvRecordingsTab(
+                                recordings = recordings,
+                                schedules = schedules,
+                                seriesRules = seriesRules,
+                                combineProgress = combineProgress,
+                                storageLabel = storage.label,
+                                freeBytes = freeBytes,
+                                use24Hour = settings.use24HourClock,
+                                bottomPadding = bottomPadding,
+                                resumeRevision = resumeRevision,
+                                onPlay = playRecording,
+                                onStop = { rec ->
+                                    session.stopRecording(rec.id)
+                                    notify("Stopping recording of \"${rec.title.ifBlank { "recording" }}\"…")
+                                },
+                                onDelete = { rec ->
+                                    session.deleteRecording(rec.id)
+                                    notify("Deleted \"${rec.title.ifBlank { "recording" }}\"")
+                                },
+                                onCombine = { rec ->
+                                    session.combineRecording(rec.id, toShare = false)
+                                    notify("Combining \"${rec.title.ifBlank { "recording" }}\"…")
+                                },
+                                onCancelSchedule = { schedule ->
+                                    session.cancelSchedule(schedule.id)
+                                    notify("Recording cancelled for \"${schedule.title.ifBlank { "that show" }}\"")
+                                },
+                                onRemoveSeries = { rule ->
+                                    session.removeSeries(rule.id)
+                                    notify("Series recording cancelled for \"${rule.title.ifBlank { "that show" }}\"")
+                                },
+                                onSetKeepLast = { rule, keepLast ->
+                                    session.setSeriesKeepLast(rule.id, keepLast)
+                                    notify(
+                                        if (keepLast > 0) {
+                                            "Keeping the newest $keepLast episode${if (keepLast == 1) "" else "s"} of \"${rule.title}\""
+                                        } else {
+                                            "Keeping every episode of \"${rule.title}\""
+                                        }
+                                    )
+                                },
+                                onRefresh = {
+                                    session.recorder.refresh()
+                                    session.scheduler.fireOverdue()
+                                    recordingsRefreshTick += 1
+                                    notify("Refreshing recordings…")
+                                },
+                                onOpenGuide = { selectedTab = IosLiveTvTab.Guide },
+                            )
+                        }
 
                         IosLiveTvTab.Sports -> IosLiveTvSportsTab(
                             repo = session.sports,
@@ -792,7 +979,12 @@ fun IosLiveTvScreen(
             key(vod.url) {
                 IosLiveTvVodPlayerView(
                     playback = vod,
-                    onClose = { vodPlayback = null },
+                    onClose = {
+                        vodPlayback = null
+                        // RecordingResume/VodResume aren't observable: refresh resume and watched
+                        // state on the tab after the player closes.
+                        resumeRevision += 1
+                    },
                 )
             }
         }
@@ -1495,7 +1687,9 @@ private fun IosLiveTvPlaylistsTab(
 
         item(key = "playlists-note") {
             Text(
-                text = "Recordings aren't part of this iOS build yet.",
+                text = "Recordings and scheduled recordings are saved to this device and managed in the Recordings tab. " +
+                    "On iOS a recording runs while the app is open (a local notification reminds you when a scheduled show starts); " +
+                    "recording to network (SMB) folders isn't available on iOS.",
                 color = LiveTvIosColors.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -1824,10 +2018,13 @@ private fun IosLiveTvSettingsTab(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "This iOS build has channels, playlists, the guide (EPG) with catch-up replays, Sports, " +
-                "On Demand movies and series, favorites, recent channels, hidden channels and groups, " +
-                "channel and group management, parental PIN locks and in-app playback. " +
-                "Recordings are not part of this iOS build yet.",
+            text = "This iOS build has channels, playlists, the guide (EPG) with catch-up replays, " +
+                "recordings and scheduled recordings, Sports, On Demand movies and series, favorites, " +
+                "recent channels, hidden channels and groups, channel and group management, parental " +
+                "PIN locks and in-app playback. Recordings and scheduled recordings live in the Recordings " +
+                "tab and play from the app's Documents/LiveTvRecordings folder. On iOS a recording runs only " +
+                "while the app is open, a scheduled show triggers a local notification at its start time, " +
+                "and recording to network (SMB) folders isn't available.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,

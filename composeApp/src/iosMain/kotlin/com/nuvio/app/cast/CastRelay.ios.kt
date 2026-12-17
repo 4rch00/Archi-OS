@@ -357,7 +357,7 @@ internal object IosCastRelay {
         var headersWritten = false
         try {
             http.prepareRequest(url) {
-                method = if (head) HttpMethod.Head else HttpMethod.Get
+                this.method = if (head) HttpMethod.Head else HttpMethod.Get
                 header("User-Agent", session.userAgent)
                 if (session.headers.keys.none { it.equals("Accept-Encoding", ignoreCase = true) }) {
                     // Avoid transparent compression so Content-Length and manifest text stay intact.
