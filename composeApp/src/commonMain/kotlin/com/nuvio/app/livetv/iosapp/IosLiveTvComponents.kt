@@ -27,9 +27,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -81,6 +84,7 @@ internal object LiveTvIosColors {
     val textMuted = Color(0xFF6E6E7C)
     val accent = Color(0xFFE53935)
     val live = Color(0xFFE53935)
+    val favorite = Color(0xFFFFC107)
     val error = Color(0xFFFF6B6B)
 }
 
@@ -927,7 +931,13 @@ internal fun liveTvChannelSubtitle(channel: LiveChannel, showNumber: Boolean): S
         channel.group.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
 
-/** One channel in the Channels list (and in the player's channel switcher). */
+/**
+ * One channel in the Channels list (and in the player's channel switcher).
+ *
+ * When [onToggleFavorite] is given a star button shows whether the channel is a favorite
+ * ([isFavorite]) and toggles it; when [onHide] is given a "more" button asks to hide the channel.
+ * Both buttons sit beside the row and don't open the channel themselves.
+ */
 @Composable
 internal fun LtvChannelRow(
     channel: LiveChannel,
@@ -935,6 +945,9 @@ internal fun LtvChannelRow(
     showNumber: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
+    onHide: (() -> Unit)? = null,
 ) {
     Row(
         modifier
@@ -988,15 +1001,52 @@ internal fun LtvChannelRow(
                 )
             }
         }
-        when {
-            channel.addon != null -> LtvTag(text = "ADD-ON")
-            channel.drm != null -> LtvTag(text = "DRM")
-            else -> Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = null,
-                tint = LiveTvIosColors.textMuted,
-                modifier = Modifier.size(20.dp),
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            when {
+                channel.addon != null -> LtvTag(text = "ADD-ON")
+                channel.drm != null -> LtvTag(text = "DRM")
+                else -> Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = LiveTvIosColors.textMuted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            if (onToggleFavorite != null) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggleFavorite),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                        tint = if (isFavorite) LiveTvIosColors.favorite else LiveTvIosColors.textMuted,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+            }
+            if (onHide != null) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onHide),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Hide channel",
+                        tint = LiveTvIosColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -70,6 +73,10 @@ import kotlin.time.Clock
  *
  * Stalker portal channels save `stalker://` links; those are exchanged for a real stream link
  * through [IosLiveTvSession.resolveStreamUrl] before playback starts.
+ *
+ * [favoriteKeys] holds the channel keys that are favorites and [onToggleFavorite] toggles one by
+ * key; when given, the top bar gets a star for [channel] and the channel switcher rows get stars
+ * too.
  */
 @Composable
 internal fun IosLiveTvPlayerView(
@@ -80,10 +87,14 @@ internal fun IosLiveTvPlayerView(
     onSwitchChannel: (LiveChannel) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    favoriteKeys: Set<String> = emptySet(),
+    onToggleFavorite: ((String) -> Unit)? = null,
 ) {
     PlatformBackHandler(enabled = true) { onClose() }
 
     val session = remember { IosLiveTvSession }
+    val toggleFavorite = onToggleFavorite
+    val isFavorite = channel.key in favoriteKeys
     var streamUrl by remember(channel.key) { mutableStateOf<String?>(null) }
     var resolveError by remember(channel.key) { mutableStateOf<String?>(null) }
     var resolving by remember(channel.key) { mutableStateOf(StalkerLinks.isStalker(channel.url)) }
@@ -154,8 +165,25 @@ internal fun IosLiveTvPlayerView(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier.weight(1f).padding(end = 4.dp),
                 )
+                if (toggleFavorite != null) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable { toggleFavorite(channel.key) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                            contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                            tint = if (isFavorite) LiveTvIosColors.favorite else LiveTvIosColors.textSecondary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(2.dp))
+                }
                 LtvLiveBadge(Modifier.padding(end = 6.dp))
             }
 
@@ -274,11 +302,18 @@ internal fun IosLiveTvPlayerView(
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {
                     items(switchCandidates, key = { it.key }) { candidate ->
+                        val onCandidateFavorite: (() -> Unit)? = if (toggleFavorite != null) {
+                            { toggleFavorite(candidate.key) }
+                        } else {
+                            null
+                        }
                         LtvChannelRow(
                             channel = candidate,
                             showLogo = showLogos,
                             showNumber = showNumbers,
                             onClick = { onSwitchChannel(candidate) },
+                            isFavorite = candidate.key in favoriteKeys,
+                            onToggleFavorite = onCandidateFavorite,
                         )
                     }
                 }

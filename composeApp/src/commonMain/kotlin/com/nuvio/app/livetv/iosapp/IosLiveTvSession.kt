@@ -11,6 +11,7 @@ import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvSettings
+import com.nuvio.app.livetv.model.LiveUserState
 import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.ondemand.OnDemandRepository
 import com.nuvio.app.livetv.ondemand.OnDemandStore
@@ -77,6 +78,14 @@ object IosLiveTvSession {
      */
     val epgSources: StateFlow<List<EpgSource>?> =
         prefs.epgSources.stateIn<List<EpgSource>?>(scope, SharingStarted.Eagerly, null)
+
+    /**
+     * Favorites, recently watched channels and hidden channels for the active profile, as a
+     * [StateFlow]. Starts as `null` until the stored preferences have been read, so the screen
+     * can tell "still reading" apart from "no favorites / recent / hidden channels yet".
+     */
+    val userState: StateFlow<LiveUserState?> =
+        prefs.userState.stateIn<LiveUserState?>(scope, SharingStarted.Eagerly, null)
 
     init {
         // Same as Android's LiveTv.onDemand: load the saved On Demand catalog and import/refresh
@@ -149,6 +158,43 @@ object IosLiveTvSession {
 
     suspend fun updateSettings(transform: (LiveTvSettings) -> LiveTvSettings) {
         prefs.updateSettings(transform)
+    }
+
+    // ---- Per-profile channel lists (favorites, recently watched, hidden) ----
+
+    /** Adds or removes [key] from the profile's favorites (new favorites go at the end). */
+    suspend fun toggleFavorite(key: String) {
+        prefs.toggleFavorite(key)
+    }
+
+    /** Moves a favorite by [delta] places in the saved favorite order. */
+    suspend fun moveFavorite(key: String, delta: Int) {
+        prefs.moveFavorite(key, delta)
+    }
+
+    suspend fun clearFavorites() {
+        prefs.clearFavorites()
+    }
+
+    /** Remembers [key] as the channel that was last watched; [addToRecent] adds it to Recents. */
+    suspend fun recordWatched(key: String, addToRecent: Boolean = true) {
+        prefs.recordWatched(key, addToRecent)
+    }
+
+    suspend fun clearRecent() {
+        prefs.clearRecent()
+    }
+
+    suspend fun setLastGroup(groupId: String) {
+        prefs.setLastGroup(groupId)
+    }
+
+    suspend fun setChannelHidden(key: String, hidden: Boolean) {
+        prefs.setChannelHidden(key, hidden)
+    }
+
+    suspend fun clearHiddenChannels() {
+        prefs.clearHiddenChannels()
     }
 
     /**

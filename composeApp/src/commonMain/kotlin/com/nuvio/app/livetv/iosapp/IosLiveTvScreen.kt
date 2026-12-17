@@ -31,10 +31,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -109,12 +112,23 @@ fun IosLiveTvScreen(
     val status by session.status.collectAsState()
     val programs by session.programs.collectAsState()
     val epgSources by session.epgSources.collectAsState()
+    val userState by session.userState.collectAsState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
+
+    // Per-profile lists from LiveTvPreferences; empty until the stored preferences have loaded.
+    val favorites = userState?.favorites.orEmpty()
+    val recent = userState?.recent.orEmpty()
+    val hiddenKeys = userState?.hiddenChannels.orEmpty()
+    val favoriteKeys = remember(favorites) { favorites.toSet() }
+    // The channel store keeps hidden channels in its list; the screens leave them out themselves.
+    val visibleChannels = remember(channels, hiddenKeys) { ltvVisibleChannels(channels, hiddenKeys) }
 
     var selectedTab by remember { mutableStateOf(IosLiveTvTab.Channels) }
     // Kept on the screen so the filter survives opening the player or another tab for a moment.
     var channelQuery by remember { mutableStateOf("") }
     var channelGroup by remember { mutableStateOf<String?>(null) }
+    // Channels tab quick filter: All / Favorites / Recent.
+    var channelView by remember { mutableStateOf(LtvChannelView.All) }
     // Guide view option: leave out channels that have no listings for now or next.
     var hideGuideWithoutPrograms by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<LiveChannel?>(null) }
@@ -130,6 +144,7 @@ fun IosLiveTvScreen(
     var addEpgSubmitting by remember { mutableStateOf(false) }
     var addEpgError by remember { mutableStateOf<String?>(null) }
     var confirmRemoveEpg by remember { mutableStateOf<EpgSource?>(null) }
+    var confirmHideChannel by remember { mutableStateOf<LiveChannel?>(null) }
 
     fun notify(text: String, isError: Boolean = false) {
         banner = LtvBanner(text = text, isError = isError)
@@ -178,8 +193,33 @@ fun IosLiveTvScreen(
             banner = null
             onPlay(channel.toPlayRequest())
             playingChannel = channel
+            // Remember it as recently watched only once the channel actually opens in the player
+            // (blocked / unsupported channels return above), like Android's tapChannel.
+            scope.launch {
+                try {
+                    session.recordWatched(channel.key, addToRecent = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Throwable) {
+                    // A failed history write shouldn't stop playback.
+                }
+            }
         }
     }
+
+    // Saves a favorites / hidden / recent change and reports a failure in the banner.
+    val runUserAction: (suspend () -> Unit) -> Unit = { action ->
+        scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                notify("Couldn't save the change: ${e.message ?: "unknown error"}", isError = true)
+            }
+        }
+    }
+    val toggleFavorite: (String) -> Unit = { key -> runUserAction { session.toggleFavorite(key) } }
 
     val submitAdd: (suspend () -> Unit, String) -> Unit = { action, successText ->
         if (!addSubmitting) {
@@ -217,8 +257,8 @@ fun IosLiveTvScreen(
     Box(modifier.fillMaxSize().background(LiveTvIosColors.background)) {
         val playing = playingChannel
         if (playing != null) {
-            val switchCandidates = remember(channels, playing.key) {
-                channels.asSequence()
+            val switchCandidates = remember(visibleChannels, playing.key) {
+                visibleChannels.asSequence()
                     .filter { it.groupId == playing.groupId && it.key != playing.key && isChannelPlayable(it) }
                     .take(100)
                     .toList()
@@ -233,9 +273,20 @@ fun IosLiveTvScreen(
                         if (isChannelPlayable(next)) {
                             onPlay(next.toPlayRequest())
                             playingChannel = next
+                            scope.launch {
+                                try {
+                                    session.recordWatched(next.key, addToRecent = true)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (ignored: Throwable) {
+                                    // A failed history write shouldn't stop playback.
+                                }
+                            }
                         }
                     },
                     onClose = { playingChannel = null },
+                    favoriteKeys = favoriteKeys,
+                    onToggleFavorite = toggleFavorite,
                 )
             }
         } else {
@@ -257,6 +308,10 @@ fun IosLiveTvScreen(
                     when (selectedTab) {
                         IosLiveTvTab.Channels -> IosLiveTvChannelsTab(
                             channels = channels,
+                            hiddenKeys = hiddenKeys,
+                            favorites = favorites,
+                            recent = recent,
+                            selectedView = channelView,
                             playlists = playlists,
                             status = status,
                             settings = settings,
@@ -264,18 +319,23 @@ fun IosLiveTvScreen(
                             selectedGroup = channelGroup,
                             onQueryChange = { channelQuery = it },
                             onSelectedGroupChange = { channelGroup = it },
+                            onSelectedViewChange = { channelView = it },
+                            onToggleFavorite = toggleFavorite,
+                            onHideChannel = { channel -> confirmHideChannel = channel },
                             bottomPadding = bottomPadding,
                             onAddSource = {
                                 addError = null
                                 showAddSheet = true
                             },
                             onOpenPlaylists = { selectedTab = IosLiveTvTab.Playlists },
+                            onOpenSettings = { selectedTab = IosLiveTvTab.Settings },
                             onRefresh = refreshEverything,
                             onChannelClick = openChannel,
                         )
 
                         IosLiveTvTab.Guide -> IosLiveTvGuideTab(
-                            channels = channels,
+                            // Hidden channels stay out of the Guide too, like the Android screen.
+                            channels = visibleChannels,
                             playlists = playlists,
                             programs = programs,
                             status = status,
@@ -378,7 +438,10 @@ fun IosLiveTvScreen(
                         IosLiveTvTab.Settings -> IosLiveTvSettingsTab(
                             settings = settings,
                             playlists = playlists,
-                            channelCount = channels.size,
+                            channels = channels,
+                            hiddenKeys = hiddenKeys,
+                            favoriteCount = favorites.size,
+                            recentCount = recent.size,
                             guideChannelCount = programs.count { entry -> entry.value.isNotEmpty() },
                             status = status,
                             bottomPadding = bottomPadding,
@@ -386,6 +449,9 @@ fun IosLiveTvScreen(
                             onShowNumbersChange = { checked -> saveSettings { it.copy(showChannelNumbers = checked) } },
                             onShowGroupCountsChange = { checked -> saveSettings { it.copy(showGroupCounts = checked) } },
                             onUse24HourClockChange = { checked -> saveSettings { it.copy(use24HourClock = checked) } },
+                            onShowChannel = { key -> runUserAction { session.setChannelHidden(key, false) } },
+                            onShowAllHidden = { runUserAction { session.clearHiddenChannels() } },
+                            onClearRecent = { runUserAction { session.clearRecent() } },
                         )
                     }
                 }
@@ -506,6 +572,25 @@ fun IosLiveTvScreen(
                     }
                 },
                 onDismiss = { confirmRemoveEpg = null },
+            )
+        }
+
+        // Hiding a channel from the Channels tab: asks first, then removes it from the lists.
+        confirmHideChannel?.let { target ->
+            val label = target.name.ifBlank { "Unnamed channel" }
+            LtvConfirmDialog(
+                title = "Hide \"$label\"?",
+                message = "It disappears from the Channels and Guide lists. You can show it again in Settings → Hidden channels.",
+                confirmText = "Hide",
+                destructive = true,
+                onConfirm = {
+                    confirmHideChannel = null
+                    runUserAction {
+                        session.setChannelHidden(target.key, true)
+                        notify("Hidden \"$label\"")
+                    }
+                },
+                onDismiss = { confirmHideChannel = null },
             )
         }
 
@@ -684,6 +769,10 @@ private fun IosLiveTvTopBar(
 @Composable
 private fun IosLiveTvChannelsTab(
     channels: List<LiveChannel>,
+    hiddenKeys: Set<String>,
+    favorites: List<String>,
+    recent: List<String>,
+    selectedView: LtvChannelView,
     playlists: List<PlaylistSource>?,
     status: LiveTvStatus,
     settings: LiveTvSettings,
@@ -691,9 +780,13 @@ private fun IosLiveTvChannelsTab(
     selectedGroup: String?,
     onQueryChange: (String) -> Unit,
     onSelectedGroupChange: (String?) -> Unit,
+    onSelectedViewChange: (LtvChannelView) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onHideChannel: (LiveChannel) -> Unit,
     bottomPadding: Dp,
     onAddSource: () -> Unit,
     onOpenPlaylists: () -> Unit,
+    onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
 ) {
@@ -714,6 +807,7 @@ private fun IosLiveTvChannelsTab(
         )
         return
     }
+    val visibleChannels = remember(channels, hiddenKeys) { ltvVisibleChannels(channels, hiddenKeys) }
     val enabledSources = sources.filter { it.liveEnabled }
     // A playlist that has never finished a refresh (and hasn't failed) is still being fetched.
     val waitingForFirstLoad = enabledSources.any { it.lastUpdatedMs == 0L && it.lastError == null }
@@ -752,8 +846,23 @@ private fun IosLiveTvChannelsTab(
                 )
             }
         }
+        // Channels exist but every one of them is hidden: point at the way back.
+        visibleChannels.isEmpty() -> LtvEmptyState(
+            icon = Icons.Default.VisibilityOff,
+            title = "All channels are hidden",
+            message = "You've hidden every channel. Show them again in Settings → Hidden channels.",
+            actionText = "Open Settings",
+            onAction = onOpenSettings,
+            modifier = Modifier.fillMaxSize(),
+        )
         else -> IosChannelBrowser(
-            channels = channels,
+            channels = visibleChannels,
+            favorites = favorites,
+            recent = recent,
+            selectedView = selectedView,
+            onSelectedViewChange = onSelectedViewChange,
+            onToggleFavorite = onToggleFavorite,
+            onHideChannel = onHideChannel,
             status = status,
             settings = settings,
             query = query,
@@ -771,6 +880,12 @@ private fun IosLiveTvChannelsTab(
 @Composable
 private fun IosChannelBrowser(
     channels: List<LiveChannel>,
+    favorites: List<String>,
+    recent: List<String>,
+    selectedView: LtvChannelView,
+    onSelectedViewChange: (LtvChannelView) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onHideChannel: (LiveChannel) -> Unit,
     status: LiveTvStatus,
     settings: LiveTvSettings,
     query: String,
@@ -782,18 +897,22 @@ private fun IosChannelBrowser(
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
 ) {
+    // [channels] is already without hidden channels (the caller filters them out).
     val groups = remember(channels) { liveTvGroupCounts(channels) }
     LaunchedEffect(groups, selectedGroup) {
         if (selectedGroup != null && groups.none { it.first == selectedGroup }) onSelectedGroupChange(null)
     }
-    val visibleChannels = remember(channels, selectedGroup, query) {
-        val q = query.trim().lowercase()
-        val group = selectedGroup
-        channels.filter { channel ->
-            (group == null || channel.group.ifBlank { "Other" } == group) &&
-                (q.isEmpty() || channel.name.lowercase().contains(q))
-        }
+    val favoriteKeys = remember(favorites) { favorites.toSet() }
+    // Channels of the selected view in list order (All / Favorites in saved order / Recent newest first).
+    val viewChannels = remember(channels, favorites, recent, selectedView) {
+        ltvChannelsInView(selectedView, channels, favorites, recent)
     }
+    // Group chip and search text apply inside every view.
+    val visibleChannels = remember(viewChannels, selectedGroup, query) {
+        ltvFilterChannels(viewChannels, query, selectedGroup)
+    }
+    val favoriteCount = remember(channels, favorites) { ltvCountMatchingKeys(channels, favorites) }
+    val recentCount = remember(channels, recent) { ltvCountMatchingKeys(channels, recent) }
 
     Column(Modifier.fillMaxSize()) {
         LtvSearchField(
@@ -802,6 +921,27 @@ private fun IosChannelBrowser(
             placeholder = "Search channels",
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         )
+        // Quick filter above the group chips: every channel, favorites only or recently watched only.
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(LtvChannelView.entries, key = { view -> "view:${view.name}" }) { view ->
+                val count = when (view) {
+                    LtvChannelView.All -> channels.size
+                    LtvChannelView.Favorites -> favoriteCount
+                    LtvChannelView.Recent -> recentCount
+                }
+                LtvGroupChip(
+                    label = view.label,
+                    count = count,
+                    showCount = true,
+                    selected = selectedView == view,
+                    onClick = { onSelectedViewChange(view) },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -852,12 +992,44 @@ private fun IosChannelBrowser(
         }
 
         if (visibleChannels.isEmpty()) {
-            LtvEmptyState(
-                icon = Icons.Default.Search,
-                title = if (query.isNotBlank()) "No channels match \"${query.trim()}\"" else "No channels in this group",
-                message = if (query.isNotBlank()) "Try a different name or clear the search." else "Pick another group above.",
-                modifier = Modifier.fillMaxSize(),
-            )
+            when {
+                viewChannels.isEmpty() && selectedView == LtvChannelView.Favorites -> LtvEmptyState(
+                    icon = Icons.Default.StarBorder,
+                    title = "No favorites yet",
+                    message = "Tap the star next to a channel (or in the player) to see it here.",
+                    modifier = Modifier.fillMaxSize(),
+                )
+                viewChannels.isEmpty() && selectedView == LtvChannelView.Recent -> LtvEmptyState(
+                    icon = Icons.Default.History,
+                    title = "Nothing watched recently yet",
+                    message = "Channels you play show up here, newest first.",
+                    modifier = Modifier.fillMaxSize(),
+                )
+                query.isNotBlank() -> LtvEmptyState(
+                    icon = Icons.Default.Search,
+                    title = "No channels match \"${query.trim()}\"",
+                    message = "Try a different name or clear the search.",
+                    modifier = Modifier.fillMaxSize(),
+                )
+                selectedView == LtvChannelView.Favorites -> LtvEmptyState(
+                    icon = Icons.Default.Search,
+                    title = "No favorites in this group",
+                    message = "Pick another group above, or show All channels.",
+                    modifier = Modifier.fillMaxSize(),
+                )
+                selectedView == LtvChannelView.Recent -> LtvEmptyState(
+                    icon = Icons.Default.Search,
+                    title = "Nothing recent in this group",
+                    message = "Pick another group above, or show All channels.",
+                    modifier = Modifier.fillMaxSize(),
+                )
+                else -> LtvEmptyState(
+                    icon = Icons.Default.Search,
+                    title = "No channels in this group",
+                    message = "Pick another group above.",
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -869,6 +1041,9 @@ private fun IosChannelBrowser(
                         showLogo = settings.showChannelLogos,
                         showNumber = settings.showChannelNumbers,
                         onClick = { onChannelClick(channel) },
+                        isFavorite = channel.key in favoriteKeys,
+                        onToggleFavorite = { onToggleFavorite(channel.key) },
+                        onHide = { onHideChannel(channel) },
                     )
                 }
             }
@@ -1140,7 +1315,10 @@ private fun LtvPlaylistCard(
 private fun IosLiveTvSettingsTab(
     settings: LiveTvSettings,
     playlists: List<PlaylistSource>?,
-    channelCount: Int,
+    channels: List<LiveChannel>,
+    hiddenKeys: Set<String>,
+    favoriteCount: Int,
+    recentCount: Int,
     guideChannelCount: Int,
     status: LiveTvStatus,
     bottomPadding: Dp,
@@ -1148,6 +1326,9 @@ private fun IosLiveTvSettingsTab(
     onShowNumbersChange: (Boolean) -> Unit,
     onShowGroupCountsChange: (Boolean) -> Unit,
     onUse24HourClockChange: (Boolean) -> Unit,
+    onShowChannel: (String) -> Unit,
+    onShowAllHidden: () -> Unit,
+    onClearRecent: () -> Unit,
 ) {
     Column(
         Modifier
@@ -1186,10 +1367,21 @@ private fun IosLiveTvSettingsTab(
                 onCheckedChange = onUse24HourClockChange,
             )
         }
+        LtvRecentlyWatchedSettingsSection(
+            favoriteCount = favoriteCount,
+            recentCount = recentCount,
+            onClearRecent = onClearRecent,
+        )
+        LtvHiddenChannelsSettingsSection(
+            hiddenKeys = hiddenKeys,
+            channels = channels,
+            onShowChannel = onShowChannel,
+            onShowAll = onShowAllHidden,
+        )
         LtvSettingsSection(title = "Status") {
             LtvInfoRow(title = "Sources", value = playlists?.size?.toString() ?: "—")
             LtvDivider()
-            LtvInfoRow(title = "Channels", value = channelCount.toString())
+            LtvInfoRow(title = "Channels", value = channels.size.toString())
             LtvDivider()
             LtvInfoRow(
                 title = "Guide listings",
@@ -1210,7 +1402,8 @@ private fun IosLiveTvSettingsTab(
         Spacer(Modifier.height(14.dp))
         Text(
             text = "This iOS build has channels, playlists, the guide (EPG), On Demand movies and series, " +
-                "and in-app playback. Favorites, recordings, catch-up, Sports and parental controls are not available yet.",
+                "favorites, recent channels, hidden channels and in-app playback. " +
+                "Recordings, catch-up, Sports and parental controls are not available yet.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
