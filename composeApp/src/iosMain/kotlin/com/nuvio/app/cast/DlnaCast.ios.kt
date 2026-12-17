@@ -1,11 +1,9 @@
 package com.nuvio.app.cast
 
 import com.nuvio.app.music.engine.data.musicIoDispatcher
-import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
-import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
@@ -66,13 +64,10 @@ internal actual suspend fun ssdpDiscoverDlna(timeoutMs: Long): List<String> = wi
         memScoped {
             // An int socket option is 4 bytes on iOS; write the little-endian 1 by hand so this
             // doesn't depend on cinterop's allocation helpers for primitive vars.
-            val enable = allocArray<ByteVar>(4)
-            enable[0] = 1
-            enable[1] = 0
-            enable[2] = 0
-            enable[3] = 0
-            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, enable, 4u)
-            setsockopt(fd, SOL_SOCKET, SO_BROADCAST, enable, 4u)
+            byteArrayOf(1, 0, 0, 0).usePinned { pinned ->
+                setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, pinned.addressOf(0), 4u)
+                setsockopt(fd, SOL_SOCKET, SO_BROADCAST, pinned.addressOf(0), 4u)
+            }
 
             val receiveTimeout = alloc<timeval>()
             receiveTimeout.tv_sec = 0L
