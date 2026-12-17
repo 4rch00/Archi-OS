@@ -1,8 +1,9 @@
 package com.nuvio.app.music
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
+import com.nuvio.app.core.logging.InAppLogger
 import androidx.lifecycle.viewModelScope
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.engine.data.YtMusicRepository
 import com.nuvio.app.music.engine.data.model.BrowseItem
 import com.nuvio.app.music.engine.data.model.BrowseType
@@ -113,9 +114,7 @@ data class MusicUiState(
     val accountLibrary: MusicAccountLibraryState = MusicAccountLibraryState()
 )
 
-class MusicViewModel(
-    private val context: Context
-) : ViewModel() {
+class MusicViewModel : ViewModel() {
     private companion object {
         const val TAG = "MusicVM"
     }
@@ -177,7 +176,7 @@ class MusicViewModel(
                 return@launch
             }
             _state.update { it.copy(home = it.home.copy(curationLoading = true)) }
-            val built = withContext(Dispatchers.IO) {
+            val built = withContext(musicIoDispatcher) {
                 runCatching { MusicCurator.build(liked, recents, playlists) }.getOrNull()
             }
             if (built != null && (!built.isEmpty || cached == null)) {
@@ -219,14 +218,14 @@ class MusicViewModel(
             _state.update { it.copy(home = it.home.copy(loading = true, error = null)) }
             val signedIn = MusicAccountRepository.isSignedIn()
             val personal = if (signedIn) {
-                withContext(Dispatchers.IO) {
+                withContext(musicIoDispatcher) {
                     runCatching { MusicAccountRepository.home() }.getOrNull()
                 }?.getOrNull()?.takeIf { it.isNotEmpty() }
             } else {
                 null
             }
             if (personal != null) {
-                android.util.Log.i(TAG, "account home: ${personal.size} shelves")
+                InAppLogger.info(TAG, "account home: ${personal.size} shelves")
                 _state.update {
                     it.copy(
                         home = it.home.copy(
@@ -240,10 +239,10 @@ class MusicViewModel(
                 }
                 return@launch
             }
-            val result = withContext(Dispatchers.IO) { YtMusicRepository.home() }
+            val result = withContext(musicIoDispatcher) { YtMusicRepository.home() }
             result.fold(
                 onSuccess = { feed ->
-                    android.util.Log.i(TAG, "home: ${feed.shelves.size} shelves")
+                    InAppLogger.info(TAG, "home: ${feed.shelves.size} shelves")
                     _state.update {
                         it.copy(
                             home = it.home.copy(
@@ -279,7 +278,7 @@ class MusicViewModel(
         homeMoreJob?.cancel()
         homeMoreJob = viewModelScope.launch {
             _state.update { it.copy(home = it.home.copy(loadingMore = true)) }
-            val result = withContext(Dispatchers.IO) { YtMusicRepository.moreHome(token) }
+            val result = withContext(musicIoDispatcher) { YtMusicRepository.moreHome(token) }
             result.fold(
                 onSuccess = { feed ->
                     _state.update {
@@ -340,7 +339,7 @@ class MusicViewModel(
                     )
                 )
             }
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(musicIoDispatcher) {
                 MusicAccountRepository.library()
             }
             result.fold(
@@ -412,12 +411,12 @@ class MusicViewModel(
         searchAddons(trimmed, _state.value.search.filter)
         searchJob = viewModelScope.launch {
             val filter = _state.value.search.filter
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(musicIoDispatcher) {
                 YtMusicRepository.searchPage(trimmed, filter)
             }
             result.fold(
                 onSuccess = { page ->
-                    android.util.Log.i(TAG, "search '$trimmed': ${page.rows.size} rows")
+                    InAppLogger.info(TAG, "search '$trimmed': ${page.rows.size} rows")
                     _state.update {
                         if (it.search.query != trimmed || it.search.filter != filter) it
                         else it.copy(
@@ -453,7 +452,7 @@ class MusicViewModel(
         if (filter != SearchFilter.ALL && filter != SearchFilter.SONGS) return
         if (MusicAddonRegistry.configs.value.none { it.enabled }) return
         addonSearchJob = viewModelScope.launch {
-            val hits = withContext(Dispatchers.IO) { MusicAddonRegistry.search(query) }
+            val hits = withContext(musicIoDispatcher) { MusicAddonRegistry.search(query) }
             val rows = hits.map { SearchResult.Track(it.track.toSong(it.config)) }
             _state.update { current ->
                 if (current.search.query != query || current.search.filter != filter) current
@@ -486,7 +485,7 @@ class MusicViewModel(
         searchMoreJob = viewModelScope.launch {
             _state.update { it.copy(search = it.search.copy(loadingMore = true)) }
             val filter = _state.value.search.filter
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(musicIoDispatcher) {
                 YtMusicRepository.searchContinuation(token, filter)
             }
             result.fold(
@@ -516,7 +515,7 @@ class MusicViewModel(
         }
         suggestionJob = viewModelScope.launch {
             delay(220L)
-            val found = withContext(Dispatchers.IO) {
+            val found = withContext(musicIoDispatcher) {
                 runCatching { YtMusicRepository.searchSuggestions(value).getOrNull() }.getOrNull()
             }.orEmpty()
             _state.update {
@@ -557,7 +556,7 @@ class MusicViewModel(
         }
         detailJob = viewModelScope.launch {
             val isArtist = type == BrowseType.ARTIST || browseId.startsWith("UC")
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(musicIoDispatcher) {
                 if (isArtist) {
                     YtMusicRepository.artistPage(browseId).map { page ->
                         MusicDetailState(
@@ -591,7 +590,7 @@ class MusicViewModel(
             }
             result.fold(
                 onSuccess = { detail ->
-                    android.util.Log.i(TAG, "detail ${detail.browseId}: ${detail.songs.size} songs")
+                    InAppLogger.info(TAG, "detail ${detail.browseId}: ${detail.songs.size} songs")
                     _state.update {
                         if (it.detail.browseId != browseId) it
                         else it.copy(detail = detail)
@@ -620,7 +619,7 @@ class MusicViewModel(
             .trim()
         if (query.isBlank()) return
         viewModelScope.launch {
-            val album = withContext(Dispatchers.IO) {
+            val album = withContext(musicIoDispatcher) {
                 runCatching {
                     fun findAlbum(results: List<SearchResult>?) =
                         results?.filterIsInstance<SearchResult.Browse>()
@@ -672,7 +671,7 @@ class MusicViewModel(
         val query = name.trim()
         if (query.isBlank()) return
         viewModelScope.launch {
-            val item = withContext(Dispatchers.IO) {
+            val item = withContext(musicIoDispatcher) {
                 runCatching {
                     fun findArtist(results: List<SearchResult>?) =
                         results?.filterIsInstance<SearchResult.Browse>()
@@ -715,7 +714,7 @@ class MusicViewModel(
             )
         }
         detailJob = viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(musicIoDispatcher) {
                 when {
                     browseId.startsWith("account:playlist:") ->
                         MusicAccountRepository.playlistSongs(
@@ -758,7 +757,7 @@ class MusicViewModel(
         detailMoreJob?.cancel()
         detailMoreJob = viewModelScope.launch {
             _state.update { it.copy(detail = it.detail.copy(loadingMore = true)) }
-            val result = withContext(Dispatchers.IO) { YtMusicRepository.moreSongs(token) }
+            val result = withContext(musicIoDispatcher) { YtMusicRepository.moreSongs(token) }
             result.fold(
                 onSuccess = { page ->
                     _state.update {
@@ -790,7 +789,7 @@ class MusicViewModel(
         exploreJob?.cancel()
         exploreJob = viewModelScope.launch {
             _state.update { it.copy(explore = it.explore.copy(loading = true, error = null)) }
-            val result = withContext(Dispatchers.IO) { YtMusicRepository.moodAndGenres() }
+            val result = withContext(musicIoDispatcher) { YtMusicRepository.moodAndGenres() }
             result.fold(
                 onSuccess = { sections ->
                     _state.update {
@@ -830,7 +829,7 @@ class MusicViewModel(
             )
         }
         moodJob = viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(musicIoDispatcher) {
                 YtMusicRepository.moodGenreShelves(mood.browseId, mood.params)
             }
             result.fold(

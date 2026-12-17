@@ -125,7 +125,7 @@ private fun Song.hasMusicVideo(): Boolean =
 @Composable
 fun MusicScreen() {
     val context = LocalContext.current
-    val viewModel: MusicViewModel = viewModel { MusicViewModel(context) }
+    val viewModel: MusicViewModel = viewModel { MusicViewModel() }
     val state by viewModel.state.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
