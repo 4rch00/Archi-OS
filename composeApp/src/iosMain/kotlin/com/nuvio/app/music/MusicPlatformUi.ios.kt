@@ -5,12 +5,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.unit.IntSize
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.music.spotifyweb.SpotifyWebClient
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
+import org.jetbrains.skia.Image as SkiaImage
+import platform.CoreGraphics.CGAffineTransformMakeScale
+import platform.CoreGraphics.CGRectMake
+import platform.CoreImage.CIContext
+import platform.CoreImage.CIFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +27,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSError
 import platform.Foundation.NSHTTPCookie
 import platform.Foundation.NSMutableURLRequest
@@ -35,6 +43,8 @@ import platform.UIKit.UIColor
 import platform.UIKit.UIControlEventTouchUpInside
 import platform.UIKit.UIControlStateNormal
 import platform.UIKit.UIFont
+import platform.UIKit.UIImage
+import platform.UIKit.UIImagePNGRepresentation
 import platform.UIKit.UILabel
 import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UINavigationController
@@ -73,9 +83,35 @@ actual fun openYouTubeActivatePage(link: String) {
     UIApplication.sharedApplication.openURL(url)
 }
 
-/** No QR renderer on iOS yet; the Party card shows its placeholder icon. */
+/** Generates a QR code PNG with CoreImage and decodes it into a Compose bitmap. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 @Composable
-actual fun rememberMusicQrImage(content: String?): ImageBitmap? = null
+actual fun rememberMusicQrImage(content: String?): ImageBitmap? {
+    val value = content?.trim().orEmpty()
+    return remember(value) {
+        if (value.isEmpty()) null else generateMusicQrBitmap(value)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private fun generateMusicQrBitmap(value: String): ImageBitmap? = runCatching {
+    val filter = CIFilter.filterWithName("CIQRCodeGenerator") ?: return null
+    filter.setValue(value, forKey = "inputMessage")
+    filter.setValue("M", forKey = "inputCorrectionLevel")
+    val output = filter.outputImage ?: return null
+    val scaled = output.imageByApplyingTransform(CGAffineTransformMakeScale(10.0, 10.0))
+    val context = CIContext.contextWithOptions(null)
+    val cgImage = context.createCGImage(scaled, fromRect = scaled.extent) ?: return null
+    val uiImage = UIImage.imageWithCGImage(cgImage)
+    val data = UIImagePNGRepresentation(uiImage) ?: return null
+    val length = data.length.toInt()
+    if (length <= 0) return null
+    val bytes = ByteArray(length)
+    bytes.usePinned { pinned -> data.getBytes(pinned.addressOf(0), data.length) }
+    SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
+}.onFailure {
+    InAppLogger.warn("MusicQr", "QR generation failed: ${it.message}")
+}.getOrNull()
 
 /**
  * Presents Spotify's real web sign-in page in a native modal `WKWebView`. Once a signed-in
