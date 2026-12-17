@@ -60,6 +60,7 @@ import com.nuvio.app.youtube.innertube.YtWatchInfo
 import com.nuvio.app.youtube.innertube.YouTubei
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * State for the vertical Shorts viewer. Either wraps a provided list (from Home shelves, Search
@@ -320,6 +321,23 @@ private fun IosShortsPage(
     val views = info?.viewCountText?.takeIf { it.isNotBlank() } ?: video.viewsText
     val date = info?.dateText?.takeIf { it.isNotBlank() } ?: video.publishedText
     val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
+
+    // Record each Short in local watch history when it becomes the active page, and refresh the
+    // entry once the watch details arrive.
+    LaunchedEffect(video.videoId, active, watchInfo) {
+        if (!active) return@LaunchedEffect
+        IosYouTubeHistory.record(
+            IosYouTubeHistoryEntry(
+                videoId = video.videoId,
+                title = displayTitle,
+                channelName = channelName,
+                channelId = channelId,
+                thumbnailUrl = video.thumbnailUrl?.takeIf { it.isNotBlank() } ?: youtubeThumbnailUrl(video.videoId),
+                durationText = video.durationText,
+                watchedAtMs = Clock.System.now().toEpochMilliseconds(),
+            ),
+        )
+    }
 
     var resolution by remember(video.videoId) { mutableStateOf<IosShortPlayback>(IosShortPlayback.Loading) }
     var attempt by remember(video.videoId) { mutableStateOf(0) }

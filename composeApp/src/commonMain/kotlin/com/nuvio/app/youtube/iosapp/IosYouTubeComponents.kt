@@ -569,6 +569,34 @@ internal fun IosPillButton(
     }
 }
 
+/** Small rounded filter chip: light fill with dark text when selected, raised surface otherwise. */
+@Composable
+internal fun IosFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (selected) YtIosColors.text else YtIosColors.surface)
+            .border(1.dp, if (selected) YtIosColors.text else YtIosColors.border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (selected) YtIosColors.background else YtIosColors.textSecondary,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 internal fun IosLoadingState(
     modifier: Modifier = Modifier,

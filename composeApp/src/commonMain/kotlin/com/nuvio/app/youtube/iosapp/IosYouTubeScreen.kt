@@ -32,6 +32,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -61,6 +63,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,6 +86,7 @@ private sealed interface IosYtRoute {
     data class Channel(val state: IosChannelPageState) : IosYtRoute
     data class Playlist(val state: IosPlaylistPageState) : IosYtRoute
     data class Shorts(val state: IosShortsState) : IosYtRoute
+    data object History : IosYtRoute
 }
 
 private enum class IosYouTubeTab(val label: String) {
@@ -95,6 +99,9 @@ private data class IosWatchTarget(
     val videoId: String,
     val title: String,
     val poster: String?,
+    val channelName: String = "",
+    val channelId: String? = null,
+    val durationText: String? = null,
 )
 
 /**
@@ -149,6 +156,9 @@ fun IosYouTubeScreen(
             videoId = video.videoId,
             title = video.title,
             poster = video.thumbnailUrl,
+            channelName = video.channelName,
+            channelId = video.channelId,
+            durationText = video.durationText,
         )
     }
 
@@ -242,6 +252,9 @@ fun IosYouTubeScreen(
                     onBack = { watchTarget = null },
                     onOpenVideo = openVideo,
                     onOpenChannel = openChannelFromWatch,
+                    initialChannelName = target.channelName,
+                    initialChannelId = target.channelId,
+                    initialDurationText = target.durationText,
                 )
             }
         } else {
@@ -268,6 +281,10 @@ fun IosYouTubeScreen(
                     onBack = popPage,
                     onOpenChannel = openChannel,
                 )
+                IosYtRoute.History -> IosYouTubeHistoryScreen(
+                    onBack = popPage,
+                    onOpenEntry = { entry -> openVideo(entry.toVideoItem()) },
+                )
                 null -> Column(
                     Modifier
                         .fillMaxSize()
@@ -289,6 +306,11 @@ fun IosYouTubeScreen(
                         },
                         onOpenSettings = { showSettings = true },
                         onOpenShorts = openShortsFeed,
+                        onOpenHistory = {
+                            if (pageStack.lastOrNull() != IosYtRoute.History) {
+                                pageStack.add(IosYtRoute.History)
+                            }
+                        },
                     )
                     when (selectedTab) {
                         IosYouTubeTab.Home -> IosHomeTab(
@@ -312,7 +334,7 @@ fun IosYouTubeScreen(
                             state = searchState,
                             bottomPadding = bottomPadding,
                             hideShorts = hideShorts,
-                            onQueryChange = { searchState.query = it },
+                            onQueryChange = { searchState.onQueryEdited(it) },
                             onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
                             onLoadMore = { scope.launch { searchState.loadMore() } },
                             onRetry = { scope.launch { searchState.retry() } },
@@ -350,6 +372,7 @@ private fun IosTopBar(
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenShorts: () -> Unit,
+    onOpenHistory: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(YtIosColors.background)) {
         Row(
@@ -396,6 +419,21 @@ private fun IosTopBar(
                         modifier = Modifier.size(22.dp),
                     )
                 }
+            }
+            Spacer(Modifier.width(2.dp))
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenHistory),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.History,
+                    contentDescription = "History",
+                    tint = YtIosColors.textSecondary,
+                    modifier = Modifier.size(22.dp),
+                )
             }
             Spacer(Modifier.width(2.dp))
             Box(
@@ -755,10 +793,20 @@ private fun IosHomeShelfSection(
 
 // ---- Search tab --------------------------------------------------------------
 
+/** Client-side filter for the loaded search results; applied on top of accumulated pages. */
+private enum class IosSearchFilter(val label: String) {
+    All("All"),
+    Videos("Videos"),
+    Shorts("Shorts"),
+    Channels("Channels"),
+    Playlists("Playlists"),
+}
+
 @Stable
 private class IosSearchState {
     var query by mutableStateOf("")
     var submittedQuery by mutableStateOf("")
+    var filter by mutableStateOf(IosSearchFilter.All)
     var results by mutableStateOf<YtSearchResults?>(null)
     var loading by mutableStateOf(false)
     var loadingMore by mutableStateOf(false)
@@ -768,11 +816,31 @@ private class IosSearchState {
     private var generation = 0
     private var loadMoreInFlight = false
 
+    /**
+     * Updates the field as the user types. Emptying the field returns to the search landing state
+     * (showing recent searches) and cancels any search still in flight.
+     */
+    fun onQueryEdited(text: String) {
+        query = text
+        if (text.isNotBlank()) return
+        generation += 1
+        submittedQuery = ""
+        filter = IosSearchFilter.All
+        results = null
+        loading = false
+        loadingMore = false
+        searchError = null
+        loadMoreError = null
+        loadMoreInFlight = false
+    }
+
     suspend fun search(rawQuery: String) {
         val q = rawQuery.trim()
         if (q.isEmpty()) return
+        IosYouTubeHistory.recordSearch(q)
         query = rawQuery
         submittedQuery = q
+        filter = IosSearchFilter.All
         generation += 1
         val myGeneration = generation
         results = null
@@ -847,6 +915,15 @@ private class IosSearchState {
 private val YtSearchResults.isEmpty: Boolean
     get() = videos.isEmpty() && shorts.isEmpty() && channels.isEmpty() && playlists.isEmpty()
 
+/** True when the active filter has nothing to show from the loaded results. */
+private fun YtSearchResults.isEmptyFor(filter: IosSearchFilter, hideShorts: Boolean): Boolean = when (filter) {
+    IosSearchFilter.All -> isEmpty
+    IosSearchFilter.Videos -> videos.isEmpty()
+    IosSearchFilter.Shorts -> hideShorts || shorts.isEmpty()
+    IosSearchFilter.Channels -> channels.isEmpty()
+    IosSearchFilter.Playlists -> playlists.isEmpty()
+}
+
 @Composable
 private fun IosSearchTab(
     state: IosSearchState,
@@ -864,11 +941,20 @@ private fun IosSearchTab(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val submit: () -> Unit = {
+    // Recent searches live in YouTubePrefs; tick whenever a search is saved or removed.
+    var recentSearches by remember { mutableStateOf(IosYouTubeHistory.recentSearches()) }
+    LaunchedEffect(Unit) {
+        recentSearches = IosYouTubeHistory.recentSearches()
+        IosYouTubeHistory.changes.collect { _ ->
+            recentSearches = IosYouTubeHistory.recentSearches()
+        }
+    }
+    val runSearch: (String) -> Unit = { rawQuery ->
         keyboard?.hide()
         focusManager.clearFocus()
-        onSubmit(state.query)
+        onSubmit(rawQuery)
     }
+    val submit: () -> Unit = { runSearch(state.query) }
     Column(Modifier.fillMaxSize()) {
         IosSearchField(
             query = state.query,
@@ -877,6 +963,15 @@ private fun IosSearchTab(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         )
         val results = state.results
+        val hasVisibleResults = results != null && !results.isEmpty &&
+            !(hideShorts && results.videos.isEmpty() && results.channels.isEmpty() && results.playlists.isEmpty())
+        if (hasVisibleResults) {
+            IosSearchFilterRow(
+                selected = state.filter,
+                onSelect = { state.filter = it },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (results == null) {
                 when {
@@ -889,6 +984,14 @@ private fun IosSearchTab(
                         onRetry = onRetry,
                         modifier = Modifier.fillMaxSize(),
                         title = "Search failed",
+                    )
+                    recentSearches.isNotEmpty() && state.query.isBlank() -> IosRecentSearches(
+                        searches = recentSearches,
+                        bottomPadding = bottomPadding,
+                        onSearch = runSearch,
+                        onRemove = { IosYouTubeHistory.removeSearch(it) },
+                        onClear = { IosYouTubeHistory.clearSearches() },
+                        modifier = Modifier.fillMaxSize(),
                     )
                     else -> IosEmptyState(
                         title = "Search OneTube",
@@ -905,10 +1008,22 @@ private fun IosSearchTab(
                     message = "Nothing matched \"${state.submittedQuery}\". Try a different search.",
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (results.isEmptyFor(state.filter, hideShorts)) {
+                IosSearchFilterEmptyState(
+                    filter = state.filter,
+                    hideShorts = hideShorts,
+                    loadingMore = state.loadingMore,
+                    loadMoreError = state.loadMoreError,
+                    hasMore = results.continuation != null,
+                    onLoadMore = onLoadMore,
+                    onShowAll = { state.filter = IosSearchFilter.All },
+                    modifier = Modifier.fillMaxSize(),
+                )
             } else {
                 key(state.submittedQuery) {
                     IosSearchResultsList(
                         results = results,
+                        filter = state.filter,
                         hideShorts = hideShorts,
                         loadingMore = state.loadingMore,
                         loadMoreError = state.loadMoreError,
@@ -920,6 +1035,229 @@ private fun IosSearchTab(
                         onPlaylistClick = onPlaylistClick,
                         onChannelClick = onChannelClick,
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosSearchFilterRow(
+    selected: IosSearchFilter,
+    onSelect: (IosSearchFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(IosSearchFilter.entries, key = { filter -> filter.name }) { filter ->
+            IosFilterChip(
+                label = filter.label,
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+            )
+        }
+    }
+}
+
+/** Shown when the chosen filter has no items in the loaded pages; offers "Show all" and paging. */
+@Composable
+private fun IosSearchFilterEmptyState(
+    filter: IosSearchFilter,
+    hideShorts: Boolean,
+    loadingMore: Boolean,
+    loadMoreError: String?,
+    hasMore: Boolean,
+    onLoadMore: () -> Unit,
+    onShowAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shortsHidden = filter == IosSearchFilter.Shorts && hideShorts
+    val title: String
+    val message: String
+    when {
+        shortsHidden -> {
+            title = "Shorts are hidden"
+            message = "Turn off Hide Shorts in Settings to see Shorts in search results."
+        }
+        filter == IosSearchFilter.Videos -> {
+            title = "No videos in these results"
+            message = "Try Channels or Playlists, load more results, or start a new search."
+        }
+        filter == IosSearchFilter.Shorts -> {
+            title = "No Shorts in these results"
+            message = "Try Videos or Channels, load more results, or start a new search."
+        }
+        filter == IosSearchFilter.Channels -> {
+            title = "No channels in these results"
+            message = "Try Videos or Playlists, load more results, or start a new search."
+        }
+        filter == IosSearchFilter.Playlists -> {
+            title = "No playlists in these results"
+            message = "Try Videos or Channels, load more results, or start a new search."
+        }
+        else -> {
+            title = "No results"
+            message = "Try a different search."
+        }
+    }
+    Column(
+        modifier.padding(horizontal = 28.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(YtIosColors.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Search,
+                contentDescription = null,
+                tint = YtIosColors.textMuted,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = title,
+            color = YtIosColors.text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = message,
+            color = YtIosColors.textSecondary,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IosPillButton(text = "Show all", onClick = onShowAll)
+            if (!shortsHidden && hasMore && !loadingMore) {
+                IosPillButton(
+                    text = if (loadMoreError != null) "Retry" else "Load more",
+                    onClick = onLoadMore,
+                    icon = if (loadMoreError != null) Icons.Default.Refresh else null,
+                    accent = loadMoreError == null,
+                )
+            }
+        }
+        if (!shortsHidden && loadingMore) {
+            Spacer(Modifier.height(10.dp))
+            IosInlineLoading(text = "Loading more results…")
+        }
+        if (!shortsHidden && loadMoreError != null && !loadingMore) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = loadMoreError,
+                color = YtIosColors.textSecondary,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Landing-state list of saved search queries: tap to search again, X to remove, Clear for all. */
+@Composable
+private fun IosRecentSearches(
+    searches: List<String>,
+    bottomPadding: Dp,
+    onSearch: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Recent searches",
+                color = YtIosColors.text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onClear)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = YtIosColors.textSecondary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "Clear",
+                    color = YtIosColors.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
+        ) {
+            items(searches, key = { search -> search.lowercase() }) { search ->
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSearch(search) }
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = null,
+                            tint = YtIosColors.textMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = search,
+                            color = YtIosColors.text,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable { onRemove(search) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Remove search",
+                            tint = YtIosColors.textSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1002,6 +1340,7 @@ private fun IosSearchField(
 @Composable
 private fun IosSearchResultsList(
     results: YtSearchResults,
+    filter: IosSearchFilter,
     hideShorts: Boolean,
     loadingMore: Boolean,
     loadMoreError: String?,
@@ -1021,7 +1360,17 @@ private fun IosSearchResultsList(
             total > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= total - 2
         }
     }
-    val itemCount = results.videos.size + results.shorts.size + results.channels.size + results.playlists.size
+    // The active filter only decides which sections are drawn; the full accumulated result
+    // stays intact so pagination (continuation pages) keeps appending across the filter.
+    val showVideos = filter == IosSearchFilter.All || filter == IosSearchFilter.Videos
+    val showShorts = (filter == IosSearchFilter.All || filter == IosSearchFilter.Shorts) && !hideShorts
+    val showChannels = filter == IosSearchFilter.All || filter == IosSearchFilter.Channels
+    val showPlaylists = filter == IosSearchFilter.All || filter == IosSearchFilter.Playlists
+    val itemCount =
+        (if (showVideos) results.videos.size else 0) +
+            (if (showShorts) results.shorts.size else 0) +
+            (if (showChannels) results.channels.size else 0) +
+            (if (showPlaylists) results.playlists.size else 0)
     LaunchedEffect(nearEnd, loadingMore, loadMoreError, results.continuation, itemCount) {
         if (nearEnd && !loadingMore && results.continuation != null && loadMoreError == null) {
             onLoadMore()
@@ -1032,7 +1381,7 @@ private fun IosSearchResultsList(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 2.dp, bottom = bottomPadding + 24.dp),
     ) {
-        if (results.videos.isNotEmpty()) {
+        if (showVideos && results.videos.isNotEmpty()) {
             item(key = "search-videos-header") {
                 IosSectionHeader(title = "Videos")
             }
@@ -1058,7 +1407,7 @@ private fun IosSearchResultsList(
                 )
             }
         }
-        if (results.shorts.isNotEmpty() && !hideShorts) {
+        if (showShorts && results.shorts.isNotEmpty()) {
             item(key = "search-shorts-row") {
                 Column(Modifier.fillMaxWidth()) {
                     IosSectionHeader(title = "Shorts")
@@ -1079,7 +1428,7 @@ private fun IosSearchResultsList(
                 }
             }
         }
-        if (results.channels.isNotEmpty()) {
+        if (showChannels && results.channels.isNotEmpty()) {
             item(key = "search-channels-row") {
                 Column(Modifier.fillMaxWidth()) {
                     IosSectionHeader(title = "Channels")
@@ -1097,7 +1446,7 @@ private fun IosSearchResultsList(
                 }
             }
         }
-        if (results.playlists.isNotEmpty()) {
+        if (showPlaylists && results.playlists.isNotEmpty()) {
             item(key = "search-playlists-row") {
                 Column(Modifier.fillMaxWidth()) {
                     IosSectionHeader(title = "Playlists")

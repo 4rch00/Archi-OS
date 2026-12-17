@@ -103,6 +103,9 @@ internal fun IosYouTubeWatchScreen(
     onBack: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     onOpenChannel: (String, String, String?) -> Unit = { _, _, _ -> },
+    initialChannelName: String = "",
+    initialChannelId: String? = null,
+    initialDurationText: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val state = remember(videoId) { IosWatchState(videoId) }
@@ -178,6 +181,25 @@ internal fun IosYouTubeWatchScreen(
     LaunchedEffect(videoId, state.info?.title) {
         val title = state.info?.title?.takeIf { it.isNotBlank() } ?: initialTitle
         YouTubeProgress.remember(videoId, title, initialPoster)
+    }
+
+    // Save the video to local watch history as soon as it opens, then update the same entry
+    // with the watch page's richer metadata once it arrives.
+    LaunchedEffect(videoId, state.info) {
+        val info = state.info
+        val recordId = info?.videoId?.takeIf { it.isNotBlank() } ?: videoId
+        if (recordId.isBlank()) return@LaunchedEffect
+        IosYouTubeHistory.record(
+            IosYouTubeHistoryEntry(
+                videoId = recordId,
+                title = info?.title?.takeIf { it.isNotBlank() } ?: initialTitle,
+                channelName = info?.channelName?.takeIf { it.isNotBlank() } ?: initialChannelName,
+                channelId = info?.channelId?.takeIf { it.isNotBlank() } ?: initialChannelId,
+                thumbnailUrl = initialPoster?.takeIf { it.isNotBlank() } ?: youtubeThumbnailUrl(recordId),
+                durationText = initialDurationText,
+                watchedAtMs = Clock.System.now().toEpochMilliseconds(),
+            ),
+        )
     }
 
     BoxWithConstraints(
