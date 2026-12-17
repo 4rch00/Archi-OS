@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -94,6 +95,7 @@ internal fun IosYouTubeWatchScreen(
     initialPoster: String?,
     onBack: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
+    onOpenChannel: (String, String, String?) -> Unit = { _, _, _ -> },
 ) {
     PlatformBackHandler(enabled = true) { onBack() }
 
@@ -201,6 +203,7 @@ internal fun IosYouTubeWatchScreen(
                         bottomPadding = bottomPadding,
                         scope = scope,
                         onOpenVideo = onOpenVideo,
+                        onOpenChannel = onOpenChannel,
                     )
                 } else if (state.loading) {
                     IosLoadingState(
@@ -940,6 +943,7 @@ private fun IosWatchDetails(
     bottomPadding: Dp,
     scope: CoroutineScope,
     onOpenVideo: (YtVideoItem) -> Unit,
+    onOpenChannel: (String, String, String?) -> Unit,
 ) {
     LazyColumn(
         state = listState,
@@ -950,7 +954,15 @@ private fun IosWatchDetails(
             IosWatchHeader(info = info)
         }
         item(key = "watch-channel") {
-            IosWatchChannelRow(info = info)
+            val channelId = info.channelId?.takeIf { it.isNotBlank() }
+            IosWatchChannelRow(
+                info = info,
+                onClick = if (channelId != null) {
+                    { onOpenChannel(channelId, info.channelName, info.channelAvatarUrl) }
+                } else {
+                    null
+                },
+            )
         }
         val description = info.description?.trim().orEmpty()
         if (description.isNotEmpty()) {
@@ -1029,9 +1041,15 @@ private fun IosWatchDetails(
             }
         } else {
             items(state.related, key = { video -> "related-${video.videoId}" }) { video ->
+                val channelId = video.channelId?.takeIf { it.isNotBlank() }
                 IosVideoRow(
                     video = video,
                     onClick = { onOpenVideo(video) },
+                    onChannelClick = if (channelId != null) {
+                        { onOpenChannel(channelId, video.channelName, null) }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -1121,11 +1139,17 @@ private fun IosWatchHeader(
 @Composable
 private fun IosWatchChannelRow(
     info: YtWatchInfo,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (info.channelName.isBlank() && info.channelAvatarUrl.isNullOrBlank()) return
+    val rowModifier = if (onClick != null) {
+        modifier.fillMaxWidth().clickable(onClick = onClick)
+    } else {
+        modifier.fillMaxWidth()
+    }
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        rowModifier.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1167,6 +1191,14 @@ private fun IosWatchChannelRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Open channel",
+                tint = YtIosColors.textMuted,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

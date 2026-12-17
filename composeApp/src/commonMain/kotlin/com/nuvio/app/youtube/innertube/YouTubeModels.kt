@@ -122,3 +122,53 @@ data class YtRelatedPage(
     val videos: List<YtVideoItem> = emptyList(),
     val continuation: String? = null,
 )
+
+/** One tab of a channel page (e.g. Home, Videos, Shorts, Live, Playlists). */
+data class YtChannelTab(
+    val title: String,
+    /** `browseEndpoint.params` from the tab endpoint; pass back to `channel()` to load it. */
+    val params: String? = null,
+    val selected: Boolean = false,
+)
+
+/**
+ * Parsed channel page: header info, the available tabs and the selected tab's content.
+ * Continuation pages (loaded with the token in [continuation]) carry only content items.
+ */
+data class YtChannelPage(
+    val channelId: String,
+    val title: String = "",
+    val avatarUrl: String? = null,
+    val bannerUrl: String? = null,
+    val handle: String? = null,
+    val subscriberText: String? = null,
+    val videoCountText: String? = null,
+    val description: String? = null,
+    val tabs: List<YtChannelTab> = emptyList(),
+    val selectedTab: String? = null,
+    val videos: List<YtVideoItem> = emptyList(),
+    val shorts: List<YtVideoItem> = emptyList(),
+    val playlists: List<YtPlaylistItem> = emptyList(),
+    val continuation: String? = null,
+)
+
+/** Parsed playlist page: header/sidebar info plus the ordered video entries. */
+data class YtPlaylistPage(
+    val playlistId: String,
+    val title: String = "",
+    val authorName: String? = null,
+    val authorId: String? = null,
+    val authorAvatarUrl: String? = null,
+    val thumbnailUrl: String? = null,
+    val videoCountText: String? = null,
+    val viewCountText: String? = null,
+    val description: String? = null,
+    val videos: List<YtVideoItem> = emptyList(),
+    val continuation: String? = null,
+)
+
+/** A page of the Shorts feed (search-backed: `browseId=FEshorts` is rejected anonymously). */
+data class YtShortsPage(
+    val shorts: List<YtVideoItem> = emptyList(),
+    val continuation: String? = null,
+)

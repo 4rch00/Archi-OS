@@ -45,6 +45,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,10 +72,18 @@ import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.YouTubeSettings
 import com.nuvio.app.youtube.innertube.YtChannelItem
 import com.nuvio.app.youtube.innertube.YtHomeShelf
+import com.nuvio.app.youtube.innertube.YtPlaylistItem
 import com.nuvio.app.youtube.innertube.YtSearchResults
 import com.nuvio.app.youtube.innertube.YtVideoItem
 import com.nuvio.app.youtube.innertube.YouTubei
 import kotlinx.coroutines.launch
+
+/** One page on the OneTube navigation stack (base Home/Search sits at the bottom). */
+private sealed interface IosYtRoute {
+    data class Channel(val state: IosChannelPageState) : IosYtRoute
+    data class Playlist(val state: IosPlaylistPageState) : IosYtRoute
+    data class Shorts(val state: IosShortsState) : IosYtRoute
+}
 
 private enum class IosYouTubeTab(val label: String) {
     Home("Home"),
@@ -101,6 +110,7 @@ fun IosYouTubeScreen(
     val scope = rememberCoroutineScope()
     val homeState = remember { IosHomeFeedState() }
     val searchState = remember { IosSearchState() }
+    val pageStack = remember { mutableStateListOf<IosYtRoute>() }
     val homeListState = rememberLazyListState()
     var selectedTab by remember { mutableStateOf(IosYouTubeTab.Home) }
     var watchTarget by remember { mutableStateOf<IosWatchTarget?>(null) }
@@ -158,6 +168,69 @@ fun IosYouTubeScreen(
         )
     }
 
+    val popPage: () -> Unit = {
+        if (pageStack.isNotEmpty()) pageStack.removeAt(pageStack.lastIndex)
+    }
+
+    val openChannel: (String, String?, String?) -> Unit = { channelId, channelTitle, avatarUrl ->
+        val id = channelId.trim()
+        val top = pageStack.lastOrNull()
+        if (id.isNotEmpty() && !(top is IosYtRoute.Channel && top.state.channelId == id)) {
+            pageStack.add(
+                IosYtRoute.Channel(
+                    IosChannelPageState(
+                        channelId = id,
+                        initialTitle = channelTitle.orEmpty(),
+                        initialAvatarUrl = avatarUrl,
+                    ),
+                ),
+            )
+        }
+    }
+
+    val openChannelFromWatch: (String, String, String?) -> Unit = { channelId, channelTitle, avatarUrl ->
+        watchTarget = null
+        openChannel(channelId, channelTitle, avatarUrl)
+    }
+
+    val openPlaylist: (YtPlaylistItem) -> Unit = { playlist ->
+        if (playlist.playlistId.isNotBlank()) {
+            pageStack.add(
+                IosYtRoute.Playlist(
+                    IosPlaylistPageState(
+                        playlistId = playlist.playlistId,
+                        initialTitle = playlist.title,
+                        initialThumbnailUrl = playlist.thumbnailUrl,
+                        initialAuthor = playlist.channelName,
+                        initialCountText = playlist.videoCountText,
+                    ),
+                ),
+            )
+        }
+    }
+
+    val openShorts: (List<YtVideoItem>, Int, String?) -> Unit = { videos, index, channelName ->
+        if (videos.isNotEmpty()) {
+            pageStack.add(
+                IosYtRoute.Shorts(
+                    IosShortsState(
+                        initialVideos = videos,
+                        initialIndex = index,
+                        channelNameFallback = channelName,
+                    ),
+                ),
+            )
+        }
+    }
+
+    val openShortsFeed: () -> Unit = {
+        pageStack.add(
+            IosYtRoute.Shorts(
+                IosShortsState(initialVideos = emptyList(), feedMode = true),
+            ),
+        )
+    }
+
     Box(modifier.fillMaxSize().background(YtIosColors.background)) {
         val target = watchTarget
         if (target != null) {
@@ -168,59 +241,90 @@ fun IosYouTubeScreen(
                     initialPoster = target.poster,
                     onBack = { watchTarget = null },
                     onOpenVideo = openVideo,
+                    onOpenChannel = openChannelFromWatch,
                 )
             }
         } else {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
-            ) {
-                val refreshing = when (selectedTab) {
-                    IosYouTubeTab.Home -> homeState.loading
-                    IosYouTubeTab.Search -> searchState.loading
-                }
-                IosTopBar(
-                    selectedTab = selectedTab,
-                    refreshing = refreshing,
-                    onTabSelected = { selectedTab = it },
-                    onRefresh = {
-                        when (selectedTab) {
-                            IosYouTubeTab.Home -> scope.launch { homeState.refresh() }
-                            IosYouTubeTab.Search -> scope.launch { searchState.refresh() }
-                        }
-                    },
-                    onOpenSettings = { showSettings = true },
+            val route = pageStack.lastOrNull()
+            when (route) {
+                is IosYtRoute.Channel -> IosYouTubeChannelScreen(
+                    state = route.state,
+                    scope = scope,
+                    onBack = popPage,
+                    onOpenVideo = openVideo,
+                    onOpenPlaylist = openPlaylist,
+                    onOpenShorts = openShorts,
                 )
-                when (selectedTab) {
-                    IosYouTubeTab.Home -> IosHomeTab(
-                        state = homeState,
-                        listState = homeListState,
-                        bottomPadding = bottomPadding,
-                        continueWatching = continueEntries,
-                        hideShorts = hideShorts,
-                        onOpenVideo = openVideo,
-                        onOpenContinue = openContinue,
-                        onLoadMore = { scope.launch { homeState.loadMore() } },
-                        onRetry = { scope.launch { homeState.retry() } },
-                        onRetryLoadMore = { scope.launch { homeState.loadMore() } },
-                    )
-                    IosYouTubeTab.Search -> IosSearchTab(
-                        state = searchState,
-                        bottomPadding = bottomPadding,
-                        hideShorts = hideShorts,
-                        onQueryChange = { searchState.query = it },
-                        onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
-                        onLoadMore = { scope.launch { searchState.loadMore() } },
-                        onRetry = { scope.launch { searchState.retry() } },
-                        onRetryLoadMore = { scope.launch { searchState.loadMore() } },
-                        onOpenVideo = openVideo,
-                        onChannelClick = { channel ->
-                            if (channel.title.isNotBlank()) {
-                                scope.launch { searchState.search(channel.title) }
+                is IosYtRoute.Playlist -> IosYouTubePlaylistScreen(
+                    state = route.state,
+                    scope = scope,
+                    onBack = popPage,
+                    onOpenVideo = openVideo,
+                    onOpenChannel = openChannel,
+                )
+                is IosYtRoute.Shorts -> IosShortsViewer(
+                    state = route.state,
+                    scope = scope,
+                    onBack = popPage,
+                    onOpenChannel = openChannel,
+                )
+                null -> Column(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                ) {
+                    val refreshing = when (selectedTab) {
+                        IosYouTubeTab.Home -> homeState.loading
+                        IosYouTubeTab.Search -> searchState.loading
+                    }
+                    IosTopBar(
+                        selectedTab = selectedTab,
+                        refreshing = refreshing,
+                        onTabSelected = { selectedTab = it },
+                        onRefresh = {
+                            when (selectedTab) {
+                                IosYouTubeTab.Home -> scope.launch { homeState.refresh() }
+                                IosYouTubeTab.Search -> scope.launch { searchState.refresh() }
                             }
                         },
+                        onOpenSettings = { showSettings = true },
+                        onOpenShorts = openShortsFeed,
                     )
+                    when (selectedTab) {
+                        IosYouTubeTab.Home -> IosHomeTab(
+                            state = homeState,
+                            listState = homeListState,
+                            bottomPadding = bottomPadding,
+                            continueWatching = continueEntries,
+                            hideShorts = hideShorts,
+                            onOpenVideo = openVideo,
+                            onOpenContinue = openContinue,
+                            onOpenChannel = { channel ->
+                                openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                            },
+                            onOpenPlaylist = openPlaylist,
+                            onOpenShorts = openShorts,
+                            onLoadMore = { scope.launch { homeState.loadMore() } },
+                            onRetry = { scope.launch { homeState.retry() } },
+                            onRetryLoadMore = { scope.launch { homeState.loadMore() } },
+                        )
+                        IosYouTubeTab.Search -> IosSearchTab(
+                            state = searchState,
+                            bottomPadding = bottomPadding,
+                            hideShorts = hideShorts,
+                            onQueryChange = { searchState.query = it },
+                            onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
+                            onLoadMore = { scope.launch { searchState.loadMore() } },
+                            onRetry = { scope.launch { searchState.retry() } },
+                            onRetryLoadMore = { scope.launch { searchState.loadMore() } },
+                            onOpenVideo = openVideo,
+                            onOpenShorts = openShorts,
+                            onPlaylistClick = openPlaylist,
+                            onChannelClick = { channel ->
+                                openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -245,6 +349,7 @@ private fun IosTopBar(
     onTabSelected: (IosYouTubeTab) -> Unit,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenShorts: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(YtIosColors.background)) {
         Row(
@@ -336,6 +441,22 @@ private fun IosTopBar(
                             .background(if (selected) YtIosColors.accent else Color.Transparent),
                     )
                 }
+            }
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenShorts)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "Shorts",
+                    color = YtIosColors.textSecondary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.width(0.dp).height(2.dp))
             }
         }
         Box(
@@ -439,6 +560,9 @@ private fun IosHomeTab(
     hideShorts: Boolean,
     onOpenVideo: (YtVideoItem) -> Unit,
     onOpenContinue: (YouTubeProgress.YouTubeContinueEntry) -> Unit,
+    onOpenChannel: (YtChannelItem) -> Unit,
+    onOpenPlaylist: (YtPlaylistItem) -> Unit,
+    onOpenShorts: (List<YtVideoItem>, Int, String?) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onRetryLoadMore: () -> Unit,
@@ -516,6 +640,9 @@ private fun IosHomeTab(
                     shelf = shelf,
                     hideShorts = hideShorts,
                     onOpenVideo = onOpenVideo,
+                    onOpenChannel = onOpenChannel,
+                    onOpenPlaylist = onOpenPlaylist,
+                    onOpenShorts = onOpenShorts,
                 )
             }
             item(key = "home-footer") {
@@ -536,6 +663,9 @@ private fun IosHomeShelfSection(
     shelf: YtHomeShelf,
     hideShorts: Boolean,
     onOpenVideo: (YtVideoItem) -> Unit,
+    onOpenChannel: (YtChannelItem) -> Unit,
+    onOpenPlaylist: (YtPlaylistItem) -> Unit,
+    onOpenShorts: (List<YtVideoItem>, Int, String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val showShorts = shelf.shorts.isNotEmpty() && !hideShorts
@@ -577,10 +707,13 @@ private fun IosHomeShelfSection(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(shelf.shorts, key = { video -> "home-short-${video.videoId}" }) { video ->
+                itemsIndexed(
+                    shelf.shorts,
+                    key = { index, video -> "home-short-$index-${video.videoId}" },
+                ) { index, video ->
                     IosShortCard(
                         video = video,
-                        onClick = { onOpenVideo(video) },
+                        onClick = { onOpenShorts(shelf.shorts, index, null) },
                     )
                 }
             }
@@ -594,7 +727,10 @@ private fun IosHomeShelfSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(shelf.channels, key = { channel -> "home-channel-${channel.channelId}" }) { channel ->
-                    IosChannelCard(channel = channel)
+                    IosChannelCard(
+                        channel = channel,
+                        onClick = { onOpenChannel(channel) },
+                    )
                 }
             }
         }
@@ -607,7 +743,10 @@ private fun IosHomeShelfSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(shelf.playlists, key = { playlist -> "home-playlist-${playlist.playlistId}" }) { playlist ->
-                    IosPlaylistCard(playlist = playlist)
+                    IosPlaylistCard(
+                        playlist = playlist,
+                        onClick = { onOpenPlaylist(playlist) },
+                    )
                 }
             }
         }
@@ -719,6 +858,8 @@ private fun IosSearchTab(
     onRetry: () -> Unit,
     onRetryLoadMore: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
+    onOpenShorts: (List<YtVideoItem>, Int, String?) -> Unit,
+    onPlaylistClick: (YtPlaylistItem) -> Unit,
     onChannelClick: (YtChannelItem) -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
@@ -775,6 +916,8 @@ private fun IosSearchTab(
                         onLoadMore = onLoadMore,
                         onRetryLoadMore = onRetryLoadMore,
                         onOpenVideo = onOpenVideo,
+                        onOpenShorts = onOpenShorts,
+                        onPlaylistClick = onPlaylistClick,
                         onChannelClick = onChannelClick,
                     )
                 }
@@ -866,6 +1009,8 @@ private fun IosSearchResultsList(
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
+    onOpenShorts: (List<YtVideoItem>, Int, String?) -> Unit,
+    onPlaylistClick: (YtPlaylistItem) -> Unit,
     onChannelClick: (YtChannelItem) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -892,10 +1037,24 @@ private fun IosSearchResultsList(
                 IosSectionHeader(title = "Videos")
             }
             items(results.videos, key = { video -> "search-video-${video.videoId}" }) { video ->
+                val channelId = video.channelId?.takeIf { it.isNotBlank() }
                 IosVideoRow(
                     video = video,
                     showDescriptionSnippet = true,
                     onClick = { onOpenVideo(video) },
+                    onChannelClick = if (channelId != null) {
+                        {
+                            onChannelClick(
+                                YtChannelItem(
+                                    channelId = channelId,
+                                    title = video.channelName,
+                                    thumbnailUrl = null,
+                                ),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -907,10 +1066,13 @@ private fun IosSearchResultsList(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(results.shorts, key = { video -> "search-short-${video.videoId}" }) { video ->
+                        itemsIndexed(
+                            results.shorts,
+                            key = { index, video -> "search-short-$index-${video.videoId}" },
+                        ) { index, video ->
                             IosShortCard(
                                 video = video,
-                                onClick = { onOpenVideo(video) },
+                                onClick = { onOpenShorts(results.shorts, index, null) },
                             )
                         }
                     }
@@ -944,7 +1106,10 @@ private fun IosSearchResultsList(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(results.playlists, key = { playlist -> "search-playlist-${playlist.playlistId}" }) { playlist ->
-                            IosPlaylistCard(playlist = playlist)
+                            IosPlaylistCard(
+                                playlist = playlist,
+                                onClick = { onPlaylistClick(playlist) },
+                            )
                         }
                     }
                 }

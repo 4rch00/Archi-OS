@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Videocam
@@ -284,6 +285,7 @@ internal fun IosVideoRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     showDescriptionSnippet: Boolean = false,
+    onChannelClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier
@@ -318,6 +320,13 @@ internal fun IosVideoRow(
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = if (onChannelClick != null) {
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(onClick = onChannelClick)
+                    } else {
+                        Modifier
+                    },
                 )
             }
             val meta = ytMetaLine(video.viewsText, video.publishedText)
@@ -473,6 +482,52 @@ internal fun IosSectionHeader(
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
     )
+}
+
+/** Back bar for channel / playlist sub-pages (matches the watch page's top bar). */
+@Composable
+internal fun IosPageTopBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onBack)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                tint = YtIosColors.text,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = "Back",
+                color = YtIosColors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = title,
+            color = YtIosColors.textSecondary,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        trailing?.invoke()
+    }
 }
 
 @Composable

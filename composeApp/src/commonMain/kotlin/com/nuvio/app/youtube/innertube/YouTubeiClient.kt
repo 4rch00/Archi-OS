@@ -110,11 +110,26 @@ class YouTubeiClient(
     /**
      * `POST youtubei/v1/browse`. Pass [browseId] (e.g. `FEwhat_to_watch`) or [continuation] (or both).
      * Verified live: `FEwhat_to_watch` + continuation with ANDROID_VR.
+     *
+     * When [preferWeb] is true the WEB client is tried before ANDROID_VR (still falling back to it
+     * on failure). Channel and playlist pages use this because WEB exposes the full channel tab
+     * set (Videos, Shorts, Live, Playlists) and page headers, while continuations stay pinned to
+     * the client that issued their token.
      */
-    suspend fun browse(browseId: String, params: String? = null, continuation: String? = null): JsonObject {
+    suspend fun browse(
+        browseId: String,
+        params: String? = null,
+        continuation: String? = null,
+        preferWeb: Boolean = false,
+    ): JsonObject {
         val id = browseId.trim()
         if (continuation.isNullOrBlank() && id.isEmpty()) throw IllegalArgumentException("browseId is blank")
-        val order = clientsFor(continuation)
+        val base = clientsFor(continuation)
+        val order = if (!preferWeb) {
+            base
+        } else {
+            listOf(WEB_CLIENT) + base.filter { it.kind != YtClientKind.WEB }
+        }
         return post("browse", order) {
             if (!continuation.isNullOrBlank()) {
                 put("continuation", continuation)
@@ -421,7 +436,75 @@ object YouTubei {
     suspend fun comments(continuation: String): Result<YtCommentsPage> = ytResult {
         YouTubeiParser.parseComments(defaultClient.next(videoId = "", continuation = continuation))
     }
+
+    /**
+     * Channel page (`browseId = channelId`, WEB preferred so the full tab set and page header are
+     * returned). Pass [params] (a [YtChannelTab.params]) to load a specific tab, and the
+     * [YtChannelPage.continuation] token to load the next page of the selected tab's list.
+     */
+    suspend fun channel(
+        channelId: String,
+        params: String? = null,
+        continuation: String? = null,
+    ): Result<YtChannelPage> = ytResult {
+        val id = channelId.trim()
+        val json = defaultClient.browse(
+            browseId = id,
+            params = params,
+            continuation = continuation,
+            preferWeb = continuation.isNullOrBlank(),
+        )
+        YouTubeiParser.parseChannel(json, id)
+    }
+
+    /**
+     * Playlist page (`browseId = VL<playlistId>`). [playlistId] may be passed with or without the
+     * `VL` browse prefix. Pass [continuation] (from [YtPlaylistPage.continuation]) for the next page.
+     */
+    suspend fun playlist(
+        playlistId: String,
+        params: String? = null,
+        continuation: String? = null,
+    ): Result<YtPlaylistPage> = ytResult {
+        val id = playlistId.trim().removePrefix("VL").trim()
+        if (id.isEmpty()) throw IllegalArgumentException("playlistId is blank")
+        val json = defaultClient.browse(
+            browseId = "VL$id",
+            params = params,
+            continuation = continuation,
+            preferWeb = continuation.isNullOrBlank(),
+        )
+        YouTubeiParser.parsePlaylist(json, id)
+    }
+
+    /**
+     * A page of Shorts. `browseId=FEshorts` is rejected anonymously, so this uses the WEB Shorts
+     * search feed (`search` with `params=EgIYAQ%3D%3D`, query `"shorts"`). Pass [continuation] from
+     * the previous page for more Shorts.
+     */
+    suspend fun shortsPage(continuation: String? = null): Result<YtShortsPage> = ytResult {
+        val token = continuation?.cleanOrNull()
+        val json = if (token == null) {
+            defaultClient.searchShorts(SHORTS_FEED_QUERY)
+        } else {
+            defaultClient.searchShorts("", continuation = token)
+        }
+        val results = YouTubeiParser.parseSearch(json)
+        YtShortsPage(
+            shorts = results.shorts.ifEmpty { results.videos.filter { it.isShort } },
+            continuation = results.continuation,
+        )
+    }
+
+    /** One page of the Shorts feed (no continuation); see [shortsPage] for paging. */
+    suspend fun shorts(): Result<List<YtVideoItem>> = ytResult {
+        val json = defaultClient.searchShorts(SHORTS_FEED_QUERY)
+        val results = YouTubeiParser.parseSearch(json)
+        results.shorts.ifEmpty { results.videos.filter { it.isShort } }
+    }
 }
+
+private const val SHORTS_FEED_QUERY = "shorts"
 
 private suspend fun <T> ytResult(block: suspend () -> T): Result<T> = try {
     Result.success(block())

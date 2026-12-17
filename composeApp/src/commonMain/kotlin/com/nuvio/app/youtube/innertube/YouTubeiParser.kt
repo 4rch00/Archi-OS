@@ -93,6 +93,18 @@ object YouTubeiParser {
         runCatching { buildRelatedPage(json) }.getOrElse { YtRelatedPage() }
 
     /**
+     * Parses a channel `browse` response: the channel page (header + tabs + selected tab content)
+     * or a continuation page (content items only), fetched with `browseId = "UC..."` (and optional
+     * tab `params` / `continuation`).
+     */
+    fun parseChannel(json: JsonObject, channelId: String): YtChannelPage =
+        runCatching { buildChannelPage(json, channelId) }.getOrElse { YtChannelPage(channelId = channelId) }
+
+    /** Parses a playlist `browse` response (`browseId = VL<playlistId>`), initial or continuation. */
+    fun parsePlaylist(json: JsonObject, playlistId: String): YtPlaylistPage =
+        runCatching { buildPlaylistPage(json, playlistId) }.getOrElse { YtPlaylistPage(playlistId = playlistId) }
+
+    /**
      * Finds the next continuation token in a response, handling the shapes observed live:
      * 1. `continuationItemRenderer.continuationEndpoint.continuationCommand.token`
      *    (also `commandExecutorCommand.commands[].continuationCommand.token` and `button.buttonRenderer.command`)
@@ -102,25 +114,31 @@ object YouTubeiParser {
      * 4. `reloadContinuationData.continuation` — last resort (e.g. an empty home continuation
      *    that needs one refresh hop; [reloadContinuationToken] detects that case).
      */
-    fun findContinuationToken(json: JsonObject): String? {
+    fun findContinuationToken(json: JsonObject): String? = findContinuationTokenIn(json)
+
+    /**
+     * Same as [findContinuationToken] but on any JSON subtree, used to scope token discovery to a
+     * feed container (channel tabs embed unrelated engagement-panel tokens in their headers).
+     */
+    internal fun findContinuationTokenIn(root: JsonElement?): String? {
         return runCatching {
             // 1. continuationItemRenderer (WEB / classic), skipping reply-expansion tokens inside comment replies.
-            for (cir in collectContinuationItemRenderers(json)) {
+            for (cir in collectContinuationItemRenderers(root)) {
                 tokenFromContinuationEndpoint(cir.o("continuationEndpoint"))?.let { return it }
                 cir.o("button").o("buttonRenderer").o("command")?.let { cmd ->
                     tokenFromContinuationEndpoint(cmd)?.let { return it }
                 }
             }
             // 2. nextContinuationData (ANDROID_VR)
-            for (ncd in collectObjects(json, "nextContinuationData")) {
+            for (ncd in collectObjects(root, "nextContinuationData")) {
                 ncd.s("continuation")?.cleanOrNull()?.let { return it }
             }
-            // 3. continuationCommand.token anywhere
-            for (cc in collectObjects(json, "continuationCommand")) {
+            // 3. continuationCommand.token anywhere (e.g. WEB continuationItemViewModel)
+            for (cc in collectObjects(root, "continuationCommand")) {
                 cc.s("token")?.cleanOrNull()?.let { return it }
             }
             // 4. reloadContinuationData
-            for (rcd in collectObjects(json, "reloadContinuationData")) {
+            for (rcd in collectObjects(root, "reloadContinuationData")) {
                 rcd.s("continuation")?.cleanOrNull()?.let { return it }
             }
             null
@@ -689,6 +707,460 @@ private fun buildRelatedPage(json: JsonObject): YtRelatedPage {
     return YtRelatedPage(videos.values.toList(), YouTubeiParser.findRelatedContinuation(json))
 }
 
+// ---- Channel pages ----------------------------------------------------------
+
+private fun buildChannelPage(json: JsonObject, requestedChannelId: String): YtChannelPage {
+    var title = ""
+    var avatarUrl: String? = null
+    var bannerUrl: String? = null
+    var handle: String? = null
+    var subscriberText: String? = null
+    var videoCountText: String? = null
+    var description: String? = null
+
+    // ANDROID_VR / classic channel header
+    val c4 = json.o("header").o("c4TabbedHeaderRenderer")
+    if (c4 != null) {
+        c4["title"].ytText()?.cleanOrNull()?.let { title = it }
+        avatarUrl = c4.o("avatar").a("thumbnails").lastThumbnailUrl() ?: c4.o("avatar").ytThumbnailUrl()
+        bannerUrl = c4.o("banner").a("thumbnails").lastThumbnailUrl() ?: c4.o("banner").ytThumbnailUrl()
+        subscriberText = c4.o("subscriberCountText").ytText()?.cleanOrNull()
+        videoCountText = c4.o("videosCountText").ytText()?.cleanOrNull()
+        handle = c4.o("channelHandleText").ytText()?.cleanOrNull()
+    }
+
+    // WEB channel header: header.pageHeaderRenderer.content.pageHeaderViewModel
+    val pageHeader = json.o("header").o("pageHeaderRenderer").o("content").o("pageHeaderViewModel")
+        ?: json.o("header").o("pageHeaderViewModel")
+    if (pageHeader != null) {
+        val headerTitle = pageHeader.o("title").o("dynamicTextViewModel").o("text").s("content")?.cleanOrNull()
+            ?: pageHeader.o("title").ytText()?.cleanOrNull()
+        if (!headerTitle.isNullOrBlank()) title = headerTitle
+        val image = pageHeader.o("image")
+        avatarUrl = image.o("decoratedAvatarViewModel").o("avatar").o("avatarViewModel").o("image")
+            .a("sources").lastThumbnailUrl()
+            ?: image.o("decoratedAvatarViewModel").o("avatar").o("avatarViewModel").ytThumbnailUrl()
+            ?: image.ytThumbnailUrl()
+            ?: avatarUrl
+        bannerUrl = pageHeader.o("banner").o("imageBannerViewModel").o("image").a("sources").lastThumbnailUrl()
+            ?: pageHeader.o("banner").o("imageBannerViewModel").ytThumbnailUrl()
+            ?: bannerUrl
+        for (rowEl in pageHeader.o("metadata").o("contentMetadataViewModel").a("metadataRows").orEmpty()) {
+            val parts = (rowEl as? JsonObject)?.a("metadataParts") ?: continue
+            for (partEl in parts) {
+                val part = partEl as? JsonObject ?: continue
+                val text = part.o("text").ytText()?.cleanOrNull()
+                    ?: part.o("avatarStack").o("avatarStackViewModel").o("text").s("content")?.cleanOrNull()
+                    ?: part.o("avatarStack").o("avatarStackViewModel").s("text")?.cleanOrNull()
+                    ?: continue
+                when {
+                    text.startsWith("@") -> if (handle.isNullOrBlank()) handle = text
+                    text.contains("subscriber", ignoreCase = true) ->
+                        if (subscriberText.isNullOrBlank()) subscriberText = text
+                    text.contains("video", ignoreCase = true) && text.any { it.isDigit() } ->
+                        if (videoCountText.isNullOrBlank()) videoCountText = text
+                }
+            }
+        }
+        val headerDesc = pageHeader.o("description").o("descriptionPreviewViewModel").o("description")
+            .s("content")?.cleanOrNull()
+            ?: pageHeader.o("description").ytText()?.cleanOrNull()
+        if (!headerDesc.isNullOrBlank()) description = headerDesc
+    }
+
+    // Channel metadata / microformat fallbacks
+    val channelMeta = json.o("metadata").o("channelMetadataRenderer")
+    if (channelMeta != null) {
+        if (title.isBlank()) title = channelMeta.s("title")?.cleanOrNull().orEmpty()
+        if (description.isNullOrBlank()) description = channelMeta.s("description")?.cleanOrNull()
+        if (avatarUrl.isNullOrBlank()) avatarUrl = channelMeta.o("avatar").a("thumbnails").lastThumbnailUrl()
+    }
+    val micro = json.o("microformat").o("microformatDataRenderer")
+    if (micro != null) {
+        if (title.isBlank()) title = micro.s("title")?.cleanOrNull().orEmpty()
+        if (description.isNullOrBlank()) description = micro.s("description")?.cleanOrNull()
+        if (avatarUrl.isNullOrBlank()) avatarUrl = micro.ytThumbnailUrl()
+    }
+
+    // Tabs (WEB twoColumnBrowseResultsRenderer / VR singleColumnBrowseResultsRenderer)
+    val rawTabs = json.o("contents").o("twoColumnBrowseResultsRenderer").a("tabs")
+        ?: json.o("contents").o("singleColumnBrowseResultsRenderer").a("tabs")
+    val tabs = mutableListOf<YtChannelTab>()
+    val tabRenderers = mutableListOf<JsonObject>()
+    for (el in rawTabs.orEmpty()) {
+        val tab = (el as? JsonObject)?.o("tabRenderer") ?: continue
+        val tabTitle = tab["title"].ytText()?.cleanOrNull() ?: continue
+        tabRenderers += tab
+        tabs += YtChannelTab(
+            title = tabTitle,
+            params = tab.o("endpoint").o("browseEndpoint").s("params")?.cleanOrNull(),
+            selected = tab.boolVal("selected") == true,
+        )
+    }
+    val chosenTab = tabRenderers.firstOrNull { it.boolVal("selected") == true && it.o("content") != null }
+        ?: tabRenderers.firstOrNull { it.o("content") != null }
+    val selectedTab = chosenTab?.get("title").ytText()?.cleanOrNull()
+        ?: tabs.firstOrNull { it.selected }?.title
+    val selectedContent = chosenTab?.o("content")
+
+    val bucket = ItemBucket()
+    if (selectedContent != null) consumeChannelContent(selectedContent, bucket)
+    val continuation = consumeChannelContinuation(json, selectedContent, bucket)
+
+    val finalTitle = title.cleanOrNull().orEmpty()
+    fun withChannelInfo(video: YtVideoItem): YtVideoItem =
+        if (finalTitle.isNotEmpty() && video.channelName.isBlank()) {
+            video.copy(
+                channelName = finalTitle,
+                channelId = video.channelId ?: requestedChannelId.cleanOrNull(),
+            )
+        } else {
+            video
+        }
+    return YtChannelPage(
+        channelId = requestedChannelId,
+        title = finalTitle,
+        avatarUrl = avatarUrl,
+        bannerUrl = bannerUrl,
+        handle = handle,
+        subscriberText = subscriberText,
+        videoCountText = videoCountText,
+        description = description,
+        tabs = tabs,
+        selectedTab = selectedTab,
+        videos = bucket.videos.values.map(::withChannelInfo),
+        shorts = bucket.shorts.values.map(::withChannelInfo),
+        playlists = bucket.playlists.values.toList(),
+        continuation = continuation,
+    )
+}
+
+private fun consumeChannelContent(content: JsonObject, bucket: ItemBucket) {
+    content.o("richGridRenderer")?.let { grid ->
+        for (el in grid.a("contents").orEmpty()) (el as? JsonObject)?.let(bucket::consumeAnyObject)
+    }
+    content.o("sectionListRenderer")?.let { slr ->
+        for (el in slr.a("contents").orEmpty()) (el as? JsonObject)?.let(bucket::consumeAnyObject)
+    }
+    content.o("richSectionRenderer")?.let(bucket::consumeAnyObject)
+    content.o("gridRenderer")?.let(bucket::consumeAnyObject)
+    content.o("reelShelfRenderer")?.let(bucket::consumeAnyObject)
+}
+
+private fun consumeChannelContinuation(
+    json: JsonObject,
+    selectedContent: JsonObject?,
+    bucket: ItemBucket,
+): String? {
+    // ANDROID_VR continuation envelopes
+    json.o("continuationContents")?.let { cont ->
+        for (key in arrayOf("itemSectionContinuation", "sectionListContinuation", "richGridContinuation")) {
+            cont.o(key)?.a("contents")?.forEach { el ->
+                (el as? JsonObject)?.let(bucket::consumeAnyObject)
+            }
+        }
+    }
+    // WEB append/reload continuation actions (onResponseReceivedActions / Commands / Endpoints)
+    for (items in YouTubeiParser.continuationItemLists(json)) {
+        for (el in items) {
+            val obj = el as? JsonObject ?: continue
+            if (obj.o("continuationItemRenderer") != null || obj.o("continuationItemViewModel") != null) continue
+            val itemSection = obj.o("itemSectionRenderer")
+            if (itemSection != null) {
+                itemSection.a("contents")?.forEach { sub -> (sub as? JsonObject)?.let(bucket::consumeAnyObject) }
+            } else {
+                bucket.consumeAnyObject(obj)
+            }
+        }
+    }
+    return findResponseContinuationToken(json, selectedContent)
+}
+
+// ---- Playlist pages ---------------------------------------------------------
+
+private fun buildPlaylistPage(json: JsonObject, requestedPlaylistId: String): YtPlaylistPage {
+    var title = ""
+    var authorName: String? = null
+    var authorId: String? = null
+    var authorAvatarUrl: String? = null
+    var thumbnailUrl: String? = null
+    var videoCountText: String? = null
+    var viewCountText: String? = null
+    var description: String? = null
+
+    // ANDROID_VR header
+    val vrHeader = json.o("header").o("playlistHeaderRenderer")
+    if (vrHeader != null) {
+        vrHeader.o("title").ytText()?.cleanOrNull()?.let { title = it }
+        vrHeader.o("descriptionText").ytText()?.cleanOrNull()?.let { description = it }
+        vrHeader.o("numVideosText").ytText()?.cleanOrNull()?.let { videoCountText = it }
+        vrHeader.o("viewCountText").ytText()?.cleanOrNull()?.let { viewCountText = it }
+        vrHeader.o("ownerText").ytText()?.cleanOrNull()?.let { authorName = it }
+        authorId = vrHeader.o("ownerEndpoint").o("browseEndpoint").s("browseId")?.cleanOrNull()
+            ?: vrHeader.o("ownerText").a("runs")?.firstNotNullOfOrNull { run ->
+                (run as? JsonObject)?.o("navigationEndpoint").o("browseEndpoint").s("browseId")?.cleanOrNull()
+            }
+        thumbnailUrl = vrHeader.o("playlistHeaderBanner").o("heroPlaylistThumbnailRenderer")
+            .o("thumbnail").a("thumbnails").lastThumbnailUrl()
+            ?: vrHeader.ytThumbnailUrl()
+    }
+
+    // WEB sidebar: sidebar.playlistSidebarRenderer.items[]
+    for (el in json.o("sidebar").o("playlistSidebarRenderer").a("items").orEmpty()) {
+        val item = el as? JsonObject ?: continue
+        val primary = item.o("playlistSidebarPrimaryInfoRenderer")
+        if (primary != null) {
+            if (title.isBlank()) title = primary.o("title").ytText()?.cleanOrNull().orEmpty()
+            if (description.isNullOrBlank()) description = primary.o("description").ytText()?.cleanOrNull()
+            if (thumbnailUrl.isNullOrBlank()) {
+                thumbnailUrl = primary.o("thumbnailRenderer").o("playlistVideoThumbnailRenderer")
+                    .o("thumbnail").a("thumbnails").lastThumbnailUrl()
+                    ?: primary.o("thumbnailRenderer").ytThumbnailUrl()
+            }
+            for (statEl in primary.a("stats").orEmpty()) {
+                val text = statEl.ytText()?.cleanOrNull() ?: continue
+                when {
+                    text.contains("video", ignoreCase = true) && text.any { it.isDigit() } ->
+                        if (videoCountText.isNullOrBlank()) videoCountText = text
+                    text.contains("view", ignoreCase = true) ->
+                        if (viewCountText.isNullOrBlank()) viewCountText = text
+                }
+            }
+        }
+        val owner = item.o("playlistSidebarSecondaryInfoRenderer").o("videoOwner").o("videoOwnerRenderer")
+        if (owner != null) {
+            if (authorName.isNullOrBlank()) authorName = owner.o("title").ytText()?.cleanOrNull()
+            if (authorId.isNullOrBlank()) {
+                authorId = owner.o("navigationEndpoint").o("browseEndpoint").s("browseId")?.cleanOrNull()
+                    ?: owner.o("title").a("runs")?.firstNotNullOfOrNull { run ->
+                        (run as? JsonObject)?.o("navigationEndpoint").o("browseEndpoint").s("browseId")?.cleanOrNull()
+                    }
+            }
+            if (authorAvatarUrl.isNullOrBlank()) {
+                authorAvatarUrl = owner.o("thumbnail").a("thumbnails").lastThumbnailUrl() ?: owner.ytThumbnailUrl()
+            }
+        }
+    }
+
+    // metadata.playlistMetadataRenderer
+    val playlistMeta = json.o("metadata").o("playlistMetadataRenderer")
+    if (playlistMeta != null) {
+        if (title.isBlank()) title = playlistMeta.s("title")?.cleanOrNull().orEmpty()
+        if (description.isNullOrBlank()) description = playlistMeta.s("description")?.cleanOrNull()
+    }
+
+    // WEB page header: header.pageHeaderRenderer.content.pageHeaderViewModel
+    val pageHeader = json.o("header").o("pageHeaderRenderer").o("content").o("pageHeaderViewModel")
+        ?: json.o("header").o("pageHeaderViewModel")
+    if (pageHeader != null) {
+        val headerTitle = pageHeader.o("title").o("dynamicTextViewModel").o("text").s("content")?.cleanOrNull()
+            ?: pageHeader.o("title").ytText()?.cleanOrNull()
+        if (!headerTitle.isNullOrBlank() && title.isBlank()) title = headerTitle
+        val headerDesc = pageHeader.o("description").o("descriptionPreviewViewModel").o("description")
+            .s("content")?.cleanOrNull()
+            ?: pageHeader.o("description").ytText()?.cleanOrNull()
+        if (description.isNullOrBlank() && !headerDesc.isNullOrBlank()) description = headerDesc
+        for (rowEl in pageHeader.o("metadata").o("contentMetadataViewModel").a("metadataRows").orEmpty()) {
+            for (partEl in (rowEl as? JsonObject)?.a("metadataParts").orEmpty()) {
+                val part = partEl as? JsonObject ?: continue
+                val text = part.o("text").ytText()?.cleanOrNull()
+                    ?: part.o("avatarStack").o("avatarStackViewModel").o("text").s("content")?.cleanOrNull()
+                    ?: continue
+                when {
+                    text.contains("video", ignoreCase = true) && text.any { it.isDigit() } ->
+                        if (videoCountText.isNullOrBlank()) videoCountText = text
+                    text.contains("view", ignoreCase = true) && !text.contains("review", ignoreCase = true) ->
+                        if (viewCountText.isNullOrBlank()) viewCountText = text
+                    text.startsWith("by ", ignoreCase = true) && authorName.isNullOrBlank() ->
+                        authorName = text.substring(3).cleanOrNull()
+                }
+            }
+        }
+    }
+
+    // Video entries: selected tab content on initial pages, continuation envelopes otherwise
+    val rawTabs = json.o("contents").o("twoColumnBrowseResultsRenderer").a("tabs")
+        ?: json.o("contents").o("singleColumnBrowseResultsRenderer").a("tabs")
+    val tabRenderers = rawTabs.orEmpty().mapNotNull { (it as? JsonObject)?.o("tabRenderer") }
+    val selectedContent = tabRenderers.firstOrNull { it.boolVal("selected") == true && it.o("content") != null }?.o("content")
+        ?: tabRenderers.firstOrNull { it.o("content") != null }?.o("content")
+
+    val bucket = ItemBucket()
+    if (selectedContent != null) consumePlaylistContent(selectedContent, bucket)
+    json.o("continuationContents")?.let { cont ->
+        for (key in arrayOf(
+            "playlistVideoListContinuation",
+            "itemSectionContinuation",
+            "sectionListContinuation",
+            "richGridContinuation",
+        )) {
+            cont.o(key)?.a("contents")?.forEach { el -> (el as? JsonObject)?.let(bucket::consumeAnyObject) }
+        }
+    }
+    for (items in YouTubeiParser.continuationItemLists(json)) {
+        for (el in items) (el as? JsonObject)?.let(bucket::consumeAnyObject)
+    }
+
+    val ownerName = authorName?.cleanOrNull()
+    val videos = bucket.videos.values.map { video ->
+        if (ownerName != null && video.channelName.isBlank()) video.copy(channelName = ownerName) else video
+    }
+    return YtPlaylistPage(
+        playlistId = requestedPlaylistId,
+        title = title.cleanOrNull().orEmpty(),
+        authorName = ownerName,
+        authorId = authorId,
+        authorAvatarUrl = authorAvatarUrl,
+        thumbnailUrl = thumbnailUrl ?: videos.firstOrNull()?.thumbnailUrl,
+        videoCountText = videoCountText,
+        viewCountText = viewCountText,
+        description = description,
+        videos = videos,
+        continuation = findResponseContinuationToken(json, selectedContent),
+    )
+}
+
+private fun consumePlaylistContent(content: JsonObject, bucket: ItemBucket) {
+    content.o("sectionListRenderer")?.let { slr ->
+        for (el in slr.a("contents").orEmpty()) (el as? JsonObject)?.let(bucket::consumeAnyObject)
+    }
+    content.o("playlistVideoListRenderer")?.let { pvl ->
+        for (el in pvl.a("contents").orEmpty()) (el as? JsonObject)?.let(bucket::consumeAnyObject)
+    }
+    content.o("richGridRenderer")?.let { grid ->
+        for (el in grid.a("contents").orEmpty()) (el as? JsonObject)?.let(bucket::consumeAnyObject)
+    }
+}
+
+// ---- Scoped feed continuation tokens ----------------------------------------
+
+/**
+ * Token for the next page of a feed container, ignoring unrelated tokens embedded in headers
+ * (WEB channel pages carry shelf "more" engagement-panel tokens inside shelf titles).
+ */
+private fun findResponseContinuationToken(json: JsonObject, selectedContent: JsonObject?): String? {
+    findFeedContinuationToken(selectedContent)?.let { return it }
+    val cont = json.o("continuationContents")
+    if (cont != null) {
+        for (key in arrayOf(
+            "itemSectionContinuation",
+            "sectionListContinuation",
+            "richGridContinuation",
+            "playlistVideoListContinuation",
+            "playlistVideoListRenderer",
+        )) {
+            findFeedContinuationToken(cont.o(key))?.let { return it }
+        }
+    }
+    for (items in YouTubeiParser.continuationItemLists(json)) {
+        tokenFromContinuationItems(items)?.let { return it }
+        for (el in items) {
+            val obj = el as? JsonObject ?: continue
+            if (obj.o("itemSectionRenderer") != null || obj.o("richItemRenderer") != null) {
+                findFeedContinuationToken(obj)?.let { return it }
+            }
+        }
+    }
+    return null
+}
+
+private fun directContinuationToken(obj: JsonObject): String? {
+    val conts = obj.a("continuations") ?: return null
+    for (el in conts) {
+        val token = (el as? JsonObject)?.o("nextContinuationData")?.s("continuation")?.cleanOrNull()
+        if (token != null) return token
+    }
+    for (el in conts) {
+        val token = (el as? JsonObject)?.o("reloadContinuationData")?.s("continuation")?.cleanOrNull()
+        if (token != null) return token
+    }
+    return null
+}
+
+private fun findFeedContinuationToken(container: JsonObject?): String? {
+    val c = container ?: return null
+    // Browse wrappers: look only inside the selected tab's content.
+    val browseWrap = c.o("twoColumnBrowseResultsRenderer") ?: c.o("singleColumnBrowseResultsRenderer")
+    if (browseWrap != null) {
+        val tabRenderers = browseWrap.a("tabs").orEmpty().mapNotNull { (it as? JsonObject)?.o("tabRenderer") }
+        val chosen = tabRenderers.firstOrNull { it.boolVal("selected") == true && it.o("content") != null }
+            ?: tabRenderers.firstOrNull { it.o("content") != null }
+        return findFeedContinuationToken(chosen?.o("content"))
+    }
+    c.o("richGridRenderer")?.let { grid ->
+        tokenFromContinuationItems(grid.a("contents").orEmpty())?.let { return it }
+        directContinuationToken(grid)?.let { return it }
+    }
+    c.o("richGridContinuation")?.let { grid ->
+        tokenFromContinuationItems(grid.a("contents").orEmpty())?.let { return it }
+        directContinuationToken(grid)?.let { return it }
+    }
+    c.o("sectionListRenderer")?.let { slr -> findSectionListContinuationToken(slr)?.let { return it } }
+    c.o("sectionListContinuation")?.let { slc -> findSectionListContinuationToken(slc)?.let { return it } }
+    c.o("itemSectionRenderer")?.let { isr -> findItemSectionContinuationToken(isr)?.let { return it } }
+    c.o("itemSectionContinuation")?.let { isc ->
+        directContinuationToken(isc)?.let { return it }
+        tokenFromContinuationItems(isc.a("contents").orEmpty())?.let { return it }
+    }
+    c.o("richSectionRenderer")?.let { rs ->
+        rs.o("content")?.let { inner -> findFeedContinuationToken(inner)?.let { return it } }
+    }
+    c.o("playlistVideoListRenderer")?.let { pvl -> directContinuationToken(pvl)?.let { return it } }
+    c.o("playlistVideoListContinuation")?.let { pvl -> directContinuationToken(pvl)?.let { return it } }
+    // The container itself may carry a continuations array (e.g. a bare playlistVideoListContinuation).
+    directContinuationToken(c)?.let { return it }
+    tokenFromContinuationItems(c.a("contents").orEmpty())?.let { return it }
+    return null
+}
+
+private fun findSectionListContinuationToken(slr: JsonObject): String? {
+    val contents = slr.a("contents").orEmpty()
+    // Nested item-section continuations first: on WEB playlist pages the outer trailing
+    // continuation loads recommended playlists, while the item section's trailing item loads the
+    // next videos.
+    for (el in contents) {
+        val section = el as? JsonObject ?: continue
+        section.o("itemSectionRenderer")?.let { isr ->
+            findItemSectionContinuationToken(isr)?.let { return it }
+        }
+    }
+    directContinuationToken(slr)?.let { return it }
+    tokenFromContinuationItems(contents)?.let { return it }
+    for (el in contents) {
+        val section = el as? JsonObject ?: continue
+        section.o("playlistVideoListRenderer")?.let { pvl ->
+            directContinuationToken(pvl)?.let { return it }
+        }
+        section.o("richSectionRenderer")?.let { rs ->
+            rs.o("content")?.let { inner -> findFeedContinuationToken(inner)?.let { return it } }
+        }
+        section.o("richItemRenderer")?.o("content")?.let { inner ->
+            findFeedContinuationToken(inner)?.let { return it }
+        }
+    }
+    return null
+}
+
+private fun findItemSectionContinuationToken(isr: JsonObject): String? {
+    directContinuationToken(isr)?.let { return it }
+    val contents = isr.a("contents").orEmpty()
+    tokenFromContinuationItems(contents)?.let { return it }
+    for (el in contents) {
+        val sub = el as? JsonObject ?: continue
+        when {
+            sub.o("richGridRenderer") != null ->
+                findFeedContinuationToken(sub)?.let { return it }
+            sub.o("richSectionRenderer") != null ->
+                findFeedContinuationToken(sub)?.let { return it }
+            sub.o("sectionListRenderer") != null ->
+                findFeedContinuationToken(sub)?.let { return it }
+            sub.o("itemSectionRenderer") != null ->
+                findFeedContinuationToken(sub)?.let { return it }
+        }
+    }
+    return null
+}
+
 // ---- Comments ---------------------------------------------------------------
 
 private fun buildCommentsPage(json: JsonObject): YtCommentsPage {
@@ -863,14 +1335,24 @@ private fun tokenFromContinuationEndpoint(endpoint: JsonObject?): String? {
     return null
 }
 
-/** Token from a trailing `{"continuationItemRenderer": ...}` entry in a list of items. */
-private fun tokenFromContinuationItems(items: JsonArray): String? {
+/** Token from a trailing `{"continuationItemRenderer": ...}` or `{"continuationItemViewModel": ...}` entry. */
+private fun tokenFromContinuationItems(items: List<JsonElement>): String? {
     for (el in items) {
         val obj = el as? JsonObject ?: continue
-        val cir = obj.o("continuationItemRenderer") ?: continue
-        tokenFromContinuationEndpoint(cir.o("continuationEndpoint"))?.let { return it }
-        cir.o("button").o("buttonRenderer").o("command")?.let { cmd ->
-            tokenFromContinuationEndpoint(cmd)?.let { return it }
+        obj.o("continuationItemRenderer")?.let { cir ->
+            tokenFromContinuationEndpoint(cir.o("continuationEndpoint"))?.let { return it }
+            cir.o("button").o("buttonRenderer").o("command")?.let { cmd ->
+                tokenFromContinuationEndpoint(cmd)?.let { return it }
+            }
+        }
+        // WEB continuationItemViewModel wraps the command in continuationCommand.innertubeCommand
+        obj.o("continuationItemViewModel")?.let { vm ->
+            val command = vm.o("continuationCommand")
+            command.o("innertubeCommand").o("continuationCommand")?.s("token")?.cleanOrNull()?.let { return it }
+            command.o("continuationCommand")?.s("token")?.cleanOrNull()?.let { return it }
+            command.o("innertubeCommand").o("continuationCommand")?.let { cc ->
+                tokenFromContinuationEndpoint(cc)?.let { return it }
+            }
         }
     }
     return null
@@ -1003,6 +1485,16 @@ private class ItemBucket {
             gridShelf.a("contents")?.forEach { (it as? JsonObject)?.let(::consumeAnyObject) }
             return
         }
+        val grid = obj.o("gridRenderer")
+        if (grid != null) {
+            grid.a("items")?.forEach { (it as? JsonObject)?.let(::consumeAnyObject) }
+            return
+        }
+        val playlistVideoList = obj.o("playlistVideoListRenderer")
+        if (playlistVideoList != null) {
+            playlistVideoList.a("contents")?.forEach { (it as? JsonObject)?.let(::consumeAnyObject) }
+            return
+        }
         if (obj.o("verticalListRenderer") != null || obj.o("horizontalListRenderer") != null) {
             consumeShelfContent(obj)
             return
@@ -1019,6 +1511,8 @@ private class ItemBucket {
         obj.o("compactVideoRenderer")?.let { addVideo(parseVideoRenderer(it)); return }
         obj.o("videoRenderer")?.let { addVideo(parseVideoRenderer(it)); return }
         obj.o("gridVideoRenderer")?.let { addVideo(parseVideoRenderer(it)); return }
+        obj.o("playlistVideoRenderer")?.let { addVideo(parseVideoRenderer(it)); return }
+        obj.o("channelVideoPlayerRenderer")?.let { addVideo(parseChannelVideoPlayerRenderer(it)); return }
         obj.o("reelItemRenderer")?.let { addVideo(parseReelItem(it)); return }
         obj.o("shortsLockupViewModel")?.let { addVideo(parseShortsLockup(it)); return }
         obj.o("lockupViewModel")?.let { lockup ->
@@ -1230,17 +1724,27 @@ private fun parseLockup(vm: JsonObject): LockupParsed? {
         )
     }
 
-    if (contentType.contains("PLAYLIST") || contentType.contains("MIX") ||
+    val isShowLockup = contentType.contains("SHOW")
+    if (contentType.contains("PLAYLIST") || contentType.contains("MIX") || isShowLockup ||
         contentId.startsWith("RD") || contentId.startsWith("VL")
     ) {
-        val channelName = rowTexts.firstOrNull()?.firstOrNull { part ->
-            !part.equals("Playlist", ignoreCase = true) && !part.equals("Mix", ignoreCase = true) &&
-                !part.startsWith("@") && !isDurationText(part)
+        val channelName = if (isShowLockup) {
+            null
+        } else {
+            rowTexts.firstOrNull()?.firstOrNull { part ->
+                !part.equals("Playlist", ignoreCase = true) && !part.equals("Mix", ignoreCase = true) &&
+                    !part.startsWith("@") && !isDurationText(part) &&
+                    !part.contains("full playlist", ignoreCase = true)
+            }
         }
         val countText = allTexts.firstOrNull { it.contains("video", ignoreCase = true) && it.any { c -> c.isDigit() } }
+            ?: badgeTexts.firstOrNull {
+                (it.contains("video", ignoreCase = true) || it.contains("episode", ignoreCase = true)) &&
+                    it.any { c -> c.isDigit() }
+            }
         return LockupParsed.Playlist(
             YtPlaylistItem(
-                playlistId = contentId,
+                playlistId = contentId.removePrefix("VL"),
                 title = title,
                 thumbnailUrl = thumbnailUrl,
                 videoCountText = countText,
@@ -1354,9 +1858,28 @@ private fun parseChannelRenderer(renderer: JsonObject): YtChannelItem? {
     }.getOrNull()
 }
 
+private fun parseChannelVideoPlayerRenderer(renderer: JsonObject): YtVideoItem? {
+    return runCatching {
+    val videoId = renderer.s("videoId")?.cleanOrNull() ?: return null
+    YtVideoItem(
+        videoId = videoId,
+        title = renderer.o("title").ytText()?.cleanOrNull() ?: "",
+        channelName = "",
+        channelId = null,
+        thumbnailUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+        viewsText = renderer.o("viewCountText").ytText()?.cleanOrNull(),
+        publishedText = renderer.o("publishedTimeText").ytText()?.cleanOrNull(),
+        descriptionSnippet = renderer.o("description").ytText()?.cleanOrNull()?.take(240),
+    )
+    }.getOrNull()
+}
+
 private fun parsePlaylistRenderer(renderer: JsonObject): YtPlaylistItem? {
     return runCatching {
-    val playlistId = renderer.s("playlistId")?.cleanOrNull() ?: return null
+    val rawId = renderer.s("playlistId")?.cleanOrNull()
+        ?: renderer.o("navigationEndpoint").o("browseEndpoint").s("browseId")?.cleanOrNull()
+        ?: return null
+    val playlistId = rawId.removePrefix("VL").cleanOrNull() ?: return null
     YtPlaylistItem(
         playlistId = playlistId,
         title = renderer.o("title").ytText()?.cleanOrNull() ?: "",
