@@ -11,7 +11,6 @@ import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.music.spotifyweb.SpotifyWebClient
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
-import kotlin.native.ObjCSignatureOverride
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -371,12 +370,6 @@ private class SpotifyLoginNavigationDelegate(
         onFinished()
     }
 
-    @ObjCSignatureOverride
-    override fun webView(webView: WKWebView, didFailNavigation: WKNavigation?, withError: NSError) {
-        onFailed(withError)
-    }
-
-    @ObjCSignatureOverride
     override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
         onFailed(withError)
     }
