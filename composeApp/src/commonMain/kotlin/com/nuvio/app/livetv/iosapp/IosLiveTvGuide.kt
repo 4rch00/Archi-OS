@@ -16,14 +16,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.livetv.data.CatchupUrlBuilder
 import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.EpgSource
@@ -156,6 +160,8 @@ internal fun IosLiveTvGuideTab(
     onOpenPlaylists: () -> Unit,
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
+    onPlayCatchup: (LiveChannel, EpgProgram) -> Unit = { _, _ -> },
+    onArchiveNeeded: (List<LiveChannel>) -> Unit = {},
 ) {
     val sources = playlists
     if (sources == null) {
@@ -227,6 +233,8 @@ internal fun IosLiveTvGuideTab(
             bottomPadding = bottomPadding,
             onRefresh = onRefresh,
             onChannelClick = onChannelClick,
+            onPlayCatchup = onPlayCatchup,
+            onArchiveNeeded = onArchiveNeeded,
         )
     }
 }
@@ -247,6 +255,8 @@ private fun IosGuideBrowser(
     bottomPadding: Dp,
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
+    onPlayCatchup: (LiveChannel, EpgProgram) -> Unit,
+    onArchiveNeeded: (List<LiveChannel>) -> Unit,
 ) {
     val groups = remember(channels) { liveTvGroupCounts(channels) }
     LaunchedEffect(groups, selectedGroup) {
@@ -267,6 +277,28 @@ private fun IosGuideBrowser(
 
     val guide = remember(channels, programs, selectedGroup, query, hideWithoutGuide, nowMs) {
         buildGuideRows(channels, programs, selectedGroup, query, hideWithoutGuide, nowMs)
+    }
+
+    // The channel whose past programmes are open (the "Catch up" picker), when one is.
+    var catchupChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    // Ask for the Xtream catch-up archive for the first channels in the guide (fills in past
+    // listings when the guide file doesn't go far enough back; no-op for other sources).
+    LaunchedEffect(channels) {
+        if (channels.isNotEmpty()) onArchiveNeeded(channels.take(12))
+    }
+    val catchup = catchupChannel
+    if (catchup != null) {
+        LaunchedEffect(catchup.key) { onArchiveNeeded(listOf(catchup)) }
+        IosGuideCatchupView(
+            channel = catchup,
+            programs = programs[catchup.key].orEmpty(),
+            nowMs = nowMs,
+            use24Hour = settings.use24HourClock,
+            bottomPadding = bottomPadding,
+            onBack = { catchupChannel = null },
+            onPlay = { program -> onPlayCatchup(catchup, program) },
+        )
+        return
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -408,6 +440,8 @@ private fun IosGuideBrowser(
                         showLogo = settings.showChannelLogos,
                         showNumber = settings.showChannelNumbers,
                         onClick = { onChannelClick(row.channel) },
+                        catchupAvailable = row.channel.catchup != null,
+                        onCatchUp = { catchupChannel = row.channel },
                     )
                 }
             }
@@ -425,6 +459,8 @@ private fun LtvGuideChannelRow(
     showNumber: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    catchupAvailable: Boolean = false,
+    onCatchUp: (() -> Unit)? = null,
 ) {
     val channel = row.channel
     val current = row.current
@@ -548,6 +584,192 @@ private fun LtvGuideChannelRow(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+        if (catchupAvailable && onCatchUp != null) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.History,
+                    contentDescription = null,
+                    tint = LiveTvIosColors.textMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "Past shows available",
+                    color = LiveTvIosColors.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                LtvPillButton(text = "Catch up", onClick = onCatchUp, icon = Icons.Default.History)
+            }
+        }
+    }
+}
+
+// ---- Catch-up (past programmes) ----------------------------------------------
+
+/** Past programmes of one channel that its catch-up archive can replay, newest first. */
+@Composable
+private fun IosGuideCatchupView(
+    channel: LiveChannel,
+    programs: List<EpgProgram>,
+    nowMs: Long,
+    use24Hour: Boolean,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onPlay: (EpgProgram) -> Unit,
+) {
+    val catchup = channel.catchup
+    val past = remember(programs, catchup, nowMs / 60_000L) {
+        if (catchup == null) {
+            emptyList()
+        } else {
+            programs
+                .filter { it.stopMs <= nowMs && CatchupUrlBuilder.isAvailable(catchup, it.startMs, nowMs) }
+                .sortedByDescending { it.startMs }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = LiveTvIosColors.text,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "Guide",
+                    color = LiveTvIosColors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = channel.name.ifBlank { "Catch up" },
+                color = LiveTvIosColors.text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            LtvTag(text = "CATCH UP")
+        }
+        Text(
+            text = "Pick a past programme to replay from the start.",
+            color = LiveTvIosColors.textSecondary,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        if (past.isEmpty()) {
+            val days = (catchup?.days ?: 0).coerceAtLeast(1)
+            LtvEmptyState(
+                icon = Icons.Default.History,
+                title = "No past programmes to replay",
+                message = if (catchup == null) {
+                    "This channel doesn't offer catch-up."
+                } else {
+                    "Finished programmes from the last $days day${if (days == 1) "" else "s"} show up here once the guide has them."
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 24.dp),
+            ) {
+                items(past, key = { program -> "catchup:${program.startMs}" }) { program ->
+                    LtvCatchupProgramRow(
+                        program = program,
+                        use24Hour = use24Hour,
+                        onClick = { onPlay(program) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One finished programme in the catch-up picker; tapping replays it from the archive. */
+@Composable
+private fun LtvCatchupProgramRow(
+    program: EpgProgram,
+    use24Hour: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .clip(shape)
+            .background(LiveTvIosColors.surface)
+            .border(1.dp, LiveTvIosColors.border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = program.displayTitle().ifBlank { "Untitled" },
+                    color = LiveTvIosColors.text,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${formatGuideTime(program.startMs, use24Hour)} – ${formatGuideTime(program.stopMs, use24Hour)}",
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.PlayArrow,
+                contentDescription = "Replay",
+                tint = LiveTvIosColors.accent,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        val description = program.description?.takeIf { it.isNotBlank() }
+        if (description != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = description,
+                color = LiveTvIosColors.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

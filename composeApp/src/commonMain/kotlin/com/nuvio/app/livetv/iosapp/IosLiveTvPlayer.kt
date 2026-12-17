@@ -34,12 +34,14 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.cast.CastHost
+import com.nuvio.app.features.cast.CastLoad
+import com.nuvio.app.features.cast.CastUi
 import com.nuvio.app.livetv.data.StalkerLinks
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.ondemand.VodResume
@@ -100,6 +105,12 @@ internal fun IosLiveTvPlayerView(
     var resolving by remember(channel.key) { mutableStateOf(StalkerLinks.isStalker(channel.url)) }
     var attempt by remember(channel.key) { mutableStateOf(0) }
 
+    // Casting (DLNA TVs on iOS, through the shared CastHost): sends the resolved stream to the TV
+    // while connected; the phone's own picture is replaced by the cast panel until stopped.
+    val castChooser = CastHost.chooser
+    val castUi by CastHost.ui.collectAsState()
+    val casting = castUi != null
+
     LaunchedEffect(channel.key, attempt) {
         val raw = channel.url
         if (!StalkerLinks.isStalker(raw)) {
@@ -120,6 +131,25 @@ internal fun IosLiveTvPlayerView(
                 ?: "The portal didn't return a stream link for this channel."
         } finally {
             resolving = false
+        }
+    }
+
+    // A device is connected: hand it the stream (once it's resolved for Stalker links).
+    LaunchedEffect(casting, streamUrl) {
+        val url = streamUrl
+        if (casting && url != null) {
+            val sent = CastHost.load?.invoke(
+                CastLoad(
+                    url = url,
+                    headers = channel.headers,
+                    title = channel.name.ifBlank { "Live TV" },
+                    subtitle = null,
+                    poster = channel.logo,
+                    positionMs = 0L,
+                    live = true,
+                ),
+            ) == true
+            if (!sent) CastHost.stop?.invoke()
         }
     }
 
@@ -167,6 +197,28 @@ internal fun IosLiveTvPlayerView(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 4.dp),
                 )
+                if (castChooser != null) {
+                    val castReady = streamUrl != null && resolveError == null
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = castReady) { castChooser() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Cast,
+                            contentDescription = if (casting) "Casting" else "Cast",
+                            tint = when {
+                                !castReady -> LiveTvIosColors.textMuted
+                                casting -> LiveTvIosColors.accent
+                                else -> LiveTvIosColors.textSecondary
+                            },
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(2.dp))
+                }
                 if (toggleFavorite != null) {
                     Box(
                         Modifier
@@ -201,9 +253,11 @@ internal fun IosLiveTvPlayerView(
                         .border(1.dp, LiveTvIosColors.border, shape),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val castState = castUi
                     val url = streamUrl
                     val error = resolveError
                     when {
+                        castState != null -> LtvCastingPanel(ui = castState, modifier = Modifier.fillMaxSize())
                         resolving -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(
                                 color = Color.White,
@@ -449,7 +503,7 @@ private fun LtvChannelSurface(
 
 // ---- On Demand (movies and episodes) -------------------------------------------
 
-/** A resolved On Demand movie or episode ready to play in the in-screen Live TV player. */
+/** A resolved On Demand movie, episode or catch-up replay ready to play in the in-screen Live TV player. */
 internal data class IosVodPlayback(
     val url: String,
     val title: String,
@@ -457,6 +511,8 @@ internal data class IosVodPlayback(
     val startPositionMs: Long = 0L,
     val subtitle: String? = null,
     val plot: String? = null,
+    /** Small badge in the player header: "ON DEMAND" for provider titles, "CATCH UP" for archive replays. */
+    val tag: String = "ON DEMAND",
 )
 
 /**
@@ -482,6 +538,50 @@ internal fun IosLiveTvVodPlayerView(
     val latestState = remember(playback.url) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
     var lastSavedAtMs by remember(playback.url) { mutableStateOf(0L) }
     var savedEnd by remember(playback.url) { mutableStateOf(false) }
+    var resumeFromMs by remember(playback.url) { mutableStateOf(playback.startPositionMs.coerceAtLeast(0L)) }
+
+    // Casting (DLNA TVs on iOS, through the shared CastHost): the title goes to the TV while the
+    // phone shows the cast panel; stopping casts picks the title up again where the TV got to.
+    val castChooser = CastHost.chooser
+    val castUi by CastHost.ui.collectAsState()
+    val casting = castUi != null
+    var wasCasting by remember(playback.url) { mutableStateOf(false) }
+
+    LaunchedEffect(casting) {
+        if (casting) {
+            val at = latestState.value.positionMs.takeIf { it >= 1_000L } ?: playback.startPositionMs.coerceAtLeast(0L)
+            val sent = CastHost.load?.invoke(
+                CastLoad(
+                    url = playback.url,
+                    headers = playback.headers,
+                    title = playback.title,
+                    subtitle = playback.subtitle,
+                    poster = null,
+                    positionMs = at,
+                    live = false,
+                ),
+            ) == true
+            if (!sent) CastHost.stop?.invoke()
+        } else if (wasCasting) {
+            val back = CastHost.lastPositionMs
+            if (back > 0L) resumeFromMs = back
+            latestState.value = OneTubePlayerState(isLoading = true)
+            session += 1
+        }
+        wasCasting = casting
+    }
+
+    // Keeps the saved position in step with the TV while casting, so leaving saves where it is.
+    LaunchedEffect(casting, castUi?.positionMs, castUi?.durationMs) {
+        val ui = castUi
+        if (casting && ui != null) {
+            val prev = latestState.value
+            latestState.value = prev.copy(
+                positionMs = ui.positionMs.takeIf { it > 0L } ?: prev.positionMs,
+                durationMs = ui.durationMs.takeIf { it > 0L } ?: prev.durationMs,
+            )
+        }
+    }
 
     DisposableEffect(playback.url) {
         onDispose {
@@ -535,9 +635,26 @@ internal fun IosLiveTvVodPlayerView(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier.weight(1f).padding(end = 4.dp),
                 )
-                LtvTag(text = "ON DEMAND", modifier = Modifier.padding(end = 6.dp))
+                if (castChooser != null) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable { castChooser() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Cast,
+                            contentDescription = if (casting) "Casting" else "Cast",
+                            tint = if (casting) LiveTvIosColors.accent else LiveTvIosColors.textSecondary,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(2.dp))
+                }
+                LtvTag(text = playback.tag, modifier = Modifier.padding(end = 6.dp))
             }
 
             Box(
@@ -553,32 +670,38 @@ internal fun IosLiveTvVodPlayerView(
                         .background(Color.Black)
                         .border(1.dp, LiveTvIosColors.border, shape),
                 ) {
-                    key(session) {
-                        LtvVodSurface(
-                            streamUrl = playback.url,
-                            headers = playback.headers,
-                            startPositionMs = if (session == 0) playback.startPositionMs else 0L,
-                            onState = { updated ->
-                                latestState.value = updated
-                                if (!updated.isEnded) savedEnd = false
-                                val hasProgress = updated.positionMs >= 1_000L && updated.durationMs > 0L
-                                val now = Clock.System.now().toEpochMilliseconds()
-                                val periodic = updated.isPlaying && hasProgress && now - lastSavedAtMs >= 1_000L
-                                val finished = updated.isEnded && hasProgress && !savedEnd
-                                if (periodic || finished) {
-                                    lastSavedAtMs = now
-                                    if (finished) savedEnd = true
-                                    VodResume.save(contentId, updated.positionMs, updated.durationMs)
-                                }
-                            },
-                            onReplay = {
-                                savedEnd = false
-                                lastSavedAtMs = 0L
-                                latestState.value = OneTubePlayerState(isLoading = true)
-                                session += 1
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    val castState = castUi
+                    if (castState != null) {
+                        LtvCastingPanel(ui = castState, modifier = Modifier.fillMaxSize())
+                    } else {
+                        key(session) {
+                            LtvVodSurface(
+                                streamUrl = playback.url,
+                                headers = playback.headers,
+                                startPositionMs = if (session == 0) playback.startPositionMs else resumeFromMs,
+                                onState = { updated ->
+                                    latestState.value = updated
+                                    if (!updated.isEnded) savedEnd = false
+                                    val hasProgress = updated.positionMs >= 1_000L && updated.durationMs > 0L
+                                    val now = Clock.System.now().toEpochMilliseconds()
+                                    val periodic = updated.isPlaying && hasProgress && now - lastSavedAtMs >= 1_000L
+                                    val finished = updated.isEnded && hasProgress && !savedEnd
+                                    if (periodic || finished) {
+                                        lastSavedAtMs = now
+                                        if (finished) savedEnd = true
+                                        VodResume.save(contentId, updated.positionMs, updated.durationMs)
+                                    }
+                                },
+                                onReplay = {
+                                    savedEnd = false
+                                    lastSavedAtMs = 0L
+                                    resumeFromMs = 0L
+                                    latestState.value = OneTubePlayerState(isLoading = true)
+                                    session += 1
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             }
@@ -621,6 +744,76 @@ internal fun IosLiveTvVodPlayerView(
                     )
                 }
                 Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Compact cast status shown inside the player frame while a TV is connected: where it's playing,
+ * any message from the cast layer, play/pause on the TV and "Stop casting".
+ */
+@Composable
+private fun LtvCastingPanel(
+    ui: CastUi,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 18.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Cast,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(30.dp),
+            )
+            Text(
+                text = "Casting to ${ui.deviceName}",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            val message = ui.message?.takeIf { it.isNotBlank() } ?: ui.note?.takeIf { it.isNotBlank() }
+            if (message != null) {
+                Text(
+                    text = message,
+                    color = Color(0xFFFFB74D),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x33FFFFFF))
+                        .clickable { CastHost.togglePlayback?.invoke() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (ui.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (ui.playing) "Pause on TV" else "Play on TV",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                LtvPillButton(text = "Stop casting", onClick = { CastHost.stop?.invoke() })
             }
         }
     }

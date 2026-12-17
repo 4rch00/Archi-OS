@@ -126,6 +126,7 @@ actual object MusicPlayer {
         configureAudioSession()
         restoreQueue()
         ensureTicker()
+        installNowPlaying()
     }
 
     private fun configureAudioSession() {
@@ -134,6 +135,24 @@ actual object MusicPlayer {
             session.setCategory(AVAudioSessionCategoryPlayback, null)
             session.setActive(true, null)
         }.onFailure { InAppLogger.warn(TAG, "audio session setup failed: ${it.message}") }
+    }
+
+    /** Lock-screen / Control Center metadata and remote commands, installed once per process. */
+    private fun installNowPlaying() {
+        IosMusicNowPlaying.install(
+            scope = scope,
+            state = _state,
+            onPlay = {
+                val current = _state.value
+                if (!current.isPlaying && !current.isBuffering && !isPlayingNow) toggle()
+            },
+            onPause = { pause() },
+            onTogglePlayPause = { toggle() },
+            onNext = { next() },
+            onPrevious = { previous() },
+            onSeekToMs = { positionMs -> seekTo(positionMs) },
+            playbackRate = { MusicSettings.playbackSpeed.value },
+        )
     }
 
     // ---- queue and transport ----

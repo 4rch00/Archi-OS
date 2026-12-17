@@ -16,6 +16,10 @@ import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.ondemand.OnDemandRepository
 import com.nuvio.app.livetv.ondemand.OnDemandStore
 import com.nuvio.app.livetv.ondemand.createOnDemandStore
+import com.nuvio.app.livetv.reminders.LiveTvReminders
+import com.nuvio.app.livetv.sports.SportsAuto
+import com.nuvio.app.livetv.sports.SportsLive
+import com.nuvio.app.livetv.sports.SportsRepository
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +52,13 @@ object IosLiveTvSession {
      * Android's `LiveTv.onDemand`; `onDemand.start()` runs once below from the session initialiser.
      */
     val onDemand: OnDemandRepository = OnDemandRepository(onDemandStore, prefs, repository)
+
+    /**
+     * Sports: scores, teams, and which of your channels show each game (the Sports tab). Same
+     * wiring as Android's `LiveTv.sports`: built on the shared Live TV stack and started once here
+     * so scores and the channel matcher run in the background.
+     */
+    val sports: SportsRepository = SportsRepository(prefs, repository, store, guideDb).also { it.start() }
 
     /** Channels with the user's renames, numbers and logos applied (backed by [LiveTvChannelStore.displayChannels]). */
     val channels: StateFlow<List<LiveChannel>> get() = store.displayChannels
@@ -94,6 +105,27 @@ object IosLiveTvSession {
         // Keep Stalker portals' addresses and MACs current so saved stalker:// channel links resolve.
         scope.launch {
             prefs.playlists.collect { StalkerLinks.configure(it) }
+        }
+        // Same as Android's LiveTv init: reminders for followed teams (and their games' channels),
+        // even when the Sports tab isn't open. SportsAuto.run waits 20 s, then checks every 10 min.
+        scope.launch {
+            SportsAuto.run(prefs) { sports }
+        }
+        // A team you follow scored, or a game you asked about finished: show it as a notification.
+        scope.launch {
+            SportsLive.alerts.collect { alert ->
+                if (alert != null) {
+                    val sides = alert.event.sides
+                    val title = if (alert.final) "Full time" else "${alert.team.name} scored"
+                    LiveTvReminders.alert(
+                        title,
+                        sides.joinToString("  \u2013  ") {
+                            "${it.team.abbr.ifBlank { it.team.name }} ${it.score.orEmpty()}"
+                        } + "  \u00B7  ${alert.league.name}",
+                    )
+                    SportsLive.done(alert)
+                }
+            }
         }
         // Same start-up path as the Android app: load the saved channels/guide from cache, refresh
         // anything stale (new M3U / Xtream / Stalker playlists have no saved file yet, so they are

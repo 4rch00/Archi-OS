@@ -66,20 +66,25 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
+import com.nuvio.app.livetv.data.CatchupUrlBuilder
 import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.data.StalkerClient
+import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvLoadReport
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.PlaylistSource
+import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private enum class IosLiveTvTab(val label: String) {
     Channels("Channels"),
     Guide("Guide"),
+    Sports("Sports"),
     OnDemand("On Demand"),
     Playlists("Playlists"),
     Settings("Settings"),
@@ -354,6 +359,27 @@ fun IosLiveTvScreen(
                             onOpenPlaylists = { selectedTab = IosLiveTvTab.Playlists },
                             onRefresh = refreshEverything,
                             onChannelClick = openChannel,
+                            onPlayCatchup = { channel, program ->
+                                scope.launch {
+                                    val playback = buildCatchupPlayback(channel, program)
+                                    if (playback == null) {
+                                        notify("That programme can't be replayed.")
+                                    } else {
+                                        banner = null
+                                        playingChannel = null
+                                        vodPlayback = playback
+                                    }
+                                }
+                            },
+                            onArchiveNeeded = { list -> session.repository.loadXtreamArchive(list) },
+                        )
+
+                        IosLiveTvTab.Sports -> IosLiveTvSportsTab(
+                            repo = session.sports,
+                            hasChannels = visibleChannels.isNotEmpty(),
+                            use24Hour = settings.use24HourClock,
+                            bottomPadding = bottomPadding,
+                            onPlayChannel = openChannel,
                         )
 
                         IosLiveTvTab.OnDemand -> IosLiveTvOnDemandTab(
@@ -628,6 +654,63 @@ private fun LiveChannel.toPlayRequest(): LiveTvPlayRequest = LiveTvPlayRequest(
     channelKey = key,
     headers = headers,
 )
+
+private val XTREAM_CATCHUP_LINK = Regex(
+    """^https?://[^/]+/(?:live/)?([^/]+)/([^/]+)/(\d+)(\.[a-z0-9]+)?(\?.*)?$""",
+    RegexOption.IGNORE_CASE,
+)
+
+/**
+ * Builds the replay for one finished programme from [channel]'s catch-up archive, the same way
+ * Android's `LiveTvViewModel.catchupRequest` does: asks an Xtream server for its time zone when
+ * it isn't known yet, takes off the guide's time offset and adds the catch-up shift, asks for a
+ * window that reaches up to 3 hours past the show (but not past what has aired), and prefers HLS
+ * so the replay has a length and a seek bar. Null when this channel/time can't be replayed.
+ */
+private suspend fun buildCatchupPlayback(channel: LiveChannel, program: EpgProgram): IosVodPlayback? {
+    val session = IosLiveTvSession
+    val catchup = channel.catchup ?: return null
+    val now = Clock.System.now().toEpochMilliseconds()
+    if (!CatchupUrlBuilder.isAvailable(catchup, program.startMs, now)) return null
+    val liveSettings = session.prefs.currentSettings()
+    val playlist = session.prefs.currentPlaylists().firstOrNull { it.id == channel.sourceId }
+    var zone = playlist?.serverTimezone?.takeIf { it.isNotBlank() }
+    if (zone == null && XTREAM_CATCHUP_LINK.containsMatchIn(channel.url)) {
+        zone = withTimeoutOrNull(4_000L) {
+            try {
+                session.repository.learnServerZone(channel)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+    // The guide's time shift is taken back off (the archive goes by the guide's own times), then
+    // the catch-up shift added, for providers whose archive is on another clock.
+    val shift = liveSettings.epgOffsetMinutes * 60_000L - liveSettings.catchupShiftMinutes * 60_000L
+    // Ask for more than the show: up to 3 hours past its end, but not past what has aired.
+    val windowStop = maxOf(program.stopMs, minOf(now - 30_000L, program.stopMs + 3 * 3_600_000L))
+    val noHlsSince = playlist?.catchupNoHlsSince ?: 0L
+    val url = CatchupUrlBuilder.build(
+        channel.url,
+        catchup,
+        program.startMs - shift,
+        windowStop - shift,
+        now,
+        preferHls = liveSettings.catchupPreferHls && now - noHlsSince > 7 * 24 * 3_600_000L,
+        serverTimezone = zone,
+    ) ?: return null
+    return IosVodPlayback(
+        url = url,
+        title = channel.name.ifBlank { "Live TV" },
+        headers = channel.headers,
+        startPositionMs = 0L,
+        subtitle = program.displayTitle(),
+        plot = program.description,
+        tag = "CATCH UP",
+    )
+}
 
 private fun playlistKindLabel(source: PlaylistSource): String = when {
     source.isStalker -> "Stalker portal"
@@ -1198,7 +1281,7 @@ private fun IosLiveTvPlaylistsTab(
 
         item(key = "playlists-note") {
             Text(
-                text = "Recordings and catch-up aren't part of this iOS build yet.",
+                text = "Recordings aren't part of this iOS build yet.",
                 color = LiveTvIosColors.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -1401,9 +1484,9 @@ private fun IosLiveTvSettingsTab(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "This iOS build has channels, playlists, the guide (EPG), On Demand movies and series, " +
-                "favorites, recent channels, hidden channels and in-app playback. " +
-                "Recordings, catch-up, Sports and parental controls are not available yet.",
+            text = "This iOS build has channels, playlists, the guide (EPG) with catch-up replays, Sports, " +
+                "On Demand movies and series, favorites, recent channels, hidden channels and in-app playback. " +
+                "Recordings and parental controls are not available yet.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,

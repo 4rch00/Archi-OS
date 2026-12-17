@@ -24,7 +24,7 @@ object LiveTvReminders {
     fun canNotify(): Boolean = LiveTvReminderPlatform.canNotify()
 }
 
-/** Platform side of [LiveTvReminders]: Android alarms and notifications; no-ops on iOS for now. */
+/** Platform side of [LiveTvReminders]: Android alarms and notifications; iOS local notifications. */
 internal expect object LiveTvReminderPlatform {
     fun schedule(r: Reminder)
     fun cancel(r: Reminder)
