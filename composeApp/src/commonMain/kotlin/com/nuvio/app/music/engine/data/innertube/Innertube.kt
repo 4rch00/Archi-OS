@@ -2,9 +2,11 @@ package com.nuvio.app.music.engine.data.innertube
 
 import com.nuvio.app.music.engine.auth.normalizeDataSyncId
 import com.nuvio.app.music.engine.data.DebugLog as Log
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
+import com.nuvio.app.music.engine.data.platformLocaleTag
+import com.nuvio.app.music.engine.data.platformSha1Hex
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -41,10 +43,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import android.util.Base64
-import java.io.IOException
-import java.security.MessageDigest
-import java.util.Locale
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+import kotlinx.io.IOException
 
 /**
  * Minimal Innertube (youtubei) client.
@@ -68,7 +69,7 @@ object Innertube {
     val currentLocaleTag: String
         get() {
             val raw = appLanguage()?.ifEmpty { null }
-                ?: Locale.getDefault().toLanguageTag().ifEmpty { "en" }
+                ?: platformLocaleTag().ifEmpty { "en" }
             return com.nuvio.app.music.engine.data.LocaleTags.normalizeAppTag(raw)
         }
 
@@ -465,9 +466,8 @@ object Innertube {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val client = HttpClient(OkHttp) {
+    private val client = HttpClient(createMusicHttpClientEngine()) {
         // Same OkHttp instance ExoPlayer streams through — see Http.
-        engine { preconfigured = com.nuvio.app.music.engine.data.Http.client }
         install(ContentNegotiation) { json(json) }
         // Without this the only bound is OkHttp's own read timeout, and the
         // failure it raises reads as "Socket timeout has expired […]
@@ -623,7 +623,7 @@ object Innertube {
     suspend fun transcript(videoId: String): JsonObject = postMusic("get_transcript") {
         // get_transcript expects a tiny protobuf: field 1, length, video id.
         val bytes = byteArrayOf(10, videoId.toByteArray().size.toByte()) + videoId.toByteArray()
-        put("params", Base64.encodeToString(bytes, Base64.NO_WRAP))
+        put("params", Base64.Default.encode(bytes))
     }
 
     suspend fun search(query: String, params: String? = null, anonymous: Boolean = true): JsonObject =
@@ -1278,10 +1278,8 @@ object Innertube {
         listOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
 
     private fun sapisidHash(sapisid: String, origin: String = MUSIC_ORIGIN): String {
-        val timestamp = System.currentTimeMillis() / 1000
-        val digest = MessageDigest.getInstance("SHA-1")
-            .digest("$timestamp $sapisid $origin".toByteArray())
-            .joinToString("") { "%02x".format(Locale.ROOT, it) }
+        val timestamp = kotlin.time.Clock.System.now().toEpochMilliseconds() / 1000
+        val digest = platformSha1Hex("$timestamp $sapisid $origin".encodeToByteArray())
         return "SAPISIDHASH ${timestamp}_$digest"
     }
 }

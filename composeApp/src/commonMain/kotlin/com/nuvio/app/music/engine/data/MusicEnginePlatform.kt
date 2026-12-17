@@ -1,0 +1,20 @@
+package com.nuvio.app.music.engine.data
+
+import io.ktor.client.engine.HttpClientEngine
+
+/** Platform pieces of the shared Music engine. */
+
+/** The device's language tag, in BCP-47 form (e.g. "en-US"). */
+internal expect fun platformLocaleTag(): String
+
+/** Lowercase SHA-1 hex of [bytes]. */
+internal expect fun platformSha1Hex(bytes: ByteArray): String
+
+/** Unicode NFD normalization. */
+internal expect fun platformNormalizeNfd(text: String): String
+
+/** Unicode NFKC normalization. */
+internal expect fun platformNormalizeNfkc(text: String): String
+
+/** The Ktor engine for Innertube requests; each platform shares its own connection stack. */
+internal expect fun createMusicHttpClientEngine(): HttpClientEngine

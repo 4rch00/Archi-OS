@@ -1,8 +1,8 @@
 package com.nuvio.app.music.engine.data.model
 
-import java.text.Normalizer
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
+import com.nuvio.app.music.engine.data.platformNormalizeNfd
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * Folds a name to the form two spellings of one artist have in common.
@@ -22,14 +22,13 @@ import java.util.concurrent.ConcurrentHashMap
  * and the case it writes them in, are let go.
  */
 fun normalizedArtistName(raw: String): String =
-    Normalizer.normalize(raw, Normalizer.Form.NFD)
-        .replace(COMBINING_MARKS, "")
-        .lowercase(Locale.ROOT)
+    platformNormalizeNfd(raw)
+        // The Combining Diacritical Marks block: the marks a locale puts on its
+        // letters (plain char-range check so it behaves the same on every target).
+        .filterNot { it.code in 0x0300..0x036F }
+        .lowercase()
         .replace(REPEATED_SPACE, " ")
         .trim()
-
-/** The marks a locale puts on its letters, which do not change who wrote them. */
-private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
 
 private val REPEATED_SPACE = Regex("\\s+")
 
@@ -160,18 +159,21 @@ private fun String.startsWithIgnoringCase(prefix: String, at: Int): Boolean =
  * decides instead, which can ask them.
  */
 object ArtistNameIndex {
-    private val channels = ConcurrentHashMap<String, MutableSet<String>>()
-    private val joiners = ConcurrentHashMap.newKeySet<String>()
-    private val joinerTexts = ConcurrentHashMap.newKeySet<String>()
-    private val joinerSightings = ConcurrentHashMap<String, Int>()
+    private val lock = SynchronizedObject()
+    private val channels = mutableMapOf<String, MutableSet<String>>()
+    private val joiners = mutableSetOf<String>()
+    private val joinerTexts = mutableSetOf<String>()
+    private val joinerSightings = mutableMapOf<String, Int>()
 
     /** Notes an artist YouTube linked, under the name it wrote. */
     fun record(refs: List<ArtistRef>) {
-        refs.forEach { ref ->
-            val name = normalizedArtistName(ref.name)
-            val id = ref.browseId
-            if (name.isEmpty() || id.isNullOrBlank()) return@forEach
-            channels.computeIfAbsent(name) { ConcurrentHashMap.newKeySet() }.add(id)
+        synchronized(lock) {
+            refs.forEach { ref ->
+                val name = normalizedArtistName(ref.name)
+                val id = ref.browseId
+                if (name.isEmpty() || id.isNullOrBlank()) return@forEach
+                channels.getOrPut(name) { mutableSetOf() }.add(id)
+            }
         }
     }
 
@@ -189,30 +191,33 @@ object ArtistNameIndex {
         if (creditAt.size < 2) return
         val first = creditAt.first()
         val last = creditAt.last()
-        for (index in first + 1..last) {
-            val segment = segments[index]
-            if (segment.credit != null) continue
-            // Only what could be punctuation. A stretch holding an unlinked name
-            // arrives wrapped in whatever sits around it — `", White 2115, "`,
-            // `・中島美嘉・` — and learning that as a joiner would rule out the
-            // very name it is meant to let through.
-            val key = normalizedArtistName(segment.text)
-            if (key.isEmpty()) continue
-            // Punctuation is a joiner on sight. A *word* is not, because one
-            // unlinked name sitting between two linked credits looks exactly
-            // like one — in any script, not only in the Latin one. `White 2115`
-            // is excluded by its digit and a space, but `・中島美嘉・` has
-            // neither, so a word has to be seen in the same place more than
-            // once before it is believed.
-            if (segment.text.any { it.isLetterOrDigit() }) {
-                // More than one word is a phrase, not a joiner: `and Mata`
-                // has a name in it and must never be learned as punctuation.
-                if (key.any { it.isWhitespace() } || key.any { it.isDigit() }) continue
-                val seen = joinerSightings.merge(key, 1, Int::plus) ?: 1
-                if (seen < JOINER_WORD_SIGHTINGS) continue
+        synchronized(lock) {
+            for (index in first + 1..last) {
+                val segment = segments[index]
+                if (segment.credit != null) continue
+                // Only what could be punctuation. A stretch holding an unlinked name
+                // arrives wrapped in whatever sits around it — `", White 2115, "`,
+                // `・中島美嘉・` — and learning that as a joiner would rule out the
+                // very name it is meant to let through.
+                val key = normalizedArtistName(segment.text)
+                if (key.isEmpty()) continue
+                // Punctuation is a joiner on sight. A *word* is not, because one
+                // unlinked name sitting between two linked credits looks exactly
+                // like one — in any script, not only in the Latin one. `White 2115`
+                // is excluded by its digit and a space, but `・中島美嘉・` has
+                // neither, so a word has to be seen in the same place more than
+                // once before it is believed.
+                if (segment.text.any { it.isLetterOrDigit() }) {
+                    // More than one word is a phrase, not a joiner: `and Mata`
+                    // has a name in it and must never be learned as punctuation.
+                    if (key.any { it.isWhitespace() } || key.any { it.isDigit() }) continue
+                    val seen = (joinerSightings[key] ?: 0) + 1
+                    joinerSightings[key] = seen
+                    if (seen < JOINER_WORD_SIGHTINGS) continue
+                }
+                joiners.add(key)
+                joinerTexts.add(segment.text.trim())
             }
-            joiners.add(key)
-            joinerTexts.add(segment.text.trim())
         }
     }
 
@@ -220,13 +225,13 @@ object ArtistNameIndex {
      * The channel YouTube stated for [name], or null when it has never stated
      * one or has stated more than one.
      */
-    fun lookup(name: String): String? {
-        val ids = channels[normalizedArtistName(name)] ?: return null
-        return ids.singleOrNull()
+    fun lookup(name: String): String? = synchronized(lock) {
+        val ids = channels[normalizedArtistName(name)] ?: return@synchronized null
+        ids.singleOrNull()
     }
 
     /** Whether [text] has been seen joining two credited names. */
-    fun isJoiner(text: String): Boolean = normalizedArtistName(text) in joiners
+    fun isJoiner(text: String): Boolean = synchronized(lock) { normalizedArtistName(text) in joiners }
 
     /**
      * The joiners as they were written, for cutting a line up on them.
@@ -234,7 +239,7 @@ object ArtistNameIndex {
      * [joiners] is keyed by the folded form, which has lost the punctuation, so
      * it cannot be used to split a line - the word has to be cut on as written.
      */
-    fun joinerTexts(): Set<String> = joinerTexts
+    fun joinerTexts(): Set<String> = synchronized(lock) { joinerTexts.toSet() }
 
     /**
      * Forgets everything learned.
@@ -244,10 +249,12 @@ object ArtistNameIndex {
      * is, which does not change with the account signed in.
      */
     fun forget() {
-        channels.clear()
-        joiners.clear()
-        joinerTexts.clear()
-        joinerSightings.clear()
+        synchronized(lock) {
+            channels.clear()
+            joiners.clear()
+            joinerTexts.clear()
+            joinerSightings.clear()
+        }
     }
 }
 

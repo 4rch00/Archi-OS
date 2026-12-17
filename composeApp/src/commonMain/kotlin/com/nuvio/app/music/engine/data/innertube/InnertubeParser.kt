@@ -2,6 +2,7 @@ package com.nuvio.app.music.engine.data.innertube
 
 import com.nuvio.app.music.engine.auth.normalizeDataSyncId
 import com.nuvio.app.music.engine.data.model.Account
+import io.ktor.http.decodeURLQueryComponent
 import com.nuvio.app.music.engine.data.model.AccountChannel
 import com.nuvio.app.music.engine.data.model.ArtistNameIndex
 import com.nuvio.app.music.engine.data.model.ArtistPage
@@ -30,7 +31,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import java.util.Locale
 
 /**
  * Innertube responses are deeply nested and their shape drifts between
@@ -406,7 +406,7 @@ object InnertubeParser {
         return WatchTarget(
             playlistId = playlistId,
             videoId = endpoint.s("videoId"),
-            params = endpoint.s("params")?.let { java.net.URLDecoder.decode(it, "UTF-8") },
+            params = endpoint.s("params")?.let { it.decodeURLQueryComponent(plusIsSpace = true) },
         )
     }
 
@@ -714,11 +714,11 @@ object InnertubeParser {
             }
         // On the "All" tab the first segment is the row type ("Song", "Video"),
         // not the artist — skip those so the subtitle reads like a credit.
-        val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }?.lowercase(Locale.ROOT)
+        val rowType = parts.firstOrNull { it.lowercase() in TYPE_WORDS }?.lowercase()
         // A track row on an album lists its play count where a search row
         // lists the artist, so a segment that reads as a tally is no credit.
         val artist = parts.firstOrNull {
-            !it.matches(DURATION) && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY)
+            !it.matches(DURATION) && it.lowercase() !in TYPE_WORDS && !it.matches(TALLY)
         }
 
         // The artist/album names in the subtitle carry browse endpoints; pull
@@ -822,7 +822,7 @@ object InnertubeParser {
         var seconds = 0L
         RUNTIME_PART.findAll(text).forEach { part ->
             val count = part.groupValues[1].toLong()
-            seconds += when (part.groupValues[2].lowercase(Locale.ROOT).first()) {
+            seconds += when (part.groupValues[2].lowercase().first()) {
                 'h' -> count * 3_600
                 'm' -> count * 60
                 else -> count
@@ -833,9 +833,9 @@ object InnertubeParser {
         val minutes = seconds % 3_600 / 60
         val secs = seconds % 60
         return if (hours > 0) {
-            String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, secs)
+            "$hours:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
         } else {
-            String.format(Locale.ROOT, "%d:%02d", minutes, secs)
+            "$minutes:${secs.toString().padStart(2, '0')}"
         }
     }
 
@@ -863,12 +863,12 @@ object InnertubeParser {
         val subtitle = subtitleRuns.joinToString("") { it.s("text").orEmpty() }
         val parts = subtitle.split(" • ").filter { it.isNotBlank() }
         val duration = parts.lastOrNull()?.takeIf { it.matches(DURATION) }
-        val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }
-            ?.lowercase(Locale.ROOT)
+        val rowType = parts.firstOrNull { it.lowercase() in TYPE_WORDS }
+            ?.lowercase()
         val credits = creditsOf(subtitleRuns)
         val creditedArtists = artistNamesFromRuns(subtitleRuns)
         val artist = parts.firstOrNull {
-            !it.matches(DURATION) && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY)
+            !it.matches(DURATION) && it.lowercase() !in TYPE_WORDS && !it.matches(TALLY)
         }
         val thumbnails = renderer.o("thumbnail").o("musicThumbnailRenderer")
             .o("thumbnail").a("thumbnails")
@@ -1093,7 +1093,7 @@ object InnertubeParser {
         val parts = lines.flatMap { line ->
             line.joinToString("") { it.s("text").orEmpty() }.split(" • ", " · ").map(String::trim)
         }
-        if (parts.none { it.lowercase(Locale.ROOT) in RELEASE_WORDS }) return Credits()
+        if (parts.none { it.lowercase() in RELEASE_WORDS }) return Credits()
 
         val credits = creditsOf(lines.flatten())
         val creditedArtists = lines.firstNotNullOfOrNull(::artistNamesFromRuns)
@@ -1101,7 +1101,7 @@ object InnertubeParser {
         // An artist YouTube has no page for is named in the same line without
         // a link to follow, leaving the name as the only thing to go on.
         val name = parts.firstOrNull {
-            it.isNotBlank() && it.lowercase(Locale.ROOT) !in TYPE_WORDS && !it.matches(TALLY) &&
+            it.isNotBlank() && it.lowercase() !in TYPE_WORDS && !it.matches(TALLY) &&
                 !it.matches(YEAR) && !it.matches(DURATION)
         }
         return credits.copy(artistName = name)
