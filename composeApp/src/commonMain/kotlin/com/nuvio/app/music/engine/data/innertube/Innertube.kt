@@ -622,7 +622,11 @@ object Innertube {
     /** Timed caption transcript used as a last-resort lyrics source. */
     suspend fun transcript(videoId: String): JsonObject = postMusic("get_transcript") {
         // get_transcript expects a tiny protobuf: field 1, length, video id.
-        val bytes = byteArrayOf(10, videoId.toByteArray().size.toByte()) + videoId.toByteArray()
+        val idBytes = videoId.encodeToByteArray()
+        val bytes = ByteArray(idBytes.size + 2)
+        bytes[0] = 10
+        bytes[1] = idBytes.size.toByte()
+        idBytes.copyInto(bytes, 2)
         put("params", Base64.Default.encode(bytes))
     }
 
