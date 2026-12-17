@@ -8,6 +8,7 @@ import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.data.StalkerLinks
 import com.nuvio.app.livetv.data.createEpgStore
 import com.nuvio.app.livetv.model.EpgProgram
+import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.PlaylistSource
@@ -58,6 +59,13 @@ object IosLiveTvSession {
     val settings: StateFlow<LiveTvSettings> =
         prefs.settings.stateIn(scope, SharingStarted.Eagerly, LiveTvSettings())
 
+    /**
+     * Saved guide (EPG) sources as a [StateFlow]. Starts as `null` until the stored preferences
+     * have been read, then holds the list (possibly empty).
+     */
+    val epgSources: StateFlow<List<EpgSource>?> =
+        prefs.epgSources.stateIn<List<EpgSource>?>(scope, SharingStarted.Eagerly, null)
+
     init {
         // Keep Stalker portals' addresses and MACs current so saved stalker:// channel links resolve.
         scope.launch {
@@ -98,6 +106,26 @@ object IosLiveTvSession {
 
     suspend fun updatePlaylist(input: PlaylistSource) {
         repository.updatePlaylist(input)
+    }
+
+    /** Adds a standalone XMLTV guide link; the repository fetches its listings in the background. */
+    suspend fun addEpg(name: String, url: String): String = repository.addEpg(name, url)
+
+    suspend fun removeEpg(id: String) {
+        repository.removeEpg(id)
+    }
+
+    /**
+     * Turns a guide source on or off and rebuilds the guide from the saved guide files (no
+     * download unless one is missing or stale), the same path the Android app uses for its switch.
+     */
+    suspend fun setEpgEnabled(id: String, enabled: Boolean) {
+        repository.setEpgEnabled(id, enabled)
+    }
+
+    /** Re-downloads every enabled guide (playlists' own and standalone EPG sources) and re-matches it. */
+    fun refreshEpgOnly() {
+        repository.refreshEpgOnly()
     }
 
     suspend fun updateSettings(transform: (LiveTvSettings) -> LiveTvSettings) {

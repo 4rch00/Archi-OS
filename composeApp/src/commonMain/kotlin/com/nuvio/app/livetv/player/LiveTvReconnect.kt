@@ -1,5 +1,7 @@
 package com.nuvio.app.livetv.player
 
+import kotlin.concurrent.Volatile
+
 /**
  * Keeps a Live TV channel going when its stream drops: the player retries a few times, a little
  * longer apart each time, before it tells you the channel can't be played. Armed for the channel

@@ -85,10 +85,10 @@ class LiveTvViewModel(context: Context) : ViewModel() {
         viewModelScope.launch {
             if (on) {
                 prefs.addReminder(reminder)
-                com.nuvio.app.livetv.reminders.LiveTvReminders.schedule(appContext, reminder)
+                com.nuvio.app.livetv.reminders.LiveTvReminders.schedule(reminder)
             } else {
                 prefs.removeReminder(channel.key, program.startMs)
-                com.nuvio.app.livetv.reminders.LiveTvReminders.cancel(appContext, reminder)
+                com.nuvio.app.livetv.reminders.LiveTvReminders.cancel(reminder)
             }
         }
     }

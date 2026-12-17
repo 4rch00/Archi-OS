@@ -27,7 +27,7 @@ class LiveTv private constructor(context: Context) {
     val store = LiveTvChannelStore(repository, prefs)
     val onDemandDb: com.nuvio.app.livetv.ondemand.OnDemandStore by lazy { com.nuvio.app.livetv.ondemand.createOnDemandStore() }
     val onDemand by lazy { com.nuvio.app.livetv.ondemand.OnDemandRepository(onDemandDb, prefs, repository).also { it.start() } }
-    val sports by lazy { com.nuvio.app.livetv.sports.SportsRepository(appContext, prefs, repository, store, guideDb).also { it.start() } }
+    val sports by lazy { com.nuvio.app.livetv.sports.SportsRepository(prefs, repository, store, guideDb).also { it.start() } }
     val calendar by lazy { com.nuvio.app.livetv.calendar.MobileCalendar(appContext) }
     private val driveSyncLazy = lazy { com.nuvio.app.livetv.sync.LiveTvDriveSync(appContext, prefs, repository).also { it.start() } }
     val driveSync by driveSyncLazy
@@ -91,7 +91,7 @@ class LiveTv private constructor(context: Context) {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             userState.collect { state ->
                 prefs.pruneReminders(System.currentTimeMillis())
-                com.nuvio.app.livetv.reminders.LiveTvReminders.scheduleAll(context.applicationContext, state.reminders)
+                com.nuvio.app.livetv.reminders.LiveTvReminders.scheduleAll(state.reminders)
             }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
@@ -103,7 +103,7 @@ class LiveTv private constructor(context: Context) {
         }
         // Teams you follow: a reminder before each of their games, even with the app closed.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            com.nuvio.app.livetv.sports.SportsAuto.run(appContext, this@LiveTv)
+            com.nuvio.app.livetv.sports.SportsAuto.run(prefs) { sports }
         }
         // A team you follow scored, or a game you asked about finished: tell you, wherever you are.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
@@ -112,7 +112,7 @@ class LiveTv private constructor(context: Context) {
                     val sides = a.event.sides
                     val title = if (a.final) "Full time" else "${a.team.name} scored"
                     com.nuvio.app.livetv.reminders.LiveTvReminders.alert(
-                        appContext, title,
+                        title,
                         sides.joinToString("  \u2013  ") { "${it.team.abbr.ifBlank { it.team.name }} ${it.score.orEmpty()}" } +
                             "  \u00B7  ${a.league.name}",
                     )

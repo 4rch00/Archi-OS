@@ -271,9 +271,9 @@ fun SportsPage(
                 repo.toggleReminder(ev)
                 val lead = settings.remindMinutes * 60_000L
                 val r = com.nuvio.app.livetv.model.Reminder("sport:" + ev.id, SportsCatalog.league(ev.leagueId)?.name ?: sportsLabel, ev.title, ev.startMs + 2 * 60_000L - lead)
-                if (was) com.nuvio.app.livetv.reminders.LiveTvReminders.cancel(context, r)
+                if (was) com.nuvio.app.livetv.reminders.LiveTvReminders.cancel(r)
                 else {
-                    com.nuvio.app.livetv.reminders.LiveTvReminders.schedule(context, r)
+                    com.nuvio.app.livetv.reminders.LiveTvReminders.schedule(r)
                     android.widget.Toast.makeText(context, reminderToast, android.widget.Toast.LENGTH_SHORT).show()
                 }
             },

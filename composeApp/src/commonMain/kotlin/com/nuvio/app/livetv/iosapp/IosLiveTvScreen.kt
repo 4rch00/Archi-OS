@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,17 +65,18 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.data.StalkerClient
+import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.model.LiveTvLoadReport
 import com.nuvio.app.livetv.model.LiveTvSettings
 import com.nuvio.app.livetv.model.PlaylistSource
-import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class IosLiveTvTab(val label: String) {
     Channels("Channels"),
+    Guide("Guide"),
     Playlists("Playlists"),
     Settings("Settings"),
 }
@@ -87,8 +89,9 @@ private enum class AddSourceMode(val label: String) {
 
 /**
  * The Live TV screen for iOS: the Channels tab (group filter, search, in-screen player), the
- * Playlists tab (add M3U / Xtream / Stalker sources, refresh, enable/disable, remove) and a small
- * Settings tab. All data and downloads come from the shared Live TV stack via [IosLiveTvSession].
+ * Guide tab (what's on now and next from the EPG), the Playlists tab (add M3U / Xtream / Stalker
+ * sources and XMLTV guide links, refresh, enable/disable, remove) and a small Settings tab. All
+ * data and downloads come from the shared Live TV stack via [IosLiveTvSession].
  */
 @Composable
 fun IosLiveTvScreen(
@@ -102,12 +105,15 @@ fun IosLiveTvScreen(
     val settings by session.settings.collectAsState()
     val status by session.status.collectAsState()
     val programs by session.programs.collectAsState()
+    val epgSources by session.epgSources.collectAsState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
 
     var selectedTab by remember { mutableStateOf(IosLiveTvTab.Channels) }
     // Kept on the screen so the filter survives opening the player or another tab for a moment.
     var channelQuery by remember { mutableStateOf("") }
     var channelGroup by remember { mutableStateOf<String?>(null) }
+    // Guide view option: leave out channels that have no listings for now or next.
+    var hideGuideWithoutPrograms by remember { mutableStateOf(false) }
     var playingChannel by remember { mutableStateOf<LiveChannel?>(null) }
     var banner by remember { mutableStateOf<LtvBanner?>(null) }
     var bannerSerial by remember { mutableStateOf(0) }
@@ -115,6 +121,10 @@ fun IosLiveTvScreen(
     var addSubmitting by remember { mutableStateOf(false) }
     var addError by remember { mutableStateOf<String?>(null) }
     var confirmRemove by remember { mutableStateOf<PlaylistSource?>(null) }
+    var showAddEpg by remember { mutableStateOf(false) }
+    var addEpgSubmitting by remember { mutableStateOf(false) }
+    var addEpgError by remember { mutableStateOf<String?>(null) }
+    var confirmRemoveEpg by remember { mutableStateOf<EpgSource?>(null) }
 
     fun notify(text: String, isError: Boolean = false) {
         banner = LtvBanner(text = text, isError = isError)
@@ -143,6 +153,16 @@ fun IosLiveTvScreen(
         } else {
             session.refresh()
             notify("Refreshing playlists and guide…")
+        }
+    }
+
+    // Re-downloads only the guides (standalone EPG sources and the playlists' own url-tvg/xmltv links).
+    val refreshGuide: () -> Unit = {
+        if (playlists.isNullOrEmpty() && epgSources.isNullOrEmpty()) {
+            notify("Nothing to refresh yet. Add a playlist or a guide source first.")
+        } else {
+            session.refreshEpgOnly()
+            notify("Refreshing guide…")
         }
     }
 
@@ -249,8 +269,31 @@ fun IosLiveTvScreen(
                             onChannelClick = openChannel,
                         )
 
+                        IosLiveTvTab.Guide -> IosLiveTvGuideTab(
+                            channels = channels,
+                            playlists = playlists,
+                            programs = programs,
+                            status = status,
+                            settings = settings,
+                            query = channelQuery,
+                            selectedGroup = channelGroup,
+                            hideWithoutGuide = hideGuideWithoutPrograms,
+                            onQueryChange = { channelQuery = it },
+                            onSelectedGroupChange = { channelGroup = it },
+                            onHideWithoutGuideChange = { hideGuideWithoutPrograms = it },
+                            bottomPadding = bottomPadding,
+                            onAddSource = {
+                                addError = null
+                                showAddSheet = true
+                            },
+                            onOpenPlaylists = { selectedTab = IosLiveTvTab.Playlists },
+                            onRefresh = refreshEverything,
+                            onChannelClick = openChannel,
+                        )
+
                         IosLiveTvTab.Playlists -> IosLiveTvPlaylistsTab(
                             playlists = playlists,
+                            epgSources = epgSources,
                             status = status,
                             refreshing = refreshing,
                             bottomPadding = bottomPadding,
@@ -290,6 +333,26 @@ fun IosLiveTvScreen(
                                 }
                             },
                             onRemoveRequest = { source -> confirmRemove = source },
+                            onAddEpg = {
+                                addEpgError = null
+                                showAddEpg = true
+                            },
+                            onRefreshGuide = refreshGuide,
+                            onToggleEpgEnabled = { source, enabled ->
+                                scope.launch {
+                                    try {
+                                        session.setEpgEnabled(source.id, enabled)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Throwable) {
+                                        notify(
+                                            "Couldn't update \"${source.name.ifBlank { "Guide" }}\": ${e.message ?: "unknown error"}",
+                                            isError = true,
+                                        )
+                                    }
+                                }
+                            },
+                            onRemoveEpgRequest = { source -> confirmRemoveEpg = source },
                         )
 
                         IosLiveTvTab.Settings -> IosLiveTvSettingsTab(
@@ -302,6 +365,7 @@ fun IosLiveTvScreen(
                             onShowLogosChange = { checked -> saveSettings { it.copy(showChannelLogos = checked) } },
                             onShowNumbersChange = { checked -> saveSettings { it.copy(showChannelNumbers = checked) } },
                             onShowGroupCountsChange = { checked -> saveSettings { it.copy(showGroupCounts = checked) } },
+                            onUse24HourClockChange = { checked -> saveSettings { it.copy(use24HourClock = checked) } },
                         )
                     }
                 }
@@ -364,6 +428,66 @@ fun IosLiveTvScreen(
                 onDismiss = { confirmRemove = null },
             )
         }
+
+        if (showAddEpg) {
+            IosAddEpgDialog(
+                submitting = addEpgSubmitting,
+                error = addEpgError,
+                onDismiss = {
+                    if (!addEpgSubmitting) {
+                        showAddEpg = false
+                        addEpgError = null
+                    }
+                },
+                onSubmit = { name, url ->
+                    if (!addEpgSubmitting) {
+                        addEpgSubmitting = true
+                        addEpgError = null
+                        scope.launch {
+                            try {
+                                session.addEpg(name, PlaylistSource.completePlaylistAddress(url))
+                                addEpgSubmitting = false
+                                showAddEpg = false
+                                notify("Added \"${name.ifBlank { "EPG" }}\". Fetching the guide…")
+                            } catch (e: CancellationException) {
+                                addEpgSubmitting = false
+                                throw e
+                            } catch (e: Throwable) {
+                                addEpgError = e.message?.takeIf { it.isNotBlank() } ?: "Couldn't add the guide."
+                                addEpgSubmitting = false
+                            }
+                        }
+                    }
+                },
+            )
+        }
+
+        confirmRemoveEpg?.let { target ->
+            val label = target.name.ifBlank { "Guide" }
+            LtvConfirmDialog(
+                title = "Remove \"$label\"?",
+                message = "Channels using this guide lose its listings straight away. You can add the guide again later.",
+                confirmText = "Remove",
+                destructive = true,
+                onConfirm = {
+                    confirmRemoveEpg = null
+                    scope.launch {
+                        try {
+                            session.removeEpg(target.id)
+                            notify("Removed \"$label\"")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            notify(
+                                "Couldn't remove \"$label\": ${e.message ?: "unknown error"}",
+                                isError = true,
+                            )
+                        }
+                    }
+                },
+                onDismiss = { confirmRemoveEpg = null },
+            )
+        }
     }
 }
 
@@ -398,22 +522,13 @@ private fun playlistKindLabel(source: PlaylistSource): String = when {
 }
 
 /** Just the server part of a source for the subtitle under its name. */
-private fun playlistHost(source: PlaylistSource): String {
-    val raw = when {
+private fun playlistHost(source: PlaylistSource): String = urlHostLabel(
+    when {
         source.isStalker -> source.stalkerPortal
         source.isXtream -> source.xtreamServer
         else -> source.url
-    }.trim()
-    if (raw.isBlank()) return ""
-    return runCatching {
-        val address = if (raw.contains("://")) raw else "http://$raw"
-        val parsed = Url(address)
-        val port = parsed.specifiedPort
-        val host = if (port > 0 && port != 80 && port != 443) "${parsed.host}:$port" else parsed.host
-        host.takeIf { it.isNotBlank() } ?: raw
-    }.getOrNull()?.takeIf { it.isNotBlank() }
-        ?: raw.substringAfter("://").substringBefore('/')
-}
+    },
+)
 
 /** Keeps the HTTPS switch in step with a typed or pasted address; null leaves it as the user set it. */
 private fun syncHttpsFromAddress(text: String): Boolean? {
@@ -495,7 +610,7 @@ private fun IosLiveTvTopBar(
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             IosLiveTvTab.entries.forEach { item ->
@@ -636,11 +751,7 @@ private fun IosChannelBrowser(
     onRefresh: () -> Unit,
     onChannelClick: (LiveChannel) -> Unit,
 ) {
-    val groups = remember(channels) {
-        channels.groupBy { it.group.ifBlank { "Other" } }
-            .map { entry -> entry.key to entry.value.size }
-            .sortedBy { it.first.lowercase() }
-    }
+    val groups = remember(channels) { liveTvGroupCounts(channels) }
     LaunchedEffect(groups, selectedGroup) {
         if (selectedGroup != null && groups.none { it.first == selectedGroup }) onSelectedGroupChange(null)
     }
@@ -739,6 +850,7 @@ private fun IosChannelBrowser(
 @Composable
 private fun IosLiveTvPlaylistsTab(
     playlists: List<PlaylistSource>?,
+    epgSources: List<EpgSource>?,
     status: LiveTvStatus,
     refreshing: Boolean,
     bottomPadding: Dp,
@@ -747,22 +859,14 @@ private fun IosLiveTvPlaylistsTab(
     onToggleEnabled: (PlaylistSource, Boolean) -> Unit,
     onRefreshPlaylist: (PlaylistSource) -> Unit,
     onRemoveRequest: (PlaylistSource) -> Unit,
+    onAddEpg: () -> Unit,
+    onRefreshGuide: () -> Unit,
+    onToggleEpgEnabled: (EpgSource, Boolean) -> Unit,
+    onRemoveEpgRequest: (EpgSource) -> Unit,
 ) {
     val sources = playlists
     if (sources == null) {
         LtvLoadingState(modifier = Modifier.fillMaxSize(), label = "Loading…")
-        return
-    }
-    if (sources.isEmpty()) {
-        LtvEmptyState(
-            icon = Icons.Default.Add,
-            title = "No sources yet",
-            message = "Add an M3U playlist link, an Xtream Codes login or a Stalker portal. Each source's channels then appear in the Channels tab.",
-            actionText = "Add source",
-            actionIcon = Icons.Default.Add,
-            onAction = onAddSource,
-            modifier = Modifier.fillMaxSize(),
-        )
         return
     }
     LazyColumn(
@@ -778,7 +882,7 @@ private fun IosLiveTvPlaylistsTab(
                 val totalChannels = sources.sumOf { it.channelCount }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Sources",
+                        text = "Playlists",
                         color = LiveTvIosColors.text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
@@ -804,18 +908,91 @@ private fun IosLiveTvPlaylistsTab(
                 LtvLoadingBanner(text = status.message?.takeIf { it.isNotBlank() } ?: "Updating playlists and guide…")
             }
         }
-        items(sources, key = { source -> source.id }) { source ->
-            LtvPlaylistCard(
-                source = source,
-                refreshing = refreshing,
-                onToggleEnabled = { enabled -> onToggleEnabled(source, enabled) },
-                onRefresh = { onRefreshPlaylist(source) },
-                onRemove = { onRemoveRequest(source) },
-            )
+        if (sources.isEmpty()) {
+            item(key = "playlists-empty") {
+                LtvInlineEmptyCard(
+                    title = "No playlists yet",
+                    message = "Add an M3U playlist link, an Xtream Codes login or a Stalker portal. Each source's channels then appear in the Channels and Guide tabs.",
+                    actionText = "Add source",
+                    actionIcon = Icons.Default.Add,
+                    onAction = onAddSource,
+                )
+            }
+        } else {
+            items(sources, key = { source -> "playlist:${source.id}" }) { source ->
+                LtvPlaylistCard(
+                    source = source,
+                    refreshing = refreshing,
+                    onToggleEnabled = { enabled -> onToggleEnabled(source, enabled) },
+                    onRefresh = { onRefreshPlaylist(source) },
+                    onRemove = { onRemoveRequest(source) },
+                )
+            }
         }
+
+        // ---- Guide (EPG) sources ----
+        item(key = "epg-header") {
+            Column(Modifier.padding(top = 8.dp)) {
+                val epgs = epgSources
+                Text(
+                    text = "Guide (EPG) sources",
+                    color = LiveTvIosColors.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = when {
+                        epgs == null -> "Loading…"
+                        epgs.isEmpty() -> "No guide sources added"
+                        else -> {
+                            val enabledCount = epgs.count { it.enabled }
+                            "${epgs.size} source${if (epgs.size == 1) "" else "s"}" +
+                                if (enabledCount in 1 until epgs.size) " · $enabledCount on" else ""
+                        }
+                    },
+                    color = LiveTvIosColors.textSecondary,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LtvPillButton(text = "Add EPG", onClick = onAddEpg, icon = Icons.Default.Add, accent = true)
+                    LtvPillButton(
+                        text = if (refreshing) "Updating…" else "Refresh guide",
+                        onClick = onRefreshGuide,
+                        icon = Icons.Default.Refresh,
+                        enabled = !refreshing,
+                    )
+                }
+            }
+        }
+        val epgs = epgSources
+        if (epgs == null) {
+            item(key = "epg-loading") {
+                LtvLoadingBanner(text = "Loading guide sources…")
+            }
+        } else if (epgs.isEmpty()) {
+            item(key = "epg-empty") {
+                LtvInlineEmptyCard(
+                    title = "No guide sources yet",
+                    message = "Playlists with a guide link (url-tvg) update the guide automatically. Add an XMLTV guide link here to fill in channels that have no listings.",
+                )
+            }
+        } else {
+            items(epgs, key = { source -> "epg:${source.id}" }) { source ->
+                LtvEpgSourceCard(
+                    source = source,
+                    onToggleEnabled = { enabled -> onToggleEpgEnabled(source, enabled) },
+                    onRemove = { onRemoveEpgRequest(source) },
+                )
+            }
+        }
+
         item(key = "playlists-note") {
             Text(
-                text = "Guide (EPG) sources, On Demand and recordings aren't part of this iOS build yet.",
+                text = "On Demand and recordings aren't part of this iOS build yet.",
                 color = LiveTvIosColors.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
@@ -939,6 +1116,7 @@ private fun IosLiveTvSettingsTab(
     onShowLogosChange: (Boolean) -> Unit,
     onShowNumbersChange: (Boolean) -> Unit,
     onShowGroupCountsChange: (Boolean) -> Unit,
+    onUse24HourClockChange: (Boolean) -> Unit,
 ) {
     Column(
         Modifier
@@ -969,6 +1147,14 @@ private fun IosLiveTvSettingsTab(
                 onCheckedChange = onShowGroupCountsChange,
             )
         }
+        LtvSettingsSection(title = "Guide") {
+            LtvSwitchRow(
+                title = "Use 24-hour clock",
+                description = "Show programme times as 20:05 instead of 8:05 PM.",
+                checked = settings.use24HourClock,
+                onCheckedChange = onUse24HourClockChange,
+            )
+        }
         LtvSettingsSection(title = "Status") {
             LtvInfoRow(title = "Sources", value = playlists?.size?.toString() ?: "—")
             LtvDivider()
@@ -992,8 +1178,8 @@ private fun IosLiveTvSettingsTab(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "This is the first iOS Live TV milestone: channels, playlists and in-app playback. " +
-                "The guide (EPG), favorites, recordings, catch-up, On Demand, Sports and parental controls are not available yet.",
+            text = "This iOS build has channels, playlists, the guide (EPG) and in-app playback. " +
+                "Favorites, recordings, catch-up, On Demand, Sports and parental controls are not available yet.",
             color = LiveTvIosColors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,

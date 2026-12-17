@@ -42,12 +42,12 @@ internal class LiveTvNotificationPermission(
 internal fun rememberLiveTvNotificationPermission(): LiveTvNotificationPermission {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    var canNotify by remember(context) { mutableStateOf(LiveTvReminders.canNotify(context)) }
+    var canNotify by remember(context) { mutableStateOf(LiveTvReminders.canNotify()) }
     val notificationsOff = stringResource(Res.string.live_tv_ui_notifications_are_off_turn_them_on_in_system_settings_to_get)
 
     // Coming back from the system settings (or the permission dialog) should update the row.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        canNotify = LiveTvReminders.canNotify(context)
+        canNotify = LiveTvReminders.canNotify()
     }
 
     val launcher = rememberLauncherForActivityResult(
@@ -64,7 +64,7 @@ internal fun rememberLiveTvNotificationPermission(): LiveTvNotificationPermissio
     }
 
     val ask: () -> Unit = {
-        LiveTvReminders.ensureChannels(context)
+        LiveTvReminders.ensureChannels()
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED

@@ -338,6 +338,50 @@ internal fun LtvErrorState(
     )
 }
 
+/** Compact empty card for a section inside a scrolling list (e.g. playlists with no sources yet). */
+@Composable
+internal fun LtvInlineEmptyCard(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    actionText: String? = null,
+    actionIcon: ImageVector? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(LiveTvIosColors.surface)
+            .border(1.dp, LiveTvIosColors.border, shape)
+            .padding(16.dp),
+    ) {
+        Text(
+            text = title,
+            color = LiveTvIosColors.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = message,
+            color = LiveTvIosColors.textSecondary,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
+        if (actionText != null && onAction != null) {
+            Spacer(Modifier.height(12.dp))
+            LtvPillButton(
+                text = actionText,
+                onClick = onAction,
+                icon = actionIcon,
+                accent = true,
+            )
+        }
+    }
+}
+
 // ---- Inline banners ----------------------------------------------------------
 
 /** Compact row with a spinner for a refresh that is running while old content stays on screen. */

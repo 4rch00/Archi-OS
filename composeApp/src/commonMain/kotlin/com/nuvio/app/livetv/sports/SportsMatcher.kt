@@ -6,6 +6,9 @@ import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.sports.SportsCatalog.hasWord
 import com.nuvio.app.livetv.sports.SportsCatalog.norm
+import com.nuvio.app.music.engine.data.platformLocaleTag
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 /**
  * Finds which of your channels show each game, in four ways (best first):
@@ -44,13 +47,12 @@ internal class SportsMatcher(private val db: EpgStore) {
         names: List<Pair<LiveChannel, String>>,
         block: (LiveChannel, String) -> Unit
     ) {
-        val hits = java.util.BitSet(names.size)
-        for (tok in tokens) index[tok]?.forEach { hits.set(it) }
-        var i = hits.nextSetBit(0)
-        while (i >= 0) {
+        val hits = BooleanArray(names.size)
+        for (tok in tokens) index[tok]?.forEach { hits[it] = true }
+        for (i in names.indices) {
+            if (!hits[i]) continue
             val (ch, nn) = names[i]
             block(ch, nn)
-            i = hits.nextSetBit(i + 1)
         }
     }
 
@@ -88,7 +90,7 @@ internal class SportsMatcher(private val db: EpgStore) {
     fun match(input: Input): Result {
         val byKey = input.channels.associateBy { it.key }
         val rank = preferenceRank(input.settings)
-        val tStart = System.currentTimeMillis()
+        val tStart = Clock.System.now().toEpochMilliseconds()
         val nd0 = nameData(input.channels)
         val names = nd0.names
         val tokenIndex = nd0.tokenIndex
@@ -225,7 +227,7 @@ internal class SportsMatcher(private val db: EpgStore) {
             }
         }
         byGuide = found.size
-        val tGuide = System.currentTimeMillis()
+        val tGuide = Clock.System.now().toEpochMilliseconds()
 
         // ---- 2. The channel's own name.
         for (ev in teamEvents) {
@@ -249,7 +251,7 @@ internal class SportsMatcher(private val db: EpgStore) {
             }
         }
 
-        val tNames = System.currentTimeMillis()
+        val tNames = Clock.System.now().toEpochMilliseconds()
 
         // ---- 3. The network ESPN lists, with a sports show on at the time.
         val networkEvents = teamEvents.filter { it.broadcasts.isNotEmpty() && it.startMs > input.now - 5 * HOUR }
@@ -362,7 +364,7 @@ internal class SportsMatcher(private val db: EpgStore) {
             "${ev.title.take(32)}: looked for ${t?.leagueWords?.joinToString("/")}, " +
                 "channels named like that ${names.count { (_, nn) -> t?.leagueInName(nn) == true }}, matched ${out[ev.id]?.size ?: 0}"
         }
-        val tEnd = System.currentTimeMillis()
+        val tEnd = Clock.System.now().toEpochMilliseconds()
         val summary = "Sports: ${wanted.size} games and events in the next day or so · channels found for ${out.size} " +
             "(guide $byGuide, channel names $byName, networks $byNetwork) · ${input.channels.size} channels searched in " +
             "${(tEnd - tStart) / 1000} s (guide ${(tGuide - tStart) / 1000}, names ${(tNames - tGuide) / 1000}, networks ${(tEnd - tNames) / 1000})" +
@@ -808,7 +810,7 @@ internal class SportsMatcher(private val db: EpgStore) {
             val words = ChannelRegionCodes.words(SportsCatalog.regionOf(settings))
             // Channels in another language than the TV's go below the rest (a Spanish feed of the
             // game isn't what most English speakers want first). Your own groups still come first.
-            val myLanguage = java.util.Locale.getDefault().language.lowercase()
+            val myLanguage = platformLocaleTag().substringBefore('-').substringBefore('_').lowercase()
             return { ch ->
                 when {
                     groups.isNotEmpty() && ch.group.lowercase().trim() in groups -> 2
