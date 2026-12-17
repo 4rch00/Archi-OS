@@ -4055,6 +4055,8 @@
     <string name="youtube_continue_watching">Lanjutkan menonton di YouTube</string>
     <string name="youtube_settings_continue_watching">Tampilkan di Beranda</string>
     <string name="youtube_settings_continue_watching_description">Tambahkan video yang Anda mulai di OneTube ke baris Lanjutkan Menonton di Beranda.</string>
+    <string name="youtube_settings_legacy_watch">Halaman tontonan lama</string>
+    <string name="youtube_settings_legacy_watch_description">Buka video di pemutar penuh, bukan halaman sebaris</string>
     <string name="youtube_continue_unavailable">Video ini tidak dapat dilanjutkan saat ini.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Simpan rekaman ke SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Salin rekaman baru ke berbagi jaringan saat rekaman dibuat.</string>

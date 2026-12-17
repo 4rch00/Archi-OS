@@ -4074,6 +4074,8 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="youtube_continue_watching">YouTube'da izlemeye devam et</string>
     <string name="youtube_settings_continue_watching">Ana sayfada göster</string>
     <string name="youtube_settings_continue_watching_description">OneTube'da başladığınız videoları ana sayfadaki &quot;İzlemeye devam et&quot; satırına ekleyin.</string>
+    <string name="youtube_settings_legacy_watch">Eski izleme sayfası</string>
+    <string name="youtube_settings_legacy_watch_description">Videoları satır içi sayfa yerine tam oynatıcıda aç</string>
     <string name="youtube_continue_unavailable">Bu video şu anda devam ettirilemiyor.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Kayıtları SMB'ye kaydet</string>
     <string name="live_tv_ui_smb_mirror_description">Yeni kayıtları oluşturulurken bir ağ paylaşımına kopyala.</string>

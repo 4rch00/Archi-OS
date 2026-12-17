@@ -4055,6 +4055,8 @@
     <string name="youtube_continue_watching">YouTube پر دیکھنا جاری رکھیں</string>
     <string name="youtube_settings_continue_watching">ہوم پر دکھائیں</string>
     <string name="youtube_settings_continue_watching_description">OneTube میں شروع کی گئی ویڈیوز کو ہوم پر &quot;دیکھنا جاری رکھیں&quot; قطار میں شامل کریں۔</string>
+    <string name="youtube_settings_legacy_watch">پرانی دیکھنے کی صفحہ</string>
+    <string name="youtube_settings_legacy_watch_description">ویڈیوز کو ان لائن صفحے کے بجائے مکمل پلیئر میں کھولیں</string>
     <string name="youtube_continue_unavailable">یہ ویڈیو ابھی جاری نہیں کی جا سکتی۔</string>
     <string name="live_tv_ui_save_recordings_to_smb">ریکارڈنگز SMB پر محفوظ کریں</string>
     <string name="live_tv_ui_smb_mirror_description">نئی ریکارڈنگز بنتے وقت ہی انہیں نیٹ ورک شیئر پر کاپی کریں۔</string>

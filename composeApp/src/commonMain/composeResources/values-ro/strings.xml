@@ -4055,6 +4055,8 @@
     <string name="youtube_continue_watching">Continuă vizionarea pe YouTube</string>
     <string name="youtube_settings_continue_watching">Afișează pe Acasă</string>
     <string name="youtube_settings_continue_watching_description">Adaugă videoclipurile începute în OneTube într-un rând „Continuă vizionarea” pe Acasă.</string>
+    <string name="youtube_settings_legacy_watch">Pagina veche de vizionare</string>
+    <string name="youtube_settings_legacy_watch_description">Deschide videoclipurile în playerul complet în loc de pagina integrată</string>
     <string name="youtube_continue_unavailable">Acest videoclip nu poate fi reluat acum.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Salvează înregistrările pe SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Copiază înregistrările noi pe un partaj de rețea în timp ce sunt create.</string>

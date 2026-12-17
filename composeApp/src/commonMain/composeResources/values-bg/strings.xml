@@ -4151,6 +4151,8 @@
     <string name="youtube_continue_watching">Продължи гледането в YouTube</string>
     <string name="youtube_settings_continue_watching">Показвай в начало</string>
     <string name="youtube_settings_continue_watching_description">Добавяй видеоклиповете, които си започнал в OneTube, в ред „Продължи гледането“ на началния екран.</string>
+    <string name="youtube_settings_legacy_watch">Старата страница за гледане</string>
+    <string name="youtube_settings_legacy_watch_description">Отваряйте видеоклиповете в пълния плейър вместо вградената страница за гледане</string>
     <string name="youtube_continue_unavailable">Този видеоклип не може да бъде продължен сега.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Запазване на записите в SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Копирай новите записи към мрежово споделяне, докато се създават.</string>

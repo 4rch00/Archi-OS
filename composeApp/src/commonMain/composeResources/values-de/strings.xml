@@ -4057,6 +4057,8 @@
     <string name="youtube_continue_watching">Auf YouTube weiterschauen</string>
     <string name="youtube_settings_continue_watching">Auf Startseite anzeigen</string>
     <string name="youtube_settings_continue_watching_description">Videos, die du in OneTube begonnen hast, in einer Zeile „Weiterschauen“ auf der Startseite anzeigen.</string>
+    <string name="youtube_settings_legacy_watch">Alte Wiedergabeseite</string>
+    <string name="youtube_settings_legacy_watch_description">Videos im vollständigen Player öffnen statt auf der Inline-Wiedergabeseite</string>
     <string name="youtube_continue_unavailable">Dieses Video kann gerade nicht fortgesetzt werden.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Aufnahmen auf SMB speichern</string>
     <string name="live_tv_ui_smb_mirror_description">Neue Aufnahmen während der Erstellung auf eine Netzwerkfreigabe spiegeln.</string>

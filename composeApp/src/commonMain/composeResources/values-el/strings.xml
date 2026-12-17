@@ -4099,6 +4099,8 @@
     <string name="youtube_continue_watching">Συνέχεια παρακολούθησης στο YouTube</string>
     <string name="youtube_settings_continue_watching">Εμφάνιση στην αρχική</string>
     <string name="youtube_settings_continue_watching_description">Προσθέστε τα βίντεο που ξεκινήσατε στο OneTube σε μια σειρά «Συνέχεια παρακολούθησης» στην αρχική.</string>
+    <string name="youtube_settings_legacy_watch">Παλιά σελίδα παρακολούθησης</string>
+    <string name="youtube_settings_legacy_watch_description">Άνοιγμα βίντεο στο πλήρες πρόγραμμα αναπαραγωγής αντί για την ενσωματωμένη σελίδα</string>
     <string name="youtube_continue_unavailable">Δεν είναι δυνατή η συνέχιση αυτού του βίντεο αυτή τη στιγμή.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Αποθήκευση εγγραφών στο SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Αντιγραφή των νέων εγγραφών σε κοινόχρηστο χώρο δικτύου κατά τη δημιουργία τους.</string>

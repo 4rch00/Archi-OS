@@ -4063,6 +4063,8 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="youtube_continue_watching">Fortsett å se på YouTube</string>
     <string name="youtube_settings_continue_watching">Vis på Hjem</string>
     <string name="youtube_settings_continue_watching_description">Legg til videoer du har startet i OneTube i en «Fortsett å se»-rad på Hjem.</string>
+    <string name="youtube_settings_legacy_watch">Gammel visningsside</string>
+    <string name="youtube_settings_legacy_watch_description">Åpne videoer i hele spilleren i stedet for den innebygde visningssiden</string>
     <string name="youtube_continue_unavailable">Denne videoen kan ikke gjenopptas akkurat nå.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Lagre opptak til SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Kopier nye opptak til en nettverksdeling mens de lages.</string>

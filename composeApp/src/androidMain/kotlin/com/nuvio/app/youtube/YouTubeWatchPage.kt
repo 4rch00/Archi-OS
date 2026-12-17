@@ -48,6 +48,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -114,12 +116,18 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.nuvio.app.features.youtube.WatchFullscreenState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.detail_comments_title
 import nuvio.composeapp.generated.resources.music_ui_like
+import nuvio.composeapp.generated.resources.player_cast
+import nuvio.composeapp.generated.resources.player_cast_casting_to
 import nuvio.composeapp.generated.resources.settings_stream_badge_position_top
 import nuvio.composeapp.generated.resources.youtube_ui_dislike
 import nuvio.composeapp.generated.resources.youtube_ui_newest
@@ -247,6 +255,38 @@ internal fun YouTubeWatchPage(
                 YouTubeProgress.record(context, playable.videoId, player.currentPosition, player.duration.coerceAtLeast(0L))
             }
         }
+    }
+    // Casting: connecting a device (or opening another video while casting) sends the video to the
+    // Cast device and pauses this phone; leaving Cast picks playback up here where the device got to.
+    // The live flag comes from the stream: OneTube's live streams are plain HLS URLs, finished
+    // videos play from the app's own loopback manifest.
+    val castUi by com.nuvio.app.features.cast.CastHost.ui.collectAsStateWithLifecycle()
+    val casting = castUi != null
+    val castLive = oneTubeVideoIdFromSourceUrl(playable.url) == null
+    LaunchedEffect(casting, playable.videoId) {
+        if (!casting) return@LaunchedEffect
+        val sent = com.nuvio.app.features.cast.CastHost.load?.invoke(
+            com.nuvio.app.features.cast.CastLoad(
+                url = playable.url,
+                headers = playable.headers,
+                title = info?.title?.takeIf { it.isNotBlank() } ?: playable.title,
+                subtitle = info?.author,
+                poster = playable.poster,
+                positionMs = holder.player.currentPosition.coerceAtLeast(0L),
+                live = castLive,
+            ),
+        ) == true
+        if (!sent) com.nuvio.app.features.cast.CastHost.stop?.invoke()
+    }
+    LaunchedEffect(casting, playable.videoId) { if (casting) holder.player.pause() }
+    var wasCasting by remember { mutableStateOf(false) }
+    LaunchedEffect(casting) {
+        if (!casting && wasCasting) {
+            val back = com.nuvio.app.features.cast.CastHost.lastPositionMs
+            if (!castLive && back > 0L) holder.player.seekTo(back)
+            holder.player.play()
+        }
+        wasCasting = casting
     }
     BackHandler { onClose() }
 
@@ -999,13 +1039,47 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     var onEnded: (() -> Unit)? = null
     var errorMessage by mutableStateOf<String?>(null)
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) onEnded?.invoke()
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-            errorMessage = error.message ?: error.errorCodeName
+            val videoId = loadedVideoId
+            // Any OneTube playback error drops the cached links, so opening the video again
+            // asks YouTube anew instead of failing the same way at once.
+            if (videoId != null) OneTubeStreamRefresh.forget(videoId)
+            val refused = error.findInvalidResponseCodeException()?.responseCode == 403
+            if (videoId != null && refused && OneTubeStreamRefresh.takeAttempt(videoId)) {
+                val savedPosition = player.currentPosition.coerceAtLeast(0L)
+                android.util.Log.i(
+                    "OneTubeWatch",
+                    "video $videoId got 403 from client=${OneTubeStreamRefresh.clientFor(videoId)} " +
+                        "at ${savedPosition}ms; fetching new links",
+                )
+                errorMessage = "Stream links expired. Looking the video up again…"
+                scope.launch {
+                    val fresh = OneTubeStreamRefresh.refresh(videoId)
+                    if (fresh == null) {
+                        android.util.Log.w("OneTubeWatch", "video $videoId: no new links")
+                        errorMessage = oneTubeErrorMessage(error.message ?: error.errorCodeName, videoId)
+                        return@launch
+                    }
+                    android.util.Log.i(
+                        "OneTubeWatch",
+                        "video $videoId: new links from client=${OneTubeStreamRefresh.clientFor(videoId)}",
+                    )
+                    if (loadedVideoId == videoId) {
+                        // Only a finished video resumes at its old position; a live stream starts live.
+                        val resumeAt = if (oneTubeVideoIdFromSourceUrl(fresh.url) != null) savedPosition else 0L
+                        play(fresh, startAtMs = resumeAt)
+                    }
+                }
+                return
+            }
+            errorMessage = oneTubeErrorMessage(error.message ?: error.errorCodeName, videoId)
         }
     }
 
@@ -1015,16 +1089,17 @@ internal class WatchPlayerHolder(context: android.content.Context) {
 
     private var loadedVideoId: String? = null
 
-    fun play(playable: YtPlayable) {
+    fun play(playable: YtPlayable, startAtMs: Long? = null) {
         // Reopening the same video (miniplayer expand) resumes in place instead of restarting.
-        if (playable.videoId == loadedVideoId && player.playbackState != Player.STATE_IDLE) {
+        if (startAtMs == null && playable.videoId == loadedVideoId && player.playbackState != Player.STATE_IDLE) {
             player.playWhenReady = true
             return
         }
         loadedVideoId = playable.videoId
         errorMessage = null
         player.setMediaItem(MediaItem.fromUri(playable.url))
-        if (playable.startPositionMs > 0L) player.seekTo(playable.startPositionMs)
+        val startMs = startAtMs ?: playable.startPositionMs
+        if (startMs > 0L) player.seekTo(startMs)
         player.prepare()
         player.playWhenReady = true
     }
@@ -1037,10 +1112,15 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     }
 
     fun release() {
+        scope.cancel()
         player.removeListener(listener)
         player.release()
     }
 }
+
+/** Adds the OneTube client to an error message, so a screenshot of it says which client failed. */
+private fun oneTubeErrorMessage(message: String, videoId: String?): String =
+    videoId?.let { OneTubeStreamRefresh.errorDetail(it) }?.let { "$message\n\n$it" } ?: message
 
 /**
  * The floating miniplayer the watch page shrinks into (official app behavior): the video keeps
@@ -1195,6 +1275,7 @@ private fun WatchPlayerSurface(
     var seekFlash by remember(playable.videoId) { mutableStateOf(0L to 0L) }
     var dragInfo by remember(playable.videoId) { mutableStateOf<String?>(null) }
     var barDragging by remember(playable.videoId) { mutableStateOf(false) }
+    val castUi by com.nuvio.app.features.cast.CastHost.ui.collectAsStateWithLifecycle()
     val brightnessLabel = stringResource(Res.string.youtube_watch_brightness)
     val volumeLabel = stringResource(Res.string.youtube_watch_volume)
     val surfaceContext = LocalContext.current
@@ -1509,6 +1590,19 @@ private fun WatchPlayerSurface(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    // Only where casting exists (Google Cast or DLNA on the phone), like the full player.
+                    com.nuvio.app.features.cast.CastHost.chooser?.let { openChooser ->
+                        IconButton(onClick = {
+                            controlsTouch = System.currentTimeMillis()
+                            openChooser()
+                        }) {
+                            Icon(
+                                if (castUi != null) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                                contentDescription = stringResource(Res.string.player_cast),
+                                tint = Color.White,
+                            )
+                        }
+                    }
                     IconButton(onClick = {
                         showSubtitles = true
                         controlsTouch = System.currentTimeMillis()
@@ -1656,6 +1750,71 @@ private fun WatchPlayerSurface(
                     Modifier.fillMaxWidth((positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f))
                         .height(2.dp).background(Color(0xFFFF0033)),
                 )
+            }
+        }
+        // While casting, the Cast overlay covers the picture: the device's state and controls.
+        castUi?.let { ui ->
+            val castLive = oneTubeVideoIdFromSourceUrl(playable.url) == null
+            // Swallows touches so the faded player gestures underneath can't seek or zoom the phone's
+            // paused picture while the overlay is up; the overlay's own buttons still get their taps.
+            Box(
+                Modifier.fillMaxSize().background(Color(0xF2000000))
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}, onDoubleTap = {}) },
+            ) {
+                if (fullscreen) {
+                    com.nuvio.app.features.cast.CastOverlay(
+                        ui = ui,
+                        title = playable.title,
+                        live = castLive,
+                    )
+                } else {
+                    // The inline surface is 16:9, shorter than the full overlay, so show the device
+                    // and the essentials here; the fullscreen button opens the rest.
+                    Column(
+                        Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            stringResource(Res.string.player_cast_casting_to, ui.deviceName),
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            playable.title,
+                            color = WatchMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        ui.message?.let {
+                            Text(
+                                it,
+                                color = Color(0xFFFFB74D),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { com.nuvio.app.features.cast.CastHost.togglePlayback?.invoke() }) {
+                                Icon(
+                                    if (ui.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                )
+                            }
+                            TextButton(onClick = { com.nuvio.app.features.cast.CastHost.stop?.invoke() }) {
+                                Text("Stop casting", color = Color(0xFFFF6B6B))
+                            }
+                        }
+                    }
+                    IconButton(onClick = onFullscreen, modifier = Modifier.align(Alignment.BottomEnd)) {
+                        Icon(Icons.Filled.Fullscreen, contentDescription = null, tint = Color.White)
+                    }
+                }
             }
         }
     }

@@ -4067,6 +4067,8 @@
     <string name="youtube_continue_watching">YouTube-இல் பார்த்ததைத் தொடரவும்</string>
     <string name="youtube_settings_continue_watching">முகப்பில் காட்டு</string>
     <string name="youtube_settings_continue_watching_description">OneTube-இல் தொடங்கிய வீடியோக்களை முகப்பில் உள்ள &quot;பார்த்ததைத் தொடரவும்&quot; வரிசையில் சேர்க்கவும்.</string>
+    <string name="youtube_settings_legacy_watch">பழைய காணும் பக்கம்</string>
+    <string name="youtube_settings_legacy_watch_description">உள்ளடக்கிய காணும் பக்கத்திற்கு பதிலாக முழு பிளேயரில் வீடியோக்களைத் திறக்கவும்</string>
     <string name="youtube_continue_unavailable">இந்த வீடியோவை இப்போது தொடர முடியாது.</string>
     <string name="live_tv_ui_save_recordings_to_smb">பதிவுகளை SMB-இல் சேமி</string>
     <string name="live_tv_ui_smb_mirror_description">புதிய பதிவுகள் உருவாகும் போதே அவற்றை நெட்வொர்க் பங்கில் நகலெடுக்கவும்.</string>

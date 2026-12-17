@@ -131,8 +131,9 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->
             YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
-            if (item.isShorts) {
+            if (item.isShorts || YouTubeSettings.legacyWatchPage(context)) {
                 // Shorts keep the fullscreen vertical player, like the official app's shorts viewer.
+                // The old watch page setting hands every video off to the full player instead.
                 onPlay(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, p.startPositionMs))
             } else {
                 watchQueue = from
@@ -326,7 +327,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     }
     }
     val mini = miniPlayable
-    if (mini != null) {
+    if (mini != null && !YouTubeSettings.legacyWatchPage(context)) {
         WatchMiniPlayer(
             holder = watchHolder,
             playable = mini,

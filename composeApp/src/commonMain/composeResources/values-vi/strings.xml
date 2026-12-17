@@ -4117,6 +4117,8 @@
     <string name="youtube_continue_watching">Tiếp tục xem trên YouTube</string>
     <string name="youtube_settings_continue_watching">Hiển thị trên Trang chủ</string>
     <string name="youtube_settings_continue_watching_description">Thêm các video bạn đã bắt đầu trên OneTube vào hàng &quot;Tiếp tục xem&quot; trên Trang chủ.</string>
+    <string name="youtube_settings_legacy_watch">Trang xem cũ</string>
+    <string name="youtube_settings_legacy_watch_description">Mở video trong trình phát đầy đủ thay vì trang xem tích hợp</string>
     <string name="youtube_continue_unavailable">Không thể tiếp tục video này ngay bây giờ.</string>
     <string name="live_tv_ui_save_recordings_to_smb">Lưu bản ghi vào SMB</string>
     <string name="live_tv_ui_smb_mirror_description">Sao chép các bản ghi mới sang thư mục chia sẻ mạng ngay khi đang ghi.</string>
