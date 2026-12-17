@@ -46,7 +46,7 @@ object MusicShareServerManager {
         runCatching {
             candidate.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
             server = candidate
-            val ip = DeviceIpAddress.get(app)
+            val ip = DeviceIpAddress.get()
             if (ip.isNullOrBlank()) {
                 _state.value = MusicShareState(
                     running = true,

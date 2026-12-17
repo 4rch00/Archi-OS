@@ -62,7 +62,7 @@ class MusicPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = true
-        MusicPlayer.init(this)
+        MusicPlayer.init()
         createChannel()
         // Satisfy the foreground start immediately; the notification is refined as tracks change.
         startForeground(NOTIFICATION_ID, buildNotification())

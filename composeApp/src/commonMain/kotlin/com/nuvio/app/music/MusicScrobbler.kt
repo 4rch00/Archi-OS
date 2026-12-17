@@ -1,25 +1,33 @@
 package com.nuvio.app.music
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.util.Log
+import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.model.Song
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import com.nuvio.app.music.engine.data.platformMd5Hex
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.forms.FormDataContent
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.parameters
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.FormBody
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.io.IOException
-import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
+import kotlinx.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.math.min
+import kotlin.time.Clock
 
 /**
  * The signed-in Last.fm account. The app key and shared secret that sign requests come from the
@@ -48,7 +56,7 @@ data class LastFmConfig(
  */
 object MusicScrobbler {
     private const val TAG = "MusicScrobbler"
-    /** Pre-encryption file; read once by [MusicSecurePreferences] and then removed. */
+    /** Pre-encryption file; read once by [MusicPrefs.openSecure] and then removed. */
     private const val LEGACY_PREFS = "nuvio_music_lastfm"
     private const val SECURE_PREFS = "nuvio_music_lastfm_secure"
     private const val PLAIN_PREFS = "nuvio_music_lastfm_plain"
@@ -60,35 +68,42 @@ object MusicScrobbler {
     private val _config = MutableStateFlow(LastFmConfig())
     val config: StateFlow<LastFmConfig> = _config.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build()
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
+    private val http by lazy {
+        HttpClient(createMusicHttpClientEngine()) {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 20_000
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 20_000
+            }
+        }
+    }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    private var prefs: SharedPreferences? = null
+    private var initialized = false
     private var started = false
     private var announcedId: String? = null
     private var scrobbledId: String? = null
     private var lastSongId: String? = null
     private var lastPositionMs = 0L
 
-    @Synchronized
-    fun init(context: Context) {
-        val app = context.applicationContext
-        val store = MusicSecurePreferences.open(app, SECURE_PREFS, PLAIN_PREFS, LEGACY_PREFS)
-        prefs = store
-        val username = store.getString(KEY_USERNAME, "").orEmpty()
+    fun init() {
+        if (initialized) return
+        initialized = true
+        MusicPrefs.openSecure(SECURE_PREFS, PLAIN_PREFS, LEGACY_PREFS)
+        val username = MusicPrefs.getString(SECURE_PREFS, KEY_USERNAME).orEmpty()
         // Older builds stored a session key without an account name. That key was signed with a
         // different app credential and can no longer be used, so don't pretend it is signed in.
-        val sessionKey = store.getString(KEY_SESSION, "").orEmpty().takeIf { username.isNotBlank() }.orEmpty()
+        val storedKey = MusicPrefs.getString(SECURE_PREFS, KEY_SESSION).orEmpty()
+        val sessionKey = storedKey.takeIf { username.isNotBlank() }.orEmpty()
         _config.value = LastFmConfig(
             username = username,
             sessionKey = sessionKey,
-            enabled = store.getBoolean(KEY_ENABLED, false)
+            enabled = MusicPrefs.getBoolean(SECURE_PREFS, KEY_ENABLED, false)
         )
-        if (sessionKey.isBlank() && store.contains(KEY_SESSION)) {
-            store.edit().remove(KEY_SESSION).remove(KEY_ENABLED).apply()
+        if (sessionKey.isBlank() && storedKey.isNotBlank()) {
+            MusicPrefs.remove(SECURE_PREFS, KEY_SESSION)
+            MusicPrefs.remove(SECURE_PREFS, KEY_ENABLED)
         }
         if (!started) {
             started = true
@@ -101,72 +116,69 @@ object MusicScrobbler {
      *
      * Returns the account name on success, or a failure carrying the message Last.fm returned.
      */
-    suspend fun login(context: Context, username: String, password: String): Result<String> =
-        withContext(Dispatchers.IO) {
-            val apiKey = MusicBuildConfig.LASTFM_API_KEY.trim()
-            val secret = MusicBuildConfig.LASTFM_SECRET.trim()
-            if (apiKey.isBlank() || secret.isBlank()) {
-                return@withContext Result.failure(
-                    IllegalStateException("Last.fm login isn't configured for this build.")
-                )
-            }
-            val name = username.trim()
-            if (name.isBlank() || password.isBlank()) {
-                return@withContext Result.failure(
-                    IllegalArgumentException("Enter your Last.fm username and password.")
-                )
-            }
-            runCatching {
-                val body = execute(
-                    params = linkedMapOf(
-                        "method" to "auth.getMobileSession",
-                        "api_key" to apiKey,
-                        "username" to name,
-                        "password" to password
-                    ),
-                    secret = secret
-                )
-                val session = JSONObject(body).getJSONObject("session")
-                val account = session.optString("name").takeIf { it.isNotBlank() } ?: name
-                val key = session.getString("key")
-                saveSession(context, account, key, enabled = true)
-                account
-            }
+    suspend fun login(username: String, password: String): Result<String> {
+        val apiKey = MusicBuildConfig.LASTFM_API_KEY.trim()
+        val secret = MusicBuildConfig.LASTFM_SECRET.trim()
+        if (apiKey.isBlank() || secret.isBlank()) {
+            return Result.failure(
+                IllegalStateException("Last.fm login isn't configured for this build.")
+            )
         }
+        val name = username.trim()
+        if (name.isBlank() || password.isBlank()) {
+            return Result.failure(
+                IllegalArgumentException("Enter your Last.fm username and password.")
+            )
+        }
+        return runCatching {
+            val body = execute(
+                params = linkedMapOf(
+                    "method" to "auth.getMobileSession",
+                    "api_key" to apiKey,
+                    "username" to name,
+                    "password" to password
+                ),
+                secret = secret
+            )
+            val root = json.parseToJsonElement(body) as? JsonObject
+            val session = root?.get("session") as? JsonObject
+            val account = session.str("name").takeIf { it.isNotBlank() } ?: name
+            val key = session.str("key")
+            check(key.isNotBlank()) { "Last.fm didn't return a session key." }
+            saveSession(account, key, enabled = true)
+            account
+        }
+    }
 
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(enabled: Boolean) {
         if (enabled && !_config.value.configured) return
-        init(context)
+        init()
         val updated = _config.value.copy(enabled = enabled)
         _config.value = updated
-        prefs?.edit()
-            ?.putBoolean(KEY_ENABLED, enabled)
-            ?.apply()
+        MusicPrefs.putBoolean(SECURE_PREFS, KEY_ENABLED, enabled)
         announcedId = null
         scrobbledId = null
     }
 
-    fun logout(context: Context) {
-        init(context)
+    fun logout() {
+        init()
         _config.value = LastFmConfig()
-        prefs?.edit()?.clear()?.apply()
+        MusicPrefs.clear(SECURE_PREFS)
         announcedId = null
         scrobbledId = null
     }
 
-    private fun saveSession(context: Context, username: String, sessionKey: String, enabled: Boolean) {
-        init(context)
+    private fun saveSession(username: String, sessionKey: String, enabled: Boolean) {
+        init()
         val updated = LastFmConfig(
             username = username,
             sessionKey = sessionKey,
             enabled = enabled
         )
         _config.value = updated
-        prefs?.edit()
-            ?.putString(KEY_USERNAME, updated.username)
-            ?.putString(KEY_SESSION, updated.sessionKey)
-            ?.putBoolean(KEY_ENABLED, updated.enabled)
-            ?.apply()
+        MusicPrefs.putString(SECURE_PREFS, KEY_USERNAME, updated.username)
+        MusicPrefs.putString(SECURE_PREFS, KEY_SESSION, updated.sessionKey)
+        MusicPrefs.putBoolean(SECURE_PREFS, KEY_ENABLED, updated.enabled)
         announcedId = null
         scrobbledId = null
     }
@@ -206,7 +218,7 @@ object MusicScrobbler {
         }
     }
 
-    private fun updateNowPlaying(config: LastFmConfig, song: Song) {
+    private suspend fun updateNowPlaying(config: LastFmConfig, song: Song) {
         val params = linkedMapOf(
             "method" to "track.updateNowPlaying",
             "api_key" to MusicBuildConfig.LASTFM_API_KEY,
@@ -219,14 +231,14 @@ object MusicScrobbler {
         post(params)
     }
 
-    private fun scrobble(config: LastFmConfig, song: Song, durationMs: Long) {
+    private suspend fun scrobble(config: LastFmConfig, song: Song, durationMs: Long) {
         val params = linkedMapOf(
             "method" to "track.scrobble",
             "api_key" to MusicBuildConfig.LASTFM_API_KEY,
             "sk" to config.sessionKey,
             "artist" to song.artist,
             "track" to song.title,
-            "timestamp" to (System.currentTimeMillis() / 1000L).toString(),
+            "timestamp" to (Clock.System.now().toEpochMilliseconds() / 1000L).toString(),
             "duration" to (durationMs / 1000L).coerceAtLeast(1L).toString()
         )
         song.albumName?.takeIf { it.isNotBlank() }?.let { params["album"] = it }
@@ -234,11 +246,11 @@ object MusicScrobbler {
         post(params)
     }
 
-    private fun post(params: Map<String, String>) {
+    private suspend fun post(params: Map<String, String>) {
         val secret = MusicBuildConfig.LASTFM_SECRET
         if (secret.isBlank()) return
         runCatching { execute(params, secret) }
-            .onFailure { Log.w(TAG, "${params["method"]} failed: ${it.message}") }
+            .onFailure { InAppLogger.warn(TAG, "${params["method"]} failed: ${it.message}") }
     }
 
     /**
@@ -247,44 +259,47 @@ object MusicScrobbler {
      * Last.fm reports failures inside a 200 response as `{"error":..,"message":..}`, so those are
      * turned into exceptions to keep both login errors and scrobble logs readable.
      */
-    private fun execute(params: Map<String, String>, secret: String): String {
+    private suspend fun execute(params: Map<String, String>, secret: String): String {
         val signed = params.toMutableMap()
         signed["api_sig"] = signature(params, secret)
-        val form = FormBody.Builder().apply {
-            signed.forEach { (key, value) -> add(key, value) }
-            add("format", "json")
-        }.build()
-        val request = Request.Builder()
-            .url(ENDPOINT)
-            .post(form)
-            .header("User-Agent", "NuvioOne/1.0")
-            .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            // Last.fm reports credential failures as HTTP 403 with an error object in the body;
-            // read that first so the TV shows "Authentication Failed" rather than just "HTTP 403".
-            if (body.contains("\"error\"")) {
-                val error = runCatching { JSONObject(body) }.getOrNull()
-                val message = error?.optString("message").orEmpty()
-                    .ifBlank { "Last.fm rejected the request." }
-                throw IOException(message)
-            }
-            if (!response.isSuccessful) {
-                throw IOException("Last.fm returned HTTP ${response.code}.")
-            }
-            return body
+        val response = http.post(ENDPOINT) {
+            header("User-Agent", "NuvioOne/1.0")
+            contentType(ContentType.Application.FormUrlEncoded)
+            setBody(
+                FormDataContent(
+                    parameters {
+                        signed.forEach { (key, value) -> append(key, value) }
+                        append("format", "json")
+                    }
+                )
+            )
         }
+        val code = response.status.value
+        val body = response.bodyAsText()
+        // Last.fm reports credential failures as HTTP 403 with an error object in the body;
+        // read that first so the TV shows "Authentication Failed" rather than just "HTTP 403".
+        if (body.contains("\"error\"")) {
+            val error = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
+            val message = error.str("message")
+                .ifBlank { "Last.fm rejected the request." }
+            throw IOException(message)
+        }
+        if (code !in 200..299) {
+            throw IOException("Last.fm returned HTTP $code.")
+        }
+        return body
     }
+
+    private fun JsonObject?.str(key: String): String =
+        (this?.get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
 
     /**
      * Last.fm's signature is MD5 over the alphabetically sorted `key + value` pairs followed by
      * the shared secret. The `format` and `callback` keys are never part of it.
      */
     internal fun signature(params: Map<String, String>, secret: String): String {
-        val raw = params.toSortedMap().entries.joinToString("") { (key, value) -> key + value } +
+        val raw = params.entries.sortedBy { it.key }.joinToString("") { (key, value) -> key + value } +
             secret
-        return MessageDigest.getInstance("MD5")
-            .digest(raw.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+        return platformMd5Hex(raw.encodeToByteArray())
     }
 }

@@ -140,7 +140,7 @@ class MusicViewModel(
         MusicLibrary.init()
         MusicListeningStore.init()
         MusicAccountRepository.init(context)
-        MusicAddonRegistry.init(context)
+        MusicAddonRegistry.init()
         viewModelScope.launch {
             combine(
                 MusicLibrary.liked,

@@ -18,6 +18,9 @@ actual object MusicPrefs {
         appContext = context.applicationContext
     }
 
+    /** The Application context, for other Android-only Music helpers. */
+    internal fun applicationContext(): Context? = appContext
+
     private fun prefs(name: String): SharedPreferences? {
         synchronized(opened) {
             opened[name]?.let { return it }

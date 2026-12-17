@@ -1,12 +1,25 @@
 package com.nuvio.app.music
 
-import android.content.Context
-import android.content.SharedPreferences
-import android.util.Base64
-import android.util.Log
+import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.usenet.httpUrlOrNull
+import com.nuvio.app.features.usenet.resolveLink
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.model.Song
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.engine.data.sources.TrackMatcher
-import kotlinx.coroutines.Dispatchers
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.appendPathSegments
+import kotlin.concurrent.Volatile
+import kotlin.io.encoding.Base64
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -15,15 +28,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.IOException
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
+import kotlinx.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.put
 
 /** One addon the listener pointed the Music section at. */
 data class MusicAddonConfig(
@@ -135,44 +151,44 @@ internal class MusicAddonClient(
     @Volatile
     private var lastManifestError: String? = null
 
-    fun manifest(): Result<MusicAddonManifest> = runCatching {
-        cachedManifest?.takeIf { System.currentTimeMillis() - it.first < MANIFEST_TTL_MS }?.second
+    suspend fun manifest(): Result<MusicAddonManifest> = runCatching {
+        cachedManifest?.takeIf { nowMillis() - it.first < MANIFEST_TTL_MS }?.second
             ?.let { return@runCatching it }
-        if (System.currentTimeMillis() < manifestRetryAt) {
+        if (nowMillis() < manifestRetryAt) {
             throw IOException(lastManifestError ?: "The addon's manifest couldn't be read.")
         }
         val parsed = runCatching { parseManifest(get(manifestUrl())) }
             .recoverCatching { parseManifest(get(baseUrl)) }
             .getOrThrow()
-        cachedManifest = System.currentTimeMillis() to parsed
+        cachedManifest = nowMillis() to parsed
         lastManifestError = null
         manifestRetryAt = 0L
         parsed
     }.onFailure {
         lastManifestError = it.message ?: "The addon's manifest couldn't be read."
-        manifestRetryAt = System.currentTimeMillis() + MANIFEST_RETRY_MS
+        manifestRetryAt = nowMillis() + MANIFEST_RETRY_MS
     }
 
-    fun search(query: String): Result<List<MusicAddonTrack>> = runCatching {
+    suspend fun search(query: String): Result<List<MusicAddonTrack>> = runCatching {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return@runCatching emptyList()
         val params = settingsParams() + ("q" to trimmed)
         parseTracks(get(endpoint(listOf("search"), params)))
     }
 
-    fun stream(trackId: String): Result<MusicAddonStream> = runCatching {
+    suspend fun stream(trackId: String): Result<MusicAddonStream> = runCatching {
         parseStream(get(endpoint(listOf("stream", trackId), settingsParams())))
     }
 
     private fun manifestUrl(): String = "$baseUrl/manifest.json"
 
     private fun endpoint(path: List<String>, query: Map<String, String>): String {
-        val parsed = baseUrl.toHttpUrlOrNull()
+        val parsed = httpUrlOrNull(baseUrl)
             ?: throw IOException("That isn't a valid addon URL.")
-        val builder = parsed.newBuilder()
-        path.forEach { builder.addPathSegment(it) }
-        query.forEach { (key, value) -> builder.addQueryParameter(key, value) }
-        return builder.build().toString()
+        val builder = URLBuilder(parsed)
+        builder.appendPathSegments(path, true)
+        query.forEach { (key, value) -> builder.parameters.append(key, value) }
+        return builder.buildString()
     }
 
     /**
@@ -182,7 +198,7 @@ internal class MusicAddonClient(
      * one they offer, which is what a listener adding a lossless source expects until a per-addon
      * picker exists.
      */
-    private fun settingsParams(): Map<String, String> {
+    private suspend fun settingsParams(): Map<String, String> {
         val params = linkedMapOf<String, String>()
         val manifest = manifest().getOrNull()
         manifest?.settings.orEmpty().forEach { setting ->
@@ -196,57 +212,53 @@ internal class MusicAddonClient(
         return params
     }
 
-    private fun get(url: String): String {
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .header("User-Agent", USER_AGENT)
-            .build()
-        HTTP.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val challenge = response.header("WWW-Authenticate").orEmpty()
-                if (response.code == 401 && challenge.contains("BitChord", ignoreCase = true)) {
-                    throw IOException(
-                        "This addon requires BitChord app verification, which Nuvio can't provide."
-                    )
-                }
+    private suspend fun get(url: String): String {
+        val response = HTTP.get(url) {
+            header("Accept", "application/json")
+            header("User-Agent", USER_AGENT)
+        }
+        val body = response.bodyAsText()
+        val code = response.status.value
+        if (code !in 200..299) {
+            val challenge = response.headers["WWW-Authenticate"].orEmpty()
+            if (code == 401 && challenge.contains("BitChord", ignoreCase = true)) {
                 throw IOException(
-                    when (response.code) {
-                        401, 403 -> "This addon asks for a sign-in Nuvio doesn't support yet."
-                        404 -> "That addon doesn't hold this track."
-                        429 -> "This addon is rate limiting requests. Try again shortly."
-                        else -> "The addon returned HTTP ${response.code}."
-                    }
+                    "This addon requires BitChord app verification, which Nuvio can't provide."
                 )
             }
-            return body
+            throw IOException(
+                when (code) {
+                    401, 403 -> "This addon asks for a sign-in Nuvio doesn't support yet."
+                    404 -> "That addon doesn't hold this track."
+                    429 -> "This addon is rate limiting requests. Try again shortly."
+                    else -> "The addon returned HTTP $code."
+                }
+            )
         }
+        return body
     }
 
     private fun parseManifest(body: String): MusicAddonManifest {
-        val json = runCatching { JSONObject(body) }.getOrElse {
-            throw IOException("That URL answered, but not with an addon manifest.")
-        }
+        val json = parseJsonObject(body, "That URL answered, but not with an addon manifest.")
         val id = json.string("id")
         if (id.isBlank()) throw IOException("That URL answered, but not with an addon manifest.")
         val resources = buildList {
-            json.optJSONArray("resources")?.let { array ->
-                for (index in 0 until array.length()) {
-                    array.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+            json.arr("resources")?.let { array ->
+                for (index in 0 until array.size) {
+                    array[index].optString().takeIf { it.isNotBlank() }?.let(::add)
                 }
             }
         }
         val settings = buildList {
-            json.optJSONArray("settings")?.let { array ->
-                for (index in 0 until array.length()) {
-                    val setting = array.optJSONObject(index) ?: continue
+            json.arr("settings")?.let { array ->
+                for (index in 0 until array.size) {
+                    val setting = array[index] as? JsonObject ?: continue
                     val key = setting.string("key")
                     if (key.isBlank()) continue
                     val options = buildList {
-                        setting.optJSONArray("options")?.let { optionArray ->
-                            for (optionIndex in 0 until optionArray.length()) {
-                                val option = optionArray.optJSONObject(optionIndex) ?: continue
+                        setting.arr("options")?.let { optionArray ->
+                            for (optionIndex in 0 until optionArray.size) {
+                                val option = optionArray[optionIndex] as? JsonObject ?: continue
                                 val value = option.queryValue("value") ?: continue
                                 add(MusicAddonOption(value, option.queryValue("label") ?: value))
                             }
@@ -278,13 +290,11 @@ internal class MusicAddonClient(
     }
 
     private fun parseTracks(body: String): List<MusicAddonTrack> {
-        val json = runCatching { JSONObject(body) }.getOrElse {
-            throw IOException("The addon's search answer wasn't JSON.")
-        }
-        val array = json.optJSONArray("tracks") ?: return emptyList()
+        val json = parseJsonObject(body, "The addon's search answer wasn't JSON.")
+        val array = json.arr("tracks") ?: return emptyList()
         return buildList {
-            for (index in 0 until array.length()) {
-                val track = array.optJSONObject(index) ?: continue
+            for (index in 0 until array.size) {
+                val track = array[index] as? JsonObject ?: continue
                 val id = track.string("id")
                 if (id.isBlank()) continue
                 val duration = track.durationSeconds()
@@ -308,18 +318,22 @@ internal class MusicAddonClient(
     }
 
     private fun parseStream(body: String): MusicAddonStream {
-        val json = runCatching { JSONObject(body) }.getOrElse {
-            throw IOException("The addon's stream answer wasn't JSON.")
-        }
-        val encrypted = json.opt("encrypted")
-        if (encrypted is Boolean && encrypted) {
-            throw IOException("This addon returned a DRM-protected stream.")
-        }
-        if (encrypted is String && encrypted.isNotBlank() &&
-            !encrypted.equals("false", ignoreCase = true) &&
-            !encrypted.equals("none", ignoreCase = true)
-        ) {
-            throw IOException("This addon returned a DRM-protected stream.")
+        val json = parseJsonObject(body, "The addon's stream answer wasn't JSON.")
+        val encrypted = json["encrypted"]
+        if (encrypted is JsonPrimitive && encrypted !is JsonNull) {
+            if (!encrypted.isString) {
+                if (encrypted.booleanOrNull == true) {
+                    throw IOException("This addon returned a DRM-protected stream.")
+                }
+            } else {
+                val text = encrypted.content
+                if (text.isNotBlank() &&
+                    !text.equals("false", ignoreCase = true) &&
+                    !text.equals("none", ignoreCase = true)
+                ) {
+                    throw IOException("This addon returned a DRM-protected stream.")
+                }
+            }
         }
         val url = absoluteUrl(json.string("url"))
         if (url.isNullOrBlank()) {
@@ -343,7 +357,7 @@ internal class MusicAddonClient(
         ) {
             return value
         }
-        return baseUrl.toHttpUrlOrNull()?.resolve(value)?.toString()
+        return runCatching { Url(baseUrl).resolveLink(value) }.getOrNull()
     }
 
     companion object {
@@ -352,11 +366,15 @@ internal class MusicAddonClient(
         private const val MANIFEST_RETRY_MS = 60 * 1000L
         private const val QUALITY_KEY = "quality"
 
-        private val HTTP = OkHttpClient.Builder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .callTimeout(25, TimeUnit.SECONDS)
-            .build()
+        private val HTTP by lazy {
+            HttpClient(createMusicHttpClientEngine()) {
+                install(HttpTimeout) {
+                    requestTimeoutMillis = 25_000
+                    connectTimeoutMillis = 8_000
+                    socketTimeoutMillis = 20_000
+                }
+            }
+        }
 
         /** Accepts either the addon root or its manifest URL, both of which people copy. */
         fun normalizeBase(raw: String): String {
@@ -390,7 +408,7 @@ object MusicAddonRegistry {
     const val TRACK_PREFIX = "addon:"
 
     private const val TAG = "MusicAddons"
-    /** Pre-encryption file; read once by [MusicSecurePreferences] and then removed. */
+    /** Pre-encryption file; read once by [MusicPrefs.openSecure] and then removed. */
     private const val LEGACY_PREFS = "nuvio_music_addons"
     private const val SECURE_PREFS = "nuvio_music_addons_secure"
     private const val PLAIN_PREFS = "nuvio_music_addons_plain"
@@ -404,13 +422,12 @@ object MusicAddonRegistry {
     private val _configs = MutableStateFlow<List<MusicAddonConfig>>(emptyList())
     val configs: StateFlow<List<MusicAddonConfig>> = _configs.asStateFlow()
 
-    private var context: Context? = null
-    private var prefs: SharedPreferences? = null
+    private val initLock = SynchronizedObject()
     private var loaded = false
-    private val clients = ConcurrentHashMap<String, MusicAddonClient>()
+    private val clients = LockedMap<String, MusicAddonClient>()
 
     /** Rows that carried their own `streamURL`, so playback skips `/stream/{id}` entirely. */
-    private val directStreams = ConcurrentHashMap<String, Pair<Long, MusicAddonStream>>()
+    private val directStreams = LockedMap<String, Pair<Long, MusicAddonStream>>()
 
     private data class CachedSubstitution(
         val savedAt: Long,
@@ -419,18 +436,17 @@ object MusicAddonRegistry {
     )
 
     /** YouTube video id -> an addon stream already matched to it. */
-    private val substitutions = ConcurrentHashMap<String, CachedSubstitution>()
-    private val substitutionMisses = ConcurrentHashMap<String, Long>()
+    private val substitutions = LockedMap<String, CachedSubstitution>()
+    private val substitutionMisses = LockedMap<String, Long>()
 
-    @Synchronized
-    fun init(context: Context) {
-        val app = context.applicationContext
-        this.context = app
-        MusicLosslessOutput.init(app)
-        if (loaded) return
-        prefs = MusicSecurePreferences.open(app, SECURE_PREFS, PLAIN_PREFS, LEGACY_PREFS)
-        loaded = true
-        load()
+    fun init() {
+        synchronized(initLock) {
+            if (loaded) return@synchronized
+            MusicPrefs.openSecure(SECURE_PREFS, PLAIN_PREFS, LEGACY_PREFS)
+            loaded = true
+            MusicLosslessOutput.init()
+            load()
+        }
     }
 
     fun isAddonTrack(videoId: String): Boolean = videoId.startsWith(TRACK_PREFIX)
@@ -442,10 +458,7 @@ object MusicAddonRegistry {
     }
 
     fun trackKey(configId: String, trackId: String): String {
-        val encoded = Base64.encodeToString(
-            trackId.toByteArray(Charsets.UTF_8),
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+        val encoded = addonTrackBase64.encode(trackId.encodeToByteArray())
         return "$TRACK_PREFIX$configId:$encoded"
     }
 
@@ -457,10 +470,7 @@ object MusicAddonRegistry {
         val configId = rest.substring(0, separator)
         val encoded = rest.substring(separator + 1)
         val trackId = runCatching {
-            String(
-                Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
-                Charsets.UTF_8
-            )
+            addonTrackBase64.decode(encoded).decodeToString()
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
         return configId to trackId
     }
@@ -471,7 +481,7 @@ object MusicAddonRegistry {
      * A manifest is the normal path. Some servers only implement the two endpoints, so a failed
      * manifest falls back to asking `/search` for a probe query and accepting that answer.
      */
-    fun test(rawUrl: String): Result<MusicAddonManifest> {
+    suspend fun test(rawUrl: String): Result<MusicAddonManifest> {
         val client = MusicAddonClient(rawUrl)
         val manifest = client.manifest()
         if (manifest.isSuccess) return manifest
@@ -490,7 +500,7 @@ object MusicAddonRegistry {
         )
     }
 
-    fun add(rawUrl: String): Result<MusicAddonConfig> = test(rawUrl).mapCatching { manifest ->
+    suspend fun add(rawUrl: String): Result<MusicAddonConfig> = test(rawUrl).mapCatching { manifest ->
         if (manifest.requiresBitChordAuth) {
             throw IOException(
                 "This addon requires BitChord app verification, which Nuvio can't provide."
@@ -510,7 +520,7 @@ object MusicAddonRegistry {
             requiresLossless = manifest.requiresLosslessOutput,
             requiresBitChordAuth = manifest.requiresBitChordAuth
         ) ?: MusicAddonConfig(
-            id = UUID.randomUUID().toString(),
+            id = musicRandomId(),
             name = manifest.displayName,
             baseUrl = base,
             enabled = true,
@@ -558,7 +568,7 @@ object MusicAddonRegistry {
     }
 
     /** Searches every enabled addon in parallel; a slow or broken one never holds up the rest. */
-    suspend fun search(query: String): List<MusicAddonSearchHit> = withContext(Dispatchers.IO) {
+    suspend fun search(query: String): List<MusicAddonSearchHit> = withContext(musicIoDispatcher) {
         val enabled = _configs.value.filter {
             it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
         }
@@ -567,7 +577,7 @@ object MusicAddonRegistry {
             enabled.map { config ->
                 async {
                     runCatching { clientFor(config).search(query).getOrThrow() }
-                        .onFailure { Log.w(TAG, "search failed for ${config.name}: ${it.message}") }
+                        .onFailure { InAppLogger.warn(TAG, "search failed for ${config.name}: ${it.message}") }
                         .getOrNull()
                         .orEmpty()
                         .take(MAX_RESULTS_PER_ADDON)
@@ -584,7 +594,7 @@ object MusicAddonRegistry {
         hits.forEach { hit ->
             val url = hit.track.streamUrl?.takeIf { it.isNotBlank() } ?: return@forEach
             directStreams[trackKey(hit.config.id, hit.track.id)] =
-                System.currentTimeMillis() to MusicAddonStream(
+                nowMillis() to MusicAddonStream(
                     url = url,
                     format = hit.track.format,
                     quality = hit.track.quality,
@@ -604,7 +614,7 @@ object MusicAddonRegistry {
      */
     suspend fun substitute(song: Song): MusicAddonStream? {
         if (song.isVideo || song.title.isBlank()) return null
-        val now = System.currentTimeMillis()
+        val now = nowMillis()
         substitutions[song.videoId]?.let { cached ->
             val source = _configs.value.firstOrNull { it.id == cached.configId }
             val usable = now - cached.savedAt < SUBSTITUTION_TTL_MS &&
@@ -629,7 +639,7 @@ object MusicAddonRegistry {
 
         val deadline = now + SUBSTITUTION_BUDGET_MS
         for (query in queries) {
-            val remaining = deadline - System.currentTimeMillis()
+            val remaining = deadline - nowMillis()
             if (remaining <= 0) break
             val hits = withTimeoutOrNull(remaining) { search(query) }.orEmpty()
             if (hits.isEmpty()) continue
@@ -646,11 +656,11 @@ object MusicAddonRegistry {
                 byId[candidate.videoId]?.let { (source, _) -> source to candidate }
             }.sortedBy { (source, _) -> order[source.config.id] ?: Int.MAX_VALUE }
             for ((source, candidate) in ordered.take(4)) {
-                if (System.currentTimeMillis() >= deadline) break
+                if (nowMillis() >= deadline) break
                 val stream = resolveStream(candidate.videoId).getOrNull() ?: continue
                 if (substitutions.size > 256) substitutions.clear()
                 substitutions[song.videoId] = CachedSubstitution(
-                    savedAt = System.currentTimeMillis(),
+                    savedAt = nowMillis(),
                     configId = source.config.id,
                     stream = stream
                 )
@@ -658,12 +668,12 @@ object MusicAddonRegistry {
             }
         }
         if (substitutionMisses.size > 512) substitutionMisses.clear()
-        substitutionMisses[song.videoId] = System.currentTimeMillis()
+        substitutionMisses[song.videoId] = nowMillis()
         return null
     }
 
-    /** Blocking; called from the stream resolver's IO path. */
-    fun resolveStream(videoId: String): Result<MusicAddonStream> {
+    /** Runs on the stream resolver's IO path. */
+    suspend fun resolveStream(videoId: String): Result<MusicAddonStream> {
         val (configId, trackId) = parseTrackKey(videoId)
             ?: return Result.failure(IllegalArgumentException("That isn't an addon track."))
         val config = _configs.value.firstOrNull { it.id == configId }
@@ -683,7 +693,7 @@ object MusicAddonRegistry {
             )
         }
         directStreams[videoId]?.let { (savedAt, stream) ->
-            if (System.currentTimeMillis() - savedAt < DIRECT_STREAM_TTL_MS) {
+            if (nowMillis() - savedAt < DIRECT_STREAM_TTL_MS) {
                 return Result.success(stream)
             }
             directStreams.remove(videoId)
@@ -697,43 +707,46 @@ object MusicAddonRegistry {
         clients.getOrPut(config.id) { MusicAddonClient(config.baseUrl, config.quality) }
 
     private fun load() {
-        val store = prefs ?: return
-        val raw = store.getString(KEY_CONFIGS, "[]").orEmpty()
-        val parsed = runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-                    val baseUrl = item.optString("baseUrl").takeIf { it.isNotBlank() } ?: continue
-                    if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) continue
-                    val qualities = buildList {
-                        item.optJSONArray("qualities")?.let { array ->
-                            for (optionIndex in 0 until array.length()) {
-                                val option = array.optJSONObject(optionIndex) ?: continue
-                                val value = option.optString("value").takeIf { it.isNotBlank() }
-                                    ?: continue
-                                add(
-                                    MusicAddonOption(
-                                        value = value,
-                                        label = option.optString("label").ifBlank { value }
+        val raw = MusicPrefs.getString(SECURE_PREFS, KEY_CONFIGS) ?: "[]"
+        val parsed: List<MusicAddonConfig> = runCatching<List<MusicAddonConfig>> {
+            val array = addonJson.parseToJsonElement(raw) as? JsonArray
+            if (array == null) {
+                emptyList()
+            } else {
+                buildList {
+                    for (index in 0 until array.size) {
+                        val item = array[index] as? JsonObject ?: continue
+                        val id = item.optStr("id").takeIf { it.isNotBlank() } ?: continue
+                        val baseUrl = item.optStr("baseUrl").takeIf { it.isNotBlank() } ?: continue
+                        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) continue
+                        val qualities = buildList {
+                            item.arr("qualities")?.let { array ->
+                                for (optionIndex in 0 until array.size) {
+                                    val option = array[optionIndex] as? JsonObject ?: continue
+                                    val value = option.optStr("value").takeIf { it.isNotBlank() }
+                                        ?: continue
+                                    add(
+                                        MusicAddonOption(
+                                            value = value,
+                                            label = option.optStr("label").ifBlank { value }
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
-                    }
-                    add(
-                        MusicAddonConfig(
-                            id = id,
-                            name = item.optString("name").ifBlank { baseUrl },
-                            baseUrl = baseUrl,
-                            enabled = item.optBoolean("enabled", true),
-                            qualities = qualities,
-                            quality = item.optString("quality").takeIf { it.isNotBlank() },
-                            requiresLossless = item.optBoolean("requiresLossless", false),
-                            requiresBitChordAuth = item.optBoolean("requiresBitChordAuth", false)
+                        add(
+                            MusicAddonConfig(
+                                id = id,
+                                name = item.optStr("name").ifBlank { baseUrl },
+                                baseUrl = baseUrl,
+                                enabled = item.optBool("enabled", true),
+                                qualities = qualities,
+                                quality = item.optStr("quality").takeIf { it.isNotBlank() },
+                                requiresLossless = item.optBool("requiresLossless", false),
+                                requiresBitChordAuth = item.optBool("requiresBitChordAuth", false)
+                            )
                         )
-                    )
+                    }
                 }
             }
         }.getOrDefault(emptyList())
@@ -741,28 +754,33 @@ object MusicAddonRegistry {
     }
 
     private fun persist(configs: List<MusicAddonConfig>) {
-        val store = prefs ?: return
-        val array = JSONArray()
-        configs.forEach { config ->
-            val qualities = JSONArray()
-            config.qualities.forEach { option ->
-                qualities.put(JSONObject().put("value", option.value).put("label", option.label))
+        val array = buildJsonArray {
+            configs.forEach { config ->
+                val qualities = buildJsonArray {
+                    config.qualities.forEach { option ->
+                        add(
+                            buildJsonObject {
+                                put("value", option.value)
+                                put("label", option.label)
+                            }
+                        )
+                    }
+                }
+                add(
+                    buildJsonObject {
+                        put("id", config.id)
+                        put("name", config.name)
+                        put("baseUrl", config.baseUrl)
+                        put("enabled", config.enabled)
+                        put("qualities", qualities)
+                        put("requiresLossless", config.requiresLossless)
+                        put("requiresBitChordAuth", config.requiresBitChordAuth)
+                        config.quality?.let { put("quality", it) }
+                    }
+                )
             }
-            array.put(
-                JSONObject()
-                    .put("id", config.id)
-                    .put("name", config.name)
-                    .put("baseUrl", config.baseUrl)
-                    .put("enabled", config.enabled)
-                    .put("qualities", qualities)
-                    .put("requiresLossless", config.requiresLossless)
-                    .put("requiresBitChordAuth", config.requiresBitChordAuth)
-                    .apply { config.quality?.let { put("quality", it) } }
-            )
         }
-        store.edit()
-            .putString(KEY_CONFIGS, array.toString())
-            .apply()
+        MusicPrefs.putString(SECURE_PREFS, KEY_CONFIGS, array.toString())
     }
 }
 
@@ -792,31 +810,106 @@ private fun addonDurationText(seconds: Int): String {
     val hours = safe / 3600
     val minutes = (safe % 3600) / 60
     val remainder = safe % 60
+    val mm = minutes.toString().padStart(2, '0')
+    val ss = remainder.toString().padStart(2, '0')
     return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, remainder)
+        "$hours:$mm:$ss"
     } else {
-        "%d:%02d".format(minutes, remainder)
+        "$minutes:$ss"
     }
+}
+
+private val addonJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+private val addonTrackBase64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
+
+private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+private class LockedMap<K, V> {
+    private val lock = SynchronizedObject()
+    private val map = HashMap<K, V>()
+
+    val size: Int get() = synchronized(lock) { map.size }
+
+    operator fun get(key: K): V? = synchronized(lock) { map[key] }
+
+    operator fun set(key: K, value: V) {
+        synchronized(lock) { map[key] = value }
+    }
+
+    fun remove(key: K): V? = synchronized(lock) { map.remove(key) }
+
+    fun clear() {
+        synchronized(lock) { map.clear() }
+    }
+
+    fun getOrPut(key: K, create: () -> V): V = synchronized(lock) {
+        val existing = map[key]
+        if (existing != null) existing else create().also { map[key] = it }
+    }
+}
+
+private fun parseJsonObject(body: String, message: String): JsonObject =
+    runCatching { addonJson.parseToJsonElement(body) as? JsonObject }.getOrNull()
+        ?: throw IOException(message)
+
+private fun JsonObject.arr(key: String): JsonArray? = this[key] as? JsonArray
+
+/** The raw org.json `optString` form: missing or null is empty, other values become text. */
+private fun JsonObject.optStr(key: String): String {
+    val value = this[key] ?: return ""
+    if (value is JsonNull) return ""
+    return when (value) {
+        is JsonPrimitive -> value.content
+        else -> value.toString()
+    }
+}
+
+private fun JsonObject.optBool(key: String, fallback: Boolean): Boolean {
+    val value = this[key] ?: return fallback
+    if (value is JsonNull) return fallback
+    val primitive = value as? JsonPrimitive ?: return fallback
+    if (primitive.isString) {
+        val text = primitive.content
+        return when {
+            text.equals("true", ignoreCase = true) -> true
+            text.equals("false", ignoreCase = true) -> false
+            else -> fallback
+        }
+    }
+    return primitive.booleanOrNull ?: fallback
+}
+
+private fun JsonElement.optString(): String = when (this) {
+    is JsonNull -> ""
+    is JsonPrimitive -> content
+    else -> toString()
 }
 
 /** Reads `true`/`false`, `1`/`0` or their string forms. */
-private fun JSONObject.flag(key: String): Boolean {
-    val value = opt(key) ?: return false
-    if (value == JSONObject.NULL) return false
-    return when (value) {
-        is Boolean -> value
-        is Number -> value.toInt() != 0
-        is String -> value.equals("true", true) || value == "1" || value.equals("yes", true)
-        else -> false
+private fun JsonObject.flag(key: String): Boolean {
+    val value = this[key] ?: return false
+    if (value is JsonNull) return false
+    val primitive = value as? JsonPrimitive ?: return false
+    if (primitive.isString) {
+        val text = primitive.content
+        return text.equals("true", true) || text == "1" || text.equals("yes", true)
     }
+    primitive.booleanOrNull?.let { return it }
+    primitive.doubleOrNull?.let { return it.toInt() != 0 }
+    return false
 }
 
 /** Accepts seconds as a number or `M:SS` / `H:MM:SS`, since addons send both. */
-private fun JSONObject.durationSeconds(): Int? {
-    val value = opt("duration") ?: return null
-    if (value is Number) return value.toDouble().takeIf { it > 0 }?.toInt()
-    if (value !is String) return null
-    val text = value.trim()
+private fun JsonObject.durationSeconds(): Int? {
+    val value = this["duration"] ?: return null
+    if (value is JsonNull) return null
+    val primitive = value as? JsonPrimitive ?: return null
+    if (!primitive.isString) {
+        val number = primitive.doubleOrNull ?: return null
+        return number.takeIf { it > 0 }?.toInt()
+    }
+    val text = primitive.content.trim()
     text.toDoubleOrNull()?.let { return it.takeIf { seconds -> seconds > 0 }?.toInt() }
     val parts = text.split(":").mapNotNull { it.trim().toIntOrNull() }
     return when (parts.size) {
@@ -827,19 +920,23 @@ private fun JSONObject.durationSeconds(): Int? {
 }
 
 /** Reads a JSON value as the query-string form the addon expects. */
-private fun JSONObject.string(key: String): String {
-    val value = opt(key) ?: return ""
-    if (value == JSONObject.NULL) return ""
-    return value.toString().trim().takeIf { it != "null" }.orEmpty()
+private fun JsonObject.string(key: String): String {
+    val value = this[key] ?: return ""
+    if (value is JsonNull) return ""
+    val text = when (value) {
+        is JsonPrimitive -> value.content
+        else -> value.toString()
+    }
+    return text.trim().takeIf { it != "null" }.orEmpty()
 }
 
-private fun JSONObject.queryValue(key: String): String? {
-    val value = opt(key) ?: return null
-    if (value == JSONObject.NULL) return null
-    return when (value) {
-        is Boolean -> value.toString()
-        is Number -> value.toString()
-        is String -> value.takeIf { it.isNotBlank() }
-        else -> null
+private fun JsonObject.queryValue(key: String): String? {
+    val value = this[key] ?: return null
+    if (value is JsonNull) return null
+    val primitive = value as? JsonPrimitive ?: return null
+    return if (primitive.isString) {
+        primitive.content.takeIf { it.isNotBlank() }
+    } else {
+        primitive.content
     }
 }

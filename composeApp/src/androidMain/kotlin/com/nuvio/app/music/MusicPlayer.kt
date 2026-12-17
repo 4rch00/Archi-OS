@@ -54,47 +54,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The queue is kept here rather than in ExoPlayer because each track's stream URL has to be
  * resolved first. The player holds one item at a time and the queue decides what comes next.
  */
-enum class RepeatMode { OFF, ALL, ONE }
-
-/** Result of adding a song to the queue from outside the Music screens. */
-enum class QueueAddResult { ADDED, STARTED, ALREADY_QUEUED, INVALID }
 
 @UnstableApi
-object MusicPlayer {
-    data class State(
-        val song: Song? = null,
-        val queue: List<Song> = emptyList(),
-        val index: Int = -1,
-        val isPlaying: Boolean = false,
-        val isBuffering: Boolean = false,
-        /** Where the current stream came from: YouTube, an addon name, WebDAV, Navidrome; null on this device. */
-        val playbackSource: String? = null,
-        /** Selected encoded audio track details reported by Media3; null until track selection completes. */
-        val audioCodec: String? = null,
-        val audioSampleRateHz: Int? = null,
-        val audioChannelCount: Int? = null,
-        val audioBitrate: Int? = null,
-        val positionMs: Long = 0L,
-        val durationMs: Long = 0L,
-        val repeatMode: RepeatMode = RepeatMode.OFF,
-        val shuffle: Boolean = false,
-        val error: String? = null,
-        val sleepTimerMinutes: Int? = null,
-        val sleepTimerRemainingMs: Long? = null,
-        val videoAvailable: Boolean = false,
-        val videoLoading: Boolean = false,
-        val videoSong: Song? = null
-    ) {
-        val upNext: List<Song>
-            get() = if (queue.isEmpty() || index < 0) emptyList()
-            else queue.drop(index + 1).take(40)
-    }
-
+actual object MusicPlayer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val _state = MutableStateFlow(State())
-    val state: StateFlow<State> = _state.asStateFlow()
+    private val _state = MutableStateFlow(MusicPlaybackState())
+    actual val state: StateFlow<MusicPlaybackState> = _state.asStateFlow()
 
-    private var appContext: Context? = null
+    private val appContext: Context? get() = MusicPrefs.applicationContext()
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var trackSelector: DefaultTrackSelector? = null
@@ -131,36 +98,35 @@ object MusicPlayer {
     private var currentHeaders: Map<String, String> = emptyMap()
 
     val mediaSession: MediaSession? get() = session
-    val isPlayingNow: Boolean get() = player?.isPlaying == true
+    actual val isPlayingNow: Boolean get() = player?.isPlaying == true
 
     /** Lyrics and the seek bar run at 5 Hz while the player screen is open. */
-    fun setFastProgress(enabled: Boolean) {
+    actual fun setFastProgress(enabled: Boolean) {
         fastProgress = enabled
     }
 
     /** Refreshes the selected stream format shown by the Signal path sheet. */
-    fun refreshSignalPath() {
+    actual fun refreshSignalPath() {
         player?.currentTracks?.let(::updateSignalPath)
     }
 
     /** Safe to call from the service and from the screens; only builds the player once. */
     @Synchronized
-    fun init(context: Context) {
+    actual fun init() {
         if (player != null) return
-        val app = context.applicationContext
-        appContext = app
+        val app = MusicPrefs.applicationContext() ?: return
         MusicLibrary.init()
         MusicListeningStore.init()
         MusicStreamResolver.init(app)
         MusicSettings.init()
         MusicBitPerfectUsb.init(app)
         MusicDownloads.init(app)
-        MusicWebDav.init(app)
-        MusicScrobbler.init(app)
-        MusicAddonRegistry.init(app)
-        MusicNavidrome.init(app)
-        MusicNavidromeSync.init(app)
-        restoreQueue(app)
+        MusicWebDav.init()
+        MusicScrobbler.init()
+        MusicAddonRegistry.init()
+        MusicNavidrome.init()
+        MusicNavidromeSync.init()
+        restoreQueue()
 
         val selector = DefaultTrackSelector(app).apply {
             setParameters(
@@ -254,8 +220,8 @@ object MusicPlayer {
     }
 
     /** Plays [songs] from [startIndex]. The list becomes the up-next queue. */
-    fun playQueue(songs: List<Song>, startIndex: Int = 0) {
-        if (player == null) appContext?.let { init(it) }
+    actual fun playQueue(songs: List<Song>, startIndex: Int) {
+        if (player == null) appContext?.let { init() }
         val playable = filterExplicit(songs.filter { it.videoId.isNotBlank() })
         if (playable.isEmpty()) {
             // Filtering is the difference between a list and an empty one: say so rather than
@@ -306,8 +272,8 @@ object MusicPlayer {
     internal fun filterExplicit(songs: List<Song>): List<Song> =
         keepForExplicitFilter(songs, MusicSettings.filterExplicit.value)
 
-    fun toggle() {
-        if (player == null) appContext?.let { init(it) }
+    actual fun toggle() {
+        if (player == null) appContext?.let { init() }
         val p = player ?: return
         when {
             p.isPlaying -> p.pause()
@@ -323,7 +289,7 @@ object MusicPlayer {
      * without it, leaving the app while a track is buffering would still start playback when
      * the stream comes back.
      */
-    fun pause() {
+    actual fun pause() {
         resolutionJob?.cancel()
         prefetchJob?.cancel()
         fadeJob?.cancel()
@@ -334,7 +300,7 @@ object MusicPlayer {
         persistQueue()
     }
 
-    fun next(auto: Boolean = false) {
+    actual fun next(auto: Boolean) {
         val current = _state.value
         if (current.queue.isEmpty()) return
         // Repeat-one only applies when the track ends on its own; pressing Next still moves on.
@@ -375,7 +341,7 @@ object MusicPlayer {
         }
     }
 
-    fun previous() {
+    actual fun previous() {
         val p = player
         if (p != null && p.currentPosition > 3_000L) {
             p.seekTo(0)
@@ -396,7 +362,7 @@ object MusicPlayer {
      * Jumps to a track already in the queue, optionally starting at [startPositionMs].
      * Used when a music video hands playback back to the audio player at the same moment.
      */
-    fun jumpTo(index: Int, startPositionMs: Long = 0L) {
+    actual fun jumpTo(index: Int, startPositionMs: Long) {
         val current = _state.value
         if (index !in current.queue.indices) return
         val song = current.queue[index]
@@ -411,7 +377,7 @@ object MusicPlayer {
      * the screen: the video brings its own sound, and returning to Now Playing should show this
      * track paused rather than briefly starting the audio stream behind the video.
      */
-    fun selectPaused(index: Int) {
+    actual fun selectPaused(index: Int) {
         val current = _state.value
         if (index !in current.queue.indices) return
         val song = current.queue[index]
@@ -440,15 +406,15 @@ object MusicPlayer {
      * Appends a song to the shared queue, starting playback when nothing is queued yet.
      * Used by Party Mode, where additions arrive from phones rather than the TV screen.
      */
-    fun enqueue(song: Song): QueueAddResult {
+    actual fun enqueue(song: Song): QueueAddResult {
         if (song.videoId.isBlank()) return QueueAddResult.INVALID
-        if (player == null) appContext?.let { init(it) }
+        if (player == null) appContext?.let { init() }
         val current = _state.value
         if (current.queue.any { it.videoId == song.videoId }) {
             return QueueAddResult.ALREADY_QUEUED
         }
         if (current.queue.isEmpty() || current.index !in current.queue.indices) {
-            playQueue(listOf(song))
+            playQueue(listOf(song), 0)
             return QueueAddResult.STARTED
         }
         val queue = current.queue + song
@@ -459,7 +425,7 @@ object MusicPlayer {
     }
 
     /** Removes an upcoming track; the playing track cannot be removed this way. */
-    fun removeUpcoming(videoId: String): Boolean {
+    actual fun removeUpcoming(videoId: String): Boolean {
         val current = _state.value
         val at = current.queue.indexOfFirst { it.videoId == videoId }
         if (at < 0 || at == current.index) return false
@@ -472,7 +438,7 @@ object MusicPlayer {
     }
 
     /** Drops everything after the current track, keeping playback untouched. */
-    fun clearUpcoming() {
+    actual fun clearUpcoming() {
         val current = _state.value
         val song = current.queue.getOrNull(current.index) ?: return
         _state.update { it.copy(queue = listOf(song), index = 0) }
@@ -480,19 +446,19 @@ object MusicPlayer {
         persistQueue()
     }
 
-    fun seekTo(positionMs: Long) {
+    actual fun seekTo(positionMs: Long) {
         player?.seekTo(positionMs.coerceAtLeast(0L))
         _state.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
         persistQueue()
     }
 
-    fun setRepeatMode(mode: RepeatMode) {
+    actual fun setRepeatMode(mode: RepeatMode) {
         _state.update { it.copy(repeatMode = mode) }
         persistQueue()
     }
 
     /** Off -> all -> one -> off, for the single remote button. */
-    fun cycleRepeat() {
+    actual fun cycleRepeat() {
         val next = when (_state.value.repeatMode) {
             RepeatMode.OFF -> RepeatMode.ALL
             RepeatMode.ALL -> RepeatMode.ONE
@@ -506,7 +472,7 @@ object MusicPlayer {
      * Shuffles the rest of the queue while keeping the current track. Turning it off restores
      * the order the queue was started in.
      */
-    fun setShuffle(enabled: Boolean) {
+    actual fun setShuffle(enabled: Boolean) {
         val current = _state.value
         val song = current.song
         if (song == null) {
@@ -531,12 +497,12 @@ object MusicPlayer {
         persistQueue()
     }
 
-    fun setAudioQuality(quality: MusicAudioQuality) {
+    actual fun setAudioQuality(quality: MusicAudioQuality) {
         MusicSettings.setAudioQuality(quality)
         applyAudioQuality(quality)
     }
 
-    fun setBitPerfectUsbEnabled(enabled: Boolean) {
+    actual fun setBitPerfectUsbEnabled(enabled: Boolean) {
         if (!enabled) {
             MusicSettings.setBitPerfectUsb(false)
             MusicBitPerfectUsb.setEnabled(false)
@@ -549,37 +515,37 @@ object MusicPlayer {
         }
     }
 
-    fun setAutoplay(enabled: Boolean) {
+    actual fun setAutoplay(enabled: Boolean) {
         MusicSettings.setAutoplay(enabled)
     }
 
-    fun setSkipSilence(enabled: Boolean) {
+    actual fun setSkipSilence(enabled: Boolean) {
         MusicSettings.setSkipSilence(enabled)
         player?.setSkipSilenceEnabled(enabled)
         if (MusicSettings.bitPerfectUsb.value && _state.value.song != null) playCurrent()
     }
 
-    fun setPlaybackSpeed(speed: Float) {
+    actual fun setPlaybackSpeed(speed: Float) {
         val safe = speed.coerceIn(0.5f, 2.0f)
         MusicSettings.setPlaybackSpeed(safe)
         player?.setPlaybackSpeed(safe)
     }
 
-    fun setFadeSeconds(seconds: Int) {
+    actual fun setFadeSeconds(seconds: Int) {
         MusicSettings.setFadeSeconds(seconds)
         fadeJob?.cancel()
         fadeOutStarted = false
         player?.volume = 1f
     }
 
-    fun setEqualizerPreset(preset: MusicEqualizerPreset) {
+    actual fun setEqualizerPreset(preset: MusicEqualizerPreset) {
         MusicSettings.setEqualizerPreset(preset)
         MusicEqualizer.apply(preset)
         if (MusicSettings.bitPerfectUsb.value && _state.value.song != null) playCurrent()
     }
 
     /** [minutes] null or zero clears the timer; otherwise playback pauses when it expires. */
-    fun setSleepTimer(minutes: Int?) {
+    actual fun setSleepTimer(minutes: Int?) {
         if (minutes == null || minutes <= 0) {
             sleepTimerEndsAt = null
             _state.update {
@@ -596,7 +562,7 @@ object MusicPlayer {
         }
     }
 
-    fun startRadio(seed: Song) {
+    actual fun startRadio(seed: Song) {
         if (seed.videoId.isBlank() || MusicAddonRegistry.isAddonTrack(seed.videoId)) return
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -620,7 +586,7 @@ object MusicPlayer {
     }
 
     /** Looks up the official video for the current track once Now Playing is open. */
-    fun prepareVideoForCurrentTrack() {
+    actual fun prepareVideoForCurrentTrack() {
         val song = _state.value.song ?: return
         if (videoPreparedFor == song.videoId) return
         videoJob?.cancel()
@@ -660,7 +626,7 @@ object MusicPlayer {
     }
 
     /** Where to start the video so it lands on the moment the song is at. */
-    fun videoStartPositionMs(): Long {
+    actual fun videoStartPositionMs(): Long {
         val current = _state.value
         val song = current.song ?: return 0L
         val video = resolvedVideoSong ?: return current.positionMs
@@ -669,14 +635,14 @@ object MusicPlayer {
     }
 
     /** Maps a music video's playhead back onto the song's audio stream. */
-    fun audioPositionForVideo(videoId: String, videoPositionMs: Long): Long {
+    actual fun audioPositionForVideo(videoId: String, videoPositionMs: Long): Long {
         val audio = _state.value.song ?: return videoPositionMs.coerceAtLeast(0L)
         val map = YtMusicRepository.versionTimeMap(videoId, audio.videoId)
             ?: return videoPositionMs.coerceAtLeast(0L)
         return map.map(videoPositionMs.coerceAtLeast(0L))
     }
 
-    fun stop() {
+    actual fun stop() {
         resolutionJob?.cancel()
         prefetchJob?.cancel()
         videoJob?.cancel()
@@ -686,11 +652,11 @@ object MusicPlayer {
         player?.volume = 1f
         player?.stop()
         player?.clearMediaItems()
-        _state.value = State()
+        _state.value = MusicPlaybackState()
         persistQueue()
     }
 
-    fun release() {
+    actual fun release() {
         persistQueue()
         resolutionJob?.cancel()
         prefetchJob?.cancel()
@@ -707,7 +673,7 @@ object MusicPlayer {
         player = null
         trackSelector = null
         audioSessionId = C.AUDIO_SESSION_ID_UNSET
-        _state.value = State()
+        _state.value = MusicPlaybackState()
     }
 
     // ---- playback ----
@@ -1060,22 +1026,22 @@ object MusicPlayer {
     }
 
     /** Saves the current queue and playhead without waiting for the next tick. */
-    fun persistNow() {
+    actual fun persistNow() {
         persistQueue()
     }
 
     private fun persistQueue() {
-        val app = appContext ?: return
-        runCatching { MusicQueueStore.save(app, _state.value) }
+        if (appContext == null) return
+        runCatching { MusicQueueStore.save(_state.value) }
     }
 
     /**
      * Restores only the queue and playhead, never playback. The first press of Play starts the
      * saved track at the saved position; opening the app does not make noise on its own.
      */
-    private fun restoreQueue(app: Context) {
+    private fun restoreQueue() {
         if (_state.value.queue.isNotEmpty()) return
-        val restored = MusicQueueStore.restore(app) ?: return
+        val restored = MusicQueueStore.restore() ?: return
         // A queue saved before the filter was turned on would otherwise come back with the very
         // songs it is meant to keep out, so it is filtered on the way in like any other.
         val songs = filterExplicit(restored.songs)
@@ -1086,7 +1052,7 @@ object MusicPlayer {
         val savedPosition = restored.positionMs.coerceAtLeast(0L)
         // Treat a track that was effectively finished as starting from the top.
         val resumeAt = if (duration > 0L && savedPosition >= duration - 3_000L) 0L else savedPosition
-        _state.value = State(
+        _state.value = MusicPlaybackState(
             song = song,
             queue = songs,
             index = index,
@@ -1272,7 +1238,7 @@ object MusicPlayer {
     }
 
     /** The video player counted this queue item, so resuming its audio copy must not count twice. */
-    fun markListened(videoId: String) {
+    actual fun markListened(videoId: String) {
         if (videoId.isBlank()) return
         listenVideoId = videoId
         listenPlayedMs = 0L
@@ -1280,7 +1246,3 @@ object MusicPlayer {
         lastListenTickMs = 0L
     }
 }
-
-/** The songs the explicit filter lets through: all of them when it is off, otherwise every song not marked explicit. */
-internal fun keepForExplicitFilter(songs: List<Song>, filterOn: Boolean): List<Song> =
-    if (!filterOn) songs else songs.filter { it.isExplicit != true }

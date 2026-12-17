@@ -14,6 +14,10 @@ internal actual fun platformSha1Hex(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-1").digest(bytes)
         .joinToString("") { b -> (b.toInt() and 0xFF).toString(16).padStart(2, '0') }
 
+internal actual fun platformMd5Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance("MD5").digest(bytes)
+        .joinToString("") { b -> (b.toInt() and 0xFF).toString(16).padStart(2, '0') }
+
 internal actual fun platformNormalizeNfd(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFD)
 

@@ -58,7 +58,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -89,7 +88,6 @@ internal fun MusicNavidromeScreen(
     onClose: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
 ) {
-    val context = LocalContext.current
     val config by MusicNavidrome.config.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -110,7 +108,7 @@ internal fun MusicNavidromeScreen(
     val closeFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
-        MusicNavidrome.init(context)
+        MusicNavidrome.init()
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
     }
@@ -236,7 +234,7 @@ internal fun MusicNavidromeScreen(
                     onConnect = { url, user, password, done, failed ->
                         scope.launch {
                             val result = withContext(Dispatchers.IO) {
-                                MusicNavidrome.connect(context, url, user, password)
+                                MusicNavidrome.connect(url, user, password)
                             }
                             result.fold(
                                 onSuccess = {
@@ -504,7 +502,7 @@ private fun AlbumDetailContent(
     detail: NavidromeAlbumDetail,
     loading: Boolean,
     error: String?,
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
@@ -567,7 +565,7 @@ private fun PlaylistDetailContent(
     detail: NavidromePlaylistDetail,
     loading: Boolean,
     error: String?,
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     savedMessage: String?,
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
@@ -643,7 +641,7 @@ private fun NavidromeSongList(
     songs: List<Song>,
     loading: Boolean,
     error: String?,
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     modifier: Modifier = Modifier,
     onPlay: (List<Song>, Int) -> Unit
 ) {

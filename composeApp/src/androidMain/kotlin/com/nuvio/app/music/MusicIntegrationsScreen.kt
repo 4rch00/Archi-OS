@@ -113,10 +113,10 @@ internal fun MusicIntegrationsScreen(
     }
 
     LaunchedEffect(Unit) {
-        MusicWebDav.init(context)
-        MusicNavidrome.init(context)
-        MusicScrobbler.init(context)
-        MusicAddonRegistry.init(context)
+        MusicWebDav.init()
+        MusicNavidrome.init()
+        MusicScrobbler.init()
+        MusicAddonRegistry.init()
         MusicSpotifyWebSession.init(context)
         MusicGeminiController.init()
         withFrameNanos { }
@@ -210,7 +210,7 @@ internal fun MusicIntegrationsScreen(
                                 label = if (lastFm.enabled) stringResource(Res.string.music_ui_turn_scrobbling_off) else stringResource(Res.string.music_ui_turn_scrobbling_on),
                                 primary = !lastFm.enabled,
                                 onClick = {
-                                    MusicScrobbler.setEnabled(context, !lastFm.enabled)
+                                    MusicScrobbler.setEnabled(!lastFm.enabled)
                                     lastFmMessage = if (lastFm.enabled) {
                                         kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_scrobbling_paused) }
                                     } else {
@@ -222,7 +222,7 @@ internal fun MusicIntegrationsScreen(
                                 icon = Icons.Default.Favorite,
                                 label = stringResource(Res.string.music_ui_sign_out),
                                 onClick = {
-                                    MusicScrobbler.logout(context)
+                                    MusicScrobbler.logout()
                                     lastFmUsername = ""
                                     lastFmPassword = ""
                                     lastFmMessage = kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_signed_out_of_last_fm) }
@@ -272,7 +272,7 @@ internal fun MusicIntegrationsScreen(
                                         lastFmError = null
                                         lastFmMessage = null
                                         scope.launch {
-                                            MusicScrobbler.login(context, lastFmUsername, lastFmPassword)
+                                            MusicScrobbler.login(lastFmUsername, lastFmPassword)
                                                 .fold(
                                                     onSuccess = { account ->
                                                         lastFmPassword = ""

@@ -93,7 +93,7 @@ object MusicStreamResolver {
         }
 
     /** Blocking; call from an IO dispatcher. */
-    fun resolve(videoId: String): ResolvedMusicStream {
+    suspend fun resolve(videoId: String): ResolvedMusicStream {
         cached(videoId)?.let { return it }
         if (MusicAddonRegistry.isAddonTrack(videoId)) return resolveAddon(videoId)
         val context = appContext ?: error("MusicStreamResolver.init() has not been called")
@@ -163,7 +163,7 @@ object MusicStreamResolver {
      * only offers segmented formats. Export uses this: the download cache holds DASH byte ranges,
      * which cannot be reassembled into a playable file.
      */
-    fun resolveFileStream(videoId: String): ResolvedMusicStream? {
+    suspend fun resolveFileStream(videoId: String): ResolvedMusicStream? {
         if (MusicAddonRegistry.isAddonTrack(videoId)) {
             val stream = MusicAddonRegistry.resolveStream(videoId).getOrNull() ?: return null
             val mimeType = stream.resolvedMimeType()
@@ -243,7 +243,7 @@ object MusicStreamResolver {
      * Asks the addon that produced this row for its stream. The addon owns the URL and we cache
      * it exactly like a YouTube resolution, so repeated plays of the same row are free.
      */
-    private fun resolveAddon(videoId: String): ResolvedMusicStream {
+    private suspend fun resolveAddon(videoId: String): ResolvedMusicStream {
         val stream = MusicAddonRegistry.resolveStream(videoId).getOrThrow()
         val resolved = ResolvedMusicStream(
             videoId = videoId,

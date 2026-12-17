@@ -51,7 +51,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +73,6 @@ internal fun MusicWebDavScreen(
     onClose: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
 ) {
-    val context = LocalContext.current
     val config by MusicWebDav.config.collectAsState()
     val closeFocus = remember { FocusRequester() }
     var editing by remember { mutableStateOf(false) }
@@ -86,7 +84,7 @@ internal fun MusicWebDavScreen(
     var reload by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        MusicWebDav.init(context)
+        MusicWebDav.init()
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
     }
@@ -105,7 +103,7 @@ internal fun MusicWebDavScreen(
         if (!config.configured || browseUrl.isBlank()) return@LaunchedEffect
         loading = true
         error = null
-        MusicWebDav.list(context, browseUrl).fold(
+        MusicWebDav.list(browseUrl).fold(
             onSuccess = { entries = it },
             onFailure = { error = it.message ?: getString(Res.string.music_ui_couldn_t_read_that_folder) }
         )
@@ -171,7 +169,7 @@ internal fun MusicWebDavScreen(
                         null
                     },
                     onSave = { url, user, password ->
-                        MusicWebDav.save(context, url, user, password)
+                        MusicWebDav.save(url, user, password)
                         browseUrl = if (url.trim().endsWith("/")) url.trim() else url.trim() + "/"
                         editing = false
                     }

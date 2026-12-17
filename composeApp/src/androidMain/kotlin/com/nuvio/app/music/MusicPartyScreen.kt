@@ -272,7 +272,7 @@ private fun PartyStartContent(
 @Composable
 private fun PartyActiveContent(
     party: MusicPartyState,
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     controlsFocus: FocusRequester,
     compact: Boolean,
     onLock: () -> Unit,

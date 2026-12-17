@@ -14,6 +14,9 @@ internal expect fun platformLocaleTag(): String
 /** Lowercase SHA-1 hex of [bytes]. */
 internal expect fun platformSha1Hex(bytes: ByteArray): String
 
+/** Lowercase MD5 hex of [bytes]. */
+internal expect fun platformMd5Hex(bytes: ByteArray): String
+
 /** Unicode NFD normalization. */
 internal expect fun platformNormalizeNfd(text: String): String
 

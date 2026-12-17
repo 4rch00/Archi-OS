@@ -5,7 +5,6 @@ import android.net.wifi.WifiManager
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
-import androidx.compose.runtime.staticCompositionLocalOf
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
@@ -22,10 +21,10 @@ object LegacyAccountScopes {
     }
 }
 
-object DeviceIpAddress {
-    fun get(context: Context): String? {
-        val wifiManager = context.applicationContext
-            .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+actual object DeviceIpAddress {
+    actual fun get(): String? {
+        val context = MusicPrefs.applicationContext() ?: return null
+        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val wifiIp = wifiManager?.connectionInfo?.ipAddress ?: 0
         if (wifiIp != 0) {
             return "${wifiIp and 0xFF}.${wifiIp shr 8 and 0xFF}.${wifiIp shr 16 and 0xFF}.${wifiIp shr 24 and 0xFF}"
@@ -40,9 +39,3 @@ object DeviceIpAddress {
         }
     }
 }
-
-/** Nuvio's side menu does not exist on the phone shell; the Music menu action is a no-op. */
-val LocalOpenSidebar = staticCompositionLocalOf<() -> Unit> { {} }
-
-/** The phone shell always has its own navigation visible, so this stays false. */
-val LocalSidebarExpanded = staticCompositionLocalOf { false }

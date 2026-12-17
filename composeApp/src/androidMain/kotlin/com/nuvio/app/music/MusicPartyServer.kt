@@ -72,7 +72,7 @@ object MusicPartyManager {
         if (server != null) return
         val app = context.applicationContext
         appContext = app
-        MusicPlayer.init(app)
+        MusicPlayer.init()
         val token = java.util.UUID.randomUUID().toString().replace("-", "").take(10)
         val candidate = MusicPartyServer(app, token)
         runCatching {
@@ -82,7 +82,7 @@ object MusicPartyManager {
             owners.clear()
             partySongs.clear()
             pending.clear()
-            val ip = DeviceIpAddress.get(app)
+            val ip = DeviceIpAddress.get()
             if (ip.isNullOrBlank()) {
                 _state.value = MusicPartyState(
                     running = true,

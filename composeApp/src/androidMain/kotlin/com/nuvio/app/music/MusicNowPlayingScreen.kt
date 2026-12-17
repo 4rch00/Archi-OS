@@ -212,7 +212,7 @@ internal fun MusicNowPlayingScreen(
 
     LaunchedEffect(song?.videoId, song?.title, song?.artist) {
         displayArtworkUrl = song?.thumbnailUrl
-        if (song != null) displayArtworkUrl = MusicArtworkResolver.resolve(context, song)
+        if (song != null) displayArtworkUrl = MusicArtworkResolver.resolve(song)
     }
 
     DisposableEffect(Unit) {
@@ -1061,7 +1061,7 @@ internal fun MusicNowPlayingScreen(
 }
 
 @Composable
-private fun SignalPathButton(state: MusicPlayer.State, onClick: () -> Unit) {
+private fun SignalPathButton(state: MusicPlaybackState, onClick: () -> Unit) {
     val codec = state.audioCodec?.uppercase()
     val sampleRate = state.audioSampleRateHz?.let(::formatSignalSampleRate)
     val summary = listOfNotNull(codec, sampleRate).joinToString(" · ")
@@ -1090,7 +1090,7 @@ private fun SignalPathButton(state: MusicPlayer.State, onClick: () -> Unit) {
 
 @Composable
 private fun SignalPathDialog(
-    state: MusicPlayer.State,
+    state: MusicPlaybackState,
     onCheckPath: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1359,7 +1359,7 @@ private fun PlayerIconButton(
 
 @Composable
 private fun QueuePanel(
-    state: MusicPlayer.State,
+    state: MusicPlaybackState,
     playFocus: FocusRequester
 ) {
     if (state.upNext.isEmpty()) {
@@ -1467,7 +1467,7 @@ private fun NowSeekBar(
 }
 
 @Composable
-private fun NowInfoPanel(song: Song?, state: MusicPlayer.State, isLiked: Boolean) {
+private fun NowInfoPanel(song: Song?, state: MusicPlaybackState, isLiked: Boolean) {
     val duration = if (state.durationMs > 0L) {
         formatMusicTime(state.durationMs)
     } else {

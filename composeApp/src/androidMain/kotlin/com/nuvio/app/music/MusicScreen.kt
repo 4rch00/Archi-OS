@@ -288,7 +288,7 @@ fun MusicScreen() {
     }
 
     LaunchedEffect(Unit) {
-        MusicPlayer.init(context)
+        MusicPlayer.init()
         MusicLibrary.init()
         MusicDownloads.init(context)
         MusicGeminiController.init()
@@ -872,7 +872,7 @@ private fun MusicOverlayDialog(
 private fun MusicTopNavigation(
     selectedTab: MusicTab,
     onTabSelected: (MusicTab) -> Unit,
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     accountName: String?,
     accountAvatar: String?,
     partyRunning: Boolean,
@@ -1190,7 +1190,7 @@ private fun MusicTopNavItem(
 
 @Composable
 private fun NowPlayingChip(
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1245,7 +1245,7 @@ private fun NowPlayingChip(
 
 @Composable
 private fun NowPlayingMiniButton(
-    playback: MusicPlayer.State,
+    playback: MusicPlaybackState,
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }

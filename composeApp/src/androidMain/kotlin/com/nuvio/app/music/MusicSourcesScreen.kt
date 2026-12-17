@@ -81,8 +81,8 @@ internal fun MusicSourcesScreen(onClose: () -> Unit) {
     var messageIsError by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        MusicAddonRegistry.init(context)
-        MusicLosslessOutput.init(context)
+        MusicAddonRegistry.init()
+        MusicLosslessOutput.init()
         MusicLosslessOutput.refresh()
         MusicSettings.init()
         withFrameNanos { }

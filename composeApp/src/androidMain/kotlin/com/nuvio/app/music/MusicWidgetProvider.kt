@@ -138,7 +138,7 @@ internal object MusicWidgetUpdater {
             if (ids.isEmpty()) return@launch
             val state = MusicPlayer.state.value
             val restored = if (state.song == null) {
-                withContext(Dispatchers.IO) { MusicQueueStore.restore(app) }
+                withContext(Dispatchers.IO) { MusicQueueStore.restore() }
             } else {
                 null
             }
