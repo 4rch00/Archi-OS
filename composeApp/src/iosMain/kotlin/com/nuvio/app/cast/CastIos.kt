@@ -14,9 +14,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import platform.UIKit.UIAlertAction
-import platform.UIKit.UIAlertActionStyle
+import platform.UIKit.UIAlertActionStyleCancel
+import platform.UIKit.UIAlertActionStyleDefault
 import platform.UIKit.UIAlertController
-import platform.UIKit.UIAlertControllerStyle
+import platform.UIKit.UIAlertControllerStyleAlert
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 
@@ -72,11 +73,11 @@ private object IosDlnaCast {
         val searching = UIAlertController.alertControllerWithTitle(
             "Searching for TVs…",
             "Looking for Samsung, LG, and other DLNA TVs on your Wi-Fi.",
-            UIAlertControllerStyle.UIAlertControllerStyleAlert,
+            UIAlertControllerStyleAlert,
         )
         var cancelled = false
         searching.addAction(
-            UIAlertAction.actionWithTitle("Cancel", UIAlertActionStyle.UIAlertActionStyleCancel) {
+            UIAlertAction.actionWithTitle("Cancel", UIAlertActionStyleCancel) {
                 cancelled = true
                 if (chooserAlert === searching) chooserAlert = null
                 discoveryJob?.cancel()
@@ -114,25 +115,25 @@ private object IosDlnaCast {
         val alert = UIAlertController.alertControllerWithTitle(
             if (devices.isEmpty()) "No DLNA TVs found" else "Choose a TV",
             if (devices.isEmpty()) "Check that the TV and phone are on the same Wi-Fi network." else null,
-            UIAlertControllerStyle.UIAlertControllerStyleAlert,
+            UIAlertControllerStyleAlert,
         )
         chooserAlert = alert
         for (renderer in devices) {
             alert.addAction(
-                UIAlertAction.actionWithTitle(renderer.name, UIAlertActionStyle.UIAlertActionStyleDefault) {
+                UIAlertAction.actionWithTitle(renderer.name, UIAlertActionStyleDefault) {
                     if (chooserAlert === alert) chooserAlert = null
                     select(renderer)
                 },
             )
         }
         alert.addAction(
-            UIAlertAction.actionWithTitle("Rescan", UIAlertActionStyle.UIAlertActionStyleDefault) {
+            UIAlertAction.actionWithTitle("Rescan", UIAlertActionStyleDefault) {
                 if (chooserAlert === alert) chooserAlert = null
                 scope.launch(Dispatchers.Main) { showChooser() }
             },
         )
         alert.addAction(
-            UIAlertAction.actionWithTitle("Close", UIAlertActionStyle.UIAlertActionStyleCancel) {
+            UIAlertAction.actionWithTitle("Close", UIAlertActionStyleCancel) {
                 if (chooserAlert === alert) chooserAlert = null
             },
         )
