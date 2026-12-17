@@ -57,7 +57,7 @@ data class LiveTvStatus(
 class LiveTvRepository(
     private val context: Context,
     private val prefs: LiveTvPreferences,
-    private val guideDb: EpgDatabase
+    private val guideDb: EpgStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -2465,7 +2465,7 @@ class LiveTvRepository(
                 }
             }
             val entries: List<EpgChannelEntry>
-            val meta: Map<String, EpgDatabase.StagedMeta>
+            val meta: Map<String, EpgStagedMeta>
             if (reuse) {
                 val staged = runCatching { guideDb.stagedChannels(src) to guideDb.stagedMeta(src) }.getOrNull()
                 if (staged == null) { LIVE_REPORT.add("Guide \"${target.name}\": stored copy couldn't be read"); continue }

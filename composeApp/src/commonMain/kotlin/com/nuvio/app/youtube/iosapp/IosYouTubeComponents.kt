@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.innertube.YtChannelItem
 import com.nuvio.app.youtube.innertube.YtPlaylistItem
 import com.nuvio.app.youtube.innertube.YtVideoItem
@@ -709,5 +713,103 @@ internal fun IosListFooter(
             )
         }
         else -> Spacer(modifier.height(16.dp))
+    }
+}
+
+/** Home row of videos started but not finished, with the watched bar on each card. */
+@Composable
+internal fun IosContinueWatchingRow(
+    entries: List<YouTubeProgress.YouTubeContinueEntry>,
+    onOpen: (YouTubeProgress.YouTubeContinueEntry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (entries.isEmpty()) return
+    Column(modifier.fillMaxWidth()) {
+        IosSectionHeader(title = "Continue watching")
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(entries, key = { entry -> "continue-${entry.videoId}" }) { entry ->
+                IosContinueWatchingCard(
+                    entry = entry,
+                    onClick = { onOpen(entry) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosContinueWatchingCard(
+    entry: YouTubeProgress.YouTubeContinueEntry,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = if (entry.durationMs > 0L) {
+        (entry.positionMs.toDouble() / entry.durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val remainingMs = (entry.durationMs - entry.positionMs).coerceAtLeast(0L)
+    Column(
+        modifier
+            .width(220.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(bottom = 2.dp),
+    ) {
+        val shape = RoundedCornerShape(12.dp)
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(YtIosColors.surface)) {
+            if (!entry.poster.isNullOrBlank()) {
+                AsyncImage(
+                    model = entry.poster,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Videocam,
+                    contentDescription = null,
+                    tint = YtIosColors.textMuted,
+                    modifier = Modifier.size(26.dp).align(Alignment.Center),
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(Color.Black.copy(alpha = 0.5f)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .height(4.dp)
+                        .background(YtIosColors.accent),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = entry.title.ifBlank { "Untitled video" },
+            color = YtIosColors.text,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (entry.durationMs > 0L) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "${ytFormatTime(remainingMs)} left",
+                color = YtIosColors.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

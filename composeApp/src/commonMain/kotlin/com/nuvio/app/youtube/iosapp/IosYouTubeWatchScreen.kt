@@ -69,12 +69,16 @@ import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.youtube.YtPlaybackUrls
 import com.nuvio.app.core.youtube.YtPlayerClient
+import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.youtube.YouTubeProgress
+import com.nuvio.app.youtube.YouTubeSettings
+import com.nuvio.app.youtube.YouTubeSponsorBlock
 import com.nuvio.app.youtube.innertube.YtComment
 import com.nuvio.app.youtube.innertube.YtVideoItem
 import com.nuvio.app.youtube.innertube.YtWatchInfo
 import com.nuvio.app.youtube.innertube.YouTubei
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -112,7 +116,9 @@ internal fun IosYouTubeWatchScreen(
 
     LaunchedEffect(videoId, playbackAttempt) {
         playback = IosPlaybackResolution.Loading
-        val resolved: IosPlaybackResolution = YtPlayerClient.playbackUrls(videoId).fold(
+        val preferredHeight = YouTubeSettings.preferredHeight()
+        val maxHeight = if (preferredHeight > 0) preferredHeight else 1080
+        val resolved: IosPlaybackResolution = YtPlayerClient.playbackUrls(videoId, maxHeight = maxHeight).fold(
             onSuccess = { IosPlaybackResolution.Ready(it) },
             onFailure = { error ->
                 IosPlaybackResolution.Failed(
@@ -540,6 +546,17 @@ private fun IosReadyPlayer(
     val latestRelatedNext = rememberUpdatedState(relatedNext)
     val latestOnOpenVideo = rememberUpdatedState(onOpenVideo)
 
+    // SponsorBlock: community-marked parts of this video, segments already skipped or offered,
+    // and the short "Skipped …" notice. Segments come back in seconds; playback is in ms.
+    var sponsorSegments by remember(videoId) { mutableStateOf<List<SkipInterval>>(emptyList()) }
+    var handledSegments by remember(videoId) { mutableStateOf<Set<String>>(emptySet()) }
+    var skipNotice by remember(videoId) { mutableStateOf<String?>(null) }
+    val sponsorAsk = YouTubeSettings.sponsorAsk()
+
+    LaunchedEffect(videoId) {
+        sponsorSegments = YouTubeSponsorBlock.segments(videoId)
+    }
+
     val togglePlayback: () -> Unit = {
         val state = playerState
         if (state.isEnded) {
@@ -549,6 +566,42 @@ private fun IosReadyPlayer(
         } else {
             playWhenReady = !state.isPlaying
             controller.togglePlay()
+        }
+    }
+
+    val currentSegment: SkipInterval? = if (playerState.durationMs > 0L) {
+        sponsorSegments.firstOrNull { segment ->
+            val key = sponsorSegmentKey(segment)
+            key !in handledSegments &&
+                playerState.positionMs >= sponsorStartMs(segment) &&
+                playerState.positionMs < sponsorEndMs(segment)
+        }
+    } else {
+        null
+    }
+
+    val skipSegment: (SkipInterval) -> Unit = { segment ->
+        handledSegments = handledSegments + sponsorSegmentKey(segment)
+        val endMs = sponsorEndMs(segment).let { end ->
+            if (playerState.durationMs > 0L) end.coerceAtMost(playerState.durationMs) else end
+        }
+        controller.seek(endMs)
+        if (YouTubeSettings.sponsorNotice()) {
+            skipNotice = sponsorSkippedNotice(segment.type)
+        }
+    }
+
+    // Skip on our own when the setting says to skip rather than ask, once per segment.
+    LaunchedEffect(currentSegment, playerState.isPlaying, sponsorAsk) {
+        val segment = currentSegment ?: return@LaunchedEffect
+        if (sponsorAsk || !playerState.isPlaying) return@LaunchedEffect
+        skipSegment(segment)
+    }
+
+    LaunchedEffect(skipNotice) {
+        if (skipNotice != null) {
+            delay(2_500L)
+            skipNotice = null
         }
     }
 
@@ -580,9 +633,11 @@ private fun IosReadyPlayer(
             },
             onEnded = {
                 // Auto-advance to the first related video, like the YouTube watch page.
-                val next = latestRelatedNext.value
-                if (next != null && next.videoId.isNotBlank() && next.videoId != videoId) {
-                    latestOnOpenVideo.value(next)
+                if (YouTubeSettings.autoplayNext()) {
+                    val next = latestRelatedNext.value
+                    if (next != null && next.videoId.isNotBlank() && next.videoId != videoId) {
+                        latestOnOpenVideo.value(next)
+                    }
                 }
             },
             modifier = Modifier.fillMaxSize(),
@@ -655,6 +710,48 @@ private fun IosReadyPlayer(
             }
         }
 
+        skipNotice?.let { notice ->
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = notice,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Ask mode: offer a small Skip button over the player while inside a marked part.
+        val segmentToOffer = currentSegment
+        if (sponsorAsk && segmentToOffer != null && error == null && !playerState.isEnded) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 10.dp, bottom = 74.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(YtIosColors.accent)
+                    .clickable { skipSegment(segmentToOffer) }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = sponsorSkipButtonLabel(segmentToOffer.type),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+
         if (error == null) {
             Column(
                 Modifier
@@ -704,6 +801,42 @@ private fun IosReadyPlayer(
             }
         }
     }
+}
+
+private fun sponsorSegmentKey(segment: SkipInterval): String =
+    "${segment.startTime}|${segment.endTime}|${segment.type}"
+
+private fun sponsorStartMs(segment: SkipInterval): Long =
+    (segment.startTime * 1000.0).toLong().coerceAtLeast(0L)
+
+private fun sponsorEndMs(segment: SkipInterval): Long =
+    (segment.endTime * 1000.0).toLong().coerceAtLeast(0L)
+
+private fun sponsorCategoryId(type: String): String =
+    type.removePrefix("sponsorblock:").substringAfter("sponsorblock:")
+
+private fun sponsorSkipButtonLabel(type: String): String = when (sponsorCategoryId(type)) {
+    "sponsor" -> "Skip sponsor"
+    "selfpromo" -> "Skip self-promo"
+    "interaction" -> "Skip reminder"
+    "intro" -> "Skip intro"
+    "outro" -> "Skip outro"
+    "preview" -> "Skip recap"
+    "music_offtopic" -> "Skip non-music part"
+    "filler" -> "Skip filler"
+    else -> "Skip segment"
+}
+
+private fun sponsorSkippedNotice(type: String): String = when (sponsorCategoryId(type)) {
+    "sponsor" -> "Skipped sponsor"
+    "selfpromo" -> "Skipped self-promo"
+    "interaction" -> "Skipped reminder"
+    "intro" -> "Skipped intro"
+    "outro" -> "Skipped outro"
+    "preview" -> "Skipped recap"
+    "music_offtopic" -> "Skipped non-music part"
+    "filler" -> "Skipped filler"
+    else -> "Skipped segment"
 }
 
 @Composable

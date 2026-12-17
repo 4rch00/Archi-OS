@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -65,6 +66,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.features.youtube.YouTubePlayRequest
+import com.nuvio.app.youtube.YouTubeContinueWatchingRepository
+import com.nuvio.app.youtube.YouTubeProgress
+import com.nuvio.app.youtube.YouTubeSettings
 import com.nuvio.app.youtube.innertube.YtChannelItem
 import com.nuvio.app.youtube.innertube.YtHomeShelf
 import com.nuvio.app.youtube.innertube.YtSearchResults
@@ -100,10 +104,26 @@ fun IosYouTubeScreen(
     val homeListState = rememberLazyListState()
     var selectedTab by remember { mutableStateOf(IosYouTubeTab.Home) }
     var watchTarget by remember { mutableStateOf<IosWatchTarget?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    // Bumped whenever the settings sheet changes something, so the screen re-reads YouTubeSettings.
+    var settingsRevision by remember { mutableStateOf(0) }
+    var continueEntries by remember {
+        mutableStateOf<List<YouTubeProgress.YouTubeContinueEntry>>(emptyList())
+    }
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
+    val hideShorts = remember(settingsRevision) { YouTubeSettings.hideShorts() }
 
     LaunchedEffect(Unit) {
         homeState.loadInitial()
+    }
+
+    LaunchedEffect(Unit) {
+        continueEntries = YouTubeProgress.localEntries()
+        YouTubeContinueWatchingRepository.refresh()
+        YouTubeProgress.changes.collect { _ ->
+            continueEntries = YouTubeProgress.localEntries()
+            YouTubeContinueWatchingRepository.refresh()
+        }
     }
 
     val openVideo: (YtVideoItem) -> Unit = { video ->
@@ -119,6 +139,22 @@ fun IosYouTubeScreen(
             videoId = video.videoId,
             title = video.title,
             poster = video.thumbnailUrl,
+        )
+    }
+
+    val openContinue: (YouTubeProgress.YouTubeContinueEntry) -> Unit = { entry ->
+        onPlay(
+            YouTubePlayRequest(
+                url = "",
+                title = entry.title,
+                poster = entry.poster,
+                videoId = entry.videoId,
+            ),
+        )
+        watchTarget = IosWatchTarget(
+            videoId = entry.videoId,
+            title = entry.title,
+            poster = entry.poster,
         )
     }
 
@@ -154,13 +190,17 @@ fun IosYouTubeScreen(
                             IosYouTubeTab.Search -> scope.launch { searchState.refresh() }
                         }
                     },
+                    onOpenSettings = { showSettings = true },
                 )
                 when (selectedTab) {
                     IosYouTubeTab.Home -> IosHomeTab(
                         state = homeState,
                         listState = homeListState,
                         bottomPadding = bottomPadding,
+                        continueWatching = continueEntries,
+                        hideShorts = hideShorts,
                         onOpenVideo = openVideo,
+                        onOpenContinue = openContinue,
                         onLoadMore = { scope.launch { homeState.loadMore() } },
                         onRetry = { scope.launch { homeState.retry() } },
                         onRetryLoadMore = { scope.launch { homeState.loadMore() } },
@@ -168,6 +208,7 @@ fun IosYouTubeScreen(
                     IosYouTubeTab.Search -> IosSearchTab(
                         state = searchState,
                         bottomPadding = bottomPadding,
+                        hideShorts = hideShorts,
                         onQueryChange = { searchState.query = it },
                         onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
                         onLoadMore = { scope.launch { searchState.loadMore() } },
@@ -183,6 +224,15 @@ fun IosYouTubeScreen(
                 }
             }
         }
+        if (showSettings) {
+            IosYouTubeSettingsSheet(
+                onClose = {
+                    showSettings = false
+                    settingsRevision += 1
+                },
+                onChanged = { settingsRevision += 1 },
+            )
+        }
     }
 }
 
@@ -194,6 +244,7 @@ private fun IosTopBar(
     refreshing: Boolean,
     onTabSelected: (IosYouTubeTab) -> Unit,
     onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(YtIosColors.background)) {
         Row(
@@ -240,6 +291,21 @@ private fun IosTopBar(
                         modifier = Modifier.size(22.dp),
                     )
                 }
+            }
+            Spacer(Modifier.width(2.dp))
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Settings",
+                    tint = YtIosColors.textSecondary,
+                    modifier = Modifier.size(21.dp),
+                )
             }
         }
         Row(
@@ -369,7 +435,10 @@ private fun IosHomeTab(
     state: IosHomeFeedState,
     listState: LazyListState,
     bottomPadding: Dp,
+    continueWatching: List<YouTubeProgress.YouTubeContinueEntry>,
+    hideShorts: Boolean,
     onOpenVideo: (YtVideoItem) -> Unit,
+    onOpenContinue: (YouTubeProgress.YouTubeContinueEntry) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onRetryLoadMore: () -> Unit,
@@ -434,9 +503,18 @@ private fun IosHomeTab(
                     )
                 }
             }
+            if (continueWatching.isNotEmpty()) {
+                item(key = "home-continue-watching") {
+                    IosContinueWatchingRow(
+                        entries = continueWatching,
+                        onOpen = onOpenContinue,
+                    )
+                }
+            }
             itemsIndexed(state.shelves, key = { index, _ -> "home-shelf-$index" }) { _, shelf ->
                 IosHomeShelfSection(
                     shelf = shelf,
+                    hideShorts = hideShorts,
                     onOpenVideo = onOpenVideo,
                 )
             }
@@ -456,9 +534,11 @@ private fun IosHomeTab(
 @Composable
 private fun IosHomeShelfSection(
     shelf: YtHomeShelf,
+    hideShorts: Boolean,
     onOpenVideo: (YtVideoItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val showShorts = shelf.shorts.isNotEmpty() && !hideShorts
     Column(modifier.fillMaxWidth()) {
         if (!shelf.title.isNullOrBlank()) {
             IosSectionHeader(title = shelf.title.orEmpty())
@@ -482,7 +562,7 @@ private fun IosHomeShelfSection(
                 }
             }
         }
-        if (shelf.shorts.isNotEmpty()) {
+        if (showShorts) {
             if (shelf.videos.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Text(
@@ -506,7 +586,7 @@ private fun IosHomeShelfSection(
             }
         }
         if (shelf.channels.isNotEmpty()) {
-            if (shelf.videos.isNotEmpty() || shelf.shorts.isNotEmpty()) {
+            if (shelf.videos.isNotEmpty() || showShorts) {
                 Spacer(Modifier.height(12.dp))
             }
             LazyRow(
@@ -519,7 +599,7 @@ private fun IosHomeShelfSection(
             }
         }
         if (shelf.playlists.isNotEmpty()) {
-            if (shelf.videos.isNotEmpty() || shelf.shorts.isNotEmpty() || shelf.channels.isNotEmpty()) {
+            if (shelf.videos.isNotEmpty() || showShorts || shelf.channels.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
             }
             LazyRow(
@@ -632,6 +712,7 @@ private val YtSearchResults.isEmpty: Boolean
 private fun IosSearchTab(
     state: IosSearchState,
     bottomPadding: Dp,
+    hideShorts: Boolean,
     onQueryChange: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onLoadMore: () -> Unit,
@@ -674,7 +755,10 @@ private fun IosSearchTab(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            } else if (results.isEmpty) {
+            } else if (
+                results.isEmpty ||
+                (hideShorts && results.videos.isEmpty() && results.channels.isEmpty() && results.playlists.isEmpty())
+            ) {
                 IosEmptyState(
                     title = "No results",
                     message = "Nothing matched \"${state.submittedQuery}\". Try a different search.",
@@ -684,6 +768,7 @@ private fun IosSearchTab(
                 key(state.submittedQuery) {
                     IosSearchResultsList(
                         results = results,
+                        hideShorts = hideShorts,
                         loadingMore = state.loadingMore,
                         loadMoreError = state.loadMoreError,
                         bottomPadding = bottomPadding,
@@ -774,6 +859,7 @@ private fun IosSearchField(
 @Composable
 private fun IosSearchResultsList(
     results: YtSearchResults,
+    hideShorts: Boolean,
     loadingMore: Boolean,
     loadMoreError: String?,
     bottomPadding: Dp,
@@ -813,7 +899,7 @@ private fun IosSearchResultsList(
                 )
             }
         }
-        if (results.shorts.isNotEmpty()) {
+        if (results.shorts.isNotEmpty() && !hideShorts) {
             item(key = "search-shorts-row") {
                 Column(Modifier.fillMaxWidth()) {
                     IosSectionHeader(title = "Shorts")

@@ -1,7 +1,7 @@
 package com.nuvio.app.livetv.sports
 
 import com.nuvio.app.livetv.data.CatchupUrlBuilder
-import com.nuvio.app.livetv.data.EpgDatabase
+import com.nuvio.app.livetv.data.EpgStore
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.sports.SportsCatalog.hasWord
@@ -15,7 +15,7 @@ import com.nuvio.app.livetv.sports.SportsCatalog.norm
  *  4. channels you picked yourself with Fix Match (and never the ones you said were wrong).
  * Works for any country: UK users get Sky Sports / TNT Sports from their own guide.
  */
-internal class SportsMatcher(private val db: EpgDatabase) {
+internal class SportsMatcher(private val db: EpgStore) {
 
     class Input(
         val events: List<SportsEvent>,

@@ -2,7 +2,7 @@ package com.nuvio.app.livetv.sports
 
 import android.content.Context
 import android.util.Log
-import com.nuvio.app.livetv.data.EpgDatabase
+import com.nuvio.app.livetv.data.EpgStore
 import com.nuvio.app.livetv.data.LiveTvChannelStore
 import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvRepository
@@ -48,7 +48,7 @@ class SportsRepository(
     private val prefs: LiveTvPreferences,
     private val liveRepo: LiveTvRepository,
     private val channelStore: LiveTvChannelStore,
-    private val guideDb: EpgDatabase
+    private val guideDb: EpgStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val feeds = SportsFeeds()

@@ -13,7 +13,7 @@ import com.nuvio.app.livetv.model.EpgProgram
  * TV opens straight away however big the guide is, and uses far less memory.
  */
 class EpgDatabase(context: Context) :
-    SQLiteOpenHelper(context, "livetv_guide.db", null, 4) {
+    SQLiteOpenHelper(context, "livetv_guide.db", null, 4), EpgStore {
 
     init {
         // Readers don't wait for writers: the guide stays readable (scrolling, catch-up) while a
@@ -63,12 +63,11 @@ class EpgDatabase(context: Context) :
     }
 
     /** Replaces the whole guide (after a guide update), in one transaction. */
-    fun replaceAll(
+    override fun replaceAll(
         fingerprint: String,
         programs: Map<String, List<EpgProgram>>,
         auto: Map<String, EpgAssignment>,
-        /** What the guide was built from, in parts (see LiveTvRepository.guideParts). */
-        parts: String? = null
+        parts: String?
     ) {
         val db = writableDatabase
         db.beginTransaction()
@@ -117,13 +116,12 @@ class EpgDatabase(context: Context) :
      * Replaces just these channels' listings (Assign EPG: unassigned or given another guide
      * channel), drops their automatic matches, and stores the new fingerprint, in one go.
      */
-    fun replaceChannels(
+    override fun replaceChannels(
         fingerprint: String,
         channels: Set<String>,
         programs: Map<String, List<EpgProgram>>,
-        /** Automatic matches found for these channels (kept for next time). */
-        auto: Map<String, EpgAssignment> = emptyMap(),
-        parts: String? = null
+        auto: Map<String, EpgAssignment>,
+        parts: String?
     ) {
         val db = writableDatabase
         db.beginTransaction()
@@ -177,7 +175,7 @@ class EpgDatabase(context: Context) :
     }
 
     /** What the stored guide was built from, in parts, or null (stored by an older version). */
-    fun parts(): String? =
+    override fun parts(): String? =
         readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'parts'", null).use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
@@ -187,7 +185,7 @@ class EpgDatabase(context: Context) :
      * key starts with its playlist's id and "|"), plus [channels], and stores the new fingerprint,
      * in one go. Nothing else in the guide changes, so no guide has to be read again.
      */
-    fun dropPlaylists(
+    override fun dropPlaylists(
         playlistIds: Collection<String>,
         channels: Collection<String>,
         fingerprint: String,
@@ -213,7 +211,7 @@ class EpgDatabase(context: Context) :
         }
     }
 
-    fun fingerprint(): String? =
+    override fun fingerprint(): String? =
         readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'fingerprint'", null).use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
@@ -226,12 +224,12 @@ class EpgDatabase(context: Context) :
      *    details are fetched for the show you're looking at ([program]).
      *  - [channels]: only these channels (the group on screen first, the rest afterwards).
      */
-    fun range(
+    override fun range(
         fromMs: Long,
         toMs: Long,
-        onlyChannel: String? = null,
-        light: Boolean = false,
-        channels: Collection<String>? = null
+        onlyChannel: String?,
+        light: Boolean,
+        channels: Collection<String>?
     ): Map<String, List<EpgProgram>> {
         val out = HashMap<String, ArrayList<EpgProgram>>()
         val columns = if (light) "ch, start, stop, title, ep, icon, sub" else "ch, start, stop, title, descr, cat, ep, icon, year, people, sub"
@@ -282,13 +280,13 @@ class EpgDatabase(context: Context) :
      * [inDescription], description) contains any of [words], ignoring case. Channel key -> show.
      * Asked in parts so a busy day's team names never go over SQLite's limit on placeholders.
      */
-    fun findByWords(
+    override fun findByWords(
         fromMs: Long,
         toMs: Long,
         minStopMs: Long,
         words: Collection<String>,
-        inDescription: Boolean = true,
-        limit: Int = 4_000
+        inDescription: Boolean,
+        limit: Int
     ): List<Pair<String, EpgProgram>> {
         val clean = words.map { it.trim() }.filter { it.length >= 3 }.distinct()
         if (clean.isEmpty()) return emptyList()
@@ -322,14 +320,14 @@ class EpgDatabase(context: Context) :
     }
 
     /** One show's full details (description, cast…), for the show you're looking at. */
-    fun program(ch: String, startMs: Long): EpgProgram? =
+    override fun program(ch: String, startMs: Long): EpgProgram? =
         range(startMs, startMs + 1, onlyChannel = ch)[ch]?.firstOrNull { it.startMs == startMs }
 
     /** One channel's listings across [fromMs, toMs) (overlay mode's full schedule, catch-up). */
-    fun channelRange(ch: String, fromMs: Long, toMs: Long): List<EpgProgram> =
+    override fun channelRange(ch: String, fromMs: Long, toMs: Long): List<EpgProgram> =
         range(fromMs, toMs, ch)[ch].orEmpty()
 
-    fun autoMatches(): Map<String, EpgAssignment> {
+    override fun autoMatches(): Map<String, EpgAssignment> {
         val out = HashMap<String, EpgAssignment>()
         readableDatabase.rawQuery("SELECT ch, source, xmltv FROM auto", null).use { c ->
             while (c.moveToNext()) out[c.getString(0)] = EpgAssignment(c.getString(1), c.getString(2))
@@ -341,7 +339,7 @@ class EpgDatabase(context: Context) :
      * Adds a channel's listings for a time span (Xtream catch-up archive), replacing anything
      * stored for that channel in that span.
      */
-    fun putChannelRange(ch: String, fromMs: Long, toMs: Long, programs: List<EpgProgram>) {
+    override fun putChannelRange(ch: String, fromMs: Long, toMs: Long, programs: List<EpgProgram>) {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -364,7 +362,7 @@ class EpgDatabase(context: Context) :
     }
 
     /** Drops these channels' listings (channels hidden in every profile). */
-    fun deleteChannels(channels: Collection<String>) {
+    override fun deleteChannels(channels: Collection<String>) {
         if (channels.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
@@ -400,11 +398,8 @@ class EpgDatabase(context: Context) :
         db.execSQL("DROP INDEX IF EXISTS stage_src_xid")
     }
 
-    /** What's known about one guide channel's staged listings. */
-    class StagedMeta(val count: Int, val lastStop: Long, val placeholders: Int)
-
     /** One guide file being staged: [add] each channel's shows, then [finish] (or [abort]). */
-    inner class StageWriter internal constructor(private val src: String) {
+    inner class StageWriter internal constructor(private val src: String) : EpgStageWriter {
         private val db = writableDatabase
         private val stmt: android.database.sqlite.SQLiteStatement
         private var rows = 0
@@ -423,7 +418,7 @@ class EpgDatabase(context: Context) :
             )
         }
 
-        fun add(xid: String, programs: List<EpgProgram>, isPlaceholder: (String) -> Boolean) {
+        override fun add(xid: String, programs: List<EpgProgram>, isPlaceholder: (String) -> Boolean) {
             if (programs.isEmpty()) return
             val m = meta.getOrPut(xid) { LongArray(3) }
             programs.forEach { p ->
@@ -451,7 +446,7 @@ class EpgDatabase(context: Context) :
         }
 
         /** Stores the guide's channel list (for matching it again without reading the file) and the file's stamp. */
-        fun finish(stamp: String, channels: List<Triple<String, List<String>, String?>>): Map<String, StagedMeta> {
+        override fun finish(stamp: String, channels: List<Triple<String, List<String>, String?>>): Map<String, EpgStagedMeta> {
             meta.forEach { (xid, m) ->
                 db.insertWithOnConflict("stage_meta", null, ContentValues().apply {
                     put("src", src); put("xid", xid); put("cnt", m[0]); put("last_stop", m[1]); put("placeholders", m[2])
@@ -471,11 +466,11 @@ class EpgDatabase(context: Context) :
             db.setTransactionSuccessful()
             db.endTransaction()
             open = false
-            return meta.mapValues { (_, m) -> StagedMeta(m[0].toInt(), m[1], m[2].toInt()) }
+            return meta.mapValues { (_, m) -> EpgStagedMeta(m[0].toInt(), m[1], m[2].toInt()) }
         }
 
         /** Something went wrong: what was written in this round is dropped (earlier parts stay until the next read). */
-        fun abort() {
+        override fun abort() {
             if (!open) return
             open = false
             runCatching { db.endTransaction() }
@@ -483,24 +478,24 @@ class EpgDatabase(context: Context) :
         }
     }
 
-    fun startStage(src: String): StageWriter = StageWriter(src)
+    override fun startStage(src: String): EpgStageWriter = StageWriter(src)
 
     /** The stamp a guide was staged with, and when, or null. */
-    fun stageInfo(src: String): Pair<String, Long>? =
+    override fun stageInfo(src: String): Pair<String, Long>? =
         readableDatabase.rawQuery("SELECT stamp, made FROM stage_info WHERE src = ?", arrayOf(src)).use { c ->
             if (c.moveToFirst()) c.getString(0) to c.getLong(1) else null
         }
 
-    fun stagedMeta(src: String): Map<String, StagedMeta> {
-        val out = HashMap<String, StagedMeta>()
+    override fun stagedMeta(src: String): Map<String, EpgStagedMeta> {
+        val out = HashMap<String, EpgStagedMeta>()
         readableDatabase.rawQuery("SELECT xid, cnt, last_stop, placeholders FROM stage_meta WHERE src = ?", arrayOf(src)).use { c ->
-            while (c.moveToNext()) out[c.getString(0)] = StagedMeta(c.getInt(1), c.getLong(2), c.getInt(3))
+            while (c.moveToNext()) out[c.getString(0)] = EpgStagedMeta(c.getInt(1), c.getLong(2), c.getInt(3))
         }
         return out
     }
 
     /** A staged guide's channel list: id, display names, logo. */
-    fun stagedChannels(src: String): List<Triple<String, List<String>, String?>> {
+    override fun stagedChannels(src: String): List<Triple<String, List<String>, String?>> {
         val out = ArrayList<Triple<String, List<String>, String?>>()
         readableDatabase.rawQuery("SELECT xid, names, icon FROM stage_channels WHERE src = ?", arrayOf(src)).use { c ->
             while (c.moveToNext()) out += Triple(
@@ -513,7 +508,7 @@ class EpgDatabase(context: Context) :
     }
 
     /** Several staged guide channels' listings (full details), in one pass over the guide. */
-    fun stagedProgramsFor(src: String, xids: Collection<String>): Map<String, List<EpgProgram>> {
+    override fun stagedProgramsFor(src: String, xids: Collection<String>): Map<String, List<EpgProgram>> {
         val out = HashMap<String, ArrayList<EpgProgram>>()
         xids.distinct().chunked(400).forEach { part ->
             readableDatabase.rawQuery(
@@ -538,7 +533,7 @@ class EpgDatabase(context: Context) :
     }
 
     /** One staged guide channel's listings (full details), in time order. */
-    fun stagedPrograms(src: String, xid: String): List<EpgProgram> {
+    override fun stagedPrograms(src: String, xid: String): List<EpgProgram> {
         val out = ArrayList<EpgProgram>()
         readableDatabase.rawQuery(
             "SELECT start, stop, title, descr, cat, ep, icon, year, people, sub FROM stage WHERE src = ? AND xid = ? ORDER BY start",
@@ -559,7 +554,7 @@ class EpgDatabase(context: Context) :
     }
 
     /** A staged guide's listings in [fromMs, toMs), short form (no descriptions), by guide channel. */
-    fun stagedWindow(src: String, fromMs: Long, toMs: Long): Map<String, List<EpgProgram>> {
+    override fun stagedWindow(src: String, fromMs: Long, toMs: Long): Map<String, List<EpgProgram>> {
         val out = HashMap<String, ArrayList<EpgProgram>>()
         readableDatabase.rawQuery(
             "SELECT xid, start, stop, title, ep, icon, sub FROM stage WHERE src = ? AND stop > ? AND start < ?",
@@ -576,7 +571,7 @@ class EpgDatabase(context: Context) :
     }
 
     /** Guides no longer used: their staged listings go. */
-    fun dropStagesExcept(keep: Collection<String>) {
+    override fun dropStagesExcept(keep: Collection<String>) {
         val db = writableDatabase
         val stale = ArrayList<String>()
         db.rawQuery("SELECT src FROM stage_info", null).use { c -> while (c.moveToNext()) stale += c.getString(0) }
@@ -594,7 +589,7 @@ class EpgDatabase(context: Context) :
      * the listings of its chosen guide channel (source, guide id) in [fromMs, toMs); [extra] are
      * listings given directly (hand-picked guides). Like [replaceAll], in one transaction.
      */
-    fun replaceAllFromStage(
+    override fun replaceAllFromStage(
         fingerprint: String,
         choice: Map<String, EpgAssignment>,
         extra: Map<String, List<EpgProgram>>,
@@ -658,9 +653,9 @@ class EpgDatabase(context: Context) :
     }
 
     /** Gives back space left empty by deleted listings (see [SqliteCompact]). */
-    fun compact(): Long = SqliteCompact.compactIfWasteful(writableDatabase, "guide")
+    override fun compact(): Long = SqliteCompact.compactIfWasteful(writableDatabase, "guide")
 
-    fun clear() {
+    override fun clear() {
         val db = writableDatabase
         db.delete("programs", null, null)
         db.delete("auto", null, null)

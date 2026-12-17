@@ -1,7 +1,7 @@
 package com.nuvio.app.livetv
 
 import android.content.Context
-import com.nuvio.app.livetv.data.EpgDatabase
+import com.nuvio.app.livetv.data.createEpgStore
 import com.nuvio.app.livetv.data.LiveTvChannelStore
 import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvProfile
@@ -21,7 +21,7 @@ class LiveTv private constructor(context: Context) {
     private val appContext = context.applicationContext
     val profile = LiveTvProfile()
     val prefs = LiveTvPreferences(profile)
-    val guideDb = EpgDatabase(context)
+    val guideDb = createEpgStore()
     val repository = LiveTvRepository(context, prefs, guideDb)
     val store = LiveTvChannelStore(repository, prefs, context)
     val onDemandDb by lazy { com.nuvio.app.livetv.ondemand.OnDemandDatabase(appContext) }
