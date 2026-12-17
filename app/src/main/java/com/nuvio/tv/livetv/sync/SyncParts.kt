@@ -87,7 +87,7 @@ internal class SyncParts(private val store: SharedPreferences) {
         val out = JSONObject()
         local.keys().forEach { k ->
             val base = k.replace(PROFILE_SUFFIX, "")
-            val takeSaved = base != "playlists" && base != "epg_sources" &&
+            val takeSaved = base != "playlists" && base != "epg_sources" && base != "custom_channels" &&
                 partOf(k)?.let { it in fresh } == true && remote.has(k)
             out.put(k, if (takeSaved) remote.get(k) else local.get(k))
         }
@@ -108,7 +108,7 @@ internal class SyncParts(private val store: SharedPreferences) {
         private val PROFILE_SUFFIX = Regex("""_p\d+$""")
 
         /** "addon_enabled_by_tv" (the add-on lists' on/off map, written by every device) travels with the playlists. */
-        private val LOGIN_KEYS = setOf("playlists", "epg_sources", "playlist_accounts", "epg_overrides", "addon_channels", "addon_enabled_by_tv")
+        private val LOGIN_KEYS = setOf("playlists", "epg_sources", "playlist_accounts", "epg_overrides", "addon_channels", "addon_enabled_by_tv", "custom_channels")
         private val FAVORITE_KEYS = setOf(
             "favorites", "favorite_stubs", "own_order_lists", "hidden_channels", "hidden_groups", "hidden_playlists", "channel_names", "channel_logos", "channel_numbers",
             "group_names", "group_order", "custom_groups", "channel_order", "channel_copies", "channel_audio",

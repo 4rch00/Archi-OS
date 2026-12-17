@@ -140,6 +140,33 @@ class SportsEventListingsTest {
         assertEquals(listOf(tomorrow.id), next.sections.upcoming.map { it.id })
     }
 
+    @Test fun `only games on my channels does not bypass the filter for a followed league`() {
+        val onChannel = event("on-channel", EventSource.ESPN, moto, at = now - hour)
+        val offChannel = event("off-channel", EventSource.ESPN, moto, at = now - hour)
+        val follows = SportsFollows(leagues = setOf(moto))
+        val repo = mockk<SportsRepository>()
+        every { repo.dayStart(any()) } answers { today + firstArg<Int>() * day }
+        every { repo.activeLeagues(any(), any()) } returns SportsCatalog.all
+        val channel = com.nuvio.tv.livetv.model.LiveChannel(
+            "k", "p", "P", "ESPN", null, null, null, "g", "g", 1, "https://stream.test/1"
+        )
+        val matches = mapOf(
+            onChannel.id to listOf(ChannelMatch(channel, 90, "guide", null, null, false))
+        )
+        val data = SportsPageLists.build(
+            repo,
+            SportsPageQuery(0, CHIP_ALL, null, null),
+            listOf(onChannel, offChannel),
+            listOf(onChannel, offChannel),
+            matches,
+            follows,
+            SportsSettings(onlyOnMyChannels = true),
+            hasChannels = true,
+            now = now
+        )
+        assertEquals(listOf(onChannel.id), data.dayEvents.map { it.id })
+    }
+
     private fun choice(source: SportsListingSource, league: String = moto) =
         SportsFollows(pins = listOf(league), listingSources = mapOf(league to source))
 

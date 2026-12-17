@@ -14,9 +14,11 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -100,8 +102,20 @@ object OnDemandStreams {
         val onDemand = flow {
             emit(emptyList<Stream>() to "LAST")
             val position = runCatching { entry.liveTvPreferences().settings.first().onDemandStreamsPosition }.getOrDefault("LAST")
-            val found = runCatching { lookup(entry, type, videoId, season, episode, title, year) }.getOrDefault(emptyList())
+            var found = runCatching { lookup(entry, type, videoId, season, episode, title, year) }.getOrDefault(emptyList())
             if (found.isNotEmpty()) emit(found to position)
+            // The provider catalog may still be importing when this screen opens: check again
+            // when the import lands (its version goes up), a couple of times, instead of
+            // showing nothing until the screen is reopened.
+            val repo = entry.onDemandRepository()
+            var retries = 0
+            while (found.isEmpty() && retries < 2) {
+                retries++
+                val changed = withTimeoutOrNull(30_000L) { repo.version.drop(1).first() } ?: break
+                if (changed <= 0) break
+                found = runCatching { lookup(entry, type, videoId, season, episode, title, year) }.getOrDefault(emptyList())
+                if (found.isNotEmpty()) emit(found to position)
+            }
         }
         val label = SourceLookupReport.label(type, season, episode)
         return combineResults(source, onDemand) { reason ->

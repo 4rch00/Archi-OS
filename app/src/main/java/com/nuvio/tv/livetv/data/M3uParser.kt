@@ -142,15 +142,31 @@ object M3uParser {
      * "kid:key" pairs / JSON), manifest_type.
      */
     private fun drmFrom(props: Map<String, String>): com.nuvio.tv.livetv.model.DrmInfo? {
-        // drm_legacy is the older Kodi spelling of the same license type.
-        val type = (props["license_type"] ?: props["drm"] ?: props["drm_legacy"])?.lowercase() ?: return null
+        val legacyValue = props["drm_legacy"]
+        val drmValue = props["drm"]
+        val drmJson = drmValue?.trim()?.takeIf { it.startsWith("{") }
+        // drm_legacy is the older Kodi spelling of the same license type; newer playlists can
+        // also pack "<scheme>|<license>" into that one value.
+        val legacyType = legacyValue?.let { value ->
+            if ('|' in value) value.substringBefore('|') else value
+        }
+        val type = (props["license_type"] ?: legacyType ?: drmJson ?: drmValue ?: legacyValue)?.lowercase()?.trim() ?: return null
         val scheme = when {
             "clearkey" in type || "org.w3" in type -> "clearkey"
             "widevine" in type -> "widevine"
             "playready" in type -> "playready"
             else -> return null
         }
-        val raw = props["license_key"].orEmpty()
+        var raw = props["license_key"].orEmpty()
+        if (raw.isBlank()) {
+            // Kodi's updated guideline puts the ClearKey key ids in the drm JSON itself, or
+            // writes drm_legacy=org.w3.clearkey|kid:key with no separate license_key line.
+            raw = when {
+                scheme == "clearkey" && drmJson != null -> drmJson
+                legacyValue != null && '|' in legacyValue -> legacyValue.substringAfter('|')
+                else -> ""
+            }
+        }
         // "url|Header=value&Header2=value|R{SSM}|" (Kodi): the URL, then optional headers.
         val parts = raw.split('|')
         val license = parts.firstOrNull().orEmpty().trim()

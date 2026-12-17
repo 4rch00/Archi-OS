@@ -425,15 +425,25 @@ object SeriesChannels {
         preferSubtitled: Boolean = true
     ): List<Link> {
         val streams = groups.flatMap { it.streams }
-        // Streams carrying subtitles first (stable): the Subtitles menu should have something
-        // to choose wherever the add-ons offer it, without changing which quality wins otherwise.
-        // (With the preference off, plain order and no subtitle-driven debrid resolving.)
-        // Always prefer 1080p (see resolutionScore); with the subtitle preference on, a stream
-        // carrying subtitles wins over a plainer 1080p one.
+        // PenguPlay-like direct HTTP sources only: their 1080p links come first, then their
+        // other HD-or-better (720p/HD, sane 4K) links ahead of unknown/SD ones. Debrid/torrent
+        // links and every other stream keep the previous order (subtitled first when preferred,
+        // then quality). See resolutionScore.
         val byQuality = compareByDescending<Link> { it.qualityScore }
-        val comparator = if (preferSubtitled) {
-            compareByDescending<Link> { it.subtitles.isNotEmpty() }.then(byQuality)
-        } else byQuality
+        val comparator = java.util.Comparator<Link> { a, b ->
+            val aHdPreferred = a.hdPreferred && a.qualityScore >= 70
+            val bHdPreferred = b.hdPreferred && b.qualityScore >= 70
+            var result = bHdPreferred.compareTo(aHdPreferred)
+            if (result != 0) return@Comparator result
+            if (a.hdPreferred && b.hdPreferred) {
+                result = b.qualityScore.compareTo(a.qualityScore)
+                if (result != 0) return@Comparator result
+            } else if (preferSubtitled) {
+                result = b.subtitles.isNotEmpty().compareTo(a.subtitles.isNotEmpty())
+                if (result != 0) return@Comparator result
+            }
+            b.qualityScore.compareTo(a.qualityScore)
+        }
         val direct = streams.mapNotNull { it.toLink(episode.durationMs) }.distinctBy { it.url }
             .sortedWith(comparator)
         val needAttempts = direct.size <= attempt
@@ -571,7 +581,15 @@ object SeriesChannels {
         if (NON_EPISODE_LABEL.containsMatchIn(label)) return null
         val headers = behaviorHints?.proxyHeaders?.request ?: emptyMap()
         val subs = subtitles.filter { it.url.startsWith("http://") || it.url.startsWith("https://") }
-        return Link(link, headers, subs, resolutionScore(name, title, description, behaviorHints?.videoSize, durationMs))
+        // PenguPlay-like direct HTTP sources get the HD-first ranking; debrid/torrent links
+        // (resolved here or carrying a hash/client resolve) keep the previous ranking.
+        val isDebrid = debridResolved || clientResolve != null || !infoHash.isNullOrBlank()
+        val hdPreferred = !isDebrid
+        return Link(
+            link, headers, subs,
+            resolutionScore(name, title, description, quality, qualityValue, behaviorHints?.videoSize, durationMs, hdPreferred),
+            hdPreferred
+        )
     }
 
     @Volatile private var device4kCache: Boolean? = null
@@ -597,34 +615,58 @@ object SeriesChannels {
     }
 
     /**
-     * How welcome a stream's resolution is here: a sane 4K file first when the device can
-     * actually decode 4K, then 1080p, 720p, unknown, SD — and an oversized/over-bitrate 4K
-     * (or any 4K on a box without a 4K decoder) below 720p, since those are the files that
-     * stutter or fail alongside the playout clock. Unknown size/bitrate counts as sane.
+     * How welcome a stream's resolution is here. PenguPlay-like direct HTTP sources
+     * ([hdPreferred]): 1080p first, then a sane 4K file when the device can actually decode
+     * 4K, then 720p/HD, then an oversized/over-bitrate (or undecodable-here) 4K, then unknown,
+     * then SD. Debrid/torrent links keep the previous ranking: sane 4K (when decodable),
+     * 1080p, explicit 720p, unknown, SD, with an oversized/over-bitrate 4K below 720p.
+     * Unknown size/bitrate counts as sane for 4K checks.
      */
     private fun resolutionScore(
         name: String?,
         title: String?,
         description: String?,
+        quality: String?,
+        qualityValue: Int,
         videoSize: Long?,
-        durationMs: Long
+        durationMs: Long,
+        hdPreferred: Boolean
     ): Int {
-        val text = listOfNotNull(name, title, description).joinToString(" ").lowercase()
-        val is4k = Regex("""\b2160p\b""").containsMatchIn(text) || Regex("""\b4k\b""").containsMatchIn(text) ||
-            Regex("""\buhd\b""").containsMatchIn(text)
-        if (is4k) {
-            val sizeOk = videoSize == null || videoSize <= 0L || videoSize <= 8_000_000_000L
-            val bitrateOk = if (videoSize != null && videoSize > 0L && durationMs > 0L) {
-                videoSize * 8.0 / (durationMs / 1000.0) / 1_000_000.0 <= 25.0
-            } else true
-            return if (deviceCanDo4k() && sizeOk && bitrateOk) 110 else 40
+        val text = listOfNotNull(name, title, description, quality).joinToString(" ").lowercase()
+        val legacyText = listOfNotNull(name, title, description).joinToString(" ").lowercase()
+        val sizeOk = videoSize == null || videoSize <= 0L || videoSize <= 8_000_000_000L
+        val bitrateOk = if (videoSize != null && videoSize > 0L && durationMs > 0L) {
+            videoSize * 8.0 / (durationMs / 1000.0) / 1_000_000.0 <= 25.0
+        } else true
+        val sane4k = deviceCanDo4k() && sizeOk && bitrateOk
+        if (!hdPreferred) {
+            val is4k = Regex("""\b2160p\b""").containsMatchIn(legacyText) || Regex("""\b4k\b""").containsMatchIn(legacyText) ||
+                Regex("""\buhd\b""").containsMatchIn(legacyText)
+            if (is4k) return if (sane4k) 110 else 40
+            return when {
+                Regex("""\b1080p\b""").containsMatchIn(legacyText) || Regex("""\bfhd\b""").containsMatchIn(legacyText) ||
+                    legacyText.contains("full hd") -> 100
+                Regex("""\b720p\b""").containsMatchIn(legacyText) -> 60
+                Regex("""\b480p\b""").containsMatchIn(legacyText) || Regex("""\bsd\b""").containsMatchIn(legacyText) -> 30
+                else -> 50
+            }
         }
+        val text1080 = Regex("""(?<!\d)1080p""").containsMatchIn(text) ||
+            Regex("""\b1080\b""").containsMatchIn(text) || Regex("""\bfhd\b""").containsMatchIn(text) ||
+            text.contains("full hd")
+        val text4k = Regex("""(?<!\d)2160p""").containsMatchIn(text) || Regex("""\b2160\b""").containsMatchIn(text) ||
+            Regex("""\b4k\b""").containsMatchIn(text) || Regex("""\buhd\b""").containsMatchIn(text)
+        val text720 = Regex("""(?<!\d)720p""").containsMatchIn(text) ||
+            Regex("""\b720\b""").containsMatchIn(text) || Regex("""\bhd\b""").containsMatchIn(text)
+        val textSd = Regex("""(?<!\d)480p""").containsMatchIn(text) || Regex("""\b480\b""").containsMatchIn(text) ||
+            Regex("""\bsd\b""").containsMatchIn(text)
+        // A declared height wins over label guesses; for direct HTTP sources, 1080p outranks 4K.
         return when {
-            Regex("""\b1080p\b""").containsMatchIn(text) || Regex("""\bfhd\b""").containsMatchIn(text) ||
-                text.contains("full hd") -> 100
-            Regex("""\b720p\b""").containsMatchIn(text) -> 60
-            Regex("""\b480p\b""").containsMatchIn(text) || Regex("""\bsd\b""").containsMatchIn(text) -> 30
-            else -> 50
+            qualityValue in 900..1799 || (qualityValue <= 0 && text1080) -> 120
+            qualityValue >= 1800 || (qualityValue <= 0 && text4k) -> if (sane4k) 110 else 70
+            qualityValue in 700..899 || (qualityValue <= 0 && text720) -> 90
+            qualityValue in 1..699 || (qualityValue <= 0 && textSd) -> 20
+            else -> 40
         }
     }
 
@@ -642,8 +684,10 @@ object SeriesChannels {
         val headers: Map<String, String>,
         /** Subtitles the add-on offered with this stream (empty when it offered none). */
         val subtitles: List<com.nuvio.tv.domain.model.Subtitle> = emptyList(),
-        /** Resolution welcome score (sane 4K highest on capable devices, else 1080p); see resolutionScore. */
-        val qualityScore: Int = 50
+        /** Resolution welcome score (direct HTTP: 1080p highest; debrid: see resolutionScore). */
+        val qualityScore: Int = 50,
+        /** True for PenguPlay-like direct HTTP links (HD-first ranking); false for debrid/torrent. */
+        val hdPreferred: Boolean = false
     )
 
     class SeriesLinkException(message: String) : IOException(message)

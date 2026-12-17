@@ -25,7 +25,9 @@ import com.nuvio.tv.livetv.model.DrmInfo
 import com.nuvio.tv.livetv.player.LiveCaptions
 import com.nuvio.tv.livetv.player.ContinuousTsDataSourceFactory
 import com.nuvio.tv.livetv.player.LenientHlsPlaylistParserFactory
+import com.nuvio.tv.livetv.player.FallbackUserAgentHttpDataSourceFactory
 import com.nuvio.tv.livetv.player.LiveDns
+import com.nuvio.tv.livetv.player.LiveTvUserAgentFallback
 import com.nuvio.tv.livetv.sports.probe.SportsProbeHlsPlaylistParserFactory
 import com.nuvio.tv.livetv.stalker.StalkerMediaPolicy
 
@@ -103,14 +105,16 @@ internal class LiveTvMediaSourceBuilder(
         // leftover was read as the next request's answer ("Unexpected status line"), so the first
         // catch-up link asked right after another stream failed.
         val progressive = item.localConfiguration?.mimeType.let { it != MimeTypes.APPLICATION_M3U8 && it != MimeTypes.APPLICATION_MPD }
-        val requestHeaders = headers.filterKeys { it != "User-Agent" }.let { if (progressive) it + ("Connection" to "close") else it }
-        val baseHttp = httpFactoryOverride ?: stalkerPolicy?.httpFactory() ?: com.nuvio.tv.core.vpn.protectHttpFactory(LiveDns.httpFactory(DefaultHttpDataSource.Factory()
-            .setUserAgent(headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA)
-            .setDefaultRequestProperties(requestHeaders)
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000), headers, headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA),
-            headers, headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA)
+        val userAgent = userAgentOf(headers)
+        val plainHeaders = withoutUserAgent(headers)
+        val requestHeaders = if (progressive) {
+            LinkedHashMap<String, String>().apply {
+                plainHeaders.forEach { (key, value) -> if (!key.equals("Connection", ignoreCase = true)) put(key, value) }
+                put("Connection", "close")
+            }
+        } else plainHeaders
+        val baseHttp = httpFactoryOverride ?: stalkerPolicy?.httpFactory()
+            ?: httpFactoryWithFallback(userAgent, requestHeaders, plainHeaders)
         val http = httpDecorator?.invoke(baseHttp) ?: baseHttp
         val configuration = checkNotNull(item.localConfiguration)
         // Closed captions: TV channels usually carry them inside the video (CEA-608/708) without
@@ -160,6 +164,46 @@ internal class LiveTvMediaSourceBuilder(
             .createMediaSource(item)
     }
 
+    private fun userAgentOf(headers: Map<String, String>): String =
+        headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+            ?.value?.trim()?.takeIf { it.isNotBlank() } ?: LiveTvRepository.DEFAULT_UA
+
+    private fun withoutUserAgent(headers: Map<String, String>): Map<String, String> =
+        headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+
+    private fun httpFactoryWithFallback(
+        userAgent: String,
+        normalHeaders: Map<String, String>,
+        sideHeaders: Map<String, String>,
+    ): HttpDataSource.Factory {
+        val primary = buildHttpFactory(userAgent, normalHeaders, sideHeaders)
+        if (userAgent.trim() == LiveTvUserAgentFallback.FALLBACK_USER_AGENT) return primary
+        return FallbackUserAgentHttpDataSourceFactory(
+            primary,
+            buildHttpFactory(LiveTvUserAgentFallback.FALLBACK_USER_AGENT, normalHeaders, sideHeaders),
+            userAgent,
+        )
+    }
+
+    private fun buildHttpFactory(
+        userAgent: String,
+        normalHeaders: Map<String, String>,
+        sideHeaders: Map<String, String> = normalHeaders,
+    ): HttpDataSource.Factory = com.nuvio.tv.core.vpn.protectHttpFactory(
+        LiveDns.httpFactory(
+            DefaultHttpDataSource.Factory()
+                .setUserAgent(userAgent)
+                .setDefaultRequestProperties(normalHeaders)
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15_000)
+                .setReadTimeoutMs(20_000),
+            sideHeaders,
+            userAgent,
+        ),
+        sideHeaders,
+        userAgent,
+    )
+
     /**
      * DRM playback, as TiviMate and Kodi do it from "#KODIPROP" playlist lines:
      *  - Widevine / PlayReady: the license server URL (with any headers the playlist gives).
@@ -173,13 +217,9 @@ internal class LiveTvMediaSourceBuilder(
         drm: com.nuvio.tv.livetv.model.DrmInfo,
         subtitles: List<MediaItem.SubtitleConfiguration> = emptyList()
     ): androidx.media3.exoplayer.source.MediaSource? = runCatching {
-        val http = com.nuvio.tv.core.vpn.protectHttpFactory(LiveDns.httpFactory(DefaultHttpDataSource.Factory()
-            .setUserAgent(headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA)
-            .setDefaultRequestProperties(headers.filterKeys { it != "User-Agent" })
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000), headers, headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA),
-            headers, headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA)
+        val drmUserAgent = userAgentOf(headers)
+        val drmRequestHeaders = withoutUserAgent(headers)
+        val http = httpFactoryWithFallback(drmUserAgent, drmRequestHeaders, drmRequestHeaders)
         val itemBuilder = buildMediaItem(url, isLive, subtitles).buildUpon()
         if (drm.manifestType == "mpd" || url.lowercase().contains(".mpd")) itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
         if (drm.manifestType == "hls") itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)

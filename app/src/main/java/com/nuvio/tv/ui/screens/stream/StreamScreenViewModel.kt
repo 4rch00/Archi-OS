@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -1041,7 +1042,6 @@ class StreamScreenViewModel @Inject constructor(
                         TAG,
                         "Using embedded video streams for videoId=$videoId count=${embeddedAddonStreams.streams.size}"
                     )
-                    applySuccess(listOf(embeddedAddonStreams), isAllLoaded = true)
                     updateSourceChipsForEmbedded(embeddedAddonStreams.addonName)
                     if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                         directAutoPlayFlowEnabledForSession = false
@@ -1053,6 +1053,25 @@ class StreamScreenViewModel @Inject constructor(
                             )
                         }
                     }
+                    // The embedded group still gets your provider's On Demand copies alongside it,
+                    // like the normal stream search (previously this path returned before merging).
+                    var lastEmbeddedData: List<com.nuvio.tv.domain.model.AddonStreams> = listOf(embeddedAddonStreams)
+                    com.nuvio.tv.livetv.ondemand.OnDemandStreams.withOnDemand(
+                        context = context,
+                        source = flowOf(NetworkResult.Success(lastEmbeddedData)),
+                        type = contentType,
+                        videoId = videoId,
+                        season = season,
+                        episode = episode,
+                        title = contentName ?: title,
+                        year = year
+                    ).collect { result ->
+                        if (result is NetworkResult.Success) {
+                            lastEmbeddedData = result.data
+                            applySuccess(result.data, isAllLoaded = false)
+                        }
+                    }
+                    applySuccess(lastEmbeddedData, isAllLoaded = true)
                     return@launch
                 }
             }

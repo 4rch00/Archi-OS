@@ -217,10 +217,14 @@ class ProfileDriveSync internal constructor(
         runCatching { baseFile().delete() }
         tokens.write(profileId, refresh)
         ensureObserving()
-        _state.value = _state.value.copy(connected = true, email = email, signIn = null, message = null)
+        // Connecting only connects: no automatic first backup or restore (issue #106).
+        val autoSync = store.getBoolean(KEY_AUTO, false)
+        store.edit().putBoolean(KEY_AUTO, autoSync).apply()
+        _state.value = _state.value.copy(
+            connected = true, email = email, signIn = null, autoSync = autoSync,
+            message = text(R.string.iptv_status_drive_connected_choose)
+        )
         onConnectionChanged()
-        // First connection: use this account's copy if there is one, otherwise back this profile up.
-        if (!pull(force = true, onlyIfExists = true)) push(force = true)
     }
 
     override fun disconnect() {
@@ -266,10 +270,12 @@ class ProfileDriveSync internal constructor(
     // ------------------------------------------------------------------ backup / restore
 
     private suspend fun push(force: Boolean) = mutex.withLock {
+        val epoch = prefs.accountEpoch
         val token = token() ?: return@withLock
         emptyRefused = false
         _state.value = _state.value.copy(busy = true, message = if (force) text(R.string.iptv_status_backing_up) else null)
         val result = runCatching {
+            if (prefs.accountEpoch != epoch) return@runCatching false
             var data = prefs.exportForSync(profileId)
             val removedHere = prefs.removedSourceIds(profileId)
             val hash0 = sha(data.toString())
@@ -281,10 +287,13 @@ class ProfileDriveSync internal constructor(
                     val report = com.nuvio.tv.livetv.data.AddonMergeReport()
                     val merged = merger.merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere, report = report, syncProfileId = profileId)
                     merger.noteDuplicatesRemoved(report)
+                    if (prefs.accountEpoch != epoch) return@runCatching false
                     if (merged.toString() != data.toString()) applyLocally(merged)
+                    if (prefs.accountEpoch != epoch) return@runCatching false
                     data = merged
                 }
             }
+            if (prefs.accountEpoch != epoch) return@runCatching false
             if (!prefs.syncHasSources(data)) {
                 if (force) emptyRefused = true
                 return@runCatching false
@@ -324,6 +333,7 @@ class ProfileDriveSync internal constructor(
                         .build()
                 )
             }
+            if (prefs.accountEpoch != epoch) return@runCatching false
             store.edit().putString(KEY_LAST_HASH, hash).putLong(KEY_LAST_SYNC, now).apply()
             writeBase(data)
             prefs.forgetRemovedSources(removedHere)
@@ -342,6 +352,7 @@ class ProfileDriveSync internal constructor(
     }
 
     private suspend fun pull(force: Boolean, onlyIfExists: Boolean = false): Boolean = mutex.withLock {
+        val epoch = prefs.accountEpoch
         val token = token() ?: return@withLock false
         _state.value = _state.value.copy(busy = true, message = if (force && !onlyIfExists) text(R.string.iptv_status_restoring) else null)
         val result = runCatching {
@@ -372,7 +383,9 @@ class ProfileDriveSync internal constructor(
                 syncProfileId = profileId
             )
             merger.noteDuplicatesRemoved(report)
+            if (prefs.accountEpoch != epoch) return@runCatching false
             applyLocally(data)
+            if (prefs.accountEpoch != epoch) return@runCatching false
             store.edit()
                 .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
                 .putString(KEY_LAST_HASH, sha(remoteData.toString()))
@@ -397,11 +410,14 @@ class ProfileDriveSync internal constructor(
     }
 
     override suspend fun applyLocally(data: JSONObject) {
+        val epoch = prefs.accountEpoch
         applying = true
         appliedAtMs = System.currentTimeMillis()
         try {
+            if (prefs.accountEpoch != epoch) return
             val before = prefs.exportForSync(profileId)
             val changed = prefs.importFromSync(data, profileId)
+            if (prefs.accountEpoch != epoch) return
             val after = prefs.exportForSync(profileId)
             val keys = (before.keys().asSequence() + after.keys().asSequence()).toSet()
                 .filter { k -> before.opt(k)?.toString() != after.opt(k)?.toString() }

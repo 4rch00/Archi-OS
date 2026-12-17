@@ -7,6 +7,7 @@ import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
 import com.nuvio.tv.data.local.ProfileLockStateDataStore
+import com.nuvio.tv.livetv.data.LiveTvPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
@@ -21,6 +22,7 @@ class AccountLocalDataResetService @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val profileDataStoreFactory: ProfileDataStoreFactory,
     private val profileDataStore: ProfileDataStore,
+    private val liveTvPreferences: LiveTvPreferences,
     private val profileLockStateDataStore: ProfileLockStateDataStore,
     private val credentialStores: Set<@JvmSuppressWildcards ProfileScopedCredentialStore>,
     private val androidTvChannelManager: AndroidTvChannelManager
@@ -28,6 +30,8 @@ class AccountLocalDataResetService @Inject constructor(
     suspend fun clearAfterSignOut() = withContext(Dispatchers.IO) {
         runCatching { androidTvChannelManager.clearAll() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Android TV channel data", it) }
+        runCatching { liveTvPreferences.clearAccountData() }
+            .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Live TV data", it) }
         runCatching { profileDataStoreFactory.clearProfileScopedData() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear profile-scoped data", it) }
         runCatching { profileDataStore.clearAll() }

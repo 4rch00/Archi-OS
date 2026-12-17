@@ -44,6 +44,15 @@ class LiveTvBackupOrderPreferencesTest {
     }
 
     @Test
+    fun `group duplicate channels setting survives later settings updates`() = runTest {
+        preferences.updateSettings { it.copy(groupDuplicateChannels = true) }
+        assertEquals(true, preferences.currentSettings().groupDuplicateChannels)
+
+        preferences.updateSettings { it.copy(showImportProgress = false) }
+        assertEquals(true, preferences.currentSettings().groupDuplicateChannels)
+    }
+
+    @Test
     fun `channel order settings survive later settings updates`() = runTest {
         preferences.updateSettings {
             it.copy(

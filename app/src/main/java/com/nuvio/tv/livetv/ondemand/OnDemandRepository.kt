@@ -1107,48 +1107,61 @@ class OnDemandRepository @Inject constructor(
                 .filter { year == null || it.year == null || kotlin.math.abs(it.year - year) <= 1 }
                 .forEach { candidates.putIfAbsent(it.uid, it) }
         }
+        val user = prefs.userState.first()
+        val settings = prefs.settings.first()
+        fun visible(items: Collection<VodItem>): List<VodItem> = items.filter { item ->
+            val uid = "${item.kind.key}:${item.playlistId}:${item.categoryId}"
+            if (user.hidesVodCategory(uid)) return@filter false
+            val name = runCatching { db.categoryName(item.playlistId, item.kind, item.categoryId) }.getOrNull().orEmpty()
+            !com.nuvio.tv.livetv.parental.ParentalControls.isLocked("vod:$uid", name, settings, user.lockedGroups)
+        }
+        // Titles in categories you hid (or that are locked) never show up in Nuvio.
+        var allowed = visible(candidates.values)
         // Titles without an IMDb / TMDB match on either side (like "Big Brother UK 2023"):
-        // a looser match on the core title, with the year deciding between versions.
-        if (candidates.isEmpty() && title.isNotBlank()) {
+        // a looser match on the core title, with the year deciding between versions. This also
+        // runs when exact matches exist but every one is hidden/locked, instead of giving up.
+        if (allowed.isEmpty() && title.isNotBlank()) {
             val core = OnDemandDatabase.coreKey(title)
             if (core.length >= 3) {
                 val loose = runCatching { db.search(kind, OnDemandDatabase.displayTitle(title), emptySet(), limit = 80) }
                     .getOrDefault(emptyList())
                     .filter { OnDemandDatabase.coreKey(it.name) == core }
                 val withYears = loose.map { it to (it.year ?: OnDemandDatabase.yearInTitle(it.name)) }
-                val picked = when {
+                val pickedLoose = when {
                     year == null -> withYears.map { it.first }
                     withYears.any { it.second != null && kotlin.math.abs(it.second!! - year) <= 1 } ->
                         withYears.filter { it.second != null && kotlin.math.abs(it.second!! - year) <= 1 }.map { it.first }
                     else -> withYears.filter { it.second == null }.map { it.first }
                 }
-                picked.forEach { candidates.putIfAbsent(it.uid, it) }
+                pickedLoose.forEach { candidates.putIfAbsent(it.uid, it) }
+                allowed = visible(candidates.values)
             }
         }
-        // Titles in categories you hid (or that are locked) never show up in Nuvio.
-        val user = prefs.userState.first()
-        val settings = prefs.settings.first()
-        val allowed = candidates.values.filter { item ->
-            val uid = "${item.kind.key}:${item.playlistId}:${item.categoryId}"
-            if (user.hidesVodCategory(uid)) return@filter false
-            val name = runCatching { db.categoryName(item.playlistId, item.kind, item.categoryId) }.getOrNull().orEmpty()
-            !com.nuvio.tv.livetv.parental.ParentalControls.isLocked("vod:$uid", name, settings, user.lockedGroups)
-        }
         // Best copies first: by the quality in the name here (so a 4K copy isn't cut by the limit),
-        // then by what the provider reports about each file below.
-        val picked = allowed.sortedByDescending { qualityRank(qualityOf(it.name).orEmpty()) }.take(6)
-        // All copies are asked about at the same time (they used to go one after another, so six
-        // slow answers added up to minutes). A Stalker portal's copies still go one at a time:
-        // a portal works through one session, and parallel requests can upset it.
-        val playlists = picked.map { it.playlistId }.distinct().associateWith { playlist(it) }
-        val out: List<OnDemandSource> = kotlinx.coroutines.coroutineScope {
-            picked.groupBy { it.playlistId }.map { (plId, items) ->
-                async {
-                    val pl = playlists[plId] ?: return@async emptyList<OnDemandSource>()
-                    if (pl.isStalker) items.mapNotNull { sourceOf(it, pl, kind, season, episode) }
-                    else items.map { item -> async { sourceOf(item, pl, kind, season, episode) } }.awaitAll().filterNotNull()
-                }
-            }.awaitAll().flatten()
+        // then by what the provider reports about each file below. Copies are asked about in
+        // batches of six until six usable ones are found (a copy can still turn out not to have
+        // the episode asked for), trying at most 24. All copies in a batch are asked about at the
+        // same time (they used to go one after another, so six slow answers added up to minutes).
+        // A Stalker portal's copies still go one at a time: a portal works through one session,
+        // and parallel requests can upset it.
+        val ranked = allowed.sortedByDescending { qualityRank(qualityOf(it.name).orEmpty()) }
+        val out = ArrayList<OnDemandSource>()
+        var attempted = 0
+        for (batchAll in ranked.chunked(6)) {
+            if (out.size >= 6 || attempted >= 24) break
+            val batch = batchAll.take(24 - attempted)
+            attempted += batch.size
+            val playlists = batch.map { it.playlistId }.distinct().associateWith { playlist(it) }
+            val batchOut: List<OnDemandSource> = kotlinx.coroutines.coroutineScope {
+                batch.groupBy { it.playlistId }.map { (plId, items) ->
+                    async {
+                        val pl = playlists[plId] ?: return@async emptyList<OnDemandSource>()
+                        if (pl.isStalker) items.mapNotNull { sourceOf(it, pl, kind, season, episode) }
+                        else items.map { item -> async { sourceOf(item, pl, kind, season, episode) } }.awaitAll().filterNotNull()
+                    }
+                }.awaitAll().flatten()
+            }
+            out += batchOut
         }
         // Highest quality first (4K, 1080p, 720p, SD); copies with no hint keep their order, last.
         out.sortedByDescending { sourceRank(it) }

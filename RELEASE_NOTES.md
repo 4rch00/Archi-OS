@@ -1,3 +1,30 @@
+# Nuvio One 1.2.0-beta.6
+
+## Highlights
+- Your own 24/7 channels now sync with your account, stay separate per profile, and follow you between TVs — including after signing in on another account.
+- 24/7 playback is faster and more reliable: next episodes are resolved ahead of time, the Next episode button now reliably advances, and sources that refuse the app's browser user agent (such as some PenguPlay links) are retried with a player user agent.
+- Episode ratings are back in the Ratings Map.
+
+## Live TV
+- Custom 24/7 channel definitions sync by channel (adds, edits and removals), and signing out clears the previous account's 24/7 channels from this TV.
+- Profiles no longer see each other's 24/7 channels after switching profile.
+- For direct HTTP sources (such as PenguPlay), 1080p is picked first, then 720p/HD and above; debrid sources keep their previous ranking.
+- DRM playlists using the current Kodi guidelines now play, including ClearKey from `inputstream.adaptive.drm` / `drm_legacy`.
+- New “Group duplicate channels” switch in Live TV settings, and small-caps quality tags (such as ᴿᴬᵂ) are treated as quality tags when matching backup feeds.
+- “Only games on my channels” in Sports now matches channels only — following a league no longer bypasses the filter.
+- Connecting Google Drive no longer backs up or restores automatically: choose Back up now or Restore when ready, and turn on automatic sync if you want it.
+
+## Home
+- Rows no longer stay shifted left after they refresh — including the Continue Watching – OneTube row.
+- On Demand provider copies now also appear next to embedded streams, more provider copies are checked before giving up, and the provider lookup re-checks after the catalog import finishes.
+
+## Music
+- Now Playing lyrics have proper side padding, and the Narrow/Medium/Full width setting applies.
+- New “Keep video playing when browsing” setting: Back from a music video minimizes it into the corner instead of stopping it.
+
+## Ratings
+- Episode ratings in the Ratings Map use a reliable source again (with the previous source as fallback).
+
 # Nuvio One 1.2.0-beta.5.11
 
 ## Highlights

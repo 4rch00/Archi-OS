@@ -82,6 +82,21 @@ fun GridContinueWatchingSection(
     var optionsItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastRequestedFocusIndex by remember { mutableIntStateOf(-1) }
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
+    var rowHasFocus by remember { mutableStateOf(false) }
+
+    // Same shifted-row fix as the other Continue Watching rows: a changed first item anchors
+    // the scroll state, leaving the row shifted left while it is not focused (issue #91).
+    val firstItemKey = items.firstOrNull()?.let { continueWatchingItemKey(it) }
+    var previousFirstItemKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(firstItemKey) {
+        val previous = previousFirstItemKey
+        previousFirstItemKey = firstItemKey
+        if (previous != null && previous != firstItemKey && !rowHasFocus &&
+            focusedItemIndex < 0 && items.isNotEmpty()
+        ) {
+            runCatching { listState.scrollToItem(0) }
+        }
+    }
 
     LaunchedEffect(focusedItemIndex) {
         if (focusedItemIndex >= 0 && focusedItemIndex < items.size) {
@@ -130,6 +145,7 @@ fun GridContinueWatchingSection(
                         Modifier.fillMaxWidth()
                 )
                 .focusRequester(rowFocusRequester)
+                .onFocusChanged { rowHasFocus = it.hasFocus }
                 .focusRestorer {
                     // Take the remembered card when it is on screen, otherwise the nearest one
                     // that is, the way the classic row does it. Falling back to whichever

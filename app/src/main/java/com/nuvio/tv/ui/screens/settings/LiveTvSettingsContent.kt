@@ -984,6 +984,12 @@ internal fun LiveTvSettingsContent(
                         s.sequentialNumbers,
                         { update { it.copy(sequentialNumbers = !it.sequentialNumbers) } }
                     )
+                    SettingsToggleRow(
+                        context.getString(R.string.iptv_group_duplicate_channels),
+                        context.getString(R.string.iptv_group_duplicate_channels_hint),
+                        s.groupDuplicateChannels,
+                        { update { it.copy(groupDuplicateChannels = !it.groupDuplicateChannels) } }
+                    )
                 }
             }
 

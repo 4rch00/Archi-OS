@@ -150,6 +150,7 @@ internal fun MusicVideoPlayerScreen(
         controlsVisible = true
         controlsTick++
     }
+    val keepPlayingOnBack by MusicSettings.npVideoKeepOnBack.collectAsState()
 
     LaunchedEffect(controlsTick, controlsVisible, loading, error, isPlaying, showQueue, minimized) {
         if (minimized || showQueue) return@LaunchedEffect
@@ -158,7 +159,9 @@ internal fun MusicVideoPlayerScreen(
         controlsVisible = false
     }
 
-    BackHandler(enabled = !minimized && !showQueue) { onClose(positionMs) }
+    BackHandler(enabled = !minimized && !showQueue) {
+        if (keepPlayingOnBack) onMinimize() else onClose(positionMs)
+    }
     BackHandler(enabled = !minimized && showQueue) { showQueue = false }
 
     DisposableEffect(Unit) {
@@ -677,7 +680,7 @@ internal fun MusicVideoPlayerScreen(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = stringResource(R.string.music_video_back_resumes),
+                text = stringResource(if (keepPlayingOnBack) R.string.music_video_back_minimizes else R.string.music_video_back_resumes),
                 color = Color.White.copy(alpha = 0.34f),
                 fontSize = 10.sp
             )

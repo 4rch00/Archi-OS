@@ -585,6 +585,21 @@ internal fun ModernRowSection(
 
         val firstItemKey = row.items.list.firstOrNull()?.key
 
+        // A refresh that changes the first item anchors the persisted scroll state to the
+        // displaced item, leaving the row shifted left (issue #91, e.g. the OneTube Continue
+        // Watching row). Start again at item 0 when the first item changes (not on first
+        // composition, which would fight focus restore) while this row is not active.
+        val previousFirstItemKey = remember(row.key) { mutableStateOf<String?>(null) }
+        LaunchedEffect(firstItemKey) {
+            val previous = previousFirstItemKey.value
+            previousFirstItemKey.value = firstItemKey
+            if (previous != null && previous != firstItemKey && !isActiveRow() &&
+                pendingRowFocusKey.value != row.key && row.items.list.isNotEmpty()
+            ) {
+                runCatching { rowListState.scrollToItem(0) }
+            }
+        }
+
         // When placeholder items are replaced by real data and this row
         // is the active row, re-request focus on the first real item.
         val firstItemImageUrl = row.items.list.firstOrNull()?.imageUrl

@@ -586,8 +586,12 @@ class LiveTvCloudSync @Inject constructor(
      * show, or null when there is nothing to say.
      */
     private suspend fun reconcile(uid: String, updatedText: String = text(R.string.iptv_status_updated_other_tv)): String? {
+        val epoch = prefs.accountEpoch
+        fun current() = userId == uid && prefs.accountEpoch == epoch
         repeat(3) {
+            if (!current()) return null
             val remote = fetch()
+            if (!current()) return null
             val localFull = prefs.exportForSync()
             val local = parts.strip(localFull)
             val removedHere = prefs.removedSourceIds()
@@ -602,16 +606,18 @@ class LiveTvCloudSync @Inject constructor(
                     // hidden channels, group order) exactly like the Google Drive sync does.
                     val merged = drive.merge(readBase(uid), parts.freshen(local, remoteView), remoteView, true, removedHere, report)
                     val changedHere = merged.toString() != local.toString()
-                    if (changedHere) apply(parts.keep(merged, localFull))
+                    if (!current()) return null
+                    if (changedHere) drive.applyLocallyAtEpoch(parts.keep(merged, localFull), epoch)
                     keepReport(report)
                     val news = if (changedHere) updatedText else null
                     val mergedFull = parts.keep(merged, remote.data)
+                    if (!current()) return null
                     if (merged.toString() == remoteView.toString() || !usable(mergedFull)) {
-                        saved(uid, remote.data, emptySet())
+                        if (current()) saved(uid, remote.data, emptySet(), epoch)
                         return news
                     }
                     when (val result = put(remote.revision, mergedFull)) {
-                        is Put.Saved -> { saved(uid, merged, removedHere); return news }
+                        is Put.Saved -> { if (current()) saved(uid, merged, removedHere, epoch); return news }
                         Put.Conflict -> Unit // another TV saved first: look again
                         else -> return putText(result)
                     }
@@ -621,7 +627,7 @@ class LiveTvCloudSync @Inject constructor(
                     if (!prefs.syncHasSources(localFull)) return null
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when (val result = put(savedRevision, local)) {
-                        is Put.Saved -> { saved(uid, local, removedHere); return null }
+                        is Put.Saved -> { if (current()) saved(uid, local, removedHere, epoch); return null }
                         Put.Conflict -> Unit
                         else -> return putText(result)
                     }
@@ -673,7 +679,8 @@ class LiveTvCloudSync @Inject constructor(
     }
 
     /** Remembers what both sides now agree on: the starting point for the next combine. */
-    private suspend fun saved(uid: String, data: JSONObject, removedHere: Set<String>) {
+    private suspend fun saved(uid: String, data: JSONObject, removedHere: Set<String>, expectedEpoch: Long? = null) {
+        if (expectedEpoch != null && prefs.accountEpoch != expectedEpoch) return
         runCatching { baseFile().writeText(com.nuvio.vpn.android.VpnBackup.sealCache(parts.strip(data).toString())) }
         store.edit()
             .putString(KEY_BASE_USER, uid)

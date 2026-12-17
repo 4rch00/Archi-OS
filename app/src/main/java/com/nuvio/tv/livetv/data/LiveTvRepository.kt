@@ -70,16 +70,8 @@ class LiveTvRepository @Inject constructor(
     private val stalker: com.nuvio.tv.livetv.stalker.StalkerGateway,
     private val metaRepository: com.nuvio.tv.domain.repository.MetaRepository
 ) {
-    // Reached lazily through the entry point (as the player does) so manual constructions in
-    // tests need no extra dependency; only custom 24/7 channels ask for the active profile.
-    private val profileManager: com.nuvio.tv.core.profile.ProfileManager by lazy {
-        dagger.hilt.android.EntryPointAccessors.fromApplication(
-            context.applicationContext, com.nuvio.tv.livetv.player.SeriesPlayerEntryPoint::class.java
-        ).profileManager()
-    }
-
     private fun activeProfileId(): Int =
-        runCatching { profileManager.activeProfileId.value }.getOrDefault(1)
+        runCatching { prefs.activeProfileId }.getOrDefault(1)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Declared before anything that starts work on [scope] (a playlist update reads them).
@@ -363,33 +355,88 @@ class LiveTvRepository @Inject constructor(
 
     /** Takes a series channel (by any of its ids) back out of Live TV. Returns true when one was removed. */
     suspend fun removeSeriesChannel(ids: Set<String>): Boolean {
+        val profileId = activeProfileId()
+        val epoch = prefs.accountEpoch
+        var removedAny = false
         val playlists = prefs.currentPlaylists()
         // Legacy one-series playlist: removing it takes the channel out with it.
         playlists.firstOrNull { it.isSeries && it.seriesId in ids }?.let { pl ->
             removePlaylist(pl.id)
-            return true
+            removedAny = true
         }
         val aggregate = playlists.firstOrNull {
             it.id == SeriesChannels.AGGREGATE_ID && SeriesChannels.entryIds(it).any { id -> id in ids }
-        } ?: return false
-        val removed = SeriesChannels.entryIds(aggregate).filter { it in ids }
-        removed.forEach { sid ->
-            val key = SeriesChannels.playlistIdFor(sid)
-            seriesScheduleFile(key).delete()
-            synchronized(seriesSchedules) { seriesSchedules.remove(key) }
         }
-        val remaining = SeriesChannels.withoutEntries(aggregate.seriesEntries, ids)
-        if (remaining == "[]") {
-            removePlaylist(aggregate.id)
-        } else {
-            prefs.updatePlaylists { list ->
-                list.map { if (it.id == aggregate.id) it.copy(seriesEntries = remaining) else it }
+        if (aggregate != null) {
+            val removed = SeriesChannels.entryIds(aggregate).filter { it in ids }
+            removed.forEach { sid ->
+                val key = SeriesChannels.playlistIdFor(sid)
+                seriesScheduleFile(key).delete()
+                synchronized(seriesSchedules) { seriesSchedules.remove(key) }
             }
-            scope.launch {
-                refreshAggregateOnly()
+            val remaining = SeriesChannels.withoutEntries(aggregate.seriesEntries, ids)
+            if (remaining == "[]") {
+                removePlaylist(aggregate.id)
+            } else {
+                prefs.updatePlaylists { list ->
+                    list.map { if (it.id == aggregate.id) it.copy(seriesEntries = remaining) else it }
+                }
+                scope.launch {
+                    refreshAggregateOnly()
+                }
+            }
+            removedAny = true
+        }
+        // Build-your-own 24/7 channels: take the show's entries out and remove empty channels.
+        val defs = CustomChannels.load(context.filesDir, profileId)
+        val affected = defs.filter { def -> def.entries.any { it.parentId in ids } }
+        if (affected.isNotEmpty()) {
+            val keptDefs = ArrayList<CustomChannelDef>()
+            val scheduleUpdates = ArrayList<CustomChannelDef>()
+            val removedChannelIds = HashSet<String>()
+            for (def in defs) {
+                if (def.entries.none { it.parentId in ids }) {
+                    keptDefs += def
+                    continue
+                }
+                val kept = def.entries.filterNot { it.parentId in ids }
+                if (kept.isEmpty()) {
+                    removedChannelIds += def.id
+                } else {
+                    val updated = def.copy(entries = kept, anchorMs = System.currentTimeMillis())
+                    keptDefs += updated
+                    scheduleUpdates += updated
+                }
+            }
+            val saved = prefs.withAccountFiles(epoch) {
+                withContext(Dispatchers.IO) {
+                    CustomChannels.save(context.filesDir, profileId, keptDefs)
+                    for (def in scheduleUpdates) {
+                        val key = SeriesChannels.playlistIdFor(def.id)
+                        SeriesChannels.writeSchedule(seriesScheduleFile(key), CustomChannels.scheduleFor(def))
+                        synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+                    }
+                    for (id in removedChannelIds) {
+                        val key = SeriesChannels.playlistIdFor(id)
+                        seriesScheduleFile(key).delete()
+                        synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+                    }
+                }
+                true
+            }
+            if (saved != null && prefs.accountEpoch == epoch) {
+                removedAny = true
+                if (removedChannelIds.isNotEmpty()) prefs.noteRemovedCustomChannels(removedChannelIds, profileId)
+                prefs.noteCustomChannelsChanged()
+                if (activeProfileId() == profileId) {
+                    val current = prefs.currentPlaylists()
+                    val agg = current.firstOrNull { it.id == SeriesChannels.AGGREGATE_ID }
+                    if (keptDefs.isEmpty() && agg != null && agg.seriesEntries.isBlank()) removePlaylist(agg.id)
+                    else scope.launch { refreshAggregateOnly() }
+                }
             }
         }
-        return true
+        return removedAny
     }
 
     // ------------------------------------------------------------ custom 24/7 channels
@@ -445,13 +492,21 @@ class LiveTvRepository @Inject constructor(
     /** Takes a custom channel back out of Live TV (its definition and schedule file go too). */
     suspend fun removeCustomChannel(channelId: String): Boolean {
         val profileId = activeProfileId()
+        val epoch = prefs.accountEpoch
         val defs = CustomChannels.load(context.filesDir, profileId)
         if (defs.none { it.id == channelId }) return false
-        withContext(Dispatchers.IO) {
-            CustomChannels.save(context.filesDir, profileId, defs.filterNot { it.id == channelId })
-            seriesScheduleFile(SeriesChannels.playlistIdFor(channelId)).delete()
-            synchronized(seriesSchedules) { seriesSchedules.remove(SeriesChannels.playlistIdFor(channelId)) }
+        val saved = prefs.withAccountFiles(epoch) {
+            withContext(Dispatchers.IO) {
+                CustomChannels.save(context.filesDir, profileId, defs.filterNot { it.id == channelId })
+                seriesScheduleFile(SeriesChannels.playlistIdFor(channelId)).delete()
+                synchronized(seriesSchedules) { seriesSchedules.remove(SeriesChannels.playlistIdFor(channelId)) }
+            }
+            true
         }
+        if (saved == null || prefs.accountEpoch != epoch) return false
+        prefs.noteRemovedCustomChannels(setOf(channelId), profileId)
+        prefs.noteCustomChannelsChanged()
+        if (activeProfileId() != profileId) return true
         if (defs.size <= 1) {
             // Nothing custom left: drop the aggregate playlist when it holds no series channels either.
             val playlists = prefs.currentPlaylists()
@@ -470,18 +525,25 @@ class LiveTvRepository @Inject constructor(
     /** Saves one definition (its JSON file and schedule file first), then refreshes the 24/7 playlist. */
     private suspend fun saveCustomChannel(def: CustomChannelDef) {
         val profileId = activeProfileId()
-        withContext(Dispatchers.IO) {
-            val defs = CustomChannels.load(context.filesDir, profileId)
-                .filterNot { it.id == def.id } + def
-            CustomChannels.save(context.filesDir, profileId, defs)
-            val key = SeriesChannels.playlistIdFor(def.id)
-            SeriesChannels.writeSchedule(seriesScheduleFile(key), CustomChannels.scheduleFor(def))
-            synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+        val epoch = prefs.accountEpoch
+        val saved = prefs.withAccountFiles(epoch) {
+            withContext(Dispatchers.IO) {
+                val defs = CustomChannels.load(context.filesDir, profileId)
+                    .filterNot { it.id == def.id } + def
+                CustomChannels.save(context.filesDir, profileId, defs)
+                val key = SeriesChannels.playlistIdFor(def.id)
+                SeriesChannels.writeSchedule(seriesScheduleFile(key), CustomChannels.scheduleFor(def))
+                synchronized(seriesSchedules) { seriesSchedules.remove(key) }
+            }
+            true
         }
+        if (saved == null || prefs.accountEpoch != epoch) return
+        prefs.noteCustomChannelsChanged()
         // The channel rides in the one aggregate playlist, created here when a custom channel is
         // the first thing in it (its generated text comes from the definitions, see downloadSeriesList).
         // When it already exists, don't write the playlists at all: an unchanged save still wakes
         // every playlists collector (sync, sessions, guide matching) for no reason.
+        if (activeProfileId() != profileId) return
         if (prefs.currentPlaylists().none { it.id == SeriesChannels.AGGREGATE_ID }) {
             prefs.updatePlaylists { list ->
                 if (list.any { it.id == SeriesChannels.AGGREGATE_ID }) {
@@ -497,8 +559,25 @@ class LiveTvRepository @Inject constructor(
                 }
             }
         }
-        scope.launch {
+        if (prefs.accountEpoch == epoch) scope.launch {
             refreshAggregateOnly()
+        }
+    }
+
+    /** Recreates the aggregate 24/7 playlist record when definitions exist without it (e.g. after a sync). */
+    private suspend fun ensureAggregatePlaylist(profileId: Int) {
+        if (activeProfileId() != profileId) return
+        if (CustomChannels.load(context.filesDir, profileId).isEmpty()) return
+        if (prefs.currentPlaylists().any { it.id == SeriesChannels.AGGREGATE_ID }) return
+        prefs.updatePlaylists { list ->
+            if (list.any { it.id == SeriesChannels.AGGREGATE_ID }) list
+            else list + PlaylistSource(
+                id = SeriesChannels.AGGREGATE_ID,
+                name = SeriesChannels.AGGREGATE_NAME,
+                url = "",
+                sourceType = PlaylistSource.SERIES_TYPE,
+                importVod = false, vodSwitchSet = true, useEmbeddedEpg = false
+            )
         }
     }
 
@@ -998,7 +1077,11 @@ class LiveTvRepository @Inject constructor(
         // Files are named by the id made file-safe (see fileNameForId), so the names kept are those.
         val guideIds = collectEpgTargets().mapTo(HashSet()) { fileNameForId(it.fileId) }
         prefs.currentEpgSources().forEach { guideIds += fileNameForId(it.id) }
-        val playlistIds = prefs.currentPlaylists().mapTo(HashSet()) { fileNameForId(it.id) }
+        val playlistIds = prefs.allProfilePlaylists().mapTo(HashSet()) { fileNameForId(it.id) }
+        // Each profile's aggregate 24/7 playlist file lives beside the others (same base id).
+        for (id in 1..com.nuvio.tv.core.profile.ProfileManager.MAX_PROFILES) {
+            playlistIds += "${fileNameForId(SeriesChannels.AGGREGATE_ID)}_p$id"
+        }
         var freed = 0L
         var count = 0
         fun sweep(dir: File, idOf: (String) -> String, keep: Set<String>) {
@@ -1014,7 +1097,7 @@ class LiveTvRepository @Inject constructor(
         // and ".series" (series channel schedule) beside it.
         sweep(playlistDir, { name ->
             val n = name.removeSuffix(".tmp")
-            listOf(".m3u", ".groups", ".addonguide", ".series").firstOrNull { n.contains(it) }?.let { n.substringBefore(it) } ?: n
+            listOf(".m3u", ".groups", ".addonguide", ".series", ".defs").firstOrNull { n.contains(it) }?.let { n.substringBefore(it) } ?: n
         }, playlistIds)
         if (count > 0) LIVE_REPORT.add("Cleanup: deleted $count saved guide/playlist files no source uses (${freed / (1024 * 1024)} MB freed)")
     }
@@ -1046,21 +1129,30 @@ class LiveTvRepository @Inject constructor(
      * reused by [buildChannels], so this is just the aggregate segment plus a save.
      */
     private suspend fun refreshAggregateOnly() {
+        val epoch = prefs.accountEpoch
         mutex.withLock {
+            if (prefs.accountEpoch != epoch) return@withLock
+            val profileId = activeProfileId()
             val pl = prefs.currentPlaylists()
                 .firstOrNull { it.id == SeriesChannels.AGGREGATE_ID && it.liveEnabled } ?: return@withLock
             // No loading status toggles and no per-playlist status: flipping loading would wake
             // the sports matcher and guide collectors, which then re-match everything. The
             // aggregate file is local text; guide listings for these channels are computed from
             // schedules when read, so the stored guide needs no rematch either.
-            val file = playlistFile(pl.id)
-            runCatching { downloadSeriesList(pl, file) }
-                .onFailure { error ->
-                    Log.w(TAG, "24/7 playlist regeneration failed", error)
-                    LIVE_REPORT.add("24/7 playlist \"${pl.name}\" could not be regenerated: ${error.message}")
-                }
-            buildChannels(fixedMessage = "")
-            saveChannels()
+            val file = playlistFile(pl.id, profileId)
+            val wrote = prefs.withAccountFiles(epoch) {
+                runCatching { downloadSeriesList(pl, file, profileId) }
+                    .onFailure { error ->
+                        Log.w(TAG, "24/7 playlist regeneration failed", error)
+                        LIVE_REPORT.add("24/7 playlist \"${pl.name}\" could not be regenerated: ${error.message}")
+                    }
+                true
+            } ?: return@withLock
+            // Switched profile or signed out meanwhile: leave the new profile's list alone.
+            if (activeProfileId() != profileId || prefs.accountEpoch != epoch) return@withLock
+            buildChannels(fixedMessage = "", profileId = profileId)
+            if (activeProfileId() != profileId || prefs.accountEpoch != epoch) return@withLock
+            saveChannels(profileId)
         }
     }
 
@@ -1070,6 +1162,8 @@ class LiveTvRepository @Inject constructor(
         forceIds: Set<String>,
         automatic: Boolean
     ) {
+        val profileId = activeProfileId()
+        val epoch = prefs.accountEpoch
         val settings = prefs.currentSettings()
         val now = System.currentTimeMillis()
         val playlists = prefs.currentPlaylists().filter { it.liveEnabled }
@@ -1088,7 +1182,8 @@ class LiveTvRepository @Inject constructor(
 
         outOfTheWay()
         for (pl in playlists) {
-            val file = playlistFile(pl.id)
+            if (prefs.accountEpoch != epoch) return
+            val file = playlistFile(pl.id, profileId)
             val stale = !file.exists() ||
                 now - file.lastModified() > settings.playlistRefreshHours.coerceAtLeast(1) * HOUR
             if (forcePlaylists || stale || pl.id in forceIds) {
@@ -1110,7 +1205,7 @@ class LiveTvRepository @Inject constructor(
                     if (pl.hasCatalog || pl.isAddon || pl.isSeries || pl.sourceType == PlaylistSource.SERIES_TYPE) {
                         val old = if (file.exists()) File(file.parentFile, file.name + ".prev").also { file.copyTo(it, overwrite = true) } else null
                         when {
-                            pl.isSeries || pl.sourceType == PlaylistSource.SERIES_TYPE -> downloadSeriesList(pl, file)
+                            pl.isSeries || pl.sourceType == PlaylistSource.SERIES_TYPE -> downloadSeriesList(pl, file, profileId)
                             pl.isAddon -> downloadAddonList(pl, file)
                             pl.isStalker -> downloadStalker(pl, file)
                             else -> downloadXtream(pl, file)
@@ -1132,6 +1227,7 @@ class LiveTvRepository @Inject constructor(
                         else -> e.message ?: e.javaClass.simpleName
                     }
                 }
+                if (prefs.accountEpoch != epoch) return
                 prefs.updatePlaylists { list ->
                     list.map {
                         if (it.id == pl.id) it.copy(lastUpdatedMs = if (err == null) now else it.lastUpdatedMs, lastError = err) else it
@@ -1152,16 +1248,18 @@ class LiveTvRepository @Inject constructor(
         }
 
         // Build channels first so EPG matching knows which channels exist.
+        if (prefs.accountEpoch != epoch) return
         if (changed || _channels.value.isEmpty()) {
             outOfTheWay()
             setStatus(loading = true, message = addingMessage(newlyAdded) ?: statusText(R.string.iptv_repository_status_reading_channels))
-            buildChannels(addingMessage(newlyAdded))
-            saveChannels() // so the next start uses it straight away
+            buildChannels(addingMessage(newlyAdded), profileId = profileId)
+            if (prefs.accountEpoch != epoch) return
+            saveChannels(profileId) // so the next start uses it straight away
         }
 
         val epgTargets = collectEpgTargets()
         // Files saved by earlier versions, unzipped: zipped once (see download()).
-        (epgTargets.map { epgFile(it.fileId) } + playlists.map { playlistFile(it.id) }).forEach { zipInPlace(it) }
+        (epgTargets.map { epgFile(it.fileId) } + playlists.map { playlistFile(it.id, profileId) }).forEach { zipInPlace(it) }
         for (target in epgTargets) {
             outOfTheWay()
             val file = epgFile(target.fileId)
@@ -1230,6 +1328,9 @@ class LiveTvRepository @Inject constructor(
         // "Loading channels…" bubble for it (people took it for a full reload every time). The
         // bubble only shows if the playlists really have to be read again.
         setStatus(loading = true, message = null, quiet = true)
+        val profileId = activeProfileId()
+        ensureAggregatePlaylist(profileId)
+        refreshAggregateIfDefinitionsChanged(profileId)
         // The channel list as it was last read, when no playlist has changed since: Live TV
         // (Favorites included) appears straight away instead of re-reading every playlist file.
         var t0 = System.currentTimeMillis()
@@ -1237,7 +1338,7 @@ class LiveTvRepository @Inject constructor(
         // checked against the channels afterwards), so the two waits overlap.
         val guidePreRead = scope.async(Dispatchers.IO) { preReadGuide() }
         try {
-        val savedUsed = loadSavedChannels()
+        val savedUsed = loadSavedChannels(profileId)
         // The saved list was out of date but is on screen anyway (see loadSavedChannels).
         val shownOutdated = !savedUsed && _channels.value.isNotEmpty()
         // Channels are already there: bringing them and the guide up to date isn't announced.
@@ -1252,8 +1353,8 @@ class LiveTvRepository @Inject constructor(
         }
         if (!savedUsed) {
             // No bubble here: buildChannels says so itself for each playlist it has to read.
-            buildChannels()
-            saveChannels()
+            buildChannels(profileId = profileId)
+            saveChannels(profileId)
             LIVE_REPORT.add("Channel list updated: ${_channels.value.size} in ${System.currentTimeMillis() - t0} ms")
         } else {
             LIVE_REPORT.add("Saved channel list used: ${_channels.value.size} channels in ${System.currentTimeMillis() - t0} ms")
@@ -1288,22 +1389,52 @@ class LiveTvRepository @Inject constructor(
 
     // ---------------------------------------------------------------- saved channel list
 
-    private val savedChannelsFile get() = File(baseDir, "channels_cache3.bin")
+    private fun savedChannelsFile(profileId: Int = activeProfileId()): File =
+        File(baseDir, if (profileId <= 1) "channels_cache3.bin" else "channels_cache3_p$profileId.bin")
+
+    /** Last custom-definitions stamp folded into this profile's aggregate 24/7 playlist file. */
+    private fun aggregateStampFile(profileId: Int): File =
+        File(playlistDir, "${fileNameForId(SeriesChannels.AGGREGATE_ID)}_p$profileId.defs")
+
+    private fun customDefinitionsStamp(profileId: Int): String =
+        CustomChannels.encode(CustomChannels.load(context.filesDir, profileId)).hashCode().toString()
+
+    /**
+     * Regenerates the active profile's aggregate 24/7 channel list when its saved custom
+     * definitions changed (e.g. brought in by sync while this profile was inactive).
+     */
+    private suspend fun refreshAggregateIfDefinitionsChanged(profileId: Int) {
+        if (activeProfileId() != profileId) return
+        val pl = prefs.currentPlaylists()
+            .firstOrNull { it.id == SeriesChannels.AGGREGATE_ID && it.liveEnabled } ?: return
+        if (activeProfileId() != profileId) return
+        val epoch = prefs.accountEpoch
+        val file = playlistFile(pl.id, profileId)
+        val stamp = customDefinitionsStamp(profileId)
+        val saved = runCatching { aggregateStampFile(profileId).takeIf { it.exists() }?.readText() }.getOrNull()
+        if (file.exists() && saved == stamp) return
+        prefs.withAccountFiles(epoch) {
+            runCatching { downloadSeriesList(pl, file, profileId) }
+                .onFailure { error -> Log.w(TAG, "24/7 playlist regeneration failed", error) }
+            true
+        }
+    }
 
     /** Everything the channel list is built from; a different value means it must be re-read. */
     private suspend fun channelsFingerprint(
-        playlists: List<PlaylistSource>? = null
+        playlists: List<PlaylistSource>? = null,
+        profileId: Int = activeProfileId(),
     ): String {
         val sb = StringBuilder().append(CHANNELS_CACHE_VERSION).append('|')
         (playlists ?: prefs.currentPlaylists().filter { it.liveEnabled }).forEach { pl ->
-            sb.append(playlistSegment(pl)).append(',')
+            sb.append(playlistSegment(pl, profileId)).append(',')
         }
         return sb.toString()
     }
 
     /** One playlist's part of [channelsFingerprint]: the same value means its channels are unchanged. */
-    private suspend fun playlistSegment(pl: PlaylistSource): String {
-        val f = playlistFile(pl.id)
+    private suspend fun playlistSegment(pl: PlaylistSource, profileId: Int = activeProfileId()): String {
+        val f = playlistFile(pl.id, profileId)
         val sb = StringBuilder()
         sb.append(pl.id).append(':').append(pl.name.hashCode()).append(':').append(pl.effectiveUserAgent.hashCode())
             .append(':').append(f.length()).append(':').append(contentStamp(f))
@@ -1330,12 +1461,13 @@ class LiveTvRepository @Inject constructor(
      * bigger file on TV boxes), and text that repeats across channels (playlist, group,
      * catch-up type) stored once and referred to by number. Faster to read, less memory.
      */
-    private suspend fun loadSavedChannels(): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun loadSavedChannels(profileId: Int = activeProfileId()): Boolean = withContext(Dispatchers.IO) {
+        if (activeProfileId() != profileId) return@withContext false
         runCatching { File(baseDir, "channels_cache.bin").delete() } // the old zipped format
-        val file = savedChannelsFile
+        val file = savedChannelsFile(profileId)
         if (!file.exists()) return@withContext false
         val livePlaylists = prefs.currentPlaylists().filter { it.liveEnabled }
-        val expected = channelsFingerprint(livePlaylists)
+        val expected = channelsFingerprint(livePlaylists, profileId)
         runCatching {
             java.io.DataInputStream(java.io.BufferedInputStream(file.inputStream(), 256 * 1024)).use { input ->
                 val stored = input.readUTF()
@@ -1393,6 +1525,7 @@ class LiveTvRepository @Inject constructor(
                 }
                 embeddedEpgUrls.clear()
                 embeddedEpgUrls.putAll(epg.filterKeys { it in liveIds })
+                if (activeProfileId() != profileId) return@withContext false
                 if (outdated || strayFound) {
                     if (strayFound && !outdated) LIVE_REPORT.add("Saved channel list had channels from a turned-off playlist: taking them out")
                     // Kept for [buildChannels] (it reuses the playlists that haven't changed and
@@ -1435,9 +1568,13 @@ class LiveTvRepository @Inject constructor(
     private fun segmentsOf(fingerprint: String): Map<String, String> =
         fingerprint.substringAfter('|').split(',').filter { it.isNotBlank() }.associateBy { it.substringBefore(':') }
 
-    private suspend fun saveChannels() = withContext(BackgroundWork.cpu()) {
+    private suspend fun saveChannels(profileId: Int = activeProfileId()) = withContext(BackgroundWork.cpu()) {
+        // A profile switch while this list was being read: leave that profile's cache for the
+        // reload that follows instead of writing this list under the wrong profile.
+        if (activeProfileId() != profileId) return@withContext
         // Labelled with the playlists the list was actually read from, not the ones on now: a
         // playlist switched on or off while it was being read makes the next start read again.
+        val target = savedChannelsFile(profileId)
         val fingerprint = CHANNELS_CACHE_VERSION.toString() + "|" + builtSegments.values.joinToString("") { "$it," }
         runCatching {
             val list = _channels.value
@@ -1450,7 +1587,7 @@ class LiveTvRepository @Inject constructor(
                 c.catchup?.let { id(it.type) }
                 c.drm?.let { id(it.scheme) }
             }
-            val tmp = File(baseDir, "channels_cache3.tmp")
+            val tmp = File(baseDir, "channels_cache3_p$profileId.tmp")
             java.io.DataOutputStream(java.io.BufferedOutputStream(tmp.outputStream(), 256 * 1024)).use { out ->
                 fun opt(v: String?) { out.writeBoolean(v != null); if (v != null) out.writeUTF(v) }
                 out.writeUTF(fingerprint)
@@ -1483,7 +1620,7 @@ class LiveTvRepository @Inject constructor(
                     opt(c.guideLanguage)
                 }
             }
-            if (!tmp.renameTo(savedChannelsFile)) { tmp.copyTo(savedChannelsFile, overwrite = true); tmp.delete() }
+            if (!tmp.renameTo(target)) { tmp.copyTo(target, overwrite = true); tmp.delete() }
         }.onFailure { Log.w(TAG, "Couldn't save the channel list", it) }
     }
 
@@ -2061,6 +2198,63 @@ class LiveTvRepository @Inject constructor(
         // let go of the extra guide hours of channels that aren't on screen. They're read from
         // the stored guide again when their group is opened.
         scope.launch { MemoryPressure.events.collect { releaseOffScreenGuide() } }
+        // Switching profile or signing into another account: drop what was loaded before and
+        // rebuild from the active profile's own playlists and 24/7 definitions.
+        scope.launch {
+            runCatching {
+                prefs.setupChanges.collect {
+                    if (initialized) runCatching { reloadForActiveProfileChange() }
+                        .onFailure { Log.w(TAG, "Reloading for a different profile failed", it) }
+                }
+            }
+        }
+    }
+
+    private suspend fun dropLoadedProfileState() {
+        guideShowing.incrementAndGet()
+        rangeBusy.set(0)
+        pendingRange = null
+        browseRangeJob?.cancel()
+        fullRangeJob?.cancel()
+        scheduleReadJob?.cancel()
+        catchupReadJob?.cancel()
+        snapshotRebuildJob?.cancel()
+        skippedGuideRetry?.cancel()
+        _channels.value = emptyList()
+        _programs.value = emptyMap()
+        _autoMatches.value = emptyMap()
+        _epgSources.value = emptyList()
+        _epgLogos.value = emptyMap()
+        guideInDb = false
+        storedGuideMode.value = false
+        _guideGeneration.value++
+        rangeMutex.withLock {
+            guideRangeCache.clear()
+            guideNowNext.clear()
+            fullRangeChannels.clear()
+            guideViewport = GuideViewport(emptySet(), null)
+        }
+        synchronized(seriesSchedules) { seriesSchedules.clear() }
+        embeddedEpgUrls.clear()
+        archiveFetched.clear()
+        reusable = null
+        builtSegments = emptyMap()
+        previousLinks = emptyMap()
+        liveGuideKeysCache = null
+        mappedGuideCache = null
+        epgDetailsPending = false
+        _status.value = LiveTvStatus()
+    }
+
+    private suspend fun reloadForActiveProfileChange() {
+        // Take the old profile's channels off screen at once, then wait for any update still
+        // running for the old profile and rebuild from the profile that's active now.
+        _channels.value = emptyList()
+        _programs.value = emptyMap()
+        mutex.withLock {
+            dropLoadedProfileState()
+            rebuildLocked()
+        }
     }
 
     private suspend fun releaseOffScreenGuide() {
@@ -2956,9 +3150,14 @@ class LiveTvRepository @Inject constructor(
      * and turning one on reads just that one. [fixedMessage]: shown for the whole read instead
      * of naming each playlist, so adding a playlist doesn't look like the others are loading again.
      */
-    private suspend fun buildChannels(fixedMessage: String? = null) = withContext(BackgroundWork.cpu()) {
+    private suspend fun buildChannels(
+        fixedMessage: String? = null,
+        profileId: Int = activeProfileId(),
+    ) = withContext(BackgroundWork.cpu()) {
+        if (activeProfileId() != profileId) return@withContext
         // An automatic read waits while a movie or episode plays (see BackgroundWork.awaitIfAutomatic).
         BackgroundWork.awaitIfAutomatic()
+        if (activeProfileId() != profileId) return@withContext
         val automaticRead = BackgroundWork.isAutomatic()
         val saved = reusable
         reusable = null
@@ -2979,12 +3178,13 @@ class LiveTvRepository @Inject constructor(
         val usedKeys = HashSet<String>()
         // In playlist order, like [channelsFingerprint], so the saved list matches it next time.
         val segments = LinkedHashMap<String, String>()
-        playlists.forEach { segments[it.id] = playlistSegment(it) }
+        playlists.forEach { segments[it.id] = playlistSegment(it, profileId) }
         var counter = 1
         var read = 0
         val toRead = playlists.count { reuseSegments[it.id] != segments[it.id] || oldBySource[it.id] == null }
         for (pl in playlists) {
-            val file = playlistFile(pl.id)
+            if (activeProfileId() != profileId) return@withContext
+            val file = playlistFile(pl.id, profileId)
             if (!file.exists()) continue
             if (pl.isStalker) {
                 val expectedIdentity = pl.stalkerConfig?.let { com.nuvio.tv.livetv.stalker.StalkerGateway.configIdentity(it) }
@@ -3099,15 +3299,18 @@ class LiveTvRepository @Inject constructor(
             if (hideStrays) counter = tail.removeStrays(counter) { EPISODE_NAME.containsMatchIn(it) }
             val strays = tail.removed
             if (strays > 0) LIVE_REPORT.add("${pl.name}: left out $strays stray entr${if (strays == 1) "y" else "ies"} (episode-named, no live/movie/series link)")
+            if (activeProfileId() != profileId) return@withContext
             prefs.updatePlaylists { list -> list.map { if (it.id == pl.id) it.copy(channelCount = parsedEntries - strays) else it } }
         }
         loadGroupOrder()
+        if (activeProfileId() != profileId) return@withContext
         builtSegments = segments
         if (read < playlists.size) LIVE_REPORT.add("Channel list: read $read playlist(s), kept ${playlists.size - read} unchanged")
         // A playlist switched off while the channels were being read: leave its channels out
         // (it was already taken out of the guide, and this would have put it back).
         val stillOn = prefs.currentPlaylists().filter { it.liveEnabled }.mapTo(HashSet()) { it.id }
         val kept = if (out.all { it.sourceId in stillOn }) out else out.filter { it.sourceId in stillOn }
+        if (activeProfileId() != profileId) return@withContext
         _channels.value = kept
         carryOverRenamedChannels(before, kept)
     }
@@ -4030,8 +4233,13 @@ class LiveTvRepository @Inject constructor(
 
     // ---------------------------------------------------------------- IO helpers
 
-    // Named by the playlist's id, made file-safe (see fileNameForId).
-    private fun playlistFile(id: String) = File(playlistDir, "${fileNameForId(id)}.m3u")
+    // Named by the playlist's id, made file-safe (see fileNameForId). The aggregate 24/7 playlist
+    // is built from each profile's own definitions, so its file is kept per profile too.
+    private fun playlistFile(id: String, profileId: Int = activeProfileId()): File {
+        val name = if (id == SeriesChannels.AGGREGATE_ID) "${fileNameForId(id)}_p$profileId.m3u"
+        else "${fileNameForId(id)}.m3u"
+        return File(playlistDir, name)
+    }
     /** An Xtream login's group names in the provider's order (see [PlaylistGroupOrder]). */
     private fun groupOrderFile(id: String) = File(playlistDir, "${fileNameForId(id)}.groups")
     /** Present for an add-on list that brings its own guide (found when the list is read). */
@@ -4619,7 +4827,7 @@ class LiveTvRepository @Inject constructor(
      * into the episode on now (see SeriesChannels). The episode order is the saved schedule; a
      * channel synced from another device (or a lost schedule file) fetches its episodes here.
      */
-    private suspend fun downloadSeriesList(pl: PlaylistSource, target: File) {
+    private suspend fun downloadSeriesList(pl: PlaylistSource, target: File, profileId: Int = activeProfileId()) {
         target.parentFile?.mkdirs()
         // The aggregate "Nuvio One 24/7" playlist: one channel per registered series, each with
         // its own saved schedule (keyed by the series' deterministic id). An entry whose schedule
@@ -4627,13 +4835,27 @@ class LiveTvRepository @Inject constructor(
         val entries = SeriesChannels.parseEntries(pl.seriesEntries)
         // Build-your-own channels ride in the same aggregate playlist; their definitions live in
         // their own synced JSON file (see CustomChannels), schedules derived from them here.
-        val customDefs = CustomChannels.load(context.filesDir, activeProfileId())
+        val customDefs = CustomChannels.load(context.filesDir, profileId)
         // Nothing registered (e.g. entries lost to an older sync): keep the file we
         // have instead of failing the update or wiping the channels it lists. With no
         // file yet there is nothing to keep, so fall through to the explicit error below.
-        if (entries.isEmpty() && customDefs.isEmpty() && pl.seriesId.isBlank() && target.exists()) {
-            LIVE_REPORT.add("24/7 playlist \"${pl.name}\" has no registered series; kept existing channels")
-            return
+        if (entries.isEmpty() && customDefs.isEmpty() && pl.seriesId.isBlank()) {
+            if (pl.id == SeriesChannels.AGGREGATE_ID) {
+                // The aggregate playlist has nothing left to show: drop its old text so removed
+                // channels don't come back on the next start.
+                if (target.exists()) target.delete()
+                runCatching {
+                    aggregateStampFile(profileId).apply {
+                        parentFile?.mkdirs()
+                        writeText(CustomChannels.encode(customDefs).hashCode().toString())
+                    }
+                }
+                return
+            }
+            if (target.exists()) {
+                LIVE_REPORT.add("24/7 playlist \"${pl.name}\" has no registered series; kept existing channels")
+                return
+            }
         }
         val text: String = if (entries.isNotEmpty() || customDefs.isNotEmpty()) {
             val sb = StringBuilder("#EXTM3U\n")
@@ -4710,6 +4932,15 @@ class LiveTvRepository @Inject constructor(
             if (!tmp.renameTo(target)) { tmp.copyTo(target, overwrite = true); tmp.delete() }
         } finally {
             if (tmp.exists()) tmp.delete()
+        }
+        markChanged(target)
+        if (pl.id == SeriesChannels.AGGREGATE_ID) {
+            runCatching {
+                aggregateStampFile(profileId).apply {
+                    parentFile?.mkdirs()
+                    writeText(CustomChannels.encode(customDefs).hashCode().toString())
+                }
+            }
         }
     }
 

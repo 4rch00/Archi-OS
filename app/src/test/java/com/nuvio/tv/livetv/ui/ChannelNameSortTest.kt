@@ -36,6 +36,11 @@ class ChannelNameSortTest {
     }
 
     @Test
+    fun `small caps RAW tag is ignored when matching backup channels`() {
+        assertEquals(backupName("DK: DR1 HD"), backupName("DK: DR1 \u1D3F\u1D2C\u1D42"))
+    }
+
+    @Test
     fun `same names keep their playlist order`() {
         val list = listOf(
             LiveChannel("a", "p", "P", "ESPN", null, null, null, "g", "g", 1, "u1"),

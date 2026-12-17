@@ -89,14 +89,15 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
         imdbId: String?,
         tmdbId: Int?
     ): List<ExternalEpisodeRating> {
-        if (!imdbId.isNullOrBlank()) {
-            val primary = fetchFromImdbTapframe(imdbId)
+        // SeriesGraph answers reliably by TMDB id; tapframe is a fallback when it has nothing.
+        if (tmdbId != null && tmdbId > 0) {
+            val primary = fetchFromSeriesGraph(tmdbId)
             if (primary.any { it.rating != null }) return primary
-            Log.w(tag, "Primary episode ratings empty for imdbId=$imdbId, trying fallback.")
+            Log.w(tag, "SeriesGraph episode ratings empty for tmdbId=$tmdbId, trying fallback.")
         }
 
-        if (tmdbId != null && tmdbId > 0) {
-            return fetchFromSeriesGraph(tmdbId)
+        if (!imdbId.isNullOrBlank()) {
+            return fetchFromImdbTapframe(imdbId)
         }
 
         return emptyList()

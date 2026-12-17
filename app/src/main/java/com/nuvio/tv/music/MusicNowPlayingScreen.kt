@@ -1440,9 +1440,9 @@ private fun LyricsPanel(
     // Settings: size (small, medium, large), alignment (left, centre) and the widest the lines get.
     val scale = when (sizeLevel) { 0 -> 0.85f; 2 -> 1.2f; else -> 1f }
     val centered = alignLevel == 1
-    val maxWidth = when (widthLevel) { 0 -> 380.dp; 1 -> 520.dp; else -> androidx.compose.ui.unit.Dp.Unspecified }
+    val maxWidth: androidx.compose.ui.unit.Dp? = when (widthLevel) { 0 -> 380.dp; 1 -> 520.dp; else -> null }
     Column(
-        modifier.fillMaxHeight(),
+        modifier.fillMaxHeight().fillMaxWidth(),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     ) {
         when (state) {
@@ -1501,11 +1501,18 @@ private fun LyricsPanel(
                         }
                     }
                 }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = if (expanded) 24.dp else 16.dp),
+                    contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopStart
+                ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
-                        .weight(1f)
-                        .widthIn(max = maxWidth)
+                        .fillMaxHeight()
+                        .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
                         .fillMaxWidth()
                         .then(if (expanded) Modifier.lyricsFadeMask() else Modifier),
                     contentPadding = if (expanded) {
@@ -1624,6 +1631,7 @@ private fun LyricsPanel(
                             }
                         }
                     }
+                }
                 }
             }
         }

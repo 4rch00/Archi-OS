@@ -21,18 +21,29 @@ object LiveHttp {
         var current = url
         var secureContext = URL(url).protocol.equals("https", true)
         var hops = 0
+        var uaRetries = 0
+        val allowUaFallback = policy == null
+        var useFallbackUa = false
         // The DNS setting: Cloudflare/Google always, "System" only after the normal lookup can't find the server.
         var ownLookup = LiveDns.chosen()
         while (true) {
+            val host = runCatching { URL(current).host }.getOrNull()
+            if (allowUaFallback && !useFallbackUa && LiveTvUserAgentFallback.isFallbackHost(host)) useFallbackUa = true
             val requestHeaders = if (policy == null) headers else StalkerMediaPolicy.withoutPortalHeaders(headers) + policy.headersFor(current, secureContext)
+            val sentUa = requestHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }
+                ?.value?.trim()?.takeIf { it.isNotEmpty() } ?: com.nuvio.tv.livetv.data.LiveTvRepository.DEFAULT_UA
             val c = if (ownLookup) com.nuvio.vpn.android.VpnHttpClient.openConnectionWith(URL(current), LiveDns.client)
                 else com.nuvio.vpn.android.VpnHttpClient.openConnection(URL(current))
             policy?.observe(c)
             c.connectTimeout = 15_000
             c.readTimeout = readTimeoutMs
             c.instanceFollowRedirects = false
-            requestHeaders.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (requestHeaders.keys.none { it.equals("User-Agent", true) }) {
+            requestHeaders.forEach { (k, v) ->
+                if (!(useFallbackUa && k.equals("User-Agent", true))) c.setRequestProperty(k, v)
+            }
+            if (useFallbackUa) {
+                c.setRequestProperty("User-Agent", LiveTvUserAgentFallback.FALLBACK_USER_AGENT)
+            } else if (requestHeaders.keys.none { it.equals("User-Agent", true) }) {
                 c.setRequestProperty("User-Agent", com.nuvio.tv.livetv.data.LiveTvRepository.DEFAULT_UA)
             }
             val code = try {
@@ -49,6 +60,18 @@ object LiveHttp {
             } catch (failure: java.io.IOException) {
                 if (opening != null) c.disconnect()
                 throw failure
+            }
+            if (allowUaFallback && !useFallbackUa && uaRetries == 0 &&
+                LiveTvUserAgentFallback.shouldRetry(code, sentUa)
+            ) {
+                c.disconnect()
+                uaRetries++
+                useFallbackUa = true
+                continue
+            }
+            if (allowUaFallback && useFallbackUa) {
+                if (code in 200..299) LiveTvUserAgentFallback.rememberHost(host)
+                else if (code in LiveTvUserAgentFallback.rejectionCodes) LiveTvUserAgentFallback.forgetHost(host)
             }
             if (code in setOf(301, 302, 303, 307, 308) && hops < 8) {
                 val location = c.getHeaderField("Location")
