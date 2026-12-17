@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * band centre frequencies rather than as fixed band indices. If the TV has no equalizer effect
  * the preset is still remembered, and it is applied if the effect becomes available later.
  */
-object MusicEqualizer {
+actual object MusicEqualizer {
     private const val TAG = "MusicEqualizer"
 
     private var effect: Equalizer? = null
@@ -21,7 +21,7 @@ object MusicEqualizer {
     private var preset: MusicEqualizerPreset = MusicEqualizerPreset.OFF
 
     private val _available = MutableStateFlow(false)
-    val available: StateFlow<Boolean> = _available.asStateFlow()
+    actual val available: StateFlow<Boolean> = _available.asStateFlow()
 
     @Synchronized
     fun attach(audioSessionId: Int) {

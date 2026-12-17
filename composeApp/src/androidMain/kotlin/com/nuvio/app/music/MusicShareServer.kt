@@ -24,23 +24,17 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-data class MusicShareState(
-    val running: Boolean = false,
-    val url: String? = null,
-    val error: String? = null
-)
-
 /** Starts/stops the on-LAN page that lets a computer browse and download local tracks. */
-object MusicShareServerManager {
+actual object MusicShareServerManager {
     private val _state = MutableStateFlow(MusicShareState())
-    val state: StateFlow<MusicShareState> = _state.asStateFlow()
+    actual val state: StateFlow<MusicShareState> = _state.asStateFlow()
 
     private var server: MusicShareServer? = null
 
     @Synchronized
-    fun start(context: Context) {
+    actual fun start() {
         if (server != null) return
-        val app = context.applicationContext
+        val app = MusicPrefs.applicationContext() ?: return
         val token = UUID.randomUUID().toString().replace("-", "").take(12)
         val candidate = MusicShareServer(app, token)
         runCatching {
@@ -67,7 +61,7 @@ object MusicShareServerManager {
     }
 
     @Synchronized
-    fun stop() {
+    actual fun stop() {
         runCatching { server?.stop() }
         server = null
         _state.value = MusicShareState()

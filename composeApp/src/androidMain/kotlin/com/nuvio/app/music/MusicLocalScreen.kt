@@ -144,7 +144,7 @@ internal fun MusicLocalScreen(
                             if (share.running) {
                                 MusicShareServerManager.stop()
                             } else if (hasPermission) {
-                                MusicShareServerManager.start(context)
+                                MusicShareServerManager.start()
                             } else {
                                 permissionLauncher.launch(LocalMusicRepository.requiredPermission())
                             }
@@ -198,7 +198,7 @@ internal fun MusicLocalScreen(
                     hasPermission = hasPermission,
                     onStart = {
                         if (hasPermission) {
-                            MusicShareServerManager.start(context)
+                            MusicShareServerManager.start()
                         } else {
                             permissionLauncher.launch(LocalMusicRepository.requiredPermission())
                         }

@@ -53,50 +53,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Where one downloaded track is in the media3 download state machine. */
-enum class MusicDownloadStatus {
-    QUEUED,
-    DOWNLOADING,
-    PAUSED,
-    COMPLETE,
-    FAILED
-}
-
-data class MusicDownloadItem(
-    val song: Song,
-    val status: MusicDownloadStatus,
-    val progress: Float,
-    val bytes: Long,
-    val totalBytes: Long,
-    val failureReason: Int = 0
-) {
-    val videoId: String get() = song.videoId
-}
-
-data class MusicDownloadsState(
-    val items: List<MusicDownloadItem> = emptyList(),
-    val starting: Map<String, Song> = emptyMap(),
-    val paused: Boolean = false,
-    val waitingForWifi: Boolean = false,
-    val error: String? = null
-) {
-    val completed: List<MusicDownloadItem>
-        get() = items.filter { it.status == MusicDownloadStatus.COMPLETE }
-    val active: List<MusicDownloadItem>
-        get() = items.filter {
-            it.status == MusicDownloadStatus.DOWNLOADING ||
-                it.status == MusicDownloadStatus.QUEUED ||
-                it.status == MusicDownloadStatus.PAUSED
-        }
-    val failed: List<MusicDownloadItem>
-        get() = items.filter { it.status == MusicDownloadStatus.FAILED }
-    val busy: Boolean get() = active.isNotEmpty() || starting.isNotEmpty()
-    val totalBytes: Long get() = completed.sumOf { it.totalBytes }
-
-    fun entry(videoId: String): MusicDownloadItem? =
-        items.firstOrNull { it.videoId == videoId }
-}
-
 /**
  * Offline downloads for the Music section.
  *
@@ -105,7 +61,7 @@ data class MusicDownloadsState(
  * video id, and handing playback the downloaded copy when one exists.
  */
 @UnstableApi
-object MusicDownloads {
+actual object MusicDownloads {
     private const val CHANNEL_ID = "music_downloads"
     private const val CACHE_FOLDER = "NuvioDownloads"
     private const val STREAM_CACHE_BYTES = 512L * 1024 * 1024
@@ -118,7 +74,7 @@ object MusicDownloads {
     private val prefetchedArtwork = ConcurrentHashMap.newKeySet<String>()
 
     private val _state = MutableStateFlow(MusicDownloadsState())
-    val state: StateFlow<MusicDownloadsState> = _state.asStateFlow()
+    actual val state: StateFlow<MusicDownloadsState> = _state.asStateFlow()
 
     private var appContext: Context? = null
     private var cache: SimpleCache? = null
@@ -130,9 +86,9 @@ object MusicDownloads {
     private val prepareMutex = Mutex()
 
     @Synchronized
-    fun init(context: Context) {
+    actual fun init() {
         if (initialized) return
-        val app = context.applicationContext
+        val app = MusicPrefs.applicationContext() ?: return
         appContext = app
         MusicSettings.init()
 
@@ -181,11 +137,11 @@ object MusicDownloads {
     }
 
     internal fun downloadManager(context: Context): DownloadManager {
-        init(context)
+        init()
         return manager ?: error("MusicDownloads.init() failed")
     }
 
-    fun download(song: Song) {
+    actual fun download(song: Song) {
         if (appContext == null) return
         val id = song.videoId
         if (id.isBlank()) return
@@ -262,39 +218,39 @@ object MusicDownloads {
         job.start()
     }
 
-    fun downloadAll(songs: List<Song>) {
+    actual fun downloadAll(songs: List<Song>) {
         songs.filter { it.videoId.isNotBlank() }.forEach(::download)
     }
 
-    fun cancel(videoId: String) {
+    actual fun cancel(videoId: String) {
         preparingJobs.remove(videoId)?.cancel()
         manager?.removeDownload(videoId)
         _state.update { it.copy(starting = it.starting - videoId) }
         refresh()
     }
 
-    fun remove(videoId: String) {
+    actual fun remove(videoId: String) {
         preparingJobs.remove(videoId)?.cancel()
         manager?.removeDownload(videoId)
         refresh()
     }
 
-    fun retry(item: MusicDownloadItem) {
+    actual fun retry(item: MusicDownloadItem) {
         manager?.removeDownload(item.videoId)
         download(item.song)
     }
 
-    fun pauseAll() {
+    actual fun pauseAll() {
         manager?.pauseDownloads()
         refresh()
     }
 
-    fun resumeAll() {
+    actual fun resumeAll() {
         manager?.resumeDownloads()
         refresh()
     }
 
-    fun clearCompleted() {
+    actual fun clearCompleted() {
         val settled = downloads().filter {
             it.state == Download.STATE_COMPLETED || it.state == Download.STATE_FAILED
         }
@@ -302,7 +258,7 @@ object MusicDownloads {
         refresh()
     }
 
-    fun downloadedSong(videoId: String): Song? =
+    actual fun downloadedSong(videoId: String): Song? =
         _state.value.completed.firstOrNull { it.videoId == videoId }?.song
 
     /**
@@ -327,7 +283,7 @@ object MusicDownloads {
         )
     }
 
-    fun isDownloaded(videoId: String): Boolean =
+    actual fun isDownloaded(videoId: String): Boolean =
         manager?.downloadIndex?.getDownload(videoId)?.state == Download.STATE_COMPLETED
 
     /**
@@ -438,8 +394,8 @@ object MusicDownloads {
         manager?.downloadIndex?.getDownload(videoId)?.bytesDownloaded ?: 0L
 
     internal fun completedRequest(videoId: String): DownloadRequest? {
-        val context = appContext ?: return null
-        init(context)
+        if (appContext == null) return null
+        init()
         val download = manager?.downloadIndex?.getDownload(videoId) ?: return null
         return download.request.takeIf { download.state == Download.STATE_COMPLETED }
     }

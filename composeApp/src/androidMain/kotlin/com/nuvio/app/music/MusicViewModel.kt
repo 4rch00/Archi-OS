@@ -139,7 +139,7 @@ class MusicViewModel(
     init {
         MusicLibrary.init()
         MusicListeningStore.init()
-        MusicAccountRepository.init(context)
+        MusicAccountRepository.init()
         MusicAddonRegistry.init()
         viewModelScope.launch {
             combine(
@@ -158,7 +158,7 @@ class MusicViewModel(
 
     /** Shows the last good set immediately and only refreshes after its cache goes stale. */
     private fun loadCuration() {
-        MusicCurator.loadCached(context)?.let { cached ->
+        MusicCurator.loadCached()?.let { cached ->
             _state.update { it.copy(home = it.home.copy(curation = cached)) }
         }
         curationJob?.cancel()
@@ -169,7 +169,7 @@ class MusicViewModel(
             val fingerprint = withContext(Dispatchers.Default) {
                 MusicCurator.fingerprint(liked, recents, playlists)
             }
-            val cached = MusicCurator.loadCached(context)
+            val cached = MusicCurator.loadCached()
             if (cached != null && !MusicCurator.isStale(cached, fingerprint)) {
                 _state.update {
                     it.copy(home = it.home.copy(curation = cached, curationLoading = false))
@@ -181,7 +181,7 @@ class MusicViewModel(
                 runCatching { MusicCurator.build(liked, recents, playlists) }.getOrNull()
             }
             if (built != null && (!built.isEmpty || cached == null)) {
-                MusicCurator.save(context, built)
+                MusicCurator.save(built)
                 _state.update {
                     it.copy(home = it.home.copy(curation = built, curationLoading = false))
                 }

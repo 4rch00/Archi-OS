@@ -120,7 +120,7 @@ actual object MusicPlayer {
         MusicStreamResolver.init(app)
         MusicSettings.init()
         MusicBitPerfectUsb.init(app)
-        MusicDownloads.init(app)
+        MusicDownloads.init()
         MusicWebDav.init()
         MusicScrobbler.init()
         MusicAddonRegistry.init()

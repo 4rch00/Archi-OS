@@ -1,6 +1,5 @@
 package com.nuvio.app.music
 
-import android.content.Context
 import android.util.Log
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
@@ -20,14 +19,6 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** A playlist that lives on the signed-in YouTube Music account. */
-data class MusicAccountPlaylist(
-    val id: String,
-    val title: String,
-    val thumbnailUrl: String?,
-    val count: Int? = null
-)
-
 /**
  * The signed-in half of the Music section.
  *
@@ -36,7 +27,7 @@ data class MusicAccountPlaylist(
  * token: the personalised Music home, Liked Music and the account's playlists. Sign-in itself
  * is the same TV device-code flow as the YouTube section.
  */
-object MusicAccountRepository {
+actual object MusicAccountRepository {
     private const val TAG = "MusicAccount"
     private const val CACHE_MS = 60_000L
     private const val MAX_PAGES = 300
@@ -50,27 +41,19 @@ object MusicAccountRepository {
     @Volatile
     private var cachedAt = 0L
 
-    data class Library(
-        val liked: List<Song>,
-        val playlists: List<MusicAccountPlaylist>
-    )
-
-    @Volatile
-    private var appContext: Context? = null
-
     @Synchronized
-    fun init(context: Context) {
-        appContext = context.applicationContext
-        GlobalPreferences.instance(context.applicationContext)
+    actual fun init() {
+        val app = MusicPrefs.applicationContext() ?: return
+        GlobalPreferences.instance(app)
         YouTubeServiceManager.instance()
     }
 
-    fun isSignedIn(): Boolean =
+    actual fun isSignedIn(): Boolean =
         runCatching { service().signInService.isSigned }
             .getOrDefault(false)
 
     /** The account's personalised Music home, without the Liked Music row (Library shows it). */
-    fun home(): Result<List<HomeShelf>> = runCatching {
+    actual fun home(): Result<List<HomeShelf>> = runCatching {
         loadGroups()
             .filterNot { it.isLikedGroup() }
             .mapNotNull { it.toHomeShelf() }
@@ -78,7 +61,7 @@ object MusicAccountRepository {
     }
 
     /** The account's Liked Music and playlists. */
-    fun library(): Result<Library> = runCatching {
+    actual fun library(): Result<MusicAccountLibrary> = runCatching {
         val groups = loadGroups()
         val likedGroup = groups.firstOrNull { it.isLikedGroup() }
         // The first Music row only carries the first page of liked songs. Read the rest too,
@@ -87,17 +70,17 @@ object MusicAccountRepository {
             .mapNotNull { it.toSong() }
         // A playlist-list failure shouldn't hide the liked songs that did load.
         val playlists = runCatching { loadPlaylists() }.getOrDefault(emptyList())
-        Library(liked = liked, playlists = playlists)
+        MusicAccountLibrary(liked = liked, playlists = playlists)
     }
 
-    fun playlistSongs(playlistId: String): Result<List<Song>> = runCatching {
+    actual fun playlistSongs(playlistId: String): Result<List<Song>> = runCatching {
         val group = service().contentService.getPlaylist(normalizePlaylistId(playlistId))
             ?: error("This playlist couldn't be opened.")
         loadAllGroupItems(group).mapNotNull { it.toSong() }
     }
 
     /** Opens a shelf card that was stored while the account home was loaded. */
-    fun groupSongs(key: String): Result<List<Song>> = runCatching {
+    actual fun groupSongs(key: String): Result<List<Song>> = runCatching {
         val source = groupItems[key]
             ?: error("This shelf has expired. Reload Home and try again.")
         val group = service().contentService.getGroup(source)
@@ -121,7 +104,7 @@ object MusicAccountRepository {
     }
 
     /** Best-effort sync of the heart to the account's Liked Music. The local like is immediate. */
-    fun syncLike(song: Song, liked: Boolean) {
+    actual fun syncLike(song: Song, liked: Boolean) {
         if (song.videoId.isBlank() || song.localUri != null || !isSignedIn()) return
         scope.launch {
             runCatching {
@@ -140,7 +123,7 @@ object MusicAccountRepository {
         }
     }
 
-    fun invalidate() {
+    actual fun invalidate() {
         cachedGroups = emptyList()
         cachedAt = 0L
         // The shelf map stays: its keys are still valid for this screen session, and clearing
@@ -150,7 +133,7 @@ object MusicAccountRepository {
 
     /** The YouTube engine acting as the profile Music has chosen (OneTube keeps its own). */
     private fun service(): com.liskovsoft.mediaserviceinterfaces.ServiceManager {
-        val context = checkNotNull(appContext) { "MusicAccountRepository.init() has not been called" }
+        val context = checkNotNull(MusicPrefs.applicationContext()) { "MusicAccountRepository.init() has not been called" }
         return LegacyAccountScopes.engine(context, LegacyAccountScope.MUSIC)
     }
 

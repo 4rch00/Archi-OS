@@ -86,7 +86,6 @@ import org.jetbrains.compose.resources.getString
  */
 @Composable
 internal fun MusicPartyScreen(onClose: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val party by MusicPartyManager.state.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
     val closeFocus = remember { FocusRequester() }
@@ -159,7 +158,7 @@ internal fun MusicPartyScreen(onClose: () -> Unit) {
                     error = party.error,
                     startFocus = startFocus,
                     compact = compact,
-                    onStart = { MusicPartyManager.start(context) }
+                    onStart = { MusicPartyManager.start() }
                 )
             } else {
                 PartyActiveContent(

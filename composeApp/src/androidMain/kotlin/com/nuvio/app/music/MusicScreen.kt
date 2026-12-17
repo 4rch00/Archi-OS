@@ -290,7 +290,7 @@ fun MusicScreen() {
     LaunchedEffect(Unit) {
         MusicPlayer.init()
         MusicLibrary.init()
-        MusicDownloads.init(context)
+        MusicDownloads.init()
         MusicGeminiController.init()
         MusicHomeRows.init()
         accountViewModel.refresh()

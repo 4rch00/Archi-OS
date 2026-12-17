@@ -120,7 +120,7 @@ internal fun MusicDownloadsScreen(
     }
 
     LaunchedEffect(Unit) {
-        MusicDownloads.init(context)
+        MusicDownloads.init()
         withFrameNanos { }
         runCatching { closeFocus.requestFocus() }
     }

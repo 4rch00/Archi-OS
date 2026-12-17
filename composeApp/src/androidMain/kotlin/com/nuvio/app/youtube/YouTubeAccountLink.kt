@@ -7,15 +7,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** The YouTube account this Nuvio One profile is linked to. */
-@Serializable
-data class LinkedYouTubeAccount(
-    val id: String,
-    val name: String,
-    val email: String? = null,
-    val avatar: String? = null,
-)
-
 /**
  * Remembers which YouTube account is linked to the active Nuvio One profile. The record is part of
  * the profile's synced settings, so the link follows the Nuvio One profile to another device; the

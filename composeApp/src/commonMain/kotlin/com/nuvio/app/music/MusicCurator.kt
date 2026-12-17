@@ -1,29 +1,28 @@
 package com.nuvio.app.music
 
-import android.content.Context
 import com.nuvio.app.music.engine.data.YtMusicRepository
 import com.nuvio.app.music.engine.data.model.BrowseType
 import com.nuvio.app.music.engine.data.model.SearchFilter
 import com.nuvio.app.music.engine.data.model.SearchResult
 import com.nuvio.app.music.engine.data.model.Song
-import com.nuvio.app.music.engine.data.model.durationMillis
+import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.MusicFilters.isUsable
 import com.nuvio.app.music.MusicFilters.isYouTubeTrack
-import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.IsoFields
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.exp
 import kotlin.random.Random
-import kotlinx.coroutines.Dispatchers
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -100,11 +99,13 @@ data class MusicCuration(
 internal object MusicCurator {
     private const val DAY_MS = 86_400_000L
     private const val HOUR_MS = 3_600_000L
-    private const val CACHE_FILE = "music_curation.json"
+    private const val PREFS_NAME = "nuvio_music_curator"
+    private const val KEY_CURATION = "curation"
 
     private val radioGate = Semaphore(4)
     private val pageGate = Semaphore(3)
-    private val artistIdCache = ConcurrentHashMap<String, String>()
+    private val artistIdLock = SynchronizedObject()
+    private val artistIdCache = HashMap<String, String>()
 
     private data class ArtistTaste(val key: String, val name: String, val weight: Double)
 
@@ -151,7 +152,7 @@ internal object MusicCurator {
         recents: List<Song>,
         playlists: List<StoredPlaylist>
     ): Taste {
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
         val weights = HashMap<String, Double>()
         val names = HashMap<String, String>()
         val artistIds = HashMap<String, String>()
@@ -160,15 +161,14 @@ internal object MusicCurator {
             val key = artistKey(song)
             if (key.isBlank()) return
             weights[key] = (weights[key] ?: 0.0) + weight
-            names.putIfAbsent(
-                key,
-                MusicFilters.cleanArtistName(
+            if (key !in names) {
+                names[key] = MusicFilters.cleanArtistName(
                     MusicFilters.splitArtistNames(song.artist).firstOrNull() ?: song.artist
                 )
-            )
+            }
             val id = song.artistId
                 ?: song.artists.firstOrNull()?.browseId?.takeIf { it.isNotBlank() }
-            if (!id.isNullOrBlank()) artistIds.putIfAbsent(key, id)
+            if (!id.isNullOrBlank() && key !in artistIds) artistIds[key] = id
         }
 
         // Plays weigh most and fade over ~3 weeks; likes and saves give a base.
@@ -239,7 +239,8 @@ internal object MusicCurator {
     private suspend fun artistIdFor(name: String): String? {
         val want = MusicFilters.normalizeArtistName(name)
         if (want.isBlank()) return null
-        artistIdCache[want]?.let { return it }
+        val cached = synchronized(artistIdLock) { artistIdCache[want] }
+        if (cached != null) return cached
         val page = YtMusicRepository.searchPage(name, SearchFilter.ARTISTS).getOrNull() ?: return null
         val id = page.rows
             .filterIsInstance<SearchResult.Browse>()
@@ -250,7 +251,9 @@ internal object MusicCurator {
             }
             ?.browseId
             ?.takeIf { it.isNotBlank() }
-        if (id != null) artistIdCache[want] = id
+        if (id != null) {
+            synchronized(artistIdLock) { artistIdCache[want] = id }
+        }
         return id
     }
 
@@ -328,19 +331,19 @@ internal object MusicCurator {
         likedStored: List<StoredSong>,
         recentsStored: List<StoredSong>,
         playlists: List<StoredPlaylist>
-    ): MusicCuration = withContext(Dispatchers.IO) {
+    ): MusicCuration = withContext(musicIoDispatcher) {
         val liked = likedStored.map { it.toSong() }
         val recents = recentsStored.map { it.toSong() }
         val taste = buildTaste(liked, recents, playlists)
         if (taste.artists.isEmpty()) return@withContext MusicCuration()
 
-        val today = LocalDate.now()
-        val daySeed = today.toEpochDay()
-        val weekSeed = today.get(IsoFields.WEEK_BASED_YEAR) * 100L +
-            today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        val today = currentLocalDate()
+        val daySeed = today.toEpochDays().toLong()
+        val (weekYear, weekNumber) = isoWeekBasedYearAndWeek(today)
+        val weekSeed = weekYear * 100L + weekNumber
         val dayRandom = Random(daySeed * 31 + taste.fingerprint.hashCode())
         val weekRandom = Random(weekSeed * 31 + taste.artists.take(3).joinToString().hashCode())
-        val now = System.currentTimeMillis()
+        val now = Clock.System.now().toEpochMilliseconds()
 
         // ---- Network: song radios for the top seeds, artist pages for the top artists.
         val anchors = taste.artists.take(4)
@@ -525,7 +528,8 @@ internal object MusicCurator {
     }
 
     // ------------------------------------------------------------------
-    // Disk cache: the last curation, shown instantly on the next launch.
+    // Cache: the last curation, shown instantly on the next launch,
+    // stored as JSON in [MusicPrefs] (SharedPreferences / NSUserDefaults).
     // ------------------------------------------------------------------
 
     @Serializable
@@ -577,8 +581,6 @@ internal object MusicCurator {
         encodeDefaults = false
     }
 
-    private fun cacheFile(context: Context) = File(context.filesDir, CACHE_FILE)
-
     private fun Song.toCache(): StoredSong = StoredSong(
         videoId = videoId,
         title = title,
@@ -607,11 +609,10 @@ internal object MusicCurator {
         tracks = tracks.map { it.toSong() }
     )
 
-    fun loadCached(context: Context): MusicCuration? = runCatching {
-        val file = cacheFile(context)
-        if (!file.isFile) return null
-        val cached = cacheJson.decodeFromString<CachedCuration>(file.readText())
-        if (cached.version != 2) return null
+    fun loadCached(): MusicCuration? = runCatching {
+        val raw = MusicPrefs.getString(PREFS_NAME, KEY_CURATION) ?: return@runCatching null
+        val cached = cacheJson.decodeFromString<CachedCuration>(raw)
+        if (cached.version != 2) return@runCatching null
         MusicCuration(
             quickPicks = cached.quickPicks.map { it.toSong() },
             dailyMixes = cached.dailyMixes.map { it.toMix() },
@@ -635,7 +636,7 @@ internal object MusicCurator {
         )
     }.getOrNull()
 
-    fun save(context: Context, curation: MusicCuration) = runCatching {
+    fun save(curation: MusicCuration) = runCatching {
         val cached = CachedCuration(
             version = 2,
             quickPicks = curation.quickPicks.map { it.toCache() },
@@ -658,28 +659,60 @@ internal object MusicCurator {
             builtAtMs = curation.builtAtMs,
             fingerprint = curation.fingerprint
         )
-        val file = cacheFile(context)
-        val temp = File(file.parentFile, "${file.name}.tmp")
-        temp.writeText(cacheJson.encodeToString(cached))
-        if (!temp.renameTo(file)) {
-            file.delete()
-            temp.renameTo(file)
-        }
+        MusicPrefs.putString(PREFS_NAME, KEY_CURATION, cacheJson.encodeToString(cached))
     }
 
-    fun clearCache(context: Context) {
-        runCatching { cacheFile(context).delete() }
+    fun clearCache() {
+        runCatching { MusicPrefs.remove(PREFS_NAME, KEY_CURATION) }
     }
 
     /** True when the cached curation is from a previous day or older than 6 hours. */
     fun isStale(curation: MusicCuration): Boolean {
         val built = curation.builtAtMs
         if (built <= 0L) return true
-        val builtDay = Instant.ofEpochMilli(built).atZone(ZoneId.systemDefault()).toLocalDate()
-        return builtDay != LocalDate.now() || System.currentTimeMillis() - built > 6 * HOUR_MS
+        val builtDay = Instant.fromEpochMilliseconds(built)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+        return builtDay != currentLocalDate() ||
+            Clock.System.now().toEpochMilliseconds() - built > 6 * HOUR_MS
     }
 
     /** Stale by day/age or because likes, playlists, top artists or seeds changed. */
     fun isStale(curation: MusicCuration, currentFingerprint: String): Boolean =
         isStale(curation) || curation.fingerprint != currentFingerprint
+
+    /** Today's date in the device's current time zone (replaces java.time.LocalDate.now()). */
+    private fun currentLocalDate(): LocalDate =
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+    /**
+     * ISO-8601 week-based year and week number, equivalent to java.time's
+     * IsoFields.WEEK_BASED_YEAR / WEEK_OF_WEEK_BASED_YEAR. Week 1 is the week that
+     * contains 4 January (the year's first Thursday); weeks start on Monday.
+     */
+    private fun isoWeekBasedYearAndWeek(date: LocalDate): Pair<Int, Int> {
+        val dow = isoDayOfWeek(date)
+        var week = (date.dayOfYear - dow + 10) / 7
+        var year = date.year
+        if (week < 1) {
+            year -= 1
+            week = isoWeeksInYear(year)
+        } else if (week > isoWeeksInYear(year)) {
+            year += 1
+            week = 1
+        }
+        return year to week
+    }
+
+    /** ISO weekday of [date]: 1 = Monday … 7 = Sunday. 1970-01-01 (epoch day 0) was a Thursday. */
+    private fun isoDayOfWeek(date: LocalDate): Int {
+        val epochDay = date.toEpochDays().toInt()
+        return ((epochDay + 3) % 7 + 7) % 7 + 1
+    }
+
+    /** ISO weeks in [year]: 53 when 1 January is a Thursday, or a Wednesday in a leap year. */
+    private fun isoWeeksInYear(year: Int): Int {
+        val jan1 = isoDayOfWeek(LocalDate(year, 1, 1))
+        val leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+        return if (jan1 == 4 || (jan1 == 3 && leap)) 53 else 52
+    }
 }
