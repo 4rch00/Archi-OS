@@ -1,0 +1,335 @@
+name: Linux Desktop Release
+
+# Builds the Linux desktop packages (deb, rpm, AppImage+zsync, Flatpak) for the dispatched
+# branch and uploads them as workflow artifacts. Set release_tag to also attach them to an
+# existing GitHub release. Unlike desktop-release.yml this does not upload Sentry source
+# bundles: the repo has no Sentry secrets, and the app builds fine with crash reporting
+# disabled (blank DSNs). It uses the existing NUVIO_DESKTOP_LOCAL_PROPERTIES_BASE64 secret.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach Linux assets to (blank = workflow artifacts only)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        run: |
+          version="$(sed -nE 's/^VERSION_NAME=([^[:space:]#]+).*/\1/p' composeApp/Configuration/DesktopVersion.properties | head -n 1)"
+          test -n "${version}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "Desktop version: ${version}"
+
+  linux_deb:
+    name: Linux x64 - DEB
+    needs: metadata
+    runs-on: ubuntu-latest
+    env:
+      LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_DESKTOP_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux build dependencies
+        run: bash ./scripts/linux/install-desktop-build-dependencies.sh fakeroot
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure desktop runtime
+        shell: bash
+        run: bash ./scripts/linux/configure-desktop-runtime.sh
+
+      - name: Build DEB
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :composeApp:packageReleaseDeb \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache --no-daemon --stacktrace
+          deb_dir="${GITHUB_WORKSPACE}/composeApp/build/compose/binaries/main-release/deb"
+          mapfile -t debs < <(find "${deb_dir}" -maxdepth 1 -type f -name '*.deb' | sort)
+          if [[ "${#debs[@]}" -ne 1 ]]; then
+            echo "Expected exactly one release DEB in ${deb_dir}, found ${#debs[@]}." >&2
+            ls -la "${deb_dir}" >&2 || true
+            exit 1
+          fi
+          out="Nuvio-Linux-x86_64-${RELEASE_VERSION}.deb"
+          cp "${debs[0]}" "${out}"
+          bash ./scripts/linux/verify-linux-deb.sh "${out}"
+          ls -lh "${out}"
+
+      - name: Upload DEB
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-desktop-${{ needs.metadata.outputs.version }}-linux-deb
+          path: Nuvio-Linux-x86_64-${{ needs.metadata.outputs.version }}.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  linux_rpm:
+    name: Linux x64 - RPM
+    needs: metadata
+    runs-on: ubuntu-latest
+    env:
+      LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_DESKTOP_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux build dependencies
+        run: bash ./scripts/linux/install-desktop-build-dependencies.sh fakeroot rpm cpio
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure desktop runtime
+        shell: bash
+        run: bash ./scripts/linux/configure-desktop-runtime.sh
+
+      - name: Build RPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :composeApp:packageReleaseRpm \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache --no-daemon --stacktrace
+          rpm_dir="${GITHUB_WORKSPACE}/composeApp/build/compose/binaries/main-release/rpm"
+          mapfile -t rpms < <(find "${rpm_dir}" -maxdepth 1 -type f -name '*.rpm' | sort)
+          if [[ "${#rpms[@]}" -ne 1 ]]; then
+            echo "Expected exactly one release RPM in ${rpm_dir}, found ${#rpms[@]}." >&2
+            ls -la "${rpm_dir}" >&2 || true
+            exit 1
+          fi
+          out="Nuvio-Linux-x86_64-${RELEASE_VERSION}.rpm"
+          cp "${rpms[0]}" "${out}"
+          bash ./scripts/linux/verify-linux-rpm.sh "${out}"
+          ls -lh "${out}"
+
+      - name: Upload RPM
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-desktop-${{ needs.metadata.outputs.version }}-linux-rpm
+          path: Nuvio-Linux-x86_64-${{ needs.metadata.outputs.version }}.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+  linux_appimage:
+    name: Linux x64 - AppImage
+    needs: metadata
+    runs-on: ubuntu-latest
+    env:
+      LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_DESKTOP_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      APPIMAGE_TOOL_VERSION: 1.9.1
+      APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux build dependencies
+        run: bash ./scripts/linux/install-desktop-build-dependencies.sh zsync
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure desktop runtime
+        shell: bash
+        run: bash ./scripts/linux/configure-desktop-runtime.sh
+
+      - name: Build and verify AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tool="${RUNNER_TEMP}/appimagetool-x86_64.AppImage"
+          curl -fsSL -o "${tool}" \
+            "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGE_TOOL_VERSION}/appimagetool-x86_64.AppImage"
+          actual_sha256="$(sha256sum "${tool}" | awk '{print $1}')"
+          if [[ "${actual_sha256}" != "${APPIMAGETOOL_SHA256}" ]]; then
+            echo "appimagetool checksum mismatch." >&2
+            echo "Expected: ${APPIMAGETOOL_SHA256}" >&2
+            echo "Actual:   ${actual_sha256}" >&2
+            exit 1
+          fi
+          chmod +x "${tool}"
+
+          export APPIMAGETOOL="${tool}"
+          export APPIMAGE_WEBSITE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          if [[ -n "${RELEASE_TAG}" ]]; then
+            repo_owner="${GITHUB_REPOSITORY%%/*}"
+            repo_name="${GITHUB_REPOSITORY#*/}"
+            export UPDATE_INFORMATION="gh-releases-zsync|${repo_owner}|${repo_name}|latest|Nuvio-Linux-x86_64-*.AppImage.zsync"
+            export APPIMAGE_UPDATE_INFORMATION="${UPDATE_INFORMATION}"
+          fi
+
+          ./gradlew :composeApp:packageReleaseAppImage \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache --no-daemon --stacktrace
+
+          src="composeApp/build/compose/release-appimages/Nuvio-Linux-x86_64-${RELEASE_VERSION}.AppImage"
+          if [[ ! -f "${src}" ]]; then
+            echo "Expected AppImage artifact was not produced: ${src}" >&2
+            find composeApp/build/compose -maxdepth 6 -type f >&2 || true
+            exit 1
+          fi
+          out="Nuvio-Linux-x86_64-${RELEASE_VERSION}.AppImage"
+          cp "${src}" "${out}"
+          chmod +x "${out}"
+          zsyncmake "${out}"
+
+          ls -lh "${out}" "${out}.zsync"
+          if [[ -n "${RELEASE_TAG}" ]]; then
+            update_info="$(./"${out}" --appimage-updateinformation 2>/dev/null || true)"
+            if [[ -z "${update_info}" ]]; then
+              echo "AppImage update information is missing." >&2
+              exit 1
+            fi
+            printf 'AppImage update information: %s\n' "${update_info}"
+          fi
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-desktop-${{ needs.metadata.outputs.version }}-linux-appimage
+          path: |
+            Nuvio-Linux-x86_64-${{ needs.metadata.outputs.version }}.AppImage
+            Nuvio-Linux-x86_64-${{ needs.metadata.outputs.version }}.AppImage.zsync
+          if-no-files-found: error
+          retention-days: 14
+
+  linux_flatpak:
+    name: Linux x64 - Flatpak
+    needs: metadata
+    runs-on: ubuntu-latest
+    env:
+      LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_DESKTOP_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux build dependencies
+        run: bash ./scripts/linux/install-desktop-build-dependencies.sh
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure desktop runtime
+        shell: bash
+        run: bash ./scripts/linux/configure-desktop-runtime.sh
+
+      - name: Build Linux app bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :composeApp:createReleaseDistributable \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache --no-daemon --stacktrace
+          app_root="${GITHUB_WORKSPACE}/composeApp/build/compose/binaries/main-release/app/Nuvio One"
+          if [[ ! -x "${app_root}/bin/Nuvio One" ]]; then
+            echo "Expected Linux app bundle launcher at ${app_root}/bin/Nuvio One." >&2
+            find composeApp/build/compose -maxdepth 6 >&2 || true
+            exit 1
+          fi
+
+      - name: Build and verify Flatpak bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder desktop-file-utils
+          sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --system flathub org.gnome.Platform//50 org.gnome.Sdk//50
+          sudo flatpak install -y --system flathub org.freedesktop.Platform.VAAPI.Intel//25.08 || true
+          sudo flatpak install -y --system flathub org.freedesktop.Platform.VAAPI.Nvidia//25.08 || true
+
+          app_root="${GITHUB_WORKSPACE}/composeApp/build/compose/binaries/main-release/app/Nuvio One"
+          mkdir -p flatpak
+          cp ./scripts/linux/nuvio-launcher.sh flatpak/nuvio-launcher.sh
+          cp ./scripts/linux/linux-shortcut-definition.sh flatpak/linux-shortcut-definition.sh
+          cp ./scripts/linux/com.nuvio.media.desktop.metainfo.xml flatpak/com.nuvio.media.desktop.metainfo.xml
+          chmod +x flatpak/nuvio-launcher.sh
+          release_date="$(date -u +%F)"
+          sed -i "s|version=\"0.0.0\"|version=\"${RELEASE_VERSION}\"|" flatpak/com.nuvio.media.desktop.metainfo.xml
+          sed -i "s|date=\"1970-01-01\"|date=\"${release_date}\"|" flatpak/com.nuvio.media.desktop.metainfo.xml
+          cp ./scripts/linux/nuvio-flatpak.yml flatpak/nuvio-flatpak.yml
+          sed -i "s|\${app_root}|${app_root}|g" flatpak/nuvio-flatpak.yml
+
+          flatpak-builder --repo=flatpak-repo --force-clean flatpak-build flatpak/nuvio-flatpak.yml
+          flatpak build-bundle flatpak-repo "Nuvio-Linux-x86_64-${RELEASE_VERSION}.flatpak" com.nuvio.media.desktop
+          ls -lh "Nuvio-Linux-x86_64-${RELEASE_VERSION}.flatpak"
+
+      - name: Upload Flatpak
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-desktop-${{ needs.metadata.outputs.version }}-linux-flatpak
+          path: Nuvio-Linux-x86_64-${{ needs.metadata.outputs.version }}.flatpak
+          if-no-files-found: error
+          retention-days: 14
+
+  attach_release:
+    name: Attach Linux assets to release
+    if: inputs.release_tag != ''
+    needs: [metadata, linux_deb, linux_rpm, linux_appimage, linux_flatpak]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: nuvio-desktop-${{ needs.metadata.outputs.version }}-linux-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums and upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          (cd dist && sha256sum Nuvio-Linux-x86_64-* > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt)
+          gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null
+          gh release upload "${RELEASE_TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
