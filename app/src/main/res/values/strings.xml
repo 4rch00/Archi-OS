@@ -2318,7 +2318,7 @@
     <string name="curio_title">Curio</string>
     <string name="curio_subtitle">Picked from what you have watched. Nothing leaves this TV.</string>
     <string name="curio_kind_all">All</string>
-    <string name="curio_kind_movies">Films</string>
+    <string name="curio_kind_movies">Movies</string>
     <string name="curio_kind_series">Series</string>
     <string name="curio_filter_documentary">Documentary</string>
     <string name="curio_filter_anime">Anime</string>
@@ -2378,7 +2378,7 @@
     <string name="curio_stats_current">Current</string>
     <string name="curio_stats_locked">Locked</string>
     <string name="curio_trait_balanced">Balanced viewer</string>
-    <string name="curio_trait_film_fan">Film fan</string>
+    <string name="curio_trait_film_fan">Movie fan</string>
     <string name="curio_trait_series_devotee">Series devotee</string>
     <string name="curio_trait_binge_ready">Binge ready</string>
     <string name="curio_trait_wide_taste">Wide taste</string>

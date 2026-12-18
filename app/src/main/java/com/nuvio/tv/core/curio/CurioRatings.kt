@@ -9,8 +9,14 @@ import dagger.hilt.components.SingletonComponent
  * The key a title is rated under for Curio, or null when Curio does not rank it (only films and series are).
  * Matches the key the Curio page and its shelf use, so a rating from any screen moves the same title.
  */
-internal fun curioRatingKey(apiType: String, id: String): String? =
-    curioKindOf(ContentType.fromString(apiType))?.let { CurioDeckBuilder.keyFor(it, id) }
+internal fun curioRatingKey(apiType: String, id: String): String? {
+    val kind = when (ContentType.fromString(apiType)) {
+        ContentType.MOVIE -> com.nuvio.tv.core.curio.engine.TitleKind.Movie
+        ContentType.SERIES, ContentType.TV -> com.nuvio.tv.core.curio.engine.TitleKind.Series
+        else -> return null
+    }
+    return com.nuvio.tv.core.curio.engine.TitleKeys.key(kind, id)
+}
 
 /** The rating a title already has in the saved reactions, or null when it has none. */
 internal fun curioRatingOf(reactions: CurioReactions, key: String): CurioReaction? = when (key) {

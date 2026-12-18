@@ -1,0 +1,161 @@
+# sci-fi fan
+
+## General / ForYou  (30)
+Scifi 67 | Because you loved Scifi 1
+Scifi 56 | Because you loved Scifi 1
+Scifi 59 | Because you watched Scifi 10
+Scifi 58 | Because you watched Scifi 3
+Scifi 50 | Because you watched Scifi 3
+Scifi 55 | Because you watched Scifi 3
+Scifi 53 | Because you loved Scifi 0
+Scifi 52 | Because you loved Scifi 2
+Scifi 62 | Because you loved Scifi 0
+Romcom 33 | Because you liked Romcom 0 | different
+
+## General / FeelGood  (20)
+Romcom 58 | Because you liked Romcom 0 | different
+Romcom 49 | Because you liked Romcom 0 | different
+Romcom 39 | More romantic comedy | different
+Comedy 16 | Something different · 8.5 on TMDB | different
+Comedy 17 | Because you like adventure
+Comedy 56 | Something different · 8.0 on TMDB | different
+Comedy 21 | Because you like adventure
+Comedy 39 | Something different · 8.3 on TMDB | different
+Romcom 45 | Because you liked Romcom 0 | different
+Romcom 69 | Hidden gem · 8.1 on TMDB | different
+
+## General / Cozy  (6)
+Romcom 14 | Because you liked Romcom 0 | different
+Romcom 22 | Because you liked Romcom 1 | different
+Romcom 30 | Because you liked Romcom 1 | different
+Family 19 | More friendship | different
+Family 6 | Hidden gem · 8.0 on TMDB | different
+Family 10 | More friendship | different
+
+## General / Funny  (20)
+Comedy 7 | Something different · 8.5 on TMDB | different
+Comedy 28 | Hidden gem · 8.4 on TMDB
+Comedy 13 | Because you like adventure
+Comedy 52 | Hidden gem · 8.6 on TMDB | different
+Comedy 37 | Something different · 8.0 on TMDB | different
+Comedy 9 | Hidden gem · 8.4 on TMDB | different
+Romcom 10 | Because you liked Romcom 0 | different
+Comedy 14 | Because you like adventure
+Romcom 17 | Because you liked Romcom 0 | different
+Comedy 62 | Hidden gem · 7.7 on TMDB | different
+
+## General / Romantic  (6)
+Romcom 56 | Because you liked Romcom 0 | different
+Romcom 13 | Because you liked Romcom 0 | different
+Romcom 32 | Because you liked Romcom 1 | different
+Drama 66 | Something different · 7.5 on TMDB | different
+Drama 63 | Something different · 8.2 on TMDB | different
+Drama 15 | Something different · 7.8 on TMDB | different
+
+## General / Moving  (13)
+Drama 49 | Something different · 8.3 on TMDB | different
+Drama 61 | Something different · 8.4 on TMDB | different
+Drama 22 | Something different · 7.9 on TMDB | different
+Drama 69 | Something different · 8.2 on TMDB | different
+Drama 21 | Something different · 8.4 on TMDB | different
+Drama 43 | Something different · 7.4 on TMDB | different
+Drama 3 | Something different · 7.8 on TMDB | different
+Drama 5 | Something different · 7.9 on TMDB | different
+Drama 46 | Something different · 8.3 on TMDB | different
+Drama 37 | Something different · 8.2 on TMDB | different
+
+## General / Scary  (15)
+Horror 63 | Because you like thriller
+Horror 30 | Because you like thriller
+Horror 50 | Hidden gem · 7.7 on TMDB
+Horror 48 | Something different · 8.6 on TMDB | different
+Horror 62 | Something different · 8.4 on TMDB | different
+Horror 56 | Something different · 8.4 on TMDB | different
+Horror 69 | Something different · 8.6 on TMDB | different
+Horror 54 | Something different · 8.6 on TMDB | different
+Horror 3 | Because you like thriller
+Horror 2 | Because you like thriller
+
+## General / Thriller  (17)
+Crime 48 | More twist ending
+Crime 33 | Hidden gem · 8.0 on TMDB
+Crime 47 | More twist ending
+Crime 12 | More twist ending | different
+Crime 23 | More twist ending | different
+Crime 55 | Something different · 8.3 on TMDB | different
+Crime 5 | Something different · 7.6 on TMDB | different
+Crime 52 | Something different · 7.2 on TMDB | different
+Crime 22 | Trending this month
+Crime 34 | Because you like thriller
+
+## General / Gritty  (20)
+Crime 62 | More twist ending | different
+Crime 4 | Hidden gem · 8.1 on TMDB
+Crime 24 | Something different · 8.6 on TMDB | different
+Crime 68 | Something different · 8.1 on TMDB | different
+Crime 54 | Because you like thriller
+Crime 26 | Something different · 8.4 on TMDB | different
+Crime 3 | More twist ending
+Drama 53 | Something different · 8.2 on TMDB | different
+Drama 27 | Something different · 8.2 on TMDB | different
+Crime 38 | Something different · 6.8 on TMDB | different
+
+## General / MindBending  (4)
+Scifi 51 | Because you loved Scifi 1
+Scifi 64 | Because you watched Scifi 3
+Crime 18 | More twist ending | different
+Crime 42 | More twist ending | different
+
+## General / Strange  (0)
+
+## General / HiddenGems  (10)
+Romcom 44 | Hidden gem · 8.3 on TMDB | different
+Comedy 24 | Hidden gem · 8.1 on TMDB
+Comedy 26 | Hidden gem · 8.1 on TMDB
+Drama 45 | Hidden gem · 7.9 on TMDB | different
+Intl 15 | Hidden gem · 8.7 on TMDB
+Intl 35 | Hidden gem · 8.3 on TMDB
+Horror 1 | Hidden gem · 7.8 on TMDB
+Intl 19 | Hidden gem · 8.6 on TMDB | different
+Intl 5 | Hidden gem · 7.7 on TMDB | different
+Intl 60 | Hidden gem · 7.9 on TMDB | different
+
+## General / Family  (6)
+Family 41 | More friendship
+Family 64 | More friendship | different
+Family 45 | Something different · 8.3 on TMDB | different
+Family 11 | Hidden gem · 7.5 on TMDB
+Family 38 | More friendship
+Family 26 | More friendship
+
+## General / International  (6)
+Intl 33 | More friendship
+Intl 13 | More friendship
+Intl 28 | More friendship
+Intl 20 | More friendship | different
+Intl 41 | More friendship | different
+Intl 21 | More friendship | different
+
+## General / Quick  (5)
+Horror 68 | Because you like thriller
+Horror 46 | Because you like thriller
+Drama 31 | Something different · 7.5 on TMDB | different
+Family 36 | More friendship
+Intl 54 | More friendship
+
+## Documentary  (3)
+Doc 33 | Something different · 8.3 on TMDB | different
+Doc 0 | Something different · 8.4 on TMDB | different
+Doc 61 | Something different · 8.4 on TMDB | different
+
+## Anime  (18)
+Anime 33 | More friendship
+Anime 40 | More friendship
+Anime 39 | More friendship
+Anime 3 | More friendship | different
+Anime 14 | More friendship | different
+Anime 5 | More friendship | different
+Anime 23 | Hidden gem · 8.3 on TMDB | different
+Anime 22 | More friendship | different
+Anime 68 | More friendship
+Anime 10 | Hidden gem · 8.0 on TMDB

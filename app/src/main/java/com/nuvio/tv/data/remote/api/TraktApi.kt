@@ -98,6 +98,21 @@ interface TraktApi {
         @Header("Authorization") authorization: String
     ): Response<TraktLastActivitiesResponseDto>
 
+    /** Curio: Trakt's own picks for this account. */
+    @GET("recommendations/movies")
+    suspend fun getRecommendedMovies(
+        @Header("Authorization") authorization: String,
+        @Query("limit") limit: Int = 50,
+        @Query("ignore_collected") ignoreCollected: Boolean = true
+    ): Response<List<TraktMovieDto>>
+
+    @GET("recommendations/shows")
+    suspend fun getRecommendedShows(
+        @Header("Authorization") authorization: String,
+        @Query("limit") limit: Int = 50,
+        @Query("ignore_collected") ignoreCollected: Boolean = true
+    ): Response<List<TraktShowDto>>
+
     @GET("sync/ratings/{type}")
     suspend fun getRatings(
         @Header("Authorization") authorization: String,

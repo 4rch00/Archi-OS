@@ -90,17 +90,70 @@ class CurioStore @Inject constructor(
 
     suspend fun setMood(mood: CurioMood) = update { it.copy(mood = mood.storageKey) }
 
-    suspend fun react(key: String, reaction: CurioReaction, promptKey: String? = null) =
+    /** Whether the "How was it?" card shows at the end of playback. Null in storage means on. */
+    val askAfterWatching: StateFlow<Boolean> = state
+        .map { it.askAfterWatching ?: true }
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
+    /** Whether ratings are imported from Trakt. Off until the user turns it on. */
+    val traktImport: StateFlow<Boolean> = state
+        .map { it.traktImport ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Whether ratings are sent to Trakt. Off until the user turns it on. */
+    val traktExport: StateFlow<Boolean> = state
+        .map { it.traktExport ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Whether ratings are also sent to the other trackers that are connected (Simkl, AniList, MDBList, WeTrakr). Off until the user turns it on. */
+    val trackersExport: StateFlow<Boolean> = state
+        .map { it.trackersExport ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    suspend fun setTrackersExport(on: Boolean) = update { it.copy(trackersExport = on) }
+
+    suspend fun setAskAfterWatching(on: Boolean) = update { it.copy(askAfterWatching = on) }
+
+    suspend fun setTraktImport(on: Boolean) = update { it.copy(traktImport = on) }
+
+    suspend fun setTraktExport(on: Boolean) = update { it.copy(traktExport = on) }
+
+    /**
+     * Records [reaction] for [key] at [at]. The time matters: taste fades with age, and a rating changed on
+     * Trakt and here keeps whichever is newer.
+     */
+    suspend fun react(
+        key: String,
+        reaction: CurioReaction,
+        promptKey: String? = null,
+        at: Long = System.currentTimeMillis(),
+    ) =
         update { state ->
             val changed = state.reactions().withReaction(key, reaction)
             state.copy(
                 loved = changed.loved.toList(),
                 liked = changed.liked.toList(),
                 dismissed = changed.hidden.toList(),
+                ratedAt = (state.ratedAt.orEmpty().let { if (reaction == CurioReaction.Cleared) it - key else it + (key to at) }),
                 // Answering a rating prompt counts as being asked, so it is never asked again.
                 prompted = if (promptKey != null) (state.prompted + promptKey).distinct() else state.prompted,
+                ratingsEpoch = state.ratingsEpoch ?: at,
             )
         }
+
+    /** Titles waiting to be sent to Trakt. A rating of null means "remove the rating". */
+    suspend fun enqueueTrakt(key: String, rating: String?) = update { state ->
+        val rest = state.traktQueue.orEmpty().filter { it.key != key }
+        state.copy(traktQueue = rest + TraktQueueItem(key = key, rating = rating))
+    }
+
+    suspend fun dropTrakt(keys: Collection<String>) = update { state ->
+        state.copy(traktQueue = state.traktQueue.orEmpty().filter { it.key !in keys })
+    }
+
+    suspend fun bumpTraktAttempts(keys: Collection<String>) = update { state ->
+        state.copy(traktQueue = state.traktQueue.orEmpty().map { if (it.key in keys) it.copy(attempts = it.attempts + 1) else it })
+    }
 
     suspend fun markPrompted(promptKey: String) = update { state ->
         if (promptKey in state.prompted) state
@@ -142,7 +195,34 @@ class CurioStore @Inject constructor(
         val trailers: Boolean? = null,
         /** Whether Curio's trailers play muted. Null means with sound. */
         val trailersMuted: Boolean? = null,
+        /** When each title was rated, by reaction key, in milliseconds. Older ratings have no entry. */
+        val ratedAt: Map<String, Long>? = null,
+        /** Whether the end-of-playback "How was it?" card shows. Null means on. */
+        val askAfterWatching: Boolean? = null,
+        /** Whether ratings are imported from Trakt. Null means off. */
+        val traktImport: Boolean? = null,
+        /** Whether ratings are sent to Trakt. Null means off. */
+        val traktExport: Boolean? = null,
+        /** Ratings not yet sent to Trakt. */
+        val traktQueue: List<TraktQueueItem>? = null,
+        /** Whether ratings are sent to the other connected trackers. Null means off. */
+        val trackersExport: Boolean? = null,
+        /**
+         * When Curio first stored a rating time. Ratings from before have none, so they count as given 30
+         * days before this: they still count, but they do not outweigh what was watched recently.
+         */
+        val ratingsEpoch: Long? = null,
     ) {
+        /** Every rating as the engine reads it: Love it, Like it, and Not for me, each with a time. */
+        fun rawRatings(nowMs: Long): List<com.nuvio.tv.core.curio.engine.RawRating> {
+            val fallback = (ratingsEpoch ?: nowMs) - 30L * 86_400_000L
+            val times = ratedAt.orEmpty()
+            fun at(key: String) = times[key] ?: fallback
+            return loved.map { com.nuvio.tv.core.curio.engine.RawRating(it, com.nuvio.tv.core.curio.contract.CurioRating.Loved, at(it)) } +
+                liked.map { com.nuvio.tv.core.curio.engine.RawRating(it, com.nuvio.tv.core.curio.contract.CurioRating.Liked, at(it)) } +
+                dismissed.map { com.nuvio.tv.core.curio.engine.RawRating(it, com.nuvio.tv.core.curio.contract.CurioRating.NotForMe, at(it)) }
+        }
+
         /** The Home keys of every switched-on row, in the order Curio settings lists them. */
         fun homeRowKeys(): List<String> {
             val chosen = homeRows?.toSet() ?: setOf(curioRowHomeKey(CurioHomeType.Movie, CurioMood.ForYou))
@@ -167,6 +247,9 @@ class CurioStore @Inject constructor(
                 reactionKey !in liked &&
                 reactionKey !in dismissed
     }
+
+    /** One rating waiting to be sent. [rating] is "Loved", "Liked", "NotForMe", or null to remove it. */
+    data class TraktQueueItem(val key: String, val rating: String? = null, val attempts: Int = 0)
 
     private companion object {
         const val FEATURE = "curio"

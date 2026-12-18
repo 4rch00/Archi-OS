@@ -1,0 +1,160 @@
+# prestige and international
+
+## General / ForYou  (30)
+Drama 37 | Because you loved Drama 1
+Drama 30 | Because you loved Drama 1
+Drama 69 | Because you loved Drama 0
+Drama 49 | Because you watched Drama 5
+Drama 43 | Because you loved Drama 1
+Drama 27 | Because you watched Drama 10
+Drama 45 | Because you watched Drama 15
+Drama 64 | Because you loved Drama 0
+Drama 61 | Because you loved Drama 1
+Drama 36 | Because you loved Drama 1
+
+## General / FeelGood  (20)
+Intl 40 | More family relationships
+Intl 56 | More corruption
+Intl 67 | Hidden gem · 7.7 on TMDB
+Romcom 58 | More friendship | different
+Romcom 49 | More friendship | different
+Comedy 36 | Hidden gem · 8.7 on TMDB | different
+Romcom 69 | More friendship | different
+Comedy 34 | More satire | different
+Comedy 25 | More satire
+Intl 66 | More corruption
+
+## General / Cozy  (6)
+Family 64 | More friendship | different
+Romcom 36 | Something different · 8.3 on TMDB | different
+Romcom 46 | More friendship | different
+Romcom 24 | More friendship | different
+Family 19 | More friendship | different
+Family 6 | Hidden gem · 8.0 on TMDB | different
+
+## General / Funny  (20)
+Comedy 52 | More satire
+Comedy 64 | More satire
+Comedy 16 | Because you like drama
+Comedy 39 | More satire | different
+Comedy 37 | Something different · 8.0 on TMDB | different
+Comedy 38 | Trending this month | different
+Comedy 28 | Hidden gem · 8.4 on TMDB | different
+Comedy 17 | More satire | different
+Comedy 62 | Because you like drama
+Comedy 56 | More satire
+
+## General / Romantic  (6)
+Drama 41 | Because you watched Drama 5
+Drama 68 | Because you watched Drama 15
+Drama 25 | Because you watched Drama 5
+Romcom 33 | More friendship | different
+Romcom 43 | More friendship | different
+Romcom 50 | More friendship | different
+
+## General / Moving  (2)
+Drama 38 | Because you watched Drama 4
+Drama 39 | Because you watched Drama 3
+
+## General / Scary  (14)
+Horror 49 | Because you like thriller
+Horror 63 | Because you like thriller
+Horror 46 | Because you like thriller
+Horror 48 | Something different · 8.6 on TMDB | different
+Horror 56 | Something different · 8.4 on TMDB | different
+Horror 51 | Trending this month | different
+Horror 62 | Something different · 8.4 on TMDB | different
+Horror 8 | Something different · 7.9 on TMDB | different
+Horror 50 | Because you like thriller
+Horror 2 | Because you like thriller
+
+## General / Thriller  (20)
+Crime 12 | More cartel
+Crime 68 | More conspiracy
+Crime 62 | More cartel
+Crime 33 | Hidden gem · 8.0 on TMDB
+Crime 48 | More cartel
+Crime 22 | More serial killer
+Crime 18 | More twist ending | different
+Crime 36 | More twist ending | different
+Crime 41 | Hidden gem · 7.7 on TMDB
+Crime 35 | More cartel
+
+## General / Gritty  (20)
+Drama 50 | Because you watched Drama 6
+Drama 55 | Because you watched Drama 12
+Intl 43 | More corruption
+Crime 46 | More cartel
+Crime 51 | More cartel
+Intl 49 | More corruption
+Intl 44 | More corruption
+Crime 32 | More cartel
+Crime 52 | More cartel
+Intl 54 | Because you watched Intl 4
+
+## General / MindBending  (15)
+Scifi 69 | More twist ending
+Scifi 58 | Trending this month
+Scifi 30 | Because you like drama
+Scifi 35 | More twist ending
+Scifi 8 | More twist ending | different
+Scifi 1 | Because you like thriller
+Scifi 28 | More twist ending | different
+Scifi 67 | Because you like thriller
+Scifi 51 | Hidden gem · 7.4 on TMDB
+Scifi 12 | Because you like drama
+
+## General / Strange  (0)
+
+## General / HiddenGems  (3)
+Horror 25 | Hidden gem · 7.8 on TMDB | different
+Comedy 26 | Hidden gem · 8.1 on TMDB | different
+Scifi 10 | Hidden gem · 7.9 on TMDB | different
+
+## General / Family  (6)
+Family 60 | More friendship | different
+Family 41 | More friendship | different
+Family 45 | Something different · 8.3 on TMDB | different
+Family 30 | Something different · 8.1 on TMDB | different
+Family 14 | More friendship | different
+Family 38 | More friendship | different
+
+## General / International  (9)
+Intl 60 | Because you watched Intl 4
+Intl 64 | Because you watched Intl 4
+Intl 20 | More corruption
+Intl 50 | Because you watched Intl 4
+Intl 45 | More corruption
+Intl 27 | Because you watched Intl 4
+Intl 33 | More corruption
+Intl 53 | More family relationships
+Intl 62 | More corruption
+
+## General / Quick  (11)
+Drama 31 | Because you watched Drama 6
+Intl 31 | More family relationships
+Scifi 23 | Because you like drama
+Scifi 50 | Because you like drama
+Horror 68 | Because you like thriller
+Scifi 38 | Because you like thriller
+Scifi 68 | More twist ending
+Scifi 14 | Because you like thriller
+Scifi 22 | Something different · 7.2 on TMDB | different
+Scifi 59 | Something different · 7.8 on TMDB | different
+
+## Documentary  (3)
+Doc 33 | Something different · 8.3 on TMDB | different
+Doc 61 | Something different · 8.4 on TMDB | different
+Doc 38 | Something different · 8.5 on TMDB | different
+
+## Anime  (20)
+Anime 3 | More friendship
+Anime 24 | More friendship
+Anime 23 | More friendship
+Anime 14 | More friendship | different
+Anime 33 | More friendship | different
+Anime 54 | More dream | different
+Anime 10 | More friendship | different
+Anime 40 | More friendship | different
+Anime 9 | More friendship
+Anime 5 | More friendship

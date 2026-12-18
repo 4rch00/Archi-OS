@@ -1,21 +1,17 @@
 package com.nuvio.tv.ui.screens.curio
 
 import android.util.Log
-import com.nuvio.tv.BuildConfig
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nuvio.tv.core.curio.CurioDeck
-import com.nuvio.tv.core.curio.CurioDeckBuilder
-import com.nuvio.tv.core.curio.CurioFilter
-import com.nuvio.tv.core.curio.CurioGenreCatalogs
-import com.nuvio.tv.core.curio.CurioKind
-import com.nuvio.tv.core.curio.CurioMood
-import com.nuvio.tv.core.curio.CurioReaction
+import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.curio.CurioStore
-import com.nuvio.tv.core.curio.curioRatedHistory
-import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.curio.contract.CurioMoodId
+import com.nuvio.tv.core.curio.contract.CurioPick
+import com.nuvio.tv.core.curio.contract.CurioPicksSource
+import com.nuvio.tv.core.curio.contract.CurioRating
+import com.nuvio.tv.core.curio.contract.CurioSettingsSource
 import com.nuvio.tv.data.repository.parseContentIds
-import com.nuvio.tv.domain.model.CatalogRow
+import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
@@ -23,25 +19,19 @@ import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.repository.LibraryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.util.Calendar
 import javax.inject.Inject
-import kotlin.random.Random
-
-/** Share of a title that must be watched before Curio counts it as taste, so credits can be skipped. */
-private const val CURIO_TASTE_THRESHOLD = 0.8f
 
 /**
  * How long focus must rest on a title before its trailer is looked up. Kept long so that moving through
@@ -52,80 +42,196 @@ private const val TRAILER_FOCUS_DELAY_MS = 3500L
 /** Log tag for the Curio trailer path, so its stages can be read from logcat. */
 private const val TRAILER_LOG = "CurioTrailer"
 
-/** Log tag for the Curio action buttons: library, watched and rating. */
+/** Log tag for the Curio action buttons: library and watched. */
 private const val TAG = "CurioActions"
 
-/** What the Curio page is showing right now. */
-data class CurioUiState(
-    val loading: Boolean = true,
-    val deck: CurioDeck = CurioDeck(),
-    val kind: CurioKind? = null,
-    val mood: CurioMood = CurioMood.ForYou,
-    /** Documentary or anime, or null. Choosing one replaces the type, so only one chip is ever selected. */
-    val filter: CurioFilter? = null,
-    val emptyReason: EmptyReason? = null,
-    /** Whether the focused title is in the library. */
+/** The extras that follow the focused title: its library state, artwork and ratings from other services. */
+data class CurioFocusState(
     val inLibrary: Boolean = false,
-    /** Whether the focused title is already marked watched. */
-    val focusedWatched: Boolean = false,
-    /** A title logo from TMDB for a title the catalogue has none for: the title it is for, and the image. */
-    val focusedLogo: Pair<String, String>? = null,
+    val watched: Boolean = false,
+    /** A title logo from TMDB for a title the picks have none for: the title key, and the image. */
+    val logo: Pair<String, String>? = null,
+    /** The key of the title whose logo lookup has finished, with or without a logo. Until then the page shows no title. */
+    val logoDone: String? = null,
     /** MDBList ratings (Rotten Tomatoes, Popcornmeter, Metacritic and more) for the focused title, when set up. */
-    val focusedRatings: Pair<String, com.nuvio.tv.domain.model.MDBListRatings>? = null,
-    /** The rating the viewer has given the focused title, if any, so the Rate button can show it. */
-    val focusedReaction: CurioReaction? = null,
+    val mdbRatings: Pair<String, com.nuvio.tv.domain.model.MDBListRatings>? = null,
     /** TMDB's full HD backdrop for the focused anime title, the same art the Home hero uses. */
-    val focusedBackdrop: Pair<String, String>? = null,
-) {
-    enum class EmptyReason { NO_HISTORY, NO_MATCHES }
-
-    /** The rows the page draws; the type filter is applied here, at draw time. */
-    val rows get() = deck.rowsFor(kind)
-}
+    val backdrop: Pair<String, String>? = null,
+)
 
 /**
  * The Curio page.
  *
- * The deck is computed here rather than shared with Home, so changing a mood does not push work
- * back into Home's state. The engine is pure and cheap, and both read the same already-loaded
- * catalogs.
+ * Everything on the shelves comes from [CurioPicksSource], through [CurioPageModel]. This view model adds
+ * what the engine does not provide: the focused title's trailer, logo, backdrop, MDBList ratings, library
+ * state and the watched toggle.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CurioViewModel @Inject constructor(
+    private val source: CurioPicksSource,
+    settings: CurioSettingsSource,
     private val store: CurioStore,
     private val watchProgressRepository: com.nuvio.tv.domain.repository.WatchProgressRepository,
-    private val catalogFeed: com.nuvio.tv.core.curio.CurioCatalogFeed,
+    private val metaRepository: com.nuvio.tv.domain.repository.MetaRepository,
     private val trailerService: com.nuvio.tv.data.trailer.TrailerService,
     private val tmdbService: com.nuvio.tv.core.tmdb.TmdbService,
-    private val profileManager: ProfileManager,
-    private val genreCatalogs: CurioGenreCatalogs,
     private val kitsuTmdb: com.nuvio.tv.core.curio.CurioKitsuTmdb,
-    private val tmdbRecommendations: com.nuvio.tv.core.curio.CurioTmdbRecommendations,
     private val libraryRepository: LibraryRepository,
-    private val moodLists: com.nuvio.tv.core.curio.CurioMoodLists,
     private val tmdbApi: com.nuvio.tv.data.remote.api.TmdbApi,
     private val mdbList: com.nuvio.tv.data.repository.MDBListRepository,
+    private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CurioUiState())
-    val uiState: StateFlow<CurioUiState> = _uiState.asStateFlow()
+    private val model = CurioPageModel(source, settings, viewModelScope)
+
+    /** Roll the dice. It lives as long as the page, so the filters and what was rolled last for the session. */
+    val dice = CurioDiceModel(
+        source,
+        viewModelScope,
+        spinMs = if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier) CurioDiceModel.SPIN_LOW_RAM_MS else CurioDiceModel.SPIN_MS,
+    )
+
+    /** The trailer shown over the dice reveal: null while closed, loading while it is looked up, then the source or none. */
+    data class DiceTrailer(val loading: Boolean, val source: com.nuvio.tv.data.trailer.TrailerPlaybackSource?)
+
+    private val _diceTrailer = MutableStateFlow<DiceTrailer?>(null)
+    val diceTrailer: StateFlow<DiceTrailer?> = _diceTrailer.asStateFlow()
+    private var diceTrailerJob: Job? = null
+
+    /** Looks up [pick]'s trailer and opens it full screen over the reveal. A title with none says so and closes itself. */
+    fun openDiceTrailer(pick: CurioPick) {
+        val item = pick.toMetaPreview()
+        diceTrailerJob?.cancel()
+        _diceTrailer.value = DiceTrailer(loading = true, source = null)
+        diceTrailerJob = viewModelScope.launch {
+            val tmdbId = try {
+                if (item.id.startsWith("kitsu:")) kitsuTmdb.tmdbIdFor(item.id.removePrefix("kitsu:"), item.apiType)
+                else tmdbService.ensureTmdbId(item.id, item.apiType, item.imdbId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            val source = try {
+                trailerService.getTrailerPlaybackSource(title = item.name, year = item.releaseInfo?.take(4), tmdbId = tmdbId, type = item.apiType)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            _diceTrailer.value = DiceTrailer(loading = false, source = source)
+            if (source == null) {
+                // Long enough to read "No trailer for this one".
+                delay(1_800)
+                _diceTrailer.value = null
+            }
+        }
+    }
+
+    /** The official logo for the title the dice landed on: its key, the logo (null when there is none), and whether the lookup is over. */
+    data class DiceLogo(val key: String, val url: String?, val done: Boolean)
+
+    private val _diceLogo = MutableStateFlow<DiceLogo?>(null)
+    val diceLogo: StateFlow<DiceLogo?> = _diceLogo.asStateFlow()
+    private var diceLogoJob: Job? = null
+
+    /** Finds the logo for a rolled title: the pick's own, or TMDB's, kept per title for the session as the page does. */
+    fun loadDiceLogo(pick: CurioPick) {
+        diceLogoJob?.cancel()
+        pick.logo?.let { _diceLogo.value = DiceLogo(pick.key, it, true); return }
+        logoCache[pick.key]?.let { _diceLogo.value = DiceLogo(pick.key, it, true); return }
+        if (pick.key in logoNone) {
+            _diceLogo.value = DiceLogo(pick.key, null, true)
+            return
+        }
+        _diceLogo.value = DiceLogo(pick.key, null, false)
+        val item = pick.toMetaPreview()
+        diceLogoJob = viewModelScope.launch {
+            val url = fetchLogo(item)
+            if (url != null) logoCache[pick.key] = url else logoNone += pick.key
+            _diceLogo.value = DiceLogo(pick.key, url, true)
+        }
+    }
+
+    fun closeDiceTrailer() {
+        diceTrailerJob?.cancel()
+        _diceTrailer.value = null
+    }
+
+    /** Whether the system has animations switched off, so the dice fades in place of spinning. */
+    val reducedMotion: Boolean get() = reducedMotionOn(appContext)
+
+    /** The profile's level for the Watch stats pill, from the last time the stats were worked out. */
+    val level = MutableStateFlow<com.nuvio.tv.core.curio.CurioLevelSummary?>(null)
+
+    fun refreshLevel() {
+        level.value = com.nuvio.tv.core.curio.CurioLevelCache.read(appContext, profileManager.activeProfileId.value)
+    }
+
+    /** What the page shows: the shelf, the load and build states, and the undo notice. */
+    val page: StateFlow<CurioPageState> = model.state
+
+    private val _focus = MutableStateFlow(CurioFocusState())
+    val focus: StateFlow<CurioFocusState> = _focus.asStateFlow()
+
+    private val focusedKey = MutableStateFlow<String?>(null)
+
+    /** The rating saved for the focused title, so the Rate button can show it. */
+    val focusedRating: StateFlow<CurioRating?> = focusedKey
+        .flatMapLatest { key -> if (key == null) flowOf(null) else model.ratingOf(key) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _trailer = MutableStateFlow<com.nuvio.tv.data.trailer.TrailerPlaybackSource?>(null)
+
     /** The focused title's trailer, or null while it is loading or there is none. */
     val trailer: StateFlow<com.nuvio.tv.data.trailer.TrailerPlaybackSource?> = _trailer.asStateFlow()
+
     /** Whether Curio's trailers play muted, from Curio settings. */
     val trailersMuted: StateFlow<Boolean> = store.trailersMuted
+
     private var trailerJob: Job? = null
-    /** True once a history load has completed, so rebuilds before that wait instead of showing empty. */
-    @Volatile private var historyLoaded = false
     private var libraryJob: Job? = null
     private var logoJob: Job? = null
     private val logoCache = HashMap<String, String>()
+    /** Titles TMDB was asked for a logo and has none, so they are not asked again this session. */
+    private val logoNone = HashSet<String>()
     private var backdropJob: Job? = null
     private val backdropCache = HashMap<String, String>()
     private var ratingsJob: Job? = null
     private val ratingsCache = HashMap<String, com.nuvio.tv.domain.model.MDBListRatings>()
+
+    /**
+     * The key of the poster that had focus last. The page reads it when it is entered again, so the focus goes
+     * back to that poster after a title is closed. Lives as long as this view model, which is as long as the page.
+     */
+    var savedFocusKey: String? = null
+
+    /** The shelf (view, mood, type) last shown, so a return from a title does not reset its scroll and focus. */
+    var shownShelf: String? = null
+
+    /** A visit starts once per view model. Coming back from a title is not a new visit, or every poster still on screen
+     *  would be counted as shown again and, after a few opens, as ignored. */
+    private var visitStarted = false
+    fun start() {
+        if (visitStarted) return
+        visitStarted = true
+        model.startVisit()
+    }
+
+    fun setType(choice: CurioTypeChoice) = model.setType(choice)
+    fun setMood(mood: CurioMoodId) = model.setMood(mood)
+    fun retry() = model.retry()
+    fun undoHide() = model.undoHide()
+    fun dismissUndo() = model.dismissUndo()
+    fun reportShown(key: String) = model.reportShown(key)
+    fun reportOpened(key: String) = model.reportOpened(key)
+    fun rate(pick: CurioPick, rating: CurioRating) = model.rate(pick, rating)
+
+    /** The rating saved for any title, for the poster menu. */
+    fun ratingOf(key: String) = model.ratingOf(key)
 
     /** MDBList's ratings for a title, or null when MDBList is off, has no key, or has nothing for it. */
     private suspend fun fetchRatings(item: MetaPreview): com.nuvio.tv.domain.model.MDBListRatings? = try {
@@ -200,35 +306,35 @@ class CurioViewModel @Inject constructor(
     }
 
     /**
-     * Starts the trailer for the focused title after a short pause, so skipping across posters
-     * does not start a lookup for each one. Moving focus cancels the wait and clears the old trailer.
+     * Follows focus to a title: its library state, MDBList ratings, a logo and backdrop when the picks have
+     * none, and its trailer after a short pause so skipping across posters does not start a lookup for each.
      */
-    fun focusTitle(item: MetaPreview) {
+    fun focusTitle(pick: CurioPick) {
+        val item = pick.toMetaPreview()
+        savedFocusKey = pick.key
+        focusedKey.value = pick.key
         trailerJob?.cancel()
         _trailer.value = null
-        // The action buttons follow the focused title: its library membership and whether it is watched.
         libraryJob?.cancel()
         libraryJob = viewModelScope.launch {
             libraryRepository.isInLibrary(itemId = item.id, itemType = item.apiType)
                 .distinctUntilChanged()
-                .collect { inLibrary -> _uiState.value = _uiState.value.copy(inLibrary = inLibrary) }
+                .collect { inLibrary -> _focus.value = _focus.value.copy(inLibrary = inLibrary) }
         }
-        _uiState.value = _uiState.value.copy(
-            focusedWatched = CurioDeckBuilder.keyOf(item)?.let { it in watchedKeys } ?: false,
-            focusedReaction = reactionOf(item),
-        )
+        _focus.value = _focus.value.copy(watched = false)
+
         // Anime gets the Home hero's full HD art from TMDB, kept per title for the session.
         if (item.id.startsWith("kitsu:")) {
             backdropJob?.cancel()
-            val cachedBackdrop = backdropCache[item.id]
-            if (cachedBackdrop != null) {
-                _uiState.value = _uiState.value.copy(focusedBackdrop = item.id to cachedBackdrop)
+            val cached = backdropCache[pick.key]
+            if (cached != null) {
+                _focus.value = _focus.value.copy(backdrop = pick.key to cached)
             } else {
                 backdropJob = viewModelScope.launch {
                     val url = fetchBackdrop(item)
                     if (url != null) {
-                        backdropCache[item.id] = url
-                        _uiState.value = _uiState.value.copy(focusedBackdrop = item.id to url)
+                        backdropCache[pick.key] = url
+                        _focus.value = _focus.value.copy(backdrop = pick.key to url)
                     }
                 }
             }
@@ -236,36 +342,42 @@ class CurioViewModel @Inject constructor(
 
         // MDBList ratings for the focused title, kept per title for the session. Nothing shows when MDBList is not set up.
         ratingsJob?.cancel()
-        val cachedRatings = ratingsCache[item.id]
+        val cachedRatings = ratingsCache[pick.key]
         if (cachedRatings != null) {
-            _uiState.value = _uiState.value.copy(focusedRatings = item.id to cachedRatings)
+            _focus.value = _focus.value.copy(mdbRatings = pick.key to cachedRatings)
         } else {
             ratingsJob = viewModelScope.launch {
                 val ratings = fetchRatings(item)
                 if (ratings != null) {
-                    ratingsCache[item.id] = ratings
-                    _uiState.value = _uiState.value.copy(focusedRatings = item.id to ratings)
+                    ratingsCache[pick.key] = ratings
+                    _focus.value = _focus.value.copy(mdbRatings = pick.key to ratings)
                 }
             }
         }
 
-        // A title with no logo from the catalogue gets TMDB's logo, kept per title for the session.
-        if (item.logo == null) {
+        // A title with no logo from the picks gets TMDB's logo, kept per title for the session.
+        if (pick.logo == null) {
             logoJob?.cancel()
-            val cached = logoCache[item.id]
+            val cached = logoCache[pick.key]
             if (cached != null) {
-                _uiState.value = _uiState.value.copy(focusedLogo = item.id to cached)
+                _focus.value = _focus.value.copy(logo = pick.key to cached, logoDone = pick.key)
+            } else if (pick.key in logoNone) {
+                _focus.value = _focus.value.copy(logoDone = pick.key)
             } else {
                 logoJob = viewModelScope.launch {
                     val url = fetchLogo(item)
                     if (url != null) {
-                        logoCache[item.id] = url
-                        _uiState.value = _uiState.value.copy(focusedLogo = item.id to url)
+                        logoCache[pick.key] = url
+                        _focus.value = _focus.value.copy(logo = pick.key to url, logoDone = pick.key)
+                    } else {
+                        // TMDB has none: the page shows the title in type from here on.
+                        logoNone += pick.key
+                        _focus.value = _focus.value.copy(logoDone = pick.key)
                     }
                 }
             }
         }
-        Log.d(TRAILER_LOG, "focus ${item.id} ${item.name} (${item.apiType}) imdb=${item.imdbId}")
+
         // Trailers switched off in Curio settings: the title still shows, but no trailer is looked up.
         if (!store.trailersOn.value) return
         trailerJob = viewModelScope.launch {
@@ -285,8 +397,7 @@ class CurioViewModel @Inject constructor(
                 Log.w(TRAILER_LOG, "ensureTmdbId failed for ${item.id}", e)
                 null
             }
-            Log.i(TRAILER_LOG, "tmdbId for ${item.name} = $tmdbId")
-            val source = try {
+            val trailerSource = try {
                 trailerService.getTrailerPlaybackSource(
                     title = item.name,
                     year = item.releaseInfo?.take(4),
@@ -299,243 +410,13 @@ class CurioViewModel @Inject constructor(
                 Log.w(TRAILER_LOG, "trailer lookup failed for ${item.name}", e)
                 null
             }
-            Log.i(TRAILER_LOG, "trailer for ${item.name} = ${source?.videoUrl != null}")
-            _trailer.value = source
-        }
-    }
-
-    private var catalogRows: List<CatalogRow> = emptyList()
-    private var history: List<WatchProgress> = emptyList()
-    private var watchedKeys: Set<String> = emptySet()
-    private var inProgressKeys: Set<String> = emptySet()
-    /** Watched episodes per show for the active profile, keyed by lowercased content id. */
-    private var episodesWatched: Map<String, Int> = emptyMap()
-    private var historyJob: Job? = null
-    /** Titles fetched for the chosen Documentary or Anime chip. They come first, so their genre tags win. */
-    private var filterRows: List<CatalogRow> = emptyList()
-    private var filterJob: Job? = null
-
-    /** True while a chosen Documentary or Anime filter is still fetching its titles. */
-    private var filterPending = false
-    private var rebuildJob: Job? = null
-
-    /**
-     * The shelves last built for the current inputs, all moods together. A mood switch only picks
-     * another mood's shelf from here instead of ranking the catalog again; any change to the inputs
-     * starts a rebuild, which clears this first.
-     */
-    private var shelvesCache: Map<CurioMood, CurioDeck>? = null
-
-    /**
-     * The rotation seed for this visit. It is fixed while the page is open, so titles do not move under
-     * the focus. [start] picks a new one each time the page is entered, so the shelf reshuffles its
-     * near-equal picks on every return to Curio, including after backing out of a title.
-     */
-    private var visitSeed: Int = Random.nextInt(1, Int.MAX_VALUE)
-
-    /**
-     * The poster that had focus last. The page reads it when it is entered again, so the focus goes back to
-     * that poster after a title is closed. Lives as long as this view model, which is as long as the page.
-     */
-    var savedFocusId: String? = null
-
-    /** The shelf (mood, type and filter) last shown, so a return from a title does not reset its scroll and focus. */
-    var shownShelf: Triple<CurioMood, CurioKind?, CurioFilter?>? = null
-
-    init {
-        // The stored mood is the one the page opens on; it survives between visits, unlike type.
-        viewModelScope.launch {
-            store.mood.collect { mood ->
-                _uiState.value = _uiState.value.copy(mood = mood)
-            }
-        }
-        // Home publishes the catalogs it has loaded; the page re-ranks whenever they change.
-        viewModelScope.launch {
-            catalogFeed.rows.collect { rows -> supplyCatalogs(rows) }
-        }
-    }
-
-    /**
-     * Collects this profile's history, so the page works from real watch data.
-     *
-     * Watched and in-progress keys are kept apart from the history because the deck builder needs
-     * to exclude them: something already watched is never a suggestion.
-     */
-    fun start() {
-        // A fresh visit gets a new shuffle. Coming back from a title keeps the one already on screen, so the
-        // focus can return to the poster that was open rather than to a reshuffled shelf.
-        if (_uiState.value.deck.isEmpty) visitSeed = Random.nextInt(1, Int.MAX_VALUE)
-        // Reloads whenever the active profile changes, so a second person on the TV never sees the
-        // first person's history. Everything read below is scoped to the profile active at that moment.
-        historyJob?.cancel()
-        historyJob = viewModelScope.launch {
-            profileManager.activeProfileId.collectLatest { loadHistory() }
-        }
-        // The mood lists are fetched once a week, and the shelf is ranked again as soon as a new list is saved.
-        viewModelScope.launch {
-            if (moodLists.refreshIfDue()) rebuild()
-        }
-    }
-
-    private suspend fun loadHistory() {
-        // Four independent reads; run them together so Curio waits for the slowest, not their sum.
-        val watchedMovies: Set<String>
-        val seeds: List<WatchProgress>
-        val episodes: Map<String, Set<Pair<Int, Int>>>
-        val allProgress: List<WatchProgress>
-        coroutineScope {
-            val watched = async {
-                runCatching { watchProgressRepository.observeWatchedMovieIds().first() }
-                    .getOrDefault(emptySet())
-            }
-            val nextUpSeeds = async {
-                runCatching { watchProgressRepository.observeNextUpSeeds().first() }
-                    .getOrDefault(emptyList())
-            }
-            val watchedEpisodes = async {
-                runCatching { watchProgressRepository.getWatchedShowEpisodes() }
-                    .getOrDefault(emptyMap())
-            }
-            // Every progress entry, started or finished. Titles watched past CURIO_TASTE_THRESHOLD count as
-            // taste too, so skipping the credits is fine.
-            val progress = async {
-                runCatching { watchProgressRepository.allProgress.first() }
-                    .getOrDefault(emptyList())
-            }
-            watchedMovies = watched.await()
-            seeds = nextUpSeeds.await()
-            episodes = watchedEpisodes.await()
-            allProgress = progress.await()
-        }
-        val enough = allProgress.filter { it.progressPercentage >= CURIO_TASTE_THRESHOLD }
-
-        fun keyOf(p: WatchProgress): String {
-            val kind = if (p.season != null) "series" else "movie"
-            return "$kind:${p.contentId.trim().lowercase()}"
-        }
-
-        watchedKeys = watchedMovies.mapTo(HashSet()) { "movie:${it.trim().lowercase()}" } +
-            episodes.keys.mapTo(HashSet()) { "series:${it.trim().lowercase()}" } +
-            enough.mapTo(HashSet()) { keyOf(it) }
-        // Only watched titles and titles the viewer turned down leave the suggestions. Starting a title,
-        // or opening its page, does not, so nothing is dropped from the shelf without a decision.
-        inProgressKeys = emptySet()
-        history = seeds + enough.filter { p -> seeds.none { s -> s.contentId == p.contentId && s.season == p.season } }
-        episodesWatched = episodes.entries.associate { (id, watched) ->
-            id.trim().lowercase() to watched.size
-        }
-        historyLoaded = true
-        rebuild()
-    }
-
-    /** Called by the screen with the catalogs Home already loaded, so nothing new is fetched. */
-    fun supplyCatalogs(rows: List<CatalogRow>) {
-        catalogRows = rows
-        rebuild()
-    }
-
-    /**
-     * Chooses All, Films or Series. These share one selection with the filters, so choosing a type
-     * clears any filter; the deck is rebuilt only when that changes what is ranked.
-     */
-    fun setKind(kind: CurioKind?) {
-        val hadFilter = _uiState.value.filter != null
-        _uiState.value = _uiState.value.copy(kind = kind, filter = null)
-        if (hadFilter) {
-            filterJob?.cancel()
-            filterRows = emptyList()
-            filterPending = false
-            rebuild()
-        }
-    }
-
-    /**
-     * Chooses Documentary or Anime, or clears it when it is chosen again. It replaces any type, so only
-     * one of All, Films, Series, Documentary and Anime is ever selected.
-     */
-    fun setFilter(filter: CurioFilter) {
-        val current = _uiState.value.filter
-        val next = if (current == filter) null else filter
-        // Choosing a filter clears the old posters and shows the loading state until its titles arrive.
-        _uiState.value = _uiState.value.copy(
-            kind = null,
-            filter = next,
-            loading = next != null,
-            deck = if (next != null) CurioDeck() else _uiState.value.deck,
-            emptyReason = null,
-        )
-        filterJob?.cancel()
-        filterRows = emptyList()
-        filterPending = next != null
-        if (next != null) {
-            // Asks the installed addons for this genre. Home's rows alone rarely hold documentaries or anime.
-            filterJob = viewModelScope.launch {
-                val rows = genreCatalogs.fetch(next)
-                if (_uiState.value.filter == next) {
-                    filterRows = rows
-                    filterPending = false
-                    rebuild()
-                }
-            }
-        }
-        rebuild()
-    }
-
-    fun setMood(mood: CurioMood) {
-        if (_uiState.value.mood == mood) return
-        _uiState.value = _uiState.value.copy(mood = mood)
-        viewModelScope.launch { store.setMood(mood) }
-        // Every mood's shelf is already built together, so switching only picks another one of them
-        // and the suggestions change at once instead of ranking the whole catalog again for the mood.
-        shelvesCache?.let { shelves ->
-            val state = _uiState.value
-            val effectiveMood = if (state.filter != null) CurioMood.ForYou else mood
-            val deck = shelves[effectiveMood] ?: CurioDeck()
-            _uiState.value = state.copy(
-                loading = false,
-                deck = deck,
-                emptyReason = if (deck.isEmpty) CurioUiState.EmptyReason.NO_MATCHES else null,
-            )
-            return
-        }
-        // A first build for these inputs may still be running: it reads the selected mood when it
-        // lands, so it will show this one without starting another pass over the catalogs.
-        if (rebuildJob?.isActive == true) return
-        rebuild()
-    }
-
-    /** Records an opinion and rebuilds, so the shelf follows immediately. */
-    fun react(key: String, reaction: CurioReaction) {
-        viewModelScope.launch {
-            store.react(key, reaction)
-            rebuild()
-        }
-    }
-
-    /** Rates the focused title from the action row: Not for me, Like it or Love it. */
-    fun rate(item: MetaPreview, reaction: CurioReaction) {
-        val key = CurioDeckBuilder.keyOf(item) ?: return
-        react(key, reaction)
-        // Shows the rating on the Rate button straight away, as confirmation.
-        if (_uiState.value.focusedReaction != reaction) {
-            _uiState.value = _uiState.value.copy(focusedReaction = reaction.takeIf { it != CurioReaction.Cleared })
-        }
-    }
-
-    /** The rating already saved for a title, from the Curio store. */
-    private fun reactionOf(item: MetaPreview): CurioReaction? {
-        val key = CurioDeckBuilder.keyOf(item) ?: return null
-        val saved = store.state.value.reactions()
-        return when (key) {
-            in saved.loved -> CurioReaction.Loved
-            in saved.liked -> CurioReaction.Liked
-            in saved.hidden -> CurioReaction.Hidden
-            else -> null
+            _trailer.value = trailerSource
         }
     }
 
     /** Adds or removes the title from the library, as the details page does. */
-    fun toggleLibrary(item: MetaPreview) {
+    fun toggleLibrary(pick: CurioPick) {
+        val item = pick.toMetaPreview()
         viewModelScope.launch {
             runCatching { libraryRepository.toggleDefault(item.libraryInput()) }
                 .onFailure { error -> Log.w(TAG, "Library toggle failed for ${item.id}: ${error.message}") }
@@ -543,9 +424,13 @@ class CurioViewModel @Inject constructor(
     }
 
     /** Marks a film watched, or back to unwatched, as the details page does. Other kinds are left alone. */
-    fun toggleWatched(item: MetaPreview) {
-        if (!item.apiType.equals("movie", ignoreCase = true)) return
-        val wasWatched = _uiState.value.focusedWatched
+    fun toggleWatched(pick: CurioPick) {
+        val item = pick.toMetaPreview()
+        if (!item.apiType.equals("movie", ignoreCase = true)) {
+            toggleSeriesWatched(item)
+            return
+        }
+        val wasWatched = _focus.value.watched
         viewModelScope.launch {
             runCatching {
                 if (wasWatched) {
@@ -554,16 +439,72 @@ class CurioViewModel @Inject constructor(
                     watchProgressRepository.markAsCompleted(item.completedProgress())
                 }
             }.onFailure { error -> Log.w(TAG, "Watched toggle failed for ${item.id}: ${error.message}") }
-            _uiState.value = _uiState.value.copy(focusedWatched = !wasWatched)
-            // Says what happened, as the details page does.
+            _focus.value = _focus.value.copy(watched = !wasWatched)
+            // Says what happened, as the details page does. The engine takes the title off the shelf on its next build.
             com.nuvio.tv.livetv.record.LiveTvNotice.show(
                 appContext.getString(
                     if (wasWatched) com.nuvio.tv.R.string.detail_movie_marked_unwatched
                     else com.nuvio.tv.R.string.detail_movie_marked_watched,
                 ),
             )
-            // Reloads the history so the title leaves, or rejoins, the shelf.
-            loadHistory()
+        }
+    }
+
+    /**
+     * Marks every episode of a series watched, or takes them all back, as the poster menu on Home does it. The
+     * episodes come from the series' own addon; with none found nothing is marked and the user is told.
+     */
+    private fun toggleSeriesWatched(item: MetaPreview) {
+        val wasWatched = _focus.value.watched
+        viewModelScope.launch {
+            val done = runCatching {
+                val type = if (item.apiType.equals("tv", true) || item.apiType.equals("anime", true)) "series" else item.apiType
+                var videos: List<com.nuvio.tv.domain.model.Video> = emptyList()
+                metaRepository.getMetaFromPrimaryAddon(type, item.id).collect { result ->
+                    if (result is com.nuvio.tv.core.network.NetworkResult.Success) videos = result.data.videos
+                }
+                val episodes = videos.filter { it.season != null && it.episode != null && it.season != 0 }
+                check(episodes.isNotEmpty()) { "No episodes found for ${item.id}" }
+                if (wasWatched) {
+                    watchProgressRepository.removeFromHistoryBatch(
+                        contentId = item.id,
+                        videoId = item.imdbId,
+                        episodes = episodes.map { Triple(it.season!!, it.episode!!, it.id) },
+                    )
+                } else {
+                    val now = System.currentTimeMillis()
+                    watchProgressRepository.markAsCompletedBatch(
+                        episodes.map { video ->
+                            com.nuvio.tv.domain.model.WatchProgress(
+                                contentId = item.id,
+                                contentType = item.apiType,
+                                name = item.name,
+                                poster = item.poster,
+                                backdrop = item.backdropUrl,
+                                logo = item.logo,
+                                videoId = video.id,
+                                season = video.season,
+                                episode = video.episode,
+                                episodeTitle = video.title,
+                                position = 1L,
+                                duration = 1L,
+                                lastWatched = now,
+                                progressPercent = 100f,
+                            )
+                        },
+                    )
+                }
+            }.onFailure { error -> Log.w(TAG, "Series watched toggle failed for ${item.id}: ${error.message}") }.isSuccess
+            if (done) _focus.value = _focus.value.copy(watched = !wasWatched)
+            com.nuvio.tv.livetv.record.LiveTvNotice.show(
+                appContext.getString(
+                    when {
+                        !done -> com.nuvio.tv.R.string.curio_series_watched_failed
+                        wasWatched -> com.nuvio.tv.R.string.curio_series_marked_unwatched
+                        else -> com.nuvio.tv.R.string.curio_series_marked_watched
+                    },
+                ),
+            )
         }
     }
 
@@ -607,113 +548,23 @@ class CurioViewModel @Inject constructor(
         lastWatched = System.currentTimeMillis(),
         progressPercent = 100f,
     )
-
-    /**
-     * Builds the deck for the current filters.
-     *
-     * Runs on a background dispatcher: ranking a few thousand catalog entries is quick but not
-     * free, and this is exactly the work that makes a Fire Stick stutter on the UI thread.
-     */
-    private fun rebuild() {
-        // A newer change supersedes any shelf still being built, so a slow result cannot land on top of it.
-        rebuildJob?.cancel()
-        shelvesCache = null
-        // The filter's titles are still on their way: wait for them rather than ranking without them.
-        if (filterPending) {
-            _uiState.value = _uiState.value.copy(loading = true, emptyReason = null)
-            return
-        }
-        val rows = filterRows + catalogRows
-        // Rated titles count as taste too, so a rating alone can fill the shelf before anything is watched.
-        val history = history + curioRatedHistory(catalogRows, store.state.value.reactions(), history)
-        if (history.isEmpty()) {
-            // History still loading: keep the spinner up instead of flashing the empty
-            // message. (Empty catalog rows alone no longer bail out either: the builder
-            // below also ranks mood pools and recommendations, so the shelf can fill
-            // before Home's catalog feed lands.)
-            val waiting = !historyLoaded
-            _uiState.value = _uiState.value.copy(
-                loading = waiting,
-                deck = if (waiting) _uiState.value.deck else CurioDeck(),
-                emptyReason = if (waiting) null else CurioUiState.EmptyReason.NO_HISTORY,
-            )
-            return
-        }
-        val watched = watchedKeys
-        val inProgress = inProgressKeys
-        val episodes = episodesWatched
-        val state = _uiState.value
-        val filter = state.filter
-        rebuildJob = viewModelScope.launch {
-            // Each mood's saved list, read from the device rather than fetched on the visit.
-            val pools = withContext(Dispatchers.IO) { moodLists.pools() }
-            val buildShelves: suspend (Map<String, List<MetaPreview>>) -> Map<CurioMood, CurioDeck> = { recommendationCandidates ->
-                withContext(Dispatchers.Default) {
-                    val reactions = store.state.value.reactions()
-                    // Every mood is ranked in one pass, so the result holds all the shelves for
-                    // these inputs. Switching mood then only picks another shelf from the map.
-                    CurioDeckBuilder.buildShelves(
-                        recommendations = recommendationCandidates,
-                        moodPools = pools,
-                        catalogRows = rows,
-                        history = history,
-                        watchedKeys = watched,
-                        inProgressKeys = inProgress,
-                        reactions = reactions,
-                        dismissed = reactions.hidden,
-                        filter = filter,
-                        rotationSeed = visitSeed,
-                        nowYear = Calendar.getInstance().get(Calendar.YEAR),
-                        episodesWatched = episodes,
-                    )
-                }
-            }
-            // Pick the shelf for the mood selected now, not the one selected when the build started:
-            // moving through moods while the first build runs should land on the current choice.
-            fun deckFor(shelves: Map<CurioMood, CurioDeck>): CurioDeck {
-                val mood = if (filter != null) CurioMood.ForYou else _uiState.value.mood
-                return shelves[mood] ?: CurioDeck()
-            }
-            // Mood pools and the catalogs Home already has are local: paint them now. TMDB's
-            // recommendations are network calls (five seeds, several requests each), so they
-            // must not hold the first shelf on a black screen.
-            val immediateShelves = buildShelves(emptyMap())
-            shelvesCache = immediateShelves
-            val immediate = deckFor(immediateShelves)
-            if (immediate.isEmpty) {
-                _uiState.value = _uiState.value.copy(loading = true, deck = CurioDeck(), emptyReason = null)
-            } else {
-                _uiState.value = _uiState.value.copy(loading = false, deck = immediate, emptyReason = null)
-            }
-            // TMDB's recommendations for the recent watched titles, kept for the session.
-            val recommended = try {
-                tmdbRecommendations.forHistory(history)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                emptyMap()
-            }
-            if (recommended.isEmpty()) {
-                val current = deckFor(shelvesCache ?: immediateShelves)
-                if (current.isEmpty) {
-                    _uiState.value = _uiState.value.copy(
-                        loading = false,
-                        deck = CurioDeck(),
-                        emptyReason = CurioUiState.EmptyReason.NO_MATCHES,
-                    )
-                } else {
-                    _uiState.value = _uiState.value.copy(loading = false, deck = current, emptyReason = null)
-                }
-                return@launch
-            }
-            val builtShelves = buildShelves(recommended)
-            shelvesCache = builtShelves
-            val built = deckFor(builtShelves)
-            _uiState.value = _uiState.value.copy(
-                loading = false,
-                deck = built,
-                emptyReason = if (built.isEmpty) CurioUiState.EmptyReason.NO_MATCHES else null,
-            )
-        }
-    }
 }
+
+/** A pick as the app's shared preview type, for the trailer, ratings, library and details calls that take one. */
+internal fun CurioPick.toMetaPreview(): MetaPreview = MetaPreview(
+    id = metaId,
+    type = ContentType.fromString(metaType),
+    rawType = metaType,
+    name = title,
+    poster = poster,
+    posterShape = PosterShape.POSTER,
+    background = backdrop,
+    logo = logo,
+    description = overview,
+    releaseInfo = year?.toString(),
+    imdbRating = rating,
+    genres = genres,
+    runtime = runtimeMinutes?.let { "${it / 60}h ${it % 60}m" },
+    ageRating = certification,
+    landscapePoster = backdrop,
+)

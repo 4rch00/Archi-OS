@@ -666,12 +666,16 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     val heroSectionEnabled = _uiState.value.heroSectionEnabled
     val hideUnreleased = _uiState.value.hideUnreleasedContent
     val titlesSnapshot = customCatalogTitles
+    // Titles marked Not for me in Curio are left out of every row and the hero.
+    val curioHidden = curioHomePicks?.hiddenNow().orEmpty()
 
     val (displayRows, baseHeroItems, baseGridItems, fullRowsFiltered) = withContext(Dispatchers.Default) {
         val rawRows = orderedKeys.mapNotNull { key ->
             val row = catalogSnapshot[key] ?: return@mapNotNull null
             val custom = titlesSnapshot[key]
-            if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
+            val named = if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
+            if (curioHidden.isEmpty()) named
+            else named.copy(items = named.items.filterNot { com.nuvio.tv.core.curio.curioRatingKey(it.apiType, it.id) in curioHidden })
         }
         val orderedRows = if (hideUnreleased) {
             val today = LocalDate.now()
@@ -1398,6 +1402,10 @@ internal fun HomeViewModel.observeCurioHomePipeline() {
             rebuildCatalogOrder(addonsCache)
             scheduleUpdateCatalogRows()
         }
+    }
+    // A title marked Not for me disappears from Home's rows at once, and Undo brings it back.
+    viewModelScope.launch {
+        picks.hidden.collectLatest { scheduleUpdateCatalogRows() }
     }
     viewModelScope.launch {
         picks.rows.collectLatest { rows ->

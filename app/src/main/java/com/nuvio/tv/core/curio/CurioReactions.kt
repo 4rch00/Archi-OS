@@ -85,3 +85,5 @@ internal const val CURIO_DISLIKE_PER_HIT = 0.22
 
 /** Rejections stop counting past this many, so a whole genre cannot be buried by sheer volume. */
 internal const val CURIO_DISLIKE_MAX_HITS = 4
+
+private fun normalize(value: String): String = value.trim().lowercase()

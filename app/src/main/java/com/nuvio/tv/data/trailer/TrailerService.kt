@@ -226,8 +226,10 @@ class TrailerService(
 
         // Big titles list a dozen trailers and teasers. When the best few all fail, the rest
         // almost always fail the same way, and trying them only adds YouTube requests.
-        for (candidate in candidates.take(MAX_YOUTUBE_CANDIDATES)) {
-            if (inAppYouTubeExtractor.isRateLimited()) {
+        for ((index, candidate) in candidates.take(MAX_YOUTUBE_CANDIDATES).withIndex()) {
+            // While YouTube is refusing us the in-app extraction is skipped at once, but the backend and OneTube
+            // resolvers are separate routes. The best candidate still goes to them; the rest would add nothing.
+            if (index > 0 && inAppYouTubeExtractor.isRateLimited()) {
                 Log.w(TAG, "YouTube is rate limiting, not trying the remaining TMDB candidates")
                 break
             }
@@ -349,11 +351,11 @@ class TrailerService(
             return localSource
         }
 
-        // In-app extraction failed. The backend resolver comes next, and OneTube's lookup is the last
-        // resort after it.
-        Log.w(TAG, "In-app extraction failed, trying backend resolver for ${summarizeUrl(youtubeUrl)}")
-        val fallbackSource = resolveBackendSource(youtubeUrl, title, year)
-            ?: resolveOneTubeSource(youtubeUrl)
+        // In-app extraction failed or was skipped. OneTube's own YouTube engine comes next: it gets past the bot
+        // checks and rate limits that stop the extractor. The backend resolver is the last resort after it.
+        Log.w(TAG, "In-app extraction failed, trying the OneTube engine for ${summarizeUrl(youtubeUrl)}")
+        val fallbackSource = resolveOneTubeSource(youtubeUrl)
+            ?: resolveBackendSource(youtubeUrl, title, year)
             ?: return null
 
         if (sourceCacheKey != null) {
