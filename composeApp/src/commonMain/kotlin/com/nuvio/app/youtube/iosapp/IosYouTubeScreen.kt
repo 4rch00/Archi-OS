@@ -227,15 +227,11 @@ fun IosYouTubeScreen(
         }
     }
 
+    // OneTube videos play in the in-screen watch page below (IosYouTubeWatchScreen), which
+    // resolves streams through YtPlayerClient and drives MPV itself. Do NOT hand the tap to the
+    // shell's full-screen player (onPlay): that player only accepts an already-resolved stream
+    // URL, so an empty URL opens a "Playback error" dialog over the working OneTube player.
     val openVideo: (YtVideoItem) -> Unit = { video ->
-        onPlay(
-            YouTubePlayRequest(
-                url = "",
-                title = video.title,
-                poster = video.thumbnailUrl,
-                videoId = video.videoId,
-            ),
-        )
         watchTarget = IosWatchTarget(
             videoId = video.videoId,
             title = video.title,
@@ -247,14 +243,6 @@ fun IosYouTubeScreen(
     }
 
     val openContinue: (YouTubeProgress.YouTubeContinueEntry) -> Unit = { entry ->
-        onPlay(
-            YouTubePlayRequest(
-                url = "",
-                title = entry.title,
-                poster = entry.poster,
-                videoId = entry.videoId,
-            ),
-        )
         watchTarget = IosWatchTarget(
             videoId = entry.videoId,
             title = entry.title,
