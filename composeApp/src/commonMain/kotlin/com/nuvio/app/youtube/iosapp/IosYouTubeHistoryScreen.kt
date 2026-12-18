@@ -131,6 +131,11 @@ private fun IosHistoryRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val display = rememberDeArrowDisplay(
+        videoId = entry.videoId,
+        title = entry.title,
+        thumbnailUrl = entry.thumbnailUrl ?: youtubeThumbnailUrl(entry.videoId),
+    )
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -144,14 +149,14 @@ private fun IosHistoryRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IosThumbnail(
-                url = entry.thumbnailUrl ?: youtubeThumbnailUrl(entry.videoId),
+                url = display.thumbnailUrl,
                 modifier = Modifier.width(132.dp).aspectRatio(16f / 9f),
                 cornerRadius = 10.dp,
                 badgeText = entry.durationText,
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = entry.title.ifBlank { "Untitled video" },
+                    text = display.title.ifBlank { "Untitled video" },
                     color = YtIosColors.text,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,

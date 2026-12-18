@@ -112,6 +112,17 @@ internal fun IosYouTubeWatchScreen(
     val listState = rememberLazyListState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
 
+    // DeArrow: swap the top-bar title and player poster once the watch info is known to be a
+    // regular video (live/upcoming videos have no community branding) and the lookup answers.
+    val watchInfo = state.info
+    val watchTitle = watchInfo?.title?.takeIf { it.isNotBlank() } ?: initialTitle
+    val watchDisplay = rememberDeArrowDisplay(
+        videoId = videoId,
+        title = watchTitle,
+        thumbnailUrl = initialPoster,
+        enabled = watchInfo != null && !watchInfo.isLive && !watchInfo.isUpcoming,
+    )
+
     // Audio track selection: keyed by video so it resets to the default track when the video
     // changes. The player captures its live position before switching the audio stream.
     var selectedAudioTrackId by remember(videoId) { mutableStateOf<String?>(null) }
@@ -213,7 +224,7 @@ internal fun IosYouTubeWatchScreen(
             .coerceAtLeast(0.dp)
         Column(Modifier.fillMaxSize()) {
             IosWatchTopBar(
-                title = state.info?.title?.takeIf { it.isNotBlank() } ?: initialTitle,
+                title = watchDisplay.title,
                 onBack = onBack,
             )
             Box(
@@ -223,7 +234,7 @@ internal fun IosYouTubeWatchScreen(
                 val selectedCaption = state.selectedCaptionTrack()
                 IosWatchPlayer(
                     videoId = videoId,
-                    posterUrl = initialPoster,
+                    posterUrl = watchDisplay.thumbnailUrl,
                     isLive = state.info?.isLive == true,
                     isUpcoming = state.info?.isUpcoming == true,
                     resolution = playback,
@@ -1486,9 +1497,15 @@ private fun IosWatchHeader(
     info: YtWatchInfo,
     modifier: Modifier = Modifier,
 ) {
+    val display = rememberDeArrowDisplay(
+        videoId = info.videoId,
+        title = info.title,
+        thumbnailUrl = null,
+        enabled = !info.isLive && !info.isUpcoming,
+    )
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
-            text = info.title.ifBlank { "Untitled video" },
+            text = display.title.ifBlank { "Untitled video" },
             color = YtIosColors.text,
             fontSize = 18.sp,
             lineHeight = 24.sp,

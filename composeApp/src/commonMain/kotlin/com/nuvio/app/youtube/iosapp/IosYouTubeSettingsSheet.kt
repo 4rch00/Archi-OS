@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.music.MusicYouTubeAccount
 import com.nuvio.app.music.openYouTubeActivatePage
+import com.nuvio.app.youtube.YouTubeDeArrowRepository
 import com.nuvio.app.youtube.YouTubeSettings
 import org.jetbrains.compose.resources.stringResource
 
@@ -131,6 +132,32 @@ internal fun IosYouTubeSettingsSheet(
                         checked = YouTubeSettings.hideShorts(),
                         onCheckedChange = { on ->
                             changed { YouTubeSettings.setHideShorts(on) }
+                        },
+                    )
+                }
+
+                IosSettingsSection(title = "DeArrow") {
+                    IosSettingsSwitchRow(
+                        title = "DeArrow titles",
+                        description = "Community-written titles in place of clickbait (DeArrow).",
+                        checked = YouTubeSettings.deArrowTitles(),
+                        onCheckedChange = { on ->
+                            changed {
+                                YouTubeSettings.setDeArrowTitles(on)
+                                YouTubeDeArrowRepository.notifySettingsChanged()
+                            }
+                        },
+                    )
+                    IosSettingsDivider()
+                    IosSettingsSwitchRow(
+                        title = "DeArrow thumbnails",
+                        description = "Thumbnails picked from the video itself (DeArrow).",
+                        checked = YouTubeSettings.deArrowThumbnails(),
+                        onCheckedChange = { on ->
+                            changed {
+                                YouTubeSettings.setDeArrowThumbnails(on)
+                                YouTubeDeArrowRepository.notifySettingsChanged()
+                            }
                         },
                     )
                 }

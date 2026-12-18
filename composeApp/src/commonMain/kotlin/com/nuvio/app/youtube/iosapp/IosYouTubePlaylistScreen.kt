@@ -463,6 +463,7 @@ private fun IosPlaylistVideoRow(
     onClick: () -> Unit,
     onChannelClick: (() -> Unit)? = null,
 ) {
+    val display = rememberDeArrowVideo(video)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -477,7 +478,7 @@ private fun IosPlaylistVideoRow(
             modifier = Modifier.width(22.dp),
         )
         IosThumbnail(
-            url = video.thumbnailUrl,
+            url = display.thumbnailUrl,
             modifier = Modifier.width(136.dp).aspectRatio(16f / 9f),
             cornerRadius = 10.dp,
             badgeText = video.durationText,
@@ -486,7 +487,7 @@ private fun IosPlaylistVideoRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = video.title.ifBlank { "Untitled video" },
+                text = display.title.ifBlank { "Untitled video" },
                 color = YtIosColors.text,
                 fontSize = 13.sp,
                 lineHeight = 17.sp,

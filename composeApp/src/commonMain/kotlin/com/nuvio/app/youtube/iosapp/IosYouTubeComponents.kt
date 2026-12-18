@@ -174,6 +174,7 @@ internal fun IosVideoCard(
     modifier: Modifier = Modifier,
     width: Dp = 280.dp,
 ) {
+    val display = rememberDeArrowVideo(video)
     Column(
         modifier
             .width(width)
@@ -182,7 +183,7 @@ internal fun IosVideoCard(
             .padding(bottom = 2.dp),
     ) {
         IosThumbnail(
-            url = video.thumbnailUrl,
+            url = display.thumbnailUrl,
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             badgeText = video.durationText,
             isLive = video.isLive,
@@ -190,7 +191,7 @@ internal fun IosVideoCard(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = video.title.ifBlank { "Untitled video" },
+            text = display.title.ifBlank { "Untitled video" },
             color = YtIosColors.text,
             fontSize = 14.sp,
             lineHeight = 18.sp,
@@ -230,6 +231,7 @@ internal fun IosShortCard(
     modifier: Modifier = Modifier,
     width: Dp = 148.dp,
 ) {
+    val display = rememberDeArrowVideo(video)
     Column(
         modifier
             .width(width)
@@ -238,7 +240,7 @@ internal fun IosShortCard(
             .padding(bottom = 2.dp),
     ) {
         IosThumbnail(
-            url = video.thumbnailUrl,
+            url = display.thumbnailUrl,
             modifier = Modifier.fillMaxWidth().aspectRatio(9f / 16f),
             badgeText = video.durationText,
             isLive = video.isLive,
@@ -246,7 +248,7 @@ internal fun IosShortCard(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = video.title.ifBlank { "Short" },
+            text = display.title.ifBlank { "Short" },
             color = YtIosColors.text,
             fontSize = 13.sp,
             lineHeight = 17.sp,
@@ -287,6 +289,7 @@ internal fun IosVideoRow(
     showDescriptionSnippet: Boolean = false,
     onChannelClick: (() -> Unit)? = null,
 ) {
+    val display = rememberDeArrowVideo(video)
     Row(
         modifier
             .fillMaxWidth()
@@ -295,7 +298,7 @@ internal fun IosVideoRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         IosThumbnail(
-            url = video.thumbnailUrl,
+            url = display.thumbnailUrl,
             modifier = Modifier.width(156.dp).aspectRatio(16f / 9f),
             cornerRadius = 10.dp,
             badgeText = video.durationText,
@@ -304,7 +307,7 @@ internal fun IosVideoRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = video.title.ifBlank { "Untitled video" },
+                text = display.title.ifBlank { "Untitled video" },
                 color = YtIosColors.text,
                 fontSize = 14.sp,
                 lineHeight = 18.sp,
@@ -829,6 +832,11 @@ private fun IosContinueWatchingCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val display = rememberDeArrowDisplay(
+        videoId = entry.videoId,
+        title = entry.title,
+        thumbnailUrl = entry.poster,
+    )
     val fraction = if (entry.durationMs > 0L) {
         (entry.positionMs.toDouble() / entry.durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
     } else {
@@ -844,9 +852,9 @@ private fun IosContinueWatchingCard(
     ) {
         val shape = RoundedCornerShape(12.dp)
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(YtIosColors.surface)) {
-            if (!entry.poster.isNullOrBlank()) {
+            if (!display.thumbnailUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = entry.poster,
+                    model = display.thumbnailUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -876,7 +884,7 @@ private fun IosContinueWatchingCard(
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            text = entry.title.ifBlank { "Untitled video" },
+            text = display.title.ifBlank { "Untitled video" },
             color = YtIosColors.text,
             fontSize = 14.sp,
             lineHeight = 18.sp,

@@ -311,7 +311,13 @@ private fun IosShortsPage(
     }
 
     val info = watchInfo
-    val displayTitle = info?.title?.takeIf { it.isNotBlank() } ?: video.title
+    val originalTitle = info?.title?.takeIf { it.isNotBlank() } ?: video.title
+    val display = rememberDeArrowDisplay(
+        videoId = video.videoId,
+        title = originalTitle,
+        thumbnailUrl = video.thumbnailUrl,
+        enabled = !video.isLive && !video.isUpcoming,
+    )
     val channelName = info?.channelName?.takeIf { it.isNotBlank() }
         ?: video.channelName.takeIf { it.isNotBlank() }
         ?: channelNameFallback.orEmpty()
@@ -329,7 +335,7 @@ private fun IosShortsPage(
         IosYouTubeHistory.record(
             IosYouTubeHistoryEntry(
                 videoId = video.videoId,
-                title = displayTitle,
+                title = originalTitle,
                 channelName = channelName,
                 channelId = channelId,
                 thumbnailUrl = video.thumbnailUrl?.takeIf { it.isNotBlank() } ?: youtubeThumbnailUrl(video.videoId),
@@ -359,9 +365,9 @@ private fun IosShortsPage(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // Poster remains visible behind the player while loading and for inactive pages.
-        if (!video.thumbnailUrl.isNullOrBlank()) {
+        if (!display.thumbnailUrl.isNullOrBlank()) {
             AsyncImage(
-                model = video.thumbnailUrl,
+                model = display.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().alpha(0.55f),
@@ -438,9 +444,9 @@ private fun IosShortsPage(
                 .padding(start = 16.dp, end = 16.dp, top = 56.dp, bottom = 22.dp + bottomOverlayPadding),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                if (displayTitle.isNotBlank()) {
+                if (display.title.isNotBlank()) {
                     Text(
-                        text = displayTitle,
+                        text = display.title,
                         color = Color.White,
                         fontSize = 15.sp,
                         lineHeight = 19.sp,
