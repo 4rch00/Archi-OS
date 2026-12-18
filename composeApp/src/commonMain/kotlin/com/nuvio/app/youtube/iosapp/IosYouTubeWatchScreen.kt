@@ -49,6 +49,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,11 +82,15 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.youtube.YtAudioTrack
 import com.nuvio.app.core.youtube.YtPlaybackUrls
 import com.nuvio.app.core.youtube.YtPlayerClient
+import com.nuvio.app.features.cast.CastHost
+import com.nuvio.app.features.cast.CastLoad
+import com.nuvio.app.features.cast.CastUi
 import com.nuvio.app.features.player.skip.SkipInterval
+import com.nuvio.app.youtube.OneTubeCastManifest
+import com.nuvio.app.youtube.OneTubeStoryboards
 import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.YouTubeSettings
 import com.nuvio.app.youtube.YouTubeSponsorBlock
-import com.nuvio.app.youtube.OneTubeStoryboards
 import com.nuvio.app.youtube.YtStoryboard
 import com.nuvio.app.youtube.innertube.YtCaptionTrack
 import com.nuvio.app.youtube.innertube.YtComment
@@ -93,8 +98,10 @@ import com.nuvio.app.youtube.innertube.YtLiveChatMessage
 import com.nuvio.app.youtube.innertube.YtVideoItem
 import com.nuvio.app.youtube.innertube.YtWatchInfo
 import com.nuvio.app.youtube.innertube.YouTubei
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -145,6 +152,23 @@ internal fun IosYouTubeWatchScreen(
             state.showCaptionsSheet -> state.showCaptionsSheet = false
             state.showLiveChat -> state.showLiveChat = false
             else -> onBack()
+        }
+    }
+
+    // Leaving the watch screen (Back, another video or a channel) ends the cast started here, so
+    // the TV doesn't keep playing after the phone has moved on. Unconditional: it also covers a
+    // Chromecast session that is still connecting (no CastUi yet) and releases any relay session.
+    DisposableEffect(videoId) {
+        onDispose { CastHost.stop?.invoke() }
+    }
+
+    // Sheets belong to the phone's own player: close them when a cast target connects.
+    LaunchedEffect(videoId) {
+        CastHost.ui.collect { ui ->
+            if (ui == null) return@collect
+            showAudioTracksSheet = false
+            state.showCaptionsSheet = false
+            state.showLiveChat = false
         }
     }
 
@@ -256,6 +280,10 @@ internal fun IosYouTubeWatchScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 val selectedCaption = state.selectedCaptionTrack()
+                val castTitle = watchDisplay.title.ifBlank { watchTitle }
+                val castSubtitle = state.info?.channelName?.takeIf { it.isNotBlank() }
+                    ?: initialChannelName.takeIf { it.isNotBlank() }
+                val castPoster = watchDisplay.thumbnailUrl ?: initialPoster
                 IosWatchPlayer(
                     videoId = videoId,
                     posterUrl = watchDisplay.thumbnailUrl,
@@ -277,6 +305,9 @@ internal fun IosYouTubeWatchScreen(
                     onSelectAudioTrack = { trackId -> selectedAudioTrackId = trackId },
                     onRetryResolve = { playbackAttempt += 1 },
                     onOpenVideo = onOpenVideo,
+                    castTitle = castTitle,
+                    castSubtitle = castSubtitle,
+                    castPoster = castPoster,
                     modifier = Modifier.width(playerWidth),
                 )
             }
@@ -744,8 +775,16 @@ private fun IosWatchPlayer(
     onSelectAudioTrack: (String) -> Unit,
     onRetryResolve: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
+    castTitle: String = "",
+    castSubtitle: String? = null,
+    castPoster: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    // Casting state is collected here (not in the watch screen) so the once-a-second cast ticks
+    // only recompose the player box, never the watch details below it.
+    val castAvailable = CastHost.chooser != null
+    val castUi by CastHost.ui.collectAsState()
+    val onOpenCast: () -> Unit = { CastHost.chooser?.invoke() }
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier
@@ -824,6 +863,12 @@ private fun IosWatchPlayer(
                     onSelectAudioTrack = onSelectAudioTrack,
                     onRetryResolve = onRetryResolve,
                     onOpenVideo = onOpenVideo,
+                    castAvailable = castAvailable,
+                    castUi = castUi,
+                    castTitle = castTitle,
+                    castSubtitle = castSubtitle,
+                    castPoster = castPoster,
+                    onOpenCast = onOpenCast,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -836,6 +881,18 @@ private fun IosWatchPlayer(
                 modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
                 background = YtIosColors.badge,
                 foreground = Color.White,
+            )
+        }
+        // While a Cast target is connected the player frame shows the cast panel. When the local
+        // stream isn't ready there is no ready player to draw it, so draw it here instead.
+        val castState = castUi
+        if (castState != null && resolution !is IosPlaybackResolution.Ready) {
+            IosCastingPanel(
+                ui = castState,
+                title = castTitle,
+                live = isLive,
+                errorMessage = (resolution as? IosPlaybackResolution.Failed)?.message,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -879,6 +936,12 @@ private fun IosReadyPlayer(
     onSelectAudioTrack: (String) -> Unit,
     onRetryResolve: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
+    castAvailable: Boolean,
+    castUi: CastUi?,
+    castTitle: String,
+    castSubtitle: String?,
+    castPoster: String?,
+    onOpenCast: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val controller = remember(videoId) { OneTubePlayerController() }
@@ -989,6 +1052,138 @@ private fun IosReadyPlayer(
         }
     }
 
+    // ---- Casting ----
+    // While a Cast device is connected the phone's own player is paused (it stays loaded behind the
+    // cast panel so stopping the cast picks up immediately); stopping hands playback back at the
+    // position the device had got to.
+    val casting = castUi != null
+    val latestCasting = rememberUpdatedState(casting)
+    var wasCasting by remember(videoId) { mutableStateOf(false) }
+    var castError by remember(videoId) { mutableStateOf<String?>(null) }
+    // Bumped by "Try again" in the cast panel to re-send after a sharing/loading problem.
+    var castAttempt by remember(videoId) { mutableStateOf(0) }
+    // True once this player's load was accepted by the Cast host for the current cast session, so
+    // cast progress is only saved to this video's watch history while the TV is actually playing it.
+    var castLoaded by remember(videoId) { mutableStateOf(false) }
+
+    LaunchedEffect(casting) {
+        if (casting) {
+            if (!wasCasting) {
+                castError = null
+                castLoaded = false
+                playWhenReady = false
+            }
+        } else if (wasCasting) {
+            castError = null
+            castLoaded = false
+            val back = CastHost.lastPositionMs.coerceAtLeast(0L)
+            val duration = playerState.durationMs
+            val target = when {
+                back > 0L && duration > 0L -> back.coerceIn(0L, duration)
+                back > 0L -> back
+                playerState.isEnded -> 0L
+                else -> null
+            }
+            if (target != null) {
+                controller.seek(target)
+                audioResumePositionMs = target
+                playerState = playerState.copy(positionMs = target, isEnded = false)
+            }
+            playWhenReady = true
+        }
+        wasCasting = casting
+    }
+
+    // Keeps Continue Watching in step with the TV while casting (leaving stops the cast before the
+    // local player gets to save a new position). Only once this player's load went through.
+    LaunchedEffect(castUi, castLoaded) {
+        val ui = castUi ?: return@LaunchedEffect
+        if (!castLoaded || ui.positionMs <= 0L || ui.durationMs <= 0L) return@LaunchedEffect
+        YouTubeProgress.record(
+            contentId = YouTubeProgress.ID_PREFIX + videoId,
+            positionMs = ui.positionMs,
+            durationMs = ui.durationMs,
+        )
+    }
+
+    // Sends the video to the connected Cast device: once when a target connects, and again if the
+    // target or the chosen audio track changes while casting (each load replaces the relay session).
+    // Live/HLS streams go to the device directly; finished videos with adaptive formats go as a
+    // cast-friendly DASH manifest shared over the local Wi-Fi relay (or the normal Cast relay when
+    // the stream needs provider headers). Runs once per key change, never per recomposition.
+    LaunchedEffect(videoId, casting, castUi?.deviceName, selectedAudioTrackId, isLive, urls, castAttempt) {
+        if (!casting) return@LaunchedEffect
+        castError = null
+        castLoaded = false
+        val current = latestPlayerState.value
+        val localPosition = if (current.isEnded) 0L else current.positionMs.coerceAtLeast(0L)
+        val castPosition = CastHost.ui.value?.positionMs?.takeIf { it > 0L }
+        val startAt = castPosition ?: localPosition
+        val preferredHeight = YouTubeSettings.preferredHeight()
+        val maxHeight = if (preferredHeight > 0) preferredHeight else OneTubeCastManifest.MAX_CAST_HEIGHT
+        val plan = buildIosCastPlan(
+            urls = urls,
+            audioTrackId = selectedAudioTrackId,
+            maxHeight = maxHeight,
+            isLiveHint = isLive,
+        )
+        val title = castTitle.ifBlank { "YouTube" }
+        val subtitle = castSubtitle?.takeIf { it.isNotBlank() }
+        val poster = castPoster?.takeIf { it.isNotBlank() }
+        when (plan) {
+            is IosCastPlan.Manifest -> {
+                val relayUrl = try {
+                    CastHost.shareLocalManifest?.invoke(videoId, plan.mpd, null)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    null
+                }
+                if (relayUrl.isNullOrBlank()) {
+                    castError = "Couldn't share this video with the Cast device. Check that both are on the same Wi-Fi network."
+                    return@LaunchedEffect
+                }
+                if (CastHost.ui.value == null) {
+                    // Casting ended while the manifest was being shared: release the relay session.
+                    CastHost.stop?.invoke()
+                    return@LaunchedEffect
+                }
+                val sent = CastHost.load?.invoke(
+                    CastLoad(
+                        url = relayUrl,
+                        headers = emptyMap(),
+                        title = title,
+                        subtitle = subtitle,
+                        poster = poster,
+                        positionMs = startAt,
+                        live = false,
+                        filename = "manifest.mpd",
+                        relayPrepared = true,
+                    ),
+                ) == true
+                if (sent) castLoaded = true else CastHost.stop?.invoke()
+            }
+            is IosCastPlan.Direct -> {
+                if (CastHost.ui.value == null) return@LaunchedEffect
+                val sent = CastHost.load?.invoke(
+                    CastLoad(
+                        url = plan.url,
+                        headers = urls.headers,
+                        title = title,
+                        subtitle = subtitle,
+                        poster = poster,
+                        positionMs = if (plan.live) 0L else startAt,
+                        live = plan.live,
+                    ),
+                ) == true
+                if (sent) castLoaded = true else CastHost.stop?.invoke()
+            }
+            IosCastPlan.Unsupported -> {
+                castError = "This stream only plays on this device, so it can't be cast. Tap Stop casting to keep watching here."
+            }
+        }
+    }
+
     Box(modifier) {
         OneTubeVideoSurface(
             videoUrl = urls.videoUrl,
@@ -1017,8 +1212,9 @@ private fun IosReadyPlayer(
                 }
             },
             onEnded = {
-                // Auto-advance to the first related video, like the YouTube watch page.
-                if (YouTubeSettings.autoplayNext()) {
+                // Auto-advance to the first related video, like the YouTube watch page. Not while
+                // casting: the paused local player must not skip ahead while the TV plays.
+                if (!latestCasting.value && YouTubeSettings.autoplayNext()) {
                     val next = latestRelatedNext.value
                     if (next != null && next.videoId.isNotBlank() && next.videoId != videoId) {
                         latestOnOpenVideo.value(next)
@@ -1029,75 +1225,91 @@ private fun IosReadyPlayer(
         )
 
         val error = playerState.error
-        when {
-            error != null -> {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.72f))
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "Playback error",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = error,
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    IosPillButton(
-                        text = "Retry",
-                        onClick = onRetryResolve,
-                        icon = Icons.Default.Refresh,
-                    )
+        if (!casting) {
+            when {
+                error != null -> {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Playback error",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = error,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        IosPillButton(
+                            text = "Retry",
+                            onClick = onRetryResolve,
+                            icon = Icons.Default.Refresh,
+                        )
+                    }
                 }
-            }
-            playerState.isEnded -> {
-                Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    IosRoundPlayerButton(
-                        icon = Icons.Default.Replay,
-                        contentDescription = "Replay",
-                        onClick = togglePlayback,
-                    )
+                playerState.isEnded -> {
+                    Box(
+                        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        IosRoundPlayerButton(
+                            icon = Icons.Default.Replay,
+                            contentDescription = "Replay",
+                            onClick = togglePlayback,
+                        )
+                    }
                 }
-            }
-            playerState.isLoading && !playerState.isPlaying -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(34.dp),
-                    )
+                playerState.isLoading && !playerState.isPlaying -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
                 }
-            }
-            !playerState.isPlaying -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    IosRoundPlayerButton(
-                        icon = Icons.Default.PlayArrow,
-                        contentDescription = "Play",
-                        onClick = togglePlayback,
-                    )
+                !playerState.isPlaying -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        IosRoundPlayerButton(
+                            icon = Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            onClick = togglePlayback,
+                        )
+                    }
                 }
             }
         }
 
-        // Audio, captions and live chat open from the player's top-right corner, opposite the LIVE
-        // badge. The audio chip stays reachable on a playback error so another track can be tried.
-        if (error == null || hasAudioSelector) {
+        // While casting, the cast panel covers the phone's own picture and controls.
+        if (castUi != null) {
+            IosCastingPanel(
+                ui = castUi,
+                title = castTitle,
+                live = isLive,
+                errorMessage = castError,
+                onRetry = if (castError != null) ({ castAttempt += 1 }) else null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        // Audio, captions, live chat and Cast open from the player's top-right corner, opposite the
+        // LIVE badge. The audio chip stays reachable on a playback error so another track can be
+        // tried. While casting the panel owns the controls (Stop casting), so no chips are shown.
+        val showChipRow = !casting && (error == null || hasAudioSelector || castAvailable)
+        if (showChipRow) {
             Row(
                 Modifier
                     .align(Alignment.TopEnd)
@@ -1129,31 +1341,36 @@ private fun IosReadyPlayer(
                         )
                     }
                 }
+                if (castAvailable) {
+                    IosCastChip(connected = false, onClick = onOpenCast)
+                }
             }
         }
 
-        skipNotice?.let { notice ->
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = notice,
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                )
+        if (!casting) {
+            skipNotice?.let { notice ->
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = notice,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
             }
         }
 
         // Ask mode: offer a small Skip button over the player while inside a marked part.
         val segmentToOffer = currentSegment
-        if (sponsorAsk && segmentToOffer != null && error == null && !playerState.isEnded) {
+        if (!casting && sponsorAsk && segmentToOffer != null && error == null && !playerState.isEnded) {
             Row(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -1174,7 +1391,7 @@ private fun IosReadyPlayer(
             }
         }
 
-        if (error == null) {
+        if (!casting && error == null) {
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -1230,7 +1447,7 @@ private fun IosReadyPlayer(
 
         // Storyboard thumbnail + target time above the seek bar while the user scrubs.
         val scrubMs = scrubPositionMs
-        if (error == null && scrubMs != null && playerState.durationMs > 0L) {
+        if (!casting && error == null && scrubMs != null && playerState.durationMs > 0L) {
             IosSeekPreviewBubble(
                 positionMs = scrubMs,
                 durationMs = playerState.durationMs,

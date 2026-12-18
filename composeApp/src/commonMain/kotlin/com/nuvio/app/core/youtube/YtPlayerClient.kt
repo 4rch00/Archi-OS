@@ -114,6 +114,9 @@ data class YtAudioTrack(
  * `audioTrack` metadata is present, default track first; [audioUrl] is the best audio stream of
  * the default track (or of the track requested via `audioTrackId`). It stays empty when the
  * response had no audio-track metadata.
+ * [formats] carries every adaptive format (video-only and audio-only, ciphered ones included) from
+ * the player response so callers such as the Cast manifest builder can pick their own pair without
+ * another player request. [lengthSeconds] is the video length from the player response, when known.
  */
 data class YtPlaybackUrls(
     val videoUrl: String,
@@ -121,6 +124,8 @@ data class YtPlaybackUrls(
     val hlsUrl: String? = null,
     val headers: Map<String, String> = emptyMap(),
     val audioTracks: List<YtAudioTrack> = emptyList(),
+    val formats: List<YtStreamFormat> = emptyList(),
+    val lengthSeconds: Long? = null,
 ) {
     /** Selectable audio tracks; empty when the response had no `audioTrack` metadata. */
     fun audioTrackOptions(): List<YtAudioTrack> = audioTracks
@@ -293,19 +298,43 @@ object YtPlayerClient {
                         ?: chosenTrack?.url?.takeIf { it.isNotBlank() },
                     hlsUrl = result.hlsManifestUrl?.takeIf { it.isNotBlank() },
                     audioTracks = audioTracks,
+                    formats = result.adaptiveFormats,
+                    lengthSeconds = result.lengthSeconds,
                 ),
             )
         }
         // Live/upcoming streams (or clients without adaptive video) come as HLS.
         result.hlsManifestUrl?.takeIf { it.isNotBlank() }?.let { hls ->
-            return Result.success(YtPlaybackUrls(videoUrl = hls, audioUrl = null, hlsUrl = hls))
+            return Result.success(
+                YtPlaybackUrls(
+                    videoUrl = hls,
+                    audioUrl = null,
+                    hlsUrl = hls,
+                    formats = result.adaptiveFormats,
+                    lengthSeconds = result.lengthSeconds,
+                ),
+            )
         }
         // Only progressive (video+audio) formats were offered.
         result.muxedFormats.firstOrNull()?.url?.takeIf { it.isNotBlank() }?.let { muxed ->
-            return Result.success(YtPlaybackUrls(videoUrl = muxed, audioUrl = null))
+            return Result.success(
+                YtPlaybackUrls(
+                    videoUrl = muxed,
+                    audioUrl = null,
+                    formats = result.adaptiveFormats,
+                    lengthSeconds = result.lengthSeconds,
+                ),
+            )
         }
         result.dashManifestUrl?.takeIf { it.isNotBlank() }?.let { dash ->
-            return Result.success(YtPlaybackUrls(videoUrl = dash, audioUrl = null))
+            return Result.success(
+                YtPlaybackUrls(
+                    videoUrl = dash,
+                    audioUrl = null,
+                    formats = result.adaptiveFormats,
+                    lengthSeconds = result.lengthSeconds,
+                ),
+            )
         }
         val detail = listOfNotNull(
             result.status.takeIf { it.isNotBlank() },

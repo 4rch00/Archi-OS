@@ -82,6 +82,28 @@ jobs:
       - name: Prepare iOS dependencies
         run: ./scripts/prepare-ios-dependencies.sh
 
+      - name: Prepare Usenet iOS engine
+        run: |
+          set -euo pipefail
+          tag="usenet-ios-7aa1cabcf859a259"
+          url="https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/${tag}/NuvioUsenet.xcframework.zip"
+          expected="3dcd567695baa19464cdd2ea91311ccd037224da736431ef996b7d820f348651"
+          tmp="$(mktemp -d "${TMPDIR:-/tmp}/nuvio-usenet.XXXXXX")"
+          trap 'rm -rf "${tmp}"' EXIT
+          curl --fail --location --retry 5 --retry-all-errors --silent --show-error \
+            --output "${tmp}/NuvioUsenet.xcframework.zip" "${url}"
+          actual="$(shasum -a 256 "${tmp}/NuvioUsenet.xcframework.zip" | awk '{print $1}')"
+          if [[ "${actual}" != "${expected}" ]]; then
+            echo "NuvioUsenet.xcframework.zip checksum mismatch: expected ${expected}, got ${actual}" >&2
+            exit 1
+          fi
+          unzip -q "${tmp}/NuvioUsenet.xcframework.zip" -d "${tmp}/extracted"
+          mkdir -p iosApp/ThirdParty
+          rm -rf iosApp/ThirdParty/NuvioUsenet.xcframework
+          ditto "${tmp}/extracted/NuvioUsenet.xcframework" iosApp/ThirdParty/NuvioUsenet.xcframework
+          test -f iosApp/ThirdParty/NuvioUsenet.xcframework/Info.plist
+          test -f iosApp/ThirdParty/NuvioUsenet.xcframework/ios-arm64/libnuvio_usenet.a
+
       - name: Build unsigned full ${{ inputs.configuration }} IPA
         run: |
           (

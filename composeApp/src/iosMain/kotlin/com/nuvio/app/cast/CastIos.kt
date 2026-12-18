@@ -49,6 +49,9 @@ fun installIosCastHost() {
     CastHost.setVolume = { value -> controller.setVolume(value) }
     CastHost.setMuted = { muted -> controller.setMuted(muted) }
     CastHost.selectAudio = { trackId -> controller.selectAudio(trackId) }
+    CastHost.shareLocalManifest = { videoId, manifest, userAgent ->
+        controller.shareLocalManifest(videoId, manifest, userAgent)
+    }
 }
 
 /**
@@ -287,6 +290,42 @@ private object IosDlnaCast {
             }
         }
         return true
+    }
+
+    /**
+     * Shares a phone-generated DASH manifest (OneTube's YouTube manifest) over the phone's Wi-Fi
+     * address through [IosCastRelay.share] and returns the URL the Cast device should load. The
+     * caller then sends that URL with [CastLoad.relayPrepared] set so [load]/[castUrlFor] hand it
+     * over without touching the relay session. Any load still preparing the previous stream is
+     * cancelled first, and the relay is dropped again if the target went away while sharing.
+     */
+    suspend fun shareLocalManifest(videoId: String, manifest: ByteArray, userAgent: String?): String? {
+        val useGoogleCast = googleCastActive && active == null
+        val renderer = active
+        if (!useGoogleCast && renderer == null) return null
+        // A new stream is about to be shared: stop any load still preparing the previous relay.
+        val generation = ++loadGeneration
+        loadJob?.cancel()
+        loadJob = null
+        return try {
+            relayMutex.withLock {
+                if (!isCurrentTarget(useGoogleCast, renderer, generation)) return@withLock null
+                val url = IosCastRelay.share(videoId, manifest, userAgent)
+                if (url != null && !isCurrentTarget(useGoogleCast, renderer, generation)) {
+                    // Stopped or switched targets while the manifest was being shared.
+                    IosCastRelay.stop()
+                    null
+                } else {
+                    url
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            // IosCastRelay.share removes its half-installed session when cancelled.
+            throw cancelled
+        } catch (failure: Throwable) {
+            InAppLogger.warn(CAST_LOG_TAG, "Couldn't share the local manifest: ${failure.message}")
+            null
+        }
     }
 
     /** True while [generation] is still the active load and the target it was started for is still selected. */
@@ -607,6 +646,10 @@ private fun topViewController(): UIViewController? {
  */
 private suspend fun castUrlFor(request: CastLoad, sourceUrl: String): String? {
     if (!isHttpUrl(sourceUrl)) return null
+    // The caller already prepared a relay session (e.g. a OneTube DASH manifest shared through
+    // IosCastRelay.share) and this is its Wi-Fi URL: hand it over untouched. Falling through would
+    // hit the "plain public link" branch below and stop the very relay serving it.
+    if (request.relayPrepared) return sourceUrl
     var url = sourceUrl
     if (request.live) {
         val queryStart = url.indexOf('?')

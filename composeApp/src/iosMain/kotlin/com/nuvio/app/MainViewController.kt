@@ -9,6 +9,7 @@ import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.features.autosync.AutoSyncPreferencesIos
+import com.nuvio.app.features.usenet.UsenetPlatform
 import com.nuvio.app.livetv.iosapp.installIosLiveTvHost
 import com.nuvio.app.music.installIosMusicHost
 import com.nuvio.app.navigation.AppRoute
@@ -120,6 +121,7 @@ private fun nuvioComposeViewController(
     installIosLiveTvHost()
     installIosCastHost()
     AutoSyncPreferencesIos.initialize()
+    UsenetPlatform.initialize()
     return ComposeUIViewController(
         configure = { onFocusBehavior = OnFocusBehavior.DoNothing },
         content = {

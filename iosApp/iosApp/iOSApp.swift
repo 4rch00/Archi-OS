@@ -7,6 +7,7 @@ struct iOSApp: App {
 
     init() {
         NuvioGoogleCastRegistration.register()
+        NuvioUsenetRegistration.register()
     }
 
     var body: some Scene {

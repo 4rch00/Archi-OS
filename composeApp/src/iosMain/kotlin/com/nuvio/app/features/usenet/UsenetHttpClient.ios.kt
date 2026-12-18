@@ -1,11 +1,11 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
 
 internal actual fun createUsenetHttpClient(socketTimeoutMillis: Long, requestTimeoutMillis: Long): HttpClient =
-    HttpClient(Darwin) {
+    HttpClient(createMusicHttpClientEngine()) {
         expectSuccess = false
         install(HttpTimeout) {
             connectTimeoutMillis = 10_000

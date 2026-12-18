@@ -234,6 +234,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = E4075507B4A6F771FEF44E6F /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
+				A7C4E9F1B2D34856A0C3E5F7 /* Prepare Usenet XCFramework */,
 				8C96BAEBBE1F4269A0BADC2B /* Compile Kotlin Framework */,
 				79E42700D221AF24510E3E09 /* Sources */,
 				B8D8368DBB6E1F38F403E5AA /* Frameworks */,
@@ -328,6 +329,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		A7C4E9F1B2D34856A0C3E5F7 /* Prepare Usenet XCFramework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Prepare Usenet XCFramework";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -euo pipefail\nframework=\"$SRCROOT/ThirdParty/NuvioUsenet.xcframework\"\nif [ -f \"$framework/Info.plist\" ]; then\n  exit 0\nfi\ntag=\"usenet-ios-7aa1cabcf859a259\"\nurl=\"https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/$tag/NuvioUsenet.xcframework.zip\"\nexpected=\"3dcd567695baa19464cdd2ea91311ccd037224da736431ef996b7d820f348651\"\ntmp=\"$(mktemp -d \"${TMPDIR:-/tmp}/nuvio-usenet.XXXXXX\")\"\ntrap 'rm -rf \"$tmp\"' EXIT\ncurl --fail --location --retry 5 --retry-all-errors --silent --show-error --output \"$tmp/NuvioUsenet.xcframework.zip\" \"$url\"\nactual=\"$(shasum -a 256 \"$tmp/NuvioUsenet.xcframework.zip\" | awk '{print $1}')\"\nif [ \"$actual\" != \"$expected\" ]; then\n  echo \"NuvioUsenet.xcframework.zip checksum mismatch: $actual\" >&2\n  exit 1\nfi\nunzip -q \"$tmp/NuvioUsenet.xcframework.zip\" -d \"$tmp/extracted\"\nmkdir -p \"$SRCROOT/ThirdParty\"\nrm -rf \"$framework\"\nditto \"$tmp/extracted/NuvioUsenet.xcframework\" \"$framework\"\ntest -f \"$framework/Info.plist\"\n";
+		};
 		8C96BAEBBE1F4269A0BADC2B /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -542,6 +562,11 @@
 				DEVELOPMENT_TEAM = 8QBDZ766S3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64/Headers",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64_x86_64-simulator/Headers",
+				);
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -552,13 +577,29 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64_x86_64-simulator",
+				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
 					SystemConfiguration,
+					"-lnuvio_usenet",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
+					"-lresolv",
+					"-lc++",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.media;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "iosApp/Usenet/NuvioUsenetBridge.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -584,6 +625,11 @@
 				DEVELOPMENT_TEAM = 8QBDZ766S3;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64/Headers",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64_x86_64-simulator/Headers",
+				);
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -594,13 +640,29 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/ThirdParty/NuvioUsenet.xcframework/ios-arm64_x86_64-simulator",
+				);
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
 					SystemConfiguration,
+					"-lnuvio_usenet",
+					"-framework",
+					Security,
+					"-framework",
+					CoreFoundation,
+					"-lresolv",
+					"-lc++",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.app;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "iosApp/Usenet/NuvioUsenetBridge.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
