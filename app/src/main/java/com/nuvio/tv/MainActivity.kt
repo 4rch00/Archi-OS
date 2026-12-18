@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.verticalScroll
+import com.nuvio.tv.ui.screens.player.CurioRatingPromptHost
 import com.nuvio.tv.livetv.ui.shrinkToFit
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -2411,6 +2412,7 @@ private fun LegacySidebarScaffold(
                         discoverIsRoot = Screen.Discover.route in rootRoutes
                     )
                     GlobalStatsOverlay()
+                    CurioRatingPromptHost()
                 }
             }
         }
@@ -2936,6 +2938,7 @@ private fun ModernSidebarScaffold(
                         hideBuiltInHeaders = hideBuiltInHeaders
                     )
                     GlobalStatsOverlay()
+                    CurioRatingPromptHost()
                 }
             }
         }

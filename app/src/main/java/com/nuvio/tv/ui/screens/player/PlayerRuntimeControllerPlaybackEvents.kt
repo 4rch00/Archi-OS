@@ -1077,6 +1077,8 @@ internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
     if (contentType.equals("movie", ignoreCase = true)) {
         contentId?.let(MovieRatingPromptBus::request)
     }
+    // Curio asks how it was, once, at the end of a film or the last episode of a season.
+    requestCurioRatingPrompt()
     resetPostPlayStateAfterPlaybackEnded()
 }
 

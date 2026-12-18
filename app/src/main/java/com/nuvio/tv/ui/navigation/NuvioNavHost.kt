@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -109,16 +112,16 @@ private fun youtubePlayerRoute(v: com.nuvio.tv.youtube.YtPlayable): String =
         youtubeLive = v.isLive
     )
 
-/** How long the Curio to title page move takes. Short, so it stays cheap on a Fire Stick. */
-private const val CURIO_DETAIL_MS = 320
+/** How long the Curio to title page and Curio to source picker moves take. Short, so they stay cheap on a Fire Stick. */
+private const val CURIO_DETAIL_MS = 340
 
-/** Curio opening a title: the page fades and settles in from a slight zoom. */
+/** Curio opening a title page or its source picker (Play): the page dives in, as below. */
 private fun isCurioToDetail(from: String, to: String): Boolean =
-    from == Screen.Curio.route && to.startsWith("detail/")
+    from == Screen.Curio.route && (to.startsWith("detail/") || to.startsWith("stream/"))
 
 /** Going back from a title to Curio: the reverse of the same move. */
 private fun isDetailToCurio(from: String, to: String): Boolean =
-    from.startsWith("detail/") && to == Screen.Curio.route
+    (from.startsWith("detail/") || from.startsWith("stream/")) && to == Screen.Curio.route
 
 @Composable
 fun NuvioNavHost(
@@ -300,8 +303,10 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else if (isCurioToDetail(from, to)) {
-                fadeIn(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS), initialScale = 0.96f)
+                // The new page comes up out of the distance while Curio rushes past: it starts a beat late, so the
+                // two never sit half-faded on top of each other.
+                fadeIn(animationSpec = tween(CURIO_DETAIL_MS, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), initialScale = 0.92f)
             } else {
                 fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -315,8 +320,8 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else if (isCurioToDetail(from, to)) {
-                fadeOut(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS), targetScale = 1.04f)
+                fadeOut(animationSpec = tween(CURIO_DETAIL_MS - 80, easing = FastOutLinearInEasing)) +
+                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), targetScale = 1.08f)
             } else {
                 fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -330,8 +335,9 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else if (isDetailToCurio(from, to)) {
-                fadeIn(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS), initialScale = 1.04f)
+                // Coming back: the same move in reverse, Curio settling back in from just in front.
+                fadeIn(animationSpec = tween(CURIO_DETAIL_MS, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), initialScale = 1.08f)
             } else {
                 fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -345,8 +351,8 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else if (isDetailToCurio(from, to)) {
-                fadeOut(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS), targetScale = 0.96f)
+                fadeOut(animationSpec = tween(CURIO_DETAIL_MS - 80, easing = FastOutLinearInEasing)) +
+                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), targetScale = 0.92f)
             } else {
                 fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }

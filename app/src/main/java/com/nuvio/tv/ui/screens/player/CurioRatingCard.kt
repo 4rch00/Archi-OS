@@ -1,33 +1,40 @@
 package com.nuvio.tv.ui.screens.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.R
 import com.nuvio.tv.core.curio.CurioReaction
+import com.nuvio.tv.ui.screens.curio.CurioBase
+import com.nuvio.tv.ui.screens.curio.DoubleThumbUpIcon
+import com.nuvio.tv.ui.screens.curio.GlassChip
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 /**
@@ -35,9 +42,13 @@ import com.nuvio.tv.ui.theme.NuvioTheme
  *
  * Deliberately small and out of the way: it sits over the credits, which are still playing, and
  * asks one question that can be answered with a single press. It never blocks the picture and it
- * never comes back once answered — including "not for me".
+ * never comes back once answered, including "not for me".
  *
- * Only shown when there is nothing to watch next, so a season's middle episodes never ask.
+ * Drawn in Curio's own glass, the same panel and buttons as the Curio page and its poster menu, so a rating
+ * given here looks like a rating given there. Which title it is for sits under the question.
+ *
+ * Only shown when there is nothing to watch next, so a season's middle episodes never ask. When it shows is
+ * decided by the caller; this only draws it.
  */
 @Composable
 fun CurioRatingCard(
@@ -47,21 +58,29 @@ fun CurioRatingCard(
     modifier: Modifier = Modifier
 ) {
     val loveFocus = remember { FocusRequester() }
-    val likeFocus = remember { FocusRequester() }
-    val hideFocus = remember { FocusRequester() }
+    val shape = RoundedCornerShape(14.dp)
 
     // The card arrives on its own, so focus has to be put on it deliberately; otherwise the
     // remote is still pointed at the player controls underneath.
     LaunchedEffect(title) {
-        androidx.compose.runtime.withFrameNanos { }
+        withFrameNanos { }
         runCatching { loveFocus.requestFocus() }
     }
 
     Column(
         modifier = modifier
-            .width(340.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.86f))
+            .width(420.dp)
+            .clip(shape)
+            .background(CurioBase.copy(alpha = 0.9f), shape)
+            .background(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.03f))),
+                shape,
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.12f))),
+                shape,
+            )
             .padding(horizontal = NuvioTheme.spacing.lg, vertical = NuvioTheme.spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -78,42 +97,34 @@ fun CurioRatingCard(
             color = Color.White.copy(alpha = 0.66f),
             textAlign = TextAlign.Center,
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis,
         )
 
         Spacer(Modifier.height(NuvioTheme.spacing.md))
 
+        // Love it first and focused, so the usual answer is one press away; Left and Right reach the others.
         Row(
-            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PlayerOverlayButton(
-                text = stringResource(R.string.curio_rate_love),
-                onClick = { onReaction(CurioReaction.Loved) },
-                primary = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(loveFocus)
-                    .focusProperties { down = likeFocus },
+            GlassChip(
+                label = stringResource(R.string.curio_rate_love),
+                selected = false,
+                onSelect = { onReaction(CurioReaction.Loved) },
+                iconSlot = { DoubleThumbUpIcon() },
+                focusRequester = loveFocus,
             )
-            PlayerOverlayButton(
-                text = stringResource(R.string.curio_rate_like),
-                onClick = { onReaction(CurioReaction.Liked) },
-                primary = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(likeFocus)
-                    .focusProperties { down = hideFocus },
+            GlassChip(
+                label = stringResource(R.string.curio_rate_like),
+                selected = false,
+                onSelect = { onReaction(CurioReaction.Liked) },
+                icon = Icons.Filled.ThumbUp,
             )
-            PlayerOverlayButton(
-                text = stringResource(R.string.curio_rate_not_for_me),
-                onClick = { onReaction(CurioReaction.Hidden) },
-                primary = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(hideFocus)
-                    .focusProperties { up = likeFocus },
+            GlassChip(
+                label = stringResource(R.string.curio_rate_not_for_me),
+                selected = false,
+                onSelect = { onReaction(CurioReaction.Hidden) },
+                icon = Icons.Filled.ThumbDown,
             )
         }
 

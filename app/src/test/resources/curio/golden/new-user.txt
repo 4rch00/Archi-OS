@@ -1,0 +1,159 @@
+# new user (cold start)
+
+## General / ForYou  (30)
+Comedy 17 | Because you watched Comedy 0
+Comedy 28 | Because you watched Comedy 0
+Comedy 36 | Because you watched Comedy 0
+Scifi 8 | Because you watched Scifi 0
+Comedy 12 | Because you watched Comedy 0
+Scifi 28 | Because you watched Scifi 0
+Scifi 5 | Because you watched Scifi 0
+Comedy 29 | Because you watched Comedy 0
+Comedy 53 | Because you watched Comedy 0
+Comedy 13 | Because you watched Comedy 0
+
+## General / FeelGood  (20)
+Comedy 55 | Popular in comedy · 8.6 on TMDB
+Comedy 69 | Because you watched Comedy 0
+Comedy 21 | Popular in comedy · 7.2 on TMDB
+Comedy 37 | Popular in comedy · 8.0 on TMDB
+Comedy 33 | From Director 6_2
+Comedy 56 | Popular in comedy · 8.0 on TMDB
+Comedy 38 | Trending this month
+Comedy 64 | From Director 6_2
+Comedy 34 | Popular in comedy · 7.9 on TMDB
+Comedy 14 | Popular in comedy · 7.2 on TMDB
+
+## General / Cozy  (6)
+Family 64 | Popular in comedy · 8.7 on TMDB
+Family 45 | Popular in comedy · 8.3 on TMDB
+Romcom 47 | Popular in comedy · 7.6 on TMDB
+Romcom 44 | Popular in comedy · 8.3 on TMDB
+Romcom 24 | Popular in comedy · 8.1 on TMDB
+Family 19 | Popular in comedy · 7.7 on TMDB
+
+## General / Funny  (20)
+Comedy 27 | Because you watched Comedy 0
+Comedy 23 | Because you watched Comedy 0
+Comedy 66 | With Actor 6_4
+Comedy 9 | Popular in comedy · 8.4 on TMDB
+Comedy 50 | From Director 6_2
+Comedy 39 | Popular in comedy · 8.3 on TMDB
+Comedy 25 | Trending this month
+Comedy 54 | Popular in comedy · 6.9 on TMDB
+Comedy 47 | Popular in comedy · 6.5 on TMDB
+Comedy 65 | Popular in comedy · 7.8 on TMDB
+
+## General / Romantic  (6)
+Romcom 43 | Popular in comedy · 8.7 on TMDB
+Romcom 36 | Popular in comedy · 8.3 on TMDB
+Romcom 58 | Popular in comedy · 8.6 on TMDB
+Drama 15 | Popular in drama · 7.8 on TMDB
+Drama 49 | Popular in drama · 8.3 on TMDB
+Drama 63 | Popular in drama · 8.2 on TMDB
+
+## General / Moving  (6)
+Drama 69 | Popular in drama · 8.2 on TMDB
+Drama 61 | Popular in drama · 8.4 on TMDB
+Drama 22 | Popular in drama · 7.9 on TMDB
+Drama 30 | Trending this month
+Drama 21 | Popular in drama · 8.4 on TMDB
+Drama 3 | Popular in drama · 7.8 on TMDB
+
+## General / Scary  (16)
+Horror 67 | Popular in horror · 8.4 on TMDB
+Horror 69 | Popular in horror · 8.6 on TMDB
+Horror 19 | Popular in horror · 8.6 on TMDB
+Horror 48 | Popular in horror · 8.6 on TMDB
+Horror 49 | Popular in horror · 8.6 on TMDB
+Horror 62 | Popular in horror · 8.4 on TMDB
+Horror 54 | Popular in horror · 8.6 on TMDB
+Horror 68 | Popular in horror · 8.4 on TMDB
+Horror 2 | Popular in horror · 8.0 on TMDB
+Horror 56 | Popular in horror · 8.4 on TMDB
+
+## General / Thriller  (20)
+Scifi 35 | From Director 0_1
+Scifi 46 | Popular in sci-fi · 7.5 on TMDB
+Crime 48 | Popular in crime · 8.5 on TMDB
+Crime 33 | Popular in crime · 8.0 on TMDB
+Crime 55 | Popular in crime · 8.3 on TMDB
+Crime 47 | Popular in crime · 7.9 on TMDB
+Scifi 52 | Popular in sci-fi · 6.2 on TMDB
+Crime 12 | Trending this month
+Scifi 42 | Popular in sci-fi · 6.1 on TMDB
+Crime 13 | Popular in crime · 7.0 on TMDB
+
+## General / Gritty  (20)
+Crime 24 | Popular in crime · 8.6 on TMDB
+Crime 32 | Popular in crime · 8.3 on TMDB
+Crime 4 | Popular in crime · 8.1 on TMDB
+Crime 62 | Popular in crime · 8.1 on TMDB
+Crime 68 | Popular in crime · 8.1 on TMDB
+Crime 2 | Popular in crime · 7.7 on TMDB
+Crime 23 | Popular in crime · 8.0 on TMDB
+Crime 8 | Popular in crime · 7.8 on TMDB
+Crime 29 | Popular in crime · 7.3 on TMDB
+Crime 38 | Popular in crime · 6.8 on TMDB
+
+## General / MindBending  (12)
+Scifi 10 | Because you watched Scifi 0
+Scifi 59 | Popular in sci-fi · 7.8 on TMDB
+Scifi 31 | From Director 0_1
+Scifi 69 | Popular in sci-fi · 8.7 on TMDB
+Scifi 56 | From Director 0_1
+Scifi 1 | Popular in sci-fi · 8.2 on TMDB
+Scifi 44 | Popular in sci-fi · 7.4 on TMDB
+Scifi 55 | Popular in sci-fi · 7.3 on TMDB
+Scifi 30 | Popular in sci-fi · 7.7 on TMDB
+Crime 42 | Popular in crime · 7.0 on TMDB
+
+## General / Strange  (0)
+
+## General / HiddenGems  (1)
+Intl 19 | Hidden gem · 8.6 on TMDB
+
+## General / Family  (6)
+Family 41 | Popular in adventure · 7.9 on TMDB
+Family 11 | Popular in adventure · 7.5 on TMDB
+Family 54 | Popular in adventure · 8.6 on TMDB
+Family 0 | Popular in adventure · 8.6 on TMDB
+Family 30 | Popular in adventure · 8.1 on TMDB
+Family 14 | Popular in adventure · 7.8 on TMDB
+
+## General / International  (6)
+Intl 20 | Popular in drama · 8.6 on TMDB
+Intl 28 | Popular in thriller · 8.4 on TMDB
+Intl 35 | Popular in thriller · 8.3 on TMDB
+Intl 21 | Popular in drama · 8.3 on TMDB
+Intl 43 | Popular in drama · 8.2 on TMDB
+Intl 33 | Popular in thriller · 8.6 on TMDB
+
+## General / Quick  (10)
+Scifi 38 | Because you watched Scifi 0
+Scifi 50 | From Director 0_1
+Scifi 23 | Popular in sci-fi · 8.3 on TMDB
+Scifi 48 | Popular in sci-fi · 7.1 on TMDB
+Scifi 14 | Popular in sci-fi · 7.9 on TMDB
+Family 36 | Popular in adventure · 7.5 on TMDB
+Horror 46 | Popular in horror · 8.4 on TMDB
+Scifi 68 | Popular in sci-fi · 6.5 on TMDB
+Horror 59 | Popular in horror · 7.0 on TMDB
+Intl 54 | Popular in thriller · 7.1 on TMDB
+
+## Documentary  (3)
+Doc 0 | Popular in documentary · 8.4 on TMDB
+Doc 38 | Popular in documentary · 8.5 on TMDB
+Doc 20 | Popular in documentary · 8.4 on TMDB
+
+## Anime  (17)
+Anime 65 | Hidden gem · 8.5 on TMDB
+Anime 14 | Popular in animation · 8.3 on TMDB
+Anime 10 | Popular in sci-fi · 8.0 on TMDB
+Anime 39 | Popular in sci-fi · 8.3 on TMDB
+Anime 54 | Popular in animation · 8.3 on TMDB
+Anime 25 | Popular in animation · 6.6 on TMDB
+Anime 24 | Trending this month
+Anime 5 | Popular in animation · 8.7 on TMDB
+Anime 68 | Popular in sci-fi · 7.3 on TMDB
+Anime 20 | Trending this month
