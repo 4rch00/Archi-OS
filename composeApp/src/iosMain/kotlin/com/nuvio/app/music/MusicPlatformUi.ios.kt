@@ -26,6 +26,7 @@ import platform.CoreImage.CIFilter
 import platform.CoreImage.createCGImage
 import platform.CoreImage.filterWithName
 import platform.Foundation.NSData
+import platform.Foundation.create
 import platform.Foundation.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
