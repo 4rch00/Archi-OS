@@ -2346,6 +2346,8 @@ private fun LegacySidebarScaffold(
                             // Music handles holding Back itself to jump to the player bar.
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
+                            // OneTube: holding Back jumps to its Search page, so the page handles it.
+                            currentRoute != Screen.YouTube.route &&
                             currentRoute != Screen.Music.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
@@ -2848,6 +2850,8 @@ private fun ModernSidebarScaffold(
                             // Music handles holding Back itself to jump to the player bar.
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
+                            // OneTube: holding Back jumps to its Search page, so the page handles it.
+                            currentRoute != Screen.YouTube.route &&
                             currentRoute != Screen.Music.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {

@@ -60,6 +60,8 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1971,7 +1973,8 @@ fun PlayerScreen(
             modifier = playerControlsDim.graphicsLayer { translationY = -youtubeScroll * size.height }
         ) {
             val context = LocalContext.current
-            PlayerControlsOverlay(
+            androidx.compose.runtime.CompositionLocalProvider(LocalOneTubeControls provides showYouTubeButton) {
+PlayerControlsOverlay(
                 uiState = uiState,
                 playerBadges = playerBadges,
                 viewModel = viewModel,
@@ -2015,6 +2018,7 @@ fun PlayerScreen(
                 onShowAudioDialog = { viewModel.onEvent(PlayerEvent.OnShowAudioOverlay) },
                 onShowQualityDialog = { viewModel.onEvent(PlayerEvent.OnShowQualityOverlay) },
                 onShowYouTubeRecommendations = { viewModel.onEvent(PlayerEvent.OnShowYouTubeRecommendations) },
+                onShowYouTubeChapters = { viewModel.onEvent(PlayerEvent.OnShowYouTubeChapters) },
                 showYouTubeButton = showYouTubeButton,
                 youtubeLive = youtubeLive,
                 youtubeSubscribed = youtubeSubscribed,
@@ -2094,6 +2098,7 @@ fun PlayerScreen(
                 onBack = { exitPlayer() },
                 skipButtonVisible = skipButtonActuallyVisible
             )
+}
         }
 
         // Aspect ratio indicator (floating pill)
@@ -3332,6 +3337,7 @@ private fun PlayerControlsOverlay(
     onShowAudioDialog: () -> Unit,
     onShowQualityDialog: () -> Unit,
     onShowYouTubeRecommendations: () -> Unit,
+    onShowYouTubeChapters: () -> Unit,
     showYouTubeButton: Boolean,
     youtubeLive: Boolean,
     youtubeSubscribed: Boolean,
@@ -3468,7 +3474,7 @@ private fun PlayerControlsOverlay(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height(if (showYouTubeButton) 190.dp else 150.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
@@ -3496,6 +3502,66 @@ private fun PlayerControlsOverlay(
                 )
         )
 
+        // OneTube: who and what is playing sits at the top, as in the mockup.
+        if (showYouTubeButton) {
+            val topShadow = Shadow(color = Color.Black.copy(alpha = 0.85f), offset = Offset(0f, 2f), blurRadius = 8f)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .padding(start = 54.dp, end = 54.dp, top = 30.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (!youtubeChannelImage.isNullOrBlank()) {
+                    coil3.compose.AsyncImage(
+                        model = youtubeChannelImage,
+                        contentDescription = youtubeChannelName,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                    )
+                } else {
+                    com.nuvio.tv.youtube.OtAvatar(youtubeChannelName, 44.dp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = uiState.title,
+                        style = MaterialTheme.typography.headlineSmall.copy(shadow = topShadow),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val by = buildList {
+                        youtubeChannelName?.takeIf { it.isNotBlank() }?.let(::add)
+                        youtubeViewCount?.takeIf { it.isNotBlank() }?.let(::add)
+                        youtubePublishedDate?.takeIf { it.isNotBlank() }?.let(::add)
+                        youtubeLikeCount?.takeIf { it.isNotBlank() }?.let { add("$it likes") }
+                    }
+                    if (by.isNotEmpty()) {
+                        Text(
+                            text = by.joinToString(" \u00B7 "),
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = topShadow),
+                            color = Color.White.copy(alpha = 0.78f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (youtubeLive) {
+                    Text(
+                        text = "LIVE",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        modifier = Modifier
+                            .background(Color(0xFFE5392F), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3512,7 +3578,7 @@ private fun PlayerControlsOverlay(
             val skipIntroVisible = uiState.activeSkipInterval != null
 
             AnimatedVisibility(
-                visible = !skipIntroVisible,
+                visible = !skipIntroVisible && !showYouTubeButton,
                 enter = fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.fast)),
                 exit = fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.fast))
             ) {
@@ -3529,7 +3595,7 @@ private fun PlayerControlsOverlay(
                     val overlayShadow = Shadow(color = Color.Black.copy(alpha = 0.85f), offset = Offset(0f, 2f), blurRadius = 8f)
                     youtubeChannelName?.takeIf { it.isNotBlank() }?.let { channelName ->
                         Text(
-                            text = youtubeSubscribers?.takeIf { it.isNotBlank() }?.let { "$channelName Â· $it subscribers" } ?: channelName,
+                            text = youtubeSubscribers?.takeIf { it.isNotBlank() }?.let { "$channelName · ${if (it.contains("subscriber", ignoreCase = true)) it else "$it subscribers"}" } ?: channelName,
                             style = MaterialTheme.typography.titleSmall.copy(shadow = overlayShadow),
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold,
@@ -3579,7 +3645,7 @@ private fun PlayerControlsOverlay(
                         }
                         if (videoMeta.isNotEmpty()) {
                             Text(
-                                text = videoMeta.joinToString("  â€¢  "),
+                                text = videoMeta.joinToString("  •  "),
                                 modifier = Modifier.reportRightEdge("videoMeta", titleRights),
                                 style = MaterialTheme.typography.bodySmall.copy(shadow = overlayShadow),
                                 color = Color.White,
@@ -3600,7 +3666,7 @@ private fun PlayerControlsOverlay(
                             ?.takeIf { it.isNotBlank() }
                             ?.localizeEpisodeTitle(appContext)
                         val episodeInfo = if (localizedEpisodeTitle != null) {
-                            "$seasonEpisodeCode â€¢ $localizedEpisodeTitle"
+                            "$seasonEpisodeCode • $localizedEpisodeTitle"
                         } else {
                             seasonEpisodeCode
                         }
@@ -3670,27 +3736,6 @@ private fun PlayerControlsOverlay(
                         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (YouTubePageScrollUi.ENABLED && oneTubeShown(OneTubeControl.RECOMMENDATIONS)) {
-                            ControlButton(
-                                Icons.Default.Explore, contentDescription = "Chapters and recommendations",
-                                onClick = onShowYouTubeRecommendations,
-                                downFocusRequester = progressBarFocusRequester,
-                                onFocused = onResetHideTimer
-                            )
-                        }
-                        onYouTubePrevious?.takeIf { oneTubeShown(OneTubeControl.PREVIOUS) }?.let { previous ->
-                            ControlButton(Icons.Default.SkipPrevious, contentDescription = "Previous video", onClick = previous, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer)
-                        }
-                        onYouTubeNext?.takeIf { oneTubeShown(OneTubeControl.NEXT) }?.let { next ->
-                            ControlButton(Icons.Default.SkipNext, contentDescription = "Next video", onClick = next, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer)
-                        }
-                        onYouTubeSubscribe?.takeIf { oneTubeShown(OneTubeControl.SUBSCRIBE) }?.let { subscribe ->
-                            ControlButton(
-                                icon = if (youtubeSubscribed) Icons.Default.NotificationsActive else Icons.Default.PersonAdd,
-                                contentDescription = if (youtubeSubscribed) "Subscribed" else "Subscribe",
-                                onClick = subscribe, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer
-                            )
-                        }
                         onYouTubeLike?.takeIf { oneTubeShown(OneTubeControl.LIKE) }?.let { like ->
                             ControlButton(
                                 icon = Icons.Default.ThumbUp,
@@ -3712,6 +3757,21 @@ private fun PlayerControlsOverlay(
                                 contentColor = if (youtubeDisliked) Color(0xFFFF4D6A) else Color.White
                             )
                         }
+                        onYouTubeSubscribe?.takeIf { oneTubeShown(OneTubeControl.SUBSCRIBE) }?.let { subscribe ->
+                            ControlButton(
+                                icon = if (youtubeSubscribed) Icons.Default.NotificationsActive else Icons.Default.PersonAdd,
+                                contentDescription = if (youtubeSubscribed) "Subscribed" else "Subscribe",
+                                onClick = subscribe, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer
+                            )
+                        }
+                        // Save to playlist moved up here from the lower row's extra controls.
+                        onYouTubeSavePlaylist?.takeIf { oneTubeShown(OneTubeControl.SAVE_PLAYLIST) }?.let { savePlaylist ->
+                            ControlButton(
+                                icon = Icons.Default.PlaylistAdd,
+                                contentDescription = stringResource(R.string.onetube_save_to_playlist),
+                                onClick = savePlaylist, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer
+                            )
+                        }
                         onYouTubeComments?.takeIf { oneTubeShown(OneTubeControl.COMMENTS) }?.let { comments ->
                             ControlButton(
                                 icon = Icons.Default.Forum,
@@ -3719,22 +3779,6 @@ private fun PlayerControlsOverlay(
                                 onClick = comments,
                                 downFocusRequester = progressBarFocusRequester,
                                 onFocused = onResetHideTimer
-                            )
-                        }
-                        onYouTubeLoop?.takeIf { oneTubeShown(OneTubeControl.LOOP) }?.let { loop ->
-                            ControlButton(
-                                icon = if (youtubeLoopOn) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                                contentDescription = if (youtubeLoopOn) "Stop looping" else "Loop this video",
-                                onClick = loop, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer,
-                                contentColor = if (youtubeLoopOn) Color(0xFFFF4D6A) else Color.White
-                            )
-                        }
-                        onYouTubeChat?.takeIf { oneTubeShown(OneTubeControl.CHAT) }?.let { chat ->
-                            ControlButton(
-                                icon = Icons.Default.Forum,
-                                contentDescription = if (youtubeChatOn) "Hide live chat" else "Show live chat",
-                                onClick = chat, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer,
-                                contentColor = if (youtubeChatOn) Color(0xFFFF4D6A) else Color.White
                             )
                         }
                         onYouTubeChannel?.takeIf { oneTubeShown(OneTubeControl.CHANNEL) }?.let { channel ->
@@ -3796,7 +3840,8 @@ private fun PlayerControlsOverlay(
                             onFocused = onResetHideTimer,
                             onClick = onPlayPause,
                             forceLive = youtubeLive,
-                            infoText = playbackInfo
+                            infoText = if (showYouTubeButton) null else playbackInfo,
+                            inlineTimes = showYouTubeButton
                         )
                     }
                 }
@@ -3809,9 +3854,18 @@ private fun PlayerControlsOverlay(
             // Left from Play wraps to the rightmost control, and Right from the rightmost control wraps back to Play.
             val subtitleButtonShown = (uiState.subtitleTracks.isNotEmpty() || uiState.addonSubtitles.isNotEmpty()) &&
                 PlayerControlButton.SUBTITLES !in hiddenControls
-            val audioButtonShown = uiState.audioTracks.isNotEmpty() && PlayerControlButton.AUDIO !in hiddenControls
+            // OneTube only offers the audio track picker when the video has a second track to switch to
+            // (a dub, an audio description); with a single track the button would do nothing.
+            val audioButtonShown = (if (viewModel.isYouTubePlayback()) uiState.audioTracks.size > 1 else uiState.audioTracks.isNotEmpty()) &&
+                PlayerControlButton.AUDIO !in hiddenControls
             val moreButtonShown = PlayerControlButton.MORE !in hiddenControls && !showYouTubeButton
+            // OneTube's speed and quality pills sit at the far right, so they are where Right wraps from.
+            val speedPillShown = showYouTubeButton && PlayerControlButton.SPEED !in hiddenControls
+            val qualityPillShown = showYouTubeButton && uiState.videoQualities.isNotEmpty() && !isLivePlayback &&
+                PlayerControlButton.QUALITY !in hiddenControls
             val rightmostControl: PlayerControlButton? = when {
+                qualityPillShown -> PlayerControlButton.QUALITY
+                speedPillShown -> PlayerControlButton.SPEED
                 audioButtonShown -> PlayerControlButton.AUDIO
                 subtitleButtonShown -> PlayerControlButton.SUBTITLES
                 moreButtonShown -> PlayerControlButton.MORE
@@ -3819,7 +3873,7 @@ private fun PlayerControlsOverlay(
             }
 
             // Control buttons row â€” always LTR regardless of locale
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalOneTubeTipBelow provides showYouTubeButton) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -3835,6 +3889,12 @@ private fun PlayerControlsOverlay(
                             !it.searching && it.countdownSec == null
                         } != false
 
+                    // OneTube: previous and next sit beside Play; the reactions are in the row above the bar.
+                    if (showYouTubeButton) {
+                        onYouTubePrevious?.takeIf { oneTubeShown(OneTubeControl.PREVIOUS) }?.let { previous ->
+                            ControlButton(Icons.Default.SkipPrevious, contentDescription = "Previous video", onClick = previous, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer)
+                        }
+                    }
                     ControlButton(
                         icon = if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         iconPainter = if (uiState.isPlaying) customPausePainter else customPlayPainter,
@@ -3846,6 +3906,11 @@ private fun PlayerControlsOverlay(
                         onDownKey = onMainDown,
                         onFocused = onResetHideTimer
                     )
+                    if (showYouTubeButton) {
+                        onYouTubeNext?.takeIf { oneTubeShown(OneTubeControl.NEXT) }?.let { next ->
+                            ControlButton(Icons.Default.SkipNext, contentDescription = "Next video", onClick = next, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer)
+                        }
+                    }
 
                     val vodType = uiState.contentType?.lowercase()
 
@@ -3901,7 +3966,7 @@ private fun PlayerControlsOverlay(
 
                             // Playback speed sits up front, next to the subtitles, instead of behind "More".
                             PlayerControlButton.SPEED -> {
-                                if (PlayerControlButton.SPEED !in hiddenControls) {
+                                if (PlayerControlButton.SPEED !in hiddenControls && !showYouTubeButton) {
                                     ControlButton(
                                         icon = Icons.Default.Speed,
                                         contentDescription = stringResource(R.string.cd_playback_speed),
@@ -3921,7 +3986,7 @@ private fun PlayerControlsOverlay(
                             }
 
                             PlayerControlButton.QUALITY -> {
-                                if (uiState.videoQualities.isNotEmpty() && !isLivePlayback && PlayerControlButton.QUALITY !in hiddenControls) {
+                                if (uiState.videoQualities.isNotEmpty() && !isLivePlayback && PlayerControlButton.QUALITY !in hiddenControls && !showYouTubeButton) {
                                     ControlButton(
                                         icon = Icons.Default.HighQuality,
                                         contentDescription = "Video quality",
@@ -3938,6 +4003,7 @@ private fun PlayerControlsOverlay(
                                 // CHAPTERS toggle), not in the top action row or floating under the bar.
                                 // Gate on actual YouTube playback, not showYouTubeButton: that flag
                                 // needs an up-next video queued, so search playback would hide it.
+                                if (showYouTubeButton) OneTubeGroupDivider()
                                 val showChapters = uiState.chapters.isNotEmpty() && !isLivePlayback &&
                                     if (viewModel.isYouTubePlayback()) oneTubeShown(OneTubeControl.CHAPTERS)
                                     else PlayerControlButton.CHAPTERS !in hiddenControls
@@ -3945,11 +4011,38 @@ private fun PlayerControlsOverlay(
                                     ControlButton(
                                         icon = Icons.AutoMirrored.Filled.Toc,
                                         contentDescription = stringResource(R.string.player_chapters),
-                                        onClick = onShowChaptersPanel,
+                                        onClick = if (showYouTubeButton) onShowYouTubeChapters else onShowChaptersPanel,
                                         upFocusRequester = progressUpTarget,
                                         onDownKey = onMainDown,
                                         onFocused = onResetHideTimer
                                     )
+                                }
+                                // OneTube: up next, loop and live chat follow chapters in this row.
+                                if (showYouTubeButton) {
+                                    if (YouTubePageScrollUi.ENABLED && oneTubeShown(OneTubeControl.RECOMMENDATIONS)) {
+                                        ControlButton(
+                                            Icons.Default.Explore, contentDescription = "Up next and related",
+                                            onClick = onShowYouTubeRecommendations,
+                                            upFocusRequester = progressUpTarget, onDownKey = onMainDown,
+                                            onFocused = onResetHideTimer
+                                        )
+                                    }
+                                    onYouTubeLoop?.takeIf { oneTubeShown(OneTubeControl.LOOP) }?.let { loop ->
+                                        ControlButton(
+                                            icon = if (youtubeLoopOn) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                                            contentDescription = if (youtubeLoopOn) "Stop looping" else "Loop this video",
+                                            onClick = loop, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer,
+                                            contentColor = if (youtubeLoopOn) Color(0xFFFF4D6A) else Color.White
+                                        )
+                                    }
+                                    onYouTubeChat?.takeIf { oneTubeShown(OneTubeControl.CHAT) }?.let { chat ->
+                                        ControlButton(
+                                            icon = Icons.Default.Forum,
+                                            contentDescription = if (youtubeChatOn) "Hide live chat" else "Show live chat",
+                                            onClick = chat, upFocusRequester = progressUpTarget, onDownKey = onMainDown, onFocused = onResetHideTimer,
+                                            contentColor = if (youtubeChatOn) Color(0xFFFF4D6A) else Color.White
+                                        )
+                                    }
                                 }
                             }
 
@@ -4020,16 +4113,6 @@ private fun PlayerControlsOverlay(
                             // OneTube: aspect ratio, engine switch and external player do nothing for a
                             // YouTube video, so its slot holds Save to playlist instead.
                             if (showYouTubeButton) {
-                                onYouTubeSavePlaylist?.takeIf { oneTubeShown(OneTubeControl.SAVE_PLAYLIST) }?.let { savePlaylist ->
-                                    ControlButton(
-                                        icon = Icons.Default.PlaylistAdd,
-                                        contentDescription = stringResource(R.string.onetube_save_to_playlist),
-                                        onClick = savePlaylist,
-                                        upFocusRequester = progressUpTarget,
-                                        onDownKey = onMainDown,
-                                        onFocused = onResetHideTimer
-                                    )
-                                }
                                 // Issue reporting is the generic report button at the row's
                                 // end â€” a second bug button here only duplicated it. Chapters
                                 // live under the play bar (see the progress-bar host).
@@ -4125,6 +4208,7 @@ private fun PlayerControlsOverlay(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (showYouTubeButton) OneTubeGroupDivider()
                     if ((uiState.subtitleTracks.isNotEmpty() || uiState.addonSubtitles.isNotEmpty()) &&
                         PlayerControlButton.SUBTITLES !in hiddenControls
                     ) {
@@ -4152,6 +4236,41 @@ private fun PlayerControlsOverlay(
                             onDownKey = onMainDown,
                             onFocused = onResetHideTimer
                         )
+                    }
+                    // OneTube: speed and quality sit here as words, grouped with captions, as in the mockup.
+                    if (showYouTubeButton) {
+                        if (PlayerControlButton.SPEED !in hiddenControls) {
+                            val speedLabel = java.text.DecimalFormat("0.##").format(uiState.playbackSpeed) + "\u00D7"
+                            ControlButton(
+                                icon = Icons.Default.Speed,
+                                label = speedLabel,
+                                contentDescription = stringResource(R.string.cd_playback_speed),
+                                focusRequester = if (rightmostControl == PlayerControlButton.SPEED) rightmostControlFocusRequester else null,
+                                rightFocusRequester = if (rightmostControl == PlayerControlButton.SPEED) playPauseFocusRequester else null,
+                                onClick = { onShowSpeedDialog() },
+                                onLongClick = {
+                                    val current = uiState.playbackSpeed
+                                    val target = if (abs(current - 1f) < 0.01f) lastNonNormalSpeed else 1f
+                                    viewModel.onEvent(PlayerEvent.OnSetPlaybackSpeed(target))
+                                },
+                                upFocusRequester = progressUpTarget,
+                                onDownKey = onMainDown,
+                                onFocused = onResetHideTimer
+                            )
+                        }
+                        if (uiState.videoQualities.isNotEmpty() && !isLivePlayback && PlayerControlButton.QUALITY !in hiddenControls) {
+                            ControlButton(
+                                icon = Icons.Default.HighQuality,
+                                label = if (uiState.selectedVideoQualityHeight > 0) "${uiState.selectedVideoQualityHeight}p" else "Auto",
+                                contentDescription = "Video quality",
+                                focusRequester = if (rightmostControl == PlayerControlButton.QUALITY) rightmostControlFocusRequester else null,
+                                rightFocusRequester = if (rightmostControl == PlayerControlButton.QUALITY) playPauseFocusRequester else null,
+                                onClick = onShowQualityDialog,
+                                upFocusRequester = progressUpTarget,
+                                onDownKey = onMainDown,
+                                onFocused = onResetHideTimer
+                            )
+                        }
                     }
                 }
 
@@ -4301,7 +4420,9 @@ private fun PlayerControlsProgressBarHost(
     /** YouTube live: show the live bar even when the player doesn't report the stream as live. */
     forceLive: Boolean = false,
     /** Speed and format text shown on the right, on the same line as the time. */
-    infoText: String? = null
+    infoText: String? = null,
+    /** OneTube: the time so far and the length sit either side of the bar instead of under it. */
+    inlineTimes: Boolean = false
 ) {
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
     val seekPreviewEnabled = rememberSeekPreviewEnabled(viewModel)
@@ -4313,8 +4434,20 @@ private fun PlayerControlsProgressBarHost(
         enabled = seekPreviewEnabled
     )
 
+    val liveBar = playbackTimeline.isLive || forceLive
     Column(modifier = Modifier.fillMaxWidth()) {
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (inlineTimes && !liveBar) {
+        Text(
+            text = formatTime(playbackTimeline.currentPosition),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.padding(end = 14.dp)
+        )
+    }
+    Box(modifier = Modifier.weight(1f)) {
         Column {
             ChapterTitle(chapters = chapters, positionMs = playbackTimeline.currentPosition)
             ProgressBar(
@@ -4344,9 +4477,20 @@ private fun PlayerControlsProgressBarHost(
             liftDp = 36
         )
     }
+    if (inlineTimes && !liveBar) {
+        Text(
+            text = formatTime(playbackTimeline.duration),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 14.dp)
+        )
+    }
+    }
     // The time, and the speed line, right-aligned under the bar.
     val live = playbackTimeline.isLive || forceLive
-    val timeText = if (live) null else
+    val timeText = if (live || inlineTimes) null else
         "${formatTime(playbackTimeline.currentPosition)} / ${formatTime(playbackTimeline.duration)}"
     val underBar = listOfNotNull(infoText?.takeIf { it.isNotBlank() }, timeText).joinToString("   ")
     if (underBar.isNotEmpty()) {
@@ -4408,6 +4552,24 @@ private fun ReportControlButton(
     }
 }
 
+/** The thin line between the player's control groups in OneTube's layout. */
+@Composable
+private fun OneTubeGroupDivider() {
+    Box(
+        Modifier
+            .padding(horizontal = 10.dp)
+            .width(2.dp)
+            .height(36.dp)
+            .background(Color.White.copy(alpha = 0.18f))
+    )
+}
+
+/** OneTube playback draws its control buttons as round, raised buttons with a label while focused. */
+internal val LocalOneTubeControls = androidx.compose.runtime.compositionLocalOf { false }
+
+/** The lower control row shows its focus labels underneath its buttons; the row above the bar shows them above. */
+internal val LocalOneTubeTipBelow = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun ControlButton(
     icon: ImageVector,
@@ -4426,18 +4588,28 @@ private fun ControlButton(
     onFocused: (() -> Unit)? = null,
     contentColor: Color = Color.White,
     /** A picture to show in place of the icon, drawn as a circle and not tinted. */
-    avatarUrl: String? = null
+    avatarUrl: String? = null,
+    /** OneTube: words in place of the icon (the speed and the quality), drawn as a pill. */
+    label: String? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var longPressFired by remember { mutableStateOf(false) }
 
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .size(NuvioTheme.spacing.xxxl)
+    val oneTube = LocalOneTubeControls.current
+    // OneTube's buttons are a little smaller than the rest of the app's.
+    val buttonSize = if (oneTube) 40.dp else NuvioTheme.spacing.xxxl
+    val tipBelow = LocalOneTubeTipBelow.current
+    Box(contentAlignment = Alignment.Center) {
+    val buttonModifier = Modifier
+            .then(
+                if (oneTube && label != null) {
+                    Modifier.height(buttonSize).widthIn(min = buttonSize)
+                } else {
+                    Modifier.size(buttonSize)
+                }
+            )
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier
@@ -4532,14 +4704,46 @@ private fun ControlButton(
             .onFocusChanged {
                 isFocused = it.isFocused
                 if (it.isFocused) onFocused?.invoke()
-            },
-        colors = IconButtonDefaults.colors(
-            containerColor = Color.Transparent,
-            // Focus reads as a lighter glass pill with a white icon, not a solid white disc.
-            focusedContainerColor = Color(0x40FFFFFF),
+            }
+    val pillColors = ButtonDefaults.colors(
+        containerColor = Color(0x24FFFFFF),
+        contentColor = contentColor,
+        focusedContainerColor = Color.White,
+        focusedContentColor = Color(0xFF0D0D0D)
+    )
+    val iconColors = IconButtonDefaults.colors(
+            // OneTube: a soft round button that turns solid white, with dark icon, on focus.
+            containerColor = if (oneTube) Color(0x24FFFFFF) else Color.Transparent,
+            // Elsewhere focus reads as a lighter glass pill with a white icon, not a solid white disc.
+            focusedContainerColor = if (oneTube) Color.White else Color(0x40FFFFFF),
             contentColor = contentColor,
-            focusedContentColor = Color.White
-        ),
+            focusedContentColor = if (oneTube) Color(0xFF0D0D0D) else Color.White
+        )
+    if (oneTube && label != null) {
+        // A word button. The round icon button has a fixed square inside, so a longer word such as
+        // "1080p" would be cut to "1"; this one grows to fit its text.
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = buttonModifier,
+            colors = pillColors,
+            shape = ButtonDefaults.shape(shape = CircleShape),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    } else
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = buttonModifier,
+        colors = iconColors,
         shape = IconButtonDefaults.shape(shape = CircleShape)
     ) {
         if (avatarUrl != null) {
@@ -4547,21 +4751,43 @@ private fun ControlButton(
                 model = avatarUrl,
                 contentDescription = contentDescription,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.size(32.dp).clip(CircleShape)
+                modifier = Modifier.size(if (oneTube) 28.dp else 32.dp).clip(CircleShape)
             )
         } else if (iconPainter != null) {
             Icon(
                 painter = iconPainter,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(NuvioTheme.spacing.xl)
+                modifier = Modifier.size(if (oneTube) 20.dp else NuvioTheme.spacing.xl)
             )
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(if (oneTube) 23.dp else 28.dp)
             )
         }
+    }
+    if (oneTube && isFocused && contentDescription.isNotBlank()) {
+        Text(
+            text = contentDescription,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier
+                .align(if (tipBelow) Alignment.BottomCenter else Alignment.TopCenter)
+                // The label takes no room of its own: it is drawn beside the button without changing the
+                // button's size, so the buttons next to it stay where they are.
+                .layout { measurable, _ ->
+                    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints())
+                    layout(0, 0) {
+                        val y = if (tipBelow) 8.dp.roundToPx() else -placeable.height - 6.dp.roundToPx()
+                        placeable.place(-placeable.width / 2, y)
+                    }
+                }
+                .background(Color.Black.copy(alpha = 0.88f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
     }
 }
 

@@ -353,6 +353,7 @@ class YouTubeViewModel @Inject constructor(
         load(tab.title) {
             val signed = runCatching { service.signInService.isSigned }.getOrDefault(false)
             _state.update { it.copy(signedIn = signed) }
+            if (signed) loadChannelAvatars()
             if (tab.needsSignIn && !signed) return@load Feed.Nothing
             withRetry {
             when (tab) {
@@ -665,7 +666,11 @@ class YouTubeViewModel @Inject constructor(
     /** Home follows SmartTube's useful order; unknown rows keep their place after the known ones. */
     private fun orderedHomeRows(rows: List<YtRow>): List<YtRow> {
         val priority = listOf("recommended", "recently uploaded", "continue watching", "trending", "live", "music")
-        return rows.sortedBy { row ->
+        val hidden = YouTubeSettings.hiddenHomeRows(context)
+        return rows.filter { row ->
+            val title = row.title.lowercase()
+            hidden.none { title.contains(it) }
+        }.sortedBy { row ->
             val title = row.title.lowercase()
             priority.indexOfFirst { title.contains(it) }.let { if (it < 0) priority.size else it }
         }
@@ -1236,6 +1241,7 @@ class YouTubeViewModel @Inject constructor(
         // The engine can list a playlist twice (for example, once from the account and once from a
         // local group); keep the first card for each id.
         .distinctBy { it.uniqueKey() }
+        .also { enrichChannelAvatars(it) }
 
     /** Whether your filters in Settings let [i] through. Channels and playlists always do. */
     private fun allowed(i: MediaItem): Boolean {
@@ -1257,6 +1263,69 @@ class YouTubeViewModel @Inject constructor(
         return true
     }
 
+    // ---- Channel pictures ----
+
+    private val _avatars = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** Channel pictures by lower-case channel name, learned from channel cards and your subscribed channels. */
+    val avatars: StateFlow<Map<String, String>> = _avatars.asStateFlow()
+    private var avatarsRequested = false
+
+    private fun rememberAvatar(name: String?, url: String?) {
+        val key = name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return
+        if (url.isNullOrBlank() || _avatars.value[key] == url) return
+        _avatars.update { it + (key to url) }
+    }
+
+    /** Your subscribed channels carry their pictures; fetch them once so cards can show them. */
+    private fun loadChannelAvatars() {
+        if (avatarsRequested) return
+        avatarsRequested = true
+        viewModelScope.launch {
+            val group = withContext(Dispatchers.IO) {
+                runCatching { content.subscribedChannelsObserve.blockingFirst() }.getOrNull()
+            }
+            group?.mediaItems?.forEach { rememberAvatar(it.title, it.cardImageUrl) }
+        }
+    }
+
+    private val avatarLookups = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val avatarLookupSlots = kotlinx.coroutines.sync.Semaphore(3)
+
+    /**
+     * A video card doesn't carry its channel's picture, but the video's own page does. For each channel on
+     * screen that has no picture yet, look up one of its videos and keep the picture, a few at a time and
+     * once per channel, so every card ends up with its channel's icon and not only the subscribed ones.
+     */
+    private fun enrichChannelAvatars(items: List<YtItem>) {
+        if (avatarLookups.size >= 400) return
+        val todo = items.asSequence()
+            .filter { it.kind == YtKind.VIDEO && it.videoId != null }
+            .mapNotNull { item -> youtubeChannelName(item.author, item.meta)?.trim()?.lowercase()?.let { it to item.videoId!! } }
+            .distinctBy { it.first }
+            .filter { (name, _) -> _avatars.value[name] == null && avatarLookups.add(name) }
+            .take(40)
+            .toList()
+        if (todo.isEmpty()) return
+        viewModelScope.launch {
+            todo.map { (name, videoId) ->
+                async {
+                    avatarLookupSlots.acquire()
+                    try {
+                        val url = withContext(Dispatchers.IO) {
+                            kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                                runCatching { service.mediaItemService.getMetadata(videoId)?.authorImageUrl }.getOrNull()
+                            }
+                        }
+                        rememberAvatar(name, url)
+                    } finally {
+                        avatarLookupSlots.release()
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
     private fun toItem(i: MediaItem): YtItem? {
         val kind = when {
             i.type == MediaItem.TYPE_CHANNEL -> YtKind.CHANNEL
@@ -1266,6 +1335,7 @@ class YouTubeViewModel @Inject constructor(
             else -> YtKind.VIDEO
         }
         if (kind == YtKind.VIDEO && i.videoId == null) return null
+        if (kind == YtKind.CHANNEL) rememberAvatar(i.title, i.cardImageUrl)
         // Auto-generated mixes ("RD…" ids) can't be loaded by the engine, so they aren't shown at all.
         if (kind == YtKind.PLAYLIST && i.playlistId?.startsWith("RD") == true) return null
         val base = YtItem(

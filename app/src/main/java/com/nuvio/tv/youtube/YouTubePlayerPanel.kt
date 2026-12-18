@@ -1,37 +1,34 @@
 package com.nuvio.tv.youtube
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.tv.ui.components.GlassBackdropLayer
 import com.nuvio.tv.ui.components.rememberGlassBackdrop
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,9 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,114 +57,122 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.nuvio.tv.R
+import com.nuvio.tv.music.mpx
+import com.nuvio.tv.music.msp
 
-private enum class PanelMode { HOME, PLAYLISTS, COMMENTS, REPLIES }
+/** Chapters, up next and comments are three tabs of one card; playlists and replies take the same card. */
+private enum class PanelMode { CHAPTERS, HOME, COMMENTS, PLAYLISTS, REPLIES }
 
-/** The sheet's corners. */
-private val SheetShape = RoundedCornerShape(28.dp)
+/** The card's fill: dark, a little see-through, with the frosted video showing faintly through it. */
+private val SheetFill = Brush.verticalGradient(listOf(Color(0xE61A1A1F), Color(0xF20E0E11)))
+private val SheetRim = Color(0x24FFFFFF)
 
-/** Liquid glass: a see-through dark fill, a little lighter toward the top, with a bright rim. */
-private val GlassFill = Brush.verticalGradient(listOf(Color(0xD92A2A33), Color(0xE6101014)))
-private val GlassRim = Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF)))
-
-private val RowBg = Color(0xFF1C1C1E)
 private val Accent = Color(0xFFFF0033)
 
-/** One row in the panel's lists. */
+/** One row in the card's lists. */
 private class PanelEntry(
     val title: String,
-    val detail: String?,
+    val detail: String? = null,
     val titleLines: Int = 2,
     val thumbnail: String? = null,
     val extraDetail: String? = null,
+    /** A time shown ahead of the title: a chapter's start. */
+    val lead: String? = null,
+    /** A small label on the picture: the video's length, or LIVE. */
+    val badge: String? = null,
+    /** Who wrote it, for a comment. */
+    val author: String? = null,
+    /** The chapter that is playing now. */
+    val current: Boolean = false,
     /** Holding OK on the row, when it has something to do for that. */
     val onLongClick: (() -> Unit)? = null,
     val onClick: () -> Unit = {}
 )
 
 /**
- * The OneTube sheet over the player: comments, replies and playlists, rising from the bottom of the screen.
- * The video's actions live in the player controls. Back goes up a level, then closes the sheet.
+ * The OneTube card over the player, as in the mockup: Chapters, Up next and Comments as tabs of one card
+ * on the right, between the title and the controls, with the video still playing underneath.
+ * The video's actions live in the player controls. Back goes up a level, then closes the card.
  */
 @Composable
 fun BoxScope.YouTubePlayerPanel(
     videoId: String,
     viewModel: YouTubePlayerViewModel,
     onClose: () -> Unit,
-    /** Up from the top of the related list: back to the video, with its controls showing. */
-    onReturnToVideo: () -> Unit = onClose,
     onOpenChannel: (channelId: String, name: String) -> Unit,
     onPlayVideo: (YtItem) -> Unit = {},
     onSeekTo: (Long) -> Unit = {},
-    /** Opened with Down: show chapters and recommendations first, not the action list. */
-    startWithRecommendations: Boolean = false,
+    /** Where the video is now, to mark the chapter that is playing. */
+    positionMs: () -> Long = { 0L },
+    /** Opened by the player's Chapters button. */
+    startInChapters: Boolean = false,
     /** Opened by the player's Comments button: show the comments list first. */
     startInComments: Boolean = false,
     /** Opened by the player's Save to playlist button: show the playlists first. */
-    startInPlaylists: Boolean = false,
-    /** 0 = video at full screen, 1 = recommendations fill the screen. */
-    scrollFraction: Float = 0f,
-    onScrollFractionChange: (Float) -> Unit = {}
+    startInPlaylists: Boolean = false
 ) {
     val state by viewModel.state.collectAsState()
-    // Frosted copy of the video behind the panel, taken once when it opens.
+    // Frosted copy of the video behind the card, taken once when it opens.
     val backdrop = rememberGlassBackdrop()
-    var mode by remember(videoId, startWithRecommendations, startInComments, startInPlaylists) {
+    val look = rememberOtLook()
+    var mode by remember(videoId, startInChapters, startInComments, startInPlaylists) {
         mutableStateOf(
             when {
                 startInComments -> PanelMode.COMMENTS
                 startInPlaylists -> PanelMode.PLAYLISTS
-                startWithRecommendations -> PanelMode.HOME
-                else -> PanelMode.COMMENTS
+                startInChapters -> PanelMode.CHAPTERS
+                else -> PanelMode.HOME
             }
         )
     }
-    // Where you were in the comments, so coming back from a comment's replies lands on it.
-    var commentsIndex by remember { mutableIntStateOf(0) }
+    // Where you were in the comments, so coming back from a comment's replies lands on it. Row 0 is the sort row.
+    var commentsIndex by remember { mutableIntStateOf(1) }
     var replyingTo by remember { mutableStateOf<YtComment?>(null) }
+    // After a tab is picked, the highlight stays on the tabs so Left and Right keep going.
+    var headerStart by remember { mutableStateOf(false) }
 
     LaunchedEffect(videoId) {
         viewModel.load(videoId)
         if (startInComments) viewModel.loadComments()
         if (startInPlaylists) viewModel.loadPlaylists()
-        if (com.nuvio.tv.ui.screens.player.YouTubePageScrollUi.ENABLED) {
-            viewModel.loadRelated()
+        viewModel.loadRelated()
+    }
+    // Stepping onto the Comments tab loads them the first time.
+    LaunchedEffect(mode) {
+        if (mode == PanelMode.COMMENTS && !startInComments && state.comments.isEmpty() && !state.commentsLoading) {
+            viewModel.loadComments()
         }
     }
-    // One Back press moves one level: replies → comments → the panel's main page → closed.
+    // One Back press moves one level: replies → comments → closed.
     val goBack: () -> Unit = {
         when (mode) {
             PanelMode.REPLIES -> {
                 viewModel.clearReplies()
+                headerStart = false
                 mode = PanelMode.COMMENTS
             }
-            PanelMode.COMMENTS, PanelMode.PLAYLISTS, PanelMode.HOME -> onClose()
+            else -> onClose()
         }
     }
     BackHandler { goBack() }
 
-    val panelLayout = if (mode == PanelMode.HOME) {
-        // Sized to its content at the bottom, so the video stays visible above it with no empty glass below the cards.
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 24.dp)
-    } else {
-        // A glass panel on the right, so the video stays visible on the left.
-        Modifier
-            .align(Alignment.CenterEnd)
-            .fillMaxHeight(0.86f)
-            .width(460.dp)
-            .padding(end = 32.dp, top = 24.dp, bottom = 24.dp)
-    }
+    val shape = RoundedCornerShape(30.mpx)
     Box(
-        panelLayout
-            .clip(SheetShape)
-            .background(GlassFill)
-            .border(1.dp, GlassRim, SheetShape)
-            // Taking Back on the panel itself, before the activity's back dispatcher, is what makes
-            // one press move one level while the panel has the remote.
+        Modifier
+            .align(Alignment.TopEnd)
+            // Right of the video, low on the screen, so the picture stays visible on the left and above.
+            .padding(end = 96.mpx, top = 400.mpx, bottom = 80.mpx)
+            .width(640.mpx)
+            .fillMaxHeight()
+            .otDepth(shape, elevation = 24.dp)
+            .clip(shape)
+            .background(SheetFill)
+            .border(1.dp, SheetRim, shape)
+            // Taking Back on the card itself, before the activity's back dispatcher, is what makes
+            // one press move one level while the card has the remote.
             .onPreviewKeyEvent { e ->
                 if (e.key != Key.Back && e.key != Key.Escape) return@onPreviewKeyEvent false
                 // Move one level on the press, and swallow the release too so the activity's back
@@ -179,199 +182,175 @@ fun BoxScope.YouTubePlayerPanel(
             }
     ) {
         GlassBackdropLayer(backdrop)
-        if (mode == PanelMode.HOME) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 30.mpx, end = 26.mpx, top = 26.mpx, bottom = 22.mpx)
+        ) {
             val info = state.info
-            // One fluid move: the page rises from below while the video and its controls scroll up.
-            var started by remember { mutableStateOf(false) }
-            val pageScroll by animateFloatAsState(
-                targetValue = if (started) scrollFraction else 0f,
-                animationSpec = tween(460),
-                label = "youtube-page-scroll"
-            )
-            val rootFocus = remember { FocusRequester() }
-            val firstItemFocus = remember { FocusRequester() }
-            val upToVideo = remember { FocusRequester() }
-            LaunchedEffect(Unit) { started = true }
-            // Focus goes straight onto the first card, so the remote can move down through the list. It is
-            // asked again when the cards arrive, because the first one isn't on screen until then.
-            LaunchedEffect(info?.chapters?.size, state.related.size) {
-                runCatching { firstItemFocus.requestFocus() }
-                    .onFailure { runCatching { rootFocus.requestFocus() } }
+            val chapters = info?.chapters.orEmpty()
+            val tabs = buildList {
+                add(PanelMode.CHAPTERS)
+                add(PanelMode.HOME)
+                add(PanelMode.COMMENTS)
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { translationY = (1f - pageScroll) * size.height }
-                    .focusRequester(rootFocus)
-                    .focusable()
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        // Fades in from the video above, so the list reads as a continuation of the page.
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0x00111114), Color(0xEB111114), Color(0xFF111114)),
-                                startY = 0f,
-                                endY = 260f
-                            )
-                        )
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                ) {
-                    // A hairline above the list: Up from its top row lands here, which returns to the video.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .focusRequester(upToVideo)
-                            .focusable()
-                            .onFocusChanged { if (it.isFocused) onReturnToVideo() }
-                    )
-                    RecommendationsContent(
-                        title = info?.title.orEmpty(),
-                        chapters = info?.chapters.orEmpty(),
-                        related = state.related,
-                        loading = state.loading || state.relatedLoading,
-                        firstItemFocusRequester = firstItemFocus,
-                        firstItemUpFocusRequester = upToVideo,
-                        onUpFromTop = onReturnToVideo,
-                        onSeekTo = { startMs ->
-                            onSeekTo(startMs)
-                            onClose()
-                        },
-                        onOpenChannel = { item ->
-                            item.channelId?.let { onOpenChannel(it, item.title) }
-                        },
-                        onPlayVideo = onPlayVideo
-                    )
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val info = state.info
-                // The sheet's grab handle.
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(44.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color.White.copy(alpha = 0.35f))
-                )
+            val onTabs = mode == PanelMode.CHAPTERS || mode == PanelMode.HOME || mode == PanelMode.COMMENTS
 
-            // The heading for this level. The list below it is always there, so it always owns the remote.
+            // The heading for the levels that are not tabs.
             when (mode) {
-                PanelMode.HOME -> Text(stringResource(R.string.onetube_chapters_recommendations), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                PanelMode.PLAYLISTS -> Text(stringResource(R.string.onetube_save_to_playlist), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                PanelMode.COMMENTS -> Text(stringResource(R.string.onetube_comments), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                PanelMode.PLAYLISTS -> Text(
+                    stringResource(R.string.onetube_save_to_playlist),
+                    color = OtInk, fontSize = 30.msp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(bottom = 12.mpx)
+                )
                 PanelMode.REPLIES -> {
-                    Text(stringResource(R.string.onetube_replies), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.onetube_replies),
+                        color = OtInk, fontSize = 30.msp, fontWeight = FontWeight.ExtraBold
+                    )
                     replyingTo?.let {
                         Text(
                             "${it.author}: ${it.text}",
-                            color = Color.Gray, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                            color = OtInk3, fontSize = 20.msp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 12.mpx)
                         )
                     }
                 }
+                else -> Unit
             }
 
             val busy = when (mode) {
-                PanelMode.HOME -> state.loading && info == null || state.relatedLoading && state.related.isEmpty()
+                PanelMode.CHAPTERS -> state.loading && info == null
+                PanelMode.HOME -> state.relatedLoading && state.related.isEmpty()
                 PanelMode.PLAYLISTS -> state.playlists == null
                 PanelMode.COMMENTS -> state.commentsLoading && state.comments.isEmpty()
                 PanelMode.REPLIES -> state.repliesLoading && state.replies.isEmpty()
             }
             if (busy) {
-                Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator(color = Accent) }
+                Box(Modifier.fillMaxWidth().padding(16.mpx), Alignment.Center) { CircularProgressIndicator(color = Accent) }
             }
 
+            val sortTop = stringResource(R.string.onetube_top)
+            val sortNewest = stringResource(R.string.onetube_newest)
+            val sortBy = stringResource(R.string.onetube_sort_by)
+            val now = positionMs()
             val entries: List<PanelEntry> = when (mode) {
-                PanelMode.HOME -> buildList {
-                    val chapters = info?.chapters.orEmpty()
-                    if (chapters.isEmpty() && state.related.isEmpty() && !state.relatedLoading) {
-                        add(PanelEntry(stringResource(R.string.onetube_no_chapters), null))
+                PanelMode.CHAPTERS -> chapters.mapIndexed { i, (title, startMs) ->
+                    val next = chapters.getOrNull(i + 1)?.second
+                    PanelEntry(
+                        title = title,
+                        lead = formatChapterTime(startMs),
+                        current = now >= startMs && (next == null || now < next)
+                    ) {
+                        onSeekTo(startMs)
+                        onClose()
                     }
-                    if (chapters.isNotEmpty()) {
-                        add(PanelEntry(stringResource(R.string.onetube_chapters_label), null))
-                        chapters.forEach { (title, startMs) ->
-                            add(PanelEntry(title, formatChapterTime(startMs)) {
-                                onSeekTo(startMs)
-                                onClose()
-                            })
-                        }
-                    }
-                    add(PanelEntry(stringResource(R.string.onetube_related_videos), null))
-                    state.related.forEach { item ->
-                        add(PanelEntry(
+                }
+                PanelMode.HOME -> state.related.map { item ->
+                    if (item.kind == YtKind.CHANNEL) {
+                        PanelEntry(
                             title = item.title,
-                            detail = item.author,
-                            extraDetail = listOfNotNull(item.meta, item.postTime, item.badge).distinct().joinToString("  ·  ").takeIf { it.isNotBlank() },
+                            detail = item.author ?: item.meta,
                             thumbnail = item.thumbnail,
-                            onClick = { onPlayVideo(item) }
-                        ))
+                            badge = stringResource(R.string.onetube_channel_tag)
+                        ) { item.channelId?.let { onOpenChannel(it, item.title) } }
+                    } else {
+                        PanelEntry(
+                            title = item.title,
+                            detail = listOfNotNull(item.author, item.meta?.takeIf { it.isNotBlank() }).joinToString("  ·  ")
+                                .takeIf { it.isNotBlank() },
+                            thumbnail = item.thumbnail,
+                            badge = item.badge
+                        ) { onPlayVideo(item) }
                     }
                 }
                 PanelMode.PLAYLISTS -> state.playlists.orEmpty().map { row ->
-                    PanelEntry(if (row.contains) "${row.title}   ✓" else row.title, null) { viewModel.togglePlaylist(row) }
+                    PanelEntry(if (row.contains) "${row.title}   ✓" else row.title) { viewModel.togglePlaylist(row) }
                 }
-                PanelMode.COMMENTS -> state.comments.map { c ->
-                    PanelEntry(
-                        title = c.text,
-                        detail = listOfNotNull(
-                            "Liked  ✓".takeIf { c.liked },
-                            c.author, c.published, c.likes?.let { "$it likes" },
-                            c.replyCount?.let { if (c.replyKey == null) null else if (it.any { ch -> ch.isLetter() }) it else "$it replies" }
-                        ).joinToString("  ·  "),
-                        titleLines = 6,
-                        // Hold OK to like a comment (or take the like back), the way SmartTube does.
-                        onLongClick = { viewModel.toggleCommentLike(c) },
-                        onClick = {
-                            // A comment with replies opens them; the list keeps its place for the way back.
-                            val key = c.replyKey
-                            if (key != null) {
-                                replyingTo = c
-                                mode = PanelMode.REPLIES
-                                viewModel.loadReplies(key)
-                            }
+                PanelMode.COMMENTS -> buildList {
+                    // The Top / Newest choice is the first row; OK switches it.
+                    add(
+                        PanelEntry(
+                            title = "$sortBy: ${if (state.commentsSort == 1) sortNewest else sortTop}",
+                            titleLines = 1
+                        ) {
+                            commentsIndex = 1
+                            viewModel.loadComments(newest = state.commentsSort != 1)
                         }
                     )
+                    state.comments.forEach { c ->
+                        add(
+                            PanelEntry(
+                                title = c.text,
+                                author = c.author,
+                                detail = listOfNotNull(
+                                    "Liked  ✓".takeIf { c.liked },
+                                    c.published, c.likes?.let { "$it likes" },
+                                    c.replyCount?.let { if (c.replyKey == null) null else if (it.any { ch -> ch.isLetter() }) it else "$it replies" }
+                                ).joinToString("  ·  "),
+                                titleLines = 6,
+                                // Hold OK to like a comment (or take the like back), the way SmartTube does.
+                                onLongClick = { viewModel.toggleCommentLike(c) },
+                                onClick = {
+                                    // A comment with replies opens them; the list keeps its place for the way back.
+                                    val key = c.replyKey
+                                    if (key != null) {
+                                        replyingTo = c
+                                        headerStart = false
+                                        mode = PanelMode.REPLIES
+                                        viewModel.loadReplies(key)
+                                    }
+                                }
+                            )
+                        )
+                    }
                 }
                 PanelMode.REPLIES -> state.replies.map { c ->
                     PanelEntry(
                         title = c.text,
-                        detail = listOfNotNull(c.author, c.published, c.likes?.let { "$it likes" }).joinToString("  ·  "),
+                        author = c.author,
+                        detail = listOfNotNull(c.published, c.likes?.let { "$it likes" }).joinToString("  ·  "),
                         titleLines = 6
                     )
                 }
             }
 
-            if (!busy && entries.isEmpty()) {
+            if (!busy && (entries.isEmpty() || (mode == PanelMode.COMMENTS && entries.size == 1))) {
                 Text(
                     when (mode) {
-                        PanelMode.HOME -> if (state.relatedLoading) stringResource(R.string.onetube_loading_recommendations) else stringResource(R.string.onetube_no_chapters)
+                        PanelMode.CHAPTERS -> stringResource(R.string.onetube_video_no_chapters)
+                        PanelMode.HOME -> if (state.relatedLoading) stringResource(R.string.onetube_loading_recommendations) else stringResource(R.string.onetube_no_recommendations)
                         PanelMode.PLAYLISTS -> stringResource(R.string.onetube_no_playlists)
                         PanelMode.COMMENTS -> stringResource(R.string.onetube_no_comments)
                         PanelMode.REPLIES -> stringResource(R.string.onetube_no_replies)
                     },
-                    color = Color.Gray, fontSize = 14.sp
+                    color = OtInk3, fontSize = 22.msp,
+                    modifier = Modifier.padding(horizontal = 10.mpx, vertical = 8.mpx)
                 )
             }
 
             // A fresh list for each level; the comments list starts where you left it.
-            key(mode) {
+            key(mode, chapters.isNotEmpty()) {
                 NavigableList(
                     entries = entries,
+                    look = look,
                     modifier = Modifier.weight(1f),
-                    startAt = if (mode == PanelMode.COMMENTS) commentsIndex else 0,
+                    startAt = when (mode) {
+                        PanelMode.COMMENTS -> commentsIndex
+                        PanelMode.CHAPTERS -> entries.indexOfFirst { it.current }.coerceAtLeast(0)
+                        else -> 0
+                    },
+                    startOnHeader = headerStart && onTabs,
                     onSelectedChange = { if (mode == PanelMode.COMMENTS) commentsIndex = it },
-                    header = if (mode == PanelMode.COMMENTS) {
-                        { focused -> SortBar(sort = state.commentsSort, focused = focused) }
+                    header = if (onTabs) {
+                        { focused -> TabBar(tabs = tabs, current = mode, focused = focused, look = look) }
                     } else null,
                     onHeaderStep = { delta ->
-                        val next = (state.commentsSort + delta).coerceIn(0, 1)
-                        if (next != state.commentsSort) {
-                            commentsIndex = 0
-                            viewModel.loadComments(newest = next == 1)
+                        val index = tabs.indexOf(mode)
+                        val next = (index + delta).coerceIn(0, tabs.lastIndex)
+                        if (next != index) {
+                            headerStart = true
+                            mode = tabs[next]
                         }
                     },
                     onNearEnd = {
@@ -385,257 +364,106 @@ fun BoxScope.YouTubePlayerPanel(
             }
 
             state.message?.let {
-                Text(it, color = Color(0xFFFFC107), fontSize = 13.sp)
+                Text(it, color = Color(0xFFFFC107), fontSize = 20.msp, modifier = Modifier.padding(top = 6.mpx))
             }
-            if (mode == PanelMode.COMMENTS && entries.isNotEmpty()) {
+            if (mode == PanelMode.COMMENTS && entries.size > 1) {
                 Text(
                     if (state.signedIn) stringResource(R.string.onetube_hold_ok_like) else stringResource(R.string.onetube_sign_in_like_comments),
-                    color = Color.Gray, fontSize = 12.sp
+                    color = OtInk3, fontSize = 19.msp,
+                    modifier = Modifier.padding(top = 6.mpx)
                 )
             }
-            }
         }
     }
 }
 
+/**
+ * A small hint above the bottom of the screen that Down opens the up-next card: a soft pill with a
+ * chevron that drifts down and back.
+ */
 @Composable
-private fun RecommendationsContent(
-    title: String,
-    chapters: List<Pair<String, Long>>,
-    related: List<YtItem>,
-    loading: Boolean,
-    firstItemFocusRequester: FocusRequester,
-    firstItemUpFocusRequester: FocusRequester? = null,
-    onUpFromTop: () -> Unit = {},
-    onSeekTo: (Long) -> Unit,
-    onOpenChannel: (YtItem) -> Unit,
-    onPlayVideo: (YtItem) -> Unit
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = title.ifBlank { stringResource(R.string.onetube_up_next) },
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Text(stringResource(R.string.onetube_back_return), color = Color.Gray, fontSize = 12.sp)
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (chapters.isNotEmpty()) {
-                item {
-                    Text(stringResource(R.string.onetube_chapters), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                }
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(chapters.size) { index ->
-                            val (chapterTitle, startMs) = chapters[index]
-                            RecommendationCard(
-                                title = chapterTitle,
-                                detail = formatChapterTime(startMs),
-                                thumbnail = null,
-                                focusRequester = if (index == 0) firstItemFocusRequester else null,
-                                upFocusRequester = if (index == 0) firstItemUpFocusRequester else null,
-                                onUpFromTop = onUpFromTop,
-                                onClick = { onSeekTo(startMs) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                Text(stringResource(R.string.onetube_related_suggestions), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
-            if (related.isEmpty() && loading) {
-                item { Text(stringResource(R.string.onetube_loading_recommendations), color = Color.Gray, fontSize = 13.sp) }
-            } else if (related.isEmpty()) {
-                item { Text(stringResource(R.string.onetube_no_recommendations), color = Color.Gray, fontSize = 13.sp) }
-            } else {
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(related.size) { index ->
-                            val item = related[index]
-                            val focusRequester = if (chapters.isEmpty() && index == 0) firstItemFocusRequester else null
-                            val upFocusRequester = if (chapters.isEmpty() && index == 0) firstItemUpFocusRequester else null
-                            if (item.kind == YtKind.CHANNEL) {
-                                ChannelRecommendationCard(
-                                    channel = item,
-                                    focusRequester = focusRequester,
-                                    upFocusRequester = upFocusRequester,
-                                    onUpFromTop = onUpFromTop,
-                                    onClick = { onOpenChannel(item) }
-                                )
-                            } else {
-                                RecommendationCard(
-                                    title = item.title,
-                                    detail = listOfNotNull(item.author, item.badge).joinToString(" · "),
-                                    thumbnail = item.thumbnail,
-                                    focusRequester = focusRequester,
-                                    upFocusRequester = upFocusRequester,
-                                    onUpFromTop = onUpFromTop,
-                                    onClick = { onPlayVideo(item) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecommendationCard(
-    title: String,
-    detail: String,
-    thumbnail: String?,
-    focusRequester: FocusRequester?,
-    upFocusRequester: FocusRequester? = null,
-    onUpFromTop: () -> Unit = {},
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val focusModifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
-    Column(
-        modifier = Modifier
-            .then(focusModifier)
-            .then(if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier)
-            // Up from a top-row card closes the sheet directly. Focus search was losing the hairline
-            // target and dropping focus onto the player controls.
-            .then(if (upFocusRequester != null) Modifier.onPreviewKeyEvent { e ->
-                if (e.key == Key.DirectionUp) {
-                    if (e.type == KeyEventType.KeyDown) onUpFromTop()
-                    true
-                } else {
-                    false
-                }
-            } else Modifier)
-            .width(220.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(RowBg)
-            .border(3.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
-            // The focused card grows a little, so it's clear where the remote is.
-            .graphicsLayer {
-                val scale = if (focused) 1.06f else 1f
-                scaleX = scale
-                scaleY = scale
-            }
-            // No ripple or dim: the selection border is the focus indication.
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .focusable(interactionSource = interaction)
+fun OtDownHint(modifier: Modifier = Modifier) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "down-hint")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "down-hint-drift"
+    )
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(Color(0x73000000))
+            .border(1.dp, Color(0x2EFFFFFF), CircleShape)
+            .padding(start = 22.mpx, end = 14.mpx, top = 8.mpx, bottom = 8.mpx),
+        horizontalArrangement = Arrangement.spacedBy(10.mpx),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(92.dp)
-                .background(Color(0xFF303034))
-        ) {
-            if (!thumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    model = thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            if (detail.matches(Regex("\\d+:\\d{2}(:\\d{2})?"))) {
+        Text(
+            stringResource(R.string.onetube_up_next),
+            color = OtInk,
+            fontSize = 22.msp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        androidx.compose.material3.Icon(
+            imageVector = Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            tint = OtInk,
+            modifier = Modifier
+                .size(38.mpx)
+                .graphicsLayer { translationY = drift * 5.dp.toPx() }
+        )
+    }
+}
+
+/**
+ * The tabs along the top of the card. The tab you are on is a soft lit pill, so it reads as "here" without
+ * looking like the highlight; only when the highlight is on the tabs does it turn solid, grow and get a ring.
+ */
+@Composable
+private fun TabBar(tabs: List<PanelMode>, current: PanelMode, focused: Boolean, look: OtLook) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 14.mpx),
+        horizontalArrangement = Arrangement.spacedBy(10.mpx)
+    ) {
+        tabs.forEach { tab ->
+            val isCurrent = tab == current
+            val lit = focused && isCurrent
+            Box(
+                Modifier
+                    .height(54.mpx)
+                    .graphicsLayer {
+                        val scale = if (lit) 1.08f else 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            lit -> look.focusFill
+                            isCurrent -> Color(0x47FFFFFF)
+                            else -> OtSoft
+                        }
+                    )
+                    .then(if (lit) Modifier.border(3.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier)
+                    .padding(horizontal = 24.mpx),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
-                    detail,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = 0.8f)).padding(horizontal = 6.dp, vertical = 2.dp)
+                    when (tab) {
+                        PanelMode.CHAPTERS -> stringResource(R.string.onetube_chapters)
+                        PanelMode.HOME -> stringResource(R.string.onetube_up_next)
+                        else -> stringResource(R.string.onetube_comments)
+                    },
+                    color = if (lit) look.focusInk else OtInk,
+                    fontSize = 24.msp,
+                    fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    maxLines = 1
                 )
-            }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text(title, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (detail.isNotBlank() && !detail.matches(Regex("\\d+:\\d{2}(:\\d{2})?"))) {
-                Text(detail, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChannelRecommendationCard(
-    channel: YtItem,
-    focusRequester: FocusRequester?,
-    upFocusRequester: FocusRequester? = null,
-    onUpFromTop: () -> Unit = {},
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val focusModifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
-    Column(
-        modifier = Modifier
-            .then(focusModifier)
-            .then(if (upFocusRequester != null) Modifier.focusProperties { up = upFocusRequester } else Modifier)
-            // Up from a top-row card closes the sheet directly. Focus search was losing the hairline
-            // target and dropping focus onto the player controls.
-            .then(if (upFocusRequester != null) Modifier.onPreviewKeyEvent { e ->
-                if (e.key == Key.DirectionUp) {
-                    if (e.type == KeyEventType.KeyDown) onUpFromTop()
-                    true
-                } else {
-                    false
-                }
-            } else Modifier)
-            .width(220.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(RowBg)
-            .border(3.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
-            // The focused card grows a little, so it's clear where the remote is.
-            .graphicsLayer {
-                val scale = if (focused) 1.06f else 1f
-                scaleX = scale
-                scaleY = scale
-            }
-            // No ripple or dim: the selection border is the focus indication.
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .focusable(interactionSource = interaction)
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(92.dp)
-                .background(Color(0xFF303034))
-        ) {
-            if (!channel.thumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    model = channel.thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Text(
-                stringResource(R.string.onetube_channel_tag),
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.75f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text(channel.title, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val detail = channel.author ?: channel.meta
-            if (!detail.isNullOrBlank()) {
-                Text(detail, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -650,35 +478,6 @@ private fun formatChapterTime(timeMs: Long): String {
     else "%d:%02d".format(minutes, seconds)
 }
 
-/** The "Top / Newest" choice above the comments, like the one on the YouTube page. */
-@Composable
-private fun SortBar(sort: Int, focused: Boolean) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.onetube_sort_by), color = Color.Gray, fontSize = 13.sp)
-        listOf(stringResource(R.string.onetube_top), stringResource(R.string.onetube_newest)).forEachIndexed { index, label ->
-            Text(
-                label,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = if (index == sort) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (index == sort) Accent else RowBg)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            )
-        }
-        if (focused) Text(stringResource(R.string.onetube_switch_hint), color = Color.Gray, fontSize = 11.sp)
-    }
-}
-
 /**
  * A list that handles the remote itself. Up and Down move a highlight and scroll it into view, OK presses
  * the highlighted row, and Left and Right do nothing. Focus never leaves the list, so scrolling a long list
@@ -690,8 +489,10 @@ private fun SortBar(sort: Int, focused: Boolean) {
 @Composable
 private fun NavigableList(
     entries: List<PanelEntry>,
+    look: OtLook,
     modifier: Modifier = Modifier,
     startAt: Int = 0,
+    startOnHeader: Boolean = false,
     onSelectedChange: (Int) -> Unit = {},
     header: (@Composable (focused: Boolean) -> Unit)? = null,
     onHeaderStep: (Int) -> Unit = {},
@@ -700,7 +501,7 @@ private fun NavigableList(
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
     var selected by remember { mutableIntStateOf(startAt.coerceAtLeast(0)) }
-    var onHeader by remember { mutableStateOf(false) }
+    var onHeader by remember { mutableStateOf(startOnHeader && header != null) }
     // OK is held down on a row (and whether that already counted as a long press).
     var pressed by remember { mutableStateOf(false) }
     var longFired by remember { mutableStateOf(false) }
@@ -772,50 +573,116 @@ private fun NavigableList(
                     }
                 }
                 handled
-            },
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            }
     ) {
         header?.invoke(onHeader)
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(horizontal = 8.mpx, vertical = 6.mpx)
         ) {
             itemsIndexed(entries) { index, entry ->
                 val isSelected = index == selected && !onHeader
+                val rowShape = RoundedCornerShape(20.mpx)
+                val ink = if (isSelected) look.focusInk else OtInk
+                val quiet = if (isSelected) look.focusInk.copy(alpha = 0.64f) else Color.White.copy(alpha = 0.62f)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) Color(0xFF2A2A2E) else RowBg)
-                        .border(2.dp, if (isSelected) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(bottom = 6.mpx)
+                        // The focused row grows a little, as in the mockup.
+                        .graphicsLayer {
+                            val scale = if (isSelected) 1.02f else 1f
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .clip(rowShape)
+                        .background(
+                            when {
+                                isSelected -> look.focusFill
+                                entry.current -> Color(0x1AFFFFFF)
+                                else -> Color.Transparent
+                            }
+                        )
+                        .padding(10.mpx),
+                    horizontalArrangement = Arrangement.spacedBy(18.mpx),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!entry.thumbnail.isNullOrBlank()) {
-                        AsyncImage(
-                            model = entry.thumbnail,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .width(124.dp)
-                                .height(70.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFF303034))
+                    if (entry.lead != null) {
+                        Text(
+                            entry.lead,
+                            color = if (isSelected) look.focusInk else OtInk2,
+                            fontSize = 24.msp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            modifier = Modifier.widthIn(min = 80.mpx)
                         )
                     }
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .padding(horizontal = if (entry.thumbnail.isNullOrBlank()) 6.dp else 0.dp, vertical = 3.dp)
-                    ) {
-                        Text(entry.title, color = Color.White, fontSize = 15.sp, maxLines = entry.titleLines, overflow = TextOverflow.Ellipsis)
+                    if (!entry.thumbnail.isNullOrBlank()) {
+                        Box(
+                            Modifier
+                                .width(216.mpx)
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(12.mpx))
+                                .background(Color(0xFF1C1F25))
+                        ) {
+                            AsyncImage(
+                                model = entry.thumbnail,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            if (!entry.badge.isNullOrBlank()) {
+                                Text(
+                                    entry.badge,
+                                    color = Color.White,
+                                    fontSize = 17.msp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(6.mpx)
+                                        .clip(RoundedCornerShape(6.mpx))
+                                        .background(Color.Black.copy(alpha = 0.78f))
+                                        .padding(horizontal = 7.mpx, vertical = 2.mpx)
+                                )
+                            }
+                        }
+                    }
+                    if (entry.author != null) {
+                        OtAvatar(entry.author, 52.mpx)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        if (entry.author != null) {
+                            Text(
+                                entry.author,
+                                color = ink,
+                                fontSize = 22.msp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            entry.title,
+                            color = ink,
+                            fontSize = if (entry.author != null) 23.msp else 24.msp,
+                            fontWeight = if (entry.author != null) FontWeight.Normal else FontWeight.SemiBold,
+                            maxLines = entry.titleLines,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (!entry.detail.isNullOrBlank()) {
-                            Text(entry.detail, color = Color.Gray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                entry.detail,
+                                color = quiet,
+                                fontSize = 20.msp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 4.mpx)
+                            )
                         }
                         if (!entry.extraDetail.isNullOrBlank()) {
-                            Text(entry.extraDetail, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.extraDetail, color = quiet, fontSize = 19.msp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

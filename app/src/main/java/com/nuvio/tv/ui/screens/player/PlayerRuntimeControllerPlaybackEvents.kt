@@ -1984,18 +1984,22 @@ fun PlayerRuntimeController.onEvent(
         }
         PlayerEvent.OnShowYouTubeRecommendations,
         PlayerEvent.OnShowYouTubeComments,
+        PlayerEvent.OnShowYouTubeChapters,
         PlayerEvent.OnShowYouTubePlaylists -> {
             val recommendations = YouTubePageScrollUi.ENABLED &&
                 event is PlayerEvent.OnShowYouTubeRecommendations
             val comments = event is PlayerEvent.OnShowYouTubeComments
             val playlists = event is PlayerEvent.OnShowYouTubePlaylists
+            val chapters = event is PlayerEvent.OnShowYouTubeChapters
             _uiState.update {
                 it.copy(
                     showYouTubePanel = true,
                     youTubePanelStartWithRecommendations = recommendations,
                     youTubePanelStartWithComments = comments,
                     youTubePanelStartWithPlaylists = playlists,
-                    youTubeScrollFraction = if (recommendations) 1f else 0f,
+                    youTubePanelStartWithChapters = chapters,
+                    // The card sits over the video; the video no longer scrolls away.
+                    youTubeScrollFraction = 0f,
                     showQualityOverlay = false,
                     showAudioOverlay = false,
                     showSubtitleOverlay = false,

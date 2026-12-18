@@ -62,6 +62,7 @@ internal fun YouTubeSettingsContent(
     var autoplay by remember { mutableStateOf(YouTubeSettings.autoplayNext(context)) }
     var autoSubtitles by remember { mutableStateOf(YouTubeSettings.autoSubtitles(context)) }
     var videoPreviews by remember { mutableStateOf(YouTubeSettings.videoPreviews(context)) }
+    var homeStage by remember { mutableStateOf(YouTubeSettings.homeStage(context)) }
     var seekPreview by remember { mutableStateOf(YouTubeSettings.seekPreviewEnabled(context)) }
     var autoRefreshTabs by remember { mutableStateOf(YouTubeSettings.autoRefreshTabs(context)) }
     var sponsorAsk by remember { mutableStateOf(YouTubeSettings.sponsorAsk(context)) }
@@ -183,6 +184,15 @@ internal fun YouTubeSettingsContent(
         }
 
         SettingsGroupCard(title = stringResource(R.string.onetube_settings_playback)) {
+            SettingsToggleRow(
+                title = "Home preview at the top",
+                subtitle = "Keep the focused video's details and preview pinned above the rows on Home. Off gives plain rows.",
+                checked = homeStage,
+                onToggle = {
+                    homeStage = !homeStage
+                    YouTubeSettings.setHomeStage(context, homeStage)
+                }
+            )
             SettingsToggleRow(
                 title = "Thumbnail previews with sound",
                 subtitle = "Play a preview when you pause on a OneTube video",
