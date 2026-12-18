@@ -66,6 +66,8 @@ internal fun MusicLocalScreen(
 ) {
     val context = LocalContext.current
     val tracks by LocalMusicRepository.tracks.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val visibleTracks = remember(tracks, dislikedKeys) { tracks.withoutDislikedSongs(dislikedKeys) }
     val scanning by LocalMusicRepository.scanning.collectAsState()
     val error by LocalMusicRepository.error.collectAsState()
     val playback by MusicPlayer.stableState.collectAsState()
@@ -137,7 +139,7 @@ internal fun MusicLocalScreen(
                         if (share.running) {
                             MusicShareServerManager.stop()
                         } else if (hasPermission) {
-                            if (tracks.isNotEmpty()) MusicShareServerManager.start(context)
+                            if (visibleTracks.isNotEmpty()) MusicShareServerManager.start(context)
                         } else {
                             permissionLauncher.launch(LocalMusicRepository.requiredPermission())
                         }
@@ -156,15 +158,15 @@ internal fun MusicLocalScreen(
                             drive.busy -> Unit
                             drive.signIn != null -> MusicDriveUploader.cancelSignIn()
                             drive.connected -> {
-                                if (tracks.isNotEmpty()) MusicDriveUploader.uploadAll(context)
+                                if (visibleTracks.isNotEmpty()) MusicDriveUploader.uploadAll(context)
                             }
                             else -> MusicDriveUploader.connect(context)
                         }
                     }
                 )
-                if (hasPermission && tracks.isNotEmpty()) {
+                if (hasPermission && visibleTracks.isNotEmpty()) {
                     Text(
-                        text = stringResource(R.string.music_stage_local_count, tracks.size),
+                        text = stringResource(R.string.music_stage_local_count, visibleTracks.size),
                         color = StageInk3,
                         fontSize = 26.msp,
                         maxLines = 1
@@ -178,7 +180,7 @@ internal fun MusicLocalScreen(
                 Box(Modifier.padding(horizontal = panelInset).padding(bottom = 16.dp)) {
                     LocalSharePanel(
                         share = share,
-                        trackCount = tracks.size,
+                        trackCount = visibleTracks.size,
                         hasPermission = hasPermission,
                         onStart = {
                             if (hasPermission) {
@@ -198,7 +200,7 @@ internal fun MusicLocalScreen(
                 Box(Modifier.padding(horizontal = panelInset).padding(bottom = 16.dp)) {
                     LocalDrivePanel(
                         state = drive,
-                        trackCount = tracks.size,
+                        trackCount = visibleTracks.size,
                         onConnect = { MusicDriveUploader.connect(context) },
                         onCancel = { MusicDriveUploader.cancelSignIn() },
                         onUpload = { MusicDriveUploader.uploadAll(context) },
@@ -263,7 +265,7 @@ internal fun MusicLocalScreen(
                     }
                 )
             }
-        } else if (tracks.isEmpty()) {
+        } else if (visibleTracks.isEmpty()) {
             item(key = "local-empty") {
                 StageEmpty(
                     icon = Icons.Default.Usb,
@@ -280,7 +282,7 @@ internal fun MusicLocalScreen(
                 )
             }
         } else {
-            stageTwoColumnItems("local-song", tracks, inset = StageFrameX) { index, song ->
+            stageTwoColumnItems("local-song", visibleTracks, inset = StageFrameX) { index, song ->
                 StageTrackRow(
                     title = song.title,
                     artist = song.artist,
@@ -289,7 +291,7 @@ internal fun MusicLocalScreen(
                     playing = playback.song?.videoId == song.videoId,
                     menuSong = song,
                     onFocus = { washSeed = song.thumbnailUrl ?: "local" },
-                    onClick = { onPlay(tracks, index) }
+                    onClick = { onPlay(visibleTracks, index) }
                 )
             }
         }

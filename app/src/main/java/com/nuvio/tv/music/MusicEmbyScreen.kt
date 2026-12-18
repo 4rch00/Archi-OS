@@ -55,12 +55,16 @@ internal fun MusicEmbyScreen(
     StageWashEffect("emby") { "emby" }
     val context = LocalContext.current
     val config by MusicEmby.config.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     var folderPath by remember { mutableStateOf<List<EmbyFolder>>(emptyList()) }
     var entries by remember { mutableStateOf<List<EmbyEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }
     var showSetup by remember { mutableStateOf(false) }
+    val visibleEntries = remember(entries, dislikedKeys) {
+        entries.filter { entry -> entry.isFolder || entry.song?.isDisliked(dislikedKeys) != true }
+    }
     val closeFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -166,14 +170,14 @@ internal fun MusicEmbyScreen(
                     Spacer(Modifier.height(10.dp))
                     PillButton("Try again") { reload++ }
                 }
-                entries.isEmpty() -> CenteredMessage(
+                visibleEntries.isEmpty() -> CenteredMessage(
                     if (folderPath.isEmpty()) "No folders shared with this user." else "This folder is empty."
                 )
                 else -> LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(entries, key = { _, entry -> entry.id }) { _, entry ->
+                    itemsIndexed(visibleEntries, key = { _, entry -> entry.id }) { _, entry ->
                         EmbyEntryRow(
                             entry = entry,
                             playing = entry.song?.videoId == playbackSongId,
@@ -181,7 +185,7 @@ internal fun MusicEmbyScreen(
                                 if (entry.isFolder) {
                                     folderPath = folderPath + EmbyFolder(entry.id, entry.name)
                                 } else {
-                                    val songs = entries.mapNotNull { it.song }
+                                    val songs = visibleEntries.mapNotNull { it.song }
                                     val index = songs.indexOfFirst { it.videoId == entry.song?.videoId }
                                     if (index >= 0) onPlay(songs, index)
                                 }

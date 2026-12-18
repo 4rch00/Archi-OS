@@ -105,12 +105,23 @@ internal fun MusicLibraryScreen(
 ) {
     val playback by MusicPlayer.stableState.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     var filter by remember { mutableStateOf(LibraryFilter.LIKED) }
     val contentState = rememberLazyListState()
     var washSeed by remember { mutableStateOf<String?>(null) }
     StageWashEffect(filter) { washSeed }
 
-    val downloadedSongs = remember(downloads.completed) { downloads.completed.map { it.song } }
+    val completedDownloads = remember(downloads.completed, dislikedKeys) {
+        downloads.completed.filterNot { it.song.isDisliked(dislikedKeys) }
+    }
+    val activeDownloads = remember(downloads.active, dislikedKeys) {
+        downloads.active.filterNot { it.song.isDisliked(dislikedKeys) }
+    }
+    val startingDownloads = remember(downloads.starting, dislikedKeys) {
+        downloads.starting.values.count { !it.isDisliked(dislikedKeys) }
+    }
+    val downloadedSongs = remember(completedDownloads) { completedDownloads.map { it.song } }
+    val downloadedBytes = remember(completedDownloads) { completedDownloads.sumOf { it.totalBytes } }
     val likedCount = liked.size + accountLiked.size
     val playlistCount = playlists.size + accountPlaylists.size
     val signedIn = accountName != null
@@ -143,7 +154,7 @@ internal fun MusicLibraryScreen(
                         LibraryFilter.PLAYLISTS -> playlistCount
                         LibraryFilter.ARTISTS -> accountArtists.size
                         LibraryFilter.RECENTS -> recents.size
-                        LibraryFilter.DOWNLOADS -> downloads.completed.size
+                        LibraryFilter.DOWNLOADS -> completedDownloads.size
                     },
                     selected = filter == entry,
                     onClick = { filter = entry }
@@ -239,10 +250,10 @@ internal fun MusicLibraryScreen(
                     val note = when {
                         filter == LibraryFilter.DOWNLOADS && downloadedSongs.isNotEmpty() ->
                             stringResource(R.string.music_stage_songs_count, downloadedSongs.size) +
-                                " · " + formatDownloadBytes(downloads.totalBytes)
+                                " · " + formatDownloadBytes(downloadedBytes)
                         filter == LibraryFilter.DOWNLOADS &&
-                            downloads.active.size + downloads.starting.size > 0 ->
-                            "${downloads.active.size + downloads.starting.size} downloading"
+                            activeDownloads.size + startingDownloads > 0 ->
+                            "${activeDownloads.size + startingDownloads} downloading"
                         signedIn -> accountName
                         else -> null
                     }

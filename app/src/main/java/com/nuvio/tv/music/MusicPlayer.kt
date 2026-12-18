@@ -261,28 +261,60 @@ object MusicPlayer {
         val nowDisliked = !MusicSettings.isDisliked(key)
         MusicSettings.setDisliked(key, nowDisliked)
         if (!nowDisliked) return false
-        purgeDislikedUpcoming()
-        val current = _state.value
-        if (current.song?.videoId == song.videoId) {
-            if (current.queue.size <= 1) {
-                player?.pause()
-                _state.update { it.copy(isPlaying = false) }
-                persistQueue()
-            } else {
-                next()
-            }
-        }
+        purgeDislikedQueue()
         return true
     }
 
-    private fun purgeDislikedUpcoming() {
+    /**
+     * Removes every disliked song from the queue. When the track that was playing is one of them,
+     * playback moves to the next surviving track, or stops and clears the player if none is left.
+     */
+    private fun purgeDislikedQueue() {
         val current = _state.value
         val playing = current.queue.getOrNull(current.index)
-        val kept = current.queue.filterIndexed { i, s -> i == current.index || !s.isDisliked() }
-        if (kept.size == current.queue.size) return
-        val newIndex = if (playing == null) 0 else kept.indexOfFirst { it === playing }.coerceAtLeast(0)
-        _state.update { it.copy(queue = kept, index = newIndex) }
-        originalQueue = originalQueue.filterNot { it.isDisliked() && it.videoId != playing?.videoId }
+        val playingIsDisliked = playing?.isDisliked() == true
+        val kept = current.queue.filterNot { it.isDisliked() }
+        originalQueue = originalQueue.filterNot { it.isDisliked() }
+        if (kept.isEmpty()) {
+            stopAfterDislike()
+            return
+        }
+        if (!playingIsDisliked) {
+            val newIndex = kept.indexOfFirst { it === playing }.coerceAtLeast(0)
+            if (kept.size != current.queue.size || newIndex != current.index) {
+                _state.update { it.copy(queue = kept, index = newIndex) }
+            }
+            persistQueue()
+            return
+        }
+        val next = current.queue.drop(current.index + 1).firstOrNull { !it.isDisliked() }
+        val nextIndex = next?.let { song -> kept.indexOfFirst { it === song } }
+            ?.takeIf { it >= 0 }
+            ?: current.index.coerceIn(0, kept.lastIndex)
+        _state.update { it.copy(queue = kept, index = nextIndex) }
+        playCurrent()
+    }
+
+    /** No playable track is left after a dislike: clear what Now Playing and the queue show. */
+    private fun stopAfterDislike() {
+        resolutionJob?.cancel()
+        prefetchJob?.cancel()
+        videoJob?.cancel()
+        fadeJob?.cancel()
+        fadeOutStarted = false
+        player?.volume = 1f
+        player?.stop()
+        player?.clearMediaItems()
+        val current = _state.value
+        _state.value = State(
+            repeatMode = current.repeatMode,
+            shuffle = current.shuffle,
+            sleepTimerMinutes = current.sleepTimerMinutes,
+            sleepTimerRemainingMs = current.sleepTimerRemainingMs
+        )
+        originalQueue = emptyList()
+        resumeVideoId = null
+        resumePositionMs = 0L
         persistQueue()
     }
 
@@ -583,14 +615,20 @@ object MusicPlayer {
         }
         if (enabled == current.shuffle) return
         if (enabled) {
-            val source = originalQueue.ifEmpty { current.queue }
+            val source = originalQueue.ifEmpty { current.queue }.filterNot { it.isDisliked() }
             val rest = source.filterNot { it.videoId == song.videoId }.shuffled()
             _state.update {
                 it.copy(shuffle = true, queue = listOf(song) + rest, index = 0)
             }
         } else {
-            val restored = originalQueue.ifEmpty { current.queue }
-            val at = restored.indexOfFirst { it.videoId == song.videoId }.coerceAtLeast(0)
+            val restored = originalQueue.filterNot { it.isDisliked() }
+                .ifEmpty { current.queue.filterNot { it.isDisliked() } }
+            if (restored.isEmpty()) {
+                stopAfterDislike()
+                return
+            }
+            val at = restored.indexOfFirst { it.videoId == song.videoId }
+                .takeIf { it >= 0 } ?: 0
             _state.update {
                 it.copy(shuffle = false, queue = restored, index = at)
             }
@@ -774,6 +812,10 @@ object MusicPlayer {
 
     private fun playCurrent() {
         val song = _state.value.queue.getOrNull(_state.value.index) ?: return
+        if (song.isDisliked()) {
+            purgeDislikedQueue()
+            return
+        }
         val p = player ?: return
         val paused = startPaused
         startPaused = false
@@ -1101,9 +1143,16 @@ object MusicPlayer {
     private fun restoreQueue(app: Context) {
         if (_state.value.queue.isNotEmpty()) return
         val restored = MusicQueueStore.restore(app) ?: return
-        val songs = restored.songs.filter { !it.isDisliked() }
-        if (songs.isEmpty()) return
-        val index = restored.index.coerceIn(0, songs.lastIndex)
+        if (restored.songs.isEmpty()) return
+        val originalIndex = restored.index.coerceIn(0, restored.songs.lastIndex)
+        val keptWithIndex = restored.songs.mapIndexedNotNull { i, s ->
+            if (s.isDisliked()) null else i to s
+        }
+        if (keptWithIndex.isEmpty()) return
+        // Keep the saved track, or move to the next one when it has since been disliked.
+        val picked = keptWithIndex.firstOrNull { it.first >= originalIndex } ?: keptWithIndex.first()
+        val songs = keptWithIndex.map { it.second }
+        val index = songs.indexOfFirst { it.videoId == picked.second.videoId }.coerceAtLeast(0)
         val song = songs[index]
         val duration = song.durationMillis().takeIf { it > 0L } ?: restored.durationMs
         val savedPosition = restored.positionMs.coerceAtLeast(0L)

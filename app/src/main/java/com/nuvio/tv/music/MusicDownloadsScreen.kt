@@ -80,12 +80,23 @@ internal fun MusicDownloadsScreen(
     val context = LocalContext.current
     val downloads by MusicDownloads.state.collectAsState()
     val playback by MusicPlayer.stableState.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     val closeFocus = remember { FocusRequester() }
     val firstRowFocus = remember { FocusRequester() }
     var firstRowAssigned by remember { mutableStateOf(false) }
-    val completed = downloads.completed
-    val active = downloads.active
-    val failed = downloads.failed
+    val completed = remember(downloads.completed, dislikedKeys) {
+        downloads.completed.filterNot { it.song.isDisliked(dislikedKeys) }
+    }
+    val active = remember(downloads.active, dislikedKeys) {
+        downloads.active.filterNot { it.song.isDisliked(dislikedKeys) }
+    }
+    val failed = remember(downloads.failed, dislikedKeys) {
+        downloads.failed.filterNot { it.song.isDisliked(dislikedKeys) }
+    }
+    val starting = remember(downloads.starting, dislikedKeys) {
+        downloads.starting.filterValues { !it.isDisliked(dislikedKeys) }
+    }
+    val completedBytes = remember(completed) { completed.sumOf { it.totalBytes } }
     val freeBytes = remember(downloads.items) {
         runCatching {
             val root = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
@@ -130,8 +141,8 @@ internal fun MusicDownloadsScreen(
                         text = buildString {
                             append("${completed.size} track")
                             if (completed.size != 1) append("s")
-                            if (downloads.totalBytes > 0) {
-                                append(" · ${formatDownloadBytes(downloads.totalBytes)}")
+                            if (completedBytes > 0) {
+                                append(" · ${formatDownloadBytes(completedBytes)}")
                             }
                             if (freeBytes > 0) {
                                 append(" · ${formatDownloadBytes(freeBytes)} free")
@@ -174,17 +185,17 @@ internal fun MusicDownloadsScreen(
                 DownloadsNotice(icon = Icons.Default.Close, text = message, error = true)
             }
 
-            if (downloads.starting.isNotEmpty()) {
+            if (starting.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 DownloadsNotice(
                     icon = Icons.Default.Download,
-                    text = stringResource(R.string.music_downloads_preparing, downloads.starting.size)
+                    text = stringResource(R.string.music_downloads_preparing, starting.size)
                 )
             }
 
             Spacer(Modifier.height(14.dp))
 
-            if (downloads.items.isEmpty() && downloads.starting.isEmpty()) {
+            if (active.isEmpty() && failed.isEmpty() && completed.isEmpty() && starting.isEmpty()) {
                 DownloadsEmptyState(Modifier.fillMaxSize())
             } else {
                 LazyColumn(
@@ -192,7 +203,7 @@ internal fun MusicDownloadsScreen(
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (active.isNotEmpty() || downloads.starting.isNotEmpty()) {
+                    if (active.isNotEmpty() || starting.isNotEmpty()) {
                         item(key = "downloads-active-header") {
                             DownloadsSectionHeader(
                                 icon = Icons.Default.Download,

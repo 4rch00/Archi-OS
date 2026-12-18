@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,10 +70,11 @@ private fun DiscoverStage(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     val weekly = curation.discoverWeekly?.takeIf { it.tracks.isNotEmpty() }
     val radar = curation.releaseRadar
     // Songs you played a lot, a while ago. Needs a few of them before it is worth a card.
-    val capsule = remember {
+    val capsule = remember(dislikedKeys) {
         MusicListeningStore.timeCapsule().map {
             Song(
                 videoId = it.videoId,
@@ -80,7 +82,7 @@ private fun DiscoverStage(
                 artist = it.artist,
                 thumbnailUrl = "https://i.ytimg.com/vi/${it.videoId}/hqdefault.jpg"
             )
-        }.takeIf { it.size >= 5 }.orEmpty()
+        }.withoutDislikedSongs(dislikedKeys).takeIf { it.size >= 5 }.orEmpty()
     }
     val hasMixes = weekly != null || radar.isNotEmpty() || capsule.isNotEmpty()
     val hasFans = curation.fansAlsoLike.isNotEmpty()

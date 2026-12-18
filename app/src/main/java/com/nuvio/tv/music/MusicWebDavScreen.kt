@@ -74,6 +74,7 @@ internal fun MusicWebDavScreen(
     StageWashEffect("webdav") { "webdav" }
     val context = LocalContext.current
     val config by MusicWebDav.config.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     val closeFocus = remember { FocusRequester() }
     var editing by remember { mutableStateOf(false) }
     var showPhone by remember { mutableStateOf(false) }
@@ -82,6 +83,12 @@ internal fun MusicWebDavScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    val visibleEntries = remember(entries, dislikedKeys) {
+        entries.filter { entry ->
+            entry.isDirectory || !MusicWebDav.isAudio(entry.name) ||
+                !webDavSong(entry).isDisliked(dislikedKeys)
+        }
+    }
 
     LaunchedEffect(Unit) {
         MusicWebDav.init(context)
@@ -178,7 +185,7 @@ internal fun MusicWebDavScreen(
                 )
             } else {
                 WebDavBrowser(
-                    entries = entries,
+                    entries = visibleEntries,
                     loading = loading,
                     error = error,
                     browseUrl = browseUrl,
@@ -190,12 +197,12 @@ internal fun MusicWebDavScreen(
                     },
                     onFolder = { browseUrl = it.url },
                     onFile = { entry ->
-                        val audio = entries.filter { !it.isDirectory && MusicWebDav.isAudio(it.name) }
+                        val audio = visibleEntries.filter { !it.isDirectory && MusicWebDav.isAudio(it.name) }
                         val index = audio.indexOfFirst { it.url == entry.url }
                         if (index >= 0) onPlay(audio.map(::webDavSong), index)
                     },
                     onPlayAll = {
-                        val audio = entries.filter { !it.isDirectory && MusicWebDav.isAudio(it.name) }
+                        val audio = visibleEntries.filter { !it.isDirectory && MusicWebDav.isAudio(it.name) }
                         if (audio.isNotEmpty()) onPlay(audio.map(::webDavSong), 0)
                     },
                     onRetry = { reload++ }

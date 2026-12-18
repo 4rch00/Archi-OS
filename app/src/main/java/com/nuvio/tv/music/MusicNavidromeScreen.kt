@@ -631,6 +631,8 @@ private fun AlbumDetailContent(
     onBack: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
 ) {
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val songs = remember(detail.songs, dislikedKeys) { detail.songs.withoutDislikedSongs(dislikedKeys) }
     Column(modifier) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         NavidromeBackButton(onBack)
@@ -660,7 +662,7 @@ private fun AlbumDetailContent(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${detail.songs.size} tracks",
+                text = "${songs.size} tracks",
                 color = MusicPalette.textMuted,
                 fontSize = 10.sp
             )
@@ -669,12 +671,12 @@ private fun AlbumDetailContent(
             icon = Icons.Default.PlayArrow,
             label = stringResource(R.string.music_play_album),
             primary = true,
-            onClick = { if (detail.songs.isNotEmpty()) onPlay(detail.songs, 0) }
+            onClick = { if (songs.isNotEmpty()) onPlay(songs, 0) }
         )
     }
     Spacer(Modifier.height(10.dp))
     NavidromeSongList(
-        songs = detail.songs,
+        songs = songs,
         loading = loading,
         error = error,
         playback = playback,
@@ -696,6 +698,8 @@ private fun PlaylistDetailContent(
     onPlay: (List<Song>, Int) -> Unit,
     onSave: () -> Unit
 ) {
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val songs = remember(detail.songs, dislikedKeys) { detail.songs.withoutDislikedSongs(dislikedKeys) }
     Column(modifier) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         NavidromeBackButton(onBack)
@@ -727,7 +731,7 @@ private fun PlaylistDetailContent(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${detail.songs.size} tracks",
+                text = "${songs.size} tracks",
                 color = MusicPalette.textMuted,
                 fontSize = 10.sp
             )
@@ -739,7 +743,7 @@ private fun PlaylistDetailContent(
             icon = Icons.Default.PlayArrow,
             label = stringResource(R.string.music_play),
             primary = true,
-            onClick = { if (detail.songs.isNotEmpty()) onPlay(detail.songs, 0) }
+            onClick = { if (songs.isNotEmpty()) onPlay(songs, 0) }
         )
         Spacer(Modifier.width(8.dp))
         NavidromePill(
@@ -750,7 +754,7 @@ private fun PlaylistDetailContent(
     }
     Spacer(Modifier.height(10.dp))
     NavidromeSongList(
-        songs = detail.songs,
+        songs = songs,
         loading = loading,
         error = error,
         playback = playback,

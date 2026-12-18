@@ -111,7 +111,9 @@ private fun Song.hasMusicVideo(): Boolean =
 fun MusicScreen(
     viewModel: MusicViewModel = hiltViewModel()
 ) {
-    val state by viewModel.state.collectAsState()
+    val rawState by viewModel.state.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val state = remember(rawState, dislikedKeys) { rawState.withoutDisliked(dislikedKeys) }
     val playback by MusicPlayer.stableState.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
     val recents by MusicLibrary.recents.collectAsState()
@@ -133,6 +135,17 @@ fun MusicScreen(
     var musicVideo by remember { mutableStateOf<MusicVideoRequest?>(null) }
     var musicVideoMinimized by remember { mutableStateOf(false) }
     val musicVideoPosition = remember { longArrayOf(0L) }
+    var nowPlayingHadSong by remember { mutableStateOf(false) }
+    LaunchedEffect(showNowPlaying, playback.song) {
+        if (!showNowPlaying) {
+            nowPlayingHadSong = false
+        } else if (playback.song != null) {
+            nowPlayingHadSong = true
+        } else if (nowPlayingHadSong) {
+            nowPlayingHadSong = false
+            showNowPlaying = false
+        }
+    }
     val currentMusicVideo by rememberUpdatedState(musicVideo)
     var showSettings by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
@@ -176,7 +189,22 @@ fun MusicScreen(
     val dockFocus = remember { FocusRequester() }
     val openNuvioSidebar = LocalOpenSidebar.current
     val sidebarExpanded = LocalSidebarExpanded.current
-    val openPlaylist = playlists.firstOrNull { it.id == openPlaylistId }
+    val likedSongs = remember(liked, dislikedKeys) {
+        liked.map { it.toSong() }.withoutDislikedSongs(dislikedKeys)
+    }
+    val recentSongs = remember(recents, dislikedKeys) {
+        recents.map { it.toSong() }.withoutDislikedSongs(dislikedKeys)
+    }
+    val visiblePlaylists = remember(playlists, dislikedKeys) {
+        playlists.map { it.withoutDisliked(dislikedKeys) }
+    }
+    val visiblePins = remember(pins, dislikedKeys) {
+        pins.withoutDislikedShelfItems(dislikedKeys)
+    }
+    val visibleGemini = remember(gemini, dislikedKeys) {
+        gemini.withoutDisliked(dislikedKeys)
+    }
+    val openPlaylist = visiblePlaylists.firstOrNull { it.id == openPlaylistId }
     val view = LocalView.current
 
     // A TV treats a paused video surface as idle and starts its screensaver. Keep the window
@@ -674,7 +702,7 @@ fun MusicScreen(
                         state = state.detail,
                         onBack = viewModel::closeDetail,
                         onPlay = { index ->
-                            viewModel.playDetail(index)
+                            play(state.detail.songs, index)
                             showNowPlaying = true
                         },
                         onRetry = {
@@ -705,11 +733,11 @@ fun MusicScreen(
                         onShelfItemClick = ::openShelfItem,
                         onLoadMore = viewModel::loadMoreHome,
                         onRetry = viewModel::loadHome,
-                        recentSongs = recents.map { it.toSong() },
-                        localPlaylists = playlists,
+                        recentSongs = recentSongs,
+                        localPlaylists = visiblePlaylists,
                         accountPlaylists = state.accountLibrary.playlists,
                         homeRows = homeRows,
-                        gemini = gemini,
+                        gemini = visibleGemini,
                         onPlayCurated = { songs, index -> play(songs, index) },
                         onPlayMix = { mix -> play(mix.tracks, 0) },
                         onOpenLocalPlaylist = { playlist ->
@@ -733,7 +761,7 @@ fun MusicScreen(
                             viewModel.openMood(mood)
                         },
                         onChartClick = ::openShelfItem,
-                        pinned = pins
+                        pinned = visiblePins
                     ) }
                     state.tab == MusicTab.DISCOVER || state.tab == MusicTab.EXPLORE -> StageCombinedPages(
                         enabled = combinePages,
@@ -793,9 +821,9 @@ fun MusicScreen(
                             }
                         )
                     state.tab == MusicTab.LIBRARY -> MusicLibraryScreen(
-                        liked = liked.map { it.toSong() },
-                        recents = recents.map { it.toSong() },
-                        playlists = playlists,
+                        liked = likedSongs,
+                        recents = recentSongs,
+                        playlists = visiblePlaylists,
                         accountName = account.accountName,
                         accountLiked = state.accountLibrary.liked,
                         accountPlaylists = state.accountLibrary.playlists,
@@ -833,10 +861,10 @@ fun MusicScreen(
                             openPlaylistId = created.id
                         },
                         onPlayLiked = { index ->
-                            play(liked.map { it.toSong() }, index)
+                            play(likedSongs, index)
                         },
                         onPlayRecents = { index ->
-                            play(recents.map { it.toSong() }, index)
+                            play(recentSongs, index)
                         },
                         onOpenPlaylist = { playlist -> openPlaylistId = playlist.id },
                         onOpenDownloads = { showDownloads = true },
