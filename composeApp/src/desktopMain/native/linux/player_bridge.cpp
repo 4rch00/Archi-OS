@@ -123,6 +123,20 @@ struct Player {
     // attached — WKWebView/WebView2 parity — so the page's own keydown
     // shortcuts work instead of a Kotlin-side reimplementation.
     Window savedFocusXid = 0;
+    // Pending audio streams for mpv's audio-add (OneTube/YouTube separate audio,
+    // extra audio tracks, music-video swaps). audio-add is rejected while the
+    // current file is still opening, so requests are queued here and retried on
+    // the snapshot/GTK polls once mpv reports a duration. Written from JNI
+    // caller threads and the GTK timer thread -> guarded by audioMutex.
+    std::mutex audioMutex;
+    std::string pendingAudioUrl;
+    struct PendingAudioTrack {
+        std::string url;
+        std::string title;
+        std::string language;
+        bool selected;
+    };
+    std::vector<PendingAudioTrack> pendingExtraAudioTracks;
 };
 
 // ---- Player liveness -----------------------------------------------------
@@ -302,6 +316,96 @@ bool playerLoading(Player *p) {
 
 void mpvSetDouble(mpv_handle *mpv, const char *name, double value) {
     mpv_set_property(mpv, name, MPV_FORMAT_DOUBLE, &value);
+}
+
+// ---- audio helpers (Windows bridge parity) --------------------------------
+
+// Sets one mpv property by name (runtime player settings, e.g. cache-pause).
+void setStringProperty(Player *p, const std::string &name, const std::string &value) {
+    if (!p || !p->mpv || name.empty()) return;
+    mpv_set_property_string(p->mpv, name.c_str(), value.c_str());
+}
+
+/**
+ * `audio-add` is rejected while the video is still being opened. Keep the
+ * URLs queued and retry on the snapshot / GTK polls once mpv reports a
+ * duration. Takes audioMutex itself; callers must not hold it.
+ */
+void applyPendingAudio(Player *p) {
+    if (!p) return;
+    std::lock_guard<std::mutex> lock(p->audioMutex);
+    if (!p->mpv) return;
+    if (p->pendingAudioUrl.empty() && p->pendingExtraAudioTracks.empty()) return;
+    if (mpvGetDouble(p->mpv, "duration") <= 0.0) return;
+    if (!p->pendingAudioUrl.empty()) {
+        const char *command[] = {"audio-add", p->pendingAudioUrl.c_str(), "select", nullptr};
+        if (mpv_command(p->mpv, command) < 0) return;
+        p->pendingAudioUrl.clear();
+    }
+    for (auto it = p->pendingExtraAudioTracks.begin(); it != p->pendingExtraAudioTracks.end();) {
+        const char *command[] = {
+            "audio-add",
+            it->url.c_str(),
+            it->selected ? "select" : "auto",
+            it->title.c_str(),
+            it->language.c_str(),
+            nullptr
+        };
+        if (mpv_command(p->mpv, command) >= 0) {
+            it = p->pendingExtraAudioTracks.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void addAudioFile(Player *p, const std::string &audioUrl) {
+    if (!p || audioUrl.empty()) return;
+    {
+        std::lock_guard<std::mutex> lock(p->audioMutex);
+        p->pendingAudioUrl = audioUrl;
+    }
+    applyPendingAudio(p);
+}
+
+void addAudioTrack(Player *p, const std::string &url, const std::string &title,
+                   const std::string &language, bool selected) {
+    if (!p || url.empty()) return;
+    {
+        std::lock_guard<std::mutex> lock(p->audioMutex);
+        p->pendingExtraAudioTracks.push_back(Player::PendingAudioTrack{url, title, language, selected});
+    }
+    applyPendingAudio(p);
+}
+
+/**
+ * Loads a different stream into this same player (same window, no new player).
+ * Used to switch between the music's audio and its video without recreating
+ * the surface. Mirrors the Windows bridge: loadfile with a start= option,
+ * queue any separate audio stream, and toggle cache-pause for split audio.
+ */
+void swapSource(Player *p, const std::string &url, const std::string &audioUrl,
+                long long startMs, bool playWhenReady) {
+    if (!p || url.empty()) return;
+    mpv_handle *mpv = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(p->audioMutex);
+        if (!p->mpv) return;
+        mpv = p->mpv;
+        p->pendingAudioUrl.clear();
+        p->pendingExtraAudioTracks.clear();
+        long long safeStart = startMs < 0 ? 0 : startMs;
+        char startBuffer[64];
+        snprintf(startBuffer, sizeof(startBuffer), "start=%.3f", (double)safeStart / 1000.0);
+        const char *command[] = {"loadfile", url.c_str(), "replace", "-1", startBuffer, nullptr};
+        mpv_command(mpv, command);
+        p->pendingAudioUrl = audioUrl;
+        // Music video (separate audio and video streams): keep the audio playing while the picture
+        // refills after a seek, instead of pausing both for the cache. Plain audio goes back to the default.
+        mpv_set_property_string(mpv, "cache-pause", audioUrl.empty() ? "yes" : "no");
+    }
+    p->ended.store(false);
+    mpvSetFlag(mpv, "pause", !playWhenReady);
 }
 
 // mpv http-header-fields wants a comma-separated list; commas and
@@ -873,6 +977,9 @@ std::string buildTracksJson(mpv_handle *mpv, const char *wantedType) {
 gboolean pushPlayerUpdate(gpointer data) {
     auto *player = static_cast<Player *>(data);
     if (!playerAlive(player)) return G_SOURCE_REMOVE;
+    // Retry queued audio-add requests once the file has opened (mpv reports a
+    // duration). Runs on the GTK thread every 200ms for the player's lifetime.
+    applyPendingAudio(player);
     if (!player->webview || !player->mpv) return G_SOURCE_CONTINUE;
     // Keep the (redirected, invisible) overlay window topmost so pointer/click
     // events reach it instead of mpv's video window below. Redirection keeps it
@@ -1865,6 +1972,9 @@ JNIEXPORT jfloat JNICALL NP(volume)(JNIEnv *, jobject, jlong handle) {
 JNIEXPORT jlong JNICALL NP(durationMs)(JNIEnv *, jobject, jlong handle) {
     Player *p = asPlayer(handle);
     if (!p) return 0;
+    // Pending audio streams attach as soon as mpv knows the duration, even if
+    // the controls overlay timer is not running yet.
+    applyPendingAudio(p);
     return static_cast<jlong>(mpvGetDouble(p->mpv, "duration") * 1000.0);
 }
 
@@ -1886,6 +1996,7 @@ JNIEXPORT jlong JNICALL NP(bufferedPositionMs)(JNIEnv *, jobject, jlong handle) 
 JNIEXPORT jboolean JNICALL NP(isLoading)(JNIEnv *, jobject, jlong handle) {
     Player *p = asPlayer(handle);
     if (!p) return JNI_TRUE;
+    applyPendingAudio(p);
     return playerLoading(p) ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -1963,6 +2074,38 @@ JNIEXPORT void JNICALL NP(setAudioLanguages)(JNIEnv *env, jobject, jlong handle,
     std::string value = jstringToUtf8(env, languages);
     mpv_set_property_string(p->mpv, "alang", value.c_str());
     mpv_set_property_string(p->mpv, "aid", "auto");
+}
+
+JNIEXPORT void JNICALL NP(setStringProperty)(JNIEnv *env, jobject, jlong handle, jstring name, jstring value) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    std::string propertyName = jstringToUtf8(env, name);
+    std::string propertyValue = jstringToUtf8(env, value);
+    setStringProperty(p, propertyName, propertyValue);
+}
+
+JNIEXPORT void JNICALL NP(setAudioFile)(JNIEnv *env, jobject, jlong handle, jstring url) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    addAudioFile(p, jstringToUtf8(env, url));
+}
+
+JNIEXPORT void JNICALL NP(swapSource)(
+    JNIEnv *env, jobject, jlong handle, jstring url, jstring audioUrl, jlong startMs,
+    jboolean playWhenReady) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    swapSource(p, jstringToUtf8(env, url), jstringToUtf8(env, audioUrl),
+               static_cast<long long>(startMs), playWhenReady == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL NP(addAudioTrack)(
+    JNIEnv *env, jobject, jlong handle, jstring url, jstring title, jstring language,
+    jboolean select) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    addAudioTrack(p, jstringToUtf8(env, url), jstringToUtf8(env, title),
+                  jstringToUtf8(env, language), select == JNI_TRUE);
 }
 
 JNIEXPORT void JNICALL NP(selectSubtitleTrack)(JNIEnv *, jobject, jlong handle, jint trackId) {
