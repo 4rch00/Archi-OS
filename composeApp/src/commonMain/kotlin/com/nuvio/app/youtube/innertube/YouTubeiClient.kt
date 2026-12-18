@@ -2,6 +2,8 @@ package com.nuvio.app.youtube.innertube
 
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.musicIoDispatcher
+import com.nuvio.app.youtube.account.YouTubeAccountFeeds
+import com.nuvio.app.youtube.account.YouTubeAccountManager
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
@@ -459,12 +461,19 @@ object YouTubei {
     private val defaultClient by lazy { YouTubeiClient() }
 
     /**
-     * Home feed (`browseId=FEwhat_to_watch`, ANDROID_VR). With a [continuation] token from the previous
-     * page this fetches the next page; if YouTube answers with an empty refresh token instead of shelves
-     * (possible when no visitor id was captured yet) the refresh token is followed once automatically.
+     * Home feed. When a YouTube account is signed in, the authenticated TV Home feed
+     * ([YouTubeAccountFeeds.home]) is tried first and used when it returns at least one non-empty
+     * shelf; otherwise (signed out, account fetch failed, or empty) this falls back to the
+     * anonymous ANDROID_VR feed (`browseId=FEwhat_to_watch`).
+     *
+     * With a [continuation] token from the previous page this fetches the next page; if YouTube
+     * answers with an empty refresh token instead of shelves (possible when no visitor id was
+     * captured yet) the refresh token is followed once automatically. Anonymous behavior is
+     * unchanged.
      */
     suspend fun home(continuation: String? = null): Result<YtHomeFeed> = ytResult {
         val token = continuation?.cleanOrNull()
+        accountHomeOrNull(token)?.let { return@ytResult it }
         val first = if (token == null) {
             defaultClient.browse(HOME_BROWSE_ID)
         } else {
@@ -479,6 +488,24 @@ object YouTubei {
             }
         }
         feed
+    }
+
+    /** Authenticated TV Home page, or null when signed out / failed / without any usable shelf. */
+    private suspend fun accountHomeOrNull(token: String?): YtHomeFeed? {
+        val signedIn = try {
+            YouTubeAccountManager.isSignedIn()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
+        if (!signedIn) return null
+        val feed = YouTubeAccountFeeds.home(token).getOrNull() ?: return null
+        val hasShelf = feed.shelves.any { shelf ->
+            shelf.videos.isNotEmpty() || shelf.shorts.isNotEmpty() ||
+                shelf.channels.isNotEmpty() || shelf.playlists.isNotEmpty()
+        }
+        return if (hasShelf) feed else null
     }
 
     /**

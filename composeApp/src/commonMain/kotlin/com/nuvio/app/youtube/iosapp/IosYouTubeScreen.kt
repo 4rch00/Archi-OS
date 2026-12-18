@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -73,6 +74,8 @@ import com.nuvio.app.features.youtube.YouTubePlayRequest
 import com.nuvio.app.youtube.YouTubeContinueWatchingRepository
 import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.YouTubeSettings
+import com.nuvio.app.youtube.account.YouTubeAccountFeeds
+import com.nuvio.app.youtube.account.YouTubeAccountManager
 import com.nuvio.app.youtube.innertube.YtChannelItem
 import com.nuvio.app.youtube.innertube.YtHomeShelf
 import com.nuvio.app.youtube.innertube.YtPlaylistItem
@@ -86,6 +89,7 @@ private sealed interface IosYtRoute {
     data class Channel(val state: IosChannelPageState) : IosYtRoute
     data class Playlist(val state: IosPlaylistPageState) : IosYtRoute
     data class Shorts(val state: IosShortsState) : IosYtRoute
+    data class Subscriptions(val state: IosSubscriptionsState) : IosYtRoute
     data object History : IosYtRoute
 }
 
@@ -115,7 +119,19 @@ fun IosYouTubeScreen(
     onPlay: (YouTubePlayRequest) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    // Load the stored YouTube account session before Home decides between the account and
+    // anonymous feeds. Safe and idempotent; Music's account UI reads the same manager.
+    remember { YouTubeAccountManager.ensureInitialized() }
+    val accountState by YouTubeAccountManager.state.collectAsState()
+    val signedIn = accountState.signedIn
+    val selectedAccountId = accountState.accounts.firstOrNull { it.selected }?.id
+    val accountKey = if (signedIn) {
+        "in:${selectedAccountId ?: -1}:${accountState.accountName.orEmpty()}"
+    } else {
+        "out"
+    }
     val homeState = remember { IosHomeFeedState() }
+    val subscriptionsState = remember { IosSubscriptionsState() }
     val searchState = remember { IosSearchState() }
     val pageStack = remember { mutableStateListOf<IosYtRoute>() }
     val homeListState = rememberLazyListState()
@@ -130,8 +146,19 @@ fun IosYouTubeScreen(
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
     val hideShorts = remember(settingsRevision) { YouTubeSettings.hideShorts() }
 
-    LaunchedEffect(Unit) {
-        homeState.loadInitial()
+    var lastAccountKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(accountKey) {
+        val initialLoad = lastAccountKey == null
+        lastAccountKey = accountKey
+        if (!initialLoad) {
+            // Sign-in / sign-out / account switch: drop account caches and any personalized or
+            // stale shelves, then reload Home (account feed when signed in, anonymous otherwise).
+            YouTubeAccountFeeds.invalidate()
+            subscriptionsState.reset()
+            homeState.reset()
+        }
+        launch { homeState.loadInitial() }
+        if (signedIn) launch { subscriptionsState.load() }
     }
 
     LaunchedEffect(Unit) {
@@ -281,6 +308,17 @@ fun IosYouTubeScreen(
                     onBack = popPage,
                     onOpenChannel = openChannel,
                 )
+                is IosYtRoute.Subscriptions -> IosYouTubeSubscriptionsScreen(
+                    state = route.state,
+                    scope = scope,
+                    onBack = popPage,
+                    onOpenVideo = openVideo,
+                    onOpenChannel = { channel ->
+                        openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                    },
+                    onOpenPlaylist = openPlaylist,
+                    onOpenShorts = openShorts,
+                )
                 IosYtRoute.History -> IosYouTubeHistoryScreen(
                     onBack = popPage,
                     onOpenEntry = { entry -> openVideo(entry.toVideoItem()) },
@@ -300,7 +338,11 @@ fun IosYouTubeScreen(
                         onTabSelected = { selectedTab = it },
                         onRefresh = {
                             when (selectedTab) {
-                                IosYouTubeTab.Home -> scope.launch { homeState.refresh() }
+                                IosYouTubeTab.Home -> scope.launch {
+                                    // Fresh account Home + Subscriptions; both drop cached account pages.
+                                    homeState.refresh()
+                                    if (signedIn) subscriptionsState.load(force = true)
+                                }
                                 IosYouTubeTab.Search -> scope.launch { searchState.refresh() }
                             }
                         },
@@ -319,6 +361,14 @@ fun IosYouTubeScreen(
                             bottomPadding = bottomPadding,
                             continueWatching = continueEntries,
                             hideShorts = hideShorts,
+                            signedIn = signedIn,
+                            subscriptionsState = subscriptionsState,
+                            onOpenSubscriptions = {
+                                if (pageStack.lastOrNull() !is IosYtRoute.Subscriptions) {
+                                    pageStack.add(IosYtRoute.Subscriptions(subscriptionsState))
+                                }
+                            },
+                            onRetrySubscriptions = { scope.launch { subscriptionsState.load(force = true) } },
                             onOpenVideo = openVideo,
                             onOpenContinue = openContinue,
                             onOpenChannel = { channel ->
@@ -518,8 +568,23 @@ private class IosHomeFeedState {
     var error by mutableStateOf<String?>(null)
     var loadMoreError by mutableStateOf<String?>(null)
 
+    private var generation = 0
     private var loadInFlight = false
     private var loadMoreInFlight = false
+
+    /** Clears Home for an account change; results of in-flight loads from the old account are dropped. */
+    fun reset() {
+        generation += 1
+        shelves = emptyList()
+        continuation = null
+        loaded = false
+        loading = false
+        loadingMore = false
+        error = null
+        loadMoreError = null
+        loadInFlight = false
+        loadMoreInFlight = false
+    }
 
     suspend fun loadInitial() {
         if (loaded || loadInFlight) return
@@ -528,6 +593,9 @@ private class IosHomeFeedState {
 
     suspend fun refresh() {
         if (loadInFlight) return
+        // A manual refresh should bypass the cached account Home feed (and invalidate any
+        // personalized page from a previous account/session) before requesting Home again.
+        YouTubeAccountFeeds.invalidate()
         fetchFirstPage()
     }
 
@@ -537,12 +605,15 @@ private class IosHomeFeedState {
     }
 
     private suspend fun fetchFirstPage() {
+        if (loadInFlight) return
+        val myGeneration = generation
         loadInFlight = true
         loading = true
         error = null
         loadMoreError = null
         try {
             val result = YouTubei.home()
+            if (myGeneration != generation) return
             result.fold(
                 onSuccess = { feed ->
                     shelves = feed.shelves
@@ -555,19 +626,23 @@ private class IosHomeFeedState {
                 },
             )
         } finally {
-            loading = false
-            loadInFlight = false
+            if (myGeneration == generation) {
+                loading = false
+                loadInFlight = false
+            }
         }
     }
 
     suspend fun loadMore() {
         if (loading || loadMoreInFlight) return
         val token = continuation?.takeIf { it.isNotBlank() } ?: return
+        val myGeneration = generation
         loadMoreInFlight = true
         loadingMore = true
         loadMoreError = null
         try {
             val result = YouTubei.home(token)
+            if (myGeneration != generation) return
             result.fold(
                 onSuccess = { feed ->
                     if (feed.shelves.isNotEmpty()) shelves = shelves + feed.shelves
@@ -583,8 +658,10 @@ private class IosHomeFeedState {
                 },
             )
         } finally {
-            loadingMore = false
-            loadMoreInFlight = false
+            if (myGeneration == generation) {
+                loadingMore = false
+                loadMoreInFlight = false
+            }
         }
     }
 }
@@ -596,6 +673,10 @@ private fun IosHomeTab(
     bottomPadding: Dp,
     continueWatching: List<YouTubeProgress.YouTubeContinueEntry>,
     hideShorts: Boolean,
+    signedIn: Boolean,
+    subscriptionsState: IosSubscriptionsState,
+    onOpenSubscriptions: () -> Unit,
+    onRetrySubscriptions: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     onOpenContinue: (YouTubeProgress.YouTubeContinueEntry) -> Unit,
     onOpenChannel: (YtChannelItem) -> Unit,
@@ -670,6 +751,19 @@ private fun IosHomeTab(
                     IosContinueWatchingRow(
                         entries = continueWatching,
                         onOpen = onOpenContinue,
+                    )
+                }
+            }
+            if (signedIn) {
+                item(key = "home-subscriptions") {
+                    IosSubscriptionsHomeRow(
+                        state = subscriptionsState,
+                        onOpenVideo = onOpenVideo,
+                        onOpenChannel = onOpenChannel,
+                        onOpenPlaylist = onOpenPlaylist,
+                        onOpenShorts = onOpenShorts,
+                        onViewMore = onOpenSubscriptions,
+                        onRetry = onRetrySubscriptions,
                     )
                 }
             }
