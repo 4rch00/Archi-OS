@@ -122,7 +122,7 @@ internal fun MainTabsDestination(
             !(appFullscreen && playerFullscreenPlayback) &&
             desktopNavigationLayout == DesktopNavigationLayout.Sidebar
         val useDesktopTopBar = isDesktop &&
-            !appFullscreen &&
+            !(appFullscreen && playerFullscreenPlayback) &&
             !useNativeBottomTabs &&
             !useDesktopSidebar &&
             activeSection != DesktopSection.MUSIC
