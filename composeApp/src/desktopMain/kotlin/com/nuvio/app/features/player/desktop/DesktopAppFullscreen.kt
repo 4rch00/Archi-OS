@@ -131,6 +131,11 @@ internal class DesktopAppFullscreenController {
                 .takeUnless { it == WindowPlacement.Fullscreen }
                 ?: WindowPlacement.Floating
             windowState.placement = WindowPlacement.Fullscreen
+            if (DesktopHostOs.current == DesktopHostOs.LINUX) {
+                // Same mutter fullscreen-state correction as a live toggle; restoring at
+                // startup bypasses toggle() otherwise.
+                enforceLinuxFullscreen(window, windowState)
+            }
         }
     }
 

@@ -486,8 +486,14 @@ internal class NativePlayerController(
     fun setKeepPlayingWhileBuffering(enabled: Boolean) {
         if (keepPlayingWhileBuffering == enabled) return
         val current = handle.takeIf { it != 0L } ?: return
-        keepPlayingWhileBuffering = enabled
-        NativePlayerBridge.setStringProperty(current, "cache-pause", if (enabled) "no" else "yes")
+        runCatching {
+            NativePlayerBridge.setStringProperty(current, "cache-pause", if (enabled) "no" else "yes")
+        }.onSuccess {
+            keepPlayingWhileBuffering = enabled
+        }.onFailure { error ->
+            // A bridge without setStringProperty must not kill the snapshot/poll coroutine.
+            log.w(error) { "setKeepPlayingWhileBuffering failed enabled=$enabled handle=$current" }
+        }
     }
 
     @Synchronized
