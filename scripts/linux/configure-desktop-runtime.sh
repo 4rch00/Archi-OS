@@ -2,10 +2,11 @@
 
 set -euo pipefail
 
+# Sentry upload/DSN values are optional: without them the build simply ships with crash
+# reporting disabled (the gradle build treats blank DSNs as "not configured" and skips
+# source-bundle uploads), so Linux builds work in repos that have no Sentry secrets.
 required_values=(
     LOCAL_PROPERTIES_BASE64
-    SENTRY_AUTH_TOKEN
-    SENTRY_DESKTOP_DSN
 )
 missing=()
 for value_name in "${required_values[@]}"; do

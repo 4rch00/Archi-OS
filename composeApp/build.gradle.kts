@@ -1427,6 +1427,10 @@ compose.desktop {
             }
             linux {
                 iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-one-icon.png"))
+                // jpackage package/install name: the app is called "Nuvio One", but package names
+                // cannot hold spaces. Upstream's helper scripts expect the install root
+                // (/opt/<packageName>) and package file prefixes to use this dashed form.
+                packageName = "nuvio-one"
                 debMaintainer = "contact@nuvio.tv"
                 shortcut = true
                 menuGroup = "Nuvio One"
@@ -1693,7 +1697,8 @@ if (isLinuxHost) {
         .matching { it.name == "packageDeb" || it.name == "packageReleaseDeb" }
         .configureEach {
             doLast {
-                val effectiveLinuxPackageName = linuxPackageName.orNull ?: packageName.get().lowercase()
+                val effectiveLinuxPackageName = linuxPackageName.orNull
+                    ?: packageName.get().lowercase().replace(Regex("[ _]"), "-")
                 val effectiveLinuxAppRelease = linuxAppRelease.orNull ?: "1"
                 val artifactPrefix =
                     "${effectiveLinuxPackageName}_${packageVersion.get()}-${effectiveLinuxAppRelease}_"
@@ -1719,7 +1724,8 @@ if (isLinuxHost) {
         .matching { it.name == "packageRpm" || it.name == "packageReleaseRpm" }
         .configureEach {
             doLast {
-                val effectiveLinuxPackageName = linuxPackageName.orNull ?: packageName.get().lowercase()
+                val effectiveLinuxPackageName = linuxPackageName.orNull
+                    ?: packageName.get().lowercase().replace(Regex("[ _]"), "-")
                 val effectiveLinuxAppRelease = linuxAppRelease.orNull ?: "1"
                 val artifactPrefix =
                     "${effectiveLinuxPackageName}-${packageVersion.get()}-${effectiveLinuxAppRelease}."
