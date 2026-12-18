@@ -9,7 +9,10 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -158,16 +161,19 @@ data class YtPlaybackUrls(
  * for a video id. It talks to the unofficial endpoint
  * `POST https://www.youtube.com/youtubei/v1/player` and asks for the raw player response.
  *
- * Two client configs are tried in order: IOS is the reliable primary (observed to return
- * playable direct-URL adaptive formats without PO tokens or signature deciphering for nearly
- * every video); ANDROID_VR (Quest 3) is the fallback and primary for some videos. If a client
- * answers but the video is not playable, the first parsed result is returned when every client
- * failed so callers can surface its playability status/reason. The User-Agent of the client
- * that answered is carried on [YtPlaybackUrls.headers] so MPV requests the stream URLs the
- * same way that client would.
+ * Requests carry a `visitorData` value bootstrapped from a TV/browse call: without one, YouTube
+ * answers most clients with `LOGIN_REQUIRED` ("Sign in to confirm you're not a bot"). The client
+ * configs are tried in order: VISIONOS (the Safari-identity client, whose bounded/open-range
+ * stream URLs are not cut off after the first minute), then IOS and ANDROID_VR (Quest 3) as
+ * fallbacks. If a client answers but the video is not playable, the first parsed result is
+ * returned when every client failed so callers can surface its playability status/reason. The
+ * User-Agent of the client that answered is carried on [YtPlaybackUrls.headers] so MPV requests
+ * the stream URLs the same way that client would.
  */
 object YtPlayerClient {
-    private const val ENDPOINT = "https://www.youtube.com/youtubei/v1/player"
+    private const val BASE_ENDPOINT = "https://www.youtube.com/youtubei/v1"
+    private const val PLAYER_ENDPOINT = "$BASE_ENDPOINT/player"
+    private const val BROWSE_ENDPOINT = "$BASE_ENDPOINT/browse"
     private const val UNTRACKED_AUDIO_TRACK_KEY = "\u0000untracked"
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -185,6 +191,7 @@ object YtPlayerClient {
     private data class ClientConfig(
         val clientName: String,
         val clientVersion: String,
+        val clientNameHeader: String,
         val apiKey: String,
         val userAgent: String,
         val deviceMake: String,
@@ -195,9 +202,23 @@ object YtPlayerClient {
     )
 
     private val CLIENTS = listOf(
+        // Safari-identity client: unlike IOS/ANDROID_VR, its googlevideo URLs serve the entire
+        // file to open-ended Range requests (what MPV sends) and are not cut off after ~60s.
+        ClientConfig(
+            clientName = "VISIONOS",
+            clientVersion = "0.1",
+            clientNameHeader = "101",
+            apiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice14,1",
+            osName = "visionOS",
+            osVersion = "1.3.21O771",
+        ),
         ClientConfig(
             clientName = "IOS",
             clientVersion = "20.10.4",
+            clientNameHeader = "5",
             apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
             userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)",
             deviceMake = "Apple",
@@ -207,16 +228,63 @@ object YtPlayerClient {
         ),
         ClientConfig(
             clientName = "ANDROID_VR",
-            clientVersion = "1.62.27",
+            clientVersion = "1.65.10",
+            clientNameHeader = "28",
             apiKey = "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
-            userAgent = "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
             deviceMake = "Oculus",
             deviceModel = "Quest 3",
             osName = "Android",
-            osVersion = "12",
+            osVersion = "12L",
             androidSdkVersion = 32,
         ),
     )
+
+    @Volatile
+    private var visitorData: String? = null
+    private val visitorMutex = Mutex()
+
+    /**
+     * Obtains the visitor id YouTube expects in authenticated-looking player requests. Captured
+     * once from a lightweight browse call and sent in later player requests (client context and
+     * `X-Goog-Visitor-Id`); without it most clients answer LOGIN_REQUIRED / "not a bot".
+     */
+    private suspend fun ensureVisitorData(hl: String, gl: String) {
+        if (visitorData != null) return
+        visitorMutex.withLock {
+            if (visitorData != null) return
+            val bootstrap = CLIENTS.firstOrNull { it.clientName == "ANDROID_VR" } ?: CLIENTS.last()
+            try {
+                val body = buildJsonObject {
+                    put(
+                        "context",
+                        buildJsonObject {
+                            put("client", clientContextJson(bootstrap, hl, gl, visitor = null))
+                        },
+                    )
+                    put("browseId", "FEwhat_to_watch")
+                }
+                val response = http.post("$BROWSE_ENDPOINT?prettyPrint=false&key=${bootstrap.apiKey}") {
+                    header("User-Agent", bootstrap.userAgent)
+                    header("X-YouTube-Client-Name", bootstrap.clientNameHeader)
+                    header("X-YouTube-Client-Version", bootstrap.clientVersion)
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+                val raw = response.bodyAsText()
+                if (response.status.value in 200..299) {
+                    val root = json.parseToJsonElement(raw) as? JsonObject
+                    val visitor = (root?.get("responseContext") as? JsonObject)
+                        .strOrNull("visitorData")?.trim()?.takeIf { it.isNotEmpty() }
+                    if (visitor != null) visitorData = visitor
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Proceed without a visitor id; the player loop still tries every client.
+            }
+        }
+    }
 
     /** [CLIENTS] in request order, putting [preferredClient] first when it names a known client. */
     private fun orderedClients(preferredClient: String?): List<ClientConfig> {
@@ -238,18 +306,26 @@ object YtPlayerClient {
         val id = videoId.trim()
         if (id.isEmpty()) return Result.failure(IllegalArgumentException("videoId is blank"))
         val (hl, gl) = localeParts(localeTag)
+        ensureVisitorData(hl, gl)
 
         var firstParsed: YtPlayerResult? = null
         var lastError: Throwable? = null
         for (client in orderedClients(preferredClient)) {
-            try {
-                val result = fetchPlayer(client, id, hl, gl)
-                if (result.isUsable()) return Result.success(result)
-                if (firstParsed == null) firstParsed = result
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                lastError = e
+            // VISIONOS is the only client whose stream URLs stay playable past the first
+            // minute; YouTube occasionally answers its first request with a transient
+            // LOGIN_REQUIRED/UNPLAYABLE, so give it one retry before falling back to a capped
+            // client.
+            val attempts = if (client.clientName == "VISIONOS") 2 else 1
+            for (attempt in 0 until attempts) {
+                try {
+                    val result = fetchPlayer(client, id, hl, gl)
+                    if (result.isUsable()) return Result.success(result)
+                    if (firstParsed == null) firstParsed = result
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    lastError = e
+                }
             }
         }
         firstParsed?.let { return Result.success(it) }
@@ -511,10 +587,12 @@ object YtPlayerClient {
 
     private suspend fun fetchPlayer(client: ClientConfig, videoId: String, hl: String, gl: String): YtPlayerResult {
         val body = playerRequestBody(client, videoId, hl, gl)
-        val response = http.post("$ENDPOINT?prettyPrint=false&key=${client.apiKey}") {
+        val visitor = visitorData
+        val response = http.post("$PLAYER_ENDPOINT?prettyPrint=false&key=${client.apiKey}") {
             header("User-Agent", client.userAgent)
-            header("X-YouTube-Client-Name", client.clientName)
+            header("X-YouTube-Client-Name", client.clientNameHeader)
             header("X-YouTube-Client-Version", client.clientVersion)
+            visitor?.let { header("X-Goog-Visitor-Id", it) }
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }
@@ -526,28 +604,36 @@ object YtPlayerClient {
         }
         val root = json.parseToJsonElement(raw) as? JsonObject
             ?: throw IllegalStateException("YouTube player response was not a JSON object")
+        (root["responseContext"] as? JsonObject).strOrNull("visitorData")
+            ?.trim()?.takeIf { it.isNotEmpty() }?.let { visitorData = it }
         return parsePlayer(root, videoId, client)
+    }
+
+    private fun clientContextJson(
+        client: ClientConfig,
+        hl: String,
+        gl: String,
+        visitor: String?,
+    ): JsonObject = buildJsonObject {
+        put("clientName", client.clientName)
+        put("clientVersion", client.clientVersion)
+        put("deviceMake", client.deviceMake)
+        put("deviceModel", client.deviceModel)
+        client.androidSdkVersion?.let { put("androidSdkVersion", it) }
+        put("osName", client.osName)
+        put("osVersion", client.osVersion)
+        put("hl", hl)
+        put("gl", gl)
+        visitor?.let { put("visitorData", it) }
     }
 
     private fun playerRequestBody(client: ClientConfig, videoId: String, hl: String, gl: String): JsonObject =
         buildJsonObject {
+            val visitor = visitorData
             put(
                 "context",
                 buildJsonObject {
-                    put(
-                        "client",
-                        buildJsonObject {
-                            put("clientName", client.clientName)
-                            put("clientVersion", client.clientVersion)
-                            put("deviceMake", client.deviceMake)
-                            put("deviceModel", client.deviceModel)
-                            client.androidSdkVersion?.let { put("androidSdkVersion", it) }
-                            put("osName", client.osName)
-                            put("osVersion", client.osVersion)
-                            put("hl", hl)
-                            put("gl", gl)
-                        },
-                    )
+                    put("client", clientContextJson(client, hl, gl, visitor))
                 },
             )
             put("videoId", videoId)
