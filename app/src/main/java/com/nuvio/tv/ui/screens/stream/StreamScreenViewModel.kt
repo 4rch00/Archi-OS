@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -1041,7 +1042,9 @@ class StreamScreenViewModel @Inject constructor(
                         TAG,
                         "Using embedded video streams for videoId=$videoId count=${embeddedAddonStreams.streams.size}"
                     )
-                    applySuccess(listOf(embeddedAddonStreams), isAllLoaded = true)
+                    // The embedded group is complete on its own: apply it at once, like before.
+                    var lastEmbeddedData: List<com.nuvio.tv.domain.model.AddonStreams> = listOf(embeddedAddonStreams)
+                    applySuccess(lastEmbeddedData, isAllLoaded = true)
                     updateSourceChipsForEmbedded(embeddedAddonStreams.addonName)
                     if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                         directAutoPlayFlowEnabledForSession = false
@@ -1051,6 +1054,24 @@ class StreamScreenViewModel @Inject constructor(
                                 showDirectAutoPlayOverlay = false,
                                 directAutoPlayMessage = null
                             )
+                        }
+                    }
+                    // The embedded group still gets your provider's On Demand copies alongside it,
+                    // like the normal stream search (previously this path returned before merging).
+                    // Later passes only add the provider copies and never start auto-selection.
+                    com.nuvio.tv.livetv.ondemand.OnDemandStreams.withOnDemand(
+                        context = context,
+                        source = flowOf(NetworkResult.Success(lastEmbeddedData)),
+                        type = contentType,
+                        videoId = videoId,
+                        season = season,
+                        episode = episode,
+                        title = contentName ?: title,
+                        year = year
+                    ).collect { result ->
+                        if (result is NetworkResult.Success && result.data != lastEmbeddedData) {
+                            lastEmbeddedData = result.data
+                            applySuccess(result.data, isAllLoaded = false)
                         }
                     }
                     return@launch
@@ -1527,6 +1548,7 @@ class StreamScreenViewModel @Inject constructor(
 
     private suspend fun getEmbeddedStreamsFromMeta(): AddonStreams? {
         val metaId = contentId?.takeIf { it.isNotBlank() } ?: return null
+        if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(metaId)) return null
         val cached = metaRepository.getCachedMeta(contentType, metaId)
             ?.takeIf { meta -> meta.videos.any { it.id == videoId && it.streams.isNotEmpty() } }
         val meta = cached ?: run {
@@ -1556,6 +1578,7 @@ class StreamScreenViewModel @Inject constructor(
         val requiresMetadataLookup = genres.isNullOrBlank() || year.isNullOrBlank() || runtime == null
         val metaId = contentId ?: videoId.substringBefore(":")
         if (metaId.isBlank() || contentType.isBlank()) return
+        if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(metaId)) return
 
         viewModelScope.launch {
             val result = metaRepository.getMetaFromAllAddons(type = contentType, id = metaId)

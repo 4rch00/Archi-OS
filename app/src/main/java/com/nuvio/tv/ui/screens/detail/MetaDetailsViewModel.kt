@@ -783,6 +783,11 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun loadMeta() {
         viewModelScope.launch {
+            // Provider-only On Demand titles have no catalog-addon id to look up.
+            if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(itemId)) {
+                _uiState.update { it.copy(isLoading = false, error = null) }
+                return@launch
+            }
             cancelCommentsRequests()
             val mdbListSettings = mdbListSettingsDataStore.settings.first()
             mdbListSettingsAtLoad = mdbListSettings

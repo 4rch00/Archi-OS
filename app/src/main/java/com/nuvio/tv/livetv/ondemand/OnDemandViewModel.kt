@@ -397,6 +397,20 @@ class OnDemandViewModel @Inject constructor(
     suspend fun info(item: VodItem): VodInfo? = repository.info(item)
     suspend fun movieUrl(item: VodItem): String? = repository.movieUrl(item)
 
+    /** The provider title behind a Home/card meta id, even when its rows aren't loaded. */
+    suspend fun itemFor(metaId: String): VodItem? {
+        val uid = VodHomeIds.uidOf(metaId) ?: return null
+        return homeItem(metaId) ?: repository.itemByUid(uid)
+    }
+
+    /** Saved progress entries for one provider title (movies and every watched episode). */
+    suspend fun watchProgressFor(item: VodItem): List<com.nuvio.tv.domain.model.WatchProgress> = runCatching {
+        val contentId = VodHomeIds.metaId(item.uid)
+        watchProgressRepository.allProgress.first()
+            .filter { it.contentId == contentId }
+            .sortedByDescending { it.lastWatched }
+    }.getOrDefault(emptyList())
+
     // ------------------------------------------------------------------ loading
 
     private fun reload(keepSelection: Boolean = false) {

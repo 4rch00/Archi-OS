@@ -74,7 +74,9 @@ fun GridContinueWatchingSection(
     posterCardHeight: Dp? = null,
     isUpcomingSection: Boolean = false,
     /** False for a row whose cards have no details page (YouTube videos). */
-    showDetailsOption: Boolean = true
+    showDetailsOption: Boolean = true,
+    rowAlignmentKey: String? = null,
+    rowFirstItemKeys: MutableMap<String, String?>? = null
 ) {
     if (items.isEmpty()) return
     val upcomingWidthScale = rememberUpcomingHomeRowScale()
@@ -82,6 +84,35 @@ fun GridContinueWatchingSection(
     var optionsItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastRequestedFocusIndex by remember { mutableIntStateOf(-1) }
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
+    var rowHasFocus by remember { mutableStateOf(false) }
+
+    // Same shifted-row fix as the other Continue Watching rows: a changed first item anchors
+    // the scroll state, leaving the row shifted left while it is not focused (issue #91).
+    val firstItemKey = items.firstOrNull()?.let { continueWatchingItemKey(it) }
+    val localFirstItemKeys = remember { mutableMapOf<String, String?>() }
+    val alignmentMap = rowFirstItemKeys ?: localFirstItemKeys
+    val alignmentKey = rowAlignmentKey ?: "cw:${title ?: "continue_watching"}"
+    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < items.size &&
+        lastRequestedFocusIndex != focusedItemIndex
+    LaunchedEffect(alignmentKey, firstItemKey, rowHasFocus, focusRestorePending, items.isNotEmpty()) {
+        if (firstItemKey == null || items.isEmpty()) return@LaunchedEffect
+        val previous = alignmentMap[alignmentKey]
+        if (previous == null) {
+            alignmentMap[alignmentKey] = firstItemKey
+            return@LaunchedEffect
+        }
+        if (shouldResetHomeRowToStart(
+                previousAlignedFirstKey = previous,
+                currentFirstKey = firstItemKey,
+                hasFocus = rowHasFocus,
+                focusRestorePending = focusRestorePending,
+                hasItems = items.isNotEmpty()
+            )
+        ) {
+            runCatching { listState.scrollToItem(0) }
+            alignmentMap[alignmentKey] = firstItemKey
+        }
+    }
 
     LaunchedEffect(focusedItemIndex) {
         if (focusedItemIndex >= 0 && focusedItemIndex < items.size) {
@@ -130,6 +161,7 @@ fun GridContinueWatchingSection(
                         Modifier.fillMaxWidth()
                 )
                 .focusRequester(rowFocusRequester)
+                .onFocusChanged { rowHasFocus = it.hasFocus }
                 .focusRestorer {
                     // Take the remembered card when it is on screen, otherwise the nearest one
                     // that is, the way the classic row does it. Falling back to whichever

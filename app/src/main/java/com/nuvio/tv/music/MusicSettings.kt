@@ -49,6 +49,7 @@ object MusicSettings {
     private const val KEY_NPTABSONFOCUS = "np_tabs_on_focus"
     private const val KEY_NPVISUALIZER = "np_visualizer"
     private const val KEY_NPVIDEOLYRICS = "np_video_lyrics"
+    private const val KEY_NPVIDEOKEEPONBACK = "np_video_keep_on_back"
     private const val KEY_COMBINEDISCOVEREXPLORE = "nav_combine_discover_explore"
     private const val KEY_INTEGRATIONSINSETTINGS = "nav_integrations_in_settings"
     private const val KEY_NPLYRICSSIZE = "np_lyrics_size"
@@ -175,6 +176,10 @@ object MusicSettings {
     private val _npVideoLyrics = MutableStateFlow(true)
     val npVideoLyrics: StateFlow<Boolean> = _npVideoLyrics.asStateFlow()
 
+    /** Back from a full-screen music video minimizes it instead of closing it and resuming audio. */
+    private val _npVideoKeepOnBack = MutableStateFlow(false)
+    val npVideoKeepOnBack: StateFlow<Boolean> = _npVideoKeepOnBack.asStateFlow()
+
     private val _combineDiscoverExplore = MutableStateFlow(false)
     val combineDiscoverExplore: StateFlow<Boolean> = _combineDiscoverExplore.asStateFlow()
 
@@ -249,6 +254,7 @@ object MusicSettings {
         _npTabsOnFocus.value = store.getBoolean(KEY_NPTABSONFOCUS, true)
         _npVisualizer.value = store.getBoolean(KEY_NPVISUALIZER, false)
         _npVideoLyrics.value = store.getBoolean(KEY_NPVIDEOLYRICS, true)
+        _npVideoKeepOnBack.value = store.getBoolean(KEY_NPVIDEOKEEPONBACK, false)
         _combineDiscoverExplore.value = store.getBoolean(KEY_COMBINEDISCOVEREXPLORE, false)
         _integrationsInSettings.value = store.getBoolean(KEY_INTEGRATIONSINSETTINGS, false)
         _npLyricsSize.value = store.getInt(KEY_NPLYRICSSIZE, 1).coerceIn(0, 2)
@@ -378,6 +384,11 @@ object MusicSettings {
     fun setNpVideoLyrics(value: Boolean) {
         _npVideoLyrics.value = value
         edit { putBoolean(KEY_NPVIDEOLYRICS, value) }
+    }
+
+    fun setNpVideoKeepOnBack(value: Boolean) {
+        _npVideoKeepOnBack.value = value
+        edit { putBoolean(KEY_NPVIDEOKEEPONBACK, value) }
     }
 
     fun setCombineDiscoverExplore(value: Boolean) {

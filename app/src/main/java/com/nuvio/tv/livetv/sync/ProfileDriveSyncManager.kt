@@ -38,6 +38,7 @@ class ProfileDriveSyncManager @Inject constructor(
     init {
         publishOwned()
         prefs.onProfileDataRemoved = { profileId -> forget(profileId) }
+        prefs.addAccountDataClearedListener { clearAll() }
     }
 
     /** The sync that belongs to [profileId]: the main one for profile 1, that profile's own otherwise. */
@@ -79,6 +80,17 @@ class ProfileDriveSyncManager @Inject constructor(
         engines.remove(profileId)
         val next = ownedProfiles() - profileId
         registry.edit().putStringSet(KEY_PROFILES, next.mapTo(HashSet()) { it.toString() }).apply()
+        publishOwned()
+    }
+
+    /** Signing out of the Nuvio account drops every Google Drive connection too. */
+    @Synchronized
+    fun clearAll() {
+        runCatching { main.disconnectForAccountClear() }
+        val ids = (ownedProfiles() + engines.keys).toSet()
+        ids.forEach { profileId -> runCatching { forget(profileId) } }
+        engines.clear()
+        runCatching { registry.edit().clear().apply() }
         publishOwned()
     }
 

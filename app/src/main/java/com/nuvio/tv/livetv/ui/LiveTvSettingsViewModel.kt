@@ -90,6 +90,12 @@ class LiveTvSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             profileManager.activeProfileId.collect { refreshCustomChannels() }
         }
+        viewModelScope.launch {
+            prefs.setupChanges.collect { refreshCustomChannels() }
+        }
+        viewModelScope.launch {
+            prefs.customChannelChanges.collect { refreshCustomChannels() }
+        }
     }
 
     fun refreshCustomChannels() {

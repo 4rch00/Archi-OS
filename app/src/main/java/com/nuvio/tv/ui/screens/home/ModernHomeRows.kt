@@ -116,6 +116,8 @@ import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import com.nuvio.tv.domain.model.PLACEHOLDER_IMAGE_URL
 import com.nuvio.tv.domain.model.isPlaceholder
 import com.nuvio.tv.ui.components.ContinueWatchingCard
+import com.nuvio.tv.ui.components.resolveHomeRowRestoredIndex
+import com.nuvio.tv.ui.components.shouldResetHomeRowToStart
 import com.nuvio.tv.ui.components.continueWatchingArtworkWidth
 import com.nuvio.tv.ui.components.continueWatchingImageCacheKey
 import com.nuvio.tv.ui.components.continueWatchingImageModel
@@ -458,6 +460,7 @@ internal fun ModernRowSection(
     focusStateCatalogRowScrollAnchor: String?,
     focusedItemByRow: StableRef<MutableMap<String, Int>>,
     rowListStates: StableRef<MutableMap<String, LazyListState>>,
+    rowFirstItemKeys: MutableMap<String, String?>,
     loadMoreRequestedTotals: StableRef<MutableMap<String, Int>>,
     pendingRowFocusKey: State<String?>,
     pendingRowFocusIndex: State<Int?>,
@@ -573,10 +576,14 @@ internal fun ModernRowSection(
 
         val rowListState = rowListStates.getOrPut(row.key) {
             // Resolved when the row is built, so a refresh that already moved the card is seen.
-            val restoredIndex = focusStateCatalogRowScrollAnchor
+            // A row saved at the start stays at item 0 so a newly prepended card is not skipped.
+            val anchorIndex = focusStateCatalogRowScrollAnchor
                 ?.let { anchor -> row.items.list.indexOfFirst { it.key == anchor } }
                 ?.takeIf { it >= 0 }
-                ?: focusStateCatalogRowScrollIndex
+            val restoredIndex = resolveHomeRowRestoredIndex(
+                savedScrollIndex = focusStateCatalogRowScrollIndex,
+                savedAnchorIndex = anchorIndex
+            )
             LazyListState(
                 firstVisibleItemIndex = restoredIndex,
                 prefetchStrategy = LazyListPrefetchStrategy(nestedPrefetchItemCount = NESTED_PREFETCH_COUNT)
@@ -584,6 +591,37 @@ internal fun ModernRowSection(
         }
 
         val firstItemKey = row.items.list.firstOrNull()?.key
+
+        // A refresh that changes the first item anchors the persisted scroll state to the
+        // displaced item, leaving the row shifted left (issue #91, e.g. the OneTube Continue
+        // Watching row). Start again at item 0 when the first item changes (not on first
+        // composition, which would fight focus restore) while this row is not active. The last
+        // aligned key lives beside the persisted list states so a refresh while the row is off
+        // screen is remembered too, and an empty list doesn't erase it. If the row is active or
+        // waiting for focus, keep retrying until focus leaves the row.
+        LaunchedEffect(firstItemKey, row.items.list.isNotEmpty()) {
+            if (firstItemKey == null || row.items.list.isEmpty()) return@LaunchedEffect
+            snapshotFlow {
+                isActiveRow() to (pendingRowFocusKey.value == row.key)
+            }.distinctUntilChanged().collect { (active, pending) ->
+                val previous = rowFirstItemKeys[row.key]
+                if (previous == null) {
+                    rowFirstItemKeys[row.key] = firstItemKey
+                    return@collect
+                }
+                if (shouldResetHomeRowToStart(
+                        previousAlignedFirstKey = previous,
+                        currentFirstKey = firstItemKey,
+                        hasFocus = active,
+                        focusRestorePending = pending,
+                        hasItems = row.items.list.isNotEmpty()
+                    )
+                ) {
+                    runCatching { rowListState.scrollToItem(0) }
+                    rowFirstItemKeys[row.key] = firstItemKey
+                }
+            }
+        }
 
         // When placeholder items are replaced by real data and this row
         // is the active row, re-request focus on the first real item.
@@ -968,15 +1006,9 @@ internal fun ModernRowSection(
                 ) { index, item ->
                     val requester = itemFocusRequesters.getOrPut(index) { FocusRequester() }
                     val isContinueWatchingRow = row.key == MODERN_CONTINUE_WATCHING_ROW_KEY || row.key == MODERN_UPCOMING_ROW_KEY || row.key == MODERN_ON_DEMAND_ROW_KEY || row.key == MODERN_YOUTUBE_ROW_KEY
-                    // On Demand cards have no Nuvio details page behind them, so no options menu. A
-                    // YouTube card gets one too (Start from beginning, Remove), without the details button.
-                    val onShowOptionsForRow = remember(row.key, onContinueWatchingOptions) {
-                        if (row.key == MODERN_ON_DEMAND_ROW_KEY) {
-                            { _: ContinueWatchingItem -> }
-                        } else {
-                            onContinueWatchingOptions
-                        }
-                    }
+                    // Every Continue Watching row (On Demand, YouTube, Upcoming, main) opens its
+                    // options on hold; the dialog handles provider details and row-specific actions.
+                    val onShowOptionsForRow = onContinueWatchingOptions
                     val onFocused = remember(row.key, index, isContinueWatchingRow) {
                         {
                             onRowItemFocused(row.key, index, isContinueWatchingRow)

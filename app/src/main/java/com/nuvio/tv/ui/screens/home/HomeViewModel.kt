@@ -830,6 +830,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val cachedInProgress = runCatching { cwEnrichmentCache.getInProgressSnapshot() }.getOrDefault(emptyList())
             val cachedNextUp = runCatching { cwEnrichmentCache.getNextUpSnapshot() }.getOrDefault(emptyList())
+                .map { it.withCurrentRelease() }
             if (cachedInProgress.isEmpty() && cachedNextUp.isEmpty()) return@launch
             val dismissedNextUp = traktSettingsDataStore.dismissedNextUpKeys.first()
             // Render cached items immediately — don't wait for Trakt/allProgress.
@@ -862,7 +863,9 @@ class HomeViewModel @Inject constructor(
                         remainingEpisodes = cached.remainingEpisodes
                     )
                 }
+            val showUnaired = layoutPreferenceDataStore.showUnairedNextUp.first()
             val nextUpItems = cachedNextUp
+                .filter { showUnaired || it.hasAired }
                 .filter { !watchProgressRepository.isDroppedShow(it.contentId) }
                 .filter { nextUpDismissKey(it.contentId, it.seedSeason, it.seedEpisode) !in dismissedNextUp }
                 .map { cached ->

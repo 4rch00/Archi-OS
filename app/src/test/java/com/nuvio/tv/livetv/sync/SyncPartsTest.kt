@@ -28,6 +28,27 @@ class SyncPartsTest {
     }
 
     @Test
+    fun `24-7 channel definitions travel with logins and keep their own merge on a fresh part`() {
+        assertEquals(SyncPart.LOGINS, SyncParts.partOf("custom_channels"))
+        assertEquals(SyncPart.LOGINS, SyncParts.partOf("custom_channels_p2"))
+        val store = mutableMapOf<String, Boolean>()
+        val parts = SyncParts(mockStore(store))
+        parts.set(SyncPart.LOGINS, false)
+        parts.set(SyncPart.LOGINS, true)
+
+        val local = JSONObject()
+            .put("custom_channels", JSONObject().put("t", "str").put("v", "[local]"))
+            .put("epg_overrides", JSONObject().put("t", "str").put("v", "local-overrides"))
+        val remote = JSONObject()
+            .put("custom_channels", JSONObject().put("t", "str").put("v", "[remote]"))
+            .put("epg_overrides", JSONObject().put("t", "str").put("v", "remote-overrides"))
+        val fresh = parts.freshen(local, remote)
+
+        assertEquals("[local]", fresh.getJSONObject("custom_channels").getString("v"))
+        assertEquals("remote-overrides", fresh.getJSONObject("epg_overrides").getString("v"))
+    }
+
+    @Test
     fun `strip keeps an always-on manifest filtered to the keys that still travel`() {
         val parts = SyncParts(mockStore(mutableMapOf()))
         parts.set(SyncPart.FAVORITES, false)

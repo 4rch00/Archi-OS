@@ -108,7 +108,8 @@ internal object SportsPageLists {
                 else -> dayEnd > now && ev.startMs < dayEnd && (ev.endMs ?: (ev.startMs + 1)) >= dayStart
             }
             return ev.leagueId in active && onDay &&
-                (!filterToChannels || ev.state == GameState.POST || isMine(ev, follows) || matches[ev.id]?.isNotEmpty() == true)
+                (!filterToChannels || ev.state == GameState.POST || isMine(ev, follows, includeLeagues = false) ||
+                    matches[ev.id]?.isNotEmpty() == true)
         }
         val weekStart = repo.dayStart(-1)
         val weekEnd = repo.dayStart(SportsRepository.DAYS_AHEAD + 1)

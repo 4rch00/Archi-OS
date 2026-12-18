@@ -273,7 +273,80 @@ class LiveTvDriveSyncProfileListsTest {
         assertEquals(listOf("a", "b"), (0 until order.length()).map { order.getString(it) })
     }
 
+    @Test
+    fun `custom 24-7 channel definitions added on both TVs are combined`() {
+        val local = JSONObject().put("custom_channels", customEntry(listOf(customDef("a"))))
+        val remote = JSONObject().put("custom_channels", customEntry(listOf(customDef("b"))))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = true, removedHere = emptySet())
+
+        assertEquals(setOf("a", "b"), customIds(merged, "custom_channels"))
+    }
+
+    @Test
+    fun `custom 24-7 channel edits on this TV win over the other TV's copy`() {
+        val base = JSONObject().put("custom_channels", customEntry(listOf(customDef("a", name = "Old"))))
+        val local = JSONObject().put("custom_channels", customEntry(listOf(customDef("a", name = "New"))))
+        val remote = JSONObject().put("custom_channels", customEntry(listOf(customDef("a", name = "Old"))))
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val row = customRows(merged, "custom_channels").single()
+        assertEquals("a", row.getString("id"))
+        assertEquals("New", row.getString("name"))
+    }
+
+    @Test
+    fun `custom 24-7 channel removed on this TV stays removed`() {
+        val base = JSONObject().put("custom_channels", customEntry(listOf(customDef("a"), customDef("b"))))
+        val local = JSONObject().put("custom_channels", customEntry(listOf(customDef("b"))))
+        val remote = JSONObject().put("custom_channels", customEntry(listOf(customDef("a"), customDef("b"))))
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = setOf("1|a"))
+
+        assertEquals(setOf("b"), customIds(merged, "custom_channels"))
+    }
+
+    @Test
+    fun `custom 24-7 channels of different profiles stay separate`() {
+        val local = JSONObject().put("custom_channels_p2", customEntry(listOf(customDef("two"))))
+        val remote = JSONObject()
+            .put("custom_channels", customEntry(listOf(customDef("one"))))
+            .put("custom_channels_p2", customEntry(listOf(customDef("two"), customDef("three"))))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = true, removedHere = emptySet())
+
+        assertEquals(setOf("one"), customIds(merged, "custom_channels"))
+        assertEquals(setOf("two", "three"), customIds(merged, "custom_channels_p2"))
+    }
+
+    @Test
+    fun `a removed 24-7 channel is not resurrected without a merge base`() {
+        val local = JSONObject()
+        val remote = JSONObject().put("custom_channels", customEntry(listOf(customDef("a"))))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = true, removedHere = setOf("1|a"))
+
+        assertEquals(emptySet<String>(), customIds(merged, "custom_channels"))
+    }
+
     private fun source(id: String) = JSONObject().put("id", id).put("name", id)
+
+    private fun customDef(id: String, name: String = id) = JSONObject()
+        .put("id", id).put("name", name).put("poster", "").put("anchor", 1_000L)
+        .put("shuffle", false).put("lang", "").put("items", JSONArray())
+
+    private fun customEntry(defs: List<JSONObject>) =
+        JSONObject().put("t", "str").put("v", JSONArray(defs).toString())
+
+    private fun customIds(data: JSONObject, key: String): Set<String> =
+        customRows(data, key).mapTo(LinkedHashSet()) { it.getString("id") }
+
+    private fun customRows(data: JSONObject, key: String): List<JSONObject> {
+        val raw = data.optJSONObject(key)?.optString("v") ?: return emptyList()
+        val arr = JSONArray(raw)
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
 
     private fun seriesSource(id: String, name: String, series: Boolean): JSONObject =
         JSONObject().put("id", id).put("name", name).apply {

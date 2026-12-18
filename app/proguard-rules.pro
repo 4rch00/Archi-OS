@@ -220,3 +220,10 @@
 # optimizer to remove or fold these fields would shrink the manifest in release builds.
 -keep class com.nuvio.tv.livetv.data.LiveTvPreferences$Keys { *; }
 
+
+# ── Curio: saved picks, the facts store, mood rules and Trakt queue are read back by Gson reflection ──
+# Like the catalog cache above, a schema-version field here is folded to its written constant under the broad
+# rule, which would make the version check meaningless, and mood rules are only ever created by Gson.
+-keep class com.nuvio.tv.core.curio.** { *; }
+# Gson writes and reads kotlin.Pair (ScoredCandidate.moods and the taste summary) by field name.
+-keep class kotlin.Pair { *; }

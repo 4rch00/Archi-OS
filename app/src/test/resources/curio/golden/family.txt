@@ -1,0 +1,158 @@
+# family
+
+## General / ForYou  (30)
+Family 64 | Because you watched Family 4
+Family 41 | Because you loved Family 1
+Family 43 | Because you loved Family 1
+Family 31 | Because you loved Family 2
+Family 30 | Because you loved Family 2
+Family 38 | Because you loved Family 3
+Comedy 36 | More slapstick
+Comedy 24 | More slapstick
+Family 62 | Because you loved Family 0
+Family 60 | Because you loved Family 2
+
+## General / FeelGood  (20)
+Comedy 55 | More parody
+Comedy 21 | More slapstick
+Comedy 26 | Hidden gem · 8.1 on TMDB
+Romcom 46 | More friendship | different
+Intl 40 | More friendship | different
+Romcom 69 | More friendship | different
+Romcom 3 | More friendship | different
+Comedy 34 | More slapstick | different
+Comedy 14 | More slapstick
+Comedy 50 | More slapstick
+
+## General / Cozy  (5)
+Family 50 | Because you watched Family 4
+Family 51 | Because you watched Family 10
+Romcom 48 | More friendship | different
+Romcom 33 | More friendship | different
+Romcom 20 | More friendship | different
+
+## General / Funny  (20)
+Family 42 | Because you watched Family 10
+Family 58 | Because you watched Family 10
+Comedy 41 | More workplace comedy
+Comedy 7 | More slapstick | different
+Comedy 9 | More slapstick | different
+Comedy 23 | More slapstick
+Comedy 69 | More slapstick
+Comedy 39 | More workplace comedy | different
+Comedy 33 | More slapstick | different
+Comedy 65 | More slapstick | different
+
+## General / Romantic  (6)
+Romcom 43 | More friendship | different
+Romcom 50 | More friendship | different
+Romcom 36 | Something different · 8.3 on TMDB | different
+Drama 45 | Something different · 7.9 on TMDB | different
+Drama 15 | Something different · 7.8 on TMDB | different
+Drama 5 | Something different · 7.9 on TMDB | different
+
+## General / Moving  (8)
+Drama 49 | Something different · 8.3 on TMDB | different
+Drama 69 | Something different · 8.2 on TMDB | different
+Drama 21 | Something different · 8.4 on TMDB | different
+Drama 43 | Something different · 7.4 on TMDB | different
+Drama 37 | Something different · 8.2 on TMDB | different
+Drama 3 | Something different · 7.8 on TMDB | different
+Drama 22 | Something different · 7.9 on TMDB | different
+Drama 63 | Something different · 8.2 on TMDB | different
+
+## General / Scary  (18)
+Horror 62 | Something different · 8.4 on TMDB | different
+Horror 69 | Something different · 8.6 on TMDB | different
+Horror 49 | Something different · 8.6 on TMDB | different
+Horror 48 | Something different · 8.6 on TMDB | different
+Horror 25 | Hidden gem · 7.8 on TMDB | different
+Horror 19 | Something different · 8.6 on TMDB | different
+Horror 9 | Something different · 7.7 on TMDB | different
+Horror 8 | Something different · 7.9 on TMDB | different
+Horror 2 | Something different · 8.0 on TMDB | different
+Horror 54 | Something different · 8.6 on TMDB | different
+
+## General / Thriller  (19)
+Scifi 35 | Something different · 8.6 on TMDB | different
+Crime 33 | Something different · 8.0 on TMDB | different
+Crime 8 | Something different · 7.8 on TMDB | different
+Crime 48 | Something different · 8.5 on TMDB | different
+Crime 55 | Something different · 8.3 on TMDB | different
+Crime 18 | Something different · 7.9 on TMDB | different
+Scifi 46 | Something different · 7.5 on TMDB | different
+Crime 13 | Something different · 7.0 on TMDB | different
+Crime 12 | Trending this month | different
+Crime 22 | Trending this month | different
+
+## General / Gritty  (20)
+Crime 62 | Something different · 8.1 on TMDB | different
+Crime 32 | Something different · 8.3 on TMDB | different
+Crime 23 | Something different · 8.0 on TMDB | different
+Crime 68 | Something different · 8.1 on TMDB | different
+Crime 24 | Something different · 8.6 on TMDB | different
+Crime 4 | Something different · 8.1 on TMDB | different
+Crime 26 | Something different · 8.4 on TMDB | different
+Drama 53 | Something different · 8.2 on TMDB | different
+Crime 29 | Something different · 7.3 on TMDB | different
+Crime 38 | Something different · 6.8 on TMDB | different
+
+## General / MindBending  (16)
+Scifi 28 | Because you like adventure
+Scifi 8 | Because you like adventure
+Scifi 10 | Because you like adventure
+Scifi 69 | Something different · 8.7 on TMDB | different
+Scifi 51 | Something different · 7.4 on TMDB | different
+Scifi 30 | Something different · 7.7 on TMDB | different
+Scifi 1 | Something different · 8.2 on TMDB | different
+Scifi 67 | Something different · 8.2 on TMDB | different
+Scifi 44 | Because you like adventure
+Scifi 15 | Because you like adventure
+
+## General / Strange  (0)
+
+## General / HiddenGems  (0)
+
+## General / Family  (6)
+Family 36 | Because you loved Family 1
+Family 46 | Because you loved Family 2
+Family 66 | Because you loved Family 1
+Family 57 | Because you watched Family 9
+Family 52 | Because you watched Family 11
+Family 59 | From Director 3_5
+
+## General / International  (6)
+Intl 28 | More friendship | different
+Intl 5 | More friendship | different
+Intl 20 | More friendship | different
+Intl 19 | Hidden gem · 8.6 on TMDB | different
+Intl 33 | More friendship | different
+Intl 50 | More friendship | different
+
+## General / Quick  (9)
+Scifi 59 | Because you like adventure
+Horror 68 | Something different · 8.4 on TMDB | different
+Scifi 22 | Because you like adventure
+Scifi 38 | Something different · 8.5 on TMDB | different
+Scifi 48 | Something different · 7.1 on TMDB | different
+Scifi 14 | Something different · 7.9 on TMDB | different
+Horror 46 | Something different · 8.4 on TMDB | different
+Intl 54 | More friendship | different
+Scifi 50 | Something different · 7.1 on TMDB | different
+
+## Documentary  (3)
+Doc 38 | Something different · 8.5 on TMDB | different
+Doc 33 | Something different · 8.3 on TMDB | different
+Doc 61 | Something different · 8.4 on TMDB | different
+
+## Anime  (18)
+Anime 14 | More friendship
+Anime 65 | Hidden gem · 8.5 on TMDB
+Anime 33 | More friendship
+Anime 3 | More friendship
+Anime 39 | More friendship
+Anime 23 | More friendship
+Anime 0 | More friendship
+Anime 9 | More friendship
+Anime 20 | More friendship
+Anime 12 | More friendship

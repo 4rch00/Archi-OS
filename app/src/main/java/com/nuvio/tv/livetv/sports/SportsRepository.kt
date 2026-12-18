@@ -19,6 +19,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -951,7 +952,12 @@ class SportsRepository @Inject constructor(
                 val st = SportsSettings.fromJson(prefs.sportsSettingsJson.first())
                 SportsCatalog.leagues.filter { it.espnPath != null && (isMine(it, f) || SportsCatalog.shown(it, st)) }.map { it.id }.toSet()
             }.getOrDefault(emptySet())
-            withContext(Dispatchers.IO) { runCatching { leagueData.update { it + readSavedScores(first) } } }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val saved = readSavedScores(first)
+                    leagueData.update { it + saved }
+                }
+            }
             withContext(Dispatchers.IO) {
                 runCatching {
                     val mine = SportsFollows.fromJson(prefs.sportsMineJson.first())
@@ -966,12 +972,28 @@ class SportsRepository @Inject constructor(
             // Sports page, a Home Sports row, a followed game, a pin) or a few minutes
             // after Home is drawn, not at start-up (that read took the CPU/memory Home needed).
             awaitOtherLeaguesWanted()
-            withContext(com.nuvio.tv.livetv.data.BackgroundWork.quiet) { runCatching { loadCache(skip = first) } }
-            cacheLoaded.value = true
+            val cacheStart = System.currentTimeMillis()
+            val cacheContext = if (viewers.value > 0) Dispatchers.IO else com.nuvio.tv.livetv.data.BackgroundWork.quiet
+            withContext(cacheContext) { runCatching { loadCachedScores(skip = first) } }
             LiveTvLoadReport.add(
                 "Sports: saved scores read in ${(System.currentTimeMillis() - t0) / 1000.0} s (${leagueData.value.size} leagues; " +
-                    "${first.size} of the page's own in ${(tFirst - t0) / 1000.0} s)"
+                    "${first.size} of the page's own in ${(tFirst - t0) / 1000.0} s, rest in ${(System.currentTimeMillis() - cacheStart) / 1000.0} s)"
             )
+            // Saved weeks, fixtures and TV listings don't hold up the first score round: read
+            // them alongside it (existing/network data wins over the saved copy). Channel
+            // matching waits for them so its first full search sees every saved game.
+            scope.launch {
+                val context = if (viewers.value > 0) Dispatchers.IO else com.nuvio.tv.livetv.data.BackgroundWork.quiet
+                try {
+                    withContext(context) { loadCachedExtras() }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    Log.w(TAG, "Saved sports extras could not be read", failure)
+                } finally {
+                    cacheLoaded.value = true
+                }
+            }
             awaitFirstRound()
             runCatching { updateLoop() }.onFailure { Log.w(TAG, "Sports updates stopped", it) }
         }
@@ -2200,14 +2222,10 @@ class SportsRepository @Inject constructor(
     }
 
     /** The saved scores of [ids] (leagues read from their files; too old ones are left out). */
-    private fun readSavedScores(ids: Set<String>): Map<String, LeagueData> {
+    private suspend fun readSavedScores(ids: Set<String>): Map<String, LeagueData> {
         val now = System.currentTimeMillis()
-        val m = HashMap<String, LeagueData>()
-        for (l in SportsCatalog.leagues) {
-            if (l.espnPath == null || l.id !in ids) continue
-            readSavedLeague(l, now)?.let { m[l.id] = it }
-        }
-        return m
+        val leagues = SportsCatalog.leagues.filter { it.espnPath != null && it.id in ids }
+        return readSavedInParallel(leagues) { l -> readSavedLeague(l, now)?.let { l.id to it } }.toMap()
     }
 
     private fun readSavedLeague(l: League, now: Long): LeagueData? {
@@ -2225,40 +2243,55 @@ class SportsRepository @Inject constructor(
         }.getOrNull()
     }
 
-    /** Everything else saved last time ([skip]: leagues whose scores were already read). */
-    private fun loadCache(skip: Set<String> = emptySet()) {
+    /** Saved score files read a few at a time (one at a time on low-memory boxes). */
+    private val savedReadWorkers: Int get() = if (smallMemory) 1 else 4
+
+    private suspend fun <T, R : Any> readSavedInParallel(items: List<T>, block: (T) -> R?): List<R> =
+        coroutineScope {
+            val gate = Semaphore(savedReadWorkers)
+            items.map { item ->
+                async { gate.withPermit { runCatching { block(item) }.getOrNull() } }
+            }.awaitAll().filterNotNull()
+        }
+
+    /** The other leagues' saved scores ([skip]: leagues already read first). */
+    private suspend fun loadCachedScores(skip: Set<String>) {
         val now = System.currentTimeMillis()
         loadCompactSeen()
-        val m = HashMap<String, LeagueData>()
-        for (l in SportsCatalog.leagues) {
-            if (l.espnPath == null || l.id in skip) continue
-            readSavedLeague(l, now)?.let { m[l.id] = it }
-        }
+        val leagues = SportsCatalog.leagues.filter { it.espnPath != null && it.id !in skip }
+        val pairs = readSavedInParallel(leagues) { l -> readSavedLeague(l, now)?.let { l.id to it } }
+        if (pairs.isEmpty()) return
+        val m = pairs.toMap()
+        leagueData.update { cur -> m + cur }
+    }
+
+    /** Saved weeks, fixtures, TV listings and team colours, as last saved. */
+    private suspend fun loadCachedExtras() {
+        val now = System.currentTimeMillis()
         // TheSportsDB's list first: which of the app's leagues it fills.
         runCatching { File(dir, "tsdb_index.json").takeIf { it.exists() }?.readText()?.let { applyTsdbIndex(it) } }
         val fx = HashMap<String, LeagueData>()
-        for (l in SportsCatalog.leagues) {
-            val slug = l.fixtureSlug ?: continue
+        val fixturePairs = readSavedInParallel(SportsCatalog.leagues.filter { it.fixtureSlug != null }) { l ->
+            val slug = l.fixtureSlug ?: return@readSavedInParallel null
             val file = File(dir, "fx_$slug.json")
-            if (!file.exists()) continue
-            runCatching { fx[l.id] = LeagueData(SportsFeeds.parseFixtures(l, file.readText()), 0L, null) }
+            if (!file.exists()) return@readSavedInParallel null
+            l.id to LeagueData(SportsFeeds.parseFixtures(l, file.readText()), 0L, null)
         }
+        fixturePairs.forEach { (id, data) -> fx[id] = data }
         runCatching {
             val file = File(dir, "fx_wrestling.json")
             if (file.exists()) SportsFeeds.parseWrestling(file.readText()).forEach { (id, list) -> fx[id] = LeagueData(list, 0L, null) }
         }
-        // Added to the page's own leagues, read first (see start).
-        leagueData.update { it + m }
-        fixtureData.value = fx
+        // Added to what's there: anything already in is newer.
+        if (fx.isNotEmpty()) fixtureData.update { cur -> fx + cur }
         // The week ahead, team seasons and non-league football, as last saved.
         // (Your own leagues' weeks and your teams' seasons were read first, see start.)
-        val wk = HashMap<String, LeagueData>()
-        for (l in SportsCatalog.leagues) {
-            if (l.espnPath == null || l.id in weekData.value) continue
-            readSavedWeek(l, now)?.let { wk[l.id] = it }
+        val weekLeagues = SportsCatalog.leagues.filter { it.espnPath != null && it.id !in weekData.value }
+        val weekPairs = readSavedInParallel(weekLeagues) { l -> readSavedWeek(l, now)?.let { l.id to it } }
+        if (weekPairs.isNotEmpty()) {
+            val wk = weekPairs.toMap()
+            weekData.update { cur -> wk + cur }
         }
-        // Added to what's there: anything already in is yours, or newer.
-        weekData.update { wk + it }
         val f = follows.value
         val ts = HashMap<String, LeagueData>()
         for (id in (followedLeagueIds(f).filter { it.startsWith("tsdb/") } + tsdbAlias.keys).distinct()) {
@@ -2269,11 +2302,11 @@ class SportsRepository @Inject constructor(
                 ts[id] = LeagueData(SportsFeeds.parseFootballLeague(l, file.readText(), tsdbTeams[id].orEmpty().associateBy { it.id }), 0L, null)
             }
         }
-        tsdbData.value = ts
+        if (ts.isNotEmpty()) tsdbData.update { cur -> ts + cur }
         runCatching {
             File(dir, "tv.json").takeIf { it.exists() }?.readText()?.let { raw ->
                 val list = SportsTvListings.parse(raw)
-                if (list.isNotEmpty()) tvData.value = list
+                if (list.isNotEmpty() && tvData.value.isEmpty()) tvData.value = list
             }
         }
         runCatching { File(dir, "team_colors.json").takeIf { it.exists() }?.readText()?.let { TeamColors.loadFile(it) } }

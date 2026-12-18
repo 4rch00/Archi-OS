@@ -102,6 +102,7 @@ internal fun MusicSettingsScreen(onClose: () -> Unit, onOpenIntegrations: () -> 
     val npTabsOnFocus by MusicSettings.npTabsOnFocus.collectAsState()
     val npVisualizer by MusicSettings.npVisualizer.collectAsState()
     val npVideoLyrics by MusicSettings.npVideoLyrics.collectAsState()
+    val npVideoKeepOnBack by MusicSettings.npVideoKeepOnBack.collectAsState()
     val npLyricsSize by MusicSettings.npLyricsSize.collectAsState()
     val npLyricsAlign by MusicSettings.npLyricsAlign.collectAsState()
     val npLyricsWidth by MusicSettings.npLyricsWidth.collectAsState()
@@ -414,6 +415,14 @@ internal fun MusicSettingsScreen(onClose: () -> Unit, onOpenIntegrations: () -> 
                         detail = "Shows the current line along the bottom of the video.",
                         checked = npVideoLyrics,
                         onToggle = MusicSettings::setNpVideoLyrics
+                    )
+                }
+                item(key = "np-video-keep-on-back") {
+                    SettingsToggle(
+                        title = "Keep video playing when browsing",
+                        detail = "Back from a music video minimizes it into the corner instead of stopping it and resuming the song.",
+                        checked = npVideoKeepOnBack,
+                        onToggle = MusicSettings::setNpVideoKeepOnBack
                     )
                 }
                 item(key = "np-lyrics-size") {

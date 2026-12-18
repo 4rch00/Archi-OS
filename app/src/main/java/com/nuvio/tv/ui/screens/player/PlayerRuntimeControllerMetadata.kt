@@ -13,6 +13,7 @@ import com.nuvio.tv.domain.model.normalizeLanguageCode
 import com.nuvio.tv.data.local.AudioLanguageOption
 import com.nuvio.tv.livetv.ondemand.VodHomeIds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -20,8 +21,16 @@ import kotlinx.coroutines.launch
 internal fun PlayerRuntimeController.fetchMetaDetails(id: String?, type: String?) {
     if (id.isNullOrBlank() || type.isNullOrBlank()) return
     // Provider-only On Demand IDs are not catalog-addon IDs. Looking them up here returns the
-    // addon's raw validation error instead of useful player metadata.
-    if (VodHomeIds.isOnDemandContentId(id)) return
+    // addon's raw validation error instead of useful player metadata, so use the provider's own
+    // episodes for series and mark movies resolved without waiting for any addon.
+    if (VodHomeIds.isOnDemandContentId(id)) {
+        if (type.lowercase() in listOf("series", "tv")) {
+            loadOnDemandProviderEpisodes()
+        } else {
+            _uiState.update { it.copy(isNextEpisodeMetadataResolved = true) }
+        }
+        return
+    }
 
     metaFetchJob = scope.launch {
         when (
@@ -40,6 +49,64 @@ internal fun PlayerRuntimeController.fetchMetaDetails(id: String?, type: String?
 
     scope.launch {
         enrichDescriptionFromTmdb(id, type)
+    }
+}
+
+internal fun PlayerRuntimeController.loadOnDemandProviderEpisodes() {
+    val type = contentType?.lowercase()
+    val id = contentId
+    if (type !in listOf("series", "tv") || id.isNullOrBlank()) return
+    if (!VodHomeIds.isOnDemandContentId(id)) return
+    if (providerEpisodesJob?.isActive == true) return
+
+    providerEpisodesJob = scope.launch {
+        _uiState.update { it.copy(isLoadingEpisodes = true, episodesError = null) }
+        val uid = VodHomeIds.uidOfProgress(id)
+        val info = if (uid == null) null else runCatching {
+            val repo = com.nuvio.tv.livetv.ondemand.onDemandRepository(context)
+            val item = repo.itemByUid(uid)
+            if (item == null || item.kind != com.nuvio.tv.livetv.ondemand.VodKind.SERIES) null else repo.info(item)
+        }.getOrNull()
+        val episodes = info?.episodes.orEmpty()
+        if (episodes.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isLoadingEpisodes = false,
+                    episodesError = null,
+                    isNextEpisodeMetadataResolved = true
+                )
+            }
+            return@launch
+        }
+
+        val videos = com.nuvio.tv.livetv.ondemand.providerEpisodeVideos(id, episodes)
+        metaVideos = videos
+        val seasons = videos.mapNotNull { it.season }.distinct().sorted()
+        val preferredSeason = when {
+            currentSeason != null && currentSeason in seasons -> currentSeason
+            initialSeason != null && initialSeason in seasons -> initialSeason
+            else -> seasons.firstOrNull() ?: 1
+        }
+        val selectedEpisodes = videos
+            .filter { it.season == preferredSeason }
+            .sortedBy { it.episode }
+        val currentVideo = videos.firstOrNull {
+            it.season == currentSeason && it.episode == currentEpisode
+        }
+
+        recomputeNextEpisode(resetVisibility = false)
+        _uiState.update { state ->
+            state.copy(
+                isLoadingEpisodes = false,
+                episodesError = null,
+                episodesAll = videos,
+                episodesAvailableSeasons = seasons,
+                episodesSelectedSeason = preferredSeason,
+                episodes = selectedEpisodes,
+                description = currentVideo?.overview ?: state.description,
+                isNextEpisodeMetadataResolved = true
+            )
+        }
     }
 }
 
@@ -115,6 +182,7 @@ internal fun PlayerRuntimeController.updateEpisodeDescription() {
 
 private suspend fun PlayerRuntimeController.enrichDescriptionFromTmdb(id: String?, type: String?) {
     if (id.isNullOrBlank() || type.isNullOrBlank()) return
+    if (VodHomeIds.isOnDemandContentId(id)) return
     val settings = tmdbSettingsDataStore.settings.first()
     if (!settings.enabled || !settings.useBasicInfo) return
 

@@ -9,7 +9,6 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
 
 /**
  * Regression tests for currently-airing series leaving Continue Watching on air day.
@@ -130,7 +129,7 @@ class ContinueWatchingAiringRulesTest {
 
         val ms = meta.earliestUpcomingEpisodeMs(now)
         assertNotNull(ms)
-        val expected = tomorrow.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val expected = tomorrow.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertEquals(expected, ms)
 
         // Revalidation should prefer the nearer mid-season episode over S2 premiere window.
@@ -164,8 +163,8 @@ class ContinueWatchingAiringRulesTest {
     @Test
     fun `watchableEpisodes excludes future mid-season episodes so checkmark can apply`() {
         // Documents a58809 behavior: only aired eps count → caught-up checkmark possible.
-        // A week out, so the date cannot already have passed: a release date is read as
-        // midnight UTC, which can still be "yesterday" for a local date only a day ahead.
+        // A week out, so the date cannot already have passed: a date-only release starts
+        // at local midnight on the device's calendar day.
         val nextWeek = LocalDate.now(ZoneId.systemDefault()).plusDays(7).toString()
         val yesterday = LocalDate.now(ZoneId.systemDefault()).minusDays(1).toString()
         val meta = CwMetaSummary(

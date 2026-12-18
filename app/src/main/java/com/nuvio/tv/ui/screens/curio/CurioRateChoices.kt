@@ -305,19 +305,19 @@ private fun RateStacked(onRate: (CurioReaction) -> Unit, focusDown: FocusRequest
 
 /** Two thumbs up side by side, for Love it. */
 @Composable
-internal fun DoubleThumbUpIcon() {
-    Box(Modifier.size(width = 22.dp, height = 18.dp)) {
+internal fun DoubleThumbUpIcon(tint: Color = Color.White, size: androidx.compose.ui.unit.Dp = 16.dp) {
+    Box(Modifier.size(width = size + 6.dp, height = size + 2.dp)) {
         Icon(
             imageVector = Icons.Filled.ThumbUp,
             contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp).align(Alignment.CenterStart),
+            tint = tint,
+            modifier = Modifier.size(size).align(Alignment.CenterStart),
         )
         Icon(
             imageVector = Icons.Filled.ThumbUp,
             contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp).align(Alignment.CenterEnd),
+            tint = tint,
+            modifier = Modifier.size(size).align(Alignment.CenterEnd),
         )
     }
 }

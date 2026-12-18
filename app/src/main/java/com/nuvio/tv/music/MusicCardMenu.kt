@@ -2,17 +2,24 @@ package com.nuvio.tv.music
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
@@ -79,7 +86,12 @@ private fun StageCardMenuRequest.trackOrNull(): Song? = song ?: shelfItem
 @Composable
 internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -> Unit) {
     val pins by MusicPins.items.collectAsState()
+    val liked by MusicLibrary.liked.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val scope = rememberCoroutineScope()
     val track = request.trackOrNull()
+    val trackLiked = track?.let { song -> liked.any { it.videoId == song.videoId } } == true
+    val trackDisliked = track?.let { song -> MusicSettings.songKey(song) in dislikedKeys } == true
     val pinTarget = request.shelfItem ?: track?.takeIf { ':' !in it.videoId }?.let {
         ShelfItem(
             title = it.title,
@@ -98,6 +110,8 @@ internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -
     val addAll = stringResource(R.string.music_menu_add_all_queue)
     val playAll = stringResource(R.string.music_menu_play_all)
     val radio = stringResource(R.string.music_p2_radio)
+    val like = stringResource(if (trackLiked) R.string.music_p2_liked else R.string.music_p2_like)
+    val dislike = stringResource(if (trackDisliked) R.string.music_np_disliked else R.string.music_np_dislike)
     val pin = stringResource(if (pinned) R.string.music_menu_unpin else R.string.music_menu_pin)
     MusicChoiceOverlay(
         title = request.title,
@@ -123,6 +137,23 @@ internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -
                     MusicPlayer.startRadio(track)
                     onDismiss()
                 })
+                add(MusicChoice(
+                    like,
+                    if (trackLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    selected = trackLiked
+                ) {
+                    syncSongLike(scope, track, MusicLibrary.toggleLike(track))
+                    onDismiss()
+                })
+                add(MusicChoice(dislike, Icons.Default.ThumbDown, selected = trackDisliked) {
+                    val now = MusicPlayer.toggleDislike(track)
+                    if (now && trackLiked) {
+                        // A song you dislike is not one you like.
+                        MusicLibrary.toggleLike(track)
+                        syncSongLike(scope, track, false)
+                    }
+                    onDismiss()
+                })
             } else if (request.songs.isNotEmpty()) {
                 if (request.opensPage) {
                     add(MusicChoice(playAll, Icons.Default.PlayArrow) {
@@ -144,4 +175,13 @@ internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -
         },
         onDismiss = onDismiss
     )
+}
+
+/** Keeps the connected service's like in step with the local library. */
+private fun syncSongLike(scope: CoroutineScope, song: Song, liked: Boolean) {
+    when {
+        song.videoId.startsWith("navidrome:") ->
+            scope.launch(Dispatchers.IO) { MusicNavidrome.setStarred(song, liked) }
+        song.localUri.isNullOrBlank() -> MusicAccountRepository.syncLike(song, liked)
+    }
 }

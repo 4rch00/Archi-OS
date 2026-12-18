@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.verticalScroll
+import com.nuvio.tv.ui.screens.player.CurioRatingPromptHost
 import com.nuvio.tv.livetv.ui.shrinkToFit
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -342,7 +343,18 @@ internal interface MainActivityEntryPoint {
 }
 
 @AndroidEntryPoint
-open class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOwner {
+
+    private val remoteControlStore by lazy { com.nuvio.tv.remote.RemoteControls.store(applicationContext) }
+
+    /** Lets a screen customize remote buttons on this TV without changing normal navigation. */
+    override val remoteInputRouter by lazy {
+        com.nuvio.tv.remote.RemoteInputRouter(
+            configuration = { remoteControlStore.state.value.configuration },
+            // Replay bypasses this override, so an unchanged half of a custom gesture cannot loop.
+            replay = { super.dispatchKeyEvent(it) }
+        )
+    }
 
     private fun mainEntryPoint(): MainActivityEntryPoint =
         dagger.hilt.android.EntryPointAccessors.fromApplication(application, MainActivityEntryPoint::class.java)
@@ -1769,6 +1781,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        remoteInputRouter.cancelPending()
         super.onPause()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = false
     }
@@ -1863,7 +1876,13 @@ open class MainActivity : ComponentActivity() {
             }
             return true
         }
+        if (remoteInputRouter.dispatch(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) remoteInputRouter.cancelPending()
+        super.onWindowFocusChanged(hasFocus)
     }
 
     /** The four directions a remote moves the highlight with. */
@@ -1906,6 +1925,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        remoteInputRouter.close()
         super.onDestroy()
         PluginRuntimeHooks.onActivityDestroy()
     }
@@ -2008,14 +2028,10 @@ private fun LegacySidebarScaffold(
             com.nuvio.tv.livetv.ui.LiveTvGuideBack.suppressMenuUntilMs = 0L
             return@BackHandler
         }
-        // Home: Back is the app-exit prompt. Every other section: Back opens the side menu
-        // first; with the menu open, the next Back is the exit prompt.
-        if (currentRoute == Screen.Home.route) {
-            onExitApp()
-        } else {
-            pendingSidebarFocusRequest = true
-            drawerState.setValue(DrawerValue.Open)
-        }
+        // Back opens the side menu from every section, Home included (the same as Left).
+        // With the menu open, the next Back shows the exit prompt on Home.
+        pendingSidebarFocusRequest = true
+        drawerState.setValue(DrawerValue.Open)
     }
 
     BackHandler(enabled = currentRoute in rootRoutes && drawerState.currentValue == DrawerValue.Open) {
@@ -2327,10 +2343,12 @@ private fun LegacySidebarScaffold(
                             currentRoute in rootRoutes &&
                             // Live TV fork: in the guide and on Sports, holding Back returns to
                             // full screen (Sports opens the menu itself when nothing's playing).
+                            // Music handles holding Back itself to jump to the player bar.
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
                             // OneTube: holding Back jumps to its Search page, so the page handles it.
                             currentRoute != Screen.YouTube.route &&
+                            currentRoute != Screen.Music.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
                             if (!longPressBackHeld.value) {
@@ -2392,6 +2410,7 @@ private fun LegacySidebarScaffold(
                         discoverIsRoot = Screen.Discover.route in rootRoutes
                     )
                     GlobalStatsOverlay()
+                    CurioRatingPromptHost()
                 }
             }
         }
@@ -2636,16 +2655,11 @@ private fun ModernSidebarScaffold(
             com.nuvio.tv.livetv.ui.LiveTvGuideBack.suppressMenuUntilMs = 0L
             return@BackHandler
         }
-        // Home: Back is the app-exit prompt. Every other section: Back opens the side menu
-        // first; with the menu open, the next Back is the exit prompt.
-        if (currentRoute == Screen.Home.route) {
-            onExitApp()
-        } else {
-            // Curio is a page like the others here: Back opens its menu first.
-            isSidebarExpanded = true
-            sidebarCollapsePending = false
-            pendingSidebarFocusRequest = true
-        }
+        // Back opens the side menu from every section, Home included (the same as Left).
+        // With the menu open, the next Back shows the exit prompt on Home.
+        isSidebarExpanded = true
+        sidebarCollapsePending = false
+        pendingSidebarFocusRequest = true
     }
 
     BackHandler(enabled = currentRoute in rootRoutes && isSidebarExpanded && !sidebarCollapsePending) {
@@ -2833,10 +2847,12 @@ private fun ModernSidebarScaffold(
                             currentRoute in rootRoutes &&
                             // Live TV fork: in the guide and on Sports, holding Back returns to
                             // full screen (Sports opens the menu itself when nothing's playing).
+                            // Music handles holding Back itself to jump to the player bar.
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
                             // OneTube: holding Back jumps to its Search page, so the page handles it.
                             currentRoute != Screen.YouTube.route &&
+                            currentRoute != Screen.Music.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
                             if (!longPressBackHeld.value) {
@@ -2917,6 +2933,7 @@ private fun ModernSidebarScaffold(
                         hideBuiltInHeaders = hideBuiltInHeaders
                     )
                     GlobalStatsOverlay()
+                    CurioRatingPromptHost()
                 }
             }
         }

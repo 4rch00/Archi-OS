@@ -1,3 +1,68 @@
+# Nuvio One 1.2.0-beta.6
+
+## Highlights
+- Your own 24/7 channels now sync with your account, stay separate per profile, and follow you between TVs — including after signing in on another account.
+- 24/7 playback is faster and more reliable: next episodes are resolved ahead of time, the Next episode button now reliably advances, and sources that refuse the app's browser user agent (such as some PenguPlay links) are retried with a player user agent.
+- Episode ratings are back in the Ratings Map.
+
+## Live TV
+- Custom 24/7 channel definitions sync by channel (adds, edits and removals), and signing out clears the previous account's 24/7 channels from this TV.
+- Profiles no longer see each other's 24/7 channels after switching profile.
+- For direct HTTP sources (such as PenguPlay), 1080p is picked first, then 720p/HD and above; debrid sources keep their previous ranking.
+- DRM playlists using the current Kodi guidelines now play, including ClearKey from `inputstream.adaptive.drm` / `drm_legacy`.
+- New “Group duplicate channels” switch in Live TV settings, and small-caps quality tags (such as ᴿᴬᵂ) are treated as quality tags when matching backup feeds.
+- “Only games on my channels” in Sports now matches channels only — following a league no longer bypasses the filter.
+- Connecting Google Drive no longer backs up or restores automatically: choose Back up now or Restore when ready, and turn on automatic sync if you want it.
+
+## Home
+- Rows no longer stay shifted left after they refresh — including the Continue Watching – OneTube row.
+- On Demand provider copies now also appear next to embedded streams, more provider copies are checked before giving up, and the provider lookup re-checks after the catalog import finishes.
+
+## Music
+- Now Playing lyrics have proper side padding, and the Narrow/Medium/Full width setting applies.
+- New “Keep video playing when browsing” setting: Back from a music video minimizes it into the corner instead of stopping it.
+
+## Ratings
+- Episode ratings in the Ratings Map use a reliable source again (with the previous source as fallback).
+
+# Nuvio One 1.2.0-beta.5.11
+
+## Highlights
+- New **Remote buttons** settings page: customize what each remote button does in each part of the app.
+- Curio mood switching is now instant, with smoother backdrops and trailers.
+- Music: hold Back jumps to the player bar, and Like/Dislike are in the hold-OK menus.
+- Widevine license redirects (HTTP 307/308) are fixed.
+
+## Remote buttons
+- New Settings → Remote buttons page for remapping the remote on this TV.
+- Separate button layouts for Watching Live TV, TV Guide, Sports, Multi-view and Watching a movie.
+- Choose different actions for a normal press and a press-and-hold.
+- Actions include channel up/down, guide, channel list, info, options, audio, subtitles, seek, play/pause, chapters, favourites, return/stop and screen-specific shortcuts.
+- Pick a button by pressing it on the remote, add other buttons, find a button by name, and apply an action on every screen where it works.
+- Undo the last change, restore one button or put all buttons back to normal. Changes are saved on this TV and don't sync to other TVs.
+- The remote's Stop button now stops Live TV playback from full screen and from the guide.
+- Searching Settings finds the Remote buttons page.
+
+## Music
+- Hold Back in Music jumps to the player bar; the Menu button still does the same. A normal Back works as before, and with nothing playing or the player bar already focused, holding Back opens the Nuvio menu.
+- Hold OK on a song now has Like and Dislike options; the same options are in the hold-OK menu for upcoming songs in the Now Playing queue. They behave like the player bar buttons, including the connected-service sync and removing/moving off disliked songs.
+
+## Curio
+- Changing mood switches shelves instantly instead of rebuilding them with a visible wait.
+- Smoother Curio backdrops and trailers with less stutter.
+
+## Live TV
+- Widevine channels whose license server answers with an HTTP 307/308 redirect now follow the redirect with the license request intact, fixing channels that failed with HTTP 307 when VPN was off (such as TVNZ/Three).
+
+# Nuvio One 1.2.0-beta.5.10
+
+## Hotfix
+- OneTube videos and Music tracks recover when YouTube refuses a stream's links partway through (HTTP 403): fresh links are fetched from another client and playback carries on from where it stopped (up to twice per video/track in ten minutes).
+- Any OneTube playback error drops the cached links, so opening the video again asks YouTube anew instead of failing the same way at once.
+- When a OneTube video still fails, the error screen names the YouTube client that served the links, so a screenshot shows which one failed.
+- Music's Play button works again after an error (on screen or from the remote/system controls) by looking the track up with fresh links.
+- YouTube hosts (googlevideo.com / youtube.com) no longer go through the HTTP/2 retry on a 403, so live streams start without the wait and later requests keep the client's own user agent.
+
 # Nuvio One 1.2.0-beta.5.9
 
 ## Highlights

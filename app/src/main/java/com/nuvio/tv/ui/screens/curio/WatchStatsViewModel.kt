@@ -32,17 +32,33 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
-/** What the Watch stats page is showing. [stats] is null until the first pass over the history is done. */
+/** Which of the three rating tiles on the Watch stats page. */
+enum class RatedKind { Loved, Liked, NotForMe }
+
+/** The span the watch time, titles, balance and Taste DNA cover. The level and XP always count everything. */
+enum class WatchStatsRange(val days: Int?) { Week(7), Month(30), All(null) }
+
+/**
+ * What the Watch stats page is showing. [stats] is null until the first pass over the history is done, and covers
+ * everything ever watched: it holds the level and XP. [rangeStats] covers only [range] and is null for All time.
+ */
 data class WatchStatsUiState(
     val loading: Boolean = true,
     val stats: CurioWatchStats? = null,
     val profile: WatchStatsProfile? = null,
-)
+    val range: WatchStatsRange = WatchStatsRange.All,
+    val rangeStats: CurioWatchStats? = null,
+) {
+    /** The numbers to show for the chosen span. */
+    val shown: CurioWatchStats? get() = rangeStats ?: stats
+}
 
 /** The active profile's name, avatar colour and picture, shown at the top of the stats page. */
 data class WatchStatsProfile(
@@ -69,10 +85,49 @@ class WatchStatsViewModel @Inject constructor(
     private val profileManager: ProfileManager,
     private val avatarRepository: AvatarRepository,
     private val memberAccessRepository: MemberAccessRepository,
+    private val picksSource: com.nuvio.tv.core.curio.contract.CurioPicksSource,
+    private val curioStore: com.nuvio.tv.core.curio.CurioStore,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
+
+    /**
+     * The titles behind one of the three rating tiles, newest first. Only titles Curio already knows by name are
+     * included, so the list can be shorter than the count on the tile; the card says how many more there are.
+     */
+    fun ratedTitles(kind: RatedKind): List<com.nuvio.tv.core.curio.contract.CurioRatedTitle> {
+        val state = curioStore.state.value
+        val keys = when (kind) {
+            RatedKind.Loved -> state.loved
+            RatedKind.Liked -> state.liked
+            RatedKind.NotForMe -> state.dismissed
+        }
+        val ratedAt = state.ratedAt.orEmpty()
+        val newestFirst = keys.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<String>> { ratedAt[it.value] ?: 0L }.thenByDescending { it.index })
+            .map { it.value }
+        return picksSource.ratedTitles(newestFirst)
+    }
+
+    /** How many titles the profile has loved, liked and marked Not for me, for the three tiles on the page. */
+    val ratingCounts: StateFlow<Triple<Int, Int, Int>> = curioStore.reactions
+        .map { Triple(it.loved.size, it.liked.size, it.hidden.size) }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), Triple(0, 0, 0))
 
     private val _uiState = MutableStateFlow(WatchStatsUiState())
     val uiState: StateFlow<WatchStatsUiState> = _uiState.asStateFlow()
+
+    /** What Curio has learned about this profile's taste, for the "Your taste" section. Null until the engine has a summary. */
+    val taste: StateFlow<com.nuvio.tv.core.curio.contract.CurioTasteSummary?> = picksSource.taste
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+
+    /** How Curio's picks have done in the last 30 days, for the "How Curio is doing" card. */
+    val health: StateFlow<com.nuvio.tv.core.curio.contract.CurioHealth?> = picksSource.health
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+
+    // These sit above init on purpose: init starts the first load straight away, and a property declared below it
+    // would still be null when that load reads it.
+    private var inputs: Inputs? = null
+    private var range = WatchStatsRange.All
 
     init {
         // Reloads for whichever profile is active, so a second person never sees the first person's numbers.
@@ -130,8 +185,41 @@ class WatchStatsViewModel @Inject constructor(
         )
     }
 
+    /** What the last pass worked from, kept so a change of span does not read the history again. */
+    private class Inputs(
+        val pools: StatsPools,
+        val genresById: Map<String, List<String>>,
+        val runtimes: Map<String, CurioTitleRuntimes>,
+    )
+
+    /** Shows the numbers for another span. Level and XP stay as they are. */
+    fun setRange(next: WatchStatsRange) {
+        range = next
+        viewModelScope.launch {
+            val current = inputs
+            val ranged = current?.let { rangeStatsFor(next, it) }
+            _uiState.value = _uiState.value.copy(range = next, rangeStats = ranged)
+        }
+    }
+
+    /** The numbers for [span], or null for all time, which is the main stats. Only what was watched in the span counts. */
+    private suspend fun rangeStatsFor(span: WatchStatsRange, from: Inputs): CurioWatchStats? {
+        val days = span.days ?: return null
+        val cutoff = System.currentTimeMillis() - days * 86_400_000L
+        return withContext(Dispatchers.Default) {
+            buildCurioWatchStats(
+                from.pools.progress.filter { it.lastWatched >= cutoff },
+                from.genresById,
+                from.pools.watchedItems.filter { it.watchedAt >= cutoff },
+                from.runtimes,
+                from.pools.libraryItems,
+                emptySet(),
+            )
+        }
+    }
+
     private suspend fun load(profileId: Int) {
-        _uiState.value = WatchStatsUiState(loading = true)
+        _uiState.value = WatchStatsUiState(loading = true, range = range)
         val profile = resolveProfile()
         // Stats follow mobile: they sum this profile's tracked history per episode, not the grouped
         // Continue Watching pool. Wait briefly for the remote tracked progress to land first, as
@@ -180,7 +268,10 @@ class WatchStatsViewModel @Inject constructor(
                 "movieMs=${stats.movieWatchedMs} seriesMs=${stats.seriesWatchedMs} totalMs=${stats.totalWatchedMs} " +
                 "titles=${stats.titlesWatched} episodes=${stats.episodesWatched}",
         )
-        _uiState.value = WatchStatsUiState(loading = false, stats = stats, profile = profile)
+        val loadedInputs = Inputs(pools, genresById, runtimesByTitleKey.toMap())
+        inputs = loadedInputs
+        _uiState.value = WatchStatsUiState(loading = false, stats = stats, profile = profile, range = range, rangeStats = rangeStatsFor(range, loadedInputs))
+        com.nuvio.tv.core.curio.CurioLevelCache.save(appContext, profileId, stats)
         hydrateMissingRuntimes(profileId, pools, genresById, runtimesByTitleKey, profile)
     }
 
@@ -249,7 +340,10 @@ class WatchStatsViewModel @Inject constructor(
                 "profile=$profileId hydrated=${fetched.size} movieMs=${refreshed.movieWatchedMs} " +
                     "seriesMs=${refreshed.seriesWatchedMs} totalMs=${refreshed.totalWatchedMs}",
             )
-            _uiState.value = WatchStatsUiState(loading = false, stats = refreshed, profile = profile)
+            val refreshedInputs = Inputs(refreshedPools, genresById, runtimesByTitleKey.toMap())
+            inputs = refreshedInputs
+            _uiState.value = WatchStatsUiState(loading = false, stats = refreshed, profile = profile, range = range, rangeStats = rangeStatsFor(range, refreshedInputs))
+            com.nuvio.tv.core.curio.CurioLevelCache.save(appContext, profileId, refreshed)
         }
     }
 
@@ -275,7 +369,7 @@ private fun Meta.curioRuntimes(): CurioTitleRuntimes? {
     val movieRuntime = parseCurioRuntimeMinutes(runtime)
     val cleanedGenres = curioCleanGenres(genres)
     return if (movieRuntime != null || episodeRuntimes.isNotEmpty() || cleanedGenres.isNotEmpty()) {
-        CurioTitleRuntimes(movieRuntime, episodeRuntimes, cleanedGenres)
+        CurioTitleRuntimes(movieRuntime, episodeRuntimes, cleanedGenres, poster)
     } else {
         null
     }

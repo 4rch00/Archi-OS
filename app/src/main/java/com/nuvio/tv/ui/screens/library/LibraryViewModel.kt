@@ -174,7 +174,9 @@ class LibraryViewModel @Inject constructor(
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    // Titles marked Not for me in Curio are left out of the Library; Undo brings them back.
+    private val curioStore: com.nuvio.tv.core.curio.CurioStore? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -635,7 +637,12 @@ class LibraryViewModel @Inject constructor(
             combine(
                 libraryRepository.sourceMode,
                 libraryRepository.isSyncing,
-                libraryRepository.libraryItems,
+                curioStore?.let { store ->
+                    libraryRepository.libraryItems.combine(store.reactions) { items, reactions ->
+                        if (reactions.hidden.isEmpty()) items
+                        else items.filterNot { com.nuvio.tv.core.curio.curioRatingKey(it.type, it.id) in reactions.hidden }
+                    }
+                } ?: libraryRepository.libraryItems,
                 libraryRepository.listTabs,
                 libraryPreferences.sortOption,
                 authManager.authState,

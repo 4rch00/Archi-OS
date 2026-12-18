@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Curio interface strings added with the new design. English only; other languages fall back to these. -->
+<resources>
+    <!-- Page -->
+    <string name="curio_something_different">Something different</string>
+    <string name="curio_card_film">Movie</string>
+    <string name="curio_card_series">Series</string>
+    <string name="curio_updating">Updating</string>
+    <string name="curio_update_failed_retry">Couldn\'t update. Try again</string>
+    <string name="curio_load_failed">Curio couldn\'t load your picks.</string>
+    <string name="curio_retry">Try again</string>
+    <string name="curio_empty_shelf">Nothing fits this right now.</string>
+    <string name="curio_empty_try_mood">Try %1$s</string>
+    <string name="curio_empty_show_all">Show everything</string>
+    <string name="curio_moods_off_documentary">Documentaries are ranked as For you, so moods are off here.</string>
+    <string name="curio_moods_off_anime">Anime is ranked as For you, so moods are off here.</string>
+    <string name="curio_hidden_notice">Hidden: %1$s</string>
+    <string name="curio_undo">Undo</string>
+
+    <!-- Poster menu and Why this? -->
+    <string name="curio_menu_why">Why this?</string>
+    <string name="curio_menu_back">Back</string>
+    <string name="curio_rate_clear">Clear rating</string>
+    <string name="curio_why_none">Curio has nothing more to say about this pick.</string>
+    <string name="curio_why_holds_back">Holds it back</string>
+
+    <!-- One line about each mood -->
+    <string name="curio_mood_desc_for_you">Picked from everything you have watched.</string>
+    <string name="curio_mood_desc_feel_good">Warm and uplifting. Leave happier.</string>
+    <string name="curio_mood_desc_cozy">Soft, slow and comforting.</string>
+    <string name="curio_mood_desc_funny">Jokes first, plot second.</string>
+    <string name="curio_mood_desc_romantic">Love stories, big and small.</string>
+    <string name="curio_mood_desc_moving">Stories that stay with you.</string>
+    <string name="curio_mood_desc_scary">Horror and creeping dread.</string>
+    <string name="curio_mood_desc_thriller">Tense and hard to pause.</string>
+    <string name="curio_mood_desc_gritty">Rough, dark and unflinching.</string>
+    <string name="curio_mood_desc_mind_bending">Twists, loops and big ideas.</string>
+    <string name="curio_mood_desc_strange">Odd, dreamlike and unusual.</string>
+    <string name="curio_mood_desc_hidden_gems">Well rated and rarely seen.</string>
+    <string name="curio_mood_desc_family">Fine for the whole couch.</string>
+    <string name="curio_mood_desc_international">Stories from outside Hollywood.</string>
+    <string name="curio_mood_desc_quick">Movies under 100 minutes.</string>
+
+    <!-- Watch stats: what Curio has learned, and how it is doing -->
+    <string name="curio_taste_title">Your taste</string>
+    <string name="curio_taste_learning">Curio is still learning your taste. Watch and rate a few more titles.</string>
+    <string name="curio_taste_genres">Genres</string>
+    <string name="curio_taste_decades">Decades</string>
+    <string name="curio_taste_languages">Languages</string>
+    <string name="curio_taste_people">People who keep coming up</string>
+    <string name="curio_health_title">How Curio is doing</string>
+    <string name="curio_health_sub">The last 30 days</string>
+    <string name="curio_health_none">Not enough picks have been shown yet to say.</string>
+    <string name="curio_health_shown">Picks shown</string>
+    <string name="curio_health_opened">Opened</string>
+    <string name="curio_health_played">Played</string>
+    <string name="curio_health_finished">Finished</string>
+    <string name="curio_health_rated">Rated</string>
+    <string name="curio_health_hidden">Hidden</string>
+
+    <!-- Settings -->
+    <string name="curio_settings_ratings">Ratings</string>
+    <string name="curio_settings_ask_title">Ask how it was after watching</string>
+    <string name="curio_settings_ask_sub">A small card at the end of a movie or season. It never covers the picture and never asks twice.</string>
+    <string name="curio_settings_trakt_import_title">Import ratings from Trakt</string>
+    <string name="curio_settings_trakt_import_sub">Your Trakt ratings count as Loved, Liked or Not for me in Curio</string>
+    <string name="curio_settings_trakt_export_title">Send ratings to Trakt</string>
+    <string name="curio_settings_trakt_export_sub">Ratings you give in Curio are saved to your Trakt account</string>
+    <string name="curio_dice_type_sub_films">One sitting, one story</string>
+    <string name="curio_dice_type_sub_series">Episodes to settle into</string>
+    <string name="curio_dice_type_sub_both">Movies and series together</string>
+    <string name="curio_dice_type_sub_anime">Anime series and movies</string>
+    <string name="curio_dice_anime">Anime</string>
+    <string name="curio_dice_len_sub_short">Quick, one sitting</string>
+    <string name="curio_dice_len_sub_mid">The sweet spot</string>
+    <string name="curio_dice_len_sub_long">Settle in</string>
+    <string name="curio_dice_len_sub_any">No limit</string>
+    <string name="curio_stats_held_now">held now, from level %1$d</string>
+    <string name="curio_stats_unlocked_at">unlocked at level %1$d</string>
+    <string name="curio_stats_xp_to_go">level %1$d · %2$s XP to go</string>
+    <string name="curio_stats_rated_loved">Loved</string>
+    <string name="curio_stats_rated_liked">Liked</string>
+    <string name="curio_stats_rated_not">Not for me</string>
+    <string name="curio_stats_watched_in_taste">Watched in this taste</string>
+    <string name="curio_stats_roll_like">Roll one like this</string>
+    <plurals name="curio_stats_genre_sub">
+        <item quantity="one">%1$d%% of your viewing · %2$d title</item>
+        <item quantity="other">%1$d%% of your viewing · %2$d titles</item>
+    </plurals>
+    <plurals name="curio_stats_rated_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="curio_stats_rated_line_loved">Your double thumbs up. Curio weights these most.</string>
+    <string name="curio_stats_rated_line_liked">Your thumbs up.</string>
+    <string name="curio_stats_rated_line_not">Hidden from Curio, Home and Library.</string>
+    <string name="curio_stats_rated_close">Close</string>
+    <string name="curio_stats_rated_empty">Nothing here yet.</string>
+    <string name="curio_stats_rated_unknown">Curio does not have these titles on this device yet.</string>
+    <string name="curio_series_marked_watched">Series marked as watched</string>
+    <string name="curio_series_marked_unwatched">Series marked as unwatched</string>
+    <string name="curio_series_watched_failed">Could not find this series\' episodes</string>
+    <string name="curio_stats_balance_films_title">Movies and series, by watch time</string>
+    <string name="curio_stats_balance_films">Movies</string>
+    <string name="curio_stats_range_week">Last 7 days</string>
+    <string name="curio_stats_range_month">Last 30 days</string>
+    <string name="curio_stats_range_all">All time</string>
+    <string name="curio_dice_rolling">Rolling…</string>
+    <string name="curio_dice_rolled_chip">Rolled · %1$s</string>
+    <string name="curio_dice_trailer">Trailer</string>
+    <string name="curio_dice_answers">Answers</string>
+    <string name="curio_dice_roll_number">Roll %1$d</string>
+    <plurals name="curio_dice_more_match">
+        <item quantity="one">Not this one? %1$d more matches your answers.</item>
+        <item quantity="other">Not this one? %1$d more match your answers.</item>
+    </plurals>
+    <string name="curio_dice_nomatch_title">Nothing matches that</string>
+    <string name="curio_dice_nomatch_body">Nothing in your picks fits all of those answers.</string>
+    <string name="curio_dice_nomatch_drop">Drop the %1$s and you get %2$d.</string>
+    <string name="curio_dice_change_answers">Change answers</string>
+    <string name="curio_dice_trailer_loading">Finding the trailer…</string>
+    <string name="curio_dice_trailer_none">No trailer for this one</string>
+    <string name="curio_dice_ready_lede_none">Nothing matches these answers.</string>
+    <string name="curio_settings_trackers_export_title">Send ratings to other trackers</string>
+    <string name="curio_settings_trackers_export_sub">Ratings you give in Curio are also saved to %1$s</string>
+
+    <string name="curio_settings_hidden_title">Hidden titles</string>
+    <string name="curio_settings_hidden_none">Nothing hidden</string>
+    <string name="curio_settings_hidden_row_title">See and unhide titles</string>
+    <string name="curio_settings_hidden_row_sub">Titles you marked Not for me are kept out of Curio, Home and Library</string>
+    <string name="curio_settings_hidden_empty_sub">Titles you mark Not for me are listed here</string>
+    <string name="curio_settings_hidden_unhide">Unhide</string>
+    <string name="curio_settings_hidden_unknown_short">Unknown title</string>
+    <string name="curio_settings_hidden_brought_back">Brought back: %1$s</string>
+    <plurals name="curio_settings_hidden_card_count">
+        <item quantity="one">%1$d hidden title. Press OK on a poster to bring it back.</item>
+        <item quantity="other">%1$d hidden titles. Press OK on a poster to bring one back.</item>
+    </plurals>
+
+    <!-- Roll the dice -->
+    <string name="curio_dice_button">Roll</string>
+    <string name="curio_dice_title">Roll the dice</string>
+    <string name="curio_dice_subtitle">One pick that still fits your taste.</string>
+    <string name="curio_dice_genre">Genre</string>
+    <string name="curio_dice_era">Era</string>
+    <string name="curio_dice_length">Length</string>
+    <string name="curio_dice_type">Type</string>
+    <string name="curio_dice_mood">Mood</string>
+    <string name="curio_dice_any">Any</string>
+    <string name="curio_dice_films">Movies</string>
+    <string name="curio_dice_series">Series</string>
+    <string name="curio_dice_both">Both</string>
+    <string name="curio_dice_era_70s">1970s</string>
+    <string name="curio_dice_era_80s">1980s</string>
+    <string name="curio_dice_era_90s">1990s</string>
+    <string name="curio_dice_era_2000s">2000s</string>
+    <string name="curio_dice_era_2010s">2010s</string>
+    <string name="curio_dice_era_recent">Last 5 years</string>
+    <string name="curio_dice_len_short">Under 90 min</string>
+    <string name="curio_dice_len_mid">90 to 120 min</string>
+    <string name="curio_dice_len_long">Over 2 h</string>
+    <plurals name="curio_shelf_count">
+        <item quantity="one">%1$d pick</item>
+        <item quantity="other">%1$d picks</item>
+    </plurals>
+    <string name="curio_trailer_sound_on">Trailer · sound on</string>
+    <string name="curio_trailer_muted">Trailer · muted</string>
+    <string name="curio_shelf_position">%1$d of %2$d</string>
+    <plurals name="curio_dice_matches">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <plurals name="curio_dice_only_matches">
+        <item quantity="one">Only %1$d match</item>
+        <item quantity="other">Only %1$d matches</item>
+    </plurals>
+    <string name="curio_dice_no_matches">No matches</string>
+    <string name="curio_dice_try_without">Try without %1$s</string>
+    <string name="curio_dice_field_genre">genre</string>
+    <string name="curio_dice_field_era">era</string>
+    <string name="curio_dice_field_length">length</string>
+    <string name="curio_dice_field_type">type</string>
+    <string name="curio_dice_field_mood">mood</string>
+    <string name="curio_dice_q_type">Movie or series?</string>
+    <string name="curio_dice_q_mood">What are you in the mood for?</string>
+    <string name="curio_dice_q_length">How long have you got?</string>
+    <string name="curio_dice_q_genre">Any particular genre?</string>
+    <string name="curio_dice_q_era">From which era?</string>
+    <string name="curio_dice_q_hint">Pick one, or choose Any to skip it.</string>
+    <string name="curio_dice_ready_title">Ready to roll?</string>
+    <string name="curio_dice_ready_sub">Change an answer, or roll.</string>
+    <string name="curio_dice_more">More filters</string>
+    <string name="curio_dice_step_of">%1$d of %2$d</string>
+    <string name="curio_dice_any_type">Movies and series</string>
+    <string name="curio_dice_any_mood">Any mood</string>
+    <string name="curio_dice_any_length">Any length</string>
+    <string name="curio_dice_any_genre">Any genre</string>
+    <string name="curio_dice_any_era">Any era</string>
+    <string name="curio_dice_roll_now">Roll now</string>
+    <string name="curio_dice_roll_the_dice">Roll the dice</string>
+    <string name="curio_dice_roll">Roll</string>
+    <string name="curio_dice_roll_again">Roll again</string>
+    <string name="curio_dice_play">Play</string>
+    <string name="curio_dice_details">Details</string>
+    <string name="curio_dice_not_for_me">Not for me</string>
+    <string name="curio_dice_rolled_before">Rolled before</string>
+    <string name="curio_dice_nothing_found">Nothing matches these filters.</string>
+</resources>

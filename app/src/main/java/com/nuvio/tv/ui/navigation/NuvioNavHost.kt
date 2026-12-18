@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -109,16 +112,16 @@ private fun youtubePlayerRoute(v: com.nuvio.tv.youtube.YtPlayable): String =
         youtubeLive = v.isLive
     )
 
-/** How long the Curio to title page move takes. Short, so it stays cheap on a Fire Stick. */
-private const val CURIO_DETAIL_MS = 320
+/** How long the Curio to title page and Curio to source picker moves take. Short, so they stay cheap on a Fire Stick. */
+private const val CURIO_DETAIL_MS = 340
 
-/** Curio opening a title: the page fades and settles in from a slight zoom. */
+/** Curio opening a title page or its source picker (Play): the page dives in, as below. */
 private fun isCurioToDetail(from: String, to: String): Boolean =
-    from == Screen.Curio.route && to.startsWith("detail/")
+    from == Screen.Curio.route && (to.startsWith("detail/") || to.startsWith("stream/"))
 
 /** Going back from a title to Curio: the reverse of the same move. */
 private fun isDetailToCurio(from: String, to: String): Boolean =
-    from.startsWith("detail/") && to == Screen.Curio.route
+    (from.startsWith("detail/") || from.startsWith("stream/")) && to == Screen.Curio.route
 
 @Composable
 fun NuvioNavHost(
@@ -300,8 +303,10 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else if (isCurioToDetail(from, to)) {
-                fadeIn(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS), initialScale = 0.96f)
+                // The new page comes up out of the distance while Curio rushes past: it starts a beat late, so the
+                // two never sit half-faded on top of each other.
+                fadeIn(animationSpec = tween(CURIO_DETAIL_MS, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), initialScale = 0.92f)
             } else {
                 fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -315,8 +320,8 @@ private fun PlaybackNavHost(
             if (isStreamToPlayer(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else if (isCurioToDetail(from, to)) {
-                fadeOut(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS), targetScale = 1.04f)
+                fadeOut(animationSpec = tween(CURIO_DETAIL_MS - 80, easing = FastOutLinearInEasing)) +
+                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), targetScale = 1.08f)
             } else {
                 fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -330,8 +335,9 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 EnterTransition.None
             } else if (isDetailToCurio(from, to)) {
-                fadeIn(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS), initialScale = 1.04f)
+                // Coming back: the same move in reverse, Curio settling back in from just in front.
+                fadeIn(animationSpec = tween(CURIO_DETAIL_MS, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+                    scaleIn(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), initialScale = 1.08f)
             } else {
                 fadeIn(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -345,8 +351,8 @@ private fun PlaybackNavHost(
             if (isPlayerToStream(from, to) && isAutoPlayNav) {
                 ExitTransition.None
             } else if (isDetailToCurio(from, to)) {
-                fadeOut(animationSpec = tween(CURIO_DETAIL_MS)) +
-                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS), targetScale = 0.96f)
+                fadeOut(animationSpec = tween(CURIO_DETAIL_MS - 80, easing = FastOutLinearInEasing)) +
+                    scaleOut(animationSpec = tween(CURIO_DETAIL_MS + 100, easing = FastOutSlowInEasing), targetScale = 0.92f)
             } else {
                 fadeOut(animationSpec = tween(NuvioMotion.tokens.durations.medium))
             }
@@ -442,22 +448,67 @@ private fun PlaybackNavHost(
 
             // Live TV fork: an On Demand card resumes the provider's own copy, like Play does.
             val onDemandPlayScope = androidx.compose.runtime.rememberCoroutineScope()
+            fun ContinueWatchingItem.onDemandContentId(): String? = when (this) {
+                is ContinueWatchingItem.InProgress ->
+                    progress.contentId.takeIf { com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(it) }
+                is ContinueWatchingItem.NextUp ->
+                    info.contentId.takeIf { com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(it) }
+            }
             fun playOnDemandContinueWatching(
                 item: ContinueWatchingItem,
                 startFromBeginning: Boolean,
                 fallback: () -> Unit
             ) {
-                val progress = (item as? ContinueWatchingItem.InProgress)?.progress
-                val uid = progress?.contentId
-                    ?.let { com.nuvio.tv.livetv.ondemand.VodHomeIds.uidOfProgress(it) }
-                if (progress == null || uid == null) {
+                val contentId = item.onDemandContentId()
+                val uid = contentId?.let { com.nuvio.tv.livetv.ondemand.VodHomeIds.uidOfProgress(it) }
+                if (contentId == null || uid == null) {
                     fallback()
                     return
+                }
+                val contentType = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.contentType
+                    is ContinueWatchingItem.NextUp -> item.info.contentType
+                }
+                val name = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.name
+                    is ContinueWatchingItem.NextUp -> item.info.name
+                }
+                val poster = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.poster
+                    is ContinueWatchingItem.NextUp -> item.info.poster
+                }
+                val backdrop = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.backdrop
+                    is ContinueWatchingItem.NextUp -> item.info.backdrop
+                }
+                val logo = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.logo
+                    is ContinueWatchingItem.NextUp -> item.info.logo
+                }
+                val videoId = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.videoId
+                    is ContinueWatchingItem.NextUp -> item.info.videoId
+                }
+                val season = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.season
+                    is ContinueWatchingItem.NextUp -> item.info.season
+                }
+                val episode = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.episode
+                    is ContinueWatchingItem.NextUp -> item.info.episode
+                }
+                val episodeTitle = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.progress.episodeTitle
+                    is ContinueWatchingItem.NextUp -> item.info.episodeTitle
+                }
+                val contentLanguage = when (item) {
+                    is ContinueWatchingItem.InProgress -> item.contentLanguage
+                    is ContinueWatchingItem.NextUp -> item.info.contentLanguage
                 }
                 onDemandPlayScope.launch {
                     val resolved = runCatching {
                         com.nuvio.tv.livetv.ondemand.OnDemandPlay.resolve(
-                            context, uid, progress.season, progress.episode
+                            context, uid, season, episode
                         )
                     }.getOrNull()
                     if (resolved == null) {
@@ -473,20 +524,21 @@ private fun PlaybackNavHost(
                         Screen.Player.createRoute(
                             streamUrl = resolved.url,
                             title = resolved.title,
-                            contentId = progress.contentId,
-                            contentType = progress.contentType,
-                            contentName = progress.name,
-                            poster = progress.poster ?: resolved.poster,
-                            backdrop = progress.backdrop,
-                            logo = progress.logo,
-                            videoId = progress.videoId,
-                            season = progress.season,
-                            episode = progress.episode,
-                            episodeTitle = progress.episodeTitle,
+                            contentId = contentId,
+                            contentType = contentType,
+                            contentName = name,
+                            poster = poster ?: resolved.poster,
+                            backdrop = backdrop,
+                            logo = logo,
+                            videoId = videoId,
+                            season = season,
+                            episode = episode,
+                            episodeTitle = episodeTitle ?: resolved.episodeTitle,
                             addonName = com.nuvio.tv.livetv.ondemand.OnDemandStreams.GROUP_NAME,
                             bingeGroup = com.nuvio.tv.livetv.ondemand.OnDemandStreams.BINGE_GROUP,
                             returnToHomeOnBack = true,
-                            startFromBeginning = startFromBeginning
+                            startFromBeginning = startFromBeginning,
+                            contentLanguage = contentLanguage
                         )
                     )
                 }
@@ -584,6 +636,7 @@ private fun PlaybackNavHost(
                             contentType = type,
                             contentName = contentName,
                             poster = poster,
+                            videoId = if (type == "series" && season != null && episode != null) "$contentId:$season:$episode" else contentId,
                             season = season,
                             episode = episode,
                             episodeTitle = episodeName,
@@ -612,10 +665,7 @@ private fun PlaybackNavHost(
                     if (playYouTubeContinueWatching(item, startFromBeginning = false)) {
                         return@onContinueWatchingClick
                     }
-                    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(
-                            (item as? ContinueWatchingItem.InProgress)?.progress?.contentId
-                        )
-                    ) {
+                    if (item.onDemandContentId() != null) {
                         playOnDemandContinueWatching(item, startFromBeginning = false) {
                             navController.navigate(createContinueWatchingRoute(item))
                         }
@@ -631,10 +681,7 @@ private fun PlaybackNavHost(
                     if (playYouTubeContinueWatching(item, startFromBeginning = true)) {
                         return@onContinueWatchingStartFromBeginning
                     }
-                    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(
-                            (item as? ContinueWatchingItem.InProgress)?.progress?.contentId
-                        )
-                    ) {
+                    if (item.onDemandContentId() != null) {
                         playOnDemandContinueWatching(item, startFromBeginning = true) {
                             navController.navigate(
                                 createContinueWatchingRoute(item, startFromBeginning = true)
@@ -651,6 +698,14 @@ private fun PlaybackNavHost(
                     )
                 },
                 onContinueWatchingPlayManually = onContinueWatchingPlayManually@{ item ->
+                    if (item.onDemandContentId() != null) {
+                        playOnDemandContinueWatching(item, startFromBeginning = false) {
+                            navController.navigate(
+                                createContinueWatchingRoute(item, manualSelection = true)
+                            )
+                        }
+                        return@onContinueWatchingPlayManually
+                    }
                     if (!playbackAvailability.canStream(item)) {
                         Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
                         return@onContinueWatchingPlayManually
@@ -1046,7 +1101,9 @@ private fun PlaybackNavHost(
                     val streamContentId = streamArgs?.getString("contentId").orEmpty()
                     val season = streamArgs?.getString("season")?.toIntOrNull()
                     val episode = streamArgs?.getString("episode")?.toIntOrNull()
-                    if (streamContentType.equals("series", ignoreCase = true) && streamContentId.isNotBlank()) {
+                    if (streamContentType.equals("series", ignoreCase = true) && streamContentId.isNotBlank() &&
+                        !com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(streamContentId)
+                    ) {
                         val detailEntry = runCatching { navController.getBackStackEntry(Screen.Detail.route) }.getOrNull()
                         if (detailEntry != null) {
                             detailEntry.savedStateHandle["returnFocusSeason"] = season
@@ -1408,6 +1465,7 @@ private fun PlaybackNavHost(
 
             // YouTube fork: the YouTube page is still underneath the player, and its view model knows what plays next.
             val playerContext = androidx.compose.ui.platform.LocalContext.current
+            val onDemandPlayerScope = androidx.compose.runtime.rememberCoroutineScope()
             val youtubeEntry: androidx.navigation.NavBackStackEntry? =
                 runCatching { navController.getBackStackEntry(Screen.YouTube.route) }.getOrNull()
             val upNextVideoId = backStackEntry.arguments?.getString("contentId")
@@ -1693,11 +1751,18 @@ private fun PlaybackNavHost(
 
                     when {
                         playbackCompleted && contentId.isNotBlank() -> {
-                            returnToDetail()
+                            if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) {
+                                popPlayerOrFinish()
+                            } else {
+                                returnToDetail()
+                            }
                         }
                         episodeChangedInPlace && autoPlayEnabled -> {
                             // autoplay moved to next episode — skip Stream, go to detail
-                            if (returnToDetailOnBack && contentType.equals("series", ignoreCase = true) && contentId.isNotBlank()) {
+                            if (returnToDetailOnBack && contentType.equals("series", ignoreCase = true) &&
+                                contentId.isNotBlank() &&
+                                !com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)
+                            ) {
                                 returnToDetail()
                             } else if (
                                 navController.previousBackStackEntry?.destination?.route
@@ -1750,7 +1815,10 @@ private fun PlaybackNavHost(
                         else -> {
                             val returnedToStream = popBackToStream()
                             if (!returnedToStream) {
-                                if (returnToDetailOnBack && contentType.equals("series", ignoreCase = true) && contentId.isNotBlank()) {
+                                if (returnToDetailOnBack && contentType.equals("series", ignoreCase = true) &&
+                                    contentId.isNotBlank() &&
+                                    !com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)
+                                ) {
                                     returnToDetail()
                                 } else {
                                     popPlayerOrFinish()
@@ -1790,6 +1858,63 @@ private fun PlaybackNavHost(
                     // Live TV fork: a recording that finishes goes back to Recordings.
                     if (com.nuvio.tv.livetv.record.RecordingResume.isRecording(args?.getString("contentType"))) {
                         navController.popBackStack()
+                        return@PlayerScreen
+                    }
+                    // Live TV fork: provider-only On Demand never opens the addon details page.
+                    // Continue directly with the provider's next episode, or return to where we came from.
+                    val onDemandContentId = args?.getString("contentId").orEmpty()
+                    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(onDemandContentId)) {
+                        val uid = com.nuvio.tv.livetv.ondemand.VodHomeIds.uidOfProgress(onDemandContentId)
+                        if (uid != null && nextVideoId != null && nextSeason != null && nextEpisode != null) {
+                            val endedType = args?.getString("contentType").orEmpty().ifBlank { "series" }
+                            val endedName = args?.getString("contentName")
+                            val endedTitle = args?.getString("title")
+                            val endedPoster = args?.getString("poster")
+                            val endedBackdrop = args?.getString("backdrop")
+                            val endedLogo = args?.getString("logo")
+                            val endedReturnHome = args?.getString("returnToHomeOnBack")
+                                ?.toBooleanStrictOrNull() == true
+                            onDemandPlayerScope.launch {
+                                val resolved = runCatching {
+                                    com.nuvio.tv.livetv.ondemand.OnDemandPlay.resolve(
+                                        playerContext, uid, nextSeason, nextEpisode
+                                    )
+                                }.getOrNull()
+                                if (resolved != null) {
+                                    navController.navigate(
+                                        Screen.Player.createRoute(
+                                            streamUrl = resolved.url,
+                                            title = resolved.title,
+                                            contentId = onDemandContentId,
+                                            contentType = endedType,
+                                            contentName = endedName ?: endedTitle,
+                                            poster = endedPoster ?: resolved.poster,
+                                            backdrop = endedBackdrop,
+                                            logo = endedLogo,
+                                            videoId = "$onDemandContentId:$nextSeason:$nextEpisode",
+                                            season = nextSeason,
+                                            episode = nextEpisode,
+                                            episodeTitle = resolved.episodeTitle,
+                                            addonName = com.nuvio.tv.livetv.ondemand.OnDemandStreams.GROUP_NAME,
+                                            bingeGroup = com.nuvio.tv.livetv.ondemand.OnDemandStreams.BINGE_GROUP,
+                                            returnToHomeOnBack = endedReturnHome,
+                                            startFromBeginning = false
+                                        )
+                                    ) {
+                                        popUpTo(Screen.Player.route) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    if (!navController.popBackStack()) {
+                                        playerContext.findHostActivity()?.finish()
+                                    }
+                                }
+                            }
+                        } else {
+                            if (!navController.popBackStack()) {
+                                playerContext.findHostActivity()?.finish()
+                            }
+                        }
                         return@PlayerScreen
                     }
                     val contentType = args?.getString("contentType").orEmpty()

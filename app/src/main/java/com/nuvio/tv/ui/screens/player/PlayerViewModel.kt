@@ -324,6 +324,10 @@ class PlayerViewModel @Inject constructor(
         controller.onUserInteraction()
     }
 
+    fun setRemotePaused(paused: Boolean) = controller.setRemotePaused(paused)
+
+    fun cancelRemoteNativeGesture() = controller.cancelRemoteNativeGesture()
+
     fun hideControls() {
         controller.hideControls()
     }

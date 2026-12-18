@@ -936,6 +936,10 @@ internal fun MusicNowPlayingScreen(
             val moveUp = stringResource(R.string.music_np_move_up)
             val moveDown = stringResource(R.string.music_np_move_down)
             val remove = stringResource(R.string.music_np_remove_from_queue)
+            val heldLiked = liked.any { it.videoId == held.videoId }
+            val heldDisliked = MusicSettings.songKey(held) in dislikedKeys
+            val like = stringResource(if (heldLiked) R.string.music_p2_liked else R.string.music_p2_like)
+            val dislike = stringResource(if (heldDisliked) R.string.music_np_disliked else R.string.music_np_dislike)
             val lastPlace = state.upNext.lastIndex
             MusicChoiceOverlay(
                 title = held.title,
@@ -955,6 +959,34 @@ internal fun MusicNowPlayingScreen(
                     })
                     if (place < lastPlace) add(MusicChoice(moveDown, Icons.Default.ArrowDownward) {
                         MusicPlayer.moveUpcoming(held.videoId, 1)
+                        close()
+                    })
+                    add(MusicChoice(
+                        like,
+                        if (heldLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        selected = heldLiked
+                    ) {
+                        val likedNow = MusicLibrary.toggleLike(held)
+                        when {
+                            held.videoId.startsWith("navidrome:") ->
+                                scope.launch(Dispatchers.IO) { MusicNavidrome.setStarred(held, likedNow) }
+                            held.localUri.isNullOrBlank() ->
+                                MusicAccountRepository.syncLike(held, likedNow)
+                        }
+                        close()
+                    })
+                    add(MusicChoice(dislike, Icons.Default.ThumbDown, selected = heldDisliked) {
+                        val now = MusicPlayer.toggleDislike(held)
+                        if (now && heldLiked) {
+                            // A song you dislike is not one you like.
+                            MusicLibrary.toggleLike(held)
+                            when {
+                                held.videoId.startsWith("navidrome:") ->
+                                    scope.launch(Dispatchers.IO) { MusicNavidrome.setStarred(held, false) }
+                                held.localUri.isNullOrBlank() ->
+                                    MusicAccountRepository.syncLike(held, false)
+                            }
+                        }
                         close()
                     })
                     add(MusicChoice(remove, Icons.Default.Delete, danger = true) {
@@ -1408,9 +1440,9 @@ private fun LyricsPanel(
     // Settings: size (small, medium, large), alignment (left, centre) and the widest the lines get.
     val scale = when (sizeLevel) { 0 -> 0.85f; 2 -> 1.2f; else -> 1f }
     val centered = alignLevel == 1
-    val maxWidth = when (widthLevel) { 0 -> 380.dp; 1 -> 520.dp; else -> androidx.compose.ui.unit.Dp.Unspecified }
+    val maxWidth: androidx.compose.ui.unit.Dp? = when (widthLevel) { 0 -> 380.dp; 1 -> 520.dp; else -> null }
     Column(
-        modifier.fillMaxHeight(),
+        modifier.fillMaxHeight().fillMaxWidth(),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     ) {
         when (state) {
@@ -1469,11 +1501,18 @@ private fun LyricsPanel(
                         }
                     }
                 }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = if (expanded) 24.dp else 16.dp),
+                    contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopStart
+                ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
-                        .weight(1f)
-                        .widthIn(max = maxWidth)
+                        .fillMaxHeight()
+                        .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
                         .fillMaxWidth()
                         .then(if (expanded) Modifier.lyricsFadeMask() else Modifier),
                     contentPadding = if (expanded) {
@@ -1592,6 +1631,7 @@ private fun LyricsPanel(
                             }
                         }
                     }
+                }
                 }
             }
         }

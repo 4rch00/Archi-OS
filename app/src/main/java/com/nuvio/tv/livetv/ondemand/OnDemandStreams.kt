@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withTimeoutOrNull
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -99,9 +100,43 @@ object OnDemandStreams {
         // in Live TV settings, last by default.
         val onDemand = flow {
             emit(emptyList<Stream>() to "LAST")
-            val position = runCatching { entry.liveTvPreferences().settings.first().onDemandStreamsPosition }.getOrDefault("LAST")
-            val found = runCatching { lookup(entry, type, videoId, season, episode, title, year) }.getOrDefault(emptyList())
+            val prefs = entry.liveTvPreferences()
+            val settings = runCatching { prefs.settings.first() }.getOrNull()
+            val position = settings?.onDemandStreamsPosition ?: "LAST"
+            val enabled = settings?.let { it.onDemandInStreams && it.onDemandEnabled } ?: true
+            val repo = entry.onDemandRepository()
+            var versionBefore = repo.version.value
+            var found = if (enabled) {
+                versionBefore = repo.version.value
+                runCatching { lookup(entry, type, videoId, season, episode, title, year) }.getOrDefault(emptyList())
+            } else emptyList()
             if (found.isNotEmpty()) emit(found to position)
+            // The provider catalog may still be importing when this screen opens: check again
+            // when the import lands (its version goes up), a couple of times, instead of
+            // showing nothing until the screen is reopened. Only while an import is running
+            // or a provider still has its first import to do, so titles the provider simply
+            // doesn't have don't hold the stream list open.
+            var retries = 0
+            while (enabled && found.isEmpty() && retries < 2) {
+                val versionNow = repo.version.value
+                val version = if (versionNow != versionBefore) {
+                    versionNow
+                } else {
+                    val importing = runCatching {
+                        if (repo.status.value.loading) return@runCatching true
+                        val vod = prefs.playlists.first().filter { it.enabled && it.hasVod && it.importVod }
+                        if (vod.isEmpty()) return@runCatching false
+                        val times = prefs.onDemandImportTimes()
+                        vod.any { (times[it.id] ?: 0L) <= 0L }
+                    }.getOrDefault(false)
+                    if (!importing) break
+                    withTimeoutOrNull(30_000L) { repo.version.first { it != versionBefore } } ?: break
+                }
+                versionBefore = version
+                retries++
+                found = runCatching { lookup(entry, type, videoId, season, episode, title, year) }.getOrDefault(emptyList())
+                if (found.isNotEmpty()) emit(found to position)
+            }
         }
         val label = SourceLookupReport.label(type, season, episode)
         return combineResults(source, onDemand) { reason ->

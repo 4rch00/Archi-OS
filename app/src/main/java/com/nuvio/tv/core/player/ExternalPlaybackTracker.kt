@@ -746,6 +746,7 @@ class ExternalPlaybackTracker @Inject constructor(
     }
 
     private suspend fun fetchRuntimeMsFromMeta(metadata: ExternalPlaybackMetadata): Long {
+        if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(metadata.contentId)) return 0L
         val fetched = withTimeoutOrNull(META_FETCH_TIMEOUT_MS) {
             metaRepository
                 .getMetaFromAllAddons(type = metadata.contentType, id = metadata.contentId)
@@ -929,6 +930,9 @@ class ExternalPlaybackTracker @Inject constructor(
         metadata: ExternalPlaybackMetadata,
         preferredVideoId: String? = null
     ): ExternalNextEpisodeSnapshot {
+        if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(metadata.contentId)) {
+            return ExternalNextEpisodeSnapshot.Unknown
+        }
         val loaded = loadedNextEpisodeMeta?.takeIf { it.first == metadata }?.second
         if (loaded != null && episodeShufflePlayback.isEnabled(metadata)) {
             return resolveNextEpisodeSnapshot(metadata, loaded, preferredVideoId)

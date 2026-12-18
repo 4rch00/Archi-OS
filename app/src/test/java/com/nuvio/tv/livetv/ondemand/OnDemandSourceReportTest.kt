@@ -38,6 +38,14 @@ class OnDemandSourceReportTest {
         assertEquals(emptyList<String>(), notes)
     }
 
+    @Test fun `embedded streams keep provider copies alongside`() = runTest {
+        val embedded = AddonStreams("Embedded Streams", null, listOf(copy.copy(addonName = "Embedded Streams")))
+        val both = OnDemandStreams.combineResults(
+            flowOf(NetworkResult.Success(listOf(embedded))), flowOf(listOf(copy) to "LAST"), {}
+        ).single()
+        assertEquals(NetworkResult.Success(listOf(embedded, onDemand)), both)
+    }
+
     @Test fun `labels distinguish episodes without printing an arbitrary content type`() {
         assertEquals("S2E5", SourceLookupReport.label("series", 2, 5))
         assertEquals("movie", SourceLookupReport.label("MOVIE", null, null))

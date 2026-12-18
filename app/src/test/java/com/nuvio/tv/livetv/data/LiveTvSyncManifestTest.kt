@@ -11,6 +11,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,5 +104,30 @@ class LiveTvSyncManifestTest {
         preferences.importFromSync(backup)
 
         assertFalse(preferences.currentSettings().showImportProgress)
+    }
+
+    @Test
+    fun `24-7 channel definitions travel as their own key and never with the local wake marker`() = runTest {
+        val entry = CustomChannelEntry(
+            parentType = "series", parentId = "tt1", parentTitle = "Show",
+            videoId = "tt1:1:1", season = 1, episode = 1, title = "Pilot", durationMs = 120_000L
+        )
+        CustomChannels.save(tempDir, 1, listOf(CustomChannelDef("custom_a", "Show 24/7", "", 1000L, false, "en", listOf(entry))))
+        preferences.noteCustomChannelsChanged()
+
+        val backup = preferences.exportForSync()
+
+        assertTrue(backup.optJSONObject("custom_channels")?.optString("v")?.contains("custom_a") == true)
+        assertFalse(backup.has("custom_channels_wake"))
+        val manifest = SyncManifest.parse(backup)
+        assertTrue(manifest != null && "custom_channels" in manifest.keys)
+
+        CustomChannels.delete(tempDir, 1)
+        preferences.importFromSync(backup)
+        assertEquals(listOf("custom_a"), CustomChannels.load(tempDir, 1).map { it.id })
+
+        val withoutChannels = JSONObject(backup.toString()).apply { remove("custom_channels") }
+        preferences.importFromSync(withoutChannels)
+        assertTrue(CustomChannels.load(tempDir, 1).isEmpty())
     }
 }

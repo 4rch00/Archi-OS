@@ -854,12 +854,40 @@ object AddonChannels {
     private class TooManyRequests(val retryAfterSec: Long?) : IOException("HTTP 429")
 
     private fun getJson(url: String, client: Call.Factory): JSONObject {
-        val request = Request.Builder().url(url).header("User-Agent", LiveTvRepository.DEFAULT_UA).build()
-        client.newCall(request).execute().use { response ->
-            if (response.code == 429) throw TooManyRequests(response.header("Retry-After")?.trim()?.toLongOrNull())
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val text = response.body?.string() ?: throw IOException("Empty response")
-            return JSONObject(text)
+        val host = hostOf(url)
+        val defaultAgent = if (com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.isFallbackHost(host)) {
+            com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.FALLBACK_USER_AGENT
+        } else LiveTvRepository.DEFAULT_UA
+        fun attempt(agent: String): Triple<Int, String?, String> {
+            val request = Request.Builder().url(url).header("User-Agent", agent).build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                return Triple(response.code, response.header("Retry-After"), body)
+            }
         }
+        var (code, retryAfter, body) = attempt(defaultAgent)
+        val fallbackAgent = com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.FALLBACK_USER_AGENT
+        if (defaultAgent != fallbackAgent &&
+            com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.shouldRetry(code, defaultAgent)
+        ) {
+            val retry = attempt(fallbackAgent)
+            code = retry.first; retryAfter = retry.second; body = retry.third
+            if (code in 200..299) com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.rememberHost(host)
+            else if (code in com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.rejectionCodes) {
+                com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.forgetHost(host)
+            }
+        } else if (defaultAgent == fallbackAgent && code in com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.rejectionCodes &&
+            LiveTvRepository.DEFAULT_UA != fallbackAgent
+        ) {
+            // A remembered host that now refuses the fallback agent: forget it and try the
+            // normal agent once so it can recover.
+            com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.forgetHost(host)
+            val retry = attempt(LiveTvRepository.DEFAULT_UA)
+            code = retry.first; retryAfter = retry.second; body = retry.third
+        }
+        if (code == 429) throw TooManyRequests(retryAfter?.trim()?.toLongOrNull())
+        if (code !in 200..299) throw IOException("HTTP $code")
+        if (body.isEmpty()) throw IOException("Empty response")
+        return JSONObject(body)
     }
 }

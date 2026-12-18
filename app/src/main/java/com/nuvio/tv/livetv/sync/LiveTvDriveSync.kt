@@ -88,6 +88,10 @@ class LiveTvDriveSync @Inject constructor(
     private val _state = MutableStateFlow(loadState())
     override val state: StateFlow<DriveSyncState> = _state.asStateFlow()
 
+    init {
+        prefs.addAccountDataClearedListener { disconnectForAccountClear() }
+    }
+
     private var started = false
     private var signInJob: Job? = null
     private var accessToken: String? = null
@@ -128,13 +132,18 @@ class LiveTvDriveSync @Inject constructor(
             store.edit().putString(KEY_DEVICE_ID, it).apply()
         }
 
-    private fun loadState() = DriveSyncState(
-        available = clientId.isNotBlank() && clientSecret.isNotBlank(),
-        connected = store.getString(KEY_REFRESH, null) != null,
-        email = store.getString(KEY_EMAIL, null),
-        autoSync = store.getBoolean(KEY_AUTO, true),
-        lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L)
-    )
+    private fun loadState(): DriveSyncState {
+        val connected = store.getString(KEY_REFRESH, null) != null
+        return DriveSyncState(
+            available = clientId.isNotBlank() && clientSecret.isNotBlank(),
+            connected = connected,
+            email = store.getString(KEY_EMAIL, null),
+            // Old connected installs had automatic sync on until it was turned off; a new
+            // connection starts with it off (issue #106).
+            autoSync = store.getBoolean(KEY_AUTO, connected),
+            lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L)
+        )
+    }
 
     /** Starts automatic sync: check Drive for a newer setup, then back up local changes. */
     @Synchronized
@@ -165,6 +174,7 @@ class LiveTvDriveSync @Inject constructor(
     override fun beginSignIn(forImport: Boolean) {
         if (!_state.value.available) return
         importOnly = forImport
+        val epoch = prefs.accountEpoch
         signInJob?.cancel()
         signInJob = scope.launch {
             _state.value = _state.value.copy(busy = true, message = null, signIn = null)
@@ -211,6 +221,7 @@ class LiveTvDriveSync @Inject constructor(
                 }.getOrNull() ?: continue
                 when (token.optString("error")) {
                     "" -> {
+                        if (prefs.accountEpoch != epoch) return@launch
                         store.edit().putString(KEY_MODE, mode).apply()
                         onSignedIn(token)
                         return@launch
@@ -254,16 +265,35 @@ class LiveTvDriveSync @Inject constructor(
             importListener?.invoke()
             return
         }
-        // First connection: use the Drive copy if there is one, otherwise back this TV up.
-        if (!pull(force = true, onlyIfExists = true)) push(force = true)
+        // Connecting only connects: no automatic first backup or restore. The person chooses
+        // Back up now / Restore in settings, and automatic sync stays off until they turn it on
+        // (issue #106), unless they had already chosen it before disconnecting.
+        val autoSync = store.getBoolean(KEY_AUTO, false)
+        store.edit().putBoolean(KEY_AUTO, autoSync).apply()
+        _state.value = _state.value.copy(
+            connected = true, email = email, signIn = null, autoSync = autoSync,
+            message = text(R.string.iptv_status_drive_connected_choose)
+        )
     }
 
-    override fun disconnect() {
+    override fun disconnect() = disconnectInternal(persistAutoSync = true)
+
+    /** Signing out drops the connection without writing the auto-sync choice back into the cleared prefs. */
+    internal fun disconnectForAccountClear() = disconnectInternal(persistAutoSync = false)
+
+    private fun disconnectInternal(persistAutoSync: Boolean) {
+        signInJob?.cancel()
+        signInJob = null
+        importOnly = false
         val refresh = store.getString(KEY_REFRESH, null)
-        store.edit().remove(KEY_REFRESH).remove(KEY_EMAIL).remove(KEY_FILE_ID).remove(KEY_LAST_HASH).remove(KEY_MODE).apply()
+        val autoSync = _state.value.autoSync
+        store.edit().apply {
+            if (persistAutoSync) putBoolean(KEY_AUTO, autoSync) else remove(KEY_AUTO)
+            remove(KEY_REFRESH).remove(KEY_EMAIL).remove(KEY_FILE_ID).remove(KEY_LAST_HASH).remove(KEY_MODE)
+        }.apply()
         runCatching { baseFile().delete() }
         accessToken = null
-        _state.value = _state.value.copy(connected = false, email = null, message = text(R.string.iptv_status_drive_disconnected))
+        _state.value = _state.value.copy(connected = false, email = null, autoSync = autoSync, signIn = null, busy = false, message = text(R.string.iptv_status_drive_disconnected))
         if (refresh != null) scope.launch {
             runCatching { postForm("https://oauth2.googleapis.com/revoke", mapOf("token" to refresh)) }
         }
@@ -282,10 +312,12 @@ class LiveTvDriveSync @Inject constructor(
 
     /** Uploads this TV's setup. Skips the upload when nothing changed since the last one. */
     private suspend fun push(force: Boolean) = mutex.withLock {
+        val epoch = prefs.accountEpoch
         val token = token() ?: return@withLock
         emptyRefused = false
         _state.value = _state.value.copy(busy = true, message = if (force) text(R.string.iptv_status_backing_up) else null)
         val result = runCatching {
+            if (prefs.accountEpoch != epoch) return@runCatching false
             var data = prefs.exportForSync()
             val removedHere = prefs.removedSourceIds()
             val hash0 = sha(data.toString())
@@ -295,17 +327,20 @@ class LiveTvDriveSync @Inject constructor(
             // Decided by what's in the copy, not by the TVs' clocks: a TV whose clock ran ahead
             // took the other TVs' newer copy for an older one, skipped it, and then saved over it
             // without the playlists they had added (which then vanished from every TV).
-            remoteCopy(token)?.let { remote ->
+            remoteCopyStrict(token)?.let { remote ->
                 val remoteData = remote.optJSONObject("data")
                 val base = readBase()
                 if (remoteData != null && remoteData.toString() != base?.toString()) {
                     val report = com.nuvio.tv.livetv.data.AddonMergeReport()
                     val merged = merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere, report = report)
+                    if (prefs.accountEpoch != epoch) return@runCatching false
                     noteDuplicatesRemoved(report)
-                    if (merged.toString() != data.toString()) applyLocally(merged)
+                    if (merged.toString() != data.toString()) applyLocallyAtEpoch(merged, epoch)
+                    if (prefs.accountEpoch != epoch) return@runCatching false
                     data = merged
                 }
             }
+            if (prefs.accountEpoch != epoch) return@runCatching false
             // No playlists and no guides here (signed out, a fresh install, everything removed):
             // never write that over the backup. Automatic sync just skips it; Back up now says why.
             if (!prefs.syncHasSources(data)) {
@@ -346,6 +381,7 @@ class LiveTvDriveSync @Inject constructor(
                         .build()
                 )
             }
+            if (prefs.accountEpoch != epoch) return@runCatching false
             store.edit().putString(KEY_LAST_HASH, hash).putLong(KEY_LAST_SYNC, now).putLong(KEY_APPLIED_AT, now).apply()
             writeBase(data)
             // Those removals are in the saved copy now.
@@ -369,6 +405,7 @@ class LiveTvDriveSync @Inject constructor(
      * Returns true if a copy was found and applied.
      */
     private suspend fun pull(force: Boolean, onlyIfExists: Boolean = false): Boolean = mutex.withLock {
+        val epoch = prefs.accountEpoch
         val token = token() ?: return@withLock false
         _state.value = _state.value.copy(busy = true, message = if (force && !onlyIfExists) text(R.string.iptv_status_restoring) else null)
         val result = runCatching {
@@ -396,8 +433,10 @@ class LiveTvDriveSync @Inject constructor(
             val report = com.nuvio.tv.livetv.data.AddonMergeReport()
             val data = if (force) remoteData
             else merge(base, local = prefs.exportForSync(), remote = remoteData, localWinsWithoutBase = false, removedHere = prefs.removedSourceIds(), report = report)
+            if (prefs.accountEpoch != epoch) return@runCatching false
             noteDuplicatesRemoved(report)
-            applyLocally(data)
+            applyLocallyAtEpoch(data, epoch)
+            if (prefs.accountEpoch != epoch) return@runCatching false
             store.edit()
                 .putLong(KEY_APPLIED_AT, savedAt)
                 .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
@@ -425,16 +464,24 @@ class LiveTvDriveSync @Inject constructor(
 
     // ------------------------------------------------------------------ merging
 
-    override suspend fun applyLocally(data: JSONObject) {
+    override suspend fun applyLocally(data: JSONObject) = applyLocallyAtEpoch(data, prefs.accountEpoch)
+
+    /** Applies [data] only if sign-out hasn't cleared the setup since [epoch] was captured. */
+    internal suspend fun applyLocallyAtEpoch(data: JSONObject, epoch: Long) {
         applying = true
         appliedAtMs = System.currentTimeMillis()
         try {
             // Applying a setup can restore VPN profiles, which must never interrupt a playing
             // video: wait for playback to stop, then apply (syncs are not urgent mid-watch).
-            while (com.nuvio.vpn.android.VpnPlaybackProtection.isPlaybackActive()) delay(2_000)
+            while (com.nuvio.vpn.android.VpnPlaybackProtection.isPlaybackActive()) {
+                if (prefs.accountEpoch != epoch) return
+                delay(2_000)
+            }
+            if (prefs.accountEpoch != epoch) return
             val before = prefs.exportForSync()
             val playlistsBefore = prefs.currentPlaylists()
-            val changed = prefs.importFromSync(data)
+            val changed = prefs.importFromSync(data, expectedEpoch = epoch)
+            if (prefs.accountEpoch != epoch) return
             val after = prefs.exportForSync()
             com.nuvio.tv.livetv.model.PlaylistServerChanges.lines(playlistsBefore, prefs.currentPlaylists())
                 .forEach { com.nuvio.tv.livetv.model.LiveTvLoadReport.add(it) }
@@ -463,19 +510,31 @@ class LiveTvDriveSync @Inject constructor(
         remoteCopy(token)?.optJSONObject("data")
     }
 
-    /** The Drive copy, or null if there isn't one or it can't be read. */
-    private suspend fun remoteCopy(token: String): JSONObject? = runCatching {
+    /**
+     * The Drive copy, or null when there is no backup yet. A failed read throws so an upload
+     * never overwrites the saved copy with a merge it could not make.
+     */
+    private suspend fun remoteCopyStrict(token: String): JSONObject? {
         val fileId = fileId(token) ?: return null
-        JSONObject(
-            execute(
-                Request.Builder()
-                    .url("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
-                    .header("Authorization", "Bearer $token")
-                    .get()
-                    .build()
+        return try {
+            JSONObject(
+                execute(
+                    Request.Builder()
+                        .url("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
+                        .header("Authorization", "Bearer $token")
+                        .get()
+                        .build()
+                )
             )
-        )
-    }.getOrNull()
+        } catch (failure: Exception) {
+            // A deleted remote file (404 clears the stored id) means there is no copy to merge.
+            if (store.getString(KEY_FILE_ID, null) == null) null else throw failure
+        }
+    }
+
+    /** The Drive copy, or null if there isn't one or it can't be read. */
+    private suspend fun remoteCopy(token: String): JSONObject? =
+        runCatching { remoteCopyStrict(token) }.getOrNull()
 
     /**
      * Combines two setups setting by setting: whatever this TV changed since the last sync
@@ -562,6 +621,12 @@ class LiveTvDriveSync @Inject constructor(
             if (l == null && ownerOutOfScope(k)) {
                 // Another profile's own-Drive key that this sync doesn't carry: keep the copy we
                 // already have instead of treating the export's silence as a deletion.
+                return@forEach
+            }
+            // A source list missing on the other side (empty copy, older build, cleared TV) is
+            // not a deletion of everything this TV has: keep ours; removals travel as tombstones.
+            if (isSourceListKey(k) && local.has(k) && !remote.has(k)) {
+                out.put(k, local.get(k))
                 return@forEach
             }
             // A value only this device has, on a build that cannot claim the key (an older app,
@@ -939,7 +1004,7 @@ class LiveTvDriveSync @Inject constructor(
             return null
         }
         if (res.optString("error") == "invalid_grant") {
-            store.edit().remove(KEY_REFRESH).apply()
+            store.edit().putBoolean(KEY_AUTO, _state.value.autoSync).remove(KEY_REFRESH).apply()
             _state.value = _state.value.copy(connected = false, message = text(R.string.iptv_status_drive_access_removed))
             return null
         }
@@ -1015,7 +1080,7 @@ class LiveTvDriveSync @Inject constructor(
     private companion object {
         const val TAG = "LiveTvDriveSync"
         /** Settings that are lists of sources, merged source by source. */
-        val SOURCE_LISTS = setOf("playlists", "epg_sources")
+        val SOURCE_LISTS = setOf("playlists", "epg_sources", "custom_channels")
         val SET_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden_categories", "own_order_lists")
         val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "group_order", "custom_groups", "channel_copies", "recording_watched")
         val PROFILE_SUFFIX = Regex("""_p\d+$""")

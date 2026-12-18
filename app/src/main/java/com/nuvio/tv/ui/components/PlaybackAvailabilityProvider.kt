@@ -75,11 +75,19 @@ internal fun PlaybackAvailabilityProvider(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalPlaybackAvailability provides availability, content = content)
 }
 
-internal fun PlaybackAvailability.canStream(item: ContinueWatchingItem): Boolean = when (item) {
-    is ContinueWatchingItem.InProgress -> canStream(
-        item.progress.contentType, item.progress.videoId, item.progress.contentId
-    )
-    is ContinueWatchingItem.NextUp -> canStream(
-        item.info.contentType, item.info.videoId, item.info.contentId
-    )
+internal fun PlaybackAvailability.canStream(item: ContinueWatchingItem): Boolean {
+    val contentId = when (item) {
+        is ContinueWatchingItem.InProgress -> item.progress.contentId
+        is ContinueWatchingItem.NextUp -> item.info.contentId
+    }
+    // Provider-only On Demand plays from the provider's own copy, with or without stream addons.
+    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) return true
+    return when (item) {
+        is ContinueWatchingItem.InProgress -> canStream(
+            item.progress.contentType, item.progress.videoId, item.progress.contentId
+        )
+        is ContinueWatchingItem.NextUp -> canStream(
+            item.info.contentType, item.info.videoId, item.info.contentId
+        )
+    }
 }

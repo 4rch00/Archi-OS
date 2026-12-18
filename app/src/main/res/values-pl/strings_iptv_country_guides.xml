@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_fill_in_guide_title">"Przewodnik uzupełniający"</string>
+    <string name="iptv_fill_in_guide_summary">"Uzupełnij kanały, których nie obejmuje twój własny przewodnik, korzystając z przewodników Nuvio dla poszczególnych krajów"</string>
+    <string name="iptv_fill_in_guide_subtitle">"Wybierz kraje, z których uzupełniać program. Kanał dostaje tu program tylko wtedy, gdy nie ma go w żadnym z twoich przewodników, i tylko z jego własnego kraju. Wybory zostają na tym telewizorze."</string>
+    <string name="iptv_fill_in_guide_off">"Wyłączone"</string>
+    <string name="iptv_fill_in_guide_count">"%1$d krajów"</string>
+</resources>

@@ -62,6 +62,7 @@ interface StartupEntryPoint {
     fun plexArtworkSigner(): PlexArtworkSigner
     fun siloArtworkRefresher(): SiloArtworkRefresher
     fun supabaseClient(): SupabaseClient
+    fun curioPicksSource(): com.nuvio.tv.core.curio.contract.CurioPicksSource
 }
 
 @HiltAndroidApp
@@ -156,6 +157,12 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             runCatching { startupEntryPoint().supabaseClient() }
             runCatching { startupEntryPoint().androidTvChannelSyncService().start() }
             runCatching { startupEntryPoint().serverUserStateProjection().start() }
+            // Curio's engine builds picks once a day and after new ratings or history, so it has to be
+            // alive before the Curio page is opened. Created late, to stay out of the first-frame window.
+            runCatching {
+                Thread.sleep(8_000)
+                startupEntryPoint().curioPicksSource()
+            }
         }.start()
         // Load locale synchronously so it's available before Activity.attachBaseContext.
         // SharedPreferences reads are fast (cached in memory after first access).

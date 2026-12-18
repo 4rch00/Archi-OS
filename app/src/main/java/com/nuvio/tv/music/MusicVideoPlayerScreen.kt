@@ -118,6 +118,7 @@ internal fun MusicVideoPlayerScreen(
     onMiniFocusExit: () -> Unit = {},
     miniFocusRequester: FocusRequester? = null,
     onClose: (videoPositionMs: Long) -> Unit,
+    onPosition: (videoPositionMs: Long) -> Unit = {},
     onSkip: (direction: Int) -> Unit = {},
     onSelectQueue: (index: Int) -> Unit = {},
     onEnded: () -> Unit = {},
@@ -150,6 +151,7 @@ internal fun MusicVideoPlayerScreen(
         controlsVisible = true
         controlsTick++
     }
+    val keepPlayingOnBack by MusicSettings.npVideoKeepOnBack.collectAsState()
 
     LaunchedEffect(controlsTick, controlsVisible, loading, error, isPlaying, showQueue, minimized) {
         if (minimized || showQueue) return@LaunchedEffect
@@ -158,7 +160,9 @@ internal fun MusicVideoPlayerScreen(
         controlsVisible = false
     }
 
-    BackHandler(enabled = !minimized && !showQueue) { onClose(positionMs) }
+    BackHandler(enabled = !minimized && !showQueue) {
+        if (keepPlayingOnBack) onMinimize() else onClose(positionMs)
+    }
     BackHandler(enabled = !minimized && showQueue) { showQueue = false }
 
     DisposableEffect(Unit) {
@@ -255,7 +259,9 @@ internal fun MusicVideoPlayerScreen(
     LaunchedEffect(player) {
         while (true) {
             player?.let {
-                positionMs = it.currentPosition.coerceAtLeast(0L)
+                val position = it.currentPosition.coerceAtLeast(0L)
+                positionMs = position
+                onPosition(position)
                 durationMs = it.duration.coerceAtLeast(0L)
                 isPlaying = it.isPlaying
                 if (it.isPlaying) {
@@ -677,7 +683,7 @@ internal fun MusicVideoPlayerScreen(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = stringResource(R.string.music_video_back_resumes),
+                text = stringResource(if (keepPlayingOnBack) R.string.music_video_back_minimizes else R.string.music_video_back_resumes),
                 color = Color.White.copy(alpha = 0.34f),
                 fontSize = 10.sp
             )

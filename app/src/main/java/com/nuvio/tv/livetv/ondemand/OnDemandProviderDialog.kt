@@ -102,8 +102,33 @@ internal fun ProviderDetailDialog(
     val download = rememberPlaylistDownloadAction()
     val info by produceState<VodInfo?>(initialValue = null, item.uid) { value = viewModel.info(item) }
     val poster by produceState<String?>(initialValue = item.icon, item.uid) { viewModel.posterFor(item)?.let { value = it } }
-    var season by remember { mutableStateOf<Int?>(null) }
-    val first = remember { FocusRequester() }
+    val progress by produceState<List<com.nuvio.tv.domain.model.WatchProgress>?>(
+        initialValue = null,
+        item.uid
+    ) { value = viewModel.watchProgressFor(item) }
+    val savedProgress = progress.orEmpty()
+    val latestProgress = remember(savedProgress) { savedProgress.maxByOrNull { it.lastWatched } }
+    val progressByEpisode = remember(savedProgress) {
+        buildMap {
+            savedProgress.forEach { entry ->
+                val season = entry.season
+                val episode = entry.episode
+                if (season != null && episode != null) put(season to episode, entry)
+            }
+        }
+    }
+    val watchedLabel = stringResource(R.string.episodes_cd_watched)
+    fun progressSuffix(entry: com.nuvio.tv.domain.model.WatchProgress?): String {
+        if (entry == null) return ""
+        if (entry.isCompleted()) return " · $watchedLabel"
+        if (entry.isInProgress()) {
+            val percent = (entry.progressPercentage * 100f).toInt().coerceIn(1, 99)
+            return " · " + context.getString(R.string.stream_resume_from_percent, percent)
+        }
+        return ""
+    }
+    var season by remember(item.uid) { mutableStateOf<Int?>(null) }
+    val first = remember(item.uid) { FocusRequester() }
     LiveDialog(onDismiss = onDismiss, width = 760.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Box(
@@ -141,7 +166,9 @@ internal fun ProviderDetailDialog(
                             items(versions, key = { it.item.uid }) { v ->
                                 ProviderPlayRow(
                                     download = if (canDownload) ({ download(PlaylistDownloadPick(v.item.uid)) }) else null,
-                                    label = stringResource(R.string.iptv_od_play_version, v.label) + if (v.detail.isNotBlank()) "  —  ${v.detail}" else "",
+                                    label = (stringResource(R.string.iptv_od_play_version, v.label) +
+                                        if (v.detail.isNotBlank()) "  —  ${v.detail}" else "") +
+                                        progressSuffix(latestProgress),
                                     playModifier = if (v == versions.first()) Modifier.focusRequester(first) else Modifier
                                 ) {
                                     scope.launch { val adult = viewModel.isAdult(item); viewModel.movieUrl(v.item)?.let { onPlay(it, item.name, poster, null, null, null, adult) } }
@@ -149,7 +176,7 @@ internal fun ProviderDetailDialog(
                             }
                         }
                     } else ProviderPlayRow(
-                        label = stringResource(R.string.iptv_od_play),
+                        label = stringResource(R.string.iptv_od_play) + progressSuffix(latestProgress),
                         playModifier = Modifier.focusRequester(first),
                         download = if (canDownload) ({ download(PlaylistDownloadPick(item.uid)) }) else null
                     ) {
@@ -157,9 +184,12 @@ internal fun ProviderDetailDialog(
                     }
                 } else {
                     val episodes = info?.episodes.orEmpty()
-                    val seasons = episodes.map { it.season }.distinct()
-                    val current = season ?: seasons.firstOrNull()
+                    val seasons = episodes.map { it.season }.distinct().sorted()
+                    // Open on the season with saved progress instead of always the first season.
+                    val preferredSeason = latestProgress?.season?.takeIf { it in seasons }
+                    val current = season ?: preferredSeason ?: seasons.firstOrNull()
                     if (seasons.isNotEmpty()) {
+                        val seasonEpisodes = episodes.filter { it.season == current }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(seasons) { s ->
                                 DialogPill(stringResource(R.string.iptv_od_season, s), s == current) { season = s }
@@ -167,10 +197,11 @@ internal fun ProviderDetailDialog(
                         }
                         Spacer(Modifier.height(8.dp))
                         LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            items(episodes.filter { it.season == current }, key = { it.id }) { ep ->
+                            items(seasonEpisodes, key = { it.id }) { ep ->
                                 ProviderPlayRow(
-                                    label = "${ep.episode}.  ${ep.title}",
-                                    playModifier = if (ep == episodes.firstOrNull { it.season == current }) Modifier.focusRequester(first) else Modifier,
+                                    label = "${ep.episode}.  ${ep.title}" +
+                                        progressSuffix(progressByEpisode[ep.season to ep.episode]),
+                                    playModifier = if (ep == seasonEpisodes.firstOrNull()) Modifier.focusRequester(first) else Modifier,
                                     download = if (canDownload) ({
                                         download(PlaylistDownloadPick(item.uid, ep.season, ep.episode, ep.id))
                                     }) else null
@@ -186,7 +217,11 @@ internal fun ProviderDetailDialog(
             }
         }
     }
-    LaunchedEffect(info) { delay(80); runCatching { first.requestFocus() } }
+    LaunchedEffect(info, progress) {
+        if (info == null || progress == null) return@LaunchedEffect
+        delay(80)
+        runCatching { first.requestFocus() }
+    }
 }
 
 @Composable

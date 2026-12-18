@@ -76,7 +76,7 @@ internal fun EmbyMusicSetupDialog(
         ) {
             Text("Emby / Jellyfin music", color = MusicPalette.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Signs in to your server and lists its music albums in the Library. " +
+                "Signs in to your server and lists its folders and audio files. " +
                     "Your password is used once and is not saved; only the access token is kept.",
                 color = MusicPalette.textMuted,
                 fontSize = 12.sp

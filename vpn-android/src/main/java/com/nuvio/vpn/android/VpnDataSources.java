@@ -33,7 +33,11 @@ public final class VpnDataSources {
                 VpnPlaybackProtection.beforeRequest(spec.uri.toString());
                 active = VpnPlaybackProtection.settings().getMode().isPlaybackScoped() ? httpOnly : baseline;
                 return active.open(spec);
-            } catch (IOException failure) { throw HttpDataSourceException.createForIOException(failure, spec, HttpDataSourceException.TYPE_OPEN); }
+            } catch (HttpDataSource.HttpDataSourceException failure) {
+                throw failure;
+            } catch (IOException failure) {
+                throw HttpDataSourceException.createForIOException(failure, spec, HttpDataSourceException.TYPE_OPEN);
+            }
         }
         @Override public int read(byte[] buffer, int offset, int length) throws HttpDataSourceException { return active.read(buffer, offset, length); }
         @Override public void close() throws HttpDataSourceException { active.close(); }

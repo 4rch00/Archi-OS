@@ -530,8 +530,11 @@ internal class SportsMatcher(
             }
             val keys = slot.flatMap { ev -> ev.broadcasts.flatMap { candidates[networkKey(it)].orEmpty() } }.map { it.key }.distinct()
             if (keys.isEmpty()) return@forEach
-            val onNow: Map<String, EpgProgram?> = showsOnAt(at - input.shiftMs, keys)
-                .mapValues { (_, p) -> p.copy(startMs = p.startMs + input.shiftMs, stopMs = p.stopMs + input.shiftMs) }
+            // The quick channel-name/network pass (readGuide = false) is meant to be instant and
+            // not fight a guide build: skip the guide lookup and use the channel names alone.
+            val onNow: Map<String, EpgProgram?> = if (!input.readGuide) emptyMap() else
+                showsOnAt(at - input.shiftMs, keys)
+                    .mapValues { (_, p) -> p.copy(startMs = p.startMs + input.shiftMs, stopMs = p.stopMs + input.shiftMs) }
             // Each show's title made matchable once, not again for every game, network and word.
             val onNowTitle = HashMap<String, String>()
             fun titleOf(key: String, p: EpgProgram) = onNowTitle.getOrPut(key) { norm(p.title) }
@@ -552,7 +555,10 @@ internal class SportsMatcher(
                             val score = when {
                                 p != null && input.exclusions.matches(p.title) -> 0
                                 ev.id !in discIds && showText != null && hasWord(showText, "disc golf") -> 0
-                                p == null -> if (keys.size < 400 && national) 45 else 0
+                                // No guide show on the channel (no EPG entry for it, or a gap in its
+                                // guide): the channel's own name matching the listed network is still
+                                // a valid lead, shown as a maybe. Only skip absurdly broad matches.
+                                p == null -> if (candidates[n].orEmpty().size < 400) NO_GUIDE_NETWORK_SCORE else 0
                                 // The guide says it's a different game: not this one.
                                 terms[ev.id]?.otherGame(showText!!) == true -> 0
                                 titleOf(ch.key, p).let { t -> sporty.any { hasWord(t, it) } && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(t, it) } } ->
@@ -1607,6 +1613,8 @@ internal class SportsMatcher(
         const val AHEAD_MS = 56 * HOUR
         const val NATIONAL_GUIDE_SCORE = 62
         const val REGIONAL_GUIDE_SCORE = 52
+        /** Matched by the broadcast network in the channel's name, with no guide show on it. */
+        const val NO_GUIDE_NETWORK_SCORE = 45
 
         /** What the guide gave each half-hour of games, and the guide-only sports by day (see [match], [guideEventsDays]). */
         // New names: a copy saved as one JSON document by an earlier version is never read

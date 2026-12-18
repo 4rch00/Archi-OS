@@ -35,7 +35,12 @@ object OnDemandPlay {
     /** Saved-state key on the details page's back stack entry. */
     const val KEY = "livetv_on_demand_uid"
 
-    data class Resolved(val url: String, val title: String, val poster: String?)
+    data class Resolved(
+        val url: String,
+        val title: String,
+        val poster: String?,
+        val episodeTitle: String? = null
+    )
 
     /** The "Play Straight from My Provider" setting. */
     suspend fun playDirect(context: Context): Boolean = runCatching {
@@ -67,11 +72,20 @@ object OnDemandPlay {
             repo.movieUrl(item)?.let { Resolved(it, name, item.icon) }
         } else {
             val info = repo.info(item) ?: return null
-            val ep = info.episodes.firstOrNull { it.season == season && it.episode == episode }
-                ?: if (season == null && episode == null) info.episodes.firstOrNull() else null
-            ep?.let { Resolved(it.url, "$name · S${it.season}E${it.episode}", ep.image ?: item.icon) }
+            val ep = findVodEpisode(info.episodes, season, episode)
+            ep?.let {
+                Resolved(
+                    url = episodeUrl(repo, it),
+                    title = "$name · S${it.season}E${it.episode}",
+                    poster = it.image ?: item.icon,
+                    episodeTitle = it.title
+                )
+            }
         }
     }
+
+    private suspend fun episodeUrl(repo: OnDemandRepository, episode: VodEpisode): String =
+        repo.episodeUrl(episode) ?: episode.url
 }
 
 /**

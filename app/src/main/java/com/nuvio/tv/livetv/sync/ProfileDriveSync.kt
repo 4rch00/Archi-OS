@@ -86,13 +86,18 @@ class ProfileDriveSync internal constructor(
 
     private fun refreshToken(): String? = tokens.read(profileId)
 
-    private fun loadState() = DriveSyncState(
-        available = clientId.isNotBlank() && clientSecret.isNotBlank(),
-        connected = refreshToken() != null,
-        email = store.getString(KEY_EMAIL, null),
-        autoSync = store.getBoolean(KEY_AUTO, true),
-        lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L)
-    )
+    private fun loadState(): DriveSyncState {
+        val connected = refreshToken() != null
+        return DriveSyncState(
+            available = clientId.isNotBlank() && clientSecret.isNotBlank(),
+            connected = connected,
+            email = store.getString(KEY_EMAIL, null),
+            // Old connected installs had automatic sync on until it was turned off; a new
+            // connection starts with it off (issue #106).
+            autoSync = store.getBoolean(KEY_AUTO, connected),
+            lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L)
+        )
+    }
 
     private val deviceId: String
         get() = store.getString(KEY_DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
@@ -135,6 +140,7 @@ class ProfileDriveSync internal constructor(
 
     override fun beginSignIn(forImport: Boolean) {
         if (!_state.value.available) return
+        val epoch = prefs.accountEpoch
         signInJob?.cancel()
         signInJob = scope.launch {
             _state.value = _state.value.copy(busy = true, message = null, signIn = null)
@@ -178,6 +184,7 @@ class ProfileDriveSync internal constructor(
                 }.getOrNull() ?: continue
                 when (token.optString("error")) {
                     "" -> {
+                        if (prefs.accountEpoch != epoch) return@launch
                         store.edit().putString(KEY_MODE, mode).apply()
                         onSignedIn(token)
                         return@launch
@@ -217,19 +224,26 @@ class ProfileDriveSync internal constructor(
         runCatching { baseFile().delete() }
         tokens.write(profileId, refresh)
         ensureObserving()
-        _state.value = _state.value.copy(connected = true, email = email, signIn = null, message = null)
+        // Connecting only connects: no automatic first backup or restore (issue #106).
+        val autoSync = store.getBoolean(KEY_AUTO, false)
+        store.edit().putBoolean(KEY_AUTO, autoSync).apply()
+        _state.value = _state.value.copy(
+            connected = true, email = email, signIn = null, autoSync = autoSync,
+            message = text(R.string.iptv_status_drive_connected_choose)
+        )
         onConnectionChanged()
-        // First connection: use this account's copy if there is one, otherwise back this profile up.
-        if (!pull(force = true, onlyIfExists = true)) push(force = true)
     }
 
     override fun disconnect() {
+        signInJob?.cancel()
+        signInJob = null
         val refresh = refreshToken()
+        val autoSync = _state.value.autoSync
         tokens.write(profileId, null)
-        store.edit().remove(KEY_EMAIL).remove(KEY_FILE_ID).remove(KEY_LAST_HASH).remove(KEY_MODE).apply()
+        store.edit().putBoolean(KEY_AUTO, autoSync).remove(KEY_EMAIL).remove(KEY_FILE_ID).remove(KEY_LAST_HASH).remove(KEY_MODE).apply()
         runCatching { baseFile().delete() }
         accessToken = null
-        _state.value = _state.value.copy(connected = false, email = null, message = text(R.string.iptv_status_drive_disconnected))
+        _state.value = _state.value.copy(connected = false, email = null, autoSync = autoSync, signIn = null, busy = false, message = text(R.string.iptv_status_drive_disconnected))
         onConnectionChanged()
         if (refresh != null) scope.launch {
             runCatching { postForm("https://oauth2.googleapis.com/revoke", mapOf("token" to refresh)) }
@@ -266,25 +280,30 @@ class ProfileDriveSync internal constructor(
     // ------------------------------------------------------------------ backup / restore
 
     private suspend fun push(force: Boolean) = mutex.withLock {
+        val epoch = prefs.accountEpoch
         val token = token() ?: return@withLock
         emptyRefused = false
         _state.value = _state.value.copy(busy = true, message = if (force) text(R.string.iptv_status_backing_up) else null)
         val result = runCatching {
+            if (prefs.accountEpoch != epoch) return@runCatching false
             var data = prefs.exportForSync(profileId)
             val removedHere = prefs.removedSourceIds(profileId)
             val hash0 = sha(data.toString())
             if (!force && hash0 == store.getString(KEY_LAST_HASH, null)) return@runCatching false
-            remoteCopy(token)?.let { remote ->
+            remoteCopyStrict(token)?.let { remote ->
                 val remoteData = remote.optJSONObject("data")
                 val base = readBase()
                 if (remoteData != null && remoteData.toString() != base?.toString()) {
                     val report = com.nuvio.tv.livetv.data.AddonMergeReport()
                     val merged = merger.merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere, report = report, syncProfileId = profileId)
+                    if (prefs.accountEpoch != epoch) return@runCatching false
                     merger.noteDuplicatesRemoved(report)
-                    if (merged.toString() != data.toString()) applyLocally(merged)
+                    if (merged.toString() != data.toString()) applyLocallyAtEpoch(merged, epoch)
+                    if (prefs.accountEpoch != epoch) return@runCatching false
                     data = merged
                 }
             }
+            if (prefs.accountEpoch != epoch) return@runCatching false
             if (!prefs.syncHasSources(data)) {
                 if (force) emptyRefused = true
                 return@runCatching false
@@ -324,6 +343,7 @@ class ProfileDriveSync internal constructor(
                         .build()
                 )
             }
+            if (prefs.accountEpoch != epoch) return@runCatching false
             store.edit().putString(KEY_LAST_HASH, hash).putLong(KEY_LAST_SYNC, now).apply()
             writeBase(data)
             prefs.forgetRemovedSources(removedHere)
@@ -342,6 +362,7 @@ class ProfileDriveSync internal constructor(
     }
 
     private suspend fun pull(force: Boolean, onlyIfExists: Boolean = false): Boolean = mutex.withLock {
+        val epoch = prefs.accountEpoch
         val token = token() ?: return@withLock false
         _state.value = _state.value.copy(busy = true, message = if (force && !onlyIfExists) text(R.string.iptv_status_restoring) else null)
         val result = runCatching {
@@ -371,8 +392,10 @@ class ProfileDriveSync internal constructor(
                 report = report,
                 syncProfileId = profileId
             )
+            if (prefs.accountEpoch != epoch) return@runCatching false
             merger.noteDuplicatesRemoved(report)
-            applyLocally(data)
+            applyLocallyAtEpoch(data, epoch)
+            if (prefs.accountEpoch != epoch) return@runCatching false
             store.edit()
                 .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
                 .putString(KEY_LAST_HASH, sha(remoteData.toString()))
@@ -396,12 +419,17 @@ class ProfileDriveSync internal constructor(
         applied
     }
 
-    override suspend fun applyLocally(data: JSONObject) {
+    override suspend fun applyLocally(data: JSONObject) = applyLocallyAtEpoch(data, prefs.accountEpoch)
+
+    /** Applies [data] only if sign-out hasn't cleared the setup since [epoch] was captured. */
+    internal suspend fun applyLocallyAtEpoch(data: JSONObject, epoch: Long) {
         applying = true
         appliedAtMs = System.currentTimeMillis()
         try {
+            if (prefs.accountEpoch != epoch) return
             val before = prefs.exportForSync(profileId)
-            val changed = prefs.importFromSync(data, profileId)
+            val changed = prefs.importFromSync(data, profileId, expectedEpoch = epoch)
+            if (prefs.accountEpoch != epoch) return
             val after = prefs.exportForSync(profileId)
             val keys = (before.keys().asSequence() + after.keys().asSequence()).toSet()
                 .filter { k -> before.opt(k)?.toString() != after.opt(k)?.toString() }
@@ -429,18 +457,30 @@ class ProfileDriveSync internal constructor(
         }.getOrNull()
     }
 
-    private suspend fun remoteCopy(token: String): JSONObject? = runCatching {
+    /**
+     * The Drive copy, or null when this profile has no backup yet. A failed read throws so an
+     * upload never overwrites the saved copy with a merge it could not make.
+     */
+    private suspend fun remoteCopyStrict(token: String): JSONObject? {
         val fileId = fileId(token) ?: return null
-        JSONObject(
-            execute(
-                Request.Builder()
-                    .url("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
-                    .header("Authorization", "Bearer $token")
-                    .get()
-                    .build()
+        return try {
+            JSONObject(
+                execute(
+                    Request.Builder()
+                        .url("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
+                        .header("Authorization", "Bearer $token")
+                        .get()
+                        .build()
+                )
             )
-        )
-    }.getOrNull()
+        } catch (failure: Exception) {
+            // A deleted remote file (404 clears the stored id) means there is no copy to merge.
+            if (store.getString(KEY_FILE_ID, null) == null) null else throw failure
+        }
+    }
+
+    private suspend fun remoteCopy(token: String): JSONObject? =
+        runCatching { remoteCopyStrict(token) }.getOrNull()
 
     private fun baseFile() = java.io.File(context.filesDir, "livetv_drive_base_p$profileId.json")
 
@@ -478,8 +518,10 @@ class ProfileDriveSync internal constructor(
             return null
         }
         if (res.optString("error") == "invalid_grant") {
+            val autoSync = _state.value.autoSync
             tokens.write(profileId, null)
-            _state.value = _state.value.copy(connected = false, message = text(R.string.iptv_status_drive_access_removed))
+            store.edit().putBoolean(KEY_AUTO, autoSync).apply()
+            _state.value = _state.value.copy(connected = false, autoSync = autoSync, message = text(R.string.iptv_status_drive_access_removed))
             onConnectionChanged()
             return null
         }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_test_prompt_title">Sprawdzić prędkość połączenia?</string>
+    <string name="speed_test_prompt_body">Funkcja „Odtwórz najlepszy” może pomijać linki, z którymi twoje połączenie sobie nie radzi. Szybki test trwa około 10 sekund i pyta tylko raz. Możesz go powtórzyć w Ustawieniach.</string>
+    <string name="speed_test_prompt_run">Przetestuj teraz</string>
+    <string name="speed_test_prompt_not_now">Nie teraz</string>
+    <string name="speed_test_prompt_running">Testowanie połączenia…</string>
+    <string name="speed_test_result_title">Wynik testu prędkości</string>
+    <string name="speed_test_result_body">Prędkość pobierania: %1$d Mbps. Funkcja „Odtwórz najlepszy” pominie linki, z którymi to połączenie sobie nie radzi.</string>
+    <string name="speed_test_result_failed">Nie udało się zakończyć testu. Funkcja „Odtwórz najlepszy” nadal działa, a test możesz powtórzyć w Ustawieniach.</string>
+    <string name="speed_test_result_continue">Odtwórz najlepszy</string>
+</resources>

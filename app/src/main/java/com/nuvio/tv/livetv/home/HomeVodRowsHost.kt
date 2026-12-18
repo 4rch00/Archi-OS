@@ -33,7 +33,9 @@ class HomeVodActions(
     /** Hold OK: Home's options for the title as your addons know it (or the provider's details). */
     val longPress: (card: MetaPreview, show: (MetaPreview, String) -> Unit) -> Boolean = { _, _ -> false },
     /** Home's Remove on an On Demand card: off Continue Watching, or off Home. */
-    val removeFromHome: (metaId: String) -> Boolean = { false }
+    val removeFromHome: (metaId: String) -> Boolean = { false },
+    /** Open the provider's own details/episode browser for an On Demand title. */
+    val openProviderDetails: (metaId: String) -> Boolean = { false }
 )
 
 val LocalHomeVodActions = compositionLocalOf { HomeVodActions() }
@@ -58,10 +60,10 @@ fun HomeVodRowsHost(
     val vodRows = remember(rows) { rows.filter { it.kind == HomeLiveRow.KIND_VOD } }
     if (vodRows.isEmpty()) {
         LaunchedEffect(Unit) { rowsModel.setVodRows(emptyMap()) }
-        content()
-        return
     }
 
+    // Kept even when no configurable VOD row is on Home: the fixed On Demand Continue Watching
+    // row still needs its card actions (episode browser, remove, mark watched) and dialog.
     val vod: OnDemandViewModel = hiltViewModel(key = "home_vod_rows")
     val version by vod.catalogVersion.collectAsStateWithLifecycle()
     val specs = remember(vodRows, names) {
@@ -71,17 +73,19 @@ fun HomeVodRowsHost(
     val hasContinue = remember(vodRows) { vodRows.any { it.source == HomeLiveRow.VOD_CONTINUE } }
     val watchedFlow = remember(vod, hasContinue) { if (hasContinue) vod.continueChanges else kotlinx.coroutines.flow.flowOf(0) }
     val watched by watchedFlow.collectAsStateWithLifecycle(0)
-    LaunchedEffect(specs, version, watched) { vod.loadHomeScreenRows(specs) }
-    // Home tells On Demand which card is highlighted (matched first) and when a row wants more.
-    androidx.compose.runtime.DisposableEffect(vod) {
-        val hooks = VodHomeIds.HomeHooks(
-            focused = { id -> vod.focusHome(id) },
-            loadMore = { catalogId -> vod.loadMoreHomeScreenRow(catalogId) }
-        )
-        VodHomeIds.homeHooks = hooks
-        onDispose { if (VodHomeIds.homeHooks === hooks) VodHomeIds.homeHooks = null }
+    if (vodRows.isNotEmpty()) {
+        LaunchedEffect(specs, version, watched) { vod.loadHomeScreenRows(specs) }
+        // Home tells On Demand which card is highlighted (matched first) and when a row wants more.
+        androidx.compose.runtime.DisposableEffect(vod) {
+            val hooks = VodHomeIds.HomeHooks(
+                focused = { id -> vod.focusHome(id) },
+                loadMore = { catalogId -> vod.loadMoreHomeScreenRow(catalogId) }
+            )
+            VodHomeIds.homeHooks = hooks
+            onDispose { if (VodHomeIds.homeHooks === hooks) VodHomeIds.homeHooks = null }
+        }
+        LaunchedEffect(vod) { vod.homeScreenRows.collect { rowsModel.setVodRows(it) } }
     }
-    LaunchedEffect(vod) { vod.homeScreenRows.collect { rowsModel.setVodRows(it) } }
 
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -146,6 +150,18 @@ fun HomeVodRowsHost(
             removeFromHome = { metaId ->
                 if (VodHomeIds.uidOf(metaId) == null) false
                 else { vod.removeFromHome(metaId); true }
+            },
+            openProviderDetails = details@{ metaId ->
+                if (VodHomeIds.uidOf(metaId) == null) return@details false
+                if (!opening) {
+                    opening = true
+                    scope.launch {
+                        try {
+                            vod.itemFor(metaId)?.let { providerItem = it }
+                        } finally { opening = false }
+                    }
+                }
+                true
             }
         )
     }

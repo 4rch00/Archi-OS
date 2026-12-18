@@ -227,6 +227,44 @@ class M3uParserTest {
     }
 
     @Test
+    fun `new Kodi drm JSON clearkey keyids plays`() {
+        val playlist = parse(
+            """
+            #EXTM3U
+            #KODIPROP:inputstream.adaptive.drm={"org.w3.clearkey":{"license":{"keyids":{"e4cce7421f2843fe94915343372ba185":"a55effc1eb5ccf1af1c4f09abbb1cd39"}}}}
+            #EXTINF:-1,Channel
+            https://stream.test/index.mpd
+            """
+        )
+
+        val drm = playlist.entries.single().drm
+        assertEquals("clearkey", drm?.scheme)
+        assertEquals(
+            "e4cce7421f2843fe94915343372ba185:a55effc1eb5ccf1af1c4f09abbb1cd39",
+            drm?.license
+        )
+    }
+
+    @Test
+    fun `drm_legacy with scheme and key pairs in one property plays`() {
+        val playlist = parse(
+            """
+            #EXTM3U
+            #KODIPROP:inputstream.adaptive.drm_legacy=org.w3.clearkey|e4cce7421f2843fe94915343372ba185:a55effc1eb5ccf1af1c4f09abbb1cd39
+            #EXTINF:-1,Channel
+            https://stream.test/index.mpd
+            """
+        )
+
+        val drm = playlist.entries.single().drm
+        assertEquals("clearkey", drm?.scheme)
+        assertEquals(
+            "e4cce7421f2843fe94915343372ba185:a55effc1eb5ccf1af1c4f09abbb1cd39",
+            drm?.license
+        )
+    }
+
+    @Test
     fun `streaming reader emits same entries and guide urls as list parser`() {
         val text = """
             #EXTM3U url-tvg="https://guide.example/a.xml,https://guide.example/b.xml"

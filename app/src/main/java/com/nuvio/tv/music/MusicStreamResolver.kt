@@ -3,12 +3,12 @@ package com.nuvio.tv.music
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import androidx.media3.common.MimeTypes
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData
 import com.nuvio.tv.youtube.AccountScope
 import com.nuvio.tv.youtube.YouTubeAccountScopes
+import com.nuvio.tv.youtube.OneTubeStreamRefresh
 import com.nuvio.tv.youtube.YouTubeMpdServer
 import java.util.concurrent.ConcurrentHashMap
 
@@ -93,6 +93,8 @@ object MusicStreamResolver {
         // for the stream; otherwise it resolves with whichever profile OneTube used last.
         val manager = YouTubeAccountScopes.engine(context, AccountScope.MUSIC)
 
+        // The engine keeps the last video's links too; after a refusal they must not come back.
+        if (forgotten.remove(videoId)) runCatching { manager.invalidatePlaybackCache() }
         runCatching { manager.resetPlaybackClient() }
         var info = manager.mediaItemService.getFormatInfoObserve(videoId).blockingFirst()
         var attempts = 0
@@ -130,6 +132,7 @@ object MusicStreamResolver {
             "resolved $videoId client=${info.clientInfo?.clientName} " +
                 "dash=${info.containsDashFormats()} hls=${info.containsHlsUrl()}"
         )
+        OneTubeStreamRefresh.noteClient(videoId, info.clientInfo?.clientName)
         val resolved = ResolvedMusicStream(videoId, url, headers, mimeType)
         if (cache.size >= 64) cache.clear()
         cache[videoId] = resolved
@@ -138,6 +141,14 @@ object MusicStreamResolver {
 
     /** Drops every cached stream; used when playback keeps failing. */
     fun clearCache() = cache.clear()
+
+    private val forgotten: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Drops [videoId]'s links (here and in the engine), so the next [resolve] looks it up anew. */
+    fun forget(videoId: String) {
+        cache.remove(videoId)
+        forgotten += videoId
+    }
 
     /**
      * Asks the addon that produced this row for its stream. The addon owns the URL and we cache
@@ -159,6 +170,8 @@ object MusicStreamResolver {
     private fun playable(info: MediaItemFormatInfo): Boolean {
         if (info.isUnplayable) return false
         if (!info.isLive && info.clientInfo?.clientName in BROKEN_CLIENTS) return false
+        // A client whose links YouTube refused this session (here or in OneTube's player).
+        if (!info.isLive && OneTubeStreamRefresh.isRefused(info.clientInfo?.clientName)) return false
         if (info.isLive) {
             return info.containsHlsUrl() || !info.dashManifestUrl.isNullOrBlank() || info.containsUrlFormats()
         }

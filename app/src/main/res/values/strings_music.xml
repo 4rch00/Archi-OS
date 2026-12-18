@@ -385,6 +385,7 @@
     <string name="music_video_unavailable">"Video unavailable"</string>
     <string name="music_video_previous_track">"Previous track"</string>
     <string name="music_video_back_resumes">"Back resumes the song"</string>
+    <string name="music_video_back_minimizes">"Back minimizes the video"</string>
     <string name="music_video_forward_10">"Forward 10 seconds"</string>
     <string name="music_video_switch_audio">"Switch to audio"</string>
     <string name="music_video_play_failed">"This music video couldn't be played."</string>

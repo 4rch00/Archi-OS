@@ -608,6 +608,7 @@ internal class PostPlayRecommendationController(
     private suspend fun loadCurrentMeta(): Meta? {
         val id = playbackController.contentId ?: return null
         val type = playbackController.contentType ?: return null
+        if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(id)) return null
         metaRepository.getCachedMeta(type, id)?.let { return it }
         return withTimeoutOrNull(8_000L) {
             when (
@@ -751,6 +752,7 @@ internal class PostPlayRecommendationController(
     }
 
     private suspend fun loadCandidateMeta(candidate: MetaPreview): Meta? {
+        if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(candidate.id)) return null
         metaRepository.getCachedMeta(candidate.apiType, candidate.id)?.let { return it }
         return withTimeoutOrNull(8_000L) {
             when (

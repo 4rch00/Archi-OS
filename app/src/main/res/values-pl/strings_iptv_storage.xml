@@ -7,4 +7,5 @@
     <string name="iptv_storage_not_ready">"Jeszcze niegotowy. Poczekaj chwilę i otwórz tę listę ponownie."</string>
     <string name="iptv_storage_no_app_folder">"Android nie dał aplikacji folderu na tym dysku. Odłącz i podłącz dysk ponownie albo uruchom przystawkę ponownie."</string>
     <string name="iptv_storage_unusable_state">"Teraz nie można użyć (%1$s)."</string>
+    <string name="iptv_storage_network_share">Udział sieciowy (SMB)</string>
 </resources>

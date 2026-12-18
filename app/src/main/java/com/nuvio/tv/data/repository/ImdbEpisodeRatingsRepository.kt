@@ -49,10 +49,9 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
         val normalizedTmdbId = tmdbId?.takeIf { it > 0 }
         if (normalizedImdbId == null && normalizedTmdbId == null) return emptyList()
 
-        val cacheKey = when {
-            !normalizedImdbId.isNullOrBlank() -> "imdb:$normalizedImdbId"
-            else -> "tmdb:$normalizedTmdbId"
-        }
+        // Both ids in the key: the primary lookup uses TMDB (SeriesGraph), so a result cached
+        // from an IMDb-only call (fallback source) must not block the TMDB lookup later.
+        val cacheKey = "tmdb:${normalizedTmdbId ?: 0}|imdb:${normalizedImdbId.orEmpty()}"
 
         val now = System.currentTimeMillis()
         cache[cacheKey]?.let { cached ->
@@ -89,14 +88,15 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
         imdbId: String?,
         tmdbId: Int?
     ): List<ExternalEpisodeRating> {
-        if (!imdbId.isNullOrBlank()) {
-            val primary = fetchFromImdbTapframe(imdbId)
+        // SeriesGraph answers reliably by TMDB id; tapframe is a fallback when it has nothing.
+        if (tmdbId != null && tmdbId > 0) {
+            val primary = fetchFromSeriesGraph(tmdbId)
             if (primary.any { it.rating != null }) return primary
-            Log.w(tag, "Primary episode ratings empty for imdbId=$imdbId, trying fallback.")
+            Log.w(tag, "SeriesGraph episode ratings empty for tmdbId=$tmdbId, trying fallback.")
         }
 
-        if (tmdbId != null && tmdbId > 0) {
-            return fetchFromSeriesGraph(tmdbId)
+        if (!imdbId.isNullOrBlank()) {
+            return fetchFromImdbTapframe(imdbId)
         }
 
         return emptyList()

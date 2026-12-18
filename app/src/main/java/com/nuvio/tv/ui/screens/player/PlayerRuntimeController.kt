@@ -598,6 +598,7 @@ class PlayerRuntimeController(
     internal var metaGenres: List<String> = emptyList()
     internal var metaCountry: String? = null
     internal var metaFetchJob: Job? = null
+    internal var providerEpisodesJob: Job? = null
     internal var nextEpisodeVideo: Video? = null
     internal var nextEpisodePreloadJob: Job? = null
     internal var nextEpisodePreloadTriggered: Boolean = false
@@ -779,8 +780,6 @@ class PlayerRuntimeController(
         }
     internal var pendingResumeProgress: WatchProgress? = null
     internal var hasRetriedCurrentStreamAfter416: Boolean = false
-    /** OneTube links are renewed at most once after an HTTP 403; reset when the source changes. */
-    internal var hasRenewedYouTubeStreamAfter403: Boolean = false
     internal var isReleasingPlayer: Boolean = false
     internal var cachedDecoderPriority: Int = 1
     internal var hasTriedAudioPcmFallback: Boolean = false

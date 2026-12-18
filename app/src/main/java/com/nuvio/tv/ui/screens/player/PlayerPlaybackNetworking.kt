@@ -16,6 +16,7 @@ import java.net.URL
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Collections
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HostnameVerifier
@@ -114,6 +115,17 @@ internal object PlayerPlaybackNetworking {
     private const val HTTP2_HOSTS_MAX = 64
 
     /**
+     * YouTube ties a stream link to the User-Agent it was issued for, so a 403 there can't be
+     * fixed by swapping the agent or protocol. Retrying only delays the start and, once a retry
+     * passes, makes later requests to the host send the wrong agent.
+     */
+    internal fun isYouTubeHost(host: String): Boolean {
+        val h = host.lowercase(Locale.ROOT)
+        return h == "googlevideo.com" || h.endsWith(".googlevideo.com") ||
+            h == "youtube.com" || h.endsWith(".youtube.com")
+    }
+
+    /**
      * Playback stays on HTTP/1.1. Only for streams that carry addon proxyHeaders: if a request
      * gets 403 over HTTP/1.1, it is repeated once over HTTP/2 (ALPN, falling back to HTTP/1.1).
      * A successful retry marks the host, so the following requests go straight to HTTP/2.
@@ -123,7 +135,7 @@ internal object PlayerPlaybackNetworking {
     private class Http2On403Interceptor(private val http2Client: OkHttpClient) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
-            if (!request.url.isHttps) return chain.proceed(request)
+            if (!request.url.isHttps || isYouTubeHost(request.url.host)) return chain.proceed(request)
             val host = request.url.host
             if (host in http2Hosts) return http2Client.newCall(request).execute()
 

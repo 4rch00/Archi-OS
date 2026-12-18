@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -22,20 +23,27 @@ import com.nuvio.tv.livetv.model.LiveUserState
 import com.nuvio.tv.livetv.model.PlaylistSource
 import com.nuvio.tv.livetv.model.Reminder
 import com.nuvio.tv.livetv.model.ZapMode
+import com.nuvio.tv.remote.RemoteControlCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -155,6 +163,7 @@ class LiveTvPreferences @Inject constructor(
     private val writeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private object Keys {
+        val remoteButtons = stringPreferencesKey("remote_buttons_v1")
         val playlists = stringPreferencesKey("playlists")
         val epgs = stringPreferencesKey("epg_sources")
         /** Set once the playlist and EPG lists were split per profile (see [migrateSourcesPerProfile]). */
@@ -168,6 +177,8 @@ class LiveTvPreferences @Inject constructor(
          * knows it deletes it everywhere by absence — and older builds just preserve it.
          */
         val customChannels = stringPreferencesKey("custom_channels")
+        /** Bumped when the per-profile 24/7 definitions in their own files change, so sync wakes up. */
+        val customChannelsWake = longPreferencesKey("custom_channels_wake")
 
         val showInSidebar = booleanPreferencesKey("show_in_sidebar")
         val showImportProgress = booleanPreferencesKey("show_import_progress")
@@ -185,6 +196,7 @@ class LiveTvPreferences @Inject constructor(
         val showEpisodeNumbers = booleanPreferencesKey("show_episode_numbers")
         val guideSize = stringPreferencesKey("guide_size")
         val epgOffset = intPreferencesKey("epg_offset_minutes")
+        val groupDuplicateChannels = booleanPreferencesKey("group_duplicate_channels")
         val reverseZap = booleanPreferencesKey("reverse_zap")
         val zapMode = stringPreferencesKey("zap_mode")
         val autoPlayLast = booleanPreferencesKey("auto_play_last")
@@ -632,6 +644,103 @@ class LiveTvPreferences @Inject constructor(
         }
     }
 
+    private val accountDataClearedListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** Registers cleanup (Drive sync connections) that runs after sign-out clears Live TV data. */
+    fun addAccountDataClearedListener(listener: () -> Unit) {
+        accountDataClearedListeners += listener
+    }
+
+    private val accountFileMutex = Mutex()
+    @Volatile private var _accountEpoch = 0L
+
+    /** Bumped when an account signs out; file writes started before that must not land after it. */
+    internal val accountEpoch: Long get() = _accountEpoch
+
+    /**
+     * Runs [block] (file writes for the current setup) under the account file lock, returning
+     * null when sign-out has cleared data since [expectedEpoch] was captured.
+     */
+    internal suspend fun <T> withAccountFiles(expectedEpoch: Long, block: suspend () -> T): T? =
+        accountFileMutex.withLock {
+            if (_accountEpoch != expectedEpoch) return@withLock null
+            val result = block()
+            if (_accountEpoch == expectedEpoch) result else null
+        }
+
+    /** Clears everything kept for Live TV when signing out of the Nuvio account. */
+    suspend fun clearAccountData() = sourceMutations.withLock {
+        // Invalidate in-flight file writes and sync restores straight away, even before the
+        // file lock below is free.
+        _accountEpoch++
+        accountFileMutex.withLock {
+            store.edit { it.clear() }
+            deviceStore.edit { it.clear() }
+            withContext(Dispatchers.IO) {
+                val filesDir = context.filesDir
+                File(filesDir, "livetv").deleteRecursively()
+                // Saved-copy merge state from the old account must not shape the next one's setup.
+                File(filesDir, "livetv_cloud_base.json").delete()
+                File(filesDir, "livetv_drive_base.json").delete()
+                filesDir.listFiles()?.forEach { f ->
+                    if (f.isFile && f.name.startsWith("livetv_drive_base_p") && f.name.endsWith(".json")) f.delete()
+                }
+                // Google Drive and account sync state belong to the signed-out setup: drop it even
+                // when the sync objects haven't been created yet this run.
+                val app = context.applicationContext
+                val registry = app.getSharedPreferences("livetv_drive_profiles", Context.MODE_PRIVATE)
+                registry.getStringSet("profiles_with_drive", emptySet()).orEmpty().forEach { id ->
+                    runCatching { app.getSharedPreferences("livetv_drive_sync_p$id", Context.MODE_PRIVATE).edit().clear().apply() }
+                }
+                registry.edit().clear().apply()
+                app.getSharedPreferences("livetv_drive_sync", Context.MODE_PRIVATE).edit().clear().apply()
+                app.getSharedPreferences("livetv_drive_tokens", Context.MODE_PRIVATE).edit().clear().apply()
+                app.getSharedPreferences("livetv_cloud_sync", Context.MODE_PRIVATE).edit().clear().apply()
+                listOf(
+                    "livetv_catchup_links", "livetv_once", "livetv_start_guard",
+                    "livetv_recording_art", "vod_adult_marks"
+                ).forEach { name ->
+                    app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply()
+                }
+            }
+        }
+        accountDataClearedListeners.forEach { listener -> runCatching { listener() } }
+        _customChannelChanges.update { it + 1 }
+        _setupChanges.update { it + 1 }
+    }
+
+    private val _setupChanges = MutableStateFlow(0)
+    private val _customChannelChanges = MutableStateFlow(0)
+
+    /**
+     * Emits after the active profile changes or Live TV data was cleared, so the repository
+     * drops what it loaded for the previous profile or account straight away.
+     */
+    val setupChanges: Flow<Unit> =
+        combine(profileManager.activeProfileId, _setupChanges) { _, _ -> Unit }.drop(1)
+
+    /** Emits a new count when the active profile's 24/7 definitions change (saved, removed or synced in). */
+    val customChannelChanges: Flow<Int> = _customChannelChanges.drop(1)
+
+    /** Tells sync watchers something changed; definitions live in their own files, not this store. */
+    internal suspend fun noteCustomChannelsChanged() {
+        store.edit { it[Keys.customChannelsWake] = (it[Keys.customChannelsWake] ?: 0L) + 1L }
+        _customChannelChanges.update { it + 1 }
+    }
+
+    /** Profiles taking part in sync: known profiles, profile 1, and any with 24/7 files on disk. */
+    private fun syncProfileIds(): List<Int> {
+        val ids = sortedSetOf(1)
+        runCatching { profileManager.profiles.value.forEach { ids += it.id } }
+        runCatching {
+            File(context.filesDir, "livetv").listFiles()?.forEach { f ->
+                val match = Regex("""custom_channels_p(\d+)\.json""").matchEntire(f.name)
+                match?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { ids += it }
+            }
+        }
+        return ids.toList()
+    }
+
     /**
      * Playlists and guides used to be one list for the whole TV. Now each profile has its own. Every
      * profile that already exists keeps a copy of the list it had, with the same sources (so the
@@ -701,6 +810,27 @@ class LiveTvPreferences @Inject constructor(
     private val epgsMemo = SnapshotMemo<List<EpgSource>>()
     private val settingsMemo = SnapshotMemo<LiveTvSettings>()
     private val userStateMemo = SnapshotMemo<LiveUserState>()
+
+    /** Remote layouts belong to this TV; automatic sync never copies them. */
+    val rawRemoteButtons: Flow<String> = store.data.map { it[Keys.remoteButtons].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setRawRemoteButtons(raw: String) {
+        RemoteControlCodec.validate(raw)
+        store.edit { if (raw.isEmpty()) it.remove(Keys.remoteButtons) else it[Keys.remoteButtons] = raw }
+    }
+
+    /** Reject an edit based on a layout replaced while it was in flight. */
+    suspend fun compareAndSetRawRemoteButtons(expectedRaw: String, raw: String): Boolean {
+        RemoteControlCodec.validate(raw)
+        var updated = false
+        store.edit { p ->
+            updated = p[Keys.remoteButtons].orEmpty() == expectedRaw
+            if (updated) {
+                if (raw.isEmpty()) p.remove(Keys.remoteButtons) else p[Keys.remoteButtons] = raw
+            }
+        }
+        return updated
+    }
 
     /** The active profile's id, each time it changes. */
     val profileChanges: Flow<Int> get() = profileManager.activeProfileId
@@ -776,6 +906,7 @@ class LiveTvPreferences @Inject constructor(
             showEpisodeNumbers = p[Keys.showEpisodeNumbers] ?: d.showEpisodeNumbers,
             guideSize = p[Keys.guideSize] ?: d.guideSize,
             epgOffsetMinutes = p[Keys.epgOffset] ?: d.epgOffsetMinutes,
+            groupDuplicateChannels = p[Keys.groupDuplicateChannels] ?: d.groupDuplicateChannels,
             reverseZap = p[Keys.reverseZap] ?: d.reverseZap,
             zapMode = p[Keys.zapMode]?.let { runCatching { ZapMode.valueOf(it) }.getOrNull() } ?: d.zapMode,
             autoPlayLastChannel = p[Keys.autoPlayLast] ?: d.autoPlayLastChannel,
@@ -1106,15 +1237,19 @@ class LiveTvPreferences @Inject constructor(
         return true
     }
 
-    // Playlists and guides removed on this TV (by you), until Google Drive sync has passed that on.
+    /** Playlists and guides removed on this TV (by you), until Google Drive sync has passed that on.
     // Sync only takes a source out of the saved copy when it's listed here, so a TV that simply
-    // never had a playlist (or lost it) can't delete it from your other TVs.
-    private suspend fun noteRemovedSources(ids: Set<String>) {
+    // never had a playlist (or lost it) can't delete it from your other TVs. */
+    private suspend fun noteRemovedSources(ids: Set<String>, profileId: Int = currentProfile) {
         val clean = ids.filter { it.isNotBlank() }
         if (clean.isEmpty()) return
-        val profile = currentProfile
-        val scoped = clean.mapTo(HashSet()) { "$profile|$it" }
+        val scoped = clean.mapTo(HashSet()) { "$profileId|$it" }
         deviceStore.edit { it[Keys.removedSources] = (it[Keys.removedSources] ?: emptySet()) + scoped }
+    }
+
+    /** Notes 24/7 channels taken out of [profileId] (the active profile by default) for sync. */
+    internal suspend fun noteRemovedCustomChannels(ids: Set<String>, profileId: Int = currentProfile) {
+        noteRemovedSources(ids, profileId)
     }
 
     /**
@@ -1159,8 +1294,9 @@ class LiveTvPreferences @Inject constructor(
         if (profileId <= 1) return@withLock
         onProfileDataRemoved?.invoke(profileId)
         val before = store.data.first()
+        val customIds = com.nuvio.tv.livetv.data.CustomChannels.load(context.filesDir, profileId).map { it.id }
         val removedIds = decodePlaylists(before[own(Keys.playlists, profileId)]).map { it.id } +
-            decodeEpgs(before[own(Keys.epgs, profileId)]).map { it.id }
+            decodeEpgs(before[own(Keys.epgs, profileId)]).map { it.id } + customIds
         val suffix = "_p$profileId"
 
         store.edit { p ->
@@ -1184,6 +1320,23 @@ class LiveTvPreferences @Inject constructor(
                 p[Keys.removedSources] = (p[Keys.removedSources] ?: emptySet()) + scopedTombstones
             }
         }
+        accountFileMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val filesDir = context.filesDir
+                com.nuvio.tv.livetv.data.CustomChannels.delete(filesDir, profileId)
+                customIds.forEach { id ->
+                    runCatching { com.nuvio.tv.livetv.data.SeriesChannels.scheduleFile(filesDir, com.nuvio.tv.livetv.data.SeriesChannels.playlistIdFor(id)).delete() }
+                }
+                File(filesDir, "livetv/channels_cache3_p$profileId.bin").delete()
+                File(filesDir, "livetv/channels_cache3_p$profileId.tmp").delete()
+                val aggregatePrefix = "${fileNameForId(com.nuvio.tv.livetv.data.SeriesChannels.AGGREGATE_ID)}_p$profileId"
+                File(filesDir, "livetv/playlists").listFiles()?.forEach { f ->
+                    if (f.isFile && f.name.startsWith(aggregatePrefix)) f.delete()
+                }
+            }
+        }
+        _customChannelChanges.update { it + 1 }
+        if (currentProfile == profileId) _setupChanges.update { it + 1 }
     }
 
     // ---------- calendar (synced with the rest of Live TV's settings) ----------
@@ -1254,6 +1407,7 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.showEpisodeNumbers] = s.showEpisodeNumbers
         p[Keys.guideSize] = s.guideSize
         p[Keys.epgOffset] = s.epgOffsetMinutes
+        p[Keys.groupDuplicateChannels] = s.groupDuplicateChannels
         p[Keys.reverseZap] = s.reverseZap
         p[Keys.zapMode] = s.zapMode.name
         p[Keys.autoPlayLast] = s.autoPlayLastChannel
@@ -2238,8 +2392,7 @@ class LiveTvPreferences @Inject constructor(
         val bases = knownSyncBaseKeys()
         if (profileId != null) return bases.mapTo(HashSet()) { "${it}_p$profileId" }
         val names = HashSet(bases)
-        val ids = runCatching { profileManager.profiles.value.map { it.id } }.getOrDefault(emptyList())
-        for (id in ids) {
+        for (id in syncProfileIds()) {
             if (id <= 1 || id in profilesWithOwnDriveSync) continue
             bases.forEach { names += "${it}_p$id" }
         }
@@ -2313,17 +2466,19 @@ class LiveTvPreferences @Inject constructor(
         val customProfileIds = if (profileId != null) {
             listOf(profileId)
         } else {
-            profileManager.profiles.value.map { it.id }.filter { it <= 1 || it !in profilesWithOwnDriveSync }
+            syncProfileIds().filter { it <= 1 || it !in profilesWithOwnDriveSync }
         }
         customProfileIds.forEach { pid ->
             val file = com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid)
-            val text = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
-            if (!text.isNullOrBlank()) {
-                out.put(
-                    com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid),
-                    JSONObject().put("t", "str").put("v", text),
-                )
-            }
+            // Carry the key only when this profile has a definitions file (an emptied one is "[]").
+            // A TV that never had 24/7 channels then can't overwrite other devices' copy if a
+            // sync read fails; removals travel as tombstones / an explicit empty list.
+            val raw = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull() ?: return@forEach
+            val text = raw.takeIf { it.isNotBlank() } ?: "[]"
+            out.put(
+                com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid),
+                JSONObject().put("t", "str").put("v", text),
+            )
         }
         // Which keys (and playlist fields) this build knows, so receivers only delete
         // keys a sender actually knew about (see SyncManifest). Profile copies are claimed
@@ -2360,7 +2515,10 @@ class LiveTvPreferences @Inject constructor(
     }
 
     /** Replaces this TV's Live TV setup with [data] from [exportForSync], keeping per-TV state. */
-    suspend fun importFromSync(data: JSONObject, profileId: Int? = null): Set<String> = sourceMutations.withLock {
+    suspend fun importFromSync(data: JSONObject, profileId: Int? = null, expectedEpoch: Long? = null): Set<String> = sourceMutations.withLock {
+        // Checked under the same lock sign-out clears with, so a restore/sync that was already
+        // under way can't write the old account's setup back after signing out.
+        if (expectedEpoch != null && accountEpoch != expectedEpoch) return@withLock emptySet<String>()
         if (profileId == null) {
             data.optJSONObject(com.nuvio.vpn.android.VpnBackup.KEY)?.optString("v")?.let {
                 com.nuvio.vpn.android.VpnBackup.restoreSetup(context, it)
@@ -2457,19 +2615,30 @@ class LiveTvPreferences @Inject constructor(
         val customProfileIds = if (profileId != null) {
             listOf(profileId)
         } else {
-            profileManager.profiles.value.map { it.id }
+            syncProfileIds()
         }
-        customProfileIds.forEach { pid ->
-            val keyName = com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid)
-            if (!inSyncScope(keyName, profileId)) return@forEach
-            val entry = data.optJSONObject(keyName)
-            val text = entry?.optString("v")
-            if (!text.isNullOrBlank()) {
-                com.nuvio.tv.livetv.data.CustomChannels.saveRaw(context.filesDir, pid, text)
-            } else if (entry != null || (manifest != null && keyName in manifest.keys)) {
-                com.nuvio.tv.livetv.data.CustomChannels.delete(context.filesDir, pid)
+        var customChanged = false
+        // Same file lock as save/remove custom channel, so a sync restore and a local edit
+        // can't overwrite each other.
+        accountFileMutex.withLock {
+            customProfileIds.forEach { pid ->
+                val keyName = com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid)
+                if (!inSyncScope(keyName, profileId)) return@forEach
+                val entry = data.optJSONObject(keyName)
+                val text = entry?.optString("v")
+                val decoded = if (!text.isNullOrBlank()) com.nuvio.tv.livetv.data.CustomChannels.decode(text) else emptyList()
+                if (decoded.isNotEmpty()) {
+                    val file = com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid)
+                    val before = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
+                    com.nuvio.tv.livetv.data.CustomChannels.saveRaw(context.filesDir, pid, text.orEmpty())
+                    if (before != text) customChanged = true
+                } else if (entry != null || (manifest != null && keyName in manifest.keys)) {
+                    if (com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid).exists()) customChanged = true
+                    com.nuvio.tv.livetv.data.CustomChannels.delete(context.filesDir, pid)
+                }
             }
         }
+        if (customChanged) _customChannelChanges.update { it + 1 }
         // A changed portal identity must refresh its catalogue too, even when the source id is unchanged.
         val portalIds = currentPlaylists().filter { it.isStalker }.mapTo(HashSet()) { it.id }
         (changed intersect portalIds).forEach { setOnDemandImportTime(it, 0L) }
@@ -2709,7 +2878,7 @@ class LiveTvPreferences @Inject constructor(
     private companion object {
         const val EPG_SEP = "\u0001"
         /** Per-TV keys that Google Drive sync never copies. */
-        private val SYNC_EXCLUDED_BASE = setOf("last_channel", "previous_channel", "last_group", "recent", "on_demand_imports", "channel_quality", "developer_tools", "recording_storage")
+        private val SYNC_EXCLUDED_BASE = setOf("last_channel", "previous_channel", "last_group", "recent", "on_demand_imports", "channel_quality", "developer_tools", "recording_storage", "remote_buttons_v1", "custom_channels_wake")
         private val PROFILE_SUFFIX = Regex("""_p\d+$""")
         /** A playlist id (they are random UUIDs). */
         private val PLAYLIST_ID = Regex("""[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}""")

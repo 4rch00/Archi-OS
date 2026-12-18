@@ -1,0 +1,110 @@
+{
+  "version": 3,
+  "moods": [
+    {
+      "id": "FeelGood", "type": "rules",
+      "genres": [35, 10749, 10402, 18],
+      "core_genres": [35],
+      "boost_keywords": ["feel-good", "feel good", "heartwarming", "uplifting", "wholesome", "friendship", "underdog", "road trip", "coming of age", "best friend", "sports team", "found family"],
+      "veto_genres": [27, 53, 80, 10752, 9648, 28, 10751, 16],
+      "veto_keywords": ["dark comedy", "revenge", "war", "murder", "suicide", "serial killer", "grief", "terminal illness", "abuse", "racism", "neo-nazi", "white supremacy", "prison", "addiction", "holocaust"],
+      "min_rating": 6.3
+    },
+    {
+      "id": "Cozy", "type": "rules",
+      "genres": [35, 10751, 10749, 16, 18, 14, 10402],
+      "keywords": ["christmas", "small town", "baking", "cooking", "holiday", "cafe", "bakery", "found family", "feel-good", "feel good", "heartwarming", "slice of life", "wholesome", "cozy", "family dinner", "neighbor"],
+      "boost_keywords": ["christmas", "small town", "baking", "cooking", "cafe", "bakery", "village", "holiday", "slice of life", "heartwarming"],
+      "veto_genres": [27, 53, 80, 10752, 28, 12, 878, 9648],
+      "veto_keywords": ["murder", "serial killer", "war", "violence", "gore", "revenge", "zombie", "apocalypse"],
+      "min_rating": 6.3
+    },
+    {
+      "id": "Funny", "type": "rules",
+      "genres": [35],
+      "core_genres": [35],
+      "boost_keywords": ["satire", "parody", "slapstick", "buddy comedy", "mockumentary", "sitcom", "workplace comedy", "stand-up comedy", "spoof", "screwball comedy"],
+      "veto_genres": [27],
+      "min_rating": 6.0
+    },
+    {
+      "id": "Romantic", "type": "rules",
+      "genres": [10749],
+      "core_genres": [10749],
+      "boost_keywords": ["love triangle", "wedding", "romantic comedy", "first love", "forbidden love", "love story", "falling in love", "long-distance relationship"],
+      "veto_genres": [27],
+      "min_rating": 6.0
+    },
+    {
+      "id": "Moving", "type": "rules",
+      "genres": [18],
+      "keywords": ["grief", "loss of loved one", "death of a parent", "coming of age", "terminal illness", "sacrifice", "immigrant", "father son relationship", "mother daughter relationship", "forgiveness", "loneliness", "bereavement", "dying", "heartbreak"],
+      "boost_keywords": ["grief", "loss of loved one", "sacrifice", "forgiveness", "terminal illness", "father son relationship", "bereavement"],
+      "veto_genres": [27, 35, 28, 80],
+      "min_rating": 7.0
+    },
+    {
+      "id": "Scary", "type": "rules",
+      "genres": [27],
+      "core_genres": [27],
+      "boost_keywords": ["haunted house", "ghost", "slasher", "supernatural", "demon", "possession", "zombie", "monster", "creature", "found footage", "cult", "paranormal", "gore"],
+      "veto_genres": [10751, 16],
+      "min_rating": 5.5
+    },
+    {
+      "id": "Thriller", "type": "rules",
+      "genres": [53, 9648, 80],
+      "core_genres": [53],
+      "keywords": ["suspense", "conspiracy", "heist", "chase", "kidnapping", "hostage", "serial killer", "psychological thriller", "cat and mouse", "investigation", "spy", "assassin", "twist ending", "murder", "thriller"],
+      "boost_keywords": ["suspense", "conspiracy", "psychological thriller", "cat and mouse", "twist ending", "heist"],
+      "veto_genres": [10751, 10402, 35, 16],
+      "min_rating": 6.0
+    },
+    {
+      "id": "Gritty", "type": "rules",
+      "genres": [80, 18, 53, 10752, 37],
+      "core_genres": [80, 10752],
+      "keywords": ["gangster", "drug", "cartel", "street gang", "corruption", "police brutality", "crime boss", "prison", "organized crime", "mafia", "undercover", "war crimes", "neo-noir", "vigilante", "crime"],
+      "boost_keywords": ["gangster", "cartel", "organized crime", "corruption", "neo-noir", "street gang", "prison", "mafia"],
+      "veto_genres": [10751, 35, 10749, 16, 878, 14],
+      "min_rating": 6.5
+    },
+    {
+      "id": "MindBending", "type": "rules",
+      "genres": [878, 53, 9648, 14],
+      "keywords": ["time travel", "alternate reality", "simulation", "parallel universe", "twist ending", "time loop", "consciousness", "multiple timelines", "nonlinear timeline", "altered state", "unreliable narrator", "mind control", "reality bending", "dream within a dream"],
+      "boost_keywords": ["time travel", "time loop", "parallel universe", "simulation", "nonlinear timeline", "twist ending", "consciousness", "unreliable narrator"],
+      "veto_genres": [10751, 16, 10402],
+      "min_rating": 6.8
+    },
+    {
+      "id": "Strange", "type": "rules",
+      "genres": [878, 14, 9648, 35, 18, 27],
+      "keywords": ["surrealism", "surreal", "absurdism", "weird", "body horror", "avant-garde", "uncanny", "magical realism", "existentialism", "experimental film", "dreamlike", "cult film", "bizarre"],
+      "boost_keywords": ["surrealism", "surreal", "absurdism", "weird", "magical realism", "body horror", "avant-garde", "dreamlike"],
+      "veto_genres": [10751, 28, 16],
+      "min_rating": 6.8
+    },
+    {
+      "id": "Family", "type": "rules",
+      "genres": [10751, 16],
+      "core_genres": [10751, 16],
+      "boost_keywords": ["family", "talking animal", "friendship", "coming of age", "kids", "children"],
+      "veto_genres": [27, 53, 80, 10752],
+      "veto_keywords": ["gore", "murder", "sexual", "drug"],
+      "max_cert": "PG",
+      "min_rating": 6.0
+    },
+    { "id": "HiddenGems", "type": "hidden" },
+    { "id": "International", "type": "international", "min_rating": 6.5 },
+    {
+      "id": "Quick", "type": "rules",
+      "genres": [],
+      "core_genres": [],
+      "movies_only": true,
+      "max_runtime": 100,
+      "veto_genres": [99],
+      "min_rating": 6.5
+    }
+  ]
+}

@@ -1306,22 +1306,33 @@ fun ModernHomeContent(
 
     val selectedOptionsItem = optionsItem.value
     if (selectedOptionsItem != null) {
+        val optionsContentId = selectedOptionsItem.contentId()
+        val fromYoutubeRow = com.nuvio.tv.youtube.YouTubeProgress.isYouTubeId(optionsContentId)
+        val fromOnDemandRow =
+            com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(optionsContentId)
+        val optionsHomeVodActions = com.nuvio.tv.livetv.home.LocalHomeVodActions.current
+        fun optionsRowKey(): String? = when {
+            fromYoutubeRow -> MODERN_YOUTUBE_ROW_KEY
+            fromOnDemandRow -> MODERN_ON_DEMAND_ROW_KEY
+            else -> "continue_watching"
+        }
+        fun optionsRowItems(): List<ContinueWatchingItem> = when {
+            fromYoutubeRow -> uiState.youtubeContinueWatchingItems
+            fromOnDemandRow -> uiState.onDemandContinueWatchingItems
+            else -> uiState.continueWatchingItems
+        }
         ContinueWatchingOptionsDialog(
             item = selectedOptionsItem,
             onDismiss = { optionsItem.value = null },
             onRemove = {
-                // A YouTube video sits in its own row: the focus stays there, not in Continue Watching.
-                val fromYoutubeRow = com.nuvio.tv.youtube.YouTubeProgress.isYouTubeId(selectedOptionsItem.contentId())
-                val rowItems = if (fromYoutubeRow) uiState.youtubeContinueWatchingItems else uiState.continueWatchingItems
+                val rowItems = optionsRowItems()
                 val targetIndex = if (rowItems.size <= 1) null
                 else (lastFocusedContinueWatchingIndex.intValue).coerceAtMost(rowItems.size - 2).coerceAtLeast(0)
-                pendingRowFocusKey.value = if (targetIndex != null) {
-                    if (fromYoutubeRow) MODERN_YOUTUBE_ROW_KEY else "continue_watching"
-                } else null
+                pendingRowFocusKey.value = if (targetIndex != null) optionsRowKey() else null
                 pendingRowFocusIndex.value = targetIndex
                 pendingRowFocusNonce.intValue++
                 onRemoveContinueWatching(
-                    selectedOptionsItem.contentId(),
+                    optionsContentId,
                     selectedOptionsItem.season(),
                     selectedOptionsItem.episode(),
                     selectedOptionsItem is ContinueWatchingItem.NextUp
@@ -1329,7 +1340,11 @@ fun ModernHomeContent(
                 optionsItem.value = null
             },
             onDetails = {
-                onNavigateToDetail(selectedOptionsItem.contentId(), selectedOptionsItem.contentType(), "")
+                if (fromOnDemandRow) {
+                    optionsHomeVodActions.openProviderDetails(optionsContentId)
+                } else {
+                    onNavigateToDetail(optionsContentId, selectedOptionsItem.contentType(), "")
+                }
                 optionsItem.value = null
             },
             onStartFromBeginning = {
@@ -1342,16 +1357,17 @@ fun ModernHomeContent(
                 optionsItem.value = null
             },
             onMarkWatched = {
-                val targetIndex = if (uiState.continueWatchingItems.size <= 1) null
-                else lastFocusedContinueWatchingIndex.intValue.coerceAtMost(uiState.continueWatchingItems.lastIndex)
-                pendingRowFocusKey.value = if (targetIndex != null) "continue_watching" else null
+                val rowItems = optionsRowItems()
+                val targetIndex = if (rowItems.size <= 1) null
+                else lastFocusedContinueWatchingIndex.intValue.coerceAtMost(rowItems.lastIndex)
+                pendingRowFocusKey.value = if (targetIndex != null) optionsRowKey() else null
                 pendingRowFocusIndex.value = targetIndex
                 pendingRowFocusNonce.intValue++
                 onMarkContinueWatchingWatched(selectedOptionsItem)
                 optionsItem.value = null
             },
-            // A YouTube video has no details page.
-            showDetails = !com.nuvio.tv.youtube.YouTubeProgress.isYouTubeId(selectedOptionsItem.contentId())
+            // A YouTube video has no details page; On Demand opens the provider's episode browser.
+            showDetails = !fromYoutubeRow
         )
     }
 }

@@ -37,4 +37,12 @@
     <string name="iptv_phone_inclusion_missing">"Włącz kanały TV albo filmy i seriale."</string>
     <string name="iptv_phone_epg_missing">"Wklej link EPG."</string>
     <string name="iptv_phone_kind_missing">"Wybierz, co dodać."</string>
+    <string name="iptv_phone_brand_name" translatable="false">Nuvio + IPTV</string>
+    <string name="iptv_phone_xtream_tab" translatable="false">Xtream</string>
+    <string name="iptv_phone_stalker_tab" translatable="false">Stalker</string>
+    <string name="iptv_phone_playlist_placeholder" translatable="false">http://…/playlist.m3u</string>
+    <string name="iptv_phone_epg_placeholder" translatable="false">http://…/epg.xml.gz</string>
+    <string name="iptv_phone_server_placeholder" translatable="false">http://host:port</string>
+    <string name="iptv_phone_uploading">Wysyłanie</string>
+    <string name="iptv_phone_processing">Wczytywanie na telewizorze</string>
 </resources>

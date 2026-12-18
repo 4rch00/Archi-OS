@@ -12,16 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,32 +25,26 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Browse an Emby or Jellyfin server's music: albums, then the tracks on one.
+ * Browse an Emby or Jellyfin server's music as folders and files.
  *
- * Deliberately the same shape as the Navidrome screen — a grid of albums that opens into a track
- * list — because they do the same job. Playback goes through the ordinary Music queue, since each
- * track carries the server's stream URL the way a Navidrome track does.
+ * Each level lists the server's subfolders and audio files; folders open in place and audio files
+ * go through the ordinary Music queue. This works for libraries organised by folders as well as
+ * artist/album libraries, and never asks for video items.
  */
 @Composable
 internal fun MusicEmbyScreen(
@@ -65,16 +54,12 @@ internal fun MusicEmbyScreen(
 ) {
     StageWashEffect("emby") { "emby" }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val config by MusicEmby.config.collectAsState()
-    var albums by remember { mutableStateOf<List<EmbyAlbum>>(emptyList()) }
+    var folderPath by remember { mutableStateOf<List<EmbyFolder>>(emptyList()) }
+    var entries by remember { mutableStateOf<List<EmbyEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }
-    var openAlbum by remember { mutableStateOf<EmbyAlbum?>(null) }
-    var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    var songsLoading by remember { mutableStateOf(false) }
-    var songsError by remember { mutableStateOf<String?>(null) }
     var showSetup by remember { mutableStateOf(false) }
     val closeFocus = remember { FocusRequester() }
 
@@ -85,32 +70,33 @@ internal fun MusicEmbyScreen(
         runCatching { closeFocus.requestFocus() }
     }
 
-    LaunchedEffect(config.configured, reload) {
-        if (!config.configured) return@LaunchedEffect
+    LaunchedEffect(config, folderPath, reload) {
+        if (!config.configured) {
+            entries = emptyList()
+            loading = false
+            error = null
+            return@LaunchedEffect
+        }
         loading = true
         error = null
-        withContext(Dispatchers.IO) { MusicEmby.albums() }.fold(
-            onSuccess = { albums = it },
-            onFailure = { error = it.message ?: "Couldn't read the albums." },
+        entries = emptyList()
+        withContext(Dispatchers.IO) { MusicEmby.list(folderPath.lastOrNull()?.id) }.fold(
+            onSuccess = { entries = it },
+            onFailure = { error = it.message ?: "Couldn't read this folder." },
         )
         loading = false
     }
 
-    LaunchedEffect(openAlbum?.id) {
-        val album = openAlbum ?: return@LaunchedEffect
-        songsLoading = true
-        songsError = null
-        songs = emptyList()
-        withContext(Dispatchers.IO) { MusicEmby.albumSongs(album.id) }.fold(
-            onSuccess = { songs = it },
-            onFailure = { songsError = it.message ?: "Couldn't read this album." },
-        )
-        songsLoading = false
+    LaunchedEffect(config.configured) {
+        if (!config.configured) {
+            folderPath = emptyList()
+            showSetup = true
+        }
     }
 
     androidx.activity.compose.BackHandler {
         when {
-            openAlbum != null -> openAlbum = null
+            folderPath.isNotEmpty() -> folderPath = folderPath.dropLast(1)
             showSetup && config.configured -> showSetup = false
             else -> onClose()
         }
@@ -141,14 +127,13 @@ internal fun MusicEmbyScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = openAlbum?.name ?: "Emby music",
+                        text = folderPath.lastOrNull()?.name ?: "Emby music",
                         color = MusicPalette.text,
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = when {
-                            openAlbum != null -> openAlbum?.artist.orEmpty()
                             config.configured ->
                                 "Connected to ${config.server}" + if (config.isJellyfin) " (Jellyfin)" else " (Emby)"
                             else -> "Not connected"
@@ -159,10 +144,10 @@ internal fun MusicEmbyScreen(
                 }
                 if (!config.configured) {
                     PillButton("Connect") { showSetup = true }
-                } else if (openAlbum == null) {
+                } else if (folderPath.isEmpty()) {
                     PillButton("Disconnect") {
                         MusicEmby.disconnect(context)
-                        albums = emptyList()
+                        entries = emptyList()
                     }
                 }
             }
@@ -170,21 +155,40 @@ internal fun MusicEmbyScreen(
             Spacer(Modifier.height(14.dp))
 
             when {
-                config.configured.not() && showSetup.not() -> Unit
-                openAlbum != null -> AlbumTracks(
-                    songs = songs,
-                    loading = songsLoading,
-                    error = songsError,
-                    playbackSongId = playbackSongId,
-                    onPlay = { index -> if (songs.isNotEmpty()) onPlay(songs, index) },
+                !config.configured && !showSetup -> Unit
+                loading -> CenteredMessage("Reading this folder…")
+                error != null -> Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(error.orEmpty(), color = MusicPalette.error, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    PillButton("Try again") { reload++ }
+                }
+                entries.isEmpty() -> CenteredMessage(
+                    if (folderPath.isEmpty()) "No folders shared with this user." else "This folder is empty."
                 )
-                else -> AlbumGrid(
-                    albums = albums,
-                    loading = loading,
-                    error = error,
-                    onRetry = { reload++ },
-                    onOpen = { openAlbum = it },
-                )
+                else -> LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(entries, key = { _, entry -> entry.id }) { _, entry ->
+                        EmbyEntryRow(
+                            entry = entry,
+                            playing = entry.song?.videoId == playbackSongId,
+                            onClick = {
+                                if (entry.isFolder) {
+                                    folderPath = folderPath + EmbyFolder(entry.id, entry.name)
+                                } else {
+                                    val songs = entries.mapNotNull { it.song }
+                                    val index = songs.indexOfFirst { it.videoId == entry.song?.videoId }
+                                    if (index >= 0) onPlay(songs, index)
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
 
@@ -195,83 +199,26 @@ internal fun MusicEmbyScreen(
 }
 
 @Composable
-private fun AlbumGrid(
-    albums: List<EmbyAlbum>,
-    loading: Boolean,
-    error: String?,
-    onRetry: () -> Unit,
-    onOpen: (EmbyAlbum) -> Unit,
+private fun EmbyEntryRow(
+    entry: EmbyEntry,
+    playing: Boolean,
+    onClick: () -> Unit,
 ) {
-    when {
-        loading && albums.isEmpty() -> CenteredMessage("Reading your albums…")
-        error != null && albums.isEmpty() -> Column(
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(error, color = MusicPalette.error, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            PillButton("Try again", onClick = onRetry)
-        }
-        albums.isEmpty() -> CenteredMessage(
-            "No music albums on this server. Check that the library is shared with your user."
-        )
-        else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(240.mpx),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            items(albums, key = { it.id }) { album -> AlbumCard(album) { onOpen(album) } }
-        }
-    }
-}
-
-@Composable
-private fun AlbumCard(album: EmbyAlbum, onClick: () -> Unit) {
-    StageCard(
-        title = album.name,
-        subtitle = album.artist,
-        artUrl = MusicEmby.imageUrl(album),
-        onClick = onClick
+    StageTrackRow(
+        title = entry.name,
+        artist = if (entry.isFolder) entry.detail ?: "Folder" else entry.detail.orEmpty(),
+        artUrl = entry.imageUrl,
+        right = if (entry.isFolder) "Open" else entry.durationText ?: "Play",
+        playing = playing,
+        onClick = onClick,
     )
-}
-
-@Composable
-private fun AlbumTracks(
-    songs: List<Song>,
-    loading: Boolean,
-    error: String?,
-    playbackSongId: String?,
-    onPlay: (Int) -> Unit,
-) {
-    when {
-        loading -> CenteredMessage("Reading the tracks…")
-        error != null -> CenteredMessage(error, isError = true)
-        songs.isEmpty() -> CenteredMessage("This album has no tracks.")
-        else -> LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            itemsIndexed(songs, key = { _, song -> song.videoId }) { index, song ->
-                StageTrackRow(
-                    title = song.title,
-                    artist = song.artist,
-                    artUrl = song.thumbnailUrl,
-                    right = song.durationText,
-                    playing = song.videoId == playbackSongId,
-                    onClick = { onPlay(index) }
-                )
-            }
-        }
-    }
 }
 
 @Composable
 private fun CenteredMessage(text: String, isError: Boolean = false) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
-            text,
+            text = text,
             color = if (isError) MusicPalette.error else MusicPalette.textMuted,
             fontSize = 13.sp,
         )
@@ -282,4 +229,3 @@ private fun CenteredMessage(text: String, isError: Boolean = false) {
 private fun PillButton(label: String, onClick: () -> Unit) {
     StagePill(icon = Icons.Default.Refresh, label = label, onClick = onClick)
 }
-

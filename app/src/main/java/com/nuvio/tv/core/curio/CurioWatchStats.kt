@@ -9,7 +9,12 @@ data class CurioGenreShare(
     val genre: String,
     val titles: Int,
     val share: Float,
+    /** Some of the watched titles in this genre, for the drill-down under the Taste DNA. May be empty. */
+    val examples: List<CurioGenreTitle> = emptyList(),
 )
+
+/** One watched title shown under a genre: its name and its poster, when known. */
+data class CurioGenreTitle(val name: String, val poster: String?)
 
 /**
  * What the Watch stats page shows about this profile's viewing.
@@ -84,12 +89,18 @@ internal object CurioLevels {
  */
 internal val CURIO_LEVEL_TITLE_STARTS: List<Int> = listOf(1, 3, 5, 10, 15, 20, 30, 40, 50)
 
+/** Total XP needed to reach [level], for the ladder's "XP to go". */
+internal fun curioXpToReach(level: Int): Long = CurioLevels.xpToReach(level)
+
 /** Index into [CURIO_LEVEL_TITLE_STARTS] of the title held at [level]. */
 internal fun curioLevelTitleIndex(level: Int): Int =
     CURIO_LEVEL_TITLE_STARTS.indexOfLast { level >= it }.coerceAtLeast(0)
 
 /** A title counts as watched once this much of it has played. This is the same bar Curio uses for taste. */
 internal const val CURIO_STATS_WATCHED_FRACTION = 0.8f
+
+/** How many titles are kept under each genre for the drill-down. */
+private const val GENRE_EXAMPLES = 12
 
 /** How many genres get their own slice before the rest are folded into Others. */
 private const val CURIO_STATS_GENRE_SLICES = 7
@@ -102,6 +113,8 @@ internal data class CurioTitleRuntimes(
     val movieRuntimeMinutes: Int? = null,
     val episodeRuntimeMinutes: Map<Pair<Int, Int>, Int> = emptyMap(),
     val genres: List<String> = emptyList(),
+    /** The title's poster from its meta, used when no history or library row carries one. */
+    val poster: String? = null,
 )
 
 /**
@@ -149,7 +162,38 @@ internal fun buildCurioWatchStats(
         val genres = curioCleanGenres(item.genres)
         if (genres.isNotEmpty()) libraryGenresByKey["$kind:${item.id.trim()}"] = genres
     }
+    // Names and posters for the titles behind each genre, from whatever knows them.
+    val nameAndPoster = HashMap<String, CurioGenreTitle>()
+    // The first source to know a title names it, but any source that has its poster may supply it: progress
+    // rows often carry no poster while the watched list or the library does.
+    fun note(key: String, name: String, poster: String?) {
+        val art = poster?.takeIf { it.isNotBlank() }
+        val known = nameAndPoster[key]
+        when {
+            known == null -> nameAndPoster[key] = CurioGenreTitle(name, art)
+            known.poster == null && art != null -> nameAndPoster[key] = known.copy(poster = art)
+        }
+    }
+    progress.forEach { p ->
+        val kind = curioContentKind(p.contentType) ?: return@forEach
+        if (p.name.isNotBlank()) note("$kind:${p.contentId.trim()}", p.name, p.poster)
+    }
+    watchedItems.forEach { w ->
+        val kind = curioContentKind(w.contentType) ?: return@forEach
+        if (w.title.isNotBlank()) note("$kind:${w.contentId.trim()}", w.title, w.poster)
+    }
+    libraryItems.forEach { item ->
+        val kind = curioContentKind(item.type) ?: return@forEach
+        if (item.name.isNotBlank()) note("$kind:${item.id.trim()}", item.name, item.poster)
+    }
+    // Last resort: the poster on the title's own meta, for titles no history or library row has art for.
+    for ((key, facts) in runtimesByTitleKey) {
+        val known = nameAndPoster[key] ?: continue
+        val art = facts.poster?.takeIf { it.isNotBlank() } ?: continue
+        if (known.poster == null) nameAndPoster[key] = known.copy(poster = art)
+    }
     val tags = HashMap<String, Int>()
+    val keysByGenre = HashMap<String, MutableList<String>>()
     var titlesWithGenres = 0
     for (key in typeBalance.titleKeys) {
         val genres = libraryGenresByKey[key]
@@ -158,7 +202,10 @@ internal fun buildCurioWatchStats(
             ?: continue
         if (genres.isEmpty()) continue
         titlesWithGenres++
-        for (genre in genres) tags[genre] = (tags[genre] ?: 0) + 1
+        for (genre in genres) {
+            tags[genre] = (tags[genre] ?: 0) + 1
+            keysByGenre.getOrPut(genre) { ArrayList() } += key
+        }
     }
     val totalTags = tags.values.sum()
     val ranked = tags.entries.sortedWith(
@@ -166,7 +213,14 @@ internal fun buildCurioWatchStats(
     )
     val top = if (totalTags == 0) emptyList<CurioGenreShare>() else ranked
         .take(CURIO_STATS_GENRE_SLICES)
-        .map { (genre, titles) -> CurioGenreShare(genre = genre, titles = titles, share = titles.toFloat() / totalTags) }
+        .map { (genre, titles) ->
+            CurioGenreShare(
+                genre = genre,
+                titles = titles,
+                share = titles.toFloat() / totalTags,
+                examples = keysByGenre[genre].orEmpty().mapNotNull { nameAndPoster[it] }.sortedBy { it.poster == null }.take(GENRE_EXAMPLES),
+            )
+        }
     val othersShare = if (totalTags == 0) 0f else (1f - top.sumOf { it.share.toDouble() }.toFloat()).coerceAtLeast(0f)
 
     val minutes = (movieMs + seriesMs) / 60_000L

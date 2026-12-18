@@ -709,6 +709,20 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
         return count
     }
 
+    /** Clears the whole imported catalog and its lookup caches (sign-out / account switch). */
+    fun clearAll() {
+        runCatching {
+            val db = writableDatabase
+            mutateBrowseCache {
+                listOf(
+                    "items", "categories", "m3u_episodes", "tidy_genres", "matches", "langs",
+                    "prefixes", "poster_fix", "posters"
+                ).forEach { table -> runCatching { db.delete(table, null, null) } }
+            }
+        }
+        runCatching { yearsFilledMark.delete() }
+    }
+
     /** Drops every provider not in [keepPlaylistIds]; returns the ones it dropped. */
     fun removeExcept(keepPlaylistIds: Set<String>): Set<String> {
         val db = writableDatabase

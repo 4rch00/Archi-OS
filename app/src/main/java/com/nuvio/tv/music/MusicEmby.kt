@@ -25,7 +25,9 @@ import java.util.concurrent.TimeUnit
  * the server for `Audio` items. So a person with their music on Emby could play their films and not
  * one track.
  *
- * Video libraries stay where they are; this only ever asks for audio.
+ * Music libraries can be laid out as folders of files or as artists and albums. The browser opens
+ * the server's shared music libraries and lists whatever each folder holds — subfolders and audio
+ * files — then plays the files through the ordinary Music queue.
  */
 data class EmbyMusicConfig(
     val server: String = "",
@@ -37,12 +39,21 @@ data class EmbyMusicConfig(
         get() = server.isNotBlank() && userId.isNotBlank() && token.isNotBlank()
 }
 
-data class EmbyAlbum(
+/** One folder on an Emby or Jellyfin music library. */
+data class EmbyFolder(
     val id: String,
     val name: String,
-    val artist: String,
-    val imageTag: String?,
-    val songCount: Int,
+)
+
+/** One row in the Emby / Jellyfin browser: a subfolder or an audio file. */
+data class EmbyEntry(
+    val id: String,
+    val name: String,
+    val isFolder: Boolean,
+    val detail: String? = null,
+    val imageUrl: String? = null,
+    val durationText: String? = null,
+    val song: Song? = null,
 )
 
 object MusicEmby {
@@ -51,6 +62,7 @@ object MusicEmby {
     private const val KEY_JELLYFIN = "jellyfin"
     private const val KEY_USER = "user"
     private const val KEY_TOKEN = "token"
+    private const val LIST_LIMIT = 500
 
     /** Emby's own authentication header. Jellyfin accepts the same name. */
     private const val AUTH_HEADER = "X-Emby-Authorization"
@@ -118,54 +130,39 @@ object MusicEmby {
         _config.value = EmbyMusicConfig()
     }
 
-    /** The server's music albums, newest first. */
-    fun albums(limit: Int = 60): Result<List<EmbyAlbum>> {
+    /**
+     * Lists one folder level. Null [parentId] lists the shared music libraries (folders);
+     * otherwise the server's direct children are returned: subfolders and audio files.
+     */
+    fun list(parentId: String? = null): Result<List<EmbyEntry>> {
         val config = _config.value
         if (!config.configured) return Result.failure(IllegalStateException("Emby isn't connected."))
-        return request(
-            config,
-            "/Items",
-            mapOf(
-                "IncludeItemTypes" to "MusicAlbum",
-                "Recursive" to "true",
-                "SortBy" to "DateCreated,SortName",
-                "SortOrder" to "Descending",
-                "Limit" to limit.toString(),
-                "Fields" to "ChildCount,AlbumArtist",
-            ),
-        ).map { root ->
-            val items = root.optJSONArray("Items") ?: JSONArray()
-            buildList {
-                for (i in 0 until items.length()) {
-                    val item = items.optJSONObject(i) ?: continue
-                    add(item.toAlbum(config))
-                }
+
+        if (parentId == null) {
+            return request(config, viewsPath(config), emptyMap()).map { root ->
+                val items = root.optJSONArray("Items").objects()
+                val music = items.filter { it.optString("CollectionType").equals("music", true) }
+                val visible = music.ifEmpty { items }
+                visible.mapNotNull { it.toEntry(config, forceFolder = true) }
+                    .sortedBy { it.name.lowercase() }
             }
         }
-    }
 
-    /** One album's tracks, in the server's own track order. */
-    fun albumSongs(albumId: String): Result<List<Song>> {
-        val config = _config.value
-        if (!config.configured) return Result.failure(IllegalStateException("Emby isn't connected."))
         return request(
             config,
-            "/Items",
+            itemsPath(config),
             mapOf(
-                "ParentId" to albumId,
-                "IncludeItemTypes" to "Audio",
-                "Recursive" to "true",
-                "SortBy" to "ParentIndexNumber,IndexNumber,SortName",
-                "Fields" to "RunTimeTicks,Album,AlbumArtist",
+                "ParentId" to parentId,
+                "Recursive" to "false",
+                "SortBy" to "SortName",
+                "SortOrder" to "Ascending",
+                "Limit" to LIST_LIMIT.toString(),
+                "Fields" to "RunTimeTicks,Album,AlbumArtist,ChildCount,MediaType",
             ),
         ).map { root ->
-            val items = root.optJSONArray("Items") ?: JSONArray()
-            buildList {
-                for (i in 0 until items.length()) {
-                    val item = items.optJSONObject(i) ?: continue
-                    add(item.toSong(config) ?: continue)
-                }
-            }
+            root.optJSONArray("Items").objects()
+                .mapNotNull { it.toEntry(config) }
+                .sortedWith(compareBy<EmbyEntry> { !it.isFolder }.thenBy { it.name.lowercase() })
         }
     }
 
@@ -181,7 +178,7 @@ object MusicEmby {
         if (query.isBlank()) return Result.success(emptyList())
         return request(
             config,
-            "/Items",
+            itemsPath(config),
             mapOf(
                 "IncludeItemTypes" to "Audio",
                 "Recursive" to "true",
@@ -210,13 +207,6 @@ object MusicEmby {
         // original keeps quality and avoids the server having to work.
         return "${config.server}${apiRoot(config.isJellyfin)}/Audio/$id/stream?static=true" +
             "&api_key=${encode(config.token)}&DeviceId=${encode(DEVICE_ID)}"
-    }
-
-    fun imageUrl(album: EmbyAlbum, size: Int = 480): String? {
-        val config = _config.value
-        if (!config.configured || album.imageTag.isNullOrBlank()) return null
-        return "${config.server}${apiRoot(config.isJellyfin)}/Items/${album.id}/Images/Primary" +
-            "?maxHeight=$size&tag=${encode(album.imageTag)}&api_key=${encode(config.token)}"
     }
 
     // ------------------------------------------------------------------ internals
@@ -255,15 +245,61 @@ object MusicEmby {
         }
     }
 
-    private fun JSONObject.toAlbum(config: EmbyMusicConfig): EmbyAlbum = EmbyAlbum(
-        id = optString("Id"),
-        name = optString("Name").ifBlank { "Unknown album" },
-        // AlbumArtist is the album's credit; Artists is the per-track list and is an array.
-        artist = optString("AlbumArtist").ifBlank { optJSONArray("Artists")?.optString(0).orEmpty() },
-        // Emby sends "ImageTags": {"Primary": "<tag>"} — an object, not an array.
-        imageTag = optJSONObject("ImageTags")?.optString("Primary")?.takeIf { it.isNotBlank() },
-        songCount = optInt("ChildCount", 0),
-    )
+    private fun viewsPath(config: EmbyMusicConfig): String =
+        if (config.isJellyfin) "/UserViews" else "/Users/${config.userId}/Views"
+
+    private fun itemsPath(config: EmbyMusicConfig): String =
+        if (config.isJellyfin) "/Items" else "/Users/${config.userId}/Items"
+
+    private fun JSONObject.toEntry(config: EmbyMusicConfig, forceFolder: Boolean = false): EmbyEntry? {
+        val id = optString("Id").ifBlank { return null }
+        val type = optString("Type")
+        val mediaType = optString("MediaType")
+        val isAudio = !forceFolder && (type.equals("Audio", true) || mediaType.equals("Audio", true))
+        val isVideo = type.equals("Video", true) || type.equals("Movie", true) ||
+            type.equals("Episode", true) || type.equals("MusicVideo", true) ||
+            type.equals("Series", true) || type.equals("Photo", true) ||
+            mediaType.equals("Video", true)
+        val isFolder = forceFolder || optBoolean("IsFolder", false) || when {
+            type.isBlank() -> mediaType.isBlank()
+            type.equals("Folder", true) || type.equals("CollectionFolder", true) ||
+                type.equals("MusicAlbum", true) || type.equals("MusicArtist", true) ||
+                type.equals("BoxSet", true) -> true
+            else -> false
+        }
+        if (!isAudio && !isFolder) return null
+        if (isVideo) return null
+
+        val name = optString("Name").ifBlank { if (isFolder) "Folder" else "Unknown track" }
+        val imageTag = optString("PrimaryImageTag").takeIf { it.isNotBlank() }
+            ?: optJSONObject("ImageTags")?.optString("Primary")?.takeIf { it.isNotBlank() }
+        val art = imageUrl(config, id, imageTag)
+        if (isAudio) {
+            val song = toSong(config) ?: return null
+            return EmbyEntry(
+                id = id,
+                name = name,
+                isFolder = false,
+                detail = song.artist.takeIf { it.isNotBlank() },
+                imageUrl = art ?: song.thumbnailUrl,
+                durationText = song.durationText,
+                song = song,
+            )
+        }
+        return EmbyEntry(
+            id = id,
+            name = name,
+            isFolder = true,
+            detail = "Folder",
+            imageUrl = art,
+        )
+    }
+
+    private fun imageUrl(config: EmbyMusicConfig, id: String, tag: String?, size: Int = 240): String? {
+        if (tag.isNullOrBlank()) return null
+        return "${config.server}${apiRoot(config.isJellyfin)}/Items/$id/Images/Primary" +
+            "?maxHeight=$size&tag=${encode(tag)}&api_key=${encode(config.token)}"
+    }
 
     private fun JSONObject.toSong(config: EmbyMusicConfig): Song? {
         val id = optString("Id").ifBlank { return null }
@@ -283,6 +319,15 @@ object MusicEmby {
             localUri = "${config.server}${apiRoot(config.isJellyfin)}/Audio/$id/stream?static=true" +
                 "&api_key=${encode(config.token)}",
         )
+    }
+
+    private fun JSONArray?.objects(): List<JSONObject> {
+        if (this == null) return emptyList()
+        return buildList {
+            for (i in 0 until length()) {
+                optJSONObject(i)?.let(::add)
+            }
+        }
     }
 
     private fun apiRoot(isJellyfin: Boolean) = if (isJellyfin) "/" else "/emby"

@@ -21,18 +21,34 @@ object LiveHttp {
         var current = url
         var secureContext = URL(url).protocol.equals("https", true)
         var hops = 0
+        val allowUaFallback = policy == null
+        // Per-host User-Agent choice for this request: true = fallback agent, false = forced
+        // primary after the remembered fallback failed. Each redirect host starts fresh.
+        val hostModes = HashMap<String, Boolean>()
+        val primaryRejected = HashSet<String>()
         // The DNS setting: Cloudflare/Google always, "System" only after the normal lookup can't find the server.
         var ownLookup = LiveDns.chosen()
         while (true) {
+            val host = runCatching { URL(current).host }.getOrNull()
+            val hostKey = host?.lowercase(java.util.Locale.ROOT)
+            val hostMode = if (allowUaFallback && hostKey != null) hostModes[hostKey] else null
+            val useFallbackUa = allowUaFallback && host != null &&
+                (hostMode ?: LiveTvUserAgentFallback.isFallbackHost(host))
             val requestHeaders = if (policy == null) headers else StalkerMediaPolicy.withoutPortalHeaders(headers) + policy.headersFor(current, secureContext)
+            val sentUa = requestHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }
+                ?.value?.trim()?.takeIf { it.isNotEmpty() } ?: com.nuvio.tv.livetv.data.LiveTvRepository.DEFAULT_UA
             val c = if (ownLookup) com.nuvio.vpn.android.VpnHttpClient.openConnectionWith(URL(current), LiveDns.client)
                 else com.nuvio.vpn.android.VpnHttpClient.openConnection(URL(current))
             policy?.observe(c)
             c.connectTimeout = 15_000
             c.readTimeout = readTimeoutMs
             c.instanceFollowRedirects = false
-            requestHeaders.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (requestHeaders.keys.none { it.equals("User-Agent", true) }) {
+            requestHeaders.forEach { (k, v) ->
+                if (!(useFallbackUa && k.equals("User-Agent", true))) c.setRequestProperty(k, v)
+            }
+            if (useFallbackUa) {
+                c.setRequestProperty("User-Agent", LiveTvUserAgentFallback.FALLBACK_USER_AGENT)
+            } else if (requestHeaders.keys.none { it.equals("User-Agent", true) }) {
                 c.setRequestProperty("User-Agent", com.nuvio.tv.livetv.data.LiveTvRepository.DEFAULT_UA)
             }
             val code = try {
@@ -49,6 +65,31 @@ object LiveHttp {
             } catch (failure: java.io.IOException) {
                 if (opening != null) c.disconnect()
                 throw failure
+            }
+            if (allowUaFallback && host != null && hostKey != null) {
+                if (useFallbackUa) {
+                    if (code in LiveTvUserAgentFallback.rejectionCodes) {
+                        // The fallback agent failed here too: forget the host, and if this came
+                        // from memory rather than a primary rejection, try the primary agent once.
+                        LiveTvUserAgentFallback.forgetHost(host)
+                        if (hostKey !in primaryRejected) {
+                            hostModes[hostKey] = false
+                            c.disconnect()
+                            continue
+                        }
+                    } else if (code in 200..399) {
+                        // Accepted (including a redirect): remember the host that needed it,
+                        // not the server the redirect points at.
+                        LiveTvUserAgentFallback.rememberHost(host)
+                    }
+                } else if (hostMode == null && hostKey !in primaryRejected &&
+                    LiveTvUserAgentFallback.shouldRetry(code, sentUa)
+                ) {
+                    primaryRejected += hostKey
+                    hostModes[hostKey] = true
+                    c.disconnect()
+                    continue
+                }
             }
             if (code in setOf(301, 302, 303, 307, 308) && hops < 8) {
                 val location = c.getHeaderField("Location")
