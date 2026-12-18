@@ -77,9 +77,8 @@ fun WhatsNewPopupHost() {
         if (AppUpdaterPlatform.getWhatsNewSeenVersion() == current) return@LaunchedEffect
         val notes = fetchReleaseNotes(current) ?: return@LaunchedEffect
         val readable = readableNotes(notes)
-        if (readable.isBlank()) {
-            AppUpdaterPlatform.setWhatsNewSeenVersion(current)
-        } else {
+        AppUpdaterPlatform.setWhatsNewSeenVersion(current)
+        if (readable.isNotBlank()) {
             content = WhatsNewPopupContent(current, readable)
         }
     }

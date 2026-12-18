@@ -1683,7 +1683,9 @@ internal fun MainAppContent(
             selectedContinueWatchingForActions = item
         }
 
-        com.nuvio.app.features.whatsnew.WhatsNewPopupHost()
+        if (ownsAppRuntime) {
+            com.nuvio.app.features.whatsnew.WhatsNewPopupHost()
+        }
 
         AppUpdaterHost(
             controller = appUpdaterController,
