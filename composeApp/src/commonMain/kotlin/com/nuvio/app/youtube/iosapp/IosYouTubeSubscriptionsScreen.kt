@@ -343,11 +343,14 @@ internal fun IosYouTubeSubscriptionsScreen(
     onOpenChannel: (YtChannelItem) -> Unit,
     onOpenPlaylist: (YtPlaylistItem) -> Unit,
     onOpenShorts: (List<YtVideoItem>, Int, String?) -> Unit,
+    showTopBar: Boolean = true,
 ) {
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
     val listState = rememberLazyListState()
 
-    PlatformBackHandler(enabled = true) { onBack() }
+    if (showTopBar) {
+        PlatformBackHandler(enabled = true) { onBack() }
+    }
 
     LaunchedEffect(Unit) {
         if (!state.loaded) state.load()
@@ -384,20 +387,22 @@ internal fun IosYouTubeSubscriptionsScreen(
         Modifier
             .fillMaxSize()
             .background(YtIosColors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .then(if (showTopBar) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier),
     ) {
         Column(Modifier.fillMaxSize()) {
-            IosPageTopBar(
-                title = "Subscriptions",
-                onBack = onBack,
-                trailing = {
-                    IosPillButton(
-                        text = "Refresh",
-                        onClick = { scope.launch { state.refresh() } },
-                        icon = Icons.Default.Refresh,
-                    )
-                },
-            )
+            if (showTopBar) {
+                IosPageTopBar(
+                    title = "Subscriptions",
+                    onBack = onBack,
+                    trailing = {
+                        IosPillButton(
+                            text = "Refresh",
+                            onClick = { scope.launch { state.refresh() } },
+                            icon = Icons.Default.Refresh,
+                        )
+                    },
+                )
+            }
             when {
                 state.shelves.isEmpty() && state.error != null -> IosErrorState(
                     message = state.error.orEmpty(),

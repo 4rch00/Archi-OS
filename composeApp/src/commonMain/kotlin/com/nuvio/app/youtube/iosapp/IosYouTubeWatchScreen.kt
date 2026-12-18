@@ -176,8 +176,12 @@ internal fun IosYouTubeWatchScreen(
         mutableStateOf<IosPlaybackResolution>(IosPlaybackResolution.Loading)
     }
     var playbackAttempt by remember(videoId) { mutableStateOf(0) }
-    val startPositionMs = remember(videoId) {
-        YouTubeProgress.localState(videoId)?.first ?: 0L
+    // Client that should be tried first on the next resolve (rotated after a refused/expired URL).
+    var preferredClient by remember(videoId) { mutableStateOf<String?>(null) }
+    // Automatic re-resolves after an MPV playback error (e.g. an expired or refused URL): at most 2.
+    var autoRetryCount by remember(videoId) { mutableStateOf(0) }
+    var resumePositionMs by remember(videoId) {
+        mutableStateOf(YouTubeProgress.localState(videoId)?.first ?: 0L)
     }
 
     LaunchedEffect(videoId) {
@@ -219,7 +223,11 @@ internal fun IosYouTubeWatchScreen(
         showAudioTracksSheet = false
         val preferredHeight = YouTubeSettings.preferredHeight()
         val maxHeight = if (preferredHeight > 0) preferredHeight else 1080
-        val resolved: IosPlaybackResolution = YtPlayerClient.playbackUrls(videoId, maxHeight = maxHeight).fold(
+        val resolved: IosPlaybackResolution = YtPlayerClient.playbackUrls(
+            videoId,
+            maxHeight = maxHeight,
+            preferredClient = preferredClient,
+        ).fold(
             onSuccess = { urls ->
                 val selectedId = selectedAudioTrackId
                 if (selectedId != null && urls.audioTracks.none { it.id == selectedId }) {
@@ -235,6 +243,25 @@ internal fun IosYouTubeWatchScreen(
             },
         )
         playback = resolved
+    }
+
+    // Retries after a failed player keep the last position and rotate the InnerTube client so the
+    // next resolve asks another client for fresh URLs (a refused URL is tried on the other client).
+    val retryPlayback: (Long) -> Unit = { positionMs ->
+        if (positionMs > 0L) resumePositionMs = positionMs
+        val lastClient = (playback as? IosPlaybackResolution.Ready)?.urls?.clientName
+        preferredClient = when {
+            lastClient.equals("IOS", ignoreCase = true) -> "ANDROID_VR"
+            lastClient.equals("ANDROID_VR", ignoreCase = true) -> "IOS"
+            else -> preferredClient
+        }
+        playbackAttempt += 1
+    }
+    val autoRetryPlayback: (Long) -> Unit = { positionMs ->
+        if (autoRetryCount < 2) {
+            autoRetryCount += 1
+            retryPlayback(positionMs)
+        }
     }
 
     LaunchedEffect(videoId, state.info?.title) {
@@ -290,7 +317,7 @@ internal fun IosYouTubeWatchScreen(
                     isLive = state.info?.isLive == true,
                     isUpcoming = state.info?.isUpcoming == true,
                     resolution = playback,
-                    startPositionMs = startPositionMs,
+                    startPositionMs = resumePositionMs,
                     selectedAudioTrackId = selectedAudioTrackId,
                     audioTrackController = audioTrackController,
                     storyboard = if (state.info?.isLive == true || state.info?.isUpcoming == true) null else storyboard,
@@ -304,6 +331,8 @@ internal fun IosYouTubeWatchScreen(
                     onOpenAudioTracks = { showAudioTracksSheet = true },
                     onSelectAudioTrack = { trackId -> selectedAudioTrackId = trackId },
                     onRetryResolve = { playbackAttempt += 1 },
+                    onPlaybackFailed = autoRetryPlayback,
+                    onRetryPlayback = retryPlayback,
                     onOpenVideo = onOpenVideo,
                     castTitle = castTitle,
                     castSubtitle = castSubtitle,
@@ -774,6 +803,8 @@ private fun IosWatchPlayer(
     onOpenAudioTracks: () -> Unit,
     onSelectAudioTrack: (String) -> Unit,
     onRetryResolve: () -> Unit,
+    onPlaybackFailed: (Long) -> Unit,
+    onRetryPlayback: (Long) -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     castTitle: String = "",
     castSubtitle: String? = null,
@@ -861,7 +892,8 @@ private fun IosWatchPlayer(
                     onOpenLiveChat = onOpenLiveChat,
                     onOpenAudioTracks = onOpenAudioTracks,
                     onSelectAudioTrack = onSelectAudioTrack,
-                    onRetryResolve = onRetryResolve,
+                    onPlaybackFailed = onPlaybackFailed,
+                    onRetryPlayback = onRetryPlayback,
                     onOpenVideo = onOpenVideo,
                     castAvailable = castAvailable,
                     castUi = castUi,
@@ -934,7 +966,8 @@ private fun IosReadyPlayer(
     onOpenLiveChat: () -> Unit,
     onOpenAudioTracks: () -> Unit,
     onSelectAudioTrack: (String) -> Unit,
-    onRetryResolve: () -> Unit,
+    onPlaybackFailed: (Long) -> Unit,
+    onRetryPlayback: (Long) -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     castAvailable: Boolean,
     castUi: CastUi?,
@@ -1133,7 +1166,7 @@ private fun IosReadyPlayer(
         when (plan) {
             is IosCastPlan.Manifest -> {
                 val relayUrl = try {
-                    CastHost.shareLocalManifest?.invoke(videoId, plan.mpd, null)
+                    CastHost.shareLocalManifest?.invoke(videoId, plan.mpd, urls.headers["User-Agent"])
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Throwable) {
@@ -1181,6 +1214,18 @@ private fun IosReadyPlayer(
             IosCastPlan.Unsupported -> {
                 castError = "This stream only plays on this device, so it can't be cast. Tap Stop casting to keep watching here."
             }
+        }
+    }
+
+    // If MPV rejects the resolved stream (expired/refused URL, stream hiccup), resolve fresh URLs
+    // with the other InnerTube client and resume at the last position. Bounded so a permanent
+    // failure stops after two attempts and leaves the error + Retry button on screen.
+    var autoRetryRequested by remember(videoId, urls.videoUrl) { mutableStateOf(false) }
+    val playbackError = playerState.error
+    LaunchedEffect(playbackError, urls.videoUrl) {
+        if (playbackError != null && !autoRetryRequested) {
+            autoRetryRequested = true
+            onPlaybackFailed(playerState.positionMs)
         }
     }
 
@@ -1255,7 +1300,7 @@ private fun IosReadyPlayer(
                         Spacer(Modifier.height(10.dp))
                         IosPillButton(
                             text = "Retry",
-                            onClick = onRetryResolve,
+                            onClick = { onRetryPlayback(playerState.positionMs) },
                             icon = Icons.Default.Refresh,
                         )
                     }

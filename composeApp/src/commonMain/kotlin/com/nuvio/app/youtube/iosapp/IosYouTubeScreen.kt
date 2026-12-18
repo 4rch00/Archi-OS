@@ -3,6 +3,7 @@ package com.nuvio.app.youtube.iosapp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.features.youtube.YouTubePlayRequest
+import com.nuvio.app.youtube.YtTab
 import com.nuvio.app.youtube.YouTubeContinueWatchingRepository
 import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.YouTubeSettings
@@ -99,11 +102,6 @@ private sealed interface IosYtRoute {
     data object History : IosYtRoute
 }
 
-private enum class IosYouTubeTab(val label: String) {
-    Home("Home"),
-    Search("Search"),
-}
-
 /** The video currently open in the in-screen watch view. */
 private data class IosWatchTarget(
     val videoId: String,
@@ -115,9 +113,9 @@ private data class IosWatchTarget(
 )
 
 /**
- * The OneTube (YouTube) experience for iOS: a Home feed and Search backed by the shared
- * [YouTubei] data client, with an in-screen watch page whose player is a placeholder until the
- * playback milestone lands.
+ * The OneTube (YouTube) experience for iOS: the full OneTube tab set (Home, Search, Subscriptions,
+ * History, Playlists, Live, Music, Gaming, News, Sports, Shorts, Channels) backed by the shared
+ * [YouTubei] data client and the TVHTML5 feeds, with an in-screen watch page played by MPV.
  */
 @Composable
 fun IosYouTubeScreen(
@@ -141,11 +139,40 @@ fun IosYouTubeScreen(
     val searchState = remember { IosSearchState() }
     val pageStack = remember { mutableStateListOf<IosYtRoute>() }
     val homeListState = rememberLazyListState()
-    var selectedTab by remember { mutableStateOf(IosYouTubeTab.Home) }
+    val liveListState = rememberLazyListState()
+    val musicListState = rememberLazyListState()
+    val gamingListState = rememberLazyListState()
+    val newsListState = rememberLazyListState()
+    val sportsListState = rememberLazyListState()
+    val historyListState = rememberLazyListState()
+    val playlistsListState = rememberLazyListState()
+    // Anonymous TVHTML5 topic feeds: TV answers these browse ids with Home-style shelf feeds.
+    val topicFeedStates = remember {
+        mapOf(
+            YtTab.LIVE to IosShelfFeedState({ token -> YouTubei.tvTopicFeed("FEtopics_live", token) }),
+            YtTab.MUSIC to IosShelfFeedState({ token -> YouTubei.tvTopicFeed("FEtopics_music", token) }),
+            YtTab.GAMING to IosShelfFeedState({ token -> YouTubei.tvTopicFeed("FEtopics_gaming", token) }),
+            YtTab.NEWS to IosShelfFeedState({ token -> YouTubei.tvTopicFeed("FEtopics_news", token) }),
+            YtTab.SPORTS to IosShelfFeedState({ token -> YouTubei.tvTopicFeed("FEtopics_sports", token) }),
+        )
+    }
+    // Account-backed feeds are keyed by the account so a switch starts from a clean state.
+    val historyFeedState = remember(accountKey) {
+        IosShelfFeedState({ token -> YouTubeAccountFeeds.browseFeed("FEhistory", token) })
+    }
+    val playlistsFeedState = remember(accountKey) {
+        IosShelfFeedState({ token -> YouTubeAccountFeeds.browseFeed("FEplaylist_aggregation", token) })
+    }
+    val shortsGridState = remember(accountKey) {
+        IosShortsState(initialVideos = emptyList(), feedMode = true)
+    }
     var watchTarget by remember { mutableStateOf<IosWatchTarget?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     // Bumped whenever the settings sheet changes something, so the screen re-reads YouTubeSettings.
     var settingsRevision by remember { mutableStateOf(0) }
+    val visibleTabs = remember(settingsRevision) { YouTubeSettings.visibleTabs() }
+    var selectedTab by remember { mutableStateOf(YouTubeSettings.lastTab()) }
+    var searchSelected by remember { mutableStateOf(false) }
     var continueEntries by remember {
         mutableStateOf<List<YouTubeProgress.YouTubeContinueEntry>>(emptyList())
     }
@@ -166,6 +193,29 @@ fun IosYouTubeScreen(
         }
         launch { homeState.loadInitial() }
         if (signedIn) launch { subscriptionsState.load() }
+    }
+
+    // Keep the selected feed tab valid when the settings sheet hides it.
+    LaunchedEffect(visibleTabs, selectedTab, searchSelected) {
+        if (!searchSelected && selectedTab !in visibleTabs) {
+            selectedTab = visibleTabs.firstOrNull() ?: YtTab.HOME
+            YouTubeSettings.setLastTab(selectedTab)
+        }
+    }
+
+    // Load the selected tab on demand (Home/Subscriptions are also prefetched above).
+    LaunchedEffect(selectedTab, searchSelected, signedIn, accountKey) {
+        if (searchSelected) return@LaunchedEffect
+        when (selectedTab) {
+            YtTab.HOME -> launch { homeState.loadInitial() }
+            YtTab.SUBSCRIPTIONS -> if (signedIn) launch { subscriptionsState.load() }
+            YtTab.HISTORY -> if (signedIn) launch { historyFeedState.loadInitial() }
+            YtTab.PLAYLISTS -> if (signedIn) launch { playlistsFeedState.loadInitial() }
+            YtTab.LIVE, YtTab.MUSIC, YtTab.GAMING, YtTab.NEWS, YtTab.SPORTS ->
+                launch { topicFeedStates[selectedTab]?.loadInitial() }
+            YtTab.SHORTS -> launch { shortsGridState.loadInitial() }
+            YtTab.CHANNELS -> if (signedIn) launch { subscriptionsState.load() }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -267,12 +317,35 @@ fun IosYouTubeScreen(
         }
     }
 
-    val openShortsFeed: () -> Unit = {
-        pageStack.add(
-            IosYtRoute.Shorts(
-                IosShortsState(initialVideos = emptyList(), feedMode = true),
-            ),
-        )
+    val refreshing = when {
+        searchSelected -> searchState.loading
+        selectedTab == YtTab.HOME -> homeState.loading
+        selectedTab == YtTab.SUBSCRIPTIONS || selectedTab == YtTab.CHANNELS -> subscriptionsState.loading
+        selectedTab == YtTab.HISTORY -> signedIn && historyFeedState.loading
+        selectedTab == YtTab.PLAYLISTS -> signedIn && playlistsFeedState.loading
+        selectedTab == YtTab.SHORTS -> shortsGridState.loading
+        else -> topicFeedStates[selectedTab]?.loading == true
+    }
+    val refreshCurrent: () -> Unit = {
+        when {
+            searchSelected -> scope.launch { searchState.refresh() }
+            selectedTab == YtTab.HOME -> scope.launch {
+                // Fresh account Home + Subscriptions; both drop cached account pages.
+                homeState.refresh()
+                if (signedIn) subscriptionsState.load(force = true)
+            }
+            selectedTab == YtTab.SUBSCRIPTIONS || selectedTab == YtTab.CHANNELS -> {
+                if (signedIn) scope.launch { subscriptionsState.refresh() }
+            }
+            selectedTab == YtTab.HISTORY -> {
+                if (signedIn) scope.launch { historyFeedState.refresh() }
+            }
+            selectedTab == YtTab.PLAYLISTS -> {
+                if (signedIn) scope.launch { playlistsFeedState.refresh() }
+            }
+            selectedTab == YtTab.SHORTS -> scope.launch { shortsGridState.retry() }
+            else -> scope.launch { topicFeedStates[selectedTab]?.refresh() }
+        }
     }
 
     Box(modifier.fillMaxSize().background(YtIosColors.background)) {
@@ -335,34 +408,44 @@ fun IosYouTubeScreen(
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing),
                 ) {
-                    val refreshing = when (selectedTab) {
-                        IosYouTubeTab.Home -> homeState.loading
-                        IosYouTubeTab.Search -> searchState.loading
-                    }
                     IosTopBar(
+                        tabs = visibleTabs,
                         selectedTab = selectedTab,
+                        searchSelected = searchSelected,
                         refreshing = refreshing,
-                        onTabSelected = { selectedTab = it },
-                        onRefresh = {
-                            when (selectedTab) {
-                                IosYouTubeTab.Home -> scope.launch {
-                                    // Fresh account Home + Subscriptions; both drop cached account pages.
-                                    homeState.refresh()
-                                    if (signedIn) subscriptionsState.load(force = true)
-                                }
-                                IosYouTubeTab.Search -> scope.launch { searchState.refresh() }
-                            }
+                        onSelectTab = { tab ->
+                            searchSelected = false
+                            if (selectedTab != tab) selectedTab = tab
+                            YouTubeSettings.setLastTab(tab)
                         },
+                        onSelectSearch = { searchSelected = true },
+                        onRefresh = refreshCurrent,
                         onOpenSettings = { showSettings = true },
-                        onOpenShorts = openShortsFeed,
                         onOpenHistory = {
                             if (pageStack.lastOrNull() != IosYtRoute.History) {
                                 pageStack.add(IosYtRoute.History)
                             }
                         },
                     )
-                    when (selectedTab) {
-                        IosYouTubeTab.Home -> IosHomeTab(
+                    when {
+                        searchSelected -> IosSearchTab(
+                            state = searchState,
+                            bottomPadding = bottomPadding,
+                            hideShorts = hideShorts,
+                            previewEnabled = feedPreview,
+                            onQueryChange = { searchState.onQueryEdited(it) },
+                            onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
+                            onLoadMore = { scope.launch { searchState.loadMore() } },
+                            onRetry = { scope.launch { searchState.retry() } },
+                            onRetryLoadMore = { scope.launch { searchState.loadMore() } },
+                            onOpenVideo = openVideo,
+                            onOpenShorts = openShorts,
+                            onPlaylistClick = openPlaylist,
+                            onChannelClick = { channel ->
+                                openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                            },
+                        )
+                        selectedTab == YtTab.HOME -> IosHomeTab(
                             state = homeState,
                             listState = homeListState,
                             bottomPadding = bottomPadding,
@@ -388,23 +471,123 @@ fun IosYouTubeScreen(
                             onRetry = { scope.launch { homeState.retry() } },
                             onRetryLoadMore = { scope.launch { homeState.loadMore() } },
                         )
-                        IosYouTubeTab.Search -> IosSearchTab(
-                            state = searchState,
+                        selectedTab == YtTab.SUBSCRIPTIONS -> if (!signedIn) {
+                            IosSignInPrompt(
+                                title = "Sign in to see your subscriptions",
+                                message = "Sign in to YouTube to see new videos from channels you subscribe to.",
+                                onSignIn = { showSettings = true },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            IosYouTubeSubscriptionsScreen(
+                                state = subscriptionsState,
+                                scope = scope,
+                                onBack = {},
+                                onOpenVideo = openVideo,
+                                onOpenChannel = { channel ->
+                                    openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                                },
+                                onOpenPlaylist = openPlaylist,
+                                onOpenShorts = openShorts,
+                                showTopBar = false,
+                            )
+                        }
+                        selectedTab == YtTab.HISTORY -> if (signedIn) {
+                            IosShelfFeedTab(
+                                state = historyFeedState,
+                                listState = historyListState,
+                                bottomPadding = bottomPadding,
+                                hideShorts = hideShorts,
+                                previewEnabled = feedPreview,
+                                scope = scope,
+                                emptyTitle = "No watch history yet",
+                                emptyMessage = "Videos you watch on YouTube show up here.",
+                                errorTitle = "Couldn't load watch history",
+                                onOpenVideo = openVideo,
+                                onOpenChannel = { channel ->
+                                    openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                                },
+                                onOpenPlaylist = openPlaylist,
+                                onOpenShorts = openShorts,
+                            )
+                        } else {
+                            IosYouTubeHistoryScreen(
+                                onBack = {},
+                                onOpenEntry = { entry -> openVideo(entry.toVideoItem()) },
+                                showTopBar = false,
+                            )
+                        }
+                        selectedTab == YtTab.PLAYLISTS -> if (!signedIn) {
+                            IosSignInPrompt(
+                                title = "Sign in to see your playlists",
+                                message = "Sign in to YouTube to see playlists you created or saved.",
+                                onSignIn = { showSettings = true },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            IosShelfFeedTab(
+                                state = playlistsFeedState,
+                                listState = playlistsListState,
+                                bottomPadding = bottomPadding,
+                                hideShorts = hideShorts,
+                                previewEnabled = feedPreview,
+                                scope = scope,
+                                emptyTitle = "No playlists yet",
+                                emptyMessage = "Playlists you create or save on YouTube show up here.",
+                                errorTitle = "Couldn't load playlists",
+                                onOpenVideo = openVideo,
+                                onOpenChannel = { channel ->
+                                    openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                                },
+                                onOpenPlaylist = openPlaylist,
+                                onOpenShorts = openShorts,
+                                headerTitle = "Your playlists",
+                            )
+                        }
+                        selectedTab == YtTab.SHORTS -> IosShortsGridTab(
+                            state = shortsGridState,
+                            scope = scope,
                             bottomPadding = bottomPadding,
-                            hideShorts = hideShorts,
-                            previewEnabled = feedPreview,
-                            onQueryChange = { searchState.onQueryEdited(it) },
-                            onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
-                            onLoadMore = { scope.launch { searchState.loadMore() } },
-                            onRetry = { scope.launch { searchState.retry() } },
-                            onRetryLoadMore = { scope.launch { searchState.loadMore() } },
-                            onOpenVideo = openVideo,
-                            onOpenShorts = openShorts,
-                            onPlaylistClick = openPlaylist,
-                            onChannelClick = { channel ->
+                            onOpenShorts = { videos, index -> openShorts(videos, index, null) },
+                        )
+                        selectedTab == YtTab.CHANNELS -> IosChannelsTab(
+                            state = subscriptionsState,
+                            signedIn = signedIn,
+                            scope = scope,
+                            bottomPadding = bottomPadding,
+                            onOpenChannel = { channel ->
                                 openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
                             },
+                            onOpenSettings = { showSettings = true },
                         )
+                        else -> {
+                            val feed = topicFeedStates[selectedTab]
+                            if (feed != null) {
+                                IosShelfFeedTab(
+                                    state = feed,
+                                    listState = when (selectedTab) {
+                                        YtTab.LIVE -> liveListState
+                                        YtTab.MUSIC -> musicListState
+                                        YtTab.GAMING -> gamingListState
+                                        YtTab.NEWS -> newsListState
+                                        else -> sportsListState
+                                    },
+                                    bottomPadding = bottomPadding,
+                                    hideShorts = hideShorts,
+                                    previewEnabled = feedPreview,
+                                    scope = scope,
+                                    emptyTitle = "Nothing on ${selectedTab.title} right now",
+                                    emptyMessage = "Tap refresh to try loading this feed again.",
+                                    errorTitle = "Couldn't load ${selectedTab.title}",
+                                    onOpenVideo = openVideo,
+                                    onOpenChannel = { channel ->
+                                        openChannel(channel.channelId, channel.title, channel.thumbnailUrl)
+                                    },
+                                    onOpenPlaylist = openPlaylist,
+                                    onOpenShorts = openShorts,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -425,12 +608,14 @@ fun IosYouTubeScreen(
 
 @Composable
 private fun IosTopBar(
-    selectedTab: IosYouTubeTab,
+    tabs: List<YtTab>,
+    selectedTab: YtTab,
+    searchSelected: Boolean,
     refreshing: Boolean,
-    onTabSelected: (IosYouTubeTab) -> Unit,
+    onSelectTab: (YtTab) -> Unit,
+    onSelectSearch: () -> Unit,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenShorts: () -> Unit,
     onOpenHistory: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(YtIosColors.background)) {
@@ -511,49 +696,25 @@ private fun IosTopBar(
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            IosYouTubeTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                Column(
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onTabSelected(tab) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = tab.label,
-                        color = if (selected) YtIosColors.text else YtIosColors.textSecondary,
-                        fontSize = 14.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Box(
-                        Modifier
-                            .width(if (selected) 22.dp else 0.dp)
-                            .height(2.dp)
-                            .clip(RoundedCornerShape(1.dp))
-                            .background(if (selected) YtIosColors.accent else Color.Transparent),
-                    )
-                }
+            if (YtTab.HOME !in tabs) {
+                IosFilterChip("Search", selected = searchSelected, onClick = onSelectSearch)
             }
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onOpenShorts)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "Shorts",
-                    color = YtIosColors.textSecondary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
+            tabs.forEach { tab ->
+                IosFilterChip(
+                    label = tab.title,
+                    selected = !searchSelected && tab == selectedTab,
+                    onClick = { onSelectTab(tab) },
                 )
-                Spacer(Modifier.height(5.dp))
-                Box(Modifier.width(0.dp).height(2.dp))
+                if (tab == YtTab.HOME) {
+                    IosFilterChip("Search", selected = searchSelected, onClick = onSelectSearch)
+                }
             }
         }
         Box(
@@ -819,7 +980,7 @@ private fun IosHomeTab(
 }
 
 @Composable
-private fun IosHomeShelfSection(
+internal fun IosHomeShelfSection(
     shelf: YtHomeShelf,
     shelfIndex: Int,
     rowTrackers: SnapshotStateMap<Int, IosHomeRowTracker>,

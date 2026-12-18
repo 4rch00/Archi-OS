@@ -2,6 +2,7 @@ package com.nuvio.app.youtube.innertube
 
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.musicIoDispatcher
+import com.nuvio.app.youtube.account.YouTubeAccountFeedParser
 import com.nuvio.app.youtube.account.YouTubeAccountFeeds
 import com.nuvio.app.youtube.account.YouTubeAccountManager
 import com.nuvio.app.youtube.account.YouTubeAccountPages
@@ -30,6 +31,10 @@ private const val HOME_BROWSE_ID = "FEwhat_to_watch"
 private const val VIDEO_SEARCH_PARAMS = "EgIQAQ%3D%3D"
 private const val SHORTS_SEARCH_PARAMS = "EgIYAQ%3D%3D"
 private const val MAX_REMEMBERED_TOKENS = 128
+private const val TV_HTML5_CLIENT_VERSION = "7.20260901.15.00"
+private const val TV_HTML5_CLIENT_NAME_HEADER = "7"
+private const val TV_HTML5_USER_AGENT =
+    "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)"
 
 /**
  * Multiplatform, anonymous YouTube InnerTube client for the native OneTube section.
@@ -203,6 +208,103 @@ class YouTubeiClient(
     }
 
     /**
+     * `POST youtubei/v1/browse` with the anonymous TVHTML5 client (`default`, `FEtopics_live`,
+     * `FEtopics_music`, `FEtopics_gaming`, `FEtopics_news`, `FEtopics_sports`, ...). TV answers
+     * the topic feeds with `contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.
+     * sectionListRenderer.contents[].shelfRenderer` shelves, which [YouTubeAccountFeedParser]
+     * parses into the shared feed model. Pass [continuation] from the previous page for more.
+     */
+    suspend fun tvBrowse(browseId: String, continuation: String? = null): JsonObject {
+        val id = browseId.trim()
+        val token = continuation?.trim()?.takeIf { it.isNotEmpty() }
+        if (token == null && id.isEmpty()) throw IllegalArgumentException("browseId is blank")
+        return tvRequestOnce("browse") {
+            if (token != null) {
+                put("continuation", token)
+                if (id.isNotEmpty()) put("browseId", id)
+            } else {
+                put("browseId", id)
+            }
+        }
+    }
+
+    /**
+     * POSTs a TVHTML5 InnerTube request with MediaServiceCore's `AppClient.TV` context (Cobalt
+     * user agent, `clientScreen=WATCH`, `tvAppInfo`, webp flags, visitorData and safety-mode user).
+     * The topic feeds need this full context: with a bare client context their continuation
+     * requests answer HTTP 200 but with no shelves/items.
+     */
+    private suspend fun tvRequestOnce(
+        endpoint: String,
+        body: JsonObjectBuilder.() -> Unit,
+    ): JsonObject {
+        val visitor = visitorData
+        val payload = buildJsonObject {
+            put(
+                "context",
+                buildJsonObject {
+                    put(
+                        "client",
+                        buildJsonObject {
+                            put("clientName", "TVHTML5")
+                            put("clientVersion", TV_HTML5_CLIENT_VERSION)
+                            put("clientScreen", "WATCH")
+                            put("userAgent", TV_HTML5_USER_AGENT)
+                            put("browserName", "Cobalt")
+                            put("browserVersion", "22.lts.3.306369-gold")
+                            put(
+                                "tvAppInfo",
+                                buildJsonObject {
+                                    put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION")
+                                    put("zylonLeftNav", true)
+                                },
+                            )
+                            put("webpSupport", false)
+                            put("animatedWebpSupport", true)
+                            put("hl", hl)
+                            put("gl", gl)
+                            put("acceptLanguage", hl)
+                            put("acceptRegion", gl)
+                            put("utcOffsetMinutes", "0")
+                            visitor?.let { put("visitorData", it) }
+                        },
+                    )
+                    put(
+                        "user",
+                        buildJsonObject {
+                            put("enableSafetyMode", false)
+                            put("lockedSafetyMode", false)
+                        },
+                    )
+                },
+            )
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
+            apply(body)
+        }
+        val url = "$INNERTUBE_BASE/$endpoint?prettyPrint=false"
+        val (status, raw) = withContext(musicIoDispatcher) {
+            val response = http.post(url) {
+                header("User-Agent", TV_HTML5_USER_AGENT)
+                header("X-YouTube-Client-Name", TV_HTML5_CLIENT_NAME_HEADER)
+                header("X-YouTube-Client-Version", TV_HTML5_CLIENT_VERSION)
+                header("Referer", "https://www.youtube.com/tv")
+                visitor?.let { header("X-Goog-Visitor-Id", it) }
+                contentType(ContentType.Application.Json)
+                setBody(payload.toString())
+            }
+            response.status.value to response.bodyAsText()
+        }
+        if (status !in 200..299) {
+            throw IllegalStateException("YouTube $endpoint request failed for TVHTML5 (HTTP $status)")
+        }
+        val root = json.parseToJsonElement(raw) as? JsonObject
+            ?: throw IllegalStateException("YouTube $endpoint response from TVHTML5 was not a JSON object")
+        root.o("responseContext").s("visitorData")?.cleanOrNull()?.let { visitorData = it }
+        return root
+    }
+
+    /**
      * `POST youtubei/v1/player` (ANDROID_VR then WEB). Returns the raw player response, which
      * carries `streamingData` and `captions.playerCaptionsTracklistRenderer.captionTracks`.
      */
@@ -330,12 +432,14 @@ class YouTubeiClient(
             )
             apply(body)
         }
-        val url = "$INNERTUBE_BASE/$endpoint?prettyPrint=false&key=${config.apiKey}"
+        val keyQuery = config.apiKey?.takeIf { it.isNotBlank() }?.let { "&key=$it" }.orEmpty()
+        val url = "$INNERTUBE_BASE/$endpoint?prettyPrint=false$keyQuery"
         val (status, raw) = withContext(musicIoDispatcher) {
             val response = http.post(url) {
                 header("User-Agent", config.userAgent)
                 header("X-YouTube-Client-Name", config.clientNameHeader)
                 header("X-YouTube-Client-Version", config.clientVersion)
+                config.referer?.let { header("Referer", it) }
                 visitor?.let { header("X-Goog-Visitor-Id", it) }
                 contentType(ContentType.Application.Json)
                 setBody(payload.toString())
@@ -384,20 +488,21 @@ class YouTubeiClient(
 
     // ---- Client configs -------------------------------------------------------
 
-    private enum class YtClientKind { VR, WEB }
+    private enum class YtClientKind { VR, WEB, TV }
 
     private data class ClientConfig(
         val kind: YtClientKind,
         val clientName: String,
         val clientVersion: String,
         val clientNameHeader: String,
-        val apiKey: String,
+        val apiKey: String?,
         val userAgent: String,
         val deviceMake: String? = null,
         val deviceModel: String? = null,
         val androidSdkVersion: Int? = null,
         val osName: String? = null,
         val osVersion: String? = null,
+        val referer: String? = null,
     )
 
     private data class YtResponse(val json: JsonObject, val kind: YtClientKind)
@@ -490,6 +595,18 @@ object YouTubei {
             }
         }
         feed
+    }
+
+    /**
+     * Anonymous TVHTML5 topic feed (Live, Music, Gaming, News, Sports) for [browseId] (e.g.
+     * `FEtopics_live`). The TV answer has the same shelf shapes as the authenticated TV feeds, so
+     * it is parsed with [YouTubeAccountFeedParser]. Pass [continuation] from the previous page for
+     * more shelves/items. Unlike the ANDROID_VR client (which refuses these browse ids), the
+     * anonymous TVHTML5 client answers them with real topic shelves.
+     */
+    suspend fun tvTopicFeed(browseId: String, continuation: String? = null): Result<YtHomeFeed> = ytResult {
+        val json = defaultClient.tvBrowse(browseId = browseId, continuation = continuation)
+        YouTubeAccountFeedParser.parse(json)
     }
 
     /** Authenticated TV Home page, or null when signed out / failed / without any usable shelf. */

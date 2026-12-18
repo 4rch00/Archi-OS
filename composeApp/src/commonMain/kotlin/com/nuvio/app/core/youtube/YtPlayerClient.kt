@@ -65,6 +65,8 @@ data class YtPlayerResult(
     val formats: List<YtStreamFormat> = emptyList(),          // progressive (audio+video) formats with direct url
     val adaptiveFormats: List<YtStreamFormat> = emptyList(),  // audio-only + video-only
     val clientName: String,
+    /** User-Agent of the client that answered; the stream endpoints expect requests from that client. */
+    val userAgent: String? = null,
     val hlsManifestUrl: String? = null,
     val dashManifestUrl: String? = null,
 ) {
@@ -109,7 +111,9 @@ data class YtAudioTrack(
 
 /**
  * Resolved stream URLs for OneTube playback. [audioUrl] is null for HLS and progressive
- * (muxed) streams. [headers] stays empty unless a stream needs extra request headers.
+ * (muxed) streams. [headers] carries the User-Agent of the client that issued the stream URLs:
+ * YouTube ties googlevideo URLs to the client that asked for them, so the player must present
+ * the same User-Agent or the CDN may refuse the request (HTTP 403).
  * [audioTracks] lists the distinct audio tracks (languages/dubs) offered by the response when
  * `audioTrack` metadata is present, default track first; [audioUrl] is the best audio stream of
  * the default track (or of the track requested via `audioTrackId`). It stays empty when the
@@ -117,6 +121,7 @@ data class YtAudioTrack(
  * [formats] carries every adaptive format (video-only and audio-only, ciphered ones included) from
  * the player response so callers such as the Cast manifest builder can pick their own pair without
  * another player request. [lengthSeconds] is the video length from the player response, when known.
+ * [clientName] names the InnerTube client that served the URLs, for refresh/debugging.
  */
 data class YtPlaybackUrls(
     val videoUrl: String,
@@ -126,6 +131,7 @@ data class YtPlaybackUrls(
     val audioTracks: List<YtAudioTrack> = emptyList(),
     val formats: List<YtStreamFormat> = emptyList(),
     val lengthSeconds: Long? = null,
+    val clientName: String? = null,
 ) {
     /** Selectable audio tracks; empty when the response had no `audioTrack` metadata. */
     fun audioTrackOptions(): List<YtAudioTrack> = audioTracks
@@ -152,10 +158,13 @@ data class YtPlaybackUrls(
  * for a video id. It talks to the unofficial endpoint
  * `POST https://www.youtube.com/youtubei/v1/player` and asks for the raw player response.
  *
- * Two client configs are tried in order: ANDROID_VR (Quest 3) is the primary because it has
- * been observed to return playable direct-URL adaptive formats without PO tokens or signature
- * deciphering; IOS is the fallback. If a client answers but the video is not playable, the
- * first parsed result is returned so callers can surface its playability status/reason.
+ * Two client configs are tried in order: IOS is the reliable primary (observed to return
+ * playable direct-URL adaptive formats without PO tokens or signature deciphering for nearly
+ * every video); ANDROID_VR (Quest 3) is the fallback and primary for some videos. If a client
+ * answers but the video is not playable, the first parsed result is returned when every client
+ * failed so callers can surface its playability status/reason. The User-Agent of the client
+ * that answered is carried on [YtPlaybackUrls.headers] so MPV requests the stream URLs the
+ * same way that client would.
  */
 object YtPlayerClient {
     private const val ENDPOINT = "https://www.youtube.com/youtubei/v1/player"
@@ -187,6 +196,16 @@ object YtPlayerClient {
 
     private val CLIENTS = listOf(
         ClientConfig(
+            clientName = "IOS",
+            clientVersion = "20.10.4",
+            apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
+            userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            osName = "iPhone",
+            osVersion = "18.3.1.22D72",
+        ),
+        ClientConfig(
             clientName = "ANDROID_VR",
             clientVersion = "1.62.27",
             apiKey = "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
@@ -197,27 +216,32 @@ object YtPlayerClient {
             osVersion = "12",
             androidSdkVersion = 32,
         ),
-        ClientConfig(
-            clientName = "IOS",
-            clientVersion = "20.10.4",
-            apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
-            userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)",
-            deviceMake = "Apple",
-            deviceModel = "iPhone16,2",
-            osName = "iPhone",
-            osVersion = "18.3.1.22D72",
-        ),
     )
 
-    /** Fetches the player response for [videoId], trying each client config in order until one is OK with at least one playable format. */
-    suspend fun player(videoId: String, localeTag: String = "en-US"): Result<YtPlayerResult> {
+    /** [CLIENTS] in request order, putting [preferredClient] first when it names a known client. */
+    private fun orderedClients(preferredClient: String?): List<ClientConfig> {
+        val wanted = preferredClient?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return CLIENTS
+        val preferred = CLIENTS.firstOrNull { it.clientName.lowercase() == wanted } ?: return CLIENTS
+        return listOf(preferred) + CLIENTS.filter { it !== preferred }
+    }
+
+    /**
+     * Fetches the player response for [videoId], trying each client config in order until one is
+     * OK with at least one playable format. [preferredClient] (e.g. the client that served an
+     * expired/refused stream before) is tried first when given.
+     */
+    suspend fun player(
+        videoId: String,
+        localeTag: String = "en-US",
+        preferredClient: String? = null,
+    ): Result<YtPlayerResult> {
         val id = videoId.trim()
         if (id.isEmpty()) return Result.failure(IllegalArgumentException("videoId is blank"))
         val (hl, gl) = localeParts(localeTag)
 
         var firstParsed: YtPlayerResult? = null
         var lastError: Throwable? = null
-        for (client in CLIENTS) {
+        for (client in orderedClients(preferredClient)) {
             try {
                 val result = fetchPlayer(client, id, hl, gl)
                 if (result.isUsable()) return Result.success(result)
@@ -264,8 +288,9 @@ object YtPlayerClient {
         videoId: String,
         maxHeight: Int = 1080,
         audioTrackId: String? = null,
+        preferredClient: String? = null,
     ): Result<YtPlaybackUrls> {
-        val result = player(videoId).getOrElse { return Result.failure(it) }
+        val result = player(videoId, preferredClient = preferredClient).getOrElse { return Result.failure(it) }
         return playbackUrlsFrom(result, maxHeight, audioTrackId)
     }
 
@@ -282,6 +307,7 @@ object YtPlayerClient {
         } ?: videos.firstOrNull { it.height == null }
             ?: videos.minByOrNull { it.height ?: Int.MAX_VALUE }
         val videoUrl = video?.url?.takeIf { it.isNotBlank() }
+        val headers = result.playbackHeaders()
         if (videoUrl != null) {
             val audioTracks = buildAudioTracks(result)
             val requested = audioTrackId?.trim()?.takeIf { it.isNotBlank() }
@@ -297,9 +323,11 @@ object YtPlayerClient {
                     audioUrl = audio?.url?.takeIf { it.isNotBlank() }
                         ?: chosenTrack?.url?.takeIf { it.isNotBlank() },
                     hlsUrl = result.hlsManifestUrl?.takeIf { it.isNotBlank() },
+                    headers = headers,
                     audioTracks = audioTracks,
                     formats = result.adaptiveFormats,
                     lengthSeconds = result.lengthSeconds,
+                    clientName = result.clientName,
                 ),
             )
         }
@@ -310,8 +338,10 @@ object YtPlayerClient {
                     videoUrl = hls,
                     audioUrl = null,
                     hlsUrl = hls,
+                    headers = headers,
                     formats = result.adaptiveFormats,
                     lengthSeconds = result.lengthSeconds,
+                    clientName = result.clientName,
                 ),
             )
         }
@@ -321,8 +351,10 @@ object YtPlayerClient {
                 YtPlaybackUrls(
                     videoUrl = muxed,
                     audioUrl = null,
+                    headers = headers,
                     formats = result.adaptiveFormats,
                     lengthSeconds = result.lengthSeconds,
+                    clientName = result.clientName,
                 ),
             )
         }
@@ -331,8 +363,10 @@ object YtPlayerClient {
                 YtPlaybackUrls(
                     videoUrl = dash,
                     audioUrl = null,
+                    headers = headers,
                     formats = result.adaptiveFormats,
                     lengthSeconds = result.lengthSeconds,
+                    clientName = result.clientName,
                 ),
             )
         }
@@ -462,6 +496,12 @@ object YtPlayerClient {
         return base
     }
 
+    /** Request headers the stream CDN expects: the same User-Agent as the client that answered. */
+    private fun YtPlayerResult.playbackHeaders(): Map<String, String> {
+        val agent = userAgent?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyMap()
+        return mapOf("User-Agent" to agent)
+    }
+
     private fun YtPlayerResult.isUsable(): Boolean =
         isOk && (
             !hlsManifestUrl.isNullOrBlank() ||
@@ -486,7 +526,7 @@ object YtPlayerClient {
         }
         val root = json.parseToJsonElement(raw) as? JsonObject
             ?: throw IllegalStateException("YouTube player response was not a JSON object")
-        return parsePlayer(root, videoId, client.clientName)
+        return parsePlayer(root, videoId, client)
     }
 
     private fun playerRequestBody(client: ClientConfig, videoId: String, hl: String, gl: String): JsonObject =
@@ -529,7 +569,7 @@ object YtPlayerClient {
         return language to region
     }
 
-    private fun parsePlayer(root: JsonObject, videoId: String, clientName: String): YtPlayerResult {
+    private fun parsePlayer(root: JsonObject, videoId: String, client: ClientConfig): YtPlayerResult {
         val playability = root["playabilityStatus"] as? JsonObject
         val details = root["videoDetails"] as? JsonObject
         val streaming = root["streamingData"] as? JsonObject
@@ -542,7 +582,8 @@ object YtPlayerClient {
             lengthSeconds = details.longValue("lengthSeconds"),
             formats = parseFormats(streaming?.get("formats")),
             adaptiveFormats = parseFormats(streaming?.get("adaptiveFormats")),
-            clientName = clientName,
+            clientName = client.clientName,
+            userAgent = client.userAgent,
             hlsManifestUrl = streaming.strOrNull("hlsManifestUrl")?.takeIf { it.isNotBlank() },
             dashManifestUrl = streaming.strOrNull("dashManifestUrl")?.takeIf { it.isNotBlank() },
         )

@@ -135,6 +135,27 @@ object YouTubeAccountFeeds {
     }
 
     /**
+     * Signed-in TV feed for an arbitrary TV browse id (`FEhistory`, `FEplaylist_aggregation`, ...),
+     * parsed with [YouTubeAccountFeedParser]. With a [continuation] token from the previous page,
+     * returns the next page. Fails when signed out or when the request fails.
+     */
+    suspend fun browseFeed(browseId: String, continuation: String? = null): Result<YtHomeFeed> = feedResult {
+        val id = browseId.trim()
+        val token = continuation?.trim()?.takeIf { it.isNotEmpty() }
+        require(id.isNotEmpty() || token != null) { "browseId is blank" }
+        requireSignedIn()
+        val key = currentKey()
+        val json = if (token != null) {
+            YouTubeAccountManager.tvBrowse(continuation = token)
+        } else {
+            YouTubeAccountManager.tvBrowse(browseId = id)
+        }
+        val feed = YouTubeAccountFeedParser.parse(json)
+        discardIfKeyChanged(key)
+        feed
+    }
+
+    /**
      * Clears cached account feeds and the remembered home browse id. Call on manual refresh and on
      * sign-in / sign-out / account switch so no personalized shelves from a previous account or
      * session survive. In-flight requests started before this call will not populate the cache.

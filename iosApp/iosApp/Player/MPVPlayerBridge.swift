@@ -1525,12 +1525,24 @@ final class MPVPlayerViewController: UIViewController {
 
     private func applyRequestHeaders(_ headers: [String: String]) {
         guard mpv != nil else { return }
-        if headers.isEmpty {
+        // FFmpeg builds the User-Agent from mpv's --user-agent option (not from the extra
+        // header list), so set it explicitly and keep it out of http-header-fields to avoid
+        // sending two different User-Agent headers. OneTube's YouTube stream URLs are tied to
+        // the client User-Agent that asked for them and may be refused (HTTP 403) otherwise.
+        let userAgent = headers.first { key, _ in
+            key.caseInsensitiveCompare("User-Agent") == .orderedSame
+        }?.value
+        checkError(mpv_set_property_string(mpv, "user-agent", userAgent ?? ""))
+
+        let extraHeaders = headers.filter { key, _ in
+            key.caseInsensitiveCompare("User-Agent") != .orderedSame
+        }
+        if extraHeaders.isEmpty {
             checkError(mpv_set_property_string(mpv, "http-header-fields", ""))
             return
         }
 
-        let serialized = headers
+        let serialized = extraHeaders
             .sorted { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }
             .map { key, value in
                 let escapedValue = value

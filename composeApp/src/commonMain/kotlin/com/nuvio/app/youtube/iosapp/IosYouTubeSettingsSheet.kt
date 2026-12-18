@@ -46,6 +46,7 @@ import com.nuvio.app.music.MusicYouTubeAccount
 import com.nuvio.app.music.openYouTubeActivatePage
 import com.nuvio.app.youtube.YouTubeDeArrowRepository
 import com.nuvio.app.youtube.YouTubeSettings
+import com.nuvio.app.youtube.YtTab
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -143,6 +144,43 @@ internal fun IosYouTubeSettingsSheet(
                             changed { YouTubeSettings.setHideShorts(on) }
                         },
                     )
+                }
+
+                IosSettingsSection(title = "Tabs") {
+                    IosSettingsSwitchRow(
+                        title = "Remember last tab",
+                        description = "Open OneTube on the tab you used last.",
+                        checked = YouTubeSettings.rememberLastTab(),
+                        onCheckedChange = { on ->
+                            changed { YouTubeSettings.setRememberLastTab(on) }
+                        },
+                    )
+                    val visibleTabs = YouTubeSettings.visibleTabs()
+                    YtTab.entries.forEach { tab ->
+                        IosSettingsDivider()
+                        val visible = tab in visibleTabs
+                        IosSettingsSwitchRow(
+                            title = tab.title,
+                            description = when (tab) {
+                                YtTab.HOME -> "Recommended videos and your subscriptions row."
+                                YtTab.SUBSCRIPTIONS -> "New videos from channels you subscribe to (sign-in required)."
+                                YtTab.HISTORY -> "Your YouTube watch history (local history while signed out)."
+                                YtTab.PLAYLISTS -> "Playlists you created or saved on YouTube (sign-in required)."
+                                YtTab.LIVE -> "Live streams and upcoming broadcasts."
+                                YtTab.MUSIC -> "Popular music videos and channels."
+                                YtTab.GAMING -> "Gaming videos and channels."
+                                YtTab.NEWS -> "News videos and channels."
+                                YtTab.SPORTS -> "Sports videos and channels."
+                                YtTab.SHORTS -> "A grid of Shorts; tap one to open the vertical viewer."
+                                YtTab.CHANNELS -> "Channels you subscribe to (sign-in required)."
+                            },
+                            checked = visible,
+                            enabled = !visible || visibleTabs.size > 1,
+                            onCheckedChange = { on ->
+                                changed { YouTubeSettings.setTabVisible(tab, on) }
+                            },
+                        )
+                    }
                 }
 
                 IosSettingsSection(title = "DeArrow") {

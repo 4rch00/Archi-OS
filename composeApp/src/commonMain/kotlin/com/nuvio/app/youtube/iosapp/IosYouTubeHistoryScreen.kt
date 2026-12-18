@@ -57,13 +57,16 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 internal fun IosYouTubeHistoryScreen(
     onBack: () -> Unit,
     onOpenEntry: (IosYouTubeHistoryEntry) -> Unit,
+    showTopBar: Boolean = true,
 ) {
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
     var entries by remember { mutableStateOf(IosYouTubeHistory.all()) }
     var confirmClear by remember { mutableStateOf(false) }
 
-    PlatformBackHandler(enabled = true) {
-        if (confirmClear) confirmClear = false else onBack()
+    if (showTopBar) {
+        PlatformBackHandler(enabled = true) {
+            if (confirmClear) confirmClear = false else onBack()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -77,10 +80,10 @@ internal fun IosYouTubeHistoryScreen(
         Modifier
             .fillMaxSize()
             .background(YtIosColors.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .then(if (showTopBar) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier),
     ) {
         Column(Modifier.fillMaxSize()) {
-            IosPageTopBar(
+            if (showTopBar) IosPageTopBar(
                 title = if (entries.isEmpty()) "History" else "History · ${entries.size}",
                 onBack = onBack,
                 trailing = {
@@ -93,6 +96,28 @@ internal fun IosYouTubeHistoryScreen(
                     }
                 },
             )
+            if (!showTopBar) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (entries.isEmpty()) "Watch history on this device"
+                        else "Watch history on this device \u00B7 ${entries.size}",
+                        color = YtIosColors.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (entries.isNotEmpty()) {
+                        IosPillButton(
+                            text = "Clear",
+                            onClick = { confirmClear = true },
+                            icon = Icons.Default.Delete,
+                        )
+                    }
+                }
+            }
             when {
                 entries.isEmpty() -> IosEmptyState(
                     title = "No watch history yet",

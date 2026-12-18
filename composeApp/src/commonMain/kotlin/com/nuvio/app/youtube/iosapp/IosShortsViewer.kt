@@ -347,12 +347,18 @@ private fun IosShortsPage(
 
     var resolution by remember(video.videoId) { mutableStateOf<IosShortPlayback>(IosShortPlayback.Loading) }
     var attempt by remember(video.videoId) { mutableStateOf(0) }
+    var preferredClient by remember(video.videoId) { mutableStateOf<String?>(null) }
+    var autoRetryCount by remember(video.videoId) { mutableStateOf(0) }
     LaunchedEffect(video.videoId, active, attempt) {
         if (!active) return@LaunchedEffect
         resolution = IosShortPlayback.Loading
         val preferredHeight = YouTubeSettings.preferredHeight()
         val maxHeight = if (preferredHeight > 0) preferredHeight else 1080
-        resolution = YtPlayerClient.playbackUrls(video.videoId, maxHeight = maxHeight).fold(
+        resolution = YtPlayerClient.playbackUrls(
+            video.videoId,
+            maxHeight = maxHeight,
+            preferredClient = preferredClient,
+        ).fold(
             onSuccess = { IosShortPlayback.Ready(it) },
             onFailure = { error ->
                 IosShortPlayback.Failed(
@@ -426,6 +432,18 @@ private fun IosShortsPage(
                     urls = result.urls,
                     onEnded = onEnded,
                     onRetry = { attempt += 1 },
+                    onPlaybackFailed = {
+                        if (autoRetryCount < 2) {
+                            autoRetryCount += 1
+                            val lastClient = result.urls.clientName
+                            preferredClient = when {
+                                lastClient.equals("IOS", ignoreCase = true) -> "ANDROID_VR"
+                                lastClient.equals("ANDROID_VR", ignoreCase = true) -> "IOS"
+                                else -> preferredClient
+                            }
+                            attempt += 1
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -506,12 +524,22 @@ private fun IosShortsPlayer(
     urls: YtPlaybackUrls,
     onEnded: () -> Unit,
     onRetry: () -> Unit,
+    onPlaybackFailed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val controller = remember(videoId) { OneTubePlayerController() }
     var playWhenReady by remember(videoId) { mutableStateOf(true) }
     var playerState by remember(videoId) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
     val latestOnEnded = rememberUpdatedState(onEnded)
+    val latestOnPlaybackFailed = rememberUpdatedState(onPlaybackFailed)
+    var autoRetryRequested by remember(videoId, urls.videoUrl) { mutableStateOf(false) }
+    val playbackError = playerState.error
+    LaunchedEffect(playbackError, urls.videoUrl) {
+        if (playbackError != null && !autoRetryRequested) {
+            autoRetryRequested = true
+            latestOnPlaybackFailed.value()
+        }
+    }
 
     Box(modifier) {
         OneTubeVideoSurface(
