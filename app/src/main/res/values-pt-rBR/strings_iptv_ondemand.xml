@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_od_nothing">"Nada para mostrar ainda"</string>
+    <string name="iptv_od_nothing_help">"Ative Sob Demanda para uma playlist em Configurações → TV ao Vivo, ou mostre alguns grupos com o botão de configurações."</string>
+    <string name="iptv_od_sort_group">"Ordenar %1$s"</string>
+    <string name="iptv_od_this_group">"este grupo"</string>
+    <string name="iptv_od_fix_poster">"Corrigir pôster"</string>
+    <string name="iptv_od_fix_poster_hint">"O nome do filme ou série e o ano, se souber, como Dune (2021). Deixe vazio para voltar ao automático."</string>
+    <string name="iptv_od_multiple_versions">"Seu provedor tem este título mais de uma vez."</string>
+    <string name="iptv_od_default_sort">"Padrão (%1$s)"</string>
+</resources>

@@ -177,4 +177,23 @@
     <string name="onetube_skip_prompt">"Pominąć %1$s?"</string>
     <string name="onetube_press_ok">"Naciśnij OK"</string>
     <string name="onetube_live_badge">"NA ŻYWO"</string>
+    <string name="onetube_all">Wszystko</string>
+    <string name="onetube_video_no_chapters">Ten film nie ma rozdziałów.</string>
+    <string name="onetube_error_unavailable">"Nie można teraz załadować tego z YouTube. Spróbuj ponownie za chwilę."</string>
+    <string name="onetube_shown_again">"Ponownie wyświetlamy %1$s."</string>
+    <string name="onetube_remove_from_this_playlist">Usuń z tej playlisty</string>
+    <string name="onetube_save">Zapisz</string>
+    <string name="onetube_watch">Oglądaj</string>
+    <string name="onetube_restart">Od początku</string>
+    <string name="onetube_up_previous">Góra: poprzednie</string>
+    <string name="onetube_down_next">Dół: następne</string>
+    <string name="onetube_key_space">Spacja</string>
+    <string name="onetube_key_clear">Wyczyść</string>
+    <string name="onetube_use_tv_keyboard">Użyj klawiatury TV</string>
+    <string name="onetube_no_recent_searches">Jeszcze nic nie wyszukano. Wpisz coś, aby znaleźć filmy i kanały.</string>
+    <string name="onetube_no_suggestions">Brak podpowiedzi. Naciśnij Szukaj, aby wyszukać dokładnie to, co wpisano.</string>
+    <string name="onetube_your_account">Twoje konto</string>
+    <string name="onetube_sheet_sign_in_sub">Użyj kodu. OneTube nigdy nie pyta o hasło na telewizorze.</string>
+    <string name="onetube_sheet_account_sub">Subskrypcje, historia i playlisty pochodzą z tego konta.</string>
+    <string name="onetube_go_to">Przejdź do</string>
 </resources>

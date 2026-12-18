@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_od_nothing">"لا يوجد شيء لعرضه بعد"</string>
+    <string name="iptv_od_nothing_help">"فعّل 'عند الطلب' لقائمة تشغيل من الإعدادات ← البث المباشر، أو أظهر بعض المجموعات بزر الإعدادات."</string>
+    <string name="iptv_od_sort_group">"ترتيب %1$s"</string>
+    <string name="iptv_od_this_group">"هذه المجموعة"</string>
+    <string name="iptv_od_fix_poster">"إصلاح الملصق"</string>
+    <string name="iptv_od_fix_poster_hint">"اسم الفيلم أو المسلسل، والسنة إن كنت تعرفها، مثل Dune (2021). اتركه فارغًا للعودة إلى الوضع التلقائي."</string>
+    <string name="iptv_od_multiple_versions">"لدى مزوّدك هذا العنوان أكثر من مرة."</string>
+    <string name="iptv_od_default_sort">"افتراضي (%1$s)"</string>
+</resources>

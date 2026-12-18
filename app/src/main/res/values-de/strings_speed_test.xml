@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_test_prompt_title">Verbindungsgeschwindigkeit prüfen?</string>
+    <string name="speed_test_prompt_body">„Beste abspielen“ kann Links überspringen, mit denen deine Verbindung nicht mithalten kann. Ein kurzer Test dauert etwa 10 Sekunden und wird nur einmal angeboten. Du kannst ihn in den Einstellungen erneut ausführen.</string>
+    <string name="speed_test_prompt_run">Jetzt testen</string>
+    <string name="speed_test_prompt_not_now">Nicht jetzt</string>
+    <string name="speed_test_prompt_running">Verbindung wird getestet…</string>
+    <string name="speed_test_result_title">Ergebnis des Geschwindigkeitstests</string>
+    <string name="speed_test_result_body">Download-Geschwindigkeit: %1$d Mbps. „Beste abspielen“ vermeidet Links, mit denen diese Verbindung nicht mithalten kann.</string>
+    <string name="speed_test_result_failed">Der Test konnte nicht abgeschlossen werden. „Beste abspielen“ funktioniert trotzdem, und du kannst den Test in den Einstellungen erneut ausführen.</string>
+    <string name="speed_test_result_continue">Beste abspielen</string>
+</resources>

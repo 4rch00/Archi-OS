@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_rows_pick_sports_many">Plusieurs ligues</string>
+    <string name="home_rows_pick_sports_many_hint">Une rangée avec les ligues que vous choisissez</string>
+    <string name="home_rows_pick_sports_many_title">Choisir des ligues</string>
+    <string name="home_rows_pick_sports_many_subtitle">Cochez les ligues affichées dans cette rangée</string>
+    <string name="home_rows_pick_sports_many_add">Ajouter une rangée · %1$d ligues</string>
+    <string name="home_rows_sports_several">Plusieurs ligues…</string>
+</resources>

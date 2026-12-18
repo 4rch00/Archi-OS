@@ -47,4 +47,11 @@
     <string name="iptv_move_into_app_folder">"A la carpeta propia de la app"</string>
     <string name="iptv_move_new_ones_go_here">"Dónde van las nuevas"</string>
     <string name="iptv_move_now_on">"Ahora en %1$s."</string>
+    <string name="iptv_place_network_use">Usar la carpeta de red</string>
+    <string name="iptv_place_network_use_note">"Las nuevas grabaciones van a %1$s"</string>
+    <string name="iptv_place_network_change">"Cambiar carpeta de red…"</string>
+    <string name="iptv_place_network_change_note">Elige otra computadora, NAS o carpeta compartida</string>
+    <string name="iptv_place_network_remove">Quitar carpeta de red</string>
+    <string name="iptv_place_network_remove_note">Vuelve a como estaba antes de configurarla</string>
+    <string name="iptv_place_network_remove_message">Esta TV dejará de usar %1$s. Las grabaciones ya guardadas allí permanecen en ella y no se eliminan.</string>
 </resources>

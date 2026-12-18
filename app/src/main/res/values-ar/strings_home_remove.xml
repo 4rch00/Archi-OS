@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_remove_from_home">إزالة من الرئيسية</string>
+    <string name="home_remove_from_continue">إزالة من متابعة المشاهدة</string>
+</resources>

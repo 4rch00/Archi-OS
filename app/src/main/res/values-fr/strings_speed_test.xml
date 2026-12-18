@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_test_prompt_title">Vérifier la vitesse de votre connexion ?</string>
+    <string name="speed_test_prompt_body">Play best peut ignorer les liens trop lents pour votre connexion. Un test rapide dure environ 10 secondes et n\'est proposé qu\'une fois. Vous pouvez le relancer dans les Paramètres.</string>
+    <string name="speed_test_prompt_run">Tester maintenant</string>
+    <string name="speed_test_prompt_not_now">Pas maintenant</string>
+    <string name="speed_test_prompt_running">Test de votre connexion…</string>
+    <string name="speed_test_result_title">Résultat du test de vitesse</string>
+    <string name="speed_test_result_body">Débit descendant : %1$d Mbps. Play best évitera les liens trop lents pour cette connexion.</string>
+    <string name="speed_test_result_failed">Le test n\'a pas pu se terminer. Play best fonctionne quand même et vous pouvez relancer le test dans les Paramètres.</string>
+    <string name="speed_test_result_continue">Play best</string>
+</resources>

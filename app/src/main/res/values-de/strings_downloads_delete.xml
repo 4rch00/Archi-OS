@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_downloads_delete_movie">Diesen Download von diesem Gerät löschen?</string>
+    <string name="library_downloads_delete_episode">Diese Folge von diesem Gerät löschen?</string>
+</resources>

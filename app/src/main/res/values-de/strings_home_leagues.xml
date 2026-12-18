@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_rows_pick_sports_many">Mehrere Ligen</string>
+    <string name="home_rows_pick_sports_many_hint">Eine Reihe mit den Ligen, die du auswählst</string>
+    <string name="home_rows_pick_sports_many_title">Ligen auswählen</string>
+    <string name="home_rows_pick_sports_many_subtitle">Markiere die Ligen, die diese Reihe anzeigt</string>
+    <string name="home_rows_pick_sports_many_add">Reihe hinzufügen · %1$d Ligen</string>
+    <string name="home_rows_sports_several">Mehrere Ligen…</string>
+</resources>

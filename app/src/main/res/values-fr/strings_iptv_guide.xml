@@ -85,4 +85,6 @@
     <string name="iptv_guide_add_favorite_group">"Ajouter aux groupes favoris"</string>
     <string name="iptv_guide_remove_favorite_group">"Retirer des groupes favoris"</string>
     <string name="iptv_guide_sort_a_z">"Trier par nom (A–Z)"</string>
+    <string name="iptv_guide_playlists_section">"Playlists"</string>
+    <string name="iptv_guide_all_playlists">"Toutes les playlists"</string>
 </resources>

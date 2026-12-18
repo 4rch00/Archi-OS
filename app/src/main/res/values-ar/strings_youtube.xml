@@ -177,4 +177,23 @@
     <string name="onetube_skip_prompt">"هل تريد تخطي %1$s؟"</string>
     <string name="onetube_press_ok">"اضغط موافق"</string>
     <string name="onetube_live_badge">"يعيش"</string>
+    <string name="onetube_all">الكل</string>
+    <string name="onetube_video_no_chapters">لا يحتوي هذا الفيديو على فصول.</string>
+    <string name="onetube_error_unavailable">"تعذّر تحميل هذا من YouTube الآن. حاول مرة أخرى بعد قليل."</string>
+    <string name="onetube_shown_again">"جارٍ إظهار %1$s مرة أخرى."</string>
+    <string name="onetube_remove_from_this_playlist">إزالة من قائمة التشغيل هذه</string>
+    <string name="onetube_save">حفظ</string>
+    <string name="onetube_watch">مشاهدة</string>
+    <string name="onetube_restart">إعادة التشغيل</string>
+    <string name="onetube_up_previous">أعلى: السابق</string>
+    <string name="onetube_down_next">أسفل: التالي</string>
+    <string name="onetube_key_space">الفضاء</string>
+    <string name="onetube_key_clear">مسح</string>
+    <string name="onetube_use_tv_keyboard">استخدام لوحة مفاتيح التلفزيون</string>
+    <string name="onetube_no_recent_searches">لم يُبحث عن أي شيء بعد. اكتب شيئًا للعثور على الفيديوهات والقنوات.</string>
+    <string name="onetube_no_suggestions">لا توجد اقتراحات بعد. اضغط على «بحث» للبحث عن النص الذي كتبته بالضبط.</string>
+    <string name="onetube_your_account">حسابك</string>
+    <string name="onetube_sheet_sign_in_sub">استخدم رمزًا. لا يطلب OneTube كلمة المرور أبدًا على التلفزيون.</string>
+    <string name="onetube_sheet_account_sub">تأتي الاشتراكات والسجل وقوائم التشغيل من هذا الحساب.</string>
+    <string name="onetube_go_to">الانتقال إلى</string>
 </resources>

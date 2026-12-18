@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_test_prompt_title">هل تريد التحقق من سرعة اتصالك؟</string>
+    <string name="speed_test_prompt_body">يمكن لـ«التشغيل الأفضل» تخطي الروابط التي لا يستطيع اتصالك مواكبتها. يستغرق الاختبار السريع نحو 10 ثوانٍ، ولا يسأل سوى مرة واحدة. يمكنك إعادة تشغيله من الإعدادات.</string>
+    <string name="speed_test_prompt_run">اختبار الآن</string>
+    <string name="speed_test_prompt_not_now">ليس الآن</string>
+    <string name="speed_test_prompt_running">جارٍ اختبار اتصالك…</string>
+    <string name="speed_test_result_title">نتيجة اختبار السرعة</string>
+    <string name="speed_test_result_body">سرعة التنزيل: %1$d Mbps. سيتجنب «التشغيل الأفضل» الروابط التي لا يستطيع هذا الاتصال مواكبتها.</string>
+    <string name="speed_test_result_failed">تعذّر إكمال الاختبار. ما زال «التشغيل الأفضل» يعمل، ويمكنك إعادة تشغيل الاختبار من الإعدادات.</string>
+    <string name="speed_test_result_continue">التشغيل الأفضل</string>
+</resources>

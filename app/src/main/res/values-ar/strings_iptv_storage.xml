@@ -7,4 +7,5 @@
     <string name="iptv_storage_not_ready">"غير جاهزة بعد. انتظر لحظة وافتح هذه القائمة مجددًا."</string>
     <string name="iptv_storage_no_app_folder">"لم يمنح Android التطبيق مجلدًا عليها. افصل الوحدة وأعد توصيلها، أو أعد تشغيل الجهاز."</string>
     <string name="iptv_storage_unusable_state">"غير قابلة للاستخدام الآن (%1$s)."</string>
+    <string name="iptv_storage_network_share">مشاركة الشبكة (SMB)</string>
 </resources>

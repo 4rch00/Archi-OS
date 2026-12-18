@@ -47,4 +47,11 @@
     <string name="iptv_move_into_app_folder">"Dans le dossier propre à l’application"</string>
     <string name="iptv_move_new_ones_go_here">"Destination des nouveaux"</string>
     <string name="iptv_move_now_on">"Maintenant sur %1$s."</string>
+    <string name="iptv_place_network_use">Utiliser le dossier réseau</string>
+    <string name="iptv_place_network_use_note">"Les nouveaux enregistrements vont dans %1$s"</string>
+    <string name="iptv_place_network_change">"Changer de dossier réseau…"</string>
+    <string name="iptv_place_network_change_note">Choisir un autre ordinateur, NAS ou dossier partagé</string>
+    <string name="iptv_place_network_remove">Supprimer le dossier réseau</string>
+    <string name="iptv_place_network_remove_note">Revenir à l’état antérieur à sa configuration</string>
+    <string name="iptv_place_network_remove_message">Ce téléviseur n\'utilise plus %1$s. Les enregistrements déjà sauvegardés à cet endroit y restent et ne sont pas supprimés.</string>
 </resources>

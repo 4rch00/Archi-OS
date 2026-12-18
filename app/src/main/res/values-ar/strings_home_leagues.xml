@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_rows_pick_sports_many">عدة دوريات</string>
+    <string name="home_rows_pick_sports_many_hint">صف واحد يضم الدوريات التي تختارها</string>
+    <string name="home_rows_pick_sports_many_title">اختر الدوريات</string>
+    <string name="home_rows_pick_sports_many_subtitle">حدد الدوريات التي يعرضها هذا الصف</string>
+    <string name="home_rows_pick_sports_many_add">إضافة صف · %1$d دوريات</string>
+    <string name="home_rows_sports_several">عدة دوريات…</string>
+</resources>

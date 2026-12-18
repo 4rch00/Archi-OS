@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_remove_from_home">Retirer de l’accueil</string>
+    <string name="home_remove_from_continue">Retirer de Continuer à regarder</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_settings_support_poster_searching">Buscando…</string>
+    <string name="iptv_settings_support_poster_test_failed">Falha no teste: %1$s</string>
+    <string name="iptv_settings_support_playlist_fallback">Playlist</string>
+    <string name="iptv_settings_support_remote_title">Testador de botões do controle remoto</string>
+    <string name="iptv_settings_support_remote_instructions">Pressione qualquer botão. O mais recente fica no topo; linhas coloridas indicam um botão diferente enviado em até 250 ms após o anterior (por exemplo, OK enviado junto com Cima/Baixo). Pressione Voltar 3 vezes seguidas para fechar.</string>
+    <string name="iptv_settings_support_remote_waiting">Aguardando um botão…</string>
+    <string name="iptv_settings_support_remote_action_down">BAIXO</string>
+    <string name="iptv_settings_support_remote_action_up">CIMA</string>
+    <string name="iptv_settings_support_remote_action_multiple">MÚLTIPLO</string>
+    <string name="iptv_settings_support_remote_repeat">repetir %1$d</string>
+    <string name="iptv_settings_support_remote_long_press">pressionamento longo</string>
+    <string name="iptv_settings_support_remote_canceled">cancelado</string>
+    <string name="iptv_settings_support_remote_held">mantido %1$d ms</string>
+    <string name="iptv_settings_support_remote_event">%1$-5s %2$-16s código %3$-4d  +%4$5d ms  %5$s</string>
+    <string name="iptv_settings_support_report_title">Relatório de inicialização da TV ao Vivo</string>
+    <string name="iptv_settings_support_report_subtitle">Desde que o app foi iniciado. ▲ ▼ para rolar.</string>
+    <string name="iptv_settings_support_report_empty">Nada por enquanto: abra a TV ao Vivo primeiro.</string>
+    <string name="iptv_settings_support_capture_start">Capturar o desempenho da tela por 5 minutos</string>
+    <string name="iptv_settings_support_capture_stop">Parar captura de desempenho</string>
+    <string name="iptv_settings_support_capture_hint">Feche este relatório e use o Guia, Esportes ou Multiview. Abra-o novamente para ver as medições de quadros e travamentos. A captura para enquanto o app está em segundo plano.</string>
+    <string name="iptv_settings_support_report_send">Enviar o relatório completo</string>
+    <string name="iptv_settings_support_report_no_network">Conecte esta TV ao Wi-Fi para enviar o relatório pelo celular.</string>
+    <string name="iptv_settings_support_report_phone_instructions">1. Coloque o celular no mesmo Wi-Fi desta TV.\n2. Escaneie este código com a câmera do celular ou digite o endereço abaixo.\n3. Toque em Copiar relatório curto (cabe em uma mensagem do Discord) e cole na sua mensagem.</string>
+</resources>

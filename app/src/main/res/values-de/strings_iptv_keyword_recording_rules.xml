@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_keyword_recording_rule">Stichwortregel</string>
+    <string name="iptv_keyword_recording_badge">Stichwort</string>
+    <string name="iptv_keyword_recording_waiting">Wartet, bis die aktuelle Aufnahme beendet ist</string>
+    <string name="iptv_keyword_recording_rule_detail">Nimmt Sendungen auf %1$s auf, deren Titel passen. Wenn du die Regel beendest, werden ihre geplanten Aufnahmen abgebrochen.</string>
+    <string name="iptv_keyword_recording_stop">Stichwortaufnahme stoppen</string>
+    <string name="iptv_keyword_recording_keep">Aufnahmen behalten</string>
+    <string name="iptv_keyword_recording_keep_all">Alle Aufnahmen behalten</string>
+    <string name="iptv_keyword_recording_retention_help">Wenn du ein Limit festlegst, werden ältere Aufnahmen dieser Regel gelöscht, sobald neue erstellt werden.</string>
+    <string name="iptv_keyword_recording_padding_help">Gilt für jede Übereinstimmung dieser Regel, auch für bereits geplante Aufnahmen. Standard übernimmt die Einstellungen für Live-TV-Aufnahmen.</string>
+</resources>

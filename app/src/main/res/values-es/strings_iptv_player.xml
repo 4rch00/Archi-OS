@@ -70,4 +70,6 @@
     </plurals>
     <string name="iptv_player_provider_stopped">"El proveedor dejó de enviar este programa. Inténtalo de nuevo o salta a otro punto."</string>
     <string name="iptv_player_recording_failed">"Esta grabación no se pudo reproducir."</string>
+    <string name="iptv_gear_audio_sync">"Sincronización de audio"</string>
+    <string name="iptv_gear_audio_sync_reset">"Restablecer sincronización de audio"</string>
 </resources>

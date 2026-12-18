@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_section_seek_thumbnails">Miniaturas ao avançar</string>
+    <string name="playback_section_seek_thumbnails_desc">Mostra imagens de prévia acima da barra de progresso enquanto você avança</string>
+    <string name="iptv_thumbs_title">Miniaturas ao avançar</string>
+    <string name="iptv_thumbs_subtitle">Mostra uma imagem de prévia acima da barra de progresso enquanto você avança. As imagens são geradas nesta TV a partir do próprio vídeo</string>
+    <string name="iptv_thumbs_works_on">"Funciona em: filmes e séries no player principal (incluindo links HLS transmitidos), suas gravações, reprises e melhores momentos de esportes, catch-up e retroceder na TV ao vivo (o buffer de pausa).\nCatch-up: as imagens vêm da parte salva com o Salto mais rápido no catch-up ou diretamente do provedor no catch-up por stream (HLS).\nNão funciona em: torrents, links DASH ou streams protegidos."</string>
+    <string name="iptv_thumbs_low_memory_note">Este dispositivo tem pouca memória. As miniaturas podem causar engasgos. Se causarem, elas pausam sozinhas e a barra de progresso indica isso.</string>
+    <string name="iptv_thumbs_include_4k">Incluir 4K e HDR</string>
+    <string name="iptv_thumbs_include_4k_desc">Também gera miniaturas para vídeos 4K e HDR. Começa ativado em dispositivos com bastante memória e desativado nos mais simples, mas você pode ativá-lo em qualquer aparelho e testar. Miniaturas de 4K podem causar engasgos ou não funcionar em dispositivos mais simples e consomem mais dados. Imagens de vídeos HDR podem parecer desbotadas. Links transmitidos usam a versão mais baixa, então isso raramente importa para eles</string>
+    <string name="iptv_thumbs_when_to_make">Quando gerar miniaturas</string>
+    <string name="iptv_thumbs_when_seeking">Somente ao pausar ou avançar</string>
+    <string name="iptv_thumbs_when_seeking_desc">A opção mais leve: nada é gerado enquanto o vídeo apenas reproduz</string>
+    <string name="iptv_thumbs_when_watching">Durante a reprodução</string>
+    <string name="iptv_thumbs_when_watching_desc">Também são geradas em segundo plano durante a reprodução, quando o vídeo já carregou bem adiante</string>
+    <string name="iptv_thumbs_when_right_away">Imediatamente</string>
+    <string name="iptv_thumbs_when_right_away_desc">O vídeo inteiro, desde o início, assim que ele abre. Consome mais dados</string>
+    <string name="iptv_thumbs_storage_limit">Limite de armazenamento</string>
+    <string name="iptv_thumbs_storage_limit_desc">As miniaturas salvas ocupam até esse espaço; os vídeos assistidos há mais tempo são apagados primeiro</string>
+    <string name="iptv_thumbs_size_mb">%1$s MB</string>
+    <string name="iptv_thumbs_size_kb">%1$s KB</string>
+    <string name="iptv_thumbs_clear">Limpar miniaturas salvas</string>
+    <string name="iptv_thumbs_clear_desc">Exclui todas as miniaturas salvas. Elas serão geradas novamente quando necessário</string>
+    <string name="iptv_thumbs_last_paused">Última pausa por pouca memória: %1$s, %2$s</string>
+    <string name="iptv_thumbs_msg_making">Gerando miniaturas…</string>
+    <string name="iptv_thumbs_msg_low_memory">Miniaturas pausadas: pouca memória</string>
+    <string name="iptv_thumbs_msg_live">Sem miniaturas para TV ao vivo</string>
+    <string name="iptv_thumbs_msg_dash">Sem miniaturas para links DASH</string>
+    <string name="iptv_thumbs_msg_catchup_save">Ative o Salto mais rápido no catch-up para ver miniaturas</string>
+    <string name="iptv_thumbs_msg_protected">Este stream é protegido: sem miniaturas</string>
+    <string name="iptv_thumbs_msg_torrent">Sem miniaturas para torrents</string>
+    <string name="iptv_thumbs_msg_link_kind">Sem miniaturas para este tipo de link</string>
+    <string name="iptv_thumbs_msg_unreadable">Não foi possível ler este stream para gerar miniaturas</string>
+    <string name="iptv_thumbs_msg_pieces_large">Os trechos deste stream são grandes demais para gerar miniaturas</string>
+    <string name="iptv_thumbs_msg_stopped">As miniaturas pararam de funcionar para este vídeo</string>
+    <string name="iptv_thumbs_msg_no_pictures">O servidor não enviou imagens de miniatura</string>
+    <string name="iptv_thumbs_msg_format">O formato deste vídeo não permite gerar miniaturas neste dispositivo</string>
+    <string name="iptv_thumbs_msg_open_failed">Não foi possível abrir este vídeo para gerar miniaturas</string>
+    <string name="iptv_thumbs_msg_catchup_stream">Sem miniaturas para este stream de catch-up</string>
+    <string name="iptv_thumbs_msg_one_decoder">Sem miniaturas: esta TV precisa do único decodificador de vídeo para reproduzi-lo</string>
+</resources>

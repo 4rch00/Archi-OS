@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_fill_in_guide_title">"دليل الاستكمال"</string>
+    <string name="iptv_fill_in_guide_summary">"استكمل القنوات التي لا يغطيها دليلك من أدلة الدول في Nuvio"</string>
+    <string name="iptv_fill_in_guide_subtitle">"اختر الدول التي تريد الاستكمال منها. لا تظهر أي قناة هنا إلا إذا لم تكن في أي من أدلتك، ومن بلدها فقط. تبقى الاختيارات على هذا التلفاز."</string>
+    <string name="iptv_fill_in_guide_off">"متوقف"</string>
+    <string name="iptv_fill_in_guide_count">"%1$d دولة"</string>
+</resources>

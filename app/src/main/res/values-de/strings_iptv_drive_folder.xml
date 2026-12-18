@@ -47,4 +47,11 @@
     <string name="iptv_move_into_app_folder">"In den eigenen Ordner der App"</string>
     <string name="iptv_move_new_ones_go_here">"Wohin neue gehen"</string>
     <string name="iptv_move_now_on">"Jetzt auf %1$s."</string>
+    <string name="iptv_place_network_use">Netzwerkordner verwenden</string>
+    <string name="iptv_place_network_use_note">"Neue Aufnahmen gehen nach %1$s"</string>
+    <string name="iptv_place_network_change">"Netzwerkordner ändern…"</string>
+    <string name="iptv_place_network_change_note">Wähle einen anderen Computer, NAS oder freigegebenen Ordner</string>
+    <string name="iptv_place_network_remove">Netzwerkordner entfernen</string>
+    <string name="iptv_place_network_remove_note">Zurück zum Zustand vor der Einrichtung</string>
+    <string name="iptv_place_network_remove_message">Dieser Fernseher verwendet %1$s nicht mehr. Bereits dort gespeicherte Aufnahmen bleiben darauf und werden nicht gelöscht.</string>
 </resources>

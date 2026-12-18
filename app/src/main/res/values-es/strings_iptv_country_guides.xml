@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_fill_in_guide_title">"Guía complementaria"</string>
+    <string name="iptv_fill_in_guide_summary">"Completa canales que tu propia guía no cubre, de las guías de países de Nuvio"</string>
+    <string name="iptv_fill_in_guide_subtitle">"Elige los países desde los que completar. Un canal solo recibe programación aquí cuando ninguna de tus guías lo tiene, y solo desde su propio país. Las selecciones se guardan en esta TV."</string>
+    <string name="iptv_fill_in_guide_off">"Desactivado"</string>
+    <string name="iptv_fill_in_guide_count">"%1$d países"</string>
+</resources>

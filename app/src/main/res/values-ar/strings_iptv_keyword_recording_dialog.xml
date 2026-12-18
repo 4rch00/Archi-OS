@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_keyword_recording_dialog_title">التسجيل بالكلمة المفتاحية</string>
+    <string name="iptv_keyword_recording_dialog_description">طابق كلمة أو عبارة في عناوين البرامج على هذه القناة.</string>
+    <string name="iptv_keyword_recording_dialog_hint">كلمة أو عبارة</string>
+    <string name="iptv_keyword_recording_dialog_added">تمت إضافة التسجيل بالكلمة المفتاحية</string>
+    <string name="iptv_keyword_recording_dialog_duplicate">هذا التسجيل بالكلمة المفتاحية موجود بالفعل على هذه القناة.</string>
+    <string name="iptv_keyword_recording_dialog_invalid">أدخل كلمة أو عبارة تحتوي على حرف أو رقم واحد على الأقل.</string>
+    <string name="iptv_keyword_recording_dialog_save_failed">تعذّر حفظ التسجيل بالكلمة المفتاحية. حاول مرة أخرى.</string>
+</resources>

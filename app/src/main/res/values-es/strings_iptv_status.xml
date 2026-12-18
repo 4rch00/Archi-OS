@@ -66,4 +66,5 @@
     <string name="iptv_crash_restart">"Reiniciar aplicación"</string>
     <string name="iptv_crash_close">"Cerrar"</string>
     <string name="iptv_crash_report_page_title">"Informe de fallo de Nuvio One"</string>
+    <string name="iptv_status_drive_connected_choose">"Conectado a Google Drive. No se hizo copia de seguridad ni se restauró nada: usa Hacer copia ahora o Restaurar cuando quieras, y activa la sincronización automática si la deseas."</string>
 </resources>

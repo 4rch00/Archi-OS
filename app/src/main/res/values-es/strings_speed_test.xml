@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speed_test_prompt_title">¿Comprobar la velocidad de tu conexión?</string>
+    <string name="speed_test_prompt_body">La reproducción óptima puede omitir enlaces que tu conexión no puede seguir. Una prueba rápida tarda unos 10 segundos y solo se pregunta una vez. Puedes repetirla en Ajustes.</string>
+    <string name="speed_test_prompt_run">Probar ahora</string>
+    <string name="speed_test_prompt_not_now">Ahora no</string>
+    <string name="speed_test_prompt_running">Probando tu conexión…</string>
+    <string name="speed_test_result_title">Resultado de la prueba de velocidad</string>
+    <string name="speed_test_result_body">Velocidad de descarga: %1$d Mbps. La reproducción óptima evitará enlaces que esta conexión no puede seguir.</string>
+    <string name="speed_test_result_failed">La prueba no pudo finalizar. La reproducción óptima sigue funcionando y puedes repetir la prueba en Ajustes.</string>
+    <string name="speed_test_result_continue">Reproducción óptima</string>
+</resources>

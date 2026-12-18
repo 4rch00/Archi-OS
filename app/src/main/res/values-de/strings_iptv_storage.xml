@@ -7,4 +7,5 @@
     <string name="iptv_storage_not_ready">"Noch nicht bereit. Warte einen Moment und öffne diese Liste erneut."</string>
     <string name="iptv_storage_no_app_folder">"Android hat der App keinen Ordner darauf gegeben. Ziehe das Laufwerk ab und stecke es wieder an, oder starte die Box neu."</string>
     <string name="iptv_storage_unusable_state">"Gerade nicht nutzbar (%1$s)."</string>
+    <string name="iptv_storage_network_share">Netzwerkfreigabe (SMB)</string>
 </resources>

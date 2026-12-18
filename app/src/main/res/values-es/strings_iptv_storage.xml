@@ -7,4 +7,5 @@
     <string name="iptv_storage_not_ready">Aún no está lista. Espera un momento y vuelve a abrir esta lista.</string>
     <string name="iptv_storage_no_app_folder">Android no ha proporcionado a la aplicación una carpeta en esa unidad. Desconéctala y vuelve a conectarla o reinicia el dispositivo.</string>
     <string name="iptv_storage_unusable_state">No se puede usar en este momento (%1$s).</string>
+    <string name="iptv_storage_network_share">Recurso compartido de red (SMB)</string>
 </resources>

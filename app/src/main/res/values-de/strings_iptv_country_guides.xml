@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_fill_in_guide_title">"Ergänzungs-Guide"</string>
+    <string name="iptv_fill_in_guide_summary">"Ergänzt Sender, die deine eigene Programmübersicht nicht abdeckt, aus den Nuvio-Länder-Guides"</string>
+    <string name="iptv_fill_in_guide_subtitle">"Wähle die Länder, aus denen ergänzt werden soll. Ein Sender erhält hier nur dann Programmdaten, wenn keine deiner Programmübersichten sie hat, und nur aus seinem eigenen Land. Die Auswahl bleibt auf diesem Fernseher."</string>
+    <string name="iptv_fill_in_guide_off">"Aus"</string>
+    <string name="iptv_fill_in_guide_count">"%1$d Länder"</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_library_followed_artists">Gefolgte Künstler</string>
+    <string name="music_library_followed_artists_empty">Künstler, denen du auf YouTube Music folgst, werden hier angezeigt.</string>
+</resources>

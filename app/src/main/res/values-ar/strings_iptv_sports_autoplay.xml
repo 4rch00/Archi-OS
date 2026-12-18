@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_sports_watch_now">مشاهدة</string>
+    <string name="iptv_sports_autoplay">التشغيل التلقائي للمباراة</string>
+    <string name="iptv_sports_autoplay_hint">ما يحدث عند اختيار مباراة مباشرة.</string>
+    <string name="iptv_sports_autoplay_off">إيقاف</string>
+    <string name="iptv_sports_autoplay_off_hint">افتح المباراة واختر مشاهدة أو قناة.</string>
+    <string name="iptv_sports_autoplay_immediate">تشغيل فوراً</string>
+    <string name="iptv_sports_autoplay_immediate_hint">افتح المصدر الأعلى ترتيباً بملء الشاشة.</string>
+    <string name="iptv_sports_autoplay_check">التحقق من البثوث أولاً</string>
+    <string name="iptv_sports_autoplay_check_hint">افتح أفضل مصدر يعمل بملء الشاشة. إذا تعذر على الفحص تأكيد أحد البثوث، فاختر من قنوات المباراة.</string>
+    <string name="iptv_sports_autoplay_limit">البثوث المطلوب فحصها</string>
+    <string name="iptv_sports_autoplay_limit_hint">الحد الأقصى لعدد البثوث التي يفحصها التشغيل التلقائي قبل اختيار مصدر.</string>
+    <string name="iptv_sports_autoplay_checking">جارٍ فحص البثوث… اضغط رجوع للإلغاء.</string>
+    <string name="iptv_sports_autoplay_finding">جارٍ البحث عن القنوات… اضغط رجوع للإلغاء.</string>
+    <string name="iptv_sports_autoplay_pick_source">اختر بثاً من قنوات هذه المباراة.</string>
+</resources>
