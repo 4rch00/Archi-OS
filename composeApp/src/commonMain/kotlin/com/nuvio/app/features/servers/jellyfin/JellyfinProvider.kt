@@ -14,6 +14,10 @@ internal class JellyfinProvider(
     override val displayName: String = "Jellyfin"
     override val minimumVersion: String = "10.9"
 
+    // Jellyfin reads queryString["ApiKey"] unconditionally; lowercase api_key only when
+    // EnableLegacyAuthorization is on (Jellyfin 12 disables it by default).
+    override val tokenQueryParameter: String = "ApiKey"
+
     override fun viewsEndpoint(userId: String) = Endpoint("/UserViews", mapOf("userId" to userId))
 
     override fun itemsEndpoint(userId: String) = Endpoint("/Items", mapOf("userId" to userId))

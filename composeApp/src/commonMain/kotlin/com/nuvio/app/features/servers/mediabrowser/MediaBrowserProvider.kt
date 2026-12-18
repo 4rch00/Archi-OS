@@ -53,6 +53,13 @@ internal abstract class MediaBrowserProvider(
     private val aioStreamsServers = mutableMapOf<String, Boolean>()
     private val libraryGenres = mutableMapOf<String, String>()
 
+    /**
+     * Query-parameter spelling used for the access token in stream URLs. Emby reads `api_key`;
+     * Jellyfin reads `ApiKey` unconditionally (its lowercase `api_key` fallback is gated behind
+     * EnableLegacyAuthorization, which Jellyfin 12 disables by default).
+     */
+    protected open val tokenQueryParameter: String = API_KEY
+
     protected abstract fun viewsEndpoint(userId: String): Endpoint
 
     protected abstract fun itemsEndpoint(userId: String): Endpoint
@@ -442,7 +449,7 @@ internal abstract class MediaBrowserProvider(
                     "playSessionId" to info.playSessionId,
                     "deviceId" to deviceId,
                     "tag" to source.eTag,
-                    API_KEY to session.token,
+                    tokenQueryParameter to session.token,
                 ),
             ) to ServerPlayMethod.DIRECT_PLAY
 
@@ -619,8 +626,34 @@ internal abstract class MediaBrowserProvider(
     )
 
     private fun withApiKey(url: String, token: String): String {
-        if (queryValue(url, API_KEY) != null || queryValue(url, "ApiKey") != null) return url
-        return url + (if ('?' in url) "&" else "?") + "$API_KEY=$token"
+        val name = tokenQueryParameter
+        if (queryValue(url, name) != null) return url
+        val alternate = if (name == API_KEY) "ApiKey" else API_KEY
+        if (queryValue(url, alternate) != null) {
+            // Server-built URLs (or older provider URLs) may carry the other spelling; rename
+            // it to the one this server reads instead of appending a second token.
+            return renameQueryParameter(url, alternate, name)
+        }
+        return url + (if ('?' in url) "&" else "?") + "$name=$token"
+    }
+
+    private fun renameQueryParameter(url: String, from: String, to: String): String {
+        val queryStart = url.indexOf('?')
+        if (queryStart < 0) return url
+        val fragmentStart = url.indexOf('#', queryStart).let { if (it < 0) url.length else it }
+        val query = url.substring(queryStart + 1, fragmentStart)
+        val pattern = Regex("(?i)^" + Regex.escape(from) + "(?==)")
+        var replaced = false
+        val rebuilt = query.split('&').joinToString("&") { part ->
+            if (!replaced && pattern.containsMatchIn(part)) {
+                replaced = true
+                pattern.replaceFirst(part, to)
+            } else {
+                part
+            }
+        }
+        if (!replaced) return url
+        return url.substring(0, queryStart + 1) + rebuilt + url.substring(fragmentStart)
     }
 
     private fun queryValue(url: String, name: String): String? =

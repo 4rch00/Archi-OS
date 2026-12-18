@@ -60,7 +60,8 @@ class MediaBrowserPlaybackTest {
         assertEquals(ServerPlayMethod.DIRECT_PLAY, playback.playMethod)
         assertTrue(playback.url.startsWith("https://media.example.com/jellyfin/Videos/item1/stream?static=true&mediaSourceId=ms1&playSessionId=ps1"))
         assertEquals("ps1", playback.playSessionId)
-        assertEquals("https://media.example.com/jellyfin/Videos/item1/ms1/Subtitles/3/0/Stream.srt?api_key=secret", playback.subtitles.single().url)
+        assertTrue(playback.url.endsWith("&ApiKey=secret"))
+        assertEquals("https://media.example.com/jellyfin/Videos/item1/ms1/Subtitles/3/0/Stream.srt?ApiKey=secret", playback.subtitles.single().url)
         assertEquals("eng", playback.subtitles.single().language)
     }
 
@@ -85,7 +86,23 @@ class MediaBrowserPlaybackTest {
             deviceId = "d1",
         )
         assertEquals(ServerPlayMethod.DIRECT_STREAM, playback.playMethod)
-        assertTrue(playback.url.endsWith("&api_key=secret"))
+        assertTrue(playback.url.endsWith("&ApiKey=secret"))
+    }
+
+    @Test
+    fun jellyfinRewritesLegacyLowercaseTokenParameterInServerUrls() {
+        val playback = jellyfin.playbackSession(
+            session,
+            request.copy(capabilities = ServerPlayerCapabilities(directPlayAll = false, allowDirectPlay = false)),
+            info(
+                """{"Id": "ms1", "TranscodingUrl": "/videos/item1/master.m3u8?MediaSourceId=ms1&api_key=secret",
+                   "MediaStreams": [{"Type": "Subtitle", "Language": "eng", "DisplayTitle": "English", "DeliveryMethod": "External",
+                                     "DeliveryUrl": "/Videos/item1/ms1/Subtitles/3/0/Stream.srt?api_key=secret"}]}""",
+            ),
+            deviceId = "d1",
+        )
+        assertEquals("https://media.example.com/jellyfin/videos/item1/master.m3u8?MediaSourceId=ms1&ApiKey=secret", playback.url)
+        assertEquals("https://media.example.com/jellyfin/Videos/item1/ms1/Subtitles/3/0/Stream.srt?ApiKey=secret", playback.subtitles.single().url)
     }
 
     @Test

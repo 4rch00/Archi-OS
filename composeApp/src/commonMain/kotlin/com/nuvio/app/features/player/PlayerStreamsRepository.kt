@@ -422,9 +422,14 @@ object PlayerStreamsRepository {
             }
 
             // Provider copies (desktop Live TV On Demand) ride along as their own group.
+            // Time-capped like the details Play fast-path so a cold IPTV catalogue can never
+            // hold up the player's source list.
             ExtraStreamGroups.provider?.let { provider ->
-                val extras = runCatching { provider(type, videoId, season, episode) }
-                    .getOrDefault(emptyList())
+                val extras = runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(2_500L) {
+                        provider(type, videoId, season, episode)
+                    }
+                }.getOrNull().orEmpty()
                 extras.filter { it.streams.isNotEmpty() }.forEach { group ->
                     val presented = presentStreamGroup(group)
                     stateFlow.update { current ->

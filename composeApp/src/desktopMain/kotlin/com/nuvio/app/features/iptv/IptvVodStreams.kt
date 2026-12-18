@@ -33,10 +33,15 @@ internal object IptvVodStreams {
         season: Int?,
         episode: Int?,
     ): List<AddonStreamGroup> {
+        // Without any enabled IPTV source there is no provider catalogue to wait for; returning
+        // at once keeps details Play / player-sources loading from stalling on the 15s wait
+        // below (the provider is registered globally at startup).
+        val enabledSources = IptvSourceStore.load().filter { it.enabled }
+        if (enabledSources.isEmpty()) return emptyList()
         var items = IptvSession.guide.movies
         if (items.isEmpty()) {
             // The catalogue loads when Live TV opens; a details-first visit loads it now.
-            IptvSession.ensureLoaded(IptvSourceStore.load().filter { it.enabled }, Long.MAX_VALUE)
+            IptvSession.ensureLoaded(enabledSources, Long.MAX_VALUE)
             var waitedMs = 0L
             while (items.isEmpty() && waitedMs < 15_000L) {
                 delay(250L)
