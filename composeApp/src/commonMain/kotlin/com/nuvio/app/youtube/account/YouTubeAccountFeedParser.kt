@@ -1,15 +1,20 @@
 package com.nuvio.app.youtube.account
 
 import com.nuvio.app.youtube.innertube.YtChannelItem
+import com.nuvio.app.youtube.innertube.YtChannelPage
+import com.nuvio.app.youtube.innertube.YtChannelTab
 import com.nuvio.app.youtube.innertube.YtFeedItem
 import com.nuvio.app.youtube.innertube.YtHomeFeed
 import com.nuvio.app.youtube.innertube.YtHomeShelf
 import com.nuvio.app.youtube.innertube.YtPlaylistItem
+import com.nuvio.app.youtube.innertube.YtPlaylistPage
+import com.nuvio.app.youtube.innertube.YtSearchResults
 import com.nuvio.app.youtube.innertube.YtVideoItem
 import com.nuvio.app.youtube.innertube.a
 import com.nuvio.app.youtube.innertube.boolVal
 import com.nuvio.app.youtube.innertube.cleanOrNull
 import com.nuvio.app.youtube.innertube.collectBadges
+import com.nuvio.app.youtube.innertube.collectObjects
 import com.nuvio.app.youtube.innertube.isDurationText
 import com.nuvio.app.youtube.innertube.isLiveBadge
 import com.nuvio.app.youtube.innertube.isUpcomingBadge
@@ -70,6 +75,10 @@ internal object YouTubeAccountFeedParser {
     private const val TILE_CHANNEL = "TILE_CONTENT_TYPE_CHANNEL"
     private const val SUBSCRIPTIONS_BROWSE_ID = "FEsubscriptions"
     private const val SHORTS_SHELF_TYPE = "TVHTML5_SHELF_RENDERER_TYPE_SHORTS"
+    // TV/WEB channel tab browse params from MediaServiceCore BrowseApiHelper.
+    private const val CHANNEL_VIDEOS_PARAMS = "EgZ2aWRlb3PyBgQKAjoA"
+    private const val CHANNEL_SHORTS_PARAMS = "EgZzaG9ydHPyBgUKA5oBAA%3D%3D"
+    private const val CHANNEL_PLAYLISTS_PARAMS = "EglwbGF5bGlzdHPyBgQKAkIA"
 
     /** Parses a TV browse response (initial page or a continuation page) into a Home feed. */
     fun parse(root: JsonObject): YtHomeFeed {
@@ -147,6 +156,349 @@ internal object YouTubeAccountFeedParser {
             }
             .take(MAX_SHELVES)
         return YtHomeFeed(shelves = filtered, continuation = findFeedContinuation(root))
+    }
+
+    /**
+     * Parses a TV (`TVHTML5`) search response or search continuation into [YtSearchResults].
+     *
+     * TV search pages put the primary result row first in
+     * `contents.sectionListRenderer.contents[].shelfRenderer.content.horizontalListRenderer`
+     * (continuations answer with `continuationContents.sectionListContinuation.contents[]`);
+     * the remaining shelves are related clusters/Shorts shelves. Like MediaServiceCore's
+     * `SearchResult.getNextPageKey()` / `SearchSectionMediaGroup`, the first shelf is treated as
+     * this page's result and the rest are only used when it yields nothing. When [shortsOnly] is
+     * true (a Shorts-filtered search) any regular video lockups are reclassified as Shorts.
+     */
+    fun parseSearch(root: JsonObject, shortsOnly: Boolean = false): YtSearchResults {
+        val bucket = ItemBucket()
+        var continuation: String? = null
+
+        fun merge(parsed: YtHomeShelf?): Boolean {
+            val shelf = parsed ?: return false
+            val hasItems = shelf.videos.isNotEmpty() || shelf.shorts.isNotEmpty() ||
+                shelf.channels.isNotEmpty() || shelf.playlists.isNotEmpty()
+            if (shortsOnly) {
+                shelf.videos.forEach { video -> bucket.add(YtFeedItem.Short(video.copy(isShort = true))) }
+            } else {
+                shelf.videos.forEach { video -> bucket.add(YtFeedItem.Video(video)) }
+            }
+            shelf.shorts.forEach { video -> bucket.add(YtFeedItem.Short(video)) }
+            shelf.channels.forEach { channel -> bucket.add(YtFeedItem.Channel(channel)) }
+            shelf.playlists.forEach { playlist -> bucket.add(YtFeedItem.Playlist(playlist)) }
+            if (hasItems && continuation.isNullOrBlank()) continuation = shelf.continuation
+            return hasItems
+        }
+
+        fun mergeShelfRenderer(shelf: JsonObject): Boolean =
+            merge(parseShelf("shelfRenderer", shelf))
+
+        fun consumeSearchNode(node: JsonObject?) {
+            val obj = node ?: return
+            val itemSection = obj.o("itemSectionRenderer")
+            if (itemSection != null) {
+                for (el in itemSection.a("contents").orEmpty()) {
+                    val child = el as? JsonObject ?: continue
+                    if (child.o("itemSectionRenderer") != null) {
+                        consumeSearchNode(child)
+                    } else {
+                        val local = ItemBucket()
+                        consumeEntry(child, local)
+                        merge(local.toShelf(null))
+                    }
+                }
+                if (continuation.isNullOrBlank()) {
+                    continuation = continuationFromList(itemSection.a("continuations"))
+                        ?: tokenFromTrailingItem(itemSection.a("contents"))
+                }
+                return
+            }
+            val local = ItemBucket()
+            consumeEntry(obj, local)
+            val merged = merge(local.toShelf(null))
+            if (!merged && continuation.isNullOrBlank()) {
+                tokenFromContinuationItem(obj)?.let { continuation = it }
+            }
+        }
+
+        val initialShelves = root.o("contents").o("sectionListRenderer").a("contents").orEmpty()
+            .mapNotNull { (it as? JsonObject)?.o("shelfRenderer") }
+        val continuationShelves = root.o("continuationContents").o("sectionListContinuation")
+            .a("contents").orEmpty()
+            .mapNotNull { (it as? JsonObject)?.o("shelfRenderer") }
+        val shelves = if (initialShelves.isNotEmpty()) initialShelves else continuationShelves
+        if (shelves.isNotEmpty()) {
+            // The first shelf is the "Search results for ..." row. If it has no usable items fall
+            // back to the remaining shelves so cluster-only answers still produce results.
+            if (!mergeShelfRenderer(shelves.first())) {
+                for (i in 1 until shelves.size) mergeShelfRenderer(shelves[i])
+            }
+        }
+
+        // Non-shelf continuation envelopes (item sections, clusters, action/command arrays).
+        root.o("continuationContents")?.let { cc ->
+            cc.o("itemSectionContinuation")?.let { cont ->
+                for (el in cont.a("contents").orEmpty()) consumeSearchNode(el as? JsonObject)
+                if (continuation.isNullOrBlank()) {
+                    continuation = continuationFromList(cont.a("continuations"))
+                        ?: tokenFromTrailingItem(cont.a("contents"))
+                }
+            }
+        }
+        if (shelves.isEmpty()) {
+            for (el in root.o("contents").o("sectionListRenderer").a("contents").orEmpty()) {
+                val section = el as? JsonObject ?: continue
+                if (section.o("shelfRenderer") != null) continue
+                consumeSearchNode(section.o("richSectionRenderer")?.o("content") ?: section)
+            }
+        }
+        for (items in continuationItemArrays(root)) {
+            for (el in items) {
+                val obj = el as? JsonObject ?: continue
+                val itemSection = obj.o("itemSectionRenderer")
+                if (itemSection != null) {
+                    consumeSearchNode(obj)
+                } else {
+                    obj.o("shelfRenderer")?.let { shelf -> mergeShelfRenderer(shelf) }
+                }
+            }
+        }
+        if (continuation.isNullOrBlank()) {
+            continuation = runCatching { findFeedContinuation(root) }.getOrNull()
+        }
+        return bucket.toSearchResults(continuation)
+    }
+
+    /**
+     * Parses a TV (`TVHTML5`) channel browse response (home or row continuation) into a
+     * [YtChannelPage]. The TV channel surface serves a `channelHeaderRenderer` plus rows of
+     * `tileRenderer` items (videos, Shorts, playlists, channels) rather than WEB-style tabs; any
+     * `tvSecondaryNavRenderer`/classic tabs present are still parsed. Row continuations are
+     * exposed as the page continuation (preferring the "Videos" row when available).
+     */
+    fun parseChannel(root: JsonObject, channelId: String): YtChannelPage {
+        val tvContent = root.o("contents").o("tvBrowseRenderer").o("content")
+        val surface = tvContent.o("tvSurfaceContentRenderer")
+        val header = surface.o("header").o("channelHeaderRenderer")
+        var title = (header.o("title")).ytText()?.cleanOrNull().orEmpty()
+        var avatarUrl = header.o("avatar").a("thumbnails").lastThumbnailUrl()?.let(::cleanUrl)
+            ?: thumbUrl(header.o("avatar")) ?: header.o("avatar").ytThumbnailUrl()?.let(::cleanUrl)
+        var bannerUrl = header.o("backgroundImage").a("thumbnails").lastThumbnailUrl()?.let(::cleanUrl)
+            ?: thumbUrl(header.o("backgroundImage"))
+        var handle: String? = null
+        var subscriberText: String? = null
+        var videoCountText: String? = null
+        var description: String? = null
+
+        for (el in header.o("subtitle").o("lineRenderer").a("items").orEmpty()) {
+            val item = (el as? JsonObject)?.o("lineItemRenderer") ?: continue
+            val text = (item.o("text")).ytText()?.cleanOrNull() ?: continue
+            when {
+                text.startsWith("@") -> if (handle == null) handle = text
+                text.contains("subscriber", ignoreCase = true) ->
+                    if (subscriberText == null) subscriberText = text
+                text.contains("video", ignoreCase = true) && text.any { it.isDigit() } ->
+                    if (videoCountText == null) videoCountText = text
+            }
+        }
+
+        val selectable = header.o("selectableDescription").o("selectableTextRenderer")
+        val fullDescription = selectable.o("onSelectCommand")
+            .o("showEngagementPanelEndpoint")
+            .o("engagementPanel")
+            .o("engagementPanelSectionListRenderer")
+            .o("content")
+            .o("aboutChannelViewModel")
+            .s("description")
+            ?.cleanOrNull()
+        val compactDescription = (selectable.o("compactDescription")).ytText()?.cleanOrNull()
+            ?.substringBefore("...more")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        description = fullDescription ?: compactDescription
+        root.o("metadata").o("channelMetadataRenderer")?.let { meta ->
+            if (title.isBlank()) title = meta.s("title")?.cleanOrNull().orEmpty()
+            if (description.isNullOrBlank()) description = meta.s("description")?.cleanOrNull()
+            if (avatarUrl.isNullOrBlank()) {
+                avatarUrl = thumbUrl(meta.o("avatar")) ?: meta.o("avatar").ytThumbnailUrl()?.let(::cleanUrl)
+            }
+        }
+
+        val tabs = mutableListOf<YtChannelTab>()
+        for (tab in secondaryNavTabs(tvContent)) {
+            val tabTitle = (tab.o("title")).ytText()?.cleanOrNull() ?: continue
+            tabs += YtChannelTab(
+                title = tabTitle,
+                params = tab.o("endpoint").o("browseEndpoint").s("params")?.cleanOrNull(),
+                selected = tab.boolVal("selected") == true,
+            )
+        }
+        if (tabs.isEmpty()) {
+            val rawTabs = root.o("contents").o("twoColumnBrowseResultsRenderer").a("tabs")
+                ?: root.o("contents").o("singleColumnBrowseResultsRenderer").a("tabs")
+            for (el in rawTabs.orEmpty()) {
+                val tab = (el as? JsonObject)?.o("tabRenderer") ?: continue
+                val tabTitle = (tab.o("title")).ytText()?.cleanOrNull() ?: continue
+                tabs += YtChannelTab(
+                    title = tabTitle,
+                    params = tab.o("endpoint").o("browseEndpoint").s("params")?.cleanOrNull(),
+                    selected = tab.boolVal("selected") == true,
+                )
+            }
+        }
+
+        val feed = parse(root)
+        val videos = LinkedHashMap<String, YtVideoItem>()
+        val shorts = LinkedHashMap<String, YtVideoItem>()
+        val playlists = LinkedHashMap<String, YtPlaylistItem>()
+        for (shelf in feed.shelves) {
+            for (video in shelf.videos) {
+                if (video.videoId.isNotBlank() && video.videoId !in videos) videos[video.videoId] = video
+            }
+            for (short in shelf.shorts) {
+                if (short.videoId.isNotBlank() && short.videoId !in shorts) shorts[short.videoId] = short
+            }
+            for (playlist in shelf.playlists) {
+                if (playlist.playlistId.isNotBlank() && playlist.playlistId !in playlists) {
+                    playlists[playlist.playlistId] = playlist
+                }
+            }
+        }
+        val channelTitle = title.cleanOrNull().orEmpty()
+        val ownerChannelId = channelId.cleanOrNull()
+        val videoList = if (channelTitle.isNotEmpty()) {
+            videos.values.map { video ->
+                // TV channel tiles only carry metadata-line channel names (or badges like "CC");
+                // every item on a channel surface belongs to this channel.
+                video.copy(
+                    channelName = channelTitle,
+                    channelId = video.channelId?.takeIf { it.startsWith("UC") } ?: ownerChannelId,
+                )
+            }
+        } else {
+            videos.values.toList()
+        }
+        val shortList = if (channelTitle.isNotEmpty()) {
+            shorts.values.map { short ->
+                short.copy(
+                    channelName = channelTitle,
+                    channelId = short.channelId?.takeIf { it.startsWith("UC") } ?: ownerChannelId,
+                )
+            }
+        } else {
+            shorts.values.toList()
+        }
+        // TV channel pages serve one mixed surface of rows without WEB-style tab metadata.
+        // Expose the standard tabs so the OneTube channel UI can filter that content client-side
+        // (and fetch the same TV surface with the tab params when the user switches).
+        if (tabs.isEmpty() && (header != null || videoList.isNotEmpty() || shortList.isNotEmpty() ||
+                playlists.isNotEmpty())
+        ) {
+            tabs += YtChannelTab(title = "Videos", params = CHANNEL_VIDEOS_PARAMS, selected = true)
+            tabs += YtChannelTab(title = "Shorts", params = CHANNEL_SHORTS_PARAMS)
+            tabs += YtChannelTab(title = "Playlists", params = CHANNEL_PLAYLISTS_PARAMS)
+        }
+        val selectedTab = tabs.firstOrNull { it.selected }?.title
+        return YtChannelPage(
+            channelId = channelId,
+            title = channelTitle,
+            avatarUrl = avatarUrl,
+            bannerUrl = bannerUrl,
+            handle = handle,
+            subscriberText = subscriberText,
+            videoCountText = videoCountText,
+            description = description,
+            tabs = tabs,
+            selectedTab = selectedTab,
+            videos = videoList,
+            shorts = shortList,
+            playlists = playlists.values.toList(),
+            continuation = feed.continuation ?: selectChannelContinuation(feed.shelves),
+        )
+    }
+
+    /**
+     * Parses a TV (`TVHTML5`) playlist browse response (`VL<playlistId>`) or its continuation
+     * (`playlistVideoListContinuation`) into a [YtPlaylistPage]. Header data comes from
+     * `twoColumnRenderer.leftColumn.entityMetadataRenderer` (title, thumbnail, bylines, and the
+     * Information popup description); entries come from the shared TV feed parser.
+     */
+    fun parsePlaylist(root: JsonObject, playlistId: String): YtPlaylistPage {
+        val content = root.o("contents").o("tvBrowseRenderer").o("content")
+            .o("tvSurfaceContentRenderer").o("content")
+        val left = content.o("twoColumnRenderer").o("leftColumn").o("entityMetadataRenderer")
+        var title = (left.o("title")).ytText()?.cleanOrNull().orEmpty()
+        var thumbnailUrl = thumbUrl(left.o("thumbnail")) ?: left.o("thumbnail").ytThumbnailUrl()?.let(::cleanUrl)
+        var authorName: String? = null
+        var videoCountText: String? = null
+        var viewCountText: String? = null
+
+        for (lineEl in left.a("bylines").orEmpty()) {
+            val line = (lineEl as? JsonObject)?.o("lineRenderer") ?: continue
+            for (itemEl in line.a("items").orEmpty()) {
+                val item = (itemEl as? JsonObject)?.o("lineItemRenderer") ?: continue
+                val text = (item.o("text")).ytText()?.cleanOrNull() ?: continue
+                for (piece in text.split("•", "·").map { it.trim() }) {
+                    if (piece.isEmpty() || piece == "-") continue
+                    val lower = piece.lowercase()
+                    when {
+                        lower.startsWith("by ") && authorName == null ->
+                            authorName = piece.substring(3).trim().takeIf { it.isNotEmpty() }
+                        lower.contains("video") && piece.any { it.isDigit() } && videoCountText == null ->
+                            videoCountText = piece
+                        lower.contains("view") && !lower.contains("review") && viewCountText == null ->
+                            viewCountText = piece
+                    }
+                }
+            }
+        }
+        var description = collectObjects(left, "overlayMessageRenderer")
+            .firstNotNullOfOrNull { it.o("subtitle").ytText()?.cleanOrNull() }
+        root.o("metadata").o("playlistMetadataRenderer")?.let { meta ->
+            if (title.isBlank()) title = meta.s("title")?.cleanOrNull().orEmpty()
+            if (description.isNullOrBlank()) description = meta.s("description")?.cleanOrNull()
+        }
+
+        val feed = parse(root)
+        val videos = LinkedHashMap<String, YtVideoItem>()
+        for (shelf in feed.shelves) {
+            for (video in shelf.videos) {
+                if (video.videoId.isNotBlank() && video.videoId !in videos) videos[video.videoId] = video
+            }
+        }
+        val ownerName = authorName?.cleanOrNull()
+        val videoList = videos.values.map { video ->
+            if (ownerName != null && video.channelName.isBlank()) video.copy(channelName = ownerName) else video
+        }
+        val continuation = feed.continuation
+            ?: feed.shelves.firstNotNullOfOrNull { it.continuation?.cleanOrNull() }
+        return YtPlaylistPage(
+            playlistId = playlistId,
+            title = title.cleanOrNull().orEmpty(),
+            authorName = ownerName,
+            authorId = null,
+            authorAvatarUrl = null,
+            thumbnailUrl = thumbnailUrl ?: videoList.firstOrNull()?.thumbnailUrl,
+            videoCountText = videoCountText,
+            viewCountText = viewCountText,
+            description = description,
+            videos = videoList,
+            continuation = continuation,
+        )
+    }
+
+    private fun selectChannelContinuation(shelves: List<YtHomeShelf>): String? {
+        val withToken = shelves.filter { !it.continuation.isNullOrBlank() }
+        if (withToken.isEmpty()) return null
+        return withToken.firstOrNull { shelf ->
+            shelf.title?.trim().equals("Videos", ignoreCase = true)
+        }?.continuation
+            ?: withToken.firstOrNull { shelf ->
+                val lower = shelf.title?.lowercase().orEmpty()
+                shelf.videos.isNotEmpty() && (lower.contains("video") || lower.contains("upload"))
+            }?.continuation
+            ?: withToken.firstOrNull { it.videos.isNotEmpty() }?.continuation
+            ?: withToken.firstOrNull { it.shorts.isNotEmpty() || it.playlists.isNotEmpty() }?.continuation
+            ?: withToken.first().continuation
     }
 
     // ---- Content / section walking -----------------------------------------------------
@@ -466,14 +818,41 @@ internal object YouTubeAccountFeedParser {
             val parts = mutableListOf<String>()
             for (item in items) {
                 val lineItem = (item as? JsonObject)?.o("lineItemRenderer") ?: continue
-                val text = (lineItem.o("text")).ytText()?.cleanOrNull()
-                if (text != null && text != "•" && text != "·" && text != "-") parts += text
+                val textHolder = lineItem.o("text")
+                val text = (textHolder).ytText()?.cleanOrNull()
+                if (text != null && text != "•" && text != "·" && text != "-") {
+                    // TV tiles show compact counts ("1.9B") with the full "views" label only in
+                    // accessibilityData; restore "views" so view counts classify/display correctly.
+                    val accLabel = (textHolder.o("accessibility").o("accessibilityData")).s("label")
+                        ?.cleanOrNull()?.lowercase().orEmpty()
+                    val lower = text.lowercase()
+                    val hasViewsWord = lower.contains("view") || lower.contains("watch")
+                    val accHasViews = accLabel.contains("view") || accLabel.contains("watching")
+                    parts += if (accHasViews && !hasViewsWord) "$text views" else text
+                }
                 val badgeLabel = (lineItem.o("badge").o("metadataBadgeRenderer").s("label"))?.cleanOrNull()
                 if (badgeLabel != null && badgeLabel != "•" && badgeLabel != "·") parts += badgeLabel
             }
             if (parts.isNotEmpty()) out += parts
         }
         return out
+    }
+
+    /** First channel id (`UC...`) linked from a tile metadata line's text runs. */
+    private fun tileLineChannelId(meta: JsonObject?): String? {
+        val lines = meta?.a("lines") ?: return null
+        for (line in lines) {
+            val items = (line as? JsonObject)?.o("lineRenderer").a("items") ?: continue
+            for (item in items) {
+                val runs = (item as? JsonObject)?.o("lineItemRenderer").o("text").a("runs") ?: continue
+                for (run in runs) {
+                    val id = (run as? JsonObject)?.o("navigationEndpoint")
+                        .o("browseEndpoint").s("browseId")?.cleanOrNull()
+                    if (id != null && id.startsWith("UC")) return id
+                }
+            }
+        }
+        return null
     }
 
     private fun classifyTileLines(lines: List<List<String>>): TileLineInfo {
@@ -558,6 +937,7 @@ internal object YouTubeAccountFeedParser {
         val playlistId = watch.s("playlistId")?.cleanOrNull() ?: menuPlaylistId(menu)
         val onSelectBrowse = browse.s("browseId")?.cleanOrNull()
         val menuBrowse = menuBrowseId(menu)
+        val lineChannel = tileLineChannelId(metadata) ?: tileLineChannelId(overlayMeta)
         val descriptionSnippet = header.o("richTextTileHeaderRenderer").a("textContent")
             ?.mapNotNull { (it as? JsonObject)?.ytText()?.cleanOrNull() }
             ?.joinToString(" ")
@@ -566,6 +946,7 @@ internal object YouTubeAccountFeedParser {
         if (videoId != null) {
             val channelId = menuBrowse?.takeIf { it.startsWith("UC") }
                 ?: onSelectBrowse?.takeIf { it.startsWith("UC") && contentType == TILE_CHANNEL }
+                ?: lineChannel
             val video = YtVideoItem(
                 videoId = videoId,
                 title = title,
@@ -744,6 +1125,8 @@ internal object YouTubeAccountFeedParser {
 
     private data class LockupBadge(val text: String, val style: String)
 
+    private data class LockupPart(val text: String, val accessibility: String?)
+
     private fun lockupThumbnail(vm: JsonObject): String? {
         val contentImage = vm.o("contentImage") ?: return null
         contentImage.o("thumbnailViewModel")?.let { tv ->
@@ -787,15 +1170,22 @@ internal object YouTubeAccountFeedParser {
         val contentType = vm.s("contentType").orEmpty().uppercase()
         val lm = vm.o("metadata").o("lockupMetadataViewModel")
         val title = (lm.o("title")).ytText()?.cleanOrNull() ?: ""
-        val rowTexts: List<List<String>> = lm.o("metadata").o("contentMetadataViewModel").a("metadataRows").orEmpty()
+        val rowParts: List<List<LockupPart>> = lm.o("metadata").o("contentMetadataViewModel")
+            .a("metadataRows").orEmpty()
             .mapNotNull { it as? JsonObject }
             .filter { it.boolVal("isSpacerRow") != true }
             .map { row ->
                 row.a("metadataParts").orEmpty().mapNotNull { part ->
-                    ((part as? JsonObject)?.o("text")).ytText()?.cleanOrNull()
+                    val partObj = part as? JsonObject ?: return@mapNotNull null
+                    val text = (partObj.o("text")).ytText()?.cleanOrNull() ?: return@mapNotNull null
+                    val accessibility = partObj.s("accessibilityLabel")?.cleanOrNull()
+                        ?: partObj.o("text").s("accessibilityLabel")?.cleanOrNull()
+                    LockupPart(text, accessibility)
                 }
             }
-        val allTexts = rowTexts.flatten()
+        val rowTexts: List<List<String>> = rowParts.map { parts -> parts.map { it.text } }
+        val allParts = rowParts.flatten()
+        val allTexts = allParts.map { it.text }
         val thumbnailUrl = lockupThumbnail(vm)
         val badges = lockupBadges(vm)
         val command = vm.o("rendererContext").o("commandContext").o("onTap").o("innertubeCommand")
@@ -806,8 +1196,11 @@ internal object YouTubeAccountFeedParser {
         val playlistId = watch.s("playlistId")?.cleanOrNull()
         val browseId = browse.s("browseId")?.cleanOrNull()
         val isShort = contentType.contains("SHORT") || reel != null
+        val isMusic = contentType.contains("MUSIC")
+        val isPlaylistType = contentType.contains("PLAYLIST") || contentType.contains("MIX") ||
+            contentType.contains("PODCAST") || contentType.contains("SHOW")
 
-        if (videoId != null) {
+        if (videoId != null && !isPlaylistType) {
             val channelName = rowTexts.firstOrNull()?.firstOrNull()
                 ?: allTexts.firstOrNull { text ->
                     !text.contains("view", ignoreCase = true) && !text.contains("ago", ignoreCase = true) &&
@@ -817,22 +1210,55 @@ internal object YouTubeAccountFeedParser {
             val channelId = browseId?.takeIf { it.startsWith("UC") }
                 ?: lm.o("image").o("decoratedAvatarViewModel").o("rendererContext").o("commandContext")
                     .o("onTap").o("innertubeCommand").o("browseEndpoint").s("browseId")?.cleanOrNull()
-            val metaRow = rowTexts.getOrNull(1)
-            val viewsText = metaRow?.getOrNull(0)?.takeUnless { it.equals(channelName, ignoreCase = true) }
-                ?: allTexts.firstOrNull { it.contains("view", ignoreCase = true) || it.contains("watch", ignoreCase = true) }
-            val publishedText = metaRow?.getOrNull(1)
-                ?: allTexts.firstOrNull {
-                    it.contains("ago", ignoreCase = true) || it.contains("streamed", ignoreCase = true) ||
-                        it.contains("premiere", ignoreCase = true)
+                ?: collectObjects(vm, "browseEndpoint").firstNotNullOfOrNull { endpoint ->
+                    endpoint.s("browseId")?.cleanOrNull()?.takeIf { id -> id.startsWith("UC") }
                 }
-            val isLive = badges.any { badge ->
-                badge.style.contains("LIVE") || badge.text.equals("LIVE", ignoreCase = true)
+            var viewsText: String? = null
+            var publishedText: String? = null
+            // TV search lockups put channel, views and date as parts of one row ("MrBeast",
+            // "36M", "1d ago"); WEB-style lockups split them across rows. Walk every part after
+            // the channel name and classify by visible text and accessibility label.
+            for (part in allParts.drop(1)) {
+                val text = part.text
+                val acc = part.accessibility.orEmpty()
+                val lower = text.lowercase()
+                val accLower = acc.lowercase()
+                val isViewsLabel = lower.contains("view") || lower.contains("watching") ||
+                    lower.contains("waiting") || accLower.contains("views") ||
+                    accLower.contains("watching") || accLower.contains("waiting") ||
+                    accLower.contains(" view ")
+                val isPublishedLabel = lower.contains("ago") || lower.contains("streamed") ||
+                    lower.contains("premiere") || lower.contains("scheduled") ||
+                    accLower.contains("ago") || accLower.contains("streamed") ||
+                    accLower.contains("premiere") || accLower.contains("scheduled")
+                if (isViewsLabel && viewsText == null && !isDurationText(text)) {
+                    val hasViewsWord = lower.contains("view") || lower.contains("watching") ||
+                        lower.contains("waiting")
+                    viewsText = when {
+                        hasViewsWord -> text
+                        else -> "$text views"
+                    }
+                    continue
+                }
+                if (isPublishedLabel && publishedText == null && !isDurationText(text)) {
+                    val hasPublishedWord = lower.contains("ago") || lower.contains("streamed") ||
+                        lower.contains("premiere") || lower.contains("scheduled")
+                    publishedText = if (hasPublishedWord) text else acc.takeIf { it.isNotEmpty() } ?: text
+                    continue
+                }
             }
-            val isUpcoming = !isLive && badges.any { badge ->
-                badge.style.contains("UPCOMING") || badge.style.contains("SCHEDULED") ||
-                    badge.text.contains("UPCOMING", ignoreCase = true) ||
-                    badge.text.contains("SCHEDULED", ignoreCase = true)
-            }
+            val isLive = !badges.any { it.style.contains("UPCOMING") || it.style.contains("SCHEDULED") } && (
+                badges.any { badge ->
+                    badge.style.contains("LIVE") || badge.text.equals("LIVE", ignoreCase = true)
+                } || viewsText?.contains("watching", ignoreCase = true) == true
+                )
+            val isUpcoming = !isLive && (
+                badges.any { badge ->
+                    badge.style.contains("UPCOMING") || badge.style.contains("SCHEDULED") ||
+                        badge.text.contains("UPCOMING", ignoreCase = true) ||
+                        badge.text.contains("SCHEDULED", ignoreCase = true)
+                } || viewsText?.contains("waiting", ignoreCase = true) == true
+                )
             val video = YtVideoItem(
                 videoId = videoId,
                 title = title,
@@ -863,10 +1289,7 @@ internal object YouTubeAccountFeedParser {
             )
         }
 
-        if (contentType.contains("PLAYLIST") || contentType.contains("MIX") ||
-            contentType.contains("PODCAST") || contentType.contains("SHOW") ||
-            contentId.startsWith("VL") || playlistId != null
-        ) {
+        if (isPlaylistType || contentId.startsWith("VL") || playlistId != null) {
             val pid = normalizePlaylistId(playlistId ?: contentId.removePrefix("VL"))
             if (pid.isBlank()) return null
             val channelName = rowTexts.firstOrNull()?.firstOrNull { part ->
@@ -889,13 +1312,38 @@ internal object YouTubeAccountFeedParser {
             )
         }
 
-        if (contentType.contains("VIDEO")) {
+        if (contentType.contains("VIDEO") || isMusic) {
             val channelName = rowTexts.firstOrNull()?.firstOrNull() ?: ""
-            val metaRow = rowTexts.getOrNull(1)
-            val viewsText = metaRow?.getOrNull(0)
-                ?: allTexts.firstOrNull { it.contains("view", ignoreCase = true) }
-            val publishedText = metaRow?.getOrNull(1)
-                ?: allTexts.firstOrNull { it.contains("ago", ignoreCase = true) }
+            var viewsText: String? = null
+            var publishedText: String? = null
+            for (part in allParts.drop(1)) {
+                val lower = part.text.lowercase()
+                val accLower = part.accessibility.orEmpty().lowercase()
+                if (viewsText == null && !isDurationText(part.text) && (
+                        lower.contains("view") || lower.contains("watching") ||
+                            accLower.contains("views") || accLower.contains("watching") ||
+                            accLower.contains(" view ")
+                        )
+                ) {
+                    viewsText = if (lower.contains("view") || lower.contains("watching")) {
+                        part.text
+                    } else {
+                        "${part.text} views"
+                    }
+                    continue
+                }
+                if (publishedText == null && !isDurationText(part.text) && (
+                        lower.contains("ago") || lower.contains("streamed") ||
+                            accLower.contains("ago") || accLower.contains("streamed")
+                        )
+                ) {
+                    publishedText = if (lower.contains("ago") || lower.contains("streamed")) {
+                        part.text
+                    } else {
+                        part.accessibility?.takeIf { it.isNotBlank() } ?: part.text
+                    }
+                }
+            }
             return YtFeedItem.Video(
                 YtVideoItem(
                     videoId = contentId,
@@ -1205,6 +1653,14 @@ internal object YouTubeAccountFeedParser {
                 continuation = continuation,
             )
         }
+
+        fun toSearchResults(continuation: String?): YtSearchResults = YtSearchResults(
+            videos = videos.values.toList(),
+            shorts = shorts.values.toList(),
+            channels = channels.values.toList(),
+            playlists = playlists.values.toList(),
+            continuation = continuation,
+        )
     }
 
     private fun YtHomeShelf.hasItems(): Boolean =

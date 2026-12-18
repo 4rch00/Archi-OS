@@ -59,6 +59,8 @@
 		<string>_ssdp._udp</string>
 		<string>_dms._tcp</string>
 		<string>_upnp._tcp</string>
+		<string>_googlecast._tcp</string>
+		<string>_CC1AD845._googlecast._tcp</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

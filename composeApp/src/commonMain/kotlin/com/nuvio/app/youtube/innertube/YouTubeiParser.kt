@@ -113,6 +113,19 @@ object YouTubeiParser {
         runCatching { buildCaptionTracks(json) }.getOrElse { emptyList() }
 
     /**
+     * Storyboard sprite-sheet spec from a `player` response: `storyboards.playerStoryboardSpecRenderer.spec`
+     * (falling back to the live storyboard block, or a nested renderer anywhere in the response).
+     */
+    fun parseStoryboardSpec(json: JsonObject): String? = runCatching {
+        val storyboards = json.o("storyboards") ?: return@runCatching null
+        val regular = storyboards.o("playerStoryboardSpecRenderer")
+            ?: collectObjects(storyboards, "playerStoryboardSpecRenderer").firstOrNull()
+        val live = storyboards.o("playerLiveStoryboardSpecRenderer")
+            ?: collectObjects(storyboards, "playerLiveStoryboardSpecRenderer").firstOrNull()
+        (regular?.s("spec") ?: live?.s("spec"))?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    /**
      * Parses one page of `live_chat/get_live_chat`: text messages, paid messages/stickers,
      * memberships and the pinned banner, plus the continuation token for the next poll.
      */
@@ -679,6 +692,7 @@ private fun buildWatchInfo(json: JsonObject, requestedVideoId: String): YtWatchI
         commentsCountText = YouTubeiParser.findCommentsCountText(json),
         captionTracks = YouTubeiParser.parseCaptionTracks(json),
         liveChatContinuation = YouTubeiParser.findLiveChatContinuation(json),
+        storyboardSpec = YouTubeiParser.parseStoryboardSpec(json),
     )
 }
 

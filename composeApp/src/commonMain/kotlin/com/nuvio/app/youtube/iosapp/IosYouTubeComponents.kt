@@ -120,6 +120,8 @@ internal fun IosThumbnail(
     badgeText: String? = null,
     isLive: Boolean = false,
     isUpcoming: Boolean = false,
+    previewVideo: YtVideoItem? = null,
+    previewActive: Boolean = false,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     Box(modifier.clip(shape).background(YtIosColors.surface)) {
@@ -137,6 +139,9 @@ internal fun IosThumbnail(
                 tint = YtIosColors.textMuted,
                 modifier = Modifier.size(26.dp).align(Alignment.Center),
             )
+        }
+        if (previewActive && previewVideo != null && !previewVideo.isLive && !previewVideo.isUpcoming) {
+            IosFeedPreview(video = previewVideo, modifier = Modifier.fillMaxSize())
         }
         when {
             isLive -> IosLiveBadge(Modifier.align(Alignment.BottomEnd).padding(6.dp))
@@ -173,6 +178,7 @@ internal fun IosVideoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 280.dp,
+    previewActive: Boolean = false,
 ) {
     val display = rememberDeArrowVideo(video)
     Column(
@@ -188,6 +194,8 @@ internal fun IosVideoCard(
             badgeText = video.durationText,
             isLive = video.isLive,
             isUpcoming = video.isUpcoming,
+            previewVideo = video,
+            previewActive = previewActive,
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -288,6 +296,7 @@ internal fun IosVideoRow(
     modifier: Modifier = Modifier,
     showDescriptionSnippet: Boolean = false,
     onChannelClick: (() -> Unit)? = null,
+    previewActive: Boolean = false,
 ) {
     val display = rememberDeArrowVideo(video)
     Row(
@@ -304,6 +313,8 @@ internal fun IosVideoRow(
             badgeText = video.durationText,
             isLive = video.isLive,
             isUpcoming = video.isUpcoming,
+            previewVideo = video,
+            previewActive = previewActive,
         )
         Column(Modifier.weight(1f)) {
             Text(

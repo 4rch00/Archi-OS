@@ -9,6 +9,9 @@ import ComposeApp
 final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
 
     private var playerVC: MPVPlayerViewController?
+    /// True for OneTube feed previews: keeps the player silent and leaves the audio session,
+    /// Now Playing and immersive system UI untouched (see `setMuted`).
+    private var previewMode = false
 
     func createPlayerViewController() -> UIViewController {
         return ensurePlayerViewController()
@@ -17,6 +20,7 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     private func ensurePlayerViewController() -> MPVPlayerViewController {
         if let playerVC { return playerVC }
         let vc = MPVPlayerViewController()
+        vc.feedPreviewMode = previewMode
         self.playerVC = vc
         return vc
     }
@@ -70,6 +74,7 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         subtitle: String?,
         artworkUrl: String?
     ) {
+        guard !previewMode else { return }
         ensurePlayerViewController().updateNowPlayingMetadata(
             title: title,
             subtitle: subtitle,
@@ -112,7 +117,15 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         playerVC?.configureAudioOutput(audioOutput: audioOutput)
     }
     func setPlaybackSpeed(speed: Float) { playerVC?.setSpeed(speed) }
-    func setMuted(muted: Bool) { playerVC?.setMuted(muted) }
+    func setMuted(muted: Bool) {
+        // OneTube feed previews mute right after creating the bridge, before the player view
+        // controller exists; treat that as preview mode so audio-session/Now Playing setup is
+        // skipped and the muted surface uses the null audio output.
+        if muted && playerVC == nil {
+            previewMode = true
+        }
+        playerVC?.setMuted(muted)
+    }
     func setResizeMode(mode: Int32) { playerVC?.setResize(Int(mode)) }
     func syncVideoSurfaceLayout(width: Double, height: Double) {
         playerVC?.syncVideoSurfaceLayout(size: CGSize(width: width, height: height))
@@ -282,6 +295,9 @@ final class MPVPlayerViewController: UIViewController {
 
     private let errorStateLock = NSLock()
     private var metalLayer = MetalLayer()
+    /// True for muted feed-preview surfaces: no audio session, Now Playing, remote events or
+    /// immersive system UI, and audio goes to the null output.
+    var feedPreviewMode = false
     var subtitleTextHandler: SubtitleTextHandler?
     private var usesStyledSubtitles = false
     private var styledSubtitleVisible = false
@@ -369,16 +385,23 @@ final class MPVPlayerViewController: UIViewController {
         metalLayer.wantsExtendedDynamicRangeContent = true
         metalLayer.anchorPoint = CGPoint(x: 0, y: 0)
         metalLayer.position = .zero
-        let pip = PlayerPictureInPictureController(owner: self, metalLayer: metalLayer)
-        pictureInPictureController = pip
-        view.layer.addSublayer(pip.displayLayer)
+        if !feedPreviewMode {
+            let pip = PlayerPictureInPictureController(owner: self, metalLayer: metalLayer)
+            pictureInPictureController = pip
+            view.layer.addSublayer(pip.displayLayer)
+        }
         view.layer.addSublayer(metalLayer)
         layoutMetalLayer()
 
         setupMpv()
-        activateAudioSessionForPlayback()
-        setupNotifications()
-        refreshImmersiveSystemUI()
+        if feedPreviewMode {
+            setupNotifications()
+            setMuted(true)
+        } else {
+            activateAudioSessionForPlayback()
+            setupNotifications()
+            refreshImmersiveSystemUI()
+        }
     }
 
     func setPictureInPicturePlaceholderVisible(_ visible: Bool) {
@@ -387,7 +410,9 @@ final class MPVPlayerViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        refreshImmersiveSystemUI()
+        if !feedPreviewMode {
+            refreshImmersiveSystemUI()
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -398,23 +423,27 @@ final class MPVPlayerViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        SystemUI.shared.playerDidBecomeVisible(self)
-        refreshImmersiveSystemUI()
-        becomeFirstResponder()
-        UIApplication.shared.beginReceivingRemoteControlEvents()
-        publishCachedNowPlayingInfoIfNeeded()
+        if !feedPreviewMode {
+            SystemUI.shared.playerDidBecomeVisible(self)
+            refreshImmersiveSystemUI()
+            becomeFirstResponder()
+            UIApplication.shared.beginReceivingRemoteControlEvents()
+            publishCachedNowPlayingInfoIfNeeded()
+        }
         syncVideoSurfaceLayout()
         attemptStartPendingLoad()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        SystemUI.shared.playerDidBecomeHidden(self)
+        if !feedPreviewMode {
+            SystemUI.shared.playerDidBecomeHidden(self)
+        }
         super.viewWillDisappear(animated)
     }
 
     override func didMove(toParent parent: UIViewController?) {
         super.didMove(toParent: parent)
-        if parent == nil {
+        if parent == nil && !feedPreviewMode {
             SystemUI.shared.playerDidBecomeHidden(self)
         }
     }
@@ -422,7 +451,9 @@ final class MPVPlayerViewController: UIViewController {
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         syncVideoSurfaceLayout()
-        refreshImmersiveSystemUI()
+        if !feedPreviewMode {
+            refreshImmersiveSystemUI()
+        }
         attemptStartPendingLoad()
     }
 
@@ -547,7 +578,7 @@ final class MPVPlayerViewController: UIViewController {
         // iOS can invalidate the VideoToolbox session (e.g. Notification Center during PiP).
         // FFmpeg recreates it at the next frames; keep hardware decoding meanwhile.
         checkError(mpv_set_option_string(mpv, "hwdec-software-fallback", "300"))
-        checkError(mpv_set_option_string(mpv, "ao", Self.defaultAudioOutput))
+        checkError(mpv_set_option_string(mpv, "ao", feedPreviewMode ? "null" : Self.defaultAudioOutput))
         checkError(mpv_set_option_string(mpv, "audio-channels", "auto"))
         checkError(mpv_set_option_string(mpv, "audio-fallback-to-null", "yes"))
         checkError(mpv_set_option_string(mpv, "vulkan-swap-mode", "fifo"))
@@ -732,17 +763,23 @@ final class MPVPlayerViewController: UIViewController {
 
     func playPlayback() {
         guard mpv != nil else { return }
-        publishNowPlayingForPlaybackSession()
+        if !feedPreviewMode {
+            publishNowPlayingForPlaybackSession()
+        }
         setFlag("pause", false)
         isPlayerPlaying = true
-        syncNowPlayingPlaybackState(isPlaying: true)
+        if !feedPreviewMode {
+            syncNowPlayingPlaybackState(isPlaying: true)
+        }
     }
 
     func pausePlayback() {
         guard mpv != nil else { return }
         setFlag("pause", true)
         isPlayerPlaying = false
-        syncNowPlayingPlaybackState(isPlaying: false)
+        if !feedPreviewMode {
+            syncNowPlayingPlaybackState(isPlaying: false)
+        }
     }
 
     func seekToMs(_ ms: Int64) {
@@ -1029,7 +1066,9 @@ final class MPVPlayerViewController: UIViewController {
         pictureInPictureController?.invalidate()
         pictureInPictureController = nil
         NotificationCenter.default.removeObserver(self)
-        UIApplication.shared.endReceivingRemoteControlEvents()
+        if !feedPreviewMode {
+            UIApplication.shared.endReceivingRemoteControlEvents()
+        }
         resignFirstResponder()
         pendingLoadRetryWorkItem?.cancel()
         pendingLoadRetryWorkItem = nil
@@ -1039,16 +1078,22 @@ final class MPVPlayerViewController: UIViewController {
         startupSubtitles = []
         pendingSubtitleUrl = nil
         isFileLoaded = false
-        nowPlayingController.invalidate()
+        if !feedPreviewMode {
+            nowPlayingController.invalidate()
+        }
         clearPlaybackError()
-        deactivateAudioSession()
+        if !feedPreviewMode {
+            deactivateAudioSession()
+        }
         guard let ctx = mpv else { return }
         mpv = nil  // nil first so event loop stops reading
         mpv_terminate_destroy(ctx)
     }
 
     private func activateAudioSessionForPlayback() {
-        audioSessionController.activate()
+        if !feedPreviewMode {
+            audioSessionController.activate()
+        }
     }
 
     private func deactivateAudioSession() {
@@ -1080,12 +1125,13 @@ final class MPVPlayerViewController: UIViewController {
         currentSpeed = Float(speed > 0 ? speed : 1.0)
 
         let shouldPublishNowPlayingState = !isPlayerLoading || isPlayerPlaying || durationMs > 0 || positionMs > 0
-        if shouldPublishNowPlayingState {
+        if !feedPreviewMode && shouldPublishNowPlayingState {
             syncNowPlayingPlaybackState(isPlaying: isPlayerPlaying)
         }
     }
 
     private func syncNowPlayingPlaybackState(isPlaying: Bool, force: Bool = false) {
+        guard !feedPreviewMode else { return }
         pictureInPictureController?.updatePlaybackState()
         nowPlayingController.syncPlayback(
             positionMs: positionMs,
@@ -1149,6 +1195,7 @@ final class MPVPlayerViewController: UIViewController {
         subtitle: String?,
         artworkUrl: String?
     ) {
+        guard !feedPreviewMode else { return }
         cachedNowPlayingMetadata = CachedNowPlayingMetadata(
             title: title,
             subtitle: subtitle,
@@ -1177,6 +1224,7 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     private func publishNowPlayingForPlaybackSession() {
+        guard !feedPreviewMode else { return }
         activateAudioSessionForPlayback()
         if isViewLoaded, view.window != nil {
             becomeFirstResponder()

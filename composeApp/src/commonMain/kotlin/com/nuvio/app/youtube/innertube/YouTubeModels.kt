@@ -99,6 +99,8 @@ data class YtWatchInfo(
     val captionTracks: List<YtCaptionTrack> = emptyList(),
     /** Continuation token that opens the live chat of a live stream (from the conversation bar). */
     val liveChatContinuation: String? = null,
+    /** Storyboard sprite-sheet spec if the response carried `storyboards.playerStoryboardSpecRenderer.spec`. */
+    val storyboardSpec: String? = null,
 )
 
 /**

@@ -146,6 +146,7 @@ object YouTubeAccountFeeds {
             subscriptionsCache = null
             homeBrowseId = null
         }
+        YouTubeAccountPages.invalidate()
     }
 
     // ---- Internals ---------------------------------------------------------------------

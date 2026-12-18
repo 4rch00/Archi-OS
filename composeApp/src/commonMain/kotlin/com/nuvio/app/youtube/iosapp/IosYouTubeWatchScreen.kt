@@ -3,6 +3,8 @@ package com.nuvio.app.youtube.iosapp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -57,15 +60,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -78,6 +85,8 @@ import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.youtube.YouTubeProgress
 import com.nuvio.app.youtube.YouTubeSettings
 import com.nuvio.app.youtube.YouTubeSponsorBlock
+import com.nuvio.app.youtube.OneTubeStoryboards
+import com.nuvio.app.youtube.YtStoryboard
 import com.nuvio.app.youtube.innertube.YtCaptionTrack
 import com.nuvio.app.youtube.innertube.YtComment
 import com.nuvio.app.youtube.innertube.YtLiveChatMessage
@@ -88,6 +97,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
@@ -153,6 +163,20 @@ internal fun IosYouTubeWatchScreen(
     // Caption tracks come from the player response, separately from the watch metadata.
     LaunchedEffect(videoId) {
         state.loadCaptions()
+    }
+
+    // Seek-preview storyboard: watch metadata usually carries no sprite spec, so it is fetched
+    // from the player response in the background. Live/upcoming streams have no preview.
+    var storyboard by remember(videoId) { mutableStateOf<YtStoryboard?>(null) }
+    LaunchedEffect(videoId, state.info, state.loading) {
+        val info = state.info
+        if (info != null && (info.isLive || info.isUpcoming)) {
+            storyboard = null
+            return@LaunchedEffect
+        }
+        // Wait for watch metadata (which knows if the stream is live/upcoming) before fetching.
+        if (info == null && state.loading) return@LaunchedEffect
+        storyboard = OneTubeStoryboards.load(videoId, info?.storyboardSpec)
     }
 
     // Poll live chat while its panel is open, following the continuation token the API returns.
@@ -241,6 +265,7 @@ internal fun IosYouTubeWatchScreen(
                     startPositionMs = startPositionMs,
                     selectedAudioTrackId = selectedAudioTrackId,
                     audioTrackController = audioTrackController,
+                    storyboard = if (state.info?.isLive == true || state.info?.isUpcoming == true) null else storyboard,
                     relatedNext = state.related.firstOrNull(),
                     subtitleTrack = state.subtitleTrack,
                     captionsActive = state.selectedCaptionKey != null && state.subtitleError == null,
@@ -707,6 +732,7 @@ private fun IosWatchPlayer(
     startPositionMs: Long,
     selectedAudioTrackId: String?,
     audioTrackController: IosAudioTrackController,
+    storyboard: YtStoryboard?,
     relatedNext: YtVideoItem?,
     subtitleTrack: OneTubeSubtitleTrack?,
     captionsActive: Boolean,
@@ -785,6 +811,7 @@ private fun IosWatchPlayer(
                     startPositionMs = startPositionMs,
                     selectedAudioTrackId = selectedAudioTrackId,
                     audioTrackController = audioTrackController,
+                    storyboard = storyboard,
                     relatedNext = relatedNext,
                     isLive = isLive,
                     subtitleTrack = subtitleTrack,
@@ -839,6 +866,7 @@ private fun IosReadyPlayer(
     startPositionMs: Long,
     selectedAudioTrackId: String?,
     audioTrackController: IosAudioTrackController,
+    storyboard: YtStoryboard?,
     relatedNext: YtVideoItem?,
     isLive: Boolean,
     subtitleTrack: OneTubeSubtitleTrack?,
@@ -856,6 +884,8 @@ private fun IosReadyPlayer(
     val controller = remember(videoId) { OneTubePlayerController() }
     var playerState by remember(videoId) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
     var playWhenReady by remember(videoId) { mutableStateOf(true) }
+    // Target time while the user is scrubbing the seek bar; drives the storyboard preview bubble.
+    var scrubPositionMs by remember(videoId) { mutableStateOf<Long?>(null) }
     // Resume position handed to the surface; updated to the live position before an audio switch
     // so reloading with another audio URL continues where playback was.
     var audioResumePositionMs by remember(videoId) { mutableStateOf(startPositionMs) }
@@ -1155,7 +1185,12 @@ private fun IosReadyPlayer(
                 IosPlayerSeekBar(
                     positionMs = playerState.positionMs,
                     durationMs = playerState.durationMs,
-                    onSeek = { targetMs -> controller.seek(targetMs) },
+                    onScrub = { positionMs -> scrubPositionMs = positionMs },
+                    onScrubEnd = { scrubPositionMs = null },
+                    onSeek = { targetMs ->
+                        scrubPositionMs = null
+                        controller.seek(targetMs)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(4.dp))
@@ -1191,6 +1226,19 @@ private fun IosReadyPlayer(
                     Spacer(Modifier.weight(1f))
                 }
             }
+        }
+
+        // Storyboard thumbnail + target time above the seek bar while the user scrubs.
+        val scrubMs = scrubPositionMs
+        if (error == null && scrubMs != null && playerState.durationMs > 0L) {
+            IosSeekPreviewBubble(
+                positionMs = scrubMs,
+                durationMs = playerState.durationMs,
+                storyboard = storyboard,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = (-80).dp),
+            )
         }
     }
 }
@@ -1288,30 +1336,69 @@ private fun IosPlayerChip(
     }
 }
 
-/** Thin progress bar; tapping seeks to that point (disabled for live streams without a duration). */
+/**
+ * Thin progress bar: press/tap to seek to that point and drag to scrub. While pressed, [onScrub]
+ * reports the target time so the storyboard preview bubble can follow the finger; [onSeek] fires
+ * on release (disabled for live streams without a duration).
+ */
 @Composable
 private fun IosPlayerSeekBar(
     positionMs: Long,
     durationMs: Long,
+    onScrub: (Long) -> Unit,
+    onScrubEnd: () -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fraction = if (durationMs > 0L) {
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val latestDurationMs = rememberUpdatedState(durationMs)
+    val latestOnScrub = rememberUpdatedState(onScrub)
+    val latestOnScrubEnd = rememberUpdatedState(onScrubEnd)
+    val latestOnSeek = rememberUpdatedState(onSeek)
+    val fraction = dragFraction ?: if (durationMs > 0L) {
         (positionMs.toDouble() / durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
     } else {
         0f
     }
-    var barWidthPx by remember { mutableStateOf(0) }
-    val latestOnSeek = rememberUpdatedState(onSeek)
     Box(
         modifier
-            .height(18.dp)
-            .onSizeChanged { barWidthPx = it.width }
+            .height(24.dp)
             .pointerInput(durationMs) {
-                detectTapGestures { offset ->
-                    if (durationMs > 0L && barWidthPx > 0) {
-                        val targetFraction = (offset.x / barWidthPx.toFloat()).coerceIn(0f, 1f)
-                        latestOnSeek.value((targetFraction.toDouble() * durationMs.toDouble()).toLong())
+                if (durationMs <= 0L) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val width = size.width
+                    val totalMs = latestDurationMs.value
+                    if (width <= 0 || totalMs <= 0L) return@awaitEachGesture
+                    fun fractionAt(x: Float): Float = (x / width.toFloat()).coerceIn(0f, 1f)
+                    fun msAt(f: Float): Long =
+                        (f.toDouble() * totalMs.toDouble()).toLong().coerceIn(0L, totalMs)
+                    var f = fractionAt(down.position.x)
+                    dragFraction = f
+                    latestOnScrub.value(msAt(f))
+                    down.consume()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                val target = msAt(f)
+                                dragFraction = null
+                                latestOnScrubEnd.value()
+                                if (change != null) {
+                                    change.consume()
+                                    latestOnSeek.value(target)
+                                }
+                                break
+                            }
+                            f = fractionAt(change.position.x)
+                            dragFraction = f
+                            latestOnScrub.value(msAt(f))
+                            change.consume()
+                        }
+                    } finally {
+                        dragFraction = null
+                        latestOnScrubEnd.value()
                     }
                 }
             },
@@ -1331,6 +1418,118 @@ private fun IosPlayerSeekBar(
                 .clip(RoundedCornerShape(50))
                 .background(YtIosColors.accent),
         )
+    }
+}
+
+/**
+ * Preview bubble shown above the seek bar while scrubbing: the storyboard cell for the target
+ * time (when available), cropped from its sprite sheet, with the timestamp overlaid at the bottom.
+ */
+@Composable
+private fun IosSeekPreviewBubble(
+    positionMs: Long,
+    durationMs: Long,
+    storyboard: YtStoryboard?,
+    modifier: Modifier = Modifier,
+) {
+    val fraction = if (durationMs > 0L) {
+        (positionMs.toDouble() / durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val frame = storyboard?.frameAt(positionMs)
+    val aspect = if (frame != null && frame.cellWidth > 0 && frame.cellHeight > 0) {
+        (frame.cellWidth.toFloat() / frame.cellHeight.toFloat()).coerceIn(1.2f, 2.4f)
+    } else {
+        16f / 9f
+    }
+    val previewWidth = 128.dp
+    val previewHeight = (previewWidth.value / aspect).dp
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp)
+            .height(previewHeight),
+    ) {
+        val containerWidthPx = constraints.maxWidth.toFloat()
+        val bubbleWidthPx = with(density) { previewWidth.toPx() }
+        val maxOffsetPx = (containerWidthPx - bubbleWidthPx).coerceAtLeast(0f)
+        val targetX = (fraction * containerWidthPx - bubbleWidthPx / 2f).coerceIn(0f, maxOffsetPx)
+        val usableFrame = frame != null && frame.cellWidth > 0 && frame.cellHeight > 0
+        if (!usableFrame) {
+            // No storyboard (live, upcoming, or a failed lookup): show just the target time.
+            val pillWidthPx = with(density) { 56.dp.toPx() }
+            val pillX = (fraction * containerWidthPx - pillWidthPx / 2f)
+                .coerceIn(0f, (containerWidthPx - pillWidthPx).coerceAtLeast(0f))
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .offset { IntOffset(pillX.roundToInt(), 0) }
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.82f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = ytFormatTime(positionMs),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+            return@BoxWithConstraints
+        }
+        val shape = RoundedCornerShape(10.dp)
+        val storyboardFrame = frame ?: return@BoxWithConstraints
+        Box(
+            Modifier
+                .offset { IntOffset(targetX.roundToInt(), 0) }
+                .width(previewWidth)
+                .height(previewHeight)
+                .clip(shape)
+                .background(YtIosColors.surfaceRaised)
+                .border(1.dp, YtIosColors.border, shape),
+        ) {
+            Box(Modifier.fillMaxSize().clipToBounds()) {
+                AsyncImage(
+                    model = storyboardFrame.sheetUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.layout { measurable, constraints ->
+                        // Lay the sprite sheet out at full size (cols/rows cells), then place it
+                        // so the cell for the target time sits at the top-left of the bubble.
+                        val cellW = constraints.maxWidth.coerceAtLeast(1)
+                        val cellH = constraints.maxHeight.coerceAtLeast(1)
+                        val sheetW = cellW * storyboardFrame.cols.coerceAtLeast(1)
+                        val sheetH = cellH * storyboardFrame.rows.coerceAtLeast(1)
+                        val placeable = measurable.measure(Constraints.fixed(sheetW, sheetH))
+                        layout(cellW, cellH) {
+                            placeable.placeRelative(
+                                -storyboardFrame.col * cellW,
+                                -storyboardFrame.row * cellH,
+                            )
+                        }
+                    },
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 5.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.78f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = ytFormatTime(positionMs),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

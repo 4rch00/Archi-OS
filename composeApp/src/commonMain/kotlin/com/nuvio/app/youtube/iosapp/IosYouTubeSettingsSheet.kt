@@ -113,6 +113,15 @@ internal fun IosYouTubeSettingsSheet(
                         },
                     )
                     IosSettingsDivider()
+                    IosSettingsSwitchRow(
+                        title = "Preview videos in feeds",
+                        description = "Play a short muted preview on the video in view in Home and Search.",
+                        checked = YouTubeSettings.feedPreview(),
+                        onCheckedChange = { on ->
+                            changed { YouTubeSettings.setFeedPreview(on) }
+                        },
+                    )
+                    IosSettingsDivider()
                     val height = YouTubeSettings.preferredHeight()
                     val choices = YouTubeSettings.qualityChoices
                     IosSettingsValueRow(

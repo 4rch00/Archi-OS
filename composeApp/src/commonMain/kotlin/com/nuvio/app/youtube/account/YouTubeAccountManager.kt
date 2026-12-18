@@ -470,6 +470,25 @@ object YouTubeAccountManager {
         }
     }
 
+    /**
+     * Authorised TV `search` request (`youtubei/v1/search`), matching MediaServiceCore's
+     * `SearchApiHelper`: `query` (+ optional `params`, e.g. the Shorts filter) for the first
+     * page, or `continuation` for later pages.
+     */
+    suspend fun tvSearch(
+        query: String? = null,
+        params: String? = null,
+        continuation: String? = null,
+    ): JsonObject = tvPostAuthorized("search") {
+        val token = continuation?.takeIf { it.isNotBlank() }
+        if (token != null) {
+            put("continuation", token)
+        } else {
+            query?.takeIf { it.isNotBlank() }?.let { put("query", it) }
+            params?.takeIf { it.isNotBlank() }?.let { put("params", it) }
+        }
+    }
+
     suspend fun tvLike(videoId: String, liked: Boolean): JsonObject =
         tvPostAuthorized(if (liked) "like/like" else "like/removelike") {
             putJsonObject("target") { put("videoId", videoId) }

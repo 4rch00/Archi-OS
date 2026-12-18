@@ -42,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -49,16 +50,21 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
@@ -145,6 +151,7 @@ fun IosYouTubeScreen(
     }
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
     val hideShorts = remember(settingsRevision) { YouTubeSettings.hideShorts() }
+    val feedPreview = remember(settingsRevision) { YouTubeSettings.feedPreview() }
 
     var lastAccountKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(accountKey) {
@@ -361,6 +368,7 @@ fun IosYouTubeScreen(
                             bottomPadding = bottomPadding,
                             continueWatching = continueEntries,
                             hideShorts = hideShorts,
+                            previewEnabled = feedPreview,
                             signedIn = signedIn,
                             subscriptionsState = subscriptionsState,
                             onOpenSubscriptions = {
@@ -384,6 +392,7 @@ fun IosYouTubeScreen(
                             state = searchState,
                             bottomPadding = bottomPadding,
                             hideShorts = hideShorts,
+                            previewEnabled = feedPreview,
                             onQueryChange = { searchState.onQueryEdited(it) },
                             onSubmit = { rawQuery -> scope.launch { searchState.search(rawQuery) } },
                             onLoadMore = { scope.launch { searchState.loadMore() } },
@@ -673,6 +682,7 @@ private fun IosHomeTab(
     bottomPadding: Dp,
     continueWatching: List<YouTubeProgress.YouTubeContinueEntry>,
     hideShorts: Boolean,
+    previewEnabled: Boolean,
     signedIn: Boolean,
     subscriptionsState: IosSubscriptionsState,
     onOpenSubscriptions: () -> Unit,
@@ -714,6 +724,18 @@ private fun IosHomeTab(
         }
     }
 
+    // Active-card preview: track the bounds of the Home list and each video row so the topmost
+    // mostly-visible row/card is chosen once both the list and its rows stop scrolling.
+    val rowTrackers = remember { mutableStateMapOf<Int, IosHomeRowTracker>() }
+    var listBounds by remember { mutableStateOf(Rect.Zero) }
+    val activePreviewKey by rememberIosActivePreviewKey(
+        enabled = previewEnabled,
+        isScrolling = {
+            listState.isScrollInProgress || rowTrackers.values.any { it.state.isScrollInProgress }
+        },
+        candidates = { iosHomePreviewCandidates(listBounds, rowTrackers) },
+    )
+
     when {
         state.shelves.isEmpty() && state.error != null -> IosErrorState(
             message = state.error.orEmpty(),
@@ -735,7 +757,9 @@ private fun IosHomeTab(
         )
         else -> LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { listBounds = it.boundsInRoot() },
             contentPadding = PaddingValues(top = 2.dp, bottom = bottomPadding + 24.dp),
         ) {
             if (state.error != null) {
@@ -767,10 +791,14 @@ private fun IosHomeTab(
                     )
                 }
             }
-            itemsIndexed(state.shelves, key = { index, _ -> "home-shelf-$index" }) { _, shelf ->
+            itemsIndexed(state.shelves, key = { index, _ -> "home-shelf-$index" }) { index, shelf ->
                 IosHomeShelfSection(
                     shelf = shelf,
+                    shelfIndex = index,
+                    rowTrackers = rowTrackers,
                     hideShorts = hideShorts,
+                    previewEnabled = previewEnabled,
+                    activePreviewKey = activePreviewKey,
                     onOpenVideo = onOpenVideo,
                     onOpenChannel = onOpenChannel,
                     onOpenPlaylist = onOpenPlaylist,
@@ -793,13 +821,31 @@ private fun IosHomeTab(
 @Composable
 private fun IosHomeShelfSection(
     shelf: YtHomeShelf,
+    shelfIndex: Int,
+    rowTrackers: SnapshotStateMap<Int, IosHomeRowTracker>,
     hideShorts: Boolean,
+    previewEnabled: Boolean,
+    activePreviewKey: String?,
     onOpenVideo: (YtVideoItem) -> Unit,
     onOpenChannel: (YtChannelItem) -> Unit,
     onOpenPlaylist: (YtPlaylistItem) -> Unit,
     onOpenShorts: (List<YtVideoItem>, Int, String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val rowState = rememberLazyListState()
+    val tracker = remember(shelfIndex) { IosHomeRowTracker(rowState) }
+    val hasVideoRow = shelf.videos.isNotEmpty()
+    DisposableEffect(shelfIndex, tracker, hasVideoRow) {
+        if (hasVideoRow) {
+            rowTrackers[shelfIndex] = tracker
+        } else {
+            tracker.bounds = Rect.Zero
+            if (rowTrackers[shelfIndex] === tracker) rowTrackers.remove(shelfIndex)
+        }
+        onDispose {
+            if (rowTrackers[shelfIndex] === tracker) rowTrackers.remove(shelfIndex)
+        }
+    }
     val showShorts = shelf.shorts.isNotEmpty() && !hideShorts
     Column(modifier.fillMaxWidth()) {
         if (!shelf.title.isNullOrBlank()) {
@@ -811,14 +857,18 @@ private fun IosHomeShelfSection(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val cardWidth = (maxWidth * 0.78f).coerceIn(220.dp, 330.dp)
                 LazyRow(
+                    state = rowState,
+                    modifier = Modifier.onGloballyPositioned { tracker.bounds = it.boundsInRoot() },
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(shelf.videos, key = { video -> "home-video-${video.videoId}" }) { video ->
+                    items(shelf.videos, key = { video -> iosHomeVideoKey(shelfIndex, video) }) { video ->
+                        val key = iosHomeVideoKey(shelfIndex, video)
                         IosVideoCard(
                             video = video,
                             onClick = { onOpenVideo(video) },
                             width = cardWidth,
+                            previewActive = previewEnabled && activePreviewKey == key,
                         )
                     }
                 }
@@ -1023,6 +1073,7 @@ private fun IosSearchTab(
     state: IosSearchState,
     bottomPadding: Dp,
     hideShorts: Boolean,
+    previewEnabled: Boolean,
     onQueryChange: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onLoadMore: () -> Unit,
@@ -1119,6 +1170,7 @@ private fun IosSearchTab(
                         results = results,
                         filter = state.filter,
                         hideShorts = hideShorts,
+                        previewEnabled = previewEnabled,
                         loadingMore = state.loadingMore,
                         loadMoreError = state.loadMoreError,
                         bottomPadding = bottomPadding,
@@ -1436,6 +1488,7 @@ private fun IosSearchResultsList(
     results: YtSearchResults,
     filter: IosSearchFilter,
     hideShorts: Boolean,
+    previewEnabled: Boolean,
     loadingMore: Boolean,
     loadMoreError: String?,
     bottomPadding: Dp,
@@ -1454,6 +1507,11 @@ private fun IosSearchResultsList(
             total > 0 && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= total - 2
         }
     }
+    val activePreviewKey by rememberIosActivePreviewKey(
+        enabled = previewEnabled,
+        isScrolling = { listState.isScrollInProgress },
+        candidates = { listState.iosPreviewCandidates("v:search-") },
+    )
     // The active filter only decides which sections are drawn; the full accumulated result
     // stays intact so pagination (continuation pages) keeps appending across the filter.
     val showVideos = filter == IosSearchFilter.All || filter == IosSearchFilter.Videos
@@ -1479,11 +1537,13 @@ private fun IosSearchResultsList(
             item(key = "search-videos-header") {
                 IosSectionHeader(title = "Videos")
             }
-            items(results.videos, key = { video -> "search-video-${video.videoId}" }) { video ->
+            items(results.videos, key = { video -> iosSearchVideoKey(video) }) { video ->
                 val channelId = video.channelId?.takeIf { it.isNotBlank() }
+                val key = iosSearchVideoKey(video)
                 IosVideoRow(
                     video = video,
                     showDescriptionSnippet = true,
+                    previewActive = previewEnabled && activePreviewKey == key,
                     onClick = { onOpenVideo(video) },
                     onChannelClick = if (channelId != null) {
                         {

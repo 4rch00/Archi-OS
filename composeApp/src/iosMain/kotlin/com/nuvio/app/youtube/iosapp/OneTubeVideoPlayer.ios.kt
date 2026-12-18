@@ -80,6 +80,7 @@ actual fun OneTubeVideoSurface(
     val latestOnState = rememberUpdatedState(onState)
     val latestOnEnded = rememberUpdatedState(onEnded)
     val latestPlayWhenReady = rememberUpdatedState(playWhenReady)
+    val feedPreview = remember(controller) { controller.feedPreview }
     val bridge = remember { NuvioPlayerBridgeFactory.create() }
     val headersJson = remember(headers) { encodeOneTubeBridgeHeaders(headers) }
     val sourceKey = remember(videoUrl, audioUrl, headersJson) {
@@ -93,6 +94,13 @@ actual fun OneTubeVideoSurface(
         }
         Box(modifier.background(Color.Black)) { }
         return
+    }
+
+    // Feed previews: mute before the player view controller is created. The iOS bridge treats a
+    // pre-creation mute as preview mode, so it routes audio to the null output and leaves the
+    // shared audio session, Now Playing and system UI untouched.
+    if (feedPreview) {
+        remember(bridge) { runCatching { bridge.setMuted(true) } }
     }
 
     var loadedSourceKey by remember(bridge) { mutableStateOf<String?>(null) }
@@ -142,6 +150,11 @@ actual fun OneTubeVideoSurface(
             headersJson = headersJson,
             subtitlesJson = startupSubtitles,
         )
+        if (feedPreview) {
+            // The view controller exists now that the load request is queued; make sure the
+            // preview stays muted even if the optional preview-mode hook above was unavailable.
+            runCatching { bridge.setMuted(true) }
+        }
         startupSubtitlesKey = startupSubtitles.orEmpty()
         // Wait until mpv has the file loaded before seeking; a seek sent earlier is dropped.
         if (startPositionMs > 0L) {

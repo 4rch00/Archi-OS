@@ -24,6 +24,12 @@ class OneTubePlayerController {
     var seekTo: ((Long) -> Unit)? = null
     var restart: (() -> Unit)? = null
 
+    /**
+     * Set before composing the surface for a muted feed preview: the iOS surface starts muted
+     * and skips audio-session/Now Playing setup so it never disturbs other playback.
+     */
+    var feedPreview: Boolean = false
+
     fun togglePlay() {
         playPause?.invoke()
     }

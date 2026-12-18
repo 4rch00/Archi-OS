@@ -1,5 +1,6 @@
 package com.nuvio.app.cast
 
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.cast.CastHost
 import com.nuvio.app.features.cast.CastLoad
 import com.nuvio.app.features.cast.CastUi
@@ -15,6 +16,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import platform.UIKit.UIAlertAction
 import platform.UIKit.UIAlertActionStyleCancel
 import platform.UIKit.UIAlertActionStyleDefault
@@ -25,13 +29,14 @@ import platform.UIKit.UIViewController
 
 /**
  * Installs the Cast host hooks for iOS: DLNA/UPnP discovery and casting to MediaRenderers on the
- * local network, with a native alert-based TV picker. The shared [DlnaCast] core does the
- * description fetching and SOAP work over Ktor, so once a TV is chosen the shared player's cast
- * overlay and controls work on iOS too.
+ * local network, plus Google Cast (Chromecast) when the Cast SDK bridge is registered by the Swift
+ * app (`GoogleCastBridgeImpl`). The shared [DlnaCast] core does the description fetching and SOAP
+ * work over Ktor, so once a TV or Chromecast is chosen the shared player's cast overlay and
+ * controls work on iOS too.
  *
- * Only DLNA renderers are found (Google Cast's iOS SDK is not integrated). Loopback / phone-local
- * streams and streams needing provider headers are relayed over the phone's Wi-Fi address by
- * [IosCastRelay]; plain public http(s) links are handed to the renderer directly.
+ * Loopback / phone-local streams and streams needing provider headers are relayed over the phone's
+ * Wi-Fi address by [IosCastRelay] for both DLNA TVs and Chromecast; plain public http(s) links are
+ * handed to the device directly.
  */
 fun installIosCastHost() {
     if (CastHost.chooser != null) return
@@ -43,30 +48,82 @@ fun installIosCastHost() {
     CastHost.stop = { controller.stop() }
     CastHost.setVolume = { value -> controller.setVolume(value) }
     CastHost.setMuted = { muted -> controller.setMuted(muted) }
-    CastHost.selectAudio = { _ -> }
+    CastHost.selectAudio = { trackId -> controller.selectAudio(trackId) }
 }
 
 /**
- * iOS glue between [CastHost] and the shared [DlnaCast] UPnP AVTransport core, mirroring the
- * Android `DlnaCastController` minus Google Cast, with [IosCastRelay] standing in for Android's
- * `CastRelay`. State lives here; the TV picker is a pair of native `UIAlertController` alerts
- * (searching, then choose / rescan).
+ * iOS glue between [CastHost] and the shared [DlnaCast] UPnP AVTransport core (and the Swift
+ * Google Cast bridge), mirroring the Android `CastController` / `DlnaCastController` pair.
+ * State lives here; the TV picker is a pair of native `UIAlertController` alerts (searching, then
+ * choose / rescan) and offers Chromecast beside the DLNA TVs when the Cast SDK is available.
+ *
+ * Only one target is active at a time. Selecting a Cast device stops DLNA and the relay; selecting
+ * a DLNA renderer ends any Cast session. While casting to Chromecast, `CastHost.ui` is driven by
+ * state JSON reported from Swift, and link resolution / relay preparation still happen here.
  */
 private object IosDlnaCast {
+    private const val CAST_LOG_TAG = "NuvioCast"
+
     private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
 
     /** Serialises relay preparation/stop decisions with stale-load cleanup (stop/select flip [loadGeneration]). */
     private val relayMutex = Mutex()
+    private val castStateJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     @kotlin.concurrent.Volatile private var active: DlnaRenderer? = null
+
+    /** True from the moment a Chromecast is picked (or resumed) until its session ends. */
+    @kotlin.concurrent.Volatile private var googleCastActive = false
+
+    /** Set while Kotlin is tearing the Cast session down so late state ticks are ignored. */
+    @kotlin.concurrent.Volatile private var googleCastStopping = false
     @kotlin.concurrent.Volatile private var lastLive = false
     @kotlin.concurrent.Volatile private var loadGeneration: Long = 0L
+
+    /** A load problem found on the Kotlin side (e.g. uncastable link), kept across Swift state ticks. */
+    @kotlin.concurrent.Volatile private var localCastMessage: String? = null
+
     private var loadJob: Job? = null
     private var pollingJob: Job? = null
     private var discoveryJob: Job? = null
 
     // Alerts and their presentation state are only touched on the main thread.
     private var chooserAlert: UIAlertController? = null
+    private var listenerBoundTo: NuvioGoogleCastBridge? = null
+
+    private val googleCastListener = object : NuvioGoogleCastListener {
+        override fun onConnecting(deviceName: String) {
+            switchToGoogleCast()
+        }
+
+        override fun onStateChanged(stateJson: String) {
+            onGoogleCastState(stateJson)
+        }
+
+        override fun onSessionEnded(deviceName: String, message: String?) {
+            onGoogleCastEnded(message)
+        }
+    }
+
+    private fun castBridge(): NuvioGoogleCastBridge? {
+        val bridge = NuvioGoogleCastBridgeRegistry.bridge ?: return null
+        if (listenerBoundTo !== bridge) {
+            listenerBoundTo = bridge
+            bridge.setListener(listener = googleCastListener)
+        }
+        return bridge
+    }
+
+    private fun googleCastAvailable(): Boolean = castBridge()?.isAvailable() == true
+
+    private fun openChromecastPicker() {
+        val bridge = castBridge() ?: return
+        if (!bridge.isAvailable()) return
+        bridge.showDevicePicker()
+    }
 
     fun showChooser() {
         discoveryJob?.cancel()
@@ -78,12 +135,27 @@ private object IosDlnaCast {
             chooserAlert = null
         }
         val presenter = existingPresenter ?: topViewController() ?: return
+        val chromecastAvailable = googleCastAvailable()
         val searching = UIAlertController.alertControllerWithTitle(
             "Searching for TVs…",
-            "Looking for Samsung, LG, and other DLNA TVs on your Wi-Fi.",
+            if (chromecastAvailable) {
+                "Looking for Samsung, LG, and other DLNA TVs and Chromecast devices on your Wi-Fi."
+            } else {
+                "Looking for Samsung, LG, and other DLNA TVs on your Wi-Fi."
+            },
             UIAlertControllerStyleAlert,
         )
         var cancelled = false
+        if (chromecastAvailable) {
+            searching.addAction(
+                UIAlertAction.actionWithTitle("Chromecast", UIAlertActionStyleDefault) {
+                    cancelled = true
+                    if (chooserAlert === searching) chooserAlert = null
+                    discoveryJob?.cancel()
+                    openChromecastPicker()
+                },
+            )
+        }
         searching.addAction(
             UIAlertAction.actionWithTitle("Cancel", UIAlertActionStyleCancel) {
                 cancelled = true
@@ -120,6 +192,7 @@ private object IosDlnaCast {
 
     private fun showDevicesAlert(devices: List<DlnaRenderer>) {
         val presenter = topViewController() ?: return
+        val chromecastAvailable = googleCastAvailable()
         val alert = UIAlertController.alertControllerWithTitle(
             if (devices.isEmpty()) "No DLNA TVs found" else "Choose a TV",
             if (devices.isEmpty()) "Check that the TV and phone are on the same Wi-Fi network." else null,
@@ -131,6 +204,14 @@ private object IosDlnaCast {
                 UIAlertAction.actionWithTitle(renderer.name, UIAlertActionStyleDefault) {
                     if (chooserAlert === alert) chooserAlert = null
                     select(renderer)
+                },
+            )
+        }
+        if (chromecastAvailable) {
+            alert.addAction(
+                UIAlertAction.actionWithTitle("Chromecast", UIAlertActionStyleDefault) {
+                    if (chooserAlert === alert) chooserAlert = null
+                    openChromecastPicker()
                 },
             )
         }
@@ -149,11 +230,14 @@ private object IosDlnaCast {
     }
 
     fun load(request: CastLoad): Boolean {
-        val renderer = active ?: return false
+        val useGoogleCast = googleCastActive && active == null
+        val renderer = active
+        if (!useGoogleCast && renderer == null) return false
         // Unsupported non-HTTP links (and Stalker links, resolved below) fail synchronously; every
         // http(s) link is accepted and prepared off the UI thread like the Stalker handshake.
         if (!StalkerLinks.isStalker(request.url) && !isHttpUrl(request.url)) return false
         lastLive = request.live
+        if (useGoogleCast) localCastMessage = null
         val generation = ++loadGeneration
         loadJob?.cancel()
         loadJob = scope.launch {
@@ -165,8 +249,8 @@ private object IosDlnaCast {
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (error: Throwable) {
-                    if (active === renderer && generation == loadGeneration) {
-                        publishMessage("This channel's stream link couldn't be resolved (${error.message ?: "portal error"}).")
+                    if (isCurrentTarget(useGoogleCast, renderer, generation)) {
+                        publishLoadFailed(useGoogleCast, "This channel's stream link couldn't be resolved (${error.message ?: "portal error"}).")
                     }
                     return@launch
                 }
@@ -176,7 +260,7 @@ private object IosDlnaCast {
             // Only one load may prepare or stop the relay at a time; a newer load waits here until
             // this one is done (and cancels it), so a stale load can't kill the newer relay session.
             val prepared = relayMutex.withLock {
-                if (active !== renderer || generation != loadGeneration) return@withLock null
+                if (!isCurrentTarget(useGoogleCast, renderer, generation)) return@withLock null
                 val url = try {
                     castUrlFor(request, sourceUrl)
                 } catch (cancellation: CancellationException) {
@@ -184,21 +268,36 @@ private object IosDlnaCast {
                 } catch (_: Throwable) {
                     null
                 }
-                if (active !== renderer || generation != loadGeneration) {
+                if (!isCurrentTarget(useGoogleCast, renderer, generation)) {
                     // A stop or newer load overtook us while the relay was being prepared.
                     IosCastRelay.stop()
                     return@withLock null
                 }
                 url
             }
-            if (active !== renderer || generation != loadGeneration) return@launch
+            if (!isCurrentTarget(useGoogleCast, renderer, generation)) return@launch
             if (prepared == null) {
-                publishMessage("This stream only plays on this device, so it can't be sent to the TV.")
+                publishLoadFailed(useGoogleCast, "This stream only plays on this device, so it can't be sent to the TV.")
                 return@launch
             }
-            sendToRenderer(renderer, request, prepared, generation)
+            if (useGoogleCast) {
+                sendToGoogleCast(request, prepared, generation)
+            } else if (renderer != null) {
+                sendToRenderer(renderer, request, prepared, generation)
+            }
         }
         return true
+    }
+
+    /** True while [generation] is still the active load and the target it was started for is still selected. */
+    private fun isCurrentTarget(useGoogleCast: Boolean, renderer: DlnaRenderer?, generation: Long): Boolean {
+        if (generation != loadGeneration) return false
+        return if (useGoogleCast) googleCastActive && active == null else active != null && active === renderer
+    }
+
+    private fun publishLoadFailed(useGoogleCast: Boolean, message: String) {
+        if (useGoogleCast) localCastMessage = message
+        publishMessage(message)
     }
 
     private suspend fun sendToRenderer(renderer: DlnaRenderer, request: CastLoad, mediaUrl: String, generation: Long) {
@@ -217,14 +316,43 @@ private object IosDlnaCast {
         if (play.isSuccess) CastHost.ui.value = CastHost.ui.value?.copy(playing = true, message = null)
     }
 
+    private suspend fun sendToGoogleCast(request: CastLoad, mediaUrl: String, generation: Long) {
+        val contentType = mimeFor(request.url, request.live, request.filename)
+        withContext(Dispatchers.Main) {
+            if (!isCurrentTarget(useGoogleCast = true, renderer = null, generation = generation)) return@withContext
+            val bridge = castBridge()
+            if (bridge == null) {
+                localCastMessage = "Google Cast isn't available on this device."
+                publishMessage(localCastMessage)
+                return@withContext
+            }
+            bridge.load(
+                url = mediaUrl,
+                contentType = contentType,
+                title = request.title,
+                subtitle = request.subtitle,
+                poster = request.poster,
+                positionMs = if (request.live) 0L else request.positionMs.coerceAtLeast(0L),
+                live = request.live,
+            )
+        }
+    }
+
     fun select(renderer: DlnaRenderer) {
         val previous = active
+        val wasGoogleCast = googleCastActive
+        googleCastActive = false
+        googleCastStopping = false
+        localCastMessage = null
         active = renderer
         loadGeneration++
         loadJob?.cancel()
         loadJob = null
         // A new renderer/session starts clean: drop any previous relay socket and its session.
         IosCastRelay.stop()
+        if (wasGoogleCast) {
+            scope.launch(Dispatchers.Main) { castBridge()?.stop() }
+        }
         if (previous != null && previous !== renderer) {
             scope.launch { DlnaCast.stop(previous) }
         }
@@ -235,6 +363,12 @@ private object IosDlnaCast {
     }
 
     fun togglePlayback() {
+        if (googleCastActive) {
+            scope.launch(Dispatchers.Main) {
+                if (googleCastActive && active == null) castBridge()?.togglePlayback()
+            }
+            return
+        }
         val renderer = active ?: return
         scope.launch {
             val playing = CastHost.ui.value?.playing == true
@@ -244,12 +378,45 @@ private object IosDlnaCast {
     }
 
     fun seekTo(positionMs: Long) {
+        if (googleCastActive) {
+            if (lastLive) return
+            val target = positionMs.coerceAtLeast(0L)
+            scope.launch(Dispatchers.Main) {
+                if (googleCastActive && active == null) castBridge()?.seekTo(positionMs = target)
+            }
+            return
+        }
         val renderer = active ?: return
         if (lastLive) return
         scope.launch { DlnaCast.seek(renderer, positionMs) }
     }
 
+    fun selectAudio(trackId: Long) {
+        if (!googleCastActive) return
+        scope.launch(Dispatchers.Main) {
+            if (googleCastActive && active == null) castBridge()?.selectAudio(trackId = trackId)
+        }
+    }
+
     fun stop() {
+        if (googleCastActive) {
+            googleCastActive = false
+            googleCastStopping = true
+            localCastMessage = null
+            loadGeneration++
+            loadJob?.cancel()
+            loadJob = null
+            pollingJob?.cancel()
+            pollingJob = null
+            // Casting ended: clear the relay session and close its Wi-Fi socket, even if a load was
+            // still preparing it (its stale-load cleanup will notice the generation bump).
+            IosCastRelay.stop()
+            val current = CastHost.ui.value
+            if (current != null) CastHost.lastPositionMs = current.positionMs
+            CastHost.ui.value = null
+            scope.launch(Dispatchers.Main) { castBridge()?.stop() }
+            return
+        }
         val renderer = active
         active = null
         loadGeneration++
@@ -268,6 +435,14 @@ private object IosDlnaCast {
     }
 
     fun setVolume(value: Float) {
+        if (googleCastActive) {
+            val clamped = value.coerceIn(0f, 1f)
+            CastHost.ui.value = CastHost.ui.value?.copy(volume = clamped)
+            scope.launch(Dispatchers.Main) {
+                if (googleCastActive && active == null) castBridge()?.setVolume(volume = clamped)
+            }
+            return
+        }
         val renderer = active ?: return
         if (renderer.renderingControlUrl == null) return
         scope.launch {
@@ -277,11 +452,92 @@ private object IosDlnaCast {
     }
 
     fun setMuted(muted: Boolean) {
+        if (googleCastActive) {
+            CastHost.ui.value = CastHost.ui.value?.copy(muted = muted)
+            scope.launch(Dispatchers.Main) {
+                if (googleCastActive && active == null) castBridge()?.setMuted(muted = muted)
+            }
+            return
+        }
         val renderer = active ?: return
         if (renderer.renderingControlUrl == null) return
         scope.launch {
             DlnaCast.setMuted(renderer, muted)
                 .onSuccess { if (active === renderer) CastHost.ui.value = CastHost.ui.value?.copy(muted = muted) }
+        }
+    }
+
+    /** Swift picked a Cast device (or a Cast session was resumed): drop DLNA/relay and switch targets. */
+    private fun switchToGoogleCast() {
+        val previous = active
+        if (previous != null) {
+            active = null
+            pollingJob?.cancel()
+            pollingJob = null
+            scope.launch { DlnaCast.stop(previous) }
+        }
+        loadGeneration++
+        loadJob?.cancel()
+        loadJob = null
+        IosCastRelay.stop()
+        lastLive = false
+        localCastMessage = null
+        CastHost.lastPositionMs = 0L
+        googleCastStopping = false
+        googleCastActive = true
+        // The cast overlay appears once the session is connected and Swift reports its first
+        // state (onGoogleCastState); the player then sends the current media via CastHost.load.
+        CastHost.ui.value = null
+    }
+
+    /** State update from Swift while a Chromecast session is the active target. */
+    private fun onGoogleCastState(stateJson: String) {
+        if (active != null || googleCastStopping) return
+        val state = try {
+            castStateJson.decodeFromString<GoogleCastStatePayload>(stateJson)
+        } catch (error: Throwable) {
+            InAppLogger.warn(CAST_LOG_TAG, "Ignoring unreadable Chromecast state: ${error.message}")
+            return
+        }
+        googleCastActive = true
+        val previous = CastHost.ui.value
+        val tracks = state.tracks.map { it.id to it.name }
+        val activeAudio = state.activeAudioId.takeIf { id -> tracks.any { it.first == id } }
+        if (state.message != null) localCastMessage = null
+        val positionMs = state.positionMs.coerceAtLeast(0L)
+        val durationMs = state.durationMs.coerceAtLeast(0L)
+        CastHost.lastPositionMs = positionMs
+        CastHost.ui.value = CastUi(
+            deviceName = state.deviceName.ifBlank { previous?.deviceName ?: "Cast device" },
+            playing = state.playing,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            message = localCastMessage ?: state.message,
+            audioTracks = tracks,
+            activeAudio = activeAudio,
+            volume = state.volume.coerceIn(0f, 1f),
+            muted = state.muted,
+            note = previous?.note,
+        )
+    }
+
+    /** The Cast session ended (user stopped it, the TV dropped it, or connecting failed). */
+    private fun onGoogleCastEnded(message: String?) {
+        googleCastStopping = false
+        if (!googleCastActive) return
+        googleCastActive = false
+        localCastMessage = null
+        loadGeneration++
+        loadJob?.cancel()
+        loadJob = null
+        pollingJob?.cancel()
+        pollingJob = null
+        IosCastRelay.stop()
+        val current = CastHost.ui.value
+        if (current != null) CastHost.lastPositionMs = current.positionMs
+        CastHost.ui.value = null
+        if (!message.isNullOrBlank()) {
+            InAppLogger.warn(CAST_LOG_TAG, "Chromecast session ended: $message")
         }
     }
 
@@ -313,6 +569,25 @@ private object IosDlnaCast {
         CastHost.ui.value = CastHost.ui.value?.copy(message = message)
     }
 }
+
+@Serializable
+private data class GoogleCastStatePayload(
+    val deviceName: String = "",
+    val playing: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val volume: Float = 1f,
+    val muted: Boolean = false,
+    val message: String? = null,
+    val tracks: List<GoogleCastAudioTrackPayload> = emptyList(),
+    val activeAudioId: Long = -1L,
+)
+
+@Serializable
+private data class GoogleCastAudioTrackPayload(
+    val id: Long,
+    val name: String,
+)
 
 /** The view controller currently on top, from which alerts can be presented. */
 private fun topViewController(): UIViewController? {

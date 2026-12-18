@@ -4,6 +4,7 @@ import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.youtube.account.YouTubeAccountFeeds
 import com.nuvio.app.youtube.account.YouTubeAccountManager
+import com.nuvio.app.youtube.account.YouTubeAccountPages
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -509,10 +511,16 @@ object YouTubei {
     }
 
     /**
-     * Search. [shorts] = false uses the ANDROID_VR video search (`params=EgIQAQ%3D%3D`);
-     * [shorts] = true uses the WEB Shorts search (`params=EgIYAQ%3D%3D`).
+     * Search. When signed in the authenticated TV search ([YouTubeAccountPages.search]) is tried
+     * first and used when it returns results; otherwise (signed out, failed, timed out, or empty)
+     * this falls back to the anonymous ANDROID_VR video search (`params=EgIQAQ%3D%3D`) for
+     * [shorts] = false or the WEB Shorts search (`params=EgIYAQ%3D%3D`) for [shorts] = true.
+     * Account search continuations are returned marked (`auth:`) so [searchContinuation] routes
+     * them back to the TV endpoint.
      */
     suspend fun search(query: String, shorts: Boolean = false): Result<YtSearchResults> = ytResult {
+        val account = accountAttempt { YouTubeAccountPages.search(query, shorts) }
+        if (account != null && account.hasItems()) return@ytResult account
         val json = if (shorts) {
             defaultClient.searchShorts(query)
         } else {
@@ -523,10 +531,24 @@ object YouTubei {
 
     /** Next page of [search]; pass the same [shorts] flag the first page was fetched with. */
     suspend fun searchContinuation(continuation: String, shorts: Boolean = false): Result<YtSearchResults> = ytResult {
+        val token = continuation.trim()
+        if (token.isEmpty()) throw IllegalArgumentException("continuation is blank")
+        if (YouTubeAccountPages.isAuthContinuation(token)) {
+            val raw = YouTubeAccountPages.rawContinuation(token)
+                ?: throw IllegalArgumentException("continuation is blank")
+            val account = accountAttempt { YouTubeAccountPages.search("", shorts, continuation = raw) }
+            if (account != null) return@ytResult account
+            val json = if (shorts) {
+                defaultClient.searchShorts("", continuation = raw)
+            } else {
+                defaultClient.search("", continuation = raw)
+            }
+            return@ytResult YouTubeiParser.parseSearch(json)
+        }
         val json = if (shorts) {
-            defaultClient.searchShorts("", continuation = continuation)
+            defaultClient.searchShorts("", continuation = token)
         } else {
-            defaultClient.search("", continuation = continuation)
+            defaultClient.search("", continuation = token)
         }
         YouTubeiParser.parseSearch(json)
     }
@@ -564,9 +586,12 @@ object YouTubei {
     }
 
     /**
-     * Channel page (`browseId = channelId`, WEB preferred so the full tab set and page header are
-     * returned). Pass [params] (a [YtChannelTab.params]) to load a specific tab, and the
-     * [YtChannelPage.continuation] token to load the next page of the selected tab's list.
+     * Channel page. When signed in, the authenticated TV channel browse
+     * ([YouTubeAccountPages.channel]) is tried first (falling back to the anonymous WEB/VR page
+     * when signed out, failed, or lacking usable channel data). Pass [params] (a
+     * [YtChannelTab.params]) to load a specific tab, and [YtChannelPage.continuation] to load the
+     * next page of the selected tab's list; account continuations are marked (`auth:`) and stay
+     * on the authenticated TV endpoint.
      */
     suspend fun channel(
         channelId: String,
@@ -574,18 +599,39 @@ object YouTubei {
         continuation: String? = null,
     ): Result<YtChannelPage> = ytResult {
         val id = channelId.trim()
+        val token = continuation?.cleanOrNull()
+        if (token != null && YouTubeAccountPages.isAuthContinuation(token)) {
+            val raw = YouTubeAccountPages.rawContinuation(token)
+                ?: throw IllegalArgumentException("continuation is blank")
+            val account = accountAttempt { YouTubeAccountPages.channel(id, params, continuation = raw) }
+            if (account != null) return@ytResult account
+            val json = defaultClient.browse(
+                browseId = id,
+                params = params,
+                continuation = raw,
+                preferWeb = false,
+            )
+            return@ytResult YouTubeiParser.parseChannel(json, id)
+        }
+        if (token == null) {
+            val account = accountAttempt { YouTubeAccountPages.channel(id, params) }
+            if (account != null && account.hasItems()) return@ytResult account
+        }
         val json = defaultClient.browse(
             browseId = id,
             params = params,
-            continuation = continuation,
-            preferWeb = continuation.isNullOrBlank(),
+            continuation = token,
+            preferWeb = token == null,
         )
         YouTubeiParser.parseChannel(json, id)
     }
 
     /**
      * Playlist page (`browseId = VL<playlistId>`). [playlistId] may be passed with or without the
-     * `VL` browse prefix. Pass [continuation] (from [YtPlaylistPage.continuation]) for the next page.
+     * `VL` browse prefix. When signed in the authenticated TV playlist browse
+     * ([YouTubeAccountPages.playlist]) is tried first; otherwise (or on failure/empty) the
+     * anonymous WEB/VR page is used. Pass [continuation] (from [YtPlaylistPage.continuation]) for
+     * the next page; account continuations are marked (`auth:`) and stay authenticated.
      */
     suspend fun playlist(
         playlistId: String,
@@ -594,22 +640,58 @@ object YouTubei {
     ): Result<YtPlaylistPage> = ytResult {
         val id = playlistId.trim().removePrefix("VL").trim()
         if (id.isEmpty()) throw IllegalArgumentException("playlistId is blank")
+        val token = continuation?.cleanOrNull()
+        if (token != null && YouTubeAccountPages.isAuthContinuation(token)) {
+            val raw = YouTubeAccountPages.rawContinuation(token)
+                ?: throw IllegalArgumentException("continuation is blank")
+            val account = accountAttempt { YouTubeAccountPages.playlist(id, params, continuation = raw) }
+            if (account != null) return@ytResult account
+            val json = defaultClient.browse(
+                browseId = "VL$id",
+                params = params,
+                continuation = raw,
+                preferWeb = false,
+            )
+            return@ytResult YouTubeiParser.parsePlaylist(json, id)
+        }
+        if (token == null) {
+            val account = accountAttempt { YouTubeAccountPages.playlist(id, params) }
+            if (account != null && account.hasItems()) return@ytResult account
+        }
         val json = defaultClient.browse(
             browseId = "VL$id",
             params = params,
-            continuation = continuation,
-            preferWeb = continuation.isNullOrBlank(),
+            continuation = token,
+            preferWeb = token == null,
         )
         YouTubeiParser.parsePlaylist(json, id)
     }
 
     /**
-     * A page of Shorts. `browseId=FEshorts` is rejected anonymously, so this uses the WEB Shorts
-     * search feed (`search` with `params=EgIYAQ%3D%3D`, query `"shorts"`). Pass [continuation] from
-     * the previous page for more Shorts.
+     * A page of Shorts. When signed in the authenticated TV Shorts search feed
+     * ([YouTubeAccountPages.shorts]) is tried first and used when it has Shorts; otherwise
+     * (signed out, failed, empty) this falls back to the anonymous WEB Shorts search feed
+     * (`search` with `params=EgIYAQ%3D%3D`, query `"shorts"`). Pass [continuation] from the
+     * previous page for more Shorts; account continuations are marked (`auth:`).
      */
     suspend fun shortsPage(continuation: String? = null): Result<YtShortsPage> = ytResult {
         val token = continuation?.cleanOrNull()
+        if (token != null && YouTubeAccountPages.isAuthContinuation(token)) {
+            val raw = YouTubeAccountPages.rawContinuation(token)
+                ?: throw IllegalArgumentException("continuation is blank")
+            val account = accountAttempt { YouTubeAccountPages.shorts(continuation = raw) }
+            if (account != null) return@ytResult account
+            val json = defaultClient.searchShorts("", continuation = raw)
+            val results = YouTubeiParser.parseSearch(json)
+            return@ytResult YtShortsPage(
+                shorts = results.shorts.ifEmpty { results.videos.filter { it.isShort } },
+                continuation = results.continuation,
+            )
+        }
+        if (token == null) {
+            val account = accountAttempt { YouTubeAccountPages.shorts() }
+            if (account != null && account.shorts.isNotEmpty()) return@ytResult account
+        }
         val json = if (token == null) {
             defaultClient.searchShorts(SHORTS_FEED_QUERY)
         } else {
@@ -624,13 +706,49 @@ object YouTubei {
 
     /** One page of the Shorts feed (no continuation); see [shortsPage] for paging. */
     suspend fun shorts(): Result<List<YtVideoItem>> = ytResult {
+        val account = accountAttempt { YouTubeAccountPages.shorts() }
+        if (account != null && account.shorts.isNotEmpty()) return@ytResult account.shorts
         val json = defaultClient.searchShorts(SHORTS_FEED_QUERY)
         val results = YouTubeiParser.parseSearch(json)
         results.shorts.ifEmpty { results.videos.filter { it.isShort } }
     }
+
+    /**
+     * Runs an authenticated account-page attempt when signed in, bounded by a short timeout so a
+     * slow auth request does not hold the UI before the anonymous fallback can run. Returns null
+     * when signed out, failed, or timed out; cancellation is rethrown.
+     */
+    private suspend fun <T> accountAttempt(block: suspend () -> Result<T>): T? {
+        val signedIn = try {
+            YouTubeAccountManager.isSignedIn()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
+        if (!signedIn) return null
+        return try {
+            withTimeoutOrNull(ACCOUNT_ATTEMPT_TIMEOUT_MS) { block().getOrNull() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
+    }
 }
 
 private const val SHORTS_FEED_QUERY = "shorts"
+private const val ACCOUNT_ATTEMPT_TIMEOUT_MS = 15_000L
+
+private fun YtSearchResults.hasItems(): Boolean =
+    videos.isNotEmpty() || shorts.isNotEmpty() || channels.isNotEmpty() || playlists.isNotEmpty()
+
+private fun YtChannelPage.hasItems(): Boolean =
+    title.isNotBlank() || videos.isNotEmpty() || shorts.isNotEmpty() ||
+        playlists.isNotEmpty() || tabs.isNotEmpty()
+
+private fun YtPlaylistPage.hasItems(): Boolean =
+    title.isNotBlank() || videos.isNotEmpty()
 
 private suspend fun <T> ytResult(block: suspend () -> T): Result<T> = try {
     Result.success(block())
