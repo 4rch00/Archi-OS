@@ -86,10 +86,10 @@ fun chatColorLabel(value: Int): String = when (value) {
     else -> stringResource(R.string.onetube_colour_red)
 }
 
-private fun nextPosition(value: String) = POSITIONS[(POSITIONS.indexOf(value).coerceAtLeast(0) + 1) % POSITIONS.size]
-private fun nextSize(value: String) = SIZES[(SIZES.indexOf(value).coerceAtLeast(0) + 1) % SIZES.size]
-private fun nextColor(value: Int) = COLORS[(COLORS.indexOf(value).coerceAtLeast(0) + 1) % COLORS.size]
-private fun nextOpacity(value: Int) = OPACITIES[(OPACITIES.indexOf(value).coerceAtLeast(0) + 1) % OPACITIES.size]
+internal fun nextPosition(value: String) = POSITIONS[(POSITIONS.indexOf(value).coerceAtLeast(0) + 1) % POSITIONS.size]
+internal fun nextSize(value: String) = SIZES[(SIZES.indexOf(value).coerceAtLeast(0) + 1) % SIZES.size]
+internal fun nextColor(value: Int) = COLORS[(COLORS.indexOf(value).coerceAtLeast(0) + 1) % COLORS.size]
+internal fun nextOpacity(value: Int) = OPACITIES[(OPACITIES.indexOf(value).coerceAtLeast(0) + 1) % OPACITIES.size]
 
 /**
  * Chat appearance settings shown over the player, with the chat itself still visible so every

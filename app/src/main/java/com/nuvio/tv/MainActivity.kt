@@ -2329,6 +2329,8 @@ private fun LegacySidebarScaffold(
                             // full screen (Sports opens the menu itself when nothing's playing).
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
+                            // OneTube: holding Back jumps to its Search page, so the page handles it.
+                            currentRoute != Screen.YouTube.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
                             if (!longPressBackHeld.value) {
@@ -2833,6 +2835,8 @@ private fun ModernSidebarScaffold(
                             // full screen (Sports opens the menu itself when nothing's playing).
                             currentRoute != Screen.LiveTv.route &&
                             currentRoute != Screen.Sports.route &&
+                            // OneTube: holding Back jumps to its Search page, so the page handles it.
+                            currentRoute != Screen.YouTube.route &&
                             keyEvent.nativeKeyEvent.isLongPress
                         ) {
                             if (!longPressBackHeld.value) {

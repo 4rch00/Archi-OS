@@ -31,7 +31,7 @@ import com.nuvio.tv.R
 import kotlinx.coroutines.delay
 
 /** How long a card plays its preview before it goes back to the still thumbnail. */
-private const val PREVIEW_LIMIT_MS = 30_000L
+private const val PREVIEW_LIMIT_MS = 120_000L
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
@@ -68,7 +68,12 @@ internal fun YouTubeThumbnailPreview(item: YtItem, viewModel: YouTubeViewModel) 
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build().apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-                trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                // The preview is a small picture, so it never needs the 1080p or 4K streams the
+                // adaptive manifest offers; those are what make a Fire TV stutter. 720p keeps it smooth.
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .setMaxVideoSize(1280, 720)
+                    .build()
                 repeatMode = Player.REPEAT_MODE_ONE
                 setMediaItem(MediaItem.fromUri(video.url))
                 prepare()

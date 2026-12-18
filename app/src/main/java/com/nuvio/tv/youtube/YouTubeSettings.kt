@@ -89,6 +89,29 @@ object YouTubeSettings {
         prefs(context).edit().putStringSet(KEY_HIDDEN_CONTROLS, names).apply()
     }
 
+    /** Home rows the viewer has switched off, as the words that identify the row's title. Nothing here shows every row. */
+    val HOME_ROW_CHOICES = listOf(
+        "continue watching" to "Continue watching",
+        "recommended" to "Recommended",
+        "recently uploaded" to "Recently uploaded",
+        "trending" to "Trending",
+        "live" to "Live now",
+        "music" to "Music",
+        "shorts" to "Shorts"
+    )
+
+    fun hiddenHomeRows(context: Context): Set<String> =
+        prefs(context).getStringSet("hidden_home_rows", emptySet()).orEmpty()
+
+    fun setHomeRowShown(context: Context, key: String, shown: Boolean) {
+        val keys = hiddenHomeRows(context).toMutableSet()
+        if (shown) keys.remove(key) else keys.add(key)
+        prefs(context).edit().putStringSet("hidden_home_rows", keys).apply()
+    }
+
+    /** Home keeps the focused video's info and preview pinned at the top while the rows scroll below. */
+    fun homeStage(context: Context) = prefs(context).getBoolean("home_stage", true)
+    fun setHomeStage(context: Context, on: Boolean) = prefs(context).edit().putBoolean("home_stage", on).apply()
     fun videoPreviews(context: Context) = prefs(context).getBoolean(KEY_VIDEO_PREVIEWS, true)
     fun setVideoPreviews(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_VIDEO_PREVIEWS, on).apply()
 

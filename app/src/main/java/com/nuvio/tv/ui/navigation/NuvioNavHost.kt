@@ -1597,12 +1597,6 @@ private fun PlaybackNavHost(
                                     upNextPlayerVm.onEvent(com.nuvio.tv.ui.screens.player.PlayerEvent.OnSetYouTubeScrollFraction(0f))
                                     upNextPlayerVm.onEvent(com.nuvio.tv.ui.screens.player.PlayerEvent.OnDismissTransientOverlay)
                                 },
-                                // Up from the related list: back to the video. Same as Back, which keeps the controls
-                                // showing; toggling them here would hide the controls and drop focus.
-                                onReturnToVideo = {
-                                    upNextPlayerVm.onEvent(com.nuvio.tv.ui.screens.player.PlayerEvent.OnSetYouTubeScrollFraction(0f))
-                                    upNextPlayerVm.onEvent(com.nuvio.tv.ui.screens.player.PlayerEvent.OnDismissTransientOverlay)
-                                },
                                 onOpenChannel = { channelId, name ->
                                     youtubeVm.openChannel(channelId, name)
                                     navController.popBackStack()
@@ -1621,31 +1615,21 @@ private fun PlaybackNavHost(
                                 onSeekTo = { positionMs ->
                                     upNextPlayerVm.onEvent(com.nuvio.tv.ui.screens.player.PlayerEvent.OnSeekTo(positionMs))
                                 },
-                                startWithRecommendations = playerUi.youTubePanelStartWithRecommendations,
+                                positionMs = { timeline.currentPosition },
+                                startInChapters = playerUi.youTubePanelStartWithChapters,
                                 startInComments = playerUi.youTubePanelStartWithComments,
-                                startInPlaylists = playerUi.youTubePanelStartWithPlaylists,
-                                scrollFraction = playerUi.youTubeScrollFraction,
-                                onScrollFractionChange = { fraction ->
-                                    upNextPlayerVm.onEvent(com.nuvio.tv.ui.screens.player.PlayerEvent.OnSetYouTubeScrollFraction(fraction))
-                                }
+                                startInPlaylists = playerUi.youTubePanelStartWithPlaylists
                             )
                         }
-                        // A hint that related videos are further down: press Down to bring them up.
+                        // A hint that Down opens the up-next card.
                         if (com.nuvio.tv.ui.screens.player.YouTubePageScrollUi.ENABLED &&
                             !playerUi.showYouTubePanel && playerUi.showControls
                         ) {
-                            androidx.compose.foundation.layout.Box(
+                            com.nuvio.tv.youtube.OtDownHint(
                                 androidx.compose.ui.Modifier
                                     .align(androidx.compose.ui.Alignment.BottomCenter)
-                                    .padding(bottom = 10.dp)
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Related videos",
-                                    tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
-                                    modifier = androidx.compose.ui.Modifier.size(34.dp)
-                                )
-                            }
+                                    .padding(bottom = 16.dp)
+                            )
                         }
                     }
                 },
