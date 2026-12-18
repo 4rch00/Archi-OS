@@ -33,6 +33,13 @@ internal actual fun publishNativeTabBarVisible(visible: Boolean) {
     publishBool(nativeTabBarVisibleKey, visible)
 }
 
+internal actual fun publishNativePageFullscreen(active: Boolean) {
+    NSNotificationCenter.defaultCenter.postNotificationName(
+        if (active) "NuvioPageFullscreenOn" else "NuvioPageFullscreenOff",
+        null,
+    )
+}
+
 internal actual fun publishNativeTabBarBehavior(behaviorKey: String) {
     NSUserDefaults.standardUserDefaults.setObject(behaviorKey, forKey = nativeTabBarBehaviorKey)
     notifyNativeTabChromeChanged()

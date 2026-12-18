@@ -342,6 +342,7 @@ actual fun PlatformPlayerSurface(
             audioUrl = sourceAudioUrl,
             headersJson = encodePlaybackHeadersForBridge(sourceHeaders),
             subtitlesJson = encodeExternalSubtitlesForBridge(externalSubtitles),
+            boundedHttpRequests = false,
         )
         if (playWhenReady) {
             bridge.play()

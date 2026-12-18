@@ -927,6 +927,7 @@ struct TabContentView: View {
     let usesTabletFloatingTabBar: Bool
     @ObservedObject var coordinator: TabNavigationCoordinator
     @ObservedObject var appCoordinator: AppNavigationCoordinator
+    @ObservedObject private var systemUI = SystemUI.shared
 
     var body: some View {
         NavigationStack(
@@ -966,7 +967,8 @@ struct TabContentView: View {
         // stack. Applying it here keeps the authentication/profile gate truly
         // full-screen on iOS 26, where a modifier on TabView itself is ignored.
         .toolbar(
-            usesNativeTabBar && appCoordinator.isMainContentVisible && coordinator.path.isEmpty
+            usesNativeTabBar && appCoordinator.isMainContentVisible && coordinator.path.isEmpty &&
+                !systemUI.isPageFullscreen
                 ? Visibility.visible
                 : Visibility.hidden,
             for: .tabBar
@@ -1539,8 +1541,10 @@ struct ContentView: View {
                     .allowsHitTesting(systemUI.pictureInPictureMessage == nil)
             }
         }
-        .persistentSystemOverlays(systemUI.isPlayerImmersive ? .hidden : .automatic)
-        .statusBarHidden(systemUI.isPlayerImmersive)
+        .persistentSystemOverlays(
+            systemUI.isPlayerImmersive || systemUI.isPageFullscreen ? .hidden : .automatic
+        )
+        .statusBarHidden(systemUI.isPlayerImmersive || systemUI.isPageFullscreen)
         .overlay {
             if let message = systemUI.pictureInPictureMessage {
                 Color.black

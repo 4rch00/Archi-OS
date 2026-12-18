@@ -6,12 +6,39 @@ import ComposeApp
 final class SystemUI: ObservableObject {
     static let shared = SystemUI()
 
-    private init() {}
-
     private(set) weak var activePlayer: UIViewController?
     @Published private(set) var isPlayerImmersive = false
+    /// In-screen OneTube fullscreen hides the native tab bar and system overlays until it exits.
+    @Published private(set) var isPageFullscreen = false
     @Published private(set) var pictureInPictureMessage: String?
     private var localizedPictureInPictureMessage: String?
+    private var pageFullscreenObservers: [NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        pageFullscreenObservers.append(
+            center.addObserver(
+                forName: Notification.Name("NuvioPageFullscreenOn"),
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.isPageFullscreen = true
+                }
+            }
+        )
+        pageFullscreenObservers.append(
+            center.addObserver(
+                forName: Notification.Name("NuvioPageFullscreenOff"),
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.isPageFullscreen = false
+                }
+            }
+        )
+    }
 
     func playerDidBecomeVisible(_ player: UIViewController) {
         guard activePlayer !== player else { return }

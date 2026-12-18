@@ -36,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -78,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.youtube.YtAudioTrack
 import com.nuvio.app.core.youtube.YtPlaybackUrls
@@ -85,7 +88,9 @@ import com.nuvio.app.core.youtube.YtPlayerClient
 import com.nuvio.app.features.cast.CastHost
 import com.nuvio.app.features.cast.CastLoad
 import com.nuvio.app.features.cast.CastUi
+import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.skip.SkipInterval
+import com.nuvio.app.features.youtube.WatchFullscreenState
 import com.nuvio.app.youtube.OneTubeCastManifest
 import com.nuvio.app.youtube.OneTubeStoryboards
 import com.nuvio.app.youtube.YouTubeProgress
@@ -146,12 +151,45 @@ internal fun IosYouTubeWatchScreen(
     var showAudioTracksSheet by remember(videoId) { mutableStateOf(false) }
     val audioTrackController = remember(videoId) { IosAudioTrackController() }
 
+    // Fullscreen: rotating to landscape enters it automatically (the player fills the screen and
+    // the tab bar, top bar and watch details are hidden); the button locks to landscape when
+    // entering from portrait. Auto-entered fullscreen leaves again on rotating back to portrait.
+    var fullscreen by remember(videoId) { mutableStateOf(false) }
+    var autoEnteredFullscreen by remember(videoId) { mutableStateOf(false) }
+    var lockLandscape by remember(videoId) { mutableStateOf(false) }
+    val exitFullscreen: () -> Unit = {
+        fullscreen = false
+        autoEnteredFullscreen = false
+        lockLandscape = false
+    }
+    val toggleFullscreen: () -> Unit = {
+        if (fullscreen) {
+            exitFullscreen()
+        } else {
+            fullscreen = true
+            autoEnteredFullscreen = false
+            lockLandscape = true
+        }
+    }
+
     PlatformBackHandler(enabled = true) {
         when {
             showAudioTracksSheet -> showAudioTracksSheet = false
             state.showCaptionsSheet -> state.showCaptionsSheet = false
             state.showLiveChat -> state.showLiveChat = false
+            fullscreen -> exitFullscreen()
             else -> onBack()
+        }
+    }
+
+    DisposableEffect(fullscreen) {
+        WatchFullscreenState.active.value = fullscreen
+        NativeTabBridge.publishPageFullscreen(fullscreen)
+        onDispose {
+            if (fullscreen) {
+                WatchFullscreenState.active.value = false
+                NativeTabBridge.publishPageFullscreen(false)
+            }
         }
     }
 
@@ -291,19 +329,50 @@ internal fun IosYouTubeWatchScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(YtIosColors.background)
+            .background(if (fullscreen) Color.Black else YtIosColors.background)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        // Cap the player so landscape phones still have room for the details below it.
-        val playerWidth = minOf(maxWidth - 24.dp, 720.dp, maxHeight * 0.42f * (16f / 9f))
-            .coerceAtLeast(0.dp)
+        val landscape = maxWidth > maxHeight
+        var wasLandscape by remember(videoId) { mutableStateOf(false) }
+        LaunchedEffect(videoId, landscape) {
+            val gained = landscape && !wasLandscape
+            val lost = !landscape && wasLandscape
+            wasLandscape = landscape
+            if (gained && !fullscreen) {
+                fullscreen = true
+                autoEnteredFullscreen = true
+                lockLandscape = false
+            } else if (lost && fullscreen && autoEnteredFullscreen) {
+                exitFullscreen()
+            }
+        }
+        if (lockLandscape) {
+            LockPlayerToLandscape()
+        }
+
+        // Inline the player is capped so landscape tablets/phones still have room for the
+        // details below it; fullscreen uses the largest 16:9 box that fits the screen.
+        val playerWidth = if (fullscreen) {
+            minOf(maxWidth, maxHeight * (16f / 9f)).coerceAtLeast(0.dp)
+        } else {
+            minOf(maxWidth - 24.dp, 720.dp, maxHeight * 0.42f * (16f / 9f))
+                .coerceAtLeast(0.dp)
+        }
         Column(Modifier.fillMaxSize()) {
-            IosWatchTopBar(
-                title = watchDisplay.title,
-                onBack = onBack,
-            )
+            if (!fullscreen) {
+                IosWatchTopBar(
+                    title = watchDisplay.title,
+                    onBack = onBack,
+                )
+            }
             Box(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                Modifier.then(
+                    if (fullscreen) {
+                        Modifier.fillMaxSize()
+                    } else {
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                    },
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 val selectedCaption = state.selectedCaptionTrack()
@@ -326,6 +395,8 @@ internal fun IosYouTubeWatchScreen(
                     captionsActive = state.selectedCaptionKey != null && state.subtitleError == null,
                     captionsLoading = state.subtitleLoading,
                     captionsLabel = selectedCaption?.let { captionButtonLabel(it) } ?: "CC",
+                    fullscreen = fullscreen,
+                    onToggleFullscreen = toggleFullscreen,
                     onOpenCaptions = { state.showCaptionsSheet = true },
                     onOpenLiveChat = { state.showLiveChat = true },
                     onOpenAudioTracks = { showAudioTracksSheet = true },
@@ -340,56 +411,58 @@ internal fun IosYouTubeWatchScreen(
                     modifier = Modifier.width(playerWidth),
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            val info = state.info
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (info != null) {
-                    val nearEnd by remember(listState) {
-                        derivedStateOf {
-                            val layout = listState.layoutInfo
-                            val total = layout.totalItemsCount
-                            total > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= total - 2
+            if (!fullscreen) {
+                Spacer(Modifier.height(8.dp))
+                val info = state.info
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (info != null) {
+                        val nearEnd by remember(listState) {
+                            derivedStateOf {
+                                val layout = listState.layoutInfo
+                                val total = layout.totalItemsCount
+                                total > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= total - 2
+                            }
                         }
-                    }
-                    LaunchedEffect(
-                        nearEnd,
-                        info.videoId,
-                        state.related.size,
-                        state.relatedContinuation,
-                        state.relatedLoadingMore,
-                        state.relatedError,
-                    ) {
-                        if (
-                            nearEnd &&
-                            !state.relatedLoadingMore &&
-                            state.relatedContinuation != null &&
-                            state.relatedError == null
+                        LaunchedEffect(
+                            nearEnd,
+                            info.videoId,
+                            state.related.size,
+                            state.relatedContinuation,
+                            state.relatedLoadingMore,
+                            state.relatedError,
                         ) {
-                            scope.launch { state.loadMoreRelated() }
+                            if (
+                                nearEnd &&
+                                !state.relatedLoadingMore &&
+                                state.relatedContinuation != null &&
+                                state.relatedError == null
+                            ) {
+                                scope.launch { state.loadMoreRelated() }
+                            }
                         }
+                        IosWatchDetails(
+                            info = info,
+                            state = state,
+                            listState = listState,
+                            bottomPadding = bottomPadding,
+                            scope = scope,
+                            onOpenVideo = onOpenVideo,
+                            onOpenChannel = onOpenChannel,
+                        )
+                    } else if (state.loading) {
+                        IosLoadingState(
+                            modifier = Modifier.fillMaxSize(),
+                            label = "Loading video…",
+                        )
+                    } else {
+                        IosErrorState(
+                            title = "Couldn't load video",
+                            message = state.error?.takeIf { it.isNotBlank() }
+                                ?: "This video's details are unavailable right now.",
+                            onRetry = { scope.launch { state.load() } },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
-                    IosWatchDetails(
-                        info = info,
-                        state = state,
-                        listState = listState,
-                        bottomPadding = bottomPadding,
-                        scope = scope,
-                        onOpenVideo = onOpenVideo,
-                        onOpenChannel = onOpenChannel,
-                    )
-                } else if (state.loading) {
-                    IosLoadingState(
-                        modifier = Modifier.fillMaxSize(),
-                        label = "Loading video…",
-                    )
-                } else {
-                    IosErrorState(
-                        title = "Couldn't load video",
-                        message = state.error?.takeIf { it.isNotBlank() }
-                            ?: "This video's details are unavailable right now.",
-                        onRetry = { scope.launch { state.load() } },
-                        modifier = Modifier.fillMaxSize(),
-                    )
                 }
             }
         }
@@ -798,6 +871,8 @@ private fun IosWatchPlayer(
     captionsActive: Boolean,
     captionsLoading: Boolean,
     captionsLabel: String,
+    fullscreen: Boolean = false,
+    onToggleFullscreen: () -> Unit = {},
     onOpenCaptions: () -> Unit,
     onOpenLiveChat: () -> Unit,
     onOpenAudioTracks: () -> Unit,
@@ -816,13 +891,13 @@ private fun IosWatchPlayer(
     val castAvailable = CastHost.chooser != null
     val castUi by CastHost.ui.collectAsState()
     val onOpenCast: () -> Unit = { CastHost.chooser?.invoke() }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = if (fullscreen) RoundedCornerShape(0.dp) else RoundedCornerShape(14.dp)
     Box(
         modifier
             .aspectRatio(16f / 9f)
             .clip(shape)
             .background(Color.Black)
-            .border(1.dp, YtIosColors.border, shape),
+            .then(if (fullscreen) Modifier else Modifier.border(1.dp, YtIosColors.border, shape)),
         contentAlignment = Alignment.Center,
     ) {
         when (resolution) {
@@ -888,6 +963,8 @@ private fun IosWatchPlayer(
                     captionsActive = captionsActive,
                     captionsLoading = captionsLoading,
                     captionsLabel = captionsLabel,
+                    fullscreen = fullscreen,
+                    onToggleFullscreen = onToggleFullscreen,
                     onOpenCaptions = onOpenCaptions,
                     onOpenLiveChat = onOpenLiveChat,
                     onOpenAudioTracks = onOpenAudioTracks,
@@ -904,6 +981,14 @@ private fun IosWatchPlayer(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+        }
+        if (fullscreen && resolution !is IosPlaybackResolution.Ready) {
+            IosPlayerIconChip(
+                icon = Icons.Default.FullscreenExit,
+                contentDescription = "Exit full screen",
+                onClick = onToggleFullscreen,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            )
         }
         if (isLive) {
             IosLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
@@ -962,6 +1047,8 @@ private fun IosReadyPlayer(
     captionsActive: Boolean,
     captionsLoading: Boolean,
     captionsLabel: String,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
     onOpenCaptions: () -> Unit,
     onOpenLiveChat: () -> Unit,
     onOpenAudioTracks: () -> Unit,
@@ -1351,9 +1438,9 @@ private fun IosReadyPlayer(
         }
 
         // Audio, captions, live chat and Cast open from the player's top-right corner, opposite the
-        // LIVE badge. The audio chip stays reachable on a playback error so another track can be
-        // tried. While casting the panel owns the controls (Stop casting), so no chips are shown.
-        val showChipRow = !casting && (error == null || hasAudioSelector || castAvailable)
+        // LIVE badge. The fullscreen toggle stays there in both layouts. While casting the panel
+        // owns the controls (Stop casting), so no chips are shown.
+        val showChipRow = !casting
         if (showChipRow) {
             Row(
                 Modifier
@@ -1389,6 +1476,11 @@ private fun IosReadyPlayer(
                 if (castAvailable) {
                     IosCastChip(connected = false, onClick = onOpenCast)
                 }
+                IosPlayerIconChip(
+                    icon = if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                    contentDescription = if (fullscreen) "Exit full screen" else "Full screen",
+                    onClick = onToggleFullscreen,
+                )
             }
         }
 
@@ -1594,6 +1686,31 @@ private fun IosPlayerChip(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+        )
+    }
+}
+
+/** Icon-sized player chip (fullscreen toggle). */
+@Composable
+private fun IosPlayerIconChip(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(17.dp),
         )
     }
 }

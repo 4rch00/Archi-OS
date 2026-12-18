@@ -69,6 +69,10 @@ internal object NativeTabBridge {
         publishNativeTabBarVisible(visible && supported)
     }
 
+    fun publishPageFullscreen(active: Boolean) {
+        publishNativePageFullscreen(active)
+    }
+
     fun publishLiquidGlassEnabled(enabled: Boolean) {
         publishLiquidGlassNativeTabBarEnabled(enabled && isLiquidGlassNativeTabBarSupported())
     }
@@ -270,6 +274,9 @@ internal expect fun publishLiquidGlassNativeTabBarEnabled(enabled: Boolean)
 internal expect fun publishNativeTabBarBehavior(behaviorKey: String)
 
 internal expect fun publishNativeTabBarVisible(visible: Boolean)
+
+/** iOS shows/hides the native SwiftUI tab bar and system overlays for in-screen fullscreen video. */
+internal expect fun publishNativePageFullscreen(active: Boolean)
 
 internal expect fun publishNativeSelectedTab(tabName: String)
 

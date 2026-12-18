@@ -149,6 +149,7 @@ actual fun OneTubeVideoSurface(
             audioUrl = audioUrl?.takeIf { it.isNotBlank() },
             headersJson = headersJson,
             subtitlesJson = startupSubtitles,
+            boundedHttpRequests = true,
         )
         if (feedPreview) {
             // The view controller exists now that the load request is queued; make sure the

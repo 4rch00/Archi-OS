@@ -26,12 +26,19 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     }
 
     func loadFile(url: String) { ensurePlayerViewController().loadFile(url) }
-    func loadFileWithAudio(videoUrl: String, audioUrl: String?, headersJson: String?, subtitlesJson: String?) {
+    func loadFileWithAudio(
+        videoUrl: String,
+        audioUrl: String?,
+        headersJson: String?,
+        subtitlesJson: String?,
+        boundedHttpRequests: Bool
+    ) {
         ensurePlayerViewController().loadFile(
             videoUrl,
             audioUrl: audioUrl,
             requestHeaders: parseRequestHeaders(headersJson),
-            subtitles: parseSubtitles(subtitlesJson)
+            subtitles: parseSubtitles(subtitlesJson),
+            boundedHttpRequests: boundedHttpRequests
         )
     }
 
@@ -278,6 +285,7 @@ private struct PendingLoadRequest {
     let audioUrl: String?
     let requestHeaders: [String: String]
     let subtitles: [PluginSubtitle]
+    let boundedHttpRequests: Bool
     let queuedAtUptime: TimeInterval
 }
 
@@ -666,12 +674,19 @@ final class MPVPlayerViewController: UIViewController {
 
     // MARK: - Playback API
 
-    func loadFile(_ urlString: String, audioUrl: String? = nil, requestHeaders: [String: String] = [:], subtitles: [PluginSubtitle] = []) {
+    func loadFile(
+        _ urlString: String,
+        audioUrl: String? = nil,
+        requestHeaders: [String: String] = [:],
+        subtitles: [PluginSubtitle] = [],
+        boundedHttpRequests: Bool = false
+    ) {
         let request = PendingLoadRequest(
             urlString: urlString,
             audioUrl: audioUrl,
             requestHeaders: requestHeaders,
             subtitles: subtitles,
+            boundedHttpRequests: boundedHttpRequests,
             queuedAtUptime: ProcessInfo.processInfo.systemUptime
         )
 
@@ -711,6 +726,17 @@ final class MPVPlayerViewController: UIViewController {
         let sanitizedHeaders = sanitizeRequestHeaders(request.requestHeaders)
         activeRequestHeaders = sanitizedHeaders
         applyRequestHeaders(sanitizedHeaders)
+        // YouTube throttles unbounded googlevideo downloads (an open-ended Range request) to
+        // roughly the stream's own bitrate, so a marginal connection buffers constantly. Bounded
+        // ranged requests are served at full speed. FFmpeg's HTTP request_size splits the read
+        // into bounded ranges and keeps the connection alive between them (short_seek_size lets
+        // readahead reuse the connection across small seeks). Only OneTube requests opt in.
+        setStringProperty(
+            "stream-lavf-o",
+            request.boundedHttpRequests
+                ? "request_size=10485760,multiple_requests=1,short_seek_size=10485760"
+                : ""
+        )
         isPlayerLoading = true
         isPlayerEnded = false
         isFileLoaded = false
