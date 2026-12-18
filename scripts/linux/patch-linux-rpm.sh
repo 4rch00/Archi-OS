@@ -103,10 +103,13 @@ tar -C "$payload_dir" -czf "$payload_tar" .
     echo "%defattr(-,root,root,-)"
     find "$payload_dir" -mindepth 1 -printf '%P\n' | LC_ALL=C sort | while IFS= read -r relative_path; do
         [[ -z "$relative_path" ]] && continue
+        # Quote every entry: with "Nuvio One" the payload has files such as
+        # bin/Nuvio One and lib/Nuvio One.png, and an unquoted space splits
+        # them into bogus entries in rpmbuild's %files list.
         if [[ -d "$payload_dir/$relative_path" ]]; then
-            printf '%%dir /%s\n' "$relative_path"
+            printf '%%dir "/%s"\n' "$relative_path"
         else
-            printf '/%s\n' "$relative_path"
+            printf '"/%s"\n' "$relative_path"
         fi
     done
 } > "$file_list"
