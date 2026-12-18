@@ -1280,6 +1280,8 @@ kotlin {
                 implementation(libs.ksoup)
                 implementation(libs.sentry.jvm)
                 implementation(libs.jna)
+                implementation(libs.dbus.java.core)
+                implementation(libs.dbus.java.transport.native.unixsocket)
                 implementation("com.google.zxing:core:3.5.3")
                 implementation(files("libs/nuvio-engine-jvm-0.1.6.jar"))
                 implementation(project(":engine-jvm"))
@@ -1387,6 +1389,8 @@ compose.desktop {
                 "java.net.http",
                 "jdk.accessibility",
                 "jdk.httpserver",
+                "jdk.net",
+                "jdk.security.auth",
                 "jdk.unsupported",
             )
             macOS {

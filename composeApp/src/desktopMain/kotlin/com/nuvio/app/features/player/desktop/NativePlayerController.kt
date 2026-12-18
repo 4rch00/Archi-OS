@@ -549,6 +549,22 @@ internal class NativePlayerController(
         controlsExecutor.execute { NativePlayerBridge.updateControls(current, controlsJson) }
     }
 
+    fun isPausedForMediaControls(): Boolean {
+        val current = handle.takeIf { it != 0L } ?: return true
+        return runCatching { NativePlayerBridge.isPaused(current) || NativePlayerBridge.isEnded(current) }
+            .getOrDefault(true)
+    }
+
+    fun dispatchMediaPlayback(play: Boolean?) {
+        SwingUtilities.invokeLater {
+            if (handle == 0L || releaseRequested) return@invokeLater
+            val paused = runCatching { NativePlayerBridge.isPaused(handle) }.getOrDefault(true)
+            if (play == null || play == paused) {
+                handlePlayerEvent("keyboardToggle", 0.0)
+            }
+        }
+    }
+
     /** Supplies the seek-bar storyboard as raw controls JSON, or null to clear it. */
     fun updateStoryboard(json: String?) {
         if (storyboardJson == json) return

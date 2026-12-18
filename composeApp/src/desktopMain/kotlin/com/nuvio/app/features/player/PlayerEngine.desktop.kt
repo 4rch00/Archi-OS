@@ -333,10 +333,32 @@ private fun NativePlayerSurface(
         }
     }
 
+    val mprisPlayer = remember(controller) {
+        if (DesktopHostOs.current == DesktopHostOs.LINUX) {
+            LinuxMprisPlayer(onCommand = { command ->
+                controller.dispatchMediaPlayback(
+                    when (command) {
+                        LinuxMediaCommand.Play -> true
+                        LinuxMediaCommand.Pause, LinuxMediaCommand.Stop -> false
+                        LinuxMediaCommand.PlayPause -> null
+                    },
+                )
+            })
+        } else {
+            null
+        }
+    }
+
+    DisposableEffect(mprisPlayer) {
+        mprisPlayer?.start()
+        onDispose { mprisPlayer?.close() }
+    }
+
     LaunchedEffect(controller) {
         AppPresenceState.current.collect { snapshot ->
             val player = snapshot as? PresenceSnapshot.Player
             controller.setNowPlayingMetadata(player?.title, player?.episodeLabel, player?.posterUrl)
+            mprisPlayer?.setMetadata(player?.title, player?.episodeLabel, player?.posterUrl)
         }
     }
 
@@ -351,8 +373,11 @@ private fun NativePlayerSurface(
             if (!controller.isReleasing) {
                 // The status read can wait on the native player while it loads a video; doing it off the window
                 // thread keeps the buttons responsive during that wait.
-                val snapshot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { controller.snapshot() }
+                val (snapshot, pausedForMediaControls) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    controller.snapshot() to controller.isPausedForMediaControls()
+                }
                 latestOnSnapshot.value(snapshot)
+                mprisPlayer?.setPlaying(!pausedForMediaControls)
             }
             delay(250L)
         }
