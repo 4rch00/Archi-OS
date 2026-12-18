@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.nuvio.app.features.discord
 
 import androidx.compose.runtime.Composable
@@ -19,6 +21,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDate
+import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.UIKit.UIViewController
@@ -36,8 +39,8 @@ internal actual object DiscordRpcPlatform {
         runCatching {
             WKWebsiteDataStore.defaultDataStore().removeDataOfTypes(
                 WKWebsiteDataStore.allWebsiteDataTypes(),
-                modifiedSince = NSDate(timeIntervalSince1970 = 0.0),
-                completionHandler = null,
+                modifiedSince = NSDate.dateWithTimeIntervalSince1970(0.0),
+                completionHandler = {},
             )
         }
     }
