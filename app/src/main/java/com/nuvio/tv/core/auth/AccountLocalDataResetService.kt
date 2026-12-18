@@ -7,7 +7,10 @@ import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
 import com.nuvio.tv.data.local.ProfileLockStateDataStore
+import com.nuvio.tv.livetv.data.EpgDatabase
+import com.nuvio.tv.livetv.data.LiveTvPosterStore
 import com.nuvio.tv.livetv.data.LiveTvPreferences
+import com.nuvio.tv.livetv.ondemand.OnDemandRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
@@ -23,6 +26,9 @@ class AccountLocalDataResetService @Inject constructor(
     private val profileDataStoreFactory: ProfileDataStoreFactory,
     private val profileDataStore: ProfileDataStore,
     private val liveTvPreferences: LiveTvPreferences,
+    private val epgDatabase: EpgDatabase,
+    private val liveTvPosterStore: LiveTvPosterStore,
+    private val onDemandRepository: OnDemandRepository,
     private val profileLockStateDataStore: ProfileLockStateDataStore,
     private val credentialStores: Set<@JvmSuppressWildcards ProfileScopedCredentialStore>,
     private val androidTvChannelManager: AndroidTvChannelManager
@@ -30,6 +36,12 @@ class AccountLocalDataResetService @Inject constructor(
     suspend fun clearAfterSignOut() = withContext(Dispatchers.IO) {
         runCatching { androidTvChannelManager.clearAll() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Android TV channel data", it) }
+        runCatching { epgDatabase.clearAll() }
+            .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Live TV guide data", it) }
+        runCatching { liveTvPosterStore.clear() }
+            .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Live TV poster cache", it) }
+        runCatching { onDemandRepository.clearForAccountReset() }
+            .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear On Demand data", it) }
         runCatching { liveTvPreferences.clearAccountData() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Live TV data", it) }
         runCatching { profileDataStoreFactory.clearProfileScopedData() }

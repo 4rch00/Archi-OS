@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_rows_pick_sports_many">Kilka lig</string>
+    <string name="home_rows_pick_sports_many_hint">Jeden rząd z wybranymi ligami</string>
+    <string name="home_rows_pick_sports_many_title">Wybierz ligi</string>
+    <string name="home_rows_pick_sports_many_subtitle">Zaznacz ligi, które pokazuje ten rząd</string>
+    <string name="home_rows_pick_sports_many_add">Dodaj rząd · %1$d lig</string>
+    <string name="home_rows_sports_several">Kilka lig…</string>
+</resources>

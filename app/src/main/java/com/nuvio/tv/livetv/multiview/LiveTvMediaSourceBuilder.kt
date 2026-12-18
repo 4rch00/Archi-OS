@@ -252,23 +252,18 @@ internal class LiveTvMediaSourceBuilder(
             val licenseHeaders = MultiviewSourcePolicy.licenseHeaders(
                 headers, drm.licenseHeaders, caseInsensitiveOverrides = strictDrm,
             )
+            val licenseHeadersNoUa = licenseHeaders.filterKeys { !it.equals("User-Agent", true) }
+            val licenseUserAgent = licenseHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }
+                ?.value?.trim()?.takeIf { it.isNotEmpty() } ?: LiveTvRepository.DEFAULT_UA
+            val explicitLicenseUa = drm.licenseHeaders.keys.any { it.equals("User-Agent", true) }
+            // The User-Agent belongs on the data source factory (so the fallback agent can
+            // replace it when a host rejects the browser one), not in the request headers,
+            // where it would override the fallback. An explicit license User-Agent is kept.
+            val licenseRequestHeaders = if (strictDrm || !explicitLicenseUa) licenseHeadersNoUa else licenseHeaders
             // Factory defaults are merged into license requests by Media3. A separate strict
             // factory prevents the stream's Authorization/Cookie from leaking to a license host.
             val rawLicenseHttp = if (strictDrm) {
-                val userAgent = licenseHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value
-                    ?: LiveTvRepository.DEFAULT_UA
-                com.nuvio.tv.core.vpn.protectHttpFactory(
-                    LiveDns.httpFactory(
-                        DefaultHttpDataSource.Factory()
-                            .setUserAgent(userAgent)
-                            .setDefaultRequestProperties(licenseHeaders.filterKeys { !it.equals("User-Agent", true) })
-                            .setAllowCrossProtocolRedirects(true)
-                            .setConnectTimeoutMs(15_000)
-                            .setReadTimeoutMs(20_000),
-                        licenseHeaders, userAgent,
-                    ),
-                    licenseHeaders, userAgent,
-                )
+                httpFactoryWithFallback(licenseUserAgent, licenseHeadersNoUa, licenseHeadersNoUa)
             } else http
             // License servers that answer 307 to a signed URL (as c.mjh.nz does for the NZ
             // channels) break DefaultHttpDataSource, which won't follow a POST redirect; the
@@ -280,7 +275,7 @@ internal class LiveTvMediaSourceBuilder(
             itemBuilder.setDrmConfiguration(
                 MediaItem.DrmConfiguration.Builder(uuid)
                     .setLicenseUri(license)
-                    .setLicenseRequestHeaders(licenseHeaders)
+                    .setLicenseRequestHeaders(licenseRequestHeaders)
                     .setMultiSession(true)
                     .build()
             )

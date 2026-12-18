@@ -261,6 +261,19 @@ class OnDemandRepository @Inject constructor(
         contentCheckReady.await()
     }
 
+    /** Sign-out / account switch: drop the old account's provider catalog and cached state. */
+    fun clearForAccountReset() {
+        infoCache.clear()
+        runCatching { db.clearAll() }
+        problemByPlaylist.clear()
+        lastProblem = null
+        _hasContent.value = false
+        OnDemandStreams.offeredInStreams = false
+        OnDemandStreams.autoPlayAllowed = false
+        _status.value = OnDemandStatus()
+        _version.value++
+    }
+
     /** Imports new providers and drops ones that were turned off (no re-download of the rest). */
     fun refreshSoon() {
         scope.launch(com.nuvio.tv.livetv.data.BackgroundWork.quiet) { kotlinx.coroutines.delay(1_500); refresh(force = false) }
@@ -1164,7 +1177,7 @@ class OnDemandRepository @Inject constructor(
             out += batchOut
         }
         // Highest quality first (4K, 1080p, 720p, SD); copies with no hint keep their order, last.
-        out.sortedByDescending { sourceRank(it) }
+        out.sortedByDescending { sourceRank(it) }.take(6)
     }
 
     /** One provider copy for the stream list, or null when it doesn't have that movie or episode. */

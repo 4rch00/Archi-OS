@@ -866,15 +866,24 @@ object AddonChannels {
             }
         }
         var (code, retryAfter, body) = attempt(defaultAgent)
-        if (defaultAgent != com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.FALLBACK_USER_AGENT &&
+        val fallbackAgent = com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.FALLBACK_USER_AGENT
+        if (defaultAgent != fallbackAgent &&
             com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.shouldRetry(code, defaultAgent)
         ) {
-            val retry = attempt(com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.FALLBACK_USER_AGENT)
+            val retry = attempt(fallbackAgent)
             code = retry.first; retryAfter = retry.second; body = retry.third
             if (code in 200..299) com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.rememberHost(host)
             else if (code in com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.rejectionCodes) {
                 com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.forgetHost(host)
             }
+        } else if (defaultAgent == fallbackAgent && code in com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.rejectionCodes &&
+            LiveTvRepository.DEFAULT_UA != fallbackAgent
+        ) {
+            // A remembered host that now refuses the fallback agent: forget it and try the
+            // normal agent once so it can recover.
+            com.nuvio.tv.livetv.player.LiveTvUserAgentFallback.forgetHost(host)
+            val retry = attempt(LiveTvRepository.DEFAULT_UA)
+            code = retry.first; retryAfter = retry.second; body = retry.third
         }
         if (code == 429) throw TooManyRequests(retryAfter?.trim()?.toLongOrNull())
         if (code !in 200..299) throw IOException("HTTP $code")

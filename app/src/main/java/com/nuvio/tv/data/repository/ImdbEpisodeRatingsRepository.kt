@@ -49,10 +49,9 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
         val normalizedTmdbId = tmdbId?.takeIf { it > 0 }
         if (normalizedImdbId == null && normalizedTmdbId == null) return emptyList()
 
-        val cacheKey = when {
-            !normalizedImdbId.isNullOrBlank() -> "imdb:$normalizedImdbId"
-            else -> "tmdb:$normalizedTmdbId"
-        }
+        // Both ids in the key: the primary lookup uses TMDB (SeriesGraph), so a result cached
+        // from an IMDb-only call (fallback source) must not block the TMDB lookup later.
+        val cacheKey = "tmdb:${normalizedTmdbId ?: 0}|imdb:${normalizedImdbId.orEmpty()}"
 
         val now = System.currentTimeMillis()
         cache[cacheKey]?.let { cached ->

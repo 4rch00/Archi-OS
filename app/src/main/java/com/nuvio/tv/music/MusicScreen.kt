@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,6 +132,8 @@ fun MusicScreen(
     var showNowPlaying by remember { mutableStateOf(false) }
     var musicVideo by remember { mutableStateOf<MusicVideoRequest?>(null) }
     var musicVideoMinimized by remember { mutableStateOf(false) }
+    val musicVideoPosition = remember { longArrayOf(0L) }
+    val currentMusicVideo by rememberUpdatedState(musicVideo)
     var showSettings by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     var showParty by remember { mutableStateOf(false) }
@@ -187,7 +190,21 @@ fun MusicScreen(
 
     // Leaving the Music section stops the audio unless "Keep music playing" is on.
     DisposableEffect(Unit) {
-        onDispose { MusicPlayer.onLeaveMusicScreen() }
+        onDispose {
+            val video = currentMusicVideo
+            if (video != null) {
+                // A minimized video is released with the screen: hand playback back to the song
+                // (continuing when "Keep music playing" is on, paused otherwise).
+                val mapped = MusicPlayer.audioPositionForVideo(video.video.videoId, musicVideoPosition[0])
+                MusicPlayer.jumpTo(
+                    MusicPlayer.state.value.index,
+                    mapped,
+                    play = MusicSettings.keepPlayingWhileBrowsing.value
+                )
+            } else {
+                MusicPlayer.onLeaveMusicScreen()
+            }
+        }
     }
 
     // Leaving Nuvio for the TV launcher (or another app) must not leave audio running.
@@ -936,6 +953,7 @@ fun MusicScreen(
                     onMiniFocusExit = { runCatching { topNavFocus.requestFocus() } },
                     miniFocusRequester = miniPlayerFocus,
                     onClose = ::closeVideo,
+                    onPosition = { musicVideoPosition[0] = it },
                     onSkip = { skipVideo(it) },
                     onSelectQueue = ::selectVideoQueue,
                     onEnded = { skipVideo(1, auto = true) },

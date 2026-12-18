@@ -43,7 +43,7 @@ fun rememberSeriesChannelButton(meta: Meta): SeriesChannelButton? {
     val prefs = remember { entryPoint.liveTvPreferences() }
     val lists by prefs.playlists.collectAsState(initial = emptyList())
     val profileId by prefs.profileChanges.collectAsState(initial = prefs.activeProfileId)
-    val customChanges by prefs.customChannelChanges.collectAsState(initial = Unit)
+    val customChanges by prefs.customChannelChanges.collectAsState(initial = 0)
     val candidates = remember(meta.id, meta.imdbId) {
         buildSet {
             add(SeriesChannels.canonicalId(meta.id, meta.imdbId))
@@ -69,6 +69,7 @@ fun rememberSeriesChannelButton(meta: Meta): SeriesChannelButton? {
                     try {
                         if (on) {
                             if (repo.removeSeriesChannel(candidates)) {
+                                customDefs = runCatching { repo.customChannels() }.getOrDefault(customDefs)
                                 LiveTvNotice.show(
                                     context.getString(R.string.series_channel_removed_notice, meta.name)
                                 )

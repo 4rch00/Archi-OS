@@ -224,4 +224,5 @@
     <string name="iptv_player_buffered">"Buforowane"</string>
     <string name="iptv_player_source">"Źródło"</string>
     <string name="iptv_player_full_hd">"Full HD"</string>
+    <string name="iptv_player_audio_sync_badge">"Synchronizacja %1$s"</string>
 </resources>

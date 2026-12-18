@@ -46,9 +46,9 @@ class SportsFindGameChannelsTest {
     }
 
     private fun find(event: SportsEvent, settings: SportsSettings, other: List<SportsEvent> = emptyList(),
-                     lineup: List<LiveChannel> = channels) =
+                     lineup: List<LiveChannel> = channels, readGuide: Boolean = true) =
         SportsMatcher(db).match(SportsMatcher.Input(listOf(event) + other, lineup, emptyMap(), 0L, settings, now,
-            requestedGames = setOf(event.id), onlyGame = event.id)).matches
+            readGuide = readGuide, requestedGames = setOf(event.id), onlyGame = event.id)).matches
 
     @Test fun `picks and changed guide yield both phases of the selected card`() {
         insert(1, card.title, 0)
@@ -65,6 +65,36 @@ class SportsFindGameChannelsTest {
         db.writableDatabase.execSQL("UPDATE listings SET title='Local news' WHERE gid=3")
         insert(4, "UFC 333: Early prelims", -4)
         assertEquals(setOf("c7", "c1"), find(card, rules).getValue(card.id).map { it.channel.key }.toSet())
+    }
+
+    @Test fun `network channels without guide data still match their game`() {
+        val event = card.copy(
+            id = "nba", leagueId = "basketball/nba", title = "Detroit Pistons at Los Angeles Lakers",
+            away = null, home = null, broadcasts = listOf("Bally Sports Detroit", "beIN Sports 1")
+        )
+        val lineup = listOf(
+            channels[0].copy(name = "Bally Sports Detroit"),
+            channels[1].copy(name = "Bally Sports Detroit Extra"),
+            channels[2].copy(name = "beIN Sports 1 HD"),
+            channels[3].copy(name = "beIN Sports 2"),
+            channels[4].copy(name = "Local News")
+        )
+        for (readGuide in listOf(true, false)) {
+            val found = find(event, SportsSettings(), lineup = lineup, readGuide = readGuide).getValue(event.id)
+            assertEquals("readGuide=$readGuide", setOf("c1", "c2", "c3"), found.map { it.channel.key }.toSet())
+            assertEquals(SportsMatcher.NO_GUIDE_NETWORK_SCORE, found.first { it.channel.key == "c3" }.score)
+            assertTrue(found.first { it.channel.key == "c3" }.how.contains("listed by ESPN"))
+        }
+    }
+
+    @Test fun `a guide show naming another programme still excludes the network channel`() {
+        val event = card.copy(
+            id = "nba", leagueId = "basketball/nba", title = "Detroit Pistons at Los Angeles Lakers",
+            away = null, home = null, broadcasts = listOf("Bally Sports Detroit")
+        )
+        insert(1, "Local News", 0)
+        val lineup = listOf(channels[0].copy(name = "Bally Sports Detroit"))
+        assertTrue(find(event, SportsSettings(), lineup = lineup)[event.id].orEmpty().isEmpty())
     }
 
     @Test fun `numbered event channels without guide data must match this card`() {

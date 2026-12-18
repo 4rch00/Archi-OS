@@ -85,7 +85,9 @@ fun CollectionRowSection(
     onItemFocused: (itemIndex: Int) -> Unit = {},
     onFolderFocused: (collection: Collection, folder: CollectionFolder) -> Unit = { _, _ -> },
     entryFocusRequester: FocusRequester? = null,
-    rowFocusRequester: FocusRequester = remember { FocusRequester() }
+    rowFocusRequester: FocusRequester = remember { FocusRequester() },
+    rowAlignmentKey: String? = null,
+    rowFirstItemKeys: MutableMap<String, String?>? = null
 ) {
     val currentOnFolderClick by rememberUpdatedState(onFolderClick)
     val currentOnItemFocused by rememberUpdatedState(onItemFocused)
@@ -96,6 +98,34 @@ fun CollectionRowSection(
 
     fun folderFocusKey(index: Int, folder: CollectionFolder): String {
         return "collection_${collection.id}_folder_${folder.id}"
+    }
+
+    var rowHasFocus by remember { mutableStateOf(false) }
+    val firstFolderKey = collection.folders.firstOrNull()?.let { folderFocusKey(0, it) }
+    val localFirstFolderKeys = remember { mutableMapOf<String, String?>() }
+    val alignmentMap = rowFirstItemKeys ?: localFirstFolderKeys
+    val alignmentKey = rowAlignmentKey ?: "collection_${collection.id}"
+    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < collection.folders.size &&
+        lastRequestedFocusKey != collection.folders.getOrNull(focusedItemIndex)
+            ?.let { folderFocusKey(focusedItemIndex, it) }
+    LaunchedEffect(alignmentKey, firstFolderKey, rowHasFocus, focusRestorePending, collection.folders.isNotEmpty()) {
+        if (firstFolderKey == null || collection.folders.isEmpty()) return@LaunchedEffect
+        val previous = alignmentMap[alignmentKey]
+        if (previous == null) {
+            alignmentMap[alignmentKey] = firstFolderKey
+            return@LaunchedEffect
+        }
+        if (shouldResetHomeRowToStart(
+                previousAlignedFirstKey = previous,
+                currentFirstKey = firstFolderKey,
+                hasFocus = rowHasFocus,
+                focusRestorePending = focusRestorePending,
+                hasItems = collection.folders.isNotEmpty()
+            )
+        ) {
+            runCatching { listState.scrollToItem(0) }
+            alignmentMap[alignmentKey] = firstFolderKey
+        }
     }
 
     // Clean up stale focus requesters when folders change
@@ -183,6 +213,7 @@ fun CollectionRowSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(rowFocusRequester)
+                    .onFocusChanged { rowHasFocus = it.hasFocus }
                     .focusRestorer {
                         val visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index }
                         val restoreIdx = lastFocusedItemIndex.takeIf { it in visibleIndices }

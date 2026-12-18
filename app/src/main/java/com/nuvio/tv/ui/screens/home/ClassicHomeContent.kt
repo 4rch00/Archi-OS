@@ -246,6 +246,7 @@ fun ClassicHomeContent(
 
     // Store scroll state for each row to persist position during recycling
     val rowStates = remember { mutableMapOf<String, LazyListState>() }
+    val rowFirstItemKeys = remember { mutableMapOf<String, String?>() }
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val rowFocusedItemIndex = remember { mutableMapOf<String, Int>() }
     // Item keys of each row as they were when its focused index was last recorded, so the index
@@ -750,7 +751,9 @@ fun ClassicHomeContent(
                     cardStyle = uiState.continueWatchingCardStyle,
                     cornerRadius = posterCardStyle.cornerRadius,
                     posterTitleOverride = classicPosterTitleStyle,
-                    listState = cwListState
+                    listState = cwListState,
+                    rowAlignmentKey = "continue_watching",
+                    rowFirstItemKeys = rowFirstItemKeys
                 )
             }
 }
@@ -787,7 +790,9 @@ fun ClassicHomeContent(
                     imageHeight = classicContinueWatchingImageHeight,
                     cardStyle = uiState.continueWatchingCardStyle,
                     cornerRadius = posterCardStyle.cornerRadius,
-                    posterTitleOverride = classicPosterTitleStyle
+                    posterTitleOverride = classicPosterTitleStyle,
+                    rowAlignmentKey = "youtube_continue_watching",
+                    rowFirstItemKeys = rowFirstItemKeys
                 )
             }
         }
@@ -798,17 +803,39 @@ fun ClassicHomeContent(
         // Live TV fork: the On Demand titles you started, in their own row.
         if (uiState.onDemandContinueWatchingItems.isNotEmpty()) {
             item(key = "on_demand_continue_watching", contentType = "on_demand_continue_watching") {
+                val onDemandVodActions = com.nuvio.tv.livetv.home.LocalHomeVodActions.current
                 ContinueWatchingSection(
                     items = uiState.onDemandContinueWatchingItems,
                     title = stringResource(R.string.on_demand_continue_watching),
                     showLiveTvHint = false,
-                    showOptionsMenu = false,
+                    showOptionsMenu = true,
                     onItemClick = { item -> onContinueWatchingClick(item) },
                     onStartFromBeginning = onContinueWatchingStartFromBeginning,
                     showManualPlayOption = showContinueWatchingManualPlayOption,
                     onPlayManually = onContinueWatchingPlayManually,
-                    onDetailsClick = {},
-                    onRemoveItem = {},
+                    onDetailsClick = { item ->
+                        val id = when (item) {
+                            is ContinueWatchingItem.InProgress -> item.progress.contentId
+                            is ContinueWatchingItem.NextUp -> item.info.contentId
+                        }
+                        onDemandVodActions.openProviderDetails(id)
+                    },
+                    onRemoveItem = { item ->
+                        val contentId = when (item) {
+                            is ContinueWatchingItem.InProgress -> item.progress.contentId
+                            is ContinueWatchingItem.NextUp -> item.info.contentId
+                        }
+                        val season = when (item) {
+                            is ContinueWatchingItem.InProgress -> item.progress.season
+                            is ContinueWatchingItem.NextUp -> item.info.seedSeason
+                        }
+                        val episode = when (item) {
+                            is ContinueWatchingItem.InProgress -> item.progress.episode
+                            is ContinueWatchingItem.NextUp -> item.info.seedEpisode
+                        }
+                        onRemoveContinueWatching(contentId, season, episode, item is ContinueWatchingItem.NextUp)
+                    },
+                    onMarkWatched = onMarkContinueWatchingWatched,
                     blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
                     useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw,
                     focusedItemIndex = if (
@@ -820,7 +847,9 @@ fun ClassicHomeContent(
                     imageHeight = classicContinueWatchingImageHeight,
                     cardStyle = uiState.continueWatchingCardStyle,
                     cornerRadius = posterCardStyle.cornerRadius,
-                    posterTitleOverride = classicPosterTitleStyle
+                    posterTitleOverride = classicPosterTitleStyle,
+                    rowAlignmentKey = "on_demand_continue_watching",
+                    rowFirstItemKeys = rowFirstItemKeys
                 )
             }
         }
@@ -907,7 +936,9 @@ fun ClassicHomeContent(
                     cornerRadius = posterCardStyle.cornerRadius,
                     posterTitleOverride = classicPosterTitleStyle,
                     listState = upcomingListState,
-                    isUpcomingSection = newUpcomingRow
+                    isUpcomingSection = newUpcomingRow,
+                    rowAlignmentKey = "upcoming_section",
+                    rowFirstItemKeys = rowFirstItemKeys
                 )
             }
         }
@@ -1015,6 +1046,8 @@ fun ClassicHomeContent(
                         enableRowFocusRestorer = true,
                         focusedItemIndex = focusedItemIndex,
                         restorerFocusedIndex = rowFocusedItemIndex[catalogKey] ?: focusedItemIndex,
+                        rowAlignmentKey = catalogKey,
+                        rowFirstItemKeys = rowFirstItemKeys,
                         onItemFocused = { itemIndex ->
                             if (!shouldRestoreFocus || itemIndex == focusedItemIndex) {
                                 if (restoringFocus) restoringFocus = false
@@ -1053,6 +1086,8 @@ fun ClassicHomeContent(
                         posterCardStyle = classicSecondaryPosterCardStyle,
                         focusedItemIndex = collectionFocusedItemIndex,
                         rowFocusRequester = rowFocusRequesters.getOrPut(collectionKey) { FocusRequester() },
+                        rowAlignmentKey = collectionKey,
+                        rowFirstItemKeys = rowFirstItemKeys,
                         onItemFocused = { itemIndex ->
                             if (restoringFocus) restoringFocus = false
                             currentFocusSnapshot.rowIndex = index

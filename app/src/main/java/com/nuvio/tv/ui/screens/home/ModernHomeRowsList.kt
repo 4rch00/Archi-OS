@@ -158,6 +158,7 @@ internal fun ModernHomeRowsList(
 
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val stableItemFocusRequestersByRow = remember { mutableMapOf<String, StableRef<MutableMap<Int, FocusRequester>>>() }
+    val rowFirstItemKeys = remember { mutableMapOf<String, String?>() }
 
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -490,6 +491,7 @@ internal fun ModernHomeRowsList(
                     focusStateCatalogRowScrollAnchor = focusState.catalogRowScrollAnchors[row.key],
                     focusedItemByRow = focusedItemByRow,
                     rowListStates = rowListStates,
+                    rowFirstItemKeys = rowFirstItemKeys,
                     loadMoreRequestedTotals = loadMoreRequestedTotals,
                     pendingRowFocusKey = pendingRowFocusKey,
                     pendingRowFocusIndex = pendingRowFocusIndex,

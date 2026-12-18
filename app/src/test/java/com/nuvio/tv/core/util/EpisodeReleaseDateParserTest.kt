@@ -17,8 +17,22 @@ class EpisodeReleaseDateParserTest {
     fun `utc timestamp uses the viewers local episode date`() {
         assertEquals(
             LocalDate.of(2026, 7, 15),
-            parseEpisodeReleaseLocalDate("2026-07-16T00:00:00.000Z", eastern)
+            parseEpisodeReleaseLocalDate("2026-07-16T02:00:00.000Z", eastern)
         )
+    }
+
+    @Test
+    fun `utc midnight timestamp keeps its encoded calendar date`() {
+        assertEquals(
+            LocalDate.of(2026, 12, 18),
+            parseEpisodeReleaseLocalDate("2026-12-18T00:00:00.000Z", eastern)
+        )
+        assertEquals(
+            Instant.parse("2026-12-18T05:00:00Z"),
+            parseEpisodeReleaseInstant("2026-12-18T00:00:00.000Z", eastern)
+        )
+        assertFalse(isEpisodeReleaseAired("2026-12-18T00:00:00.000Z", Clock.fixed(Instant.parse("2026-12-18T04:59:59Z"), eastern))!!)
+        assertTrue(isEpisodeReleaseAired("2026-12-18T00:00:00.000Z", Clock.fixed(Instant.parse("2026-12-18T05:00:00Z"), eastern))!!)
     }
 
     @Test
@@ -88,12 +102,24 @@ class EpisodeReleaseDateParserTest {
     }
 
     @Test
-    fun `date only release starts at utc midnight`() {
-        val beforeMidnight = Clock.fixed(Instant.parse("2026-07-14T23:59:59Z"), eastern)
-        val utcMidnight = Clock.fixed(Instant.parse("2026-07-15T00:00:00Z"), eastern)
+    fun `date only releases start at local midnight, including embedded dates`() {
+        for ((zone, at) in listOf(
+            eastern to "2026-07-15T04:00:00Z",
+            ZoneId.of("Asia/Kolkata") to "2026-07-14T18:30:00Z"
+        )) {
+            val midnight = Instant.parse(at)
+            for (raw in listOf("2026-07-15", "Airs 2026-07-15")) {
+                assertFalse(isEpisodeReleaseAired(raw, Clock.fixed(midnight.minusMillis(1), zone))!!)
+                assertTrue(isEpisodeReleaseAired(raw, Clock.fixed(midnight, zone))!!)
+            }
+        }
+    }
 
-        assertFalse(isEpisodeReleaseAired("2026-07-15", beforeMidnight)!!)
-        assertTrue(isEpisodeReleaseAired("2026-07-15", utcMidnight)!!)
+    @Test
+    fun `use the offset on the release day and keep explicit UTC times exact`() {
+        assertEquals(Instant.parse("2026-12-17T05:00:00Z"), parseEpisodeReleaseInstant("2026-12-17", eastern))
+        val utc = "2026-12-17T12:00:00Z"
+        assertEquals(Instant.parse(utc), parseEpisodeReleaseInstant(utc, eastern))
     }
 
     @Test

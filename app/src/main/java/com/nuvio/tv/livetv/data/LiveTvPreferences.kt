@@ -670,8 +670,10 @@ class LiveTvPreferences @Inject constructor(
 
     /** Clears everything kept for Live TV when signing out of the Nuvio account. */
     suspend fun clearAccountData() = sourceMutations.withLock {
+        // Invalidate in-flight file writes and sync restores straight away, even before the
+        // file lock below is free.
+        _accountEpoch++
         accountFileMutex.withLock {
-            _accountEpoch++
             store.edit { it.clear() }
             deviceStore.edit { it.clear() }
             withContext(Dispatchers.IO) {
@@ -694,6 +696,12 @@ class LiveTvPreferences @Inject constructor(
                 app.getSharedPreferences("livetv_drive_sync", Context.MODE_PRIVATE).edit().clear().apply()
                 app.getSharedPreferences("livetv_drive_tokens", Context.MODE_PRIVATE).edit().clear().apply()
                 app.getSharedPreferences("livetv_cloud_sync", Context.MODE_PRIVATE).edit().clear().apply()
+                listOf(
+                    "livetv_catchup_links", "livetv_once", "livetv_start_guard",
+                    "livetv_recording_art", "vod_adult_marks"
+                ).forEach { name ->
+                    app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().apply()
+                }
             }
         }
         accountDataClearedListeners.forEach { listener -> runCatching { listener() } }
@@ -711,8 +719,8 @@ class LiveTvPreferences @Inject constructor(
     val setupChanges: Flow<Unit> =
         combine(profileManager.activeProfileId, _setupChanges) { _, _ -> Unit }.drop(1)
 
-    /** Emits when the active profile's 24/7 definitions change (saved, removed or synced in). */
-    val customChannelChanges: Flow<Unit> = _customChannelChanges.drop(1).map { }
+    /** Emits a new count when the active profile's 24/7 definitions change (saved, removed or synced in). */
+    val customChannelChanges: Flow<Int> = _customChannelChanges.drop(1)
 
     /** Tells sync watchers something changed; definitions live in their own files, not this store. */
     internal suspend fun noteCustomChannelsChanged() {
@@ -1312,17 +1320,19 @@ class LiveTvPreferences @Inject constructor(
                 p[Keys.removedSources] = (p[Keys.removedSources] ?: emptySet()) + scopedTombstones
             }
         }
-        withContext(Dispatchers.IO) {
-            val filesDir = context.filesDir
-            com.nuvio.tv.livetv.data.CustomChannels.delete(filesDir, profileId)
-            customIds.forEach { id ->
-                runCatching { com.nuvio.tv.livetv.data.SeriesChannels.scheduleFile(filesDir, com.nuvio.tv.livetv.data.SeriesChannels.playlistIdFor(id)).delete() }
-            }
-            File(filesDir, "livetv/channels_cache3_p$profileId.bin").delete()
-            File(filesDir, "livetv/channels_cache3_p$profileId.tmp").delete()
-            val aggregatePrefix = "${fileNameForId(com.nuvio.tv.livetv.data.SeriesChannels.AGGREGATE_ID)}_p$profileId"
-            File(filesDir, "livetv/playlists").listFiles()?.forEach { f ->
-                if (f.isFile && f.name.startsWith(aggregatePrefix)) f.delete()
+        accountFileMutex.withLock {
+            withContext(Dispatchers.IO) {
+                val filesDir = context.filesDir
+                com.nuvio.tv.livetv.data.CustomChannels.delete(filesDir, profileId)
+                customIds.forEach { id ->
+                    runCatching { com.nuvio.tv.livetv.data.SeriesChannels.scheduleFile(filesDir, com.nuvio.tv.livetv.data.SeriesChannels.playlistIdFor(id)).delete() }
+                }
+                File(filesDir, "livetv/channels_cache3_p$profileId.bin").delete()
+                File(filesDir, "livetv/channels_cache3_p$profileId.tmp").delete()
+                val aggregatePrefix = "${fileNameForId(com.nuvio.tv.livetv.data.SeriesChannels.AGGREGATE_ID)}_p$profileId"
+                File(filesDir, "livetv/playlists").listFiles()?.forEach { f ->
+                    if (f.isFile && f.name.startsWith(aggregatePrefix)) f.delete()
+                }
             }
         }
         _customChannelChanges.update { it + 1 }
@@ -2460,10 +2470,11 @@ class LiveTvPreferences @Inject constructor(
         }
         customProfileIds.forEach { pid ->
             val file = com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid)
-            // Always carry the key (an empty list when nothing is defined) so receivers see a
-            // profile with no 24/7 channels as empty instead of a missing key claimed as deleted.
-            val text = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
-                ?.takeIf { it.isNotBlank() } ?: "[]"
+            // Carry the key only when this profile has a definitions file (an emptied one is "[]").
+            // A TV that never had 24/7 channels then can't overwrite other devices' copy if a
+            // sync read fails; removals travel as tombstones / an explicit empty list.
+            val raw = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull() ?: return@forEach
+            val text = raw.takeIf { it.isNotBlank() } ?: "[]"
             out.put(
                 com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid),
                 JSONObject().put("t", "str").put("v", text),
@@ -2504,7 +2515,10 @@ class LiveTvPreferences @Inject constructor(
     }
 
     /** Replaces this TV's Live TV setup with [data] from [exportForSync], keeping per-TV state. */
-    suspend fun importFromSync(data: JSONObject, profileId: Int? = null): Set<String> = sourceMutations.withLock {
+    suspend fun importFromSync(data: JSONObject, profileId: Int? = null, expectedEpoch: Long? = null): Set<String> = sourceMutations.withLock {
+        // Checked under the same lock sign-out clears with, so a restore/sync that was already
+        // under way can't write the old account's setup back after signing out.
+        if (expectedEpoch != null && accountEpoch != expectedEpoch) return@withLock emptySet<String>()
         if (profileId == null) {
             data.optJSONObject(com.nuvio.vpn.android.VpnBackup.KEY)?.optString("v")?.let {
                 com.nuvio.vpn.android.VpnBackup.restoreSetup(context, it)
@@ -2604,20 +2618,24 @@ class LiveTvPreferences @Inject constructor(
             syncProfileIds()
         }
         var customChanged = false
-        customProfileIds.forEach { pid ->
-            val keyName = com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid)
-            if (!inSyncScope(keyName, profileId)) return@forEach
-            val entry = data.optJSONObject(keyName)
-            val text = entry?.optString("v")
-            val decoded = if (!text.isNullOrBlank()) com.nuvio.tv.livetv.data.CustomChannels.decode(text) else emptyList()
-            if (decoded.isNotEmpty()) {
-                val file = com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid)
-                val before = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
-                com.nuvio.tv.livetv.data.CustomChannels.saveRaw(context.filesDir, pid, text.orEmpty())
-                if (before != text) customChanged = true
-            } else if (entry != null || (manifest != null && keyName in manifest.keys)) {
-                if (com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid).exists()) customChanged = true
-                com.nuvio.tv.livetv.data.CustomChannels.delete(context.filesDir, pid)
+        // Same file lock as save/remove custom channel, so a sync restore and a local edit
+        // can't overwrite each other.
+        accountFileMutex.withLock {
+            customProfileIds.forEach { pid ->
+                val keyName = com.nuvio.tv.livetv.data.CustomChannels.syncKeyName(pid)
+                if (!inSyncScope(keyName, profileId)) return@forEach
+                val entry = data.optJSONObject(keyName)
+                val text = entry?.optString("v")
+                val decoded = if (!text.isNullOrBlank()) com.nuvio.tv.livetv.data.CustomChannels.decode(text) else emptyList()
+                if (decoded.isNotEmpty()) {
+                    val file = com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid)
+                    val before = runCatching { if (file.exists()) file.readText(Charsets.UTF_8) else null }.getOrNull()
+                    com.nuvio.tv.livetv.data.CustomChannels.saveRaw(context.filesDir, pid, text.orEmpty())
+                    if (before != text) customChanged = true
+                } else if (entry != null || (manifest != null && keyName in manifest.keys)) {
+                    if (com.nuvio.tv.livetv.data.CustomChannels.definitionsFile(context.filesDir, pid).exists()) customChanged = true
+                    com.nuvio.tv.livetv.data.CustomChannels.delete(context.filesDir, pid)
+                }
             }
         }
         if (customChanged) _customChannelChanges.update { it + 1 }

@@ -2380,7 +2380,7 @@ private fun GamePage(
                     color = SportsLook.Dim, size = 12.sp, maxLines = 3
                 )
                 else -> LiveText(
-                    "No matching channels yet. Open Fix channel to search your guide again or pick a channel by name.",
+                    "No matching channels yet. Open Fix channel to search your channels again or pick one by name.",
                     color = SportsLook.Dim, size = 12.sp, maxLines = 3
                 )
             }

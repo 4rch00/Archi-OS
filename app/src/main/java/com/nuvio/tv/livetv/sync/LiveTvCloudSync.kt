@@ -126,6 +126,18 @@ class LiveTvCloudSync @Inject constructor(
     /** True while a saved setup is being written here, so it isn't saved straight back. */
     @Volatile private var applying = false
 
+    init {
+        // Sign-out clears the Live TV data; stop showing the old account's sync state and make
+        // any in-flight operation see that it no longer belongs to the signed-in account.
+        prefs.addAccountDataClearedListener {
+            userId = null
+            _state.value = _state.value.copy(enabled = false, prompt = null, busy = false)
+        }
+    }
+
+    private fun stillMine(uid: String, epoch: Long): Boolean =
+        userId == uid && prefs.accountEpoch == epoch
+
     private val deviceId: String
         get() = store.getString(KEY_DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
             store.edit().putString(KEY_DEVICE_ID, it).apply()
@@ -196,6 +208,7 @@ class LiveTvCloudSync @Inject constructor(
     suspend fun createProfileTransferCode(): Result<Pair<String, Long>> = runCatching {
         mutex.withLock {
             val uid = userId ?: error("Sign in to Nuvio to create a transfer code")
+            val epoch = prefs.accountEpoch
             val profileId = prefs.activeProfileId
             require(profileId > 1) { "Only a secondary profile can be transferred" }
             check(isEnabled(uid)) { "Set up Live TV sync from the primary profile first" }
@@ -211,14 +224,19 @@ class LiveTvCloudSync @Inject constructor(
     suspend fun claimProfileTransferCode(code: String): Result<Unit> = runCatching {
         mutex.withLock {
             val uid = userId ?: error("Sign in to the receiving Nuvio account first")
+            val epoch = prefs.accountEpoch
             require(prefs.activeProfileId == 1) { "Redeem the transfer from the receiving account's primary profile" }
             val reply = call("POST", "/v1/profile-transfer/claim", JSONObject().put("code", code.trim()).put("profileIndex", 1))
             if (reply.code != 200) error(reply.json?.optString("error")?.takeIf(String::isNotBlank) ?: failText(reply.code))
             val data = reply.json?.optJSONObject("data") ?: error("The sync service returned no transferred setup")
-            applyShared(data)
+            if (!stillMine(uid, epoch)) return@withLock
+            applyShared(data, epoch)
+            if (!stillMine(uid, epoch)) return@withLock
             setEnabled(uid, true)
-            saved(uid, data, emptySet())
-            _state.value = _state.value.copy(enabled = true, message = "Live TV setup transferred", lastSyncMs = System.currentTimeMillis())
+            saved(uid, data, emptySet(), expectedEpoch = epoch)
+            if (stillMine(uid, epoch)) {
+                _state.value = _state.value.copy(enabled = true, message = "Live TV setup transferred", lastSyncMs = System.currentTimeMillis())
+            }
         }
     }
 
@@ -268,17 +286,25 @@ class LiveTvCloudSync @Inject constructor(
         scope.launch {
             mutex.withLock {
                 val uid = userId ?: return@withLock
+                val epoch = prefs.accountEpoch
+                fun current() = stillMine(uid, epoch)
                 _state.value = _state.value.copy(busy = true, message = null)
                 val message = runCatching {
                     val reply = call("GET", "/v1/setup/previous")
+                    if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
                     val data = reply.json?.optJSONObject("data")
                     when {
                         reply.code == 404 -> text(R.string.iptv_status_sync_no_earlier_copy)
                         reply.code != 200 || data == null -> failText(reply.code)
                         else -> {
-                            applyShared(data)
+                            applyShared(data, epoch)
+                            if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
                             when (val outcome = put(reply.json?.optInt("currentRevision") ?: 0, data)) {
-                                is Put.Saved -> { saved(uid, data, emptySet()); text(R.string.iptv_status_sync_restored_earlier_copy) }
+                                is Put.Saved -> {
+                                    if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
+                                    saved(uid, data, emptySet(), expectedEpoch = epoch)
+                                    text(R.string.iptv_status_sync_restored_earlier_copy)
+                                }
                                 else -> putText(outcome)
                             }
                         }
@@ -334,11 +360,14 @@ class LiveTvCloudSync @Inject constructor(
                 val uid = userId ?: return@withLock Result.failure(
                     IllegalStateException(text(R.string.iptv_status_sync_sign_in_again))
                 )
+                val epoch = prefs.accountEpoch
+                fun current() = stillMine(uid, epoch)
                 if (playlists.isEmpty()) return@withLock Result.success(0)
                 _state.value = _state.value.copy(busy = true, message = null)
                 val result = runCatching {
                     val listKey = prefs.playlistsSyncKey(prefs.activeProfileId)
                     val current = fetch()
+                    if (!current()) return@runCatching 0
                     val revision = (current as? Remote.Found)?.revision ?: 0
                     val local = prefs.exportForSync()
                     val localPlaylists = prefs.decodePlaylists(local.optJSONObject(listKey)?.optString("v"))
@@ -349,10 +378,14 @@ class LiveTvCloudSync @Inject constructor(
                         listKey,
                         JSONObject().put("t", "str").put("v", prefs.encodePlaylists(merged))
                     )
-                    applyShared(local)
+                    applyShared(local, epoch)
+                    if (!current()) return@runCatching 0
                     val savedData = localView()
                     when (val putResult = put(revision, savedData)) {
-                        is Put.Saved -> saved(uid, savedData, emptySet())
+                        is Put.Saved -> {
+                            if (!current()) return@runCatching 0
+                            saved(uid, savedData, emptySet(), expectedEpoch = epoch)
+                        }
                         else -> Unit
                     }
                     add.size
@@ -391,9 +424,12 @@ class LiveTvCloudSync @Inject constructor(
     private suspend fun runImport() {
         mutex.withLock {
             val uid = userId ?: return@withLock
+            val epoch = prefs.accountEpoch
+            fun current() = stillMine(uid, epoch)
             _state.value = _state.value.copy(busy = true, message = null)
             val message = runCatching {
                 val driveData = drive.backupData()
+                if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
                 if (!driveWasConnected) drive.disconnect()
                 when {
                     driveData == null -> text(R.string.iptv_status_sync_drive_no_backup)
@@ -403,7 +439,10 @@ class LiveTvCloudSync @Inject constructor(
                         val removedHere = prefs.removedSourceIds()
                         // The Drive setup's settings win; playlists and guides from both are kept.
                         val imported = if (prefs.syncHasSources(local)) drive.merge(null, local, driveData, false, removedHere) else driveData
-                        if (imported.toString() != local.toString()) apply(imported)
+                        if (imported.toString() != local.toString()) {
+                            apply(imported, epoch)
+                            if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
+                        }
                         store.edit().putBoolean(KEY_DECLINED + uid, false).apply()
                         setEnabled(uid, true)
                         val updatedText = text(R.string.iptv_status_updated_other_tv)
@@ -444,6 +483,8 @@ class LiveTvCloudSync @Inject constructor(
         scope.launch {
             mutex.withLock {
                 val uid = userId ?: return@withLock
+                val epoch = prefs.accountEpoch
+                fun current() = stillMine(uid, epoch)
                 _state.value = _state.value.copy(prompt = null)
                 if (choice == CloudChoice.Later) {
                     store.edit().putBoolean(KEY_DECLINED + uid, true).apply()
@@ -451,11 +492,14 @@ class LiveTvCloudSync @Inject constructor(
                 }
                 _state.value = _state.value.copy(busy = true, message = null)
                 val message = runCatching {
+                    if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
                     val remote = fetch() as? Remote.Found ?: return@runCatching text(R.string.iptv_status_sync_saved_unreachable)
+                    if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
                     val removedHere = prefs.removedSourceIds()
                     if (choice == CloudChoice.UseSaved) {
-                        applyShared(remote.data)
-                        saved(uid, remote.data, emptySet())
+                        applyShared(remote.data, epoch)
+                        if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
+                        saved(uid, remote.data, emptySet(), expectedEpoch = epoch)
                         setEnabled(uid, true)
                         text(R.string.iptv_status_sync_using_saved)
                     } else {
@@ -464,14 +508,18 @@ class LiveTvCloudSync @Inject constructor(
                         // Like Google Drive: this TV's favorites, hidden channels and order
                         // win the first combine; playlists and guides from both are kept.
                         val merged = drive.merge(null, local, remoteView, true, removedHere)
-                        if (merged.toString() != local.toString()) applyShared(merged)
+                        if (merged.toString() != local.toString()) {
+                            applyShared(merged, epoch)
+                            if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
+                        }
                         if (merged.toString() == remoteView.toString()) {
-                            saved(uid, remote.data, emptySet())
+                            saved(uid, remote.data, emptySet(), expectedEpoch = epoch)
                             setEnabled(uid, true)
                             text(R.string.iptv_status_sync_combined)
                         } else when (val result = put(remote.revision, parts.keep(merged, remote.data))) {
                             is Put.Saved -> {
-                                saved(uid, merged, removedHere)
+                                if (!current()) return@runCatching text(R.string.iptv_status_sync_sign_in_again)
+                                saved(uid, merged, removedHere, expectedEpoch = epoch)
                                 setEnabled(uid, true)
                                 text(R.string.iptv_status_sync_combined)
                             }
@@ -508,10 +556,13 @@ class LiveTvCloudSync @Inject constructor(
      */
     private suspend fun decideFirstTime(uid: String, explicit: Boolean) {
         if (!explicit && store.getBoolean(KEY_DECLINED + uid, false)) return
+        val epoch = prefs.accountEpoch
+        fun current() = stillMine(uid, epoch)
         runCatching {
             val local = prefs.exportForSync()
             val hasLocal = prefs.syncHasSources(local)
             val remote = fetch()
+            if (!current()) return@runCatching
             when {
                 remote is Remote.Failed -> {
                     if (explicit) _state.value = _state.value.copy(message = failText(remote.code))
@@ -519,8 +570,9 @@ class LiveTvCloudSync @Inject constructor(
                 remote is Remote.Found && usable(remote.data) -> {
                     if (!hasLocal) {
                         // A TV with nothing set up, signing in to an account that has a setup.
-                        applyShared(remote.data)
-                        saved(uid, remote.data, emptySet())
+                        applyShared(remote.data, epoch)
+                        if (!current()) return@runCatching
+                        saved(uid, remote.data, emptySet(), expectedEpoch = epoch)
                         setEnabled(uid, true)
                         _state.value = _state.value.copy(
                             lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L),
@@ -535,22 +587,23 @@ class LiveTvCloudSync @Inject constructor(
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when {
                         !hasLocal -> if (explicit) setEnabled(uid, true)
-                        explicit -> backUpFirst(uid, savedRevision, parts.strip(local))
+                        explicit -> backUpFirst(uid, savedRevision, parts.strip(local), epoch)
                         else -> _state.value = _state.value.copy(prompt = CloudPrompt.BackUp)
                     }
                 }
             }
             Unit
         }.onFailure {
-            if (explicit) _state.value = _state.value.copy(message = text(R.string.iptv_status_sync_unreachable))
+            if (explicit && current()) _state.value = _state.value.copy(message = text(R.string.iptv_status_sync_unreachable))
         }
     }
 
-    private suspend fun backUpFirst(uid: String, baseRevision: Int, local: JSONObject) {
+    private suspend fun backUpFirst(uid: String, baseRevision: Int, local: JSONObject, expectedEpoch: Long = prefs.accountEpoch) {
         val removedHere = prefs.removedSourceIds()
         when (val result = put(baseRevision, local)) {
             is Put.Saved -> {
-                saved(uid, local, removedHere)
+                if (!stillMine(uid, expectedEpoch)) return
+                saved(uid, local, removedHere, expectedEpoch = expectedEpoch)
                 setEnabled(uid, true)
                 _state.value = _state.value.copy(
                     lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L),
@@ -613,7 +666,7 @@ class LiveTvCloudSync @Inject constructor(
                     val mergedFull = parts.keep(merged, remote.data)
                     if (!current()) return null
                     if (merged.toString() == remoteView.toString() || !usable(mergedFull)) {
-                        if (current()) saved(uid, remote.data, emptySet(), epoch)
+                        if (current()) saved(uid, remote.data, removedHere, epoch)
                         return news
                     }
                     when (val result = put(remote.revision, mergedFull)) {
@@ -655,7 +708,10 @@ class LiveTvCloudSync @Inject constructor(
         prefs.syncHasSources(data) || (parts.isOff(SyncPart.LOGINS) && data.length() > 0)
 
     /** Writes a saved setup into this TV, leaving the parts switched off as they are here. */
-    private suspend fun applyShared(data: JSONObject) = apply(parts.keep(parts.strip(data), prefs.exportForSync()))
+    private suspend fun applyShared(data: JSONObject, expectedEpoch: Long) {
+        if (prefs.accountEpoch != expectedEpoch) return
+        apply(parts.keep(parts.strip(data), prefs.exportForSync()), expectedEpoch)
+    }
 
     /** The parts of the setup this TV syncs (for the settings screen). */
     private val _enabledParts = MutableStateFlow(parts.enabled())
@@ -669,10 +725,11 @@ class LiveTvCloudSync @Inject constructor(
     }
 
     /** Writes a saved setup into this TV, without it being saved straight back. */
-    private suspend fun apply(data: JSONObject) {
+    private suspend fun apply(data: JSONObject, expectedEpoch: Long) {
+        if (prefs.accountEpoch != expectedEpoch) return
         applying = true
         try {
-            drive.applyLocally(data)
+            drive.applyLocallyAtEpoch(data, expectedEpoch)
         } finally {
             applying = false
         }
@@ -681,6 +738,7 @@ class LiveTvCloudSync @Inject constructor(
     /** Remembers what both sides now agree on: the starting point for the next combine. */
     private suspend fun saved(uid: String, data: JSONObject, removedHere: Set<String>, expectedEpoch: Long? = null) {
         if (expectedEpoch != null && prefs.accountEpoch != expectedEpoch) return
+        if (userId != uid) return
         runCatching { baseFile().writeText(com.nuvio.vpn.android.VpnBackup.sealCache(parts.strip(data).toString())) }
         store.edit()
             .putString(KEY_BASE_USER, uid)

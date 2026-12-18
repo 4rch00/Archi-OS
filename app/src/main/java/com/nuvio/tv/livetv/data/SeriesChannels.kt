@@ -438,6 +438,10 @@ object SeriesChannels {
             if (a.hdPreferred && b.hdPreferred) {
                 result = b.qualityScore.compareTo(a.qualityScore)
                 if (result != 0) return@Comparator result
+                if (preferSubtitled) {
+                    result = b.subtitles.isNotEmpty().compareTo(a.subtitles.isNotEmpty())
+                    if (result != 0) return@Comparator result
+                }
             } else if (preferSubtitled) {
                 result = b.subtitles.isNotEmpty().compareTo(a.subtitles.isNotEmpty())
                 if (result != 0) return@Comparator result

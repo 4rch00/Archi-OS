@@ -150,7 +150,10 @@ object M3uParser {
         val legacyType = legacyValue?.let { value ->
             if ('|' in value) value.substringBefore('|') else value
         }
-        val type = (props["license_type"] ?: legacyType ?: drmJson ?: drmValue ?: legacyValue)?.lowercase()?.trim() ?: return null
+        // First non-blank candidate, keeping the old precedence (license_type, drm, drm_legacy);
+        // a blank legacy line must not hide a valid drm value.
+        val type = listOfNotNull(props["license_type"], drmValue, legacyType, legacyValue)
+            .firstOrNull { it.isNotBlank() }?.lowercase()?.trim() ?: return null
         val scheme = when {
             "clearkey" in type || "org.w3" in type -> "clearkey"
             "widevine" in type -> "widevine"
@@ -184,7 +187,11 @@ object M3uParser {
         if (license.isBlank() && scheme != "clearkey") return null
         return com.nuvio.tv.livetv.model.DrmInfo(
             scheme = scheme,
-            license = if (scheme == "clearkey") clearKeyLicense(raw.trim()) else license,
+            license = if (scheme == "clearkey") {
+                // Key ids can be in a JSON blob (which may itself contain no pipes) or kid:key pairs;
+                // anything after a pipe is license headers, already parsed above.
+                clearKeyLicense(if (raw.trimStart().startsWith("{")) raw.trim() else license)
+            } else license,
             licenseHeaders = headers,
             manifestType = props["manifest_type"]?.lowercase()
         )

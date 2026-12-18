@@ -118,6 +118,7 @@ internal fun MusicVideoPlayerScreen(
     onMiniFocusExit: () -> Unit = {},
     miniFocusRequester: FocusRequester? = null,
     onClose: (videoPositionMs: Long) -> Unit,
+    onPosition: (videoPositionMs: Long) -> Unit = {},
     onSkip: (direction: Int) -> Unit = {},
     onSelectQueue: (index: Int) -> Unit = {},
     onEnded: () -> Unit = {},
@@ -258,7 +259,9 @@ internal fun MusicVideoPlayerScreen(
     LaunchedEffect(player) {
         while (true) {
             player?.let {
-                positionMs = it.currentPosition.coerceAtLeast(0L)
+                val position = it.currentPosition.coerceAtLeast(0L)
+                positionMs = position
+                onPosition(position)
                 durationMs = it.duration.coerceAtLeast(0L)
                 isPlaying = it.isPlaying
                 if (it.isPlaying) {

@@ -235,7 +235,7 @@ internal fun EmbySheetPanel(onOpenLibrary: () -> Unit) {
             icon = Icons.Default.Cloud,
             tint = MusicPalette.accentTeal,
             title = "Emby / Jellyfin",
-            subtitle = "Signs in to your server and lists its music albums. Your password is used once " +
+            subtitle = "Signs in to your server and lists its folders and audio files. Your password is used once " +
                 "and is not saved; only the access token is kept."
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.mpx)) {

@@ -2,6 +2,7 @@ package com.nuvio.tv.livetv.calendar
 
 import android.content.Context
 import com.nuvio.tv.R
+import com.nuvio.tv.core.util.parseEpisodeReleaseInstant
 import com.nuvio.tv.core.util.withAppLocale
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
 import com.nuvio.tv.ui.screens.home.NextUpInfo
@@ -177,8 +178,13 @@ object CalendarHomeFeed {
             (it is ContinueWatchingItem.InProgress && it.progress.source == SOURCE)
         val baseMain = main.filterNot(::mine)
         val baseUp = upcomingRow.filterNot(::mine)
+        val now = System.currentTimeMillis()
         val r = released
-        val u = upcoming
+        val u = upcoming.filter { item ->
+            val at = item.info.releaseTimestamp
+                ?: parseEpisodeReleaseInstant(item.info.released)?.toEpochMilli()
+            at != null && at > now
+        }
         val mv = movies
         if (r.isEmpty() && u.isEmpty() && mv.isEmpty()) {
             injected = emptySet()
@@ -193,12 +199,23 @@ object CalendarHomeFeed {
         }.toSet()
         val gone = synchronized(dismissed) { dismissed.toSet() }
         val addMain = r.filter { it.info.contentId !in native && key(it.info.contentId, it.info.season, it.info.episode).let { k -> k !in gone && !isSnoozed(k) } }
+        val nativeMainEpisodes = baseMain.mapNotNull { item ->
+            when (item) {
+                is ContinueWatchingItem.NextUp ->
+                    Triple(item.info.contentId, item.info.season, item.info.episode)
+                is ContinueWatchingItem.InProgress ->
+                    Triple(item.progress.contentId, item.progress.season, item.progress.episode)
+            }
+        }.toSet()
         // Every show the calendar has coming up gets its next airing episode in Upcoming,
-        // whatever else Continue Watching holds for it. Only a show Nuvio's own Upcoming row
-        // already holds is skipped.
+        // unless Continue Watching already holds that same episode. Skipping by episode (not
+        // by show) still lists a new upcoming episode for a show with an in-progress card.
         val addUp = if (newUpcomingRow) {
             val nativeUp = baseUp.mapNotNull { (it as? ContinueWatchingItem.NextUp)?.info?.contentId }.toSet()
-            u.filter { it.info.contentId !in nativeUp }
+            u.filter {
+                it.info.contentId !in nativeUp &&
+                    Triple(it.info.contentId, it.info.season, it.info.episode) !in nativeMainEpisodes
+            }
         } else {
             u.filter { it.info.contentId !in native && it.info.contentId !in addMain.map { a -> a.info.contentId } }
         }

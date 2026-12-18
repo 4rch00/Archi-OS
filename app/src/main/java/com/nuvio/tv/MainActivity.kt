@@ -2027,14 +2027,10 @@ private fun LegacySidebarScaffold(
             com.nuvio.tv.livetv.ui.LiveTvGuideBack.suppressMenuUntilMs = 0L
             return@BackHandler
         }
-        // Home: Back is the app-exit prompt. Every other section: Back opens the side menu
-        // first; with the menu open, the next Back is the exit prompt.
-        if (currentRoute == Screen.Home.route) {
-            onExitApp()
-        } else {
-            pendingSidebarFocusRequest = true
-            drawerState.setValue(DrawerValue.Open)
-        }
+        // Back opens the side menu from every section, Home included (the same as Left).
+        // With the menu open, the next Back shows the exit prompt on Home.
+        pendingSidebarFocusRequest = true
+        drawerState.setValue(DrawerValue.Open)
     }
 
     BackHandler(enabled = currentRoute in rootRoutes && drawerState.currentValue == DrawerValue.Open) {
@@ -2655,16 +2651,11 @@ private fun ModernSidebarScaffold(
             com.nuvio.tv.livetv.ui.LiveTvGuideBack.suppressMenuUntilMs = 0L
             return@BackHandler
         }
-        // Home: Back is the app-exit prompt. Every other section: Back opens the side menu
-        // first; with the menu open, the next Back is the exit prompt.
-        if (currentRoute == Screen.Home.route) {
-            onExitApp()
-        } else {
-            // Curio is a page like the others here: Back opens its menu first.
-            isSidebarExpanded = true
-            sidebarCollapsePending = false
-            pendingSidebarFocusRequest = true
-        }
+        // Back opens the side menu from every section, Home included (the same as Left).
+        // With the menu open, the next Back shows the exit prompt on Home.
+        isSidebarExpanded = true
+        sidebarCollapsePending = false
+        pendingSidebarFocusRequest = true
     }
 
     BackHandler(enabled = currentRoute in rootRoutes && isSidebarExpanded && !sidebarCollapsePending) {

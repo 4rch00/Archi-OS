@@ -136,6 +136,11 @@ class LiveTvPlaybackController @Inject constructor(
     private var activeSeriesSlotStartMs = 0L
     /** Slot start to stay on across reconnect retries after a manual/advance jump ahead of the clock. */
     @Volatile private var seriesRetryTargetMs = -1L
+    /** Consecutive custom-channel dead-entry jumps, so a fully dead pool gives up instead of looping. */
+    @Volatile private var customSeriesSkips = 0
+    /** Wall-clock moment the tuned episode started, and the offset it started at (retry resume). */
+    @Volatile private var seriesPlayStartedAtMs = 0L
+    @Volatile private var seriesPlayStartOffsetMs = 0L
     /** Links for upcoming slots resolved while this one plays, by channel key + video id. */
     private val preparedSeriesLinks = java.util.concurrent.ConcurrentHashMap<String, com.nuvio.tv.livetv.data.SeriesChannels.Link>()
     /** Link resolutions still running for upcoming slots (kept, not cancelled, at a changeover). */
@@ -146,6 +151,11 @@ class LiveTvPlaybackController @Inject constructor(
 
     private fun clearPreparedSeriesLinks() {
         seriesRetryTargetMs = -1L
+        customSeriesSkips = 0
+        seriesPlayStartedAtMs = 0L
+        seriesPlayStartOffsetMs = 0L
+        activeSeriesSchedule = null
+        activeSeriesSlotStartMs = 0L
         preparedSeriesLinks.clear()
         preparedSeriesJobs.values.forEach { it.cancel() }
         preparedSeriesJobs.clear()
@@ -1469,12 +1479,36 @@ class LiveTvPlaybackController @Inject constructor(
                     "${channel.name} has no episode schedule saved. Update the playlist in Live TV settings, then try again."
                 )
                 activeSeriesSchedule = schedule
+                val now = System.currentTimeMillis()
                 val intendedTargetMs = when {
                     targetMsOverride >= 0L -> targetMsOverride
                     reconnectAttempt > 0 && seriesRetryTargetMs >= 0L -> seriesRetryTargetMs
                     else -> -1L
                 }
-                var slot = schedule.at(if (intendedTargetMs >= 0L) intendedTargetMs else System.currentTimeMillis())
+                var slot = when {
+                    targetMsOverride >= 0L -> schedule.at(targetMsOverride)
+                    // A retry after jumping ahead stays on the jumped-to episode while the wall
+                    // clock is still before it, and otherwise joins that episode at the current
+                    // offset (or follows the clock once that episode has passed).
+                    reconnectAttempt > 0 && seriesRetryTargetMs >= 0L -> {
+                        val pinned = schedule.at(seriesRetryTargetMs)
+                        val current = schedule.at(now)
+                        when {
+                            pinned == null -> current
+                            // Wall clock has moved past that showing: follow the clock.
+                            current != null && current.startsMs > pinned.startsMs -> current
+                            // Same showing: resume where playback had got to (including an
+                            // episode started ahead of the wall clock).
+                            seriesPlayStartedAtMs > 0L && seriesRetryTargetMs == pinned.startsMs -> {
+                                val elapsed = (seriesPlayStartOffsetMs + (now - seriesPlayStartedAtMs))
+                                    .coerceIn(0L, maxOf(0L, pinned.episode.durationMs - 1_000L))
+                                pinned.copy(offsetMs = elapsed)
+                            }
+                            else -> pinned
+                        }
+                    }
+                    else -> schedule.at(now)
+                }
                 if (skipToNext && intendedTargetMs < 0L && slot != null) {
                     // The playout clock jumps to this episode's end: the next one starts there.
                     slot = schedule.at(slot.startsMs + slot.episode.durationMs) ?: slot
@@ -1535,6 +1569,8 @@ class LiveTvPlaybackController @Inject constructor(
                     "Series channel ${channel.name}: playing ${resolvedSlot.episode.videoId} at ${resolvedSlot.offsetMs / 60_000} min in" +
                         " quality=${link.qualityScore} subs=${link.subtitles.size} langs=${link.subtitles.map { it.lang }}"
                 )
+                seriesPlayStartedAtMs = System.currentTimeMillis()
+                seriesPlayStartOffsetMs = resolvedSlot.offsetMs
                 playResolved(
                     channel.copy(url = link.url, headers = link.headers),
                     fallback = fallback, fallbacks = fallbacks,
@@ -1637,7 +1673,9 @@ class LiveTvPlaybackController @Inject constructor(
                 if (generation != stalkerGeneration) return@launch
                 // A pooled custom channel must not die on one dead entry: after a few rotated
                 // attempts, jump the playout clock past this slot to the next entry.
-                if (com.nuvio.tv.livetv.data.SeriesChannels.isCustomRef(channel.url) && reconnectAttempt >= 2) {
+                if (com.nuvio.tv.livetv.data.SeriesChannels.isCustomRef(channel.url) && reconnectAttempt >= 2 &&
+                    customSeriesSkips < MAX_CUSTOM_SERIES_SKIPS
+                ) {
                     val scheduleNow = activeSeriesSchedule
                     val baseStart = if (seriesRetryTargetMs >= 0L) seriesRetryTargetMs
                     else scheduleNow?.at(System.currentTimeMillis())?.startsMs
@@ -1645,6 +1683,7 @@ class LiveTvPlaybackController @Inject constructor(
                         scheduleNow.at(baseStart)
                     } else null
                     if (failedSlot != null) {
+                        customSeriesSkips++
                         playSeries(
                             channel, fallback, fallbacks, reconnectAttempt = 0, sourceLater = sourceLater,
                             targetMsOverride = failedSlot.startsMs + failedSlot.episode.durationMs
@@ -1661,6 +1700,13 @@ class LiveTvPlaybackController @Inject constructor(
     private fun seriesRemainingMs(): Long {
         val schedule = activeSeriesSchedule ?: return Long.MAX_VALUE
         val now = System.currentTimeMillis()
+        // Use the tuned episode (a jump ahead can differ from the wall-clock slot).
+        val anchor = activeSeriesSlotStartMs
+        if (anchor > 0L) {
+            val slot = schedule.at(anchor) ?: return Long.MAX_VALUE
+            val elapsed = (now - slot.startsMs).coerceIn(0L, slot.episode.durationMs)
+            return slot.episode.durationMs - elapsed
+        }
         val slot = schedule.at(now) ?: return Long.MAX_VALUE
         return (slot.startsMs + slot.episode.durationMs) - now
     }
@@ -1675,7 +1721,17 @@ class LiveTvPlaybackController @Inject constructor(
             "Series channel ${series.name}: moving to the next episode"
         )
         reconnectJob?.cancel()
-        playSeries(series, fallback = null, fallbacks = emptyList(), reconnectAttempt = 0, sourceLater = false, skipToNext = true)
+        customSeriesSkips = 0
+        // Next after the episode actually tuned, not the wall-clock one (a jump ahead can be
+        // playing an episode the wall clock hasn't reached yet).
+        val schedule = activeSeriesSchedule
+        val anchor = activeSeriesSlotStartMs
+        val targetMs = if (schedule != null && anchor > 0L) {
+            schedule.at(anchor)?.let { it.startsMs + it.episode.durationMs } ?: System.currentTimeMillis()
+        } else {
+            System.currentTimeMillis()
+        }
+        playSeries(series, fallback = null, fallbacks = emptyList(), reconnectAttempt = 0, sourceLater = false, targetMsOverride = targetMs)
     }
 
     /**
@@ -1695,6 +1751,7 @@ class LiveTvPlaybackController @Inject constructor(
         } else {
             System.currentTimeMillis()
         }
+        customSeriesSkips = 0
         playSeries(series, fallback = null, fallbacks = emptyList(), reconnectAttempt = 0, sourceLater = false, targetMsOverride = targetMs)
     }
 
@@ -3791,6 +3848,8 @@ class LiveTvPlaybackController @Inject constructor(
         /** This much further behind live than it normally plays counts as "behind live" in a sports addon game. */
         private const val OWN_BEHIND_MS = 8_000L
         private const val MAX_RECONNECTS = 8
+        /** How many dead custom-channel entries to skip before giving up. */
+        private const val MAX_CUSTOM_SERIES_SKIPS = 5
 
         /** A series episode with this little left is skipped rather than recovered when its stream dies. */
         private const val SERIES_SKIP_REMAINING_MS = 120_000L

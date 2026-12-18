@@ -74,7 +74,9 @@ fun GridContinueWatchingSection(
     posterCardHeight: Dp? = null,
     isUpcomingSection: Boolean = false,
     /** False for a row whose cards have no details page (YouTube videos). */
-    showDetailsOption: Boolean = true
+    showDetailsOption: Boolean = true,
+    rowAlignmentKey: String? = null,
+    rowFirstItemKeys: MutableMap<String, String?>? = null
 ) {
     if (items.isEmpty()) return
     val upcomingWidthScale = rememberUpcomingHomeRowScale()
@@ -87,14 +89,28 @@ fun GridContinueWatchingSection(
     // Same shifted-row fix as the other Continue Watching rows: a changed first item anchors
     // the scroll state, leaving the row shifted left while it is not focused (issue #91).
     val firstItemKey = items.firstOrNull()?.let { continueWatchingItemKey(it) }
-    var previousFirstItemKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(firstItemKey) {
-        val previous = previousFirstItemKey
-        previousFirstItemKey = firstItemKey
-        if (previous != null && previous != firstItemKey && !rowHasFocus &&
-            focusedItemIndex < 0 && items.isNotEmpty()
+    val localFirstItemKeys = remember { mutableMapOf<String, String?>() }
+    val alignmentMap = rowFirstItemKeys ?: localFirstItemKeys
+    val alignmentKey = rowAlignmentKey ?: "cw:${title ?: "continue_watching"}"
+    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < items.size &&
+        lastRequestedFocusIndex != focusedItemIndex
+    LaunchedEffect(alignmentKey, firstItemKey, rowHasFocus, focusRestorePending, items.isNotEmpty()) {
+        if (firstItemKey == null || items.isEmpty()) return@LaunchedEffect
+        val previous = alignmentMap[alignmentKey]
+        if (previous == null) {
+            alignmentMap[alignmentKey] = firstItemKey
+            return@LaunchedEffect
+        }
+        if (shouldResetHomeRowToStart(
+                previousAlignedFirstKey = previous,
+                currentFirstKey = firstItemKey,
+                hasFocus = rowHasFocus,
+                focusRestorePending = focusRestorePending,
+                hasItems = items.isNotEmpty()
+            )
         ) {
             runCatching { listState.scrollToItem(0) }
+            alignmentMap[alignmentKey] = firstItemKey
         }
     }
 

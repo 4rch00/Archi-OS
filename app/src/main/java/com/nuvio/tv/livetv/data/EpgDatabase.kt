@@ -40,6 +40,22 @@ class EpgDatabase @Inject constructor(@ApplicationContext context: Context) :
      * Channels whose listings this app has already asked an Xtream provider for (kept in the
      * meta table, so a fill that takes several visits continues after a restart).
      */
+    /** Forgets all stored listings, channel links and guide metadata (sign-out / account switch). */
+    fun clearAll() = runCatching {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            listOf(
+                "listings", "guide_ch", "guide_src", "guide_src_channels", "chan", "auto", "meta",
+                "sports_rows", "sports_words"
+            ).forEach { table -> runCatching { db.execSQL("DELETE FROM $table") } }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        changes = changes
+    }
+
     fun archiveFilled(): Set<String> = runCatching {
         readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'archive_filled'", null).use { c ->
             if (c.moveToFirst()) c.getString(0).orEmpty().split('\n').filter { it.isNotBlank() }.toHashSet()

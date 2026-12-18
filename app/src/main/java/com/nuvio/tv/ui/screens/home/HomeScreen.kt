@@ -205,8 +205,12 @@ fun HomeScreen(
         { item: ContinueWatchingItem ->
             // Live TV fork: On Demand cards always resume from the provider; they have no
             // Nuvio details page behind their `nuviovod:` id.
-            val onDemand = item is ContinueWatchingItem.InProgress &&
-                com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(item.progress.contentId)
+            val onDemandContentId = when (item) {
+                is ContinueWatchingItem.InProgress -> item.progress.contentId
+                is ContinueWatchingItem.NextUp -> item.info.contentId
+            }
+            val onDemand =
+                com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(onDemandContentId)
             // YouTube fork: these have no Nuvio details page; they always resume in the player.
             val youtube = item is ContinueWatchingItem.InProgress &&
                 com.nuvio.tv.youtube.YouTubeProgress.isYouTubeId(item.progress.contentId)

@@ -153,6 +153,7 @@ fun GridHomeContent(
     val upcomingRowFocusRequester = remember { FocusRequester() }
     val cwListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val upcomingListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val rowFirstItemKeys = remember { mutableMapOf<String, String?>() }
 
     // Improved Back navigation for CW/Upcoming rows: scroll to first item
     val contentHasFocus = remember { mutableStateOf(false) }
@@ -617,7 +618,9 @@ fun GridHomeContent(
                         cardStyle = uiState.continueWatchingCardStyle,
                         cornerRadius = posterCardStyle.cornerRadius,
                         posterCardWidth = posterCardStyle.width,
-                        posterCardHeight = posterCardStyle.height
+                        posterCardHeight = posterCardStyle.height,
+                        rowAlignmentKey = "continue_watching",
+                        rowFirstItemKeys = rowFirstItemKeys
                     )
                     }
                 }
@@ -659,7 +662,9 @@ fun GridHomeContent(
                         cardStyle = uiState.continueWatchingCardStyle,
                         cornerRadius = posterCardStyle.cornerRadius,
                         posterCardWidth = posterCardStyle.width,
-                        posterCardHeight = posterCardStyle.height
+                        posterCardHeight = posterCardStyle.height,
+                        rowAlignmentKey = "youtube_continue_watching",
+                        rowFirstItemKeys = rowFirstItemKeys
                     )
                 }
             }
@@ -676,13 +681,14 @@ fun GridHomeContent(
                     span = { GridItemSpan(maxLineSpan) },
                     contentType = "on_demand_continue_watching"
                 ) {
+                    val onDemandVodActions = com.nuvio.tv.livetv.home.LocalHomeVodActions.current
                     GridContinueWatchingSection(
                         modifier = Modifier.fillMaxWidth(),
                         fullWidth = gridWidth,
                         items = uiState.onDemandContinueWatchingItems,
                         title = stringResource(R.string.on_demand_continue_watching),
                         showLiveTvHint = false,
-                        showOptionsMenu = false,
+                        showOptionsMenu = true,
                         focusedItemIndex = if (
                             shouldRequestInitialFocus && !hasHero && continueWatchingItems.isEmpty()
                         ) 0 else -1,
@@ -690,14 +696,37 @@ fun GridHomeContent(
                         onStartFromBeginning = onContinueWatchingStartFromBeginning,
                         showManualPlayOption = showContinueWatchingManualPlayOption,
                         onPlayManually = onContinueWatchingPlayManually,
-                        onDetailsClick = {},
-                        onRemoveItem = {},
+                        onDetailsClick = { item ->
+                            val id = when (item) {
+                                is ContinueWatchingItem.InProgress -> item.progress.contentId
+                                is ContinueWatchingItem.NextUp -> item.info.contentId
+                            }
+                            onDemandVodActions.openProviderDetails(id)
+                        },
+                        onRemoveItem = { item ->
+                            val contentId = when (item) {
+                                is ContinueWatchingItem.InProgress -> item.progress.contentId
+                                is ContinueWatchingItem.NextUp -> item.info.contentId
+                            }
+                            val season = when (item) {
+                                is ContinueWatchingItem.InProgress -> item.progress.season
+                                is ContinueWatchingItem.NextUp -> item.info.seedSeason
+                            }
+                            val episode = when (item) {
+                                is ContinueWatchingItem.InProgress -> item.progress.episode
+                                is ContinueWatchingItem.NextUp -> item.info.seedEpisode
+                            }
+                            onRemoveContinueWatching(contentId, season, episode, item is ContinueWatchingItem.NextUp)
+                        },
+                        onMarkWatched = onMarkContinueWatchingWatched,
                         blurUnwatchedEpisodes = uiState.blurUnwatchedEpisodes,
                         useEpisodeThumbnails = uiState.useEpisodeThumbnailsInCw,
                         cardStyle = uiState.continueWatchingCardStyle,
                         cornerRadius = posterCardStyle.cornerRadius,
                         posterCardWidth = posterCardStyle.width,
-                        posterCardHeight = posterCardStyle.height
+                        posterCardHeight = posterCardStyle.height,
+                        rowAlignmentKey = "on_demand_continue_watching",
+                        rowFirstItemKeys = rowFirstItemKeys
                     )
                 }
             }
@@ -772,7 +801,9 @@ fun GridHomeContent(
                         cornerRadius = posterCardStyle.cornerRadius,
                         posterCardWidth = posterCardStyle.width,
                         posterCardHeight = posterCardStyle.height,
-                        isUpcomingSection = newUpcomingRow
+                        isUpcomingSection = newUpcomingRow,
+                        rowAlignmentKey = "upcoming_section",
+                        rowFirstItemKeys = rowFirstItemKeys
                     )
                 }
             }

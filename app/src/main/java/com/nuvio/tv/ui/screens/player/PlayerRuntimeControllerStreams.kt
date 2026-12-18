@@ -1278,19 +1278,10 @@ internal fun PlayerRuntimeController.loadEpisodesIfNeeded() {
     val id = contentId
     if (type.isNullOrBlank() || id.isNullOrBlank()) return
     if (type !in listOf("series", "tv")) return
-    // These IDs belong to the On Demand provider, not a metadata addon. Keep the empty episode
-    // state so the panel shows its normal "No episodes available" fallback instead of a raw error.
+    // These IDs belong to the On Demand provider, not a metadata addon: load its own episodes.
     if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(id)) {
-        _uiState.update {
-            it.copy(
-                isLoadingEpisodes = false,
-                episodesError = null,
-                episodesAll = emptyList(),
-                episodesAvailableSeasons = emptyList(),
-                episodesSelectedSeason = null,
-                episodes = emptyList()
-            )
-        }
+        if (_uiState.value.episodesAll.isNotEmpty() || _uiState.value.isLoadingEpisodes) return
+        loadOnDemandProviderEpisodes()
         return
     }
     if (_uiState.value.episodesAll.isNotEmpty() || _uiState.value.isLoadingEpisodes) return
@@ -1371,6 +1362,47 @@ internal fun PlayerRuntimeController.loadStreamsForEpisode(
     val type = contentType
     if (type.isNullOrBlank()) {
         _uiState.update { it.copy(episodeStreamsError = context.getString(com.nuvio.tv.R.string.player_stream_error_missing_content_type)) }
+        return
+    }
+
+    // Provider-only On Demand series: play the chosen provider episode directly.
+    if (type in listOf("series", "tv") &&
+        com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) {
+        episodeStreamsScope?.cancel()
+        episodeStreamsScope = null
+        episodeStreamsJob = null
+        _uiState.update {
+            it.copy(
+                showEpisodeStreams = false,
+                isLoadingEpisodeStreams = true,
+                episodeStreamsError = null,
+                isEpisodeAutoPlaySearching = false,
+                episodeStreamsForVideoId = video.id,
+                episodeStreamsSeason = video.season,
+                episodeStreamsEpisode = video.episode,
+                episodeStreamsTitle = video.title
+            )
+        }
+        val newScope = kotlinx.coroutines.CoroutineScope(scope.coroutineContext + kotlinx.coroutines.SupervisorJob())
+        episodeStreamsScope = newScope
+        episodeStreamsJob = newScope.launch {
+            val stream = resolveOnDemandEpisodeStream(video)
+            if (stream != null) {
+                _uiState.update { it.copy(isLoadingEpisodeStreams = false) }
+                switchToEpisodeStream(
+                    stream = stream,
+                    forcedTargetVideo = video,
+                    isAutoPlay = !manualSelection
+                )
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoadingEpisodeStreams = false,
+                        episodeStreamsError = context.getString(com.nuvio.tv.R.string.player_stream_error_invalid_url)
+                    )
+                }
+            }
+        }
         return
     }
 
@@ -2109,6 +2141,11 @@ internal fun PlayerRuntimeController.preloadNextEpisodeSources() {
     val type = contentType ?: return
     val nextInfo = _uiState.value.nextEpisode ?: return
     if (!nextInfo.hasAired) return
+    // Provider-only On Demand episodes resolve straight from the provider in playNextEpisode.
+    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) {
+        nextEpisodePreloadTriggered = true
+        return
+    }
 
     nextEpisodePreloadTriggered = true
     nextEpisodePreloadJob?.cancel()
@@ -2162,6 +2199,15 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
     }
 
     val episodeForMode = state.nextEpisode ?: nextInfo
+    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) {
+        startNextOnDemandEpisode(
+            nextVideo = nextVideo,
+            nextInfo = nextInfo,
+            episodeForMode = episodeForMode,
+            userInitiated = userInitiated
+        )
+        return
+    }
     _uiState.update {
         it.copy(
             postPlayMode = PostPlayMode.AutoPlay(
@@ -2495,6 +2541,87 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 it.copy(
                     postPlayMode = null,
                     postPlayDismissedForCurrentEpisode = true,
+                )
+            }
+            showEpisodeStreamPicker(video = nextVideo, forceRefresh = false)
+        }
+    }
+}
+
+private suspend fun PlayerRuntimeController.resolveOnDemandEpisodeStream(video: Video): Stream? {
+    val uid = com.nuvio.tv.livetv.ondemand.VodHomeIds.uidOfProgress(contentId.orEmpty()) ?: return null
+    val resolved = runCatching {
+        com.nuvio.tv.livetv.ondemand.OnDemandPlay.resolve(
+            context = context,
+            uid = uid,
+            season = video.season,
+            episode = video.episode
+        )
+    }.getOrNull() ?: return null
+    return com.nuvio.tv.livetv.ondemand.onDemandPlaybackStream(resolved)
+}
+
+private fun PlayerRuntimeController.startNextOnDemandEpisode(
+    nextVideo: Video,
+    nextInfo: NextEpisodeInfo,
+    episodeForMode: NextEpisodeInfo,
+    userInitiated: Boolean
+) {
+    _uiState.update {
+        it.copy(
+            postPlayMode = PostPlayMode.AutoPlay(
+                nextEpisode = episodeForMode,
+                searching = true
+            ),
+            playbackEnded = false
+        )
+    }
+    nextEpisodeAutoPlayJob?.cancel()
+    nextEpisodeAutoPlayJob = scope.launch {
+        try {
+            val stream = resolveOnDemandEpisodeStream(nextVideo)
+            if (stream != null) {
+                for (remaining in 3 downTo 1) {
+                    _uiState.update { current ->
+                        current.copy(
+                            postPlayMode = PostPlayMode.AutoPlay(
+                                nextEpisode = current.nextEpisode ?: nextInfo,
+                                searching = false,
+                                sourceName = (stream.name ?: stream.addonName).trim(),
+                                countdownSec = remaining
+                            )
+                        )
+                    }
+                    delay(1_000L)
+                }
+                _uiState.update {
+                    it.copy(
+                        postPlayMode = null,
+                        postPlayDismissedForCurrentEpisode = true,
+                        playbackEnded = false
+                    )
+                }
+                switchToEpisodeStream(
+                    stream = stream,
+                    forcedTargetVideo = nextVideo,
+                    isAutoPlay = !userInitiated
+                )
+            } else {
+                _uiState.update {
+                    it.copy(
+                        postPlayMode = null,
+                        postPlayDismissedForCurrentEpisode = true
+                    )
+                }
+                showEpisodeStreamPicker(video = nextVideo, forceRefresh = true)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    postPlayMode = null,
+                    postPlayDismissedForCurrentEpisode = true
                 )
             }
             showEpisodeStreamPicker(video = nextVideo, forceRefresh = false)
