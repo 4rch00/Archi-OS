@@ -105,6 +105,8 @@ internal fun IosLiveTvPlayerView(
     isRecording: Boolean = false,
     onRecordNow: (() -> Unit)? = null,
     onStopRecording: (() -> Unit)? = null,
+    preferredAudio: String? = null,
+    captionsPreference: String? = null,
 ) {
     PlatformBackHandler(enabled = true) { onClose() }
 
@@ -345,6 +347,8 @@ internal fun IosLiveTvPlayerView(
                             LtvChannelSurface(
                                 streamUrl = url,
                                 headers = channel.headers,
+                                preferredAudio = preferredAudio,
+                                captionsPreference = captionsPreference,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -425,8 +429,17 @@ internal fun IosLiveTvPlayerView(
 private fun LtvChannelSurface(
     streamUrl: String,
     headers: Map<String, String>,
+    preferredAudio: String? = null,
+    captionsPreference: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val preferredAudioLanguages = remember(preferredAudio) {
+        preferredAudio
+            ?.split(',', ';')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+    }
     val controller = remember(streamUrl) { OneTubePlayerController() }
     var state by remember(streamUrl) { mutableStateOf(OneTubePlayerState(isLoading = true)) }
     var playWhenReady by remember(streamUrl) { mutableStateOf(true) }
@@ -451,6 +464,8 @@ private fun LtvChannelSurface(
             controller = controller,
             onState = { updated -> state = updated },
             onEnded = {},
+            preferredAudioLanguages = preferredAudioLanguages,
+            captionsPreference = captionsPreference,
             modifier = Modifier.fillMaxSize(),
         )
 

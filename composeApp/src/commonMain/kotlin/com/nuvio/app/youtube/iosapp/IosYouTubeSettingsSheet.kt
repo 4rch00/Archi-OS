@@ -24,6 +24,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,11 +35,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.music.MusicYouTubeAccount
+import com.nuvio.app.music.openYouTubeActivatePage
 import com.nuvio.app.youtube.YouTubeSettings
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,6 +100,8 @@ internal fun IosYouTubeSettingsSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
+                IosYouTubeAccountSection()
+
                 IosSettingsSection(title = "Playback") {
                     IosSettingsSwitchRow(
                         title = "Autoplay next video",
@@ -174,6 +182,225 @@ internal fun IosYouTubeSettingsSheet(
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+}
+
+/**
+ * OneTube's account panel: the same TV device-code sign-in and account switcher Music uses
+ * ([MusicYouTubeAccount]), shown in the settings sheet so OneTube has an account entry point on
+ * iOS. OneTube's feeds stay anonymous; signing in here drives the account's Music library/home
+ * and the Nuvio One linked-account record.
+ */
+@Composable
+private fun IosYouTubeAccountSection() {
+    val account by MusicYouTubeAccount.state.collectAsState()
+    val clipboard = LocalClipboardManager.current
+
+    LaunchedEffect(Unit) { MusicYouTubeAccount.refresh() }
+
+    IosSettingsSection(title = "Account") {
+        val code = account.code
+        when {
+            code != null -> {
+                IosAccountTextBlock(
+                    title = "Sign in to YouTube",
+                    description = "Enter this code on YouTube to finish signing in. This also signs in to Music.",
+                )
+                IosSettingsDivider()
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = code,
+                        color = YtIosColors.text,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Waiting for you to approve it.",
+                        color = YtIosColors.textSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                val link = account.activateLink
+                if (!link.isNullOrBlank()) {
+                    IosSettingsDivider()
+                    IosSettingsActionRow(
+                        title = "Open YouTube",
+                        description = "Opens the activation page in your browser.",
+                        value = "Open",
+                        accent = true,
+                        onClick = { openYouTubeActivatePage(link) },
+                    )
+                }
+                IosSettingsDivider()
+                IosSettingsActionRow(
+                    title = "Copy code",
+                    value = "Copy",
+                    onClick = { clipboard.setText(AnnotatedString(code)) },
+                )
+                IosSettingsDivider()
+                IosSettingsActionRow(
+                    title = "Cancel sign-in",
+                    value = "Cancel",
+                    onClick = { MusicYouTubeAccount.cancelSignIn() },
+                )
+            }
+            !account.checked -> {
+                IosAccountTextBlock(
+                    title = "YouTube account",
+                    description = "Checking sign-in…",
+                )
+            }
+            account.signedIn -> {
+                IosAccountTextBlock(
+                    title = account.accountName ?: "YouTube account",
+                    description = account.linkedAccount
+                        ?.let { "Linked to Nuvio One as ${it.name}" }
+                        ?: "Signed in on this device.",
+                )
+                account.accounts.forEach { item ->
+                    IosSettingsDivider()
+                    IosSettingsActionRow(
+                        title = item.name,
+                        description = item.detail,
+                        value = if (item.selected) "Current" else "Switch",
+                        accent = item.selected,
+                        enabled = !item.selected,
+                        onClick = { MusicYouTubeAccount.selectAccount(item.id) },
+                    )
+                }
+                IosSettingsDivider()
+                IosSettingsActionRow(
+                    title = "Add another account",
+                    value = "Add",
+                    onClick = { MusicYouTubeAccount.startSignIn() },
+                )
+                if (account.linkedAccount == null) {
+                    IosSettingsDivider()
+                    IosSettingsActionRow(
+                        title = "Link to Nuvio One",
+                        description = "Remember this YouTube account on your Nuvio One profile.",
+                        value = "Link",
+                        onClick = { MusicYouTubeAccount.linkToNuvioOne() },
+                    )
+                }
+                IosSettingsDivider()
+                IosSettingsActionRow(
+                    title = "Sign out of YouTube",
+                    value = "Sign out",
+                    onClick = { MusicYouTubeAccount.signOut() },
+                )
+                account.error?.let { message ->
+                    IosSettingsDivider()
+                    Text(
+                        text = message,
+                        color = YtIosColors.error,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+            }
+            else -> {
+                IosAccountTextBlock(
+                    title = "YouTube account",
+                    description = account.linkedAccount
+                        ?.let { "Linked to Nuvio One as ${it.name}. Sign in on this device to use it." }
+                        ?: "Sign in to sync your likes, playlists and personalised Music home. Also used by OneTube.",
+                )
+                account.error?.let { message ->
+                    IosSettingsDivider()
+                    Text(
+                        text = message,
+                        color = YtIosColors.error,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+                IosSettingsDivider()
+                IosSettingsActionRow(
+                    title = "Sign in with YouTube",
+                    description = "Uses YouTube's TV code sign-in. Opens youtube.com/activate.",
+                    value = "Sign in",
+                    accent = true,
+                    onClick = { MusicYouTubeAccount.startSignIn() },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IosAccountTextBlock(
+    title: String,
+    description: String? = null,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
+        Text(
+            text = title,
+            color = YtIosColors.text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        if (!description.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = description,
+                color = YtIosColors.textSecondary,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IosSettingsActionRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+    description: String? = null,
+    accent: Boolean = false,
+    enabled: Boolean = true,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = if (enabled) YtIosColors.text else YtIosColors.textSecondary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+            )
+            if (!description.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = description,
+                    color = YtIosColors.textSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+            }
+        }
+        Text(
+            text = value,
+            color = if (accent) YtIosColors.accent else if (enabled) YtIosColors.accent else YtIosColors.textMuted,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            textAlign = TextAlign.End,
+        )
     }
 }
 

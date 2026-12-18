@@ -28,6 +28,8 @@ actual fun OneTubeVideoSurface(
     onState: (OneTubePlayerState) -> Unit,
     onEnded: () -> Unit,
     subtitles: List<OneTubeSubtitleTrack>,
+    preferredAudioLanguages: List<String>,
+    captionsPreference: String?,
     modifier: Modifier,
 ) {
     LaunchedEffect(Unit) {

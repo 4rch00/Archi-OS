@@ -1,29 +1,51 @@
 package com.nuvio.app.music
 
 import com.nuvio.app.youtube.YouTubeAccountState
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.nuvio.app.youtube.account.YouTubeAccountManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-/** YouTube sign-in is not wired on iOS yet; the account panel reports signed out. */
+/**
+ * iOS Music window onto the shared TV device-code YouTube account engine.
+ *
+ * Mirrors Android's `YouTubeAccountViewModel` backed by MediaServiceCore: restores the stored
+ * session, runs the TV device-code sign-in (auto-opening the activation page once per code),
+ * switches accounts/brand channels, links the current account to the active Nuvio One profile
+ * and signs out.
+ */
 actual object MusicYouTubeAccount {
-    private val _state = MutableStateFlow(YouTubeAccountState(checked = true))
-    actual val state: StateFlow<YouTubeAccountState> = _state.asStateFlow()
+    private val manager = YouTubeAccountManager.also { it.ensureInitialized() }
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    actual fun refresh() = Unit
+    actual val state: StateFlow<YouTubeAccountState> = manager.state
+
+    actual fun refresh() = manager.refresh()
 
     actual fun startSignIn() {
-        _state.update { it.copy(error = "YouTube sign-in isn't available on this device yet.") }
+        manager.startSignIn { link ->
+            // UIApplication.openURL must run on the main thread. Opening happens once per code.
+            mainScope.launch { runCatching { openYouTubeActivatePage(link) } }
+        }
     }
 
-    actual fun cancelSignIn() {
-        _state.update { it.copy(error = null, code = null) }
+    actual fun cancelSignIn() = manager.cancelSignIn()
+
+    actual fun linkToNuvioOne() = manager.linkToNuvioOne()
+
+    actual fun selectAccount(id: Int, onDone: () -> Unit) {
+        manager.selectAccount(id) {
+            MusicAccountRepository.invalidate()
+            mainScope.launch { onDone() }
+        }
     }
 
-    actual fun linkToNuvioOne() = Unit
-
-    actual fun selectAccount(id: Int, onDone: () -> Unit) = onDone()
-
-    actual fun signOut(onDone: () -> Unit) = onDone()
+    actual fun signOut(onDone: () -> Unit) {
+        manager.signOut {
+            MusicAccountRepository.invalidate()
+            mainScope.launch { onDone() }
+        }
+    }
 }

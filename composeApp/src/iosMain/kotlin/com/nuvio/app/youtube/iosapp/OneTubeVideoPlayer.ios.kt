@@ -73,6 +73,8 @@ actual fun OneTubeVideoSurface(
     onState: (OneTubePlayerState) -> Unit,
     onEnded: () -> Unit,
     subtitles: List<OneTubeSubtitleTrack>,
+    preferredAudioLanguages: List<String>,
+    captionsPreference: String?,
     modifier: Modifier,
 ) {
     val latestOnState = rememberUpdatedState(onState)
@@ -187,6 +189,56 @@ actual fun OneTubeVideoSurface(
             if (url.isNotEmpty()) bridge.setSubtitleUrl(url)
         }
         appliedSubtitlesKey = desiredKey
+    }
+
+    // Apply channel-level audio/caption preferences (Live TV) once the stream is open and its
+    // tracks are enumerated. Empty/blank preferences leave the player defaults untouched.
+    LaunchedEffect(bridge, loadedSourceKey, sourceKey, preferredAudioLanguages, captionsPreference) {
+        if (videoUrl == null || loadedSourceKey != sourceKey) return@LaunchedEffect
+        var waitedMs = 0L
+        while (isActive && bridge.getIsOpening() && waitedMs < LOAD_SEEK_TIMEOUT_MS) {
+            delay(LOAD_SEEK_POLL_MS)
+            waitedMs += LOAD_SEEK_POLL_MS
+        }
+        if (!isActive) return@LaunchedEffect
+        val languages = preferredAudioLanguages.map { it.trim() }.filter { it.isNotEmpty() }
+        if (languages.isNotEmpty()) {
+            runCatching { bridge.applyAudioLanguagePreferences(languages) }
+        }
+        val captionPref = captionsPreference?.trim().orEmpty()
+        if (captionPref.isNotEmpty()) {
+            if (captionPref.equals("off", ignoreCase = true)) {
+                runCatching { bridge.selectSubtitleTrack(-1) }
+            } else {
+                val wanted = if (captionPref.startsWith("on", ignoreCase = true)) "" else captionPref
+                var tries = 0
+                while (isActive && bridge.getSubtitleTrackCount() == 0 && tries < 10) {
+                    delay(150L)
+                    tries++
+                }
+                if (!isActive) return@LaunchedEffect
+                val count = bridge.getSubtitleTrackCount()
+                if (count > 0) {
+                    var chosen: Int? = null
+                    if (wanted.isNotEmpty()) {
+                        for (index in 0 until count) {
+                            val lang = bridge.getSubtitleTrackLang(index)
+                            val label = bridge.getSubtitleTrackLabel(index)
+                            val matches = lang.startsWith(wanted, ignoreCase = true) ||
+                                lang.substringBefore('-').equals(wanted, ignoreCase = true) ||
+                                label.contains(wanted, ignoreCase = true)
+                            if (matches) {
+                                chosen = bridge.getSubtitleTrackId(index).toIntOrNull()
+                                if (chosen != null) break
+                            }
+                        }
+                    } else {
+                        chosen = bridge.getSubtitleTrackId(0).toIntOrNull()
+                    }
+                    if (chosen != null) runCatching { bridge.selectSubtitleTrack(chosen) }
+                }
+            }
+        }
     }
 
     // Apply later play/pause changes, but only once the current source has loaded.

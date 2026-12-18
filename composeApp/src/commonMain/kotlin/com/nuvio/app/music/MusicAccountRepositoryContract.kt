@@ -19,8 +19,8 @@ data class MusicAccountLibrary(
 
 /**
  * The signed-in half of the Music section: the personalised Music home, Liked Music and the
- * account's playlists. Android bridges the YouTube engine's signed-in OAuth account; iOS has no
- * native signed-in Music account yet and reports signed out.
+ * account's playlists. Android bridges the YouTube engine's signed-in OAuth account; iOS uses
+ * authenticated TV InnerTube requests with the shared device-code account engine.
  */
 expect object MusicAccountRepository {
     fun init()

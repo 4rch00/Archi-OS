@@ -21,7 +21,12 @@ import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.Image as SkiaImage
 import platform.CoreGraphics.CGAffineTransformMakeScale
 import platform.CoreGraphics.CGRectMake
+import platform.CoreImage.CIContext
 import platform.CoreImage.CIFilter
+import platform.CoreImage.createCGImage
+import platform.CoreImage.filterWithName
+import platform.Foundation.NSData
+import platform.Foundation.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -97,12 +102,17 @@ actual fun rememberMusicQrImage(content: String?): ImageBitmap? {
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun generateMusicQrBitmap(value: String): ImageBitmap? = runCatching {
-    val filter = CIFilter(name = "CIQRCodeGenerator") ?: return null
-    filter.setValue(value, forKey = "inputMessage")
+    val filter = CIFilter.filterWithName("CIQRCodeGenerator") ?: return null
+    val messageBytes = value.encodeToByteArray()
+    val message = messageBytes.usePinned { pinned ->
+        NSData.create(bytes = pinned.addressOf(0), length = messageBytes.size.toULong())
+    }
+    filter.setValue(message, forKey = "inputMessage")
     filter.setValue("M", forKey = "inputCorrectionLevel")
     val output = filter.outputImage ?: return null
     val scaled = output.imageByApplyingTransform(CGAffineTransformMakeScale(10.0, 10.0))
-    val uiImage = UIImage.imageWithCIImage(scaled)
+    val cgImage = CIContext().createCGImage(scaled, fromRect = scaled.extent) ?: return null
+    val uiImage = UIImage.imageWithCGImage(cgImage)
     val data = UIImagePNGRepresentation(uiImage) ?: return null
     val length = data.length.toInt()
     if (length <= 0) return null

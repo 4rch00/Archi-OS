@@ -465,6 +465,8 @@ fun IosLiveTvScreen(
                     favoriteKeys = favoriteKeys,
                     onToggleFavorite = toggleFavorite,
                     isRecording = playingRecording != null,
+                    preferredAudio = userState?.channelAudio?.get(playing.key),
+                    captionsPreference = userState?.channelCaptions?.get(playing.key),
                     onRecordNow = {
                         // 60 minutes by default; the recorder shows a notice for 24/7 channels and
                         // low storage, which the notice collector turns into the banner below.

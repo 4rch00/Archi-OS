@@ -76,5 +76,7 @@ expect fun OneTubeVideoSurface(
     onState: (OneTubePlayerState) -> Unit,
     onEnded: () -> Unit,
     subtitles: List<OneTubeSubtitleTrack> = emptyList(),
+    preferredAudioLanguages: List<String> = emptyList(),
+    captionsPreference: String? = null,
     modifier: Modifier = Modifier,
 )
