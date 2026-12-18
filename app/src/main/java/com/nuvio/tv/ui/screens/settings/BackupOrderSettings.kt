@@ -132,7 +132,7 @@ internal fun BackupOrderDialog(
                 modifier = Modifier.heightIn(max = 430.dp),
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xxs)
             ) {
-                val enabled = playlists.filter { it.enabled }
+                val enabled = playlists.filter { it.enabled && !it.isSeries }
                 if (enabled.isEmpty()) item(key = "none") {
                     SettingsActionRow(
                         title = stringResource(R.string.iptv_backup_order_no_sources), subtitle = null,

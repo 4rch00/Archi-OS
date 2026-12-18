@@ -589,7 +589,7 @@ internal fun LiveTvSettingsContent(
                 LiveSection(
                     title = context.getString(R.string.iptv_settings_playlists_guides),
                     summary = if (status.loading) (status.message ?: context.getString(R.string.iptv_settings_updating))
-                    else context.getString(R.string.iptv_settings_source_counts, context.resources.getQuantityString(R.plurals.iptv_settings_playlist_count, playlists.size, playlists.size), context.resources.getQuantityString(R.plurals.iptv_settings_guide_count, epgs.size, epgs.size)),
+                    else context.getString(R.string.iptv_settings_source_counts, context.resources.getQuantityString(R.plurals.iptv_settings_playlist_count, playlists.count { !it.isSeries }, playlists.count { !it.isSeries }), context.resources.getQuantityString(R.plurals.iptv_settings_guide_count, epgs.size, epgs.size)),
                     icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                     open = "sources" in open,
                     onToggle = { toggle("sources") }

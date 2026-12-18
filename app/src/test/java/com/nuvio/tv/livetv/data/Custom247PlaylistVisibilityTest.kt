@@ -67,7 +67,7 @@ class Custom247PlaylistVisibilityTest {
         assertEquals(1, list.size)
         assertEquals(SeriesChannels.AGGREGATE_ID, list.single().id)
         assertEquals(PlaylistSource.SERIES_TYPE, list.single().sourceType)
-        assertFalse(list.single().isSeries)
+        assertTrue(list.single().isSeries)
         assertTrue(list.single().liveEnabled)
     }
 

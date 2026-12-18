@@ -145,9 +145,12 @@ data class PlaylistSource(
     val isStalker: Boolean get() = sourceType == "stalker" || stalkerConfig != null
     /** A channel list from an installed add-on (like CNCVerse Bridge), not a provider playlist. */
     val isAddon: Boolean get() = sourceType == ADDON_TYPE && !isStalker
-    /** Series running as 24/7 channels: one legacy series, or the aggregate playlist's entries. */
+    /**
+     * Series running as 24/7 channels: one legacy series, or the aggregate playlist whose entries
+     * live in [seriesEntries] and/or in the profile's custom channel definitions.
+     */
     val isSeries: Boolean
-        get() = sourceType == SERIES_TYPE && (seriesId.isNotBlank() || seriesEntries.isNotBlank()) && !isStalker
+        get() = sourceType == SERIES_TYPE && !isStalker
     val isXtream: Boolean get() = !isStalker && !isAddon && !isSeries && xtreamServer.isNotBlank()
     val hasCatalog: Boolean get() = isXtream || isStalker
 
