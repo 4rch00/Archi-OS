@@ -2563,7 +2563,7 @@ private fun MusicLocalPane() {
                     ) {
                         Icon(Icons.Filled.Folder, contentDescription = null, tint = MusicMuted, modifier = Modifier.size(13.dp))
                         Text(
-                            folder.substringAfterLast('\\').ifBlank { folder },
+                            folder.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { folder },
                             fontSize = 12.5.sp,
                             color = MusicMuted,
                             maxLines = 1,

@@ -498,7 +498,12 @@ internal object LiveTvDriveSync {
     private fun sha(s: String) =
         MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
-    const val DEVICE_NAME = "Nuvio One for Windows"
+    val DEVICE_NAME: String = when (com.nuvio.app.features.player.desktop.DesktopHostOs.current) {
+        com.nuvio.app.features.player.desktop.DesktopHostOs.WINDOWS -> "Nuvio One for Windows"
+        com.nuvio.app.features.player.desktop.DesktopHostOs.MACOS -> "Nuvio One for macOS"
+        com.nuvio.app.features.player.desktop.DesktopHostOs.LINUX -> "Nuvio One for Linux"
+        else -> "Nuvio One"
+    }
     private const val MODE_APPDATA = "appdata"
     private const val MODE_FILE = "file"
     /** As the TVs do now: Google's device sign-in refuses drive.appdata, so a normal Drive file comes first. */

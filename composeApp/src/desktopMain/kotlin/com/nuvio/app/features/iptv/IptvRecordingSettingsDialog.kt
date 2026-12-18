@@ -127,7 +127,7 @@ internal fun IptvRecordingSettingsDialog(
                 )
                 Text(
                     IptvExportSettings.findFfmpeg()?.let { "Found: $it" }
-                        ?: "ffmpeg wasn't found. Install it or point to ffmpeg.exe above.",
+                        ?: "ffmpeg wasn't found. Install it or point to the ffmpeg executable above.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

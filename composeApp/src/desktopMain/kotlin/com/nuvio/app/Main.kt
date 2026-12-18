@@ -309,30 +309,6 @@ fun main(args: Array<String>) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        // DIAGNOSTIC (0.1.214): logs every press before children see it, and whether it was consumed.
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.type == PointerEventType.Press) {
-                                        val p = event.changes.first().position
-                                        com.nuvio.app.features.youtube.OneTubeDebugLog.line("click-initial at ${p.x.toInt()},${p.y.toInt()}")
-                                    }
-                                }
-                            }
-                        }
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Final)
-                                    if (event.type == PointerEventType.Press) {
-                                        val p = event.changes.first().position
-                                        val consumed = event.changes.any { it.isConsumed }
-                                        com.nuvio.app.features.youtube.OneTubeDebugLog.line("click-final at ${p.x.toInt()},${p.y.toInt()} consumed=$consumed")
-                                    }
-                                }
-                            }
-                        }
                         .macosTitleBarDoubleClick(window = window, windowState = windowState),
                 ) {
                     ProvideDesktopWindowInsets(

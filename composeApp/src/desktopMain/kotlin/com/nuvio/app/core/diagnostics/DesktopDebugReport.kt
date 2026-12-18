@@ -179,6 +179,7 @@ internal object DebugReportRedactor {
     private val uuid = Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b""")
     private val longToken = Regex("""\b[A-Za-z0-9_-]{48,}\b""")
     private val windowsUser = Regex("""(?i)([A-Z]:\\Users\\)[^\\\s]+""")
+    private val posixUser = Regex("""(/home/|/Users/)[^/\s]+""")
 
     fun redact(text: String): String {
         var out = text
@@ -201,6 +202,7 @@ internal object DebugReportRedactor {
         out = uuid.replace(out, "[id]")
         out = longToken.replace(out, "[redacted]")
         out = windowsUser.replace(out) { "${it.groupValues[1]}[user]" }
+        out = posixUser.replace(out) { "${it.groupValues[1]}[user]" }
         return out
     }
 }
