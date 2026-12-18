@@ -11,14 +11,16 @@ import androidx.compose.ui.unit.IntSize
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.music.spotifyweb.SpotifyWebClient
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.readBytes
+import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import org.jetbrains.skia.Image as SkiaImage
 import platform.CoreGraphics.CGAffineTransformMakeScale
 import platform.CoreGraphics.CGRectMake
-import platform.CoreImage.CIContext
 import platform.CoreImage.CIFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,19 +97,16 @@ actual fun rememberMusicQrImage(content: String?): ImageBitmap? {
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun generateMusicQrBitmap(value: String): ImageBitmap? = runCatching {
-    val filter = CIFilter.filterWithName("CIQRCodeGenerator") ?: return null
+    val filter = CIFilter(name = "CIQRCodeGenerator") ?: return null
     filter.setValue(value, forKey = "inputMessage")
     filter.setValue("M", forKey = "inputCorrectionLevel")
     val output = filter.outputImage ?: return null
     val scaled = output.imageByApplyingTransform(CGAffineTransformMakeScale(10.0, 10.0))
-    val context = CIContext.contextWithOptions(null)
-    val cgImage = context.createCGImage(scaled, fromRect = scaled.extent) ?: return null
-    val uiImage = UIImage.imageWithCGImage(cgImage)
+    val uiImage = UIImage.imageWithCIImage(scaled)
     val data = UIImagePNGRepresentation(uiImage) ?: return null
     val length = data.length.toInt()
     if (length <= 0) return null
-    val bytes = ByteArray(length)
-    bytes.usePinned { pinned -> data.getBytes(pinned.addressOf(0), data.length) }
+    val bytes = data.bytes?.reinterpret<ByteVar>()?.readBytes(length) ?: return null
     SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
 }.onFailure {
     InAppLogger.warn("MusicQr", "QR generation failed: ${it.message}")

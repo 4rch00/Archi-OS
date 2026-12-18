@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.iosapp
 
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.livetv.data.LiveTvChannelStore
 import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvProfile
@@ -27,6 +28,7 @@ import com.nuvio.app.livetv.reminders.LiveTvReminders
 import com.nuvio.app.livetv.sports.SportsAuto
 import com.nuvio.app.livetv.sports.SportsLive
 import com.nuvio.app.livetv.sports.SportsRepository
+import com.nuvio.app.livetv.sync.LiveTvCloudSync
 import com.nuvio.app.livetv.sync.LiveTvDriveSync
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -95,6 +97,24 @@ object IosLiveTvSession {
      */
     val driveSync: LiveTvDriveSync by lazy {
         LiveTvDriveSync(
+            prefs = prefs,
+            repository = repository,
+            applyImport = { data -> importBackupState(data) },
+            afterReload = { onDemand.refreshSoon() },
+        ).also { it.start() }
+    }
+
+    /**
+     * Nuvio Cloud sync (Setup Sync): keeps the Live TV setup in step through the signed-in Nuvio
+     * account (the same saved copy the Android app and TV app use). Started at session start-up
+     * like Android's `LiveTv.init`; restores reuse the same import cleanup as Google Drive sync
+     * (forget deleted playlists, forget their recordings, clear PIN unlocks, refresh On Demand).
+     */
+    val cloudSync: LiveTvCloudSync by lazy {
+        // The sync watches AuthRepository.state; make sure it is initialized even if Live TV opens
+        // before the app gate has run its start-up effect (initialize() is idempotent).
+        runCatching { AuthRepository.initialize() }
+        LiveTvCloudSync(
             prefs = prefs,
             repository = repository,
             applyImport = { data -> importBackupState(data) },
@@ -172,6 +192,11 @@ object IosLiveTvSession {
         scope.launch {
             delay(5_000)
             runCatching { driveSync }
+        }
+        // Nuvio Cloud sync: start shortly after the session is built (like Android's LiveTv.init).
+        scope.launch {
+            delay(6_000)
+            runCatching { cloudSync }
         }
         // Keep Stalker portals' addresses and MACs current so saved stalker:// channel links resolve.
         scope.launch {

@@ -33,7 +33,7 @@ class LiveTv private constructor(context: Context) {
     val driveSync by driveSyncLazy
 
     private val cloudSyncLazy = lazy {
-        com.nuvio.app.livetv.sync.LiveTvCloudSync(appContext, prefs, driveSync).also { it.start() }
+        com.nuvio.app.livetv.sync.LiveTvCloudSync(prefs, repository).also { it.start() }
     }
     /** Live TV setup sync through the signed-in Nuvio account (the same copy the TV app uses). */
     val cloudSync by cloudSyncLazy

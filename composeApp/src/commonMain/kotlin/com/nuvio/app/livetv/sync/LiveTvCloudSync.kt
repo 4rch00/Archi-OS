@@ -1,18 +1,35 @@
 package com.nuvio.app.livetv.sync
 
-import android.content.Context
-import android.os.Build
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.livetv.data.AddonMergeReport
 import com.nuvio.app.livetv.data.LiveTvPreferences
-import com.nuvio.app.livetv.data.exportForSync
-import com.nuvio.app.livetv.data.syncHasSources
+import com.nuvio.app.livetv.data.LiveTvRepository
+import com.nuvio.app.livetv.model.LiveTvLoadReport
+import com.nuvio.app.livetv.platform.LiveTvPlatform
+import com.nuvio.app.music.MusicLibrarySync
+import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
+import com.nuvio.app.music.engine.data.musicIoDispatcher
+import com.nuvio.app.music.musicRandomId
 import io.github.jan.supabase.auth.auth
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.Url
+import io.ktor.http.content.TextContent
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,16 +42,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
-import java.io.File
-import java.security.MessageDigest
-import java.util.UUID
-import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -61,6 +74,8 @@ enum class CloudPrompt {
 
 enum class CloudChoice { USE_SAVED, COMBINE, LATER }
 
+private val cloudJson = Json { isLenient = true; ignoreUnknownKeys = true }
+
 /**
  * Keeps the Live TV setup the same on every device signed in to the same Nuvio account.
  *
@@ -68,53 +83,71 @@ enum class CloudChoice { USE_SAVED, COMBINE, LATER }
  * service (the livetv-cloud Worker), which asks Nuvio whose token it is and keeps one saved copy
  * per account. Nothing is written to Nuvio's servers, and the token is never stored here.
  *
- * What is synced is exactly what the Google Drive backup syncs (LiveTvPreferences.exportForSync),
- * combined the same way (LiveTvDriveSync.merge). A device never overwrites a copy it hasn't seen:
+ * What is synced is exactly what the Google Drive backup syncs (LiveTvPreferences.exportForSyncJson),
+ * combined the same way ([mergeLiveTvSetups]). A device never overwrites a copy it hasn't seen:
  * the service refuses a save made from an out-of-date copy, and the next round combines.
+ *
+ * Shared by Android and iOS. Settings live in platform storage ([createCloudSyncKeyValueStore])
+ * under the same Android SharedPreferences file and keys earlier builds used; the base copy is
+ * `livetv_cloud_base.json` in the app's files directory (Android `filesDir`, iOS Documents).
  */
 class LiveTvCloudSync(
-    context: Context,
     private val prefs: LiveTvPreferences,
-    private val drive: LiveTvDriveSync
+    private val repository: LiveTvRepository,
+    /**
+     * Optional platform import hook: writes [JsonObject] into this device's preferences and returns
+     * the playlist ids whose address or login changed. Defaults to [LiveTvPreferences.importFromSyncJson].
+     * iOS uses it for the extra cleanup (scheduler, PIN unlocks, On Demand refresh), like Google Drive sync.
+     */
+    private val applyImport: (suspend (JsonObject) -> Set<String>)? = null,
+    /** Optional work to run right after the repository starts reloading from an applied copy. */
+    private val afterReload: (suspend (Set<String>) -> Unit)? = null,
 ) {
-    private val appContext = context.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val store = appContext.getSharedPreferences("livetv_cloud_sync", Context.MODE_PRIVATE)
+    private val scope = CoroutineScope(SupervisorJob() + musicIoDispatcher)
+    private val store = createCloudSyncKeyValueStore(PREFS_NAME)
     private val mutex = Mutex()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .build()
-    private val json = "application/json; charset=utf-8".toMediaType()
+    private val http = HttpClient(createMusicHttpClientEngine()) {
+        expectSuccess = false
+        followRedirects = false
+        install(HttpTimeout) {
+            connectTimeoutMillis = 15_000L
+            socketTimeoutMillis = 30_000L
+            requestTimeoutMillis = 30_000L
+        }
+    }
 
     private val _state = MutableStateFlow(
         CloudSyncState(available = serverAvailable(), lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L))
     )
     val state: StateFlow<CloudSyncState> = _state.asStateFlow()
 
+    private val startLock = SynchronizedObject()
+    private val deviceLock = SynchronizedObject()
     @Volatile private var started = false
     @Volatile private var userId: String? = null
     /** True while a saved setup is being written here, so it isn't saved straight back. */
     @Volatile private var applying = false
 
     private val deviceId: String
-        get() = store.getString(KEY_DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
-            store.edit().putString(KEY_DEVICE_ID, it).apply()
+        get() = store.getString(KEY_DEVICE_ID) ?: synchronized(deviceLock) {
+            store.getString(KEY_DEVICE_ID) ?: musicRandomId().also { store.putString(KEY_DEVICE_ID, it) }
         }
 
     // ------------------------------------------------------------------ start
 
     /** Starts watching the Nuvio sign-in. Called once when the app opens. */
-    @Synchronized
     fun start() {
-        if (started) return
-        started = true
+        val shouldStart = synchronized(startLock) {
+            if (started) return@synchronized false
+            started = true
+            true
+        }
+        if (!shouldStart) return
         scope.launch { AuthRepository.state.collect { onAuthState(it) } }
         // This device's Live TV settings changed: sync shortly after (not for per-device things
         // like the last channel watched, which aren't part of the setup).
         scope.launch {
-            prefs.changes.drop(1).debounce(8_000).collect {
+            prefs.changes.drop(1).debounce(8_000L).collect {
                 if (!applying && isOn()) syncIfChanged()
             }
         }
@@ -175,15 +208,15 @@ class LiveTvCloudSync(
             mutex.withLock {
                 val uid = userId ?: return@withLock
                 if (!serverAvailable()) return@withLock
-                store.edit().putBoolean(KEY_DECLINED + uid, false).apply()
+                store.putBoolean(KEY_DECLINED + uid, false)
                 _state.value = _state.value.copy(busy = true, message = null, prompt = null)
-                val message = runCatching {
-                    val local = prefs.exportForSync()
-                    val hasLocal = prefs.syncHasSources(local)
+                val message = trySync {
+                    val local = prefs.exportForSyncJson()
+                    val hasLocal = prefs.syncHasSourcesJson(local)
                     val remote = fetch()
                     when {
                         remote is Remote.Found && usable(remote.data) -> {
-                            val merged = drive.merge(
+                            val merged = merge(
                                 readBase(uid), local, remote.data, localWinsWithoutBase = true,
                                 removedHere = prefs.removedSourceIds()
                             )
@@ -191,7 +224,7 @@ class LiveTvCloudSync(
                             if (merged.toString() != remote.data.toString()) {
                                 when (val result = put(remote.revision, merged)) {
                                     is Put.Saved -> Unit
-                                    else -> return@runCatching putText(result)
+                                    else -> return@trySync putText(result)
                                 }
                             }
                             saved(uid, merged)
@@ -227,7 +260,7 @@ class LiveTvCloudSync(
         if (yes) {
             turnOn()
         } else {
-            store.edit().putBoolean(KEY_DECLINED + uid, true).apply()
+            store.putBoolean(KEY_DECLINED + uid, true)
             _state.value = _state.value.copy(message = null)
         }
     }
@@ -239,13 +272,13 @@ class LiveTvCloudSync(
         when (choice) {
             CloudChoice.COMBINE -> turnOn()
             CloudChoice.LATER -> {
-                store.edit().putBoolean(KEY_DECLINED + uid, true).apply()
+                store.putBoolean(KEY_DECLINED + uid, true)
                 _state.value = _state.value.copy(message = null)
             }
             CloudChoice.USE_SAVED -> scope.launch {
                 mutex.withLock {
                     _state.value = _state.value.copy(busy = true, message = null)
-                    val message = runCatching {
+                    val message = trySync {
                         val remote = fetch()
                         if (remote !is Remote.Found || !usable(remote.data)) {
                             "Couldn't reach your saved setup. Try again."
@@ -269,8 +302,13 @@ class LiveTvCloudSync(
     fun turnOff() {
         val uid = userId ?: return
         setEnabled(uid, false)
-        store.edit().putBoolean(KEY_DECLINED + uid, true).apply()
-        _state.value = _state.value.copy(enabled = false, message = kotlinx.coroutines.runBlocking { getString(Res.string.live_tv_cloud_off_saved) }, prompt = null)
+        store.putBoolean(KEY_DECLINED + uid, true)
+        _state.value = _state.value.copy(enabled = false, prompt = null)
+        scope.launch {
+            val text = runCatching { getString(Res.string.live_tv_cloud_off_saved) }
+                .getOrElse { "Off. Your saved copy stays saved." }
+            _state.value = _state.value.copy(message = text)
+        }
     }
 
     /** Removes the saved copy from the cloud and stops syncing here. This device keeps its setup. */
@@ -279,12 +317,12 @@ class LiveTvCloudSync(
             mutex.withLock {
                 val uid = userId ?: return@withLock
                 _state.value = _state.value.copy(busy = true, message = null)
-                val message = runCatching {
+                val message = trySync {
                     val reply = call("DELETE", "/v1/setup")
                     if (reply.code == 200) {
                         setEnabled(uid, false)
-                        store.edit().putBoolean(KEY_DECLINED + uid, true).apply()
-                        baseFile().delete()
+                        store.putBoolean(KEY_DECLINED + uid, true)
+                        deleteBase()
                         "Deleted your saved Live TV setup from the cloud. This device keeps its own setup."
                     } else failText(reply.code)
                 }.getOrElse { NETWORK_TEXT }
@@ -302,11 +340,11 @@ class LiveTvCloudSync(
             mutex.withLock {
                 val uid = userId ?: return@withLock
                 _state.value = _state.value.copy(busy = true, message = null)
-                val message = runCatching {
+                val message = trySync {
                     val reply = call("GET", "/v1/setup/previous")
-                    val data = reply.json?.optJSONObject("data")
+                    val data = reply.json?.get("data") as? JsonObject
                     // Goes with the saved copy: without it the PUT would use 0 and get a 409.
-                    val currentRevision = reply.json?.optInt("currentRevision") ?: 0
+                    val currentRevision = reply.json.intOr("currentRevision", 0)
                     when {
                         reply.code == 404 -> "There is no earlier copy yet."
                         reply.code != 200 || data == null -> failText(reply.code)
@@ -334,7 +372,7 @@ class LiveTvCloudSync(
     private fun isOn(): Boolean = userId?.let { isEnabled(it) } == true
 
     private fun setEnabled(uid: String, on: Boolean) {
-        store.edit().putBoolean(KEY_ENABLED + uid, on).apply()
+        store.putBoolean(KEY_ENABLED + uid, on)
         if (userId == uid) _state.value = _state.value.copy(enabled = on)
     }
 
@@ -345,9 +383,9 @@ class LiveTvCloudSync(
      */
     private suspend fun decideFirstTime(uid: String) {
         if (store.getBoolean(KEY_DECLINED + uid, false)) return
-        runCatching {
-            val local = prefs.exportForSync()
-            val hasLocal = prefs.syncHasSources(local)
+        trySync {
+            val local = prefs.exportForSyncJson()
+            val hasLocal = prefs.syncHasSourcesJson(local)
             val remote = fetch()
             when {
                 remote is Remote.Found && usable(remote.data) -> {
@@ -355,9 +393,11 @@ class LiveTvCloudSync(
                         apply(remote.data)
                         saved(uid, remote.data)
                         setEnabled(uid, true)
+                        val restored = runCatching { getString(Res.string.live_tv_cloud_restored) }
+                            .getOrElse { "Restored your Live TV setup." }
                         _state.value = _state.value.copy(
                             lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L),
-                            message = getString(Res.string.live_tv_cloud_restored)
+                            message = restored
                         )
                     } else {
                         _state.value = _state.value.copy(prompt = CloudPrompt.CHOOSE)
@@ -371,8 +411,8 @@ class LiveTvCloudSync(
     }
 
     private suspend fun syncIfChanged() {
-        val hash = sha(prefs.exportForSync().toString())
-        if (hash == store.getString(KEY_LOCAL_HASH, null)) return
+        val hash = sha(prefs.exportForSyncJson().toString())
+        if (hash == store.getString(KEY_LOCAL_HASH)) return
         mutex.withLock {
             val uid = userId ?: return@withLock
             if (isEnabled(uid)) reconcileAndReport(uid)
@@ -381,7 +421,7 @@ class LiveTvCloudSync(
 
     private suspend fun reconcileAndReport(uid: String, doneMessage: String? = null) {
         _state.value = _state.value.copy(busy = true)
-        val result = runCatching { reconcile(uid) }
+        val result = trySync { reconcile(uid) }
         _state.value = _state.value.copy(
             busy = false,
             lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L),
@@ -397,7 +437,7 @@ class LiveTvCloudSync(
     private suspend fun reconcile(uid: String): String? {
         repeat(3) {
             val remote = fetch()
-            val local = prefs.exportForSync()
+            val local = prefs.exportForSyncJson()
             val removedHere = prefs.removedSourceIds()
             when {
                 remote is Remote.Failed -> return failText(remote.code)
@@ -405,7 +445,7 @@ class LiveTvCloudSync(
                     // Add-on lists' on/off: the most recent change wins ("addon_enabled_by_tv" map
                     // plus each list's enabledAt). Duplicate add-on lists are taken out and noted as removed.
                     val report = AddonMergeReport()
-                    val merged = drive.merge(readBase(uid), local, remote.data, false, removedHere, report)
+                    val merged = merge(readBase(uid), local, remote.data, false, removedHere, report)
                     val changedHere = merged.toString() != local.toString()
                     if (changedHere) apply(merged)
                     keepReport(report)
@@ -422,7 +462,7 @@ class LiveTvCloudSync(
                 }
                 else -> {
                     // Nothing usable saved: never let that empty this device; save this setup if it has one.
-                    if (!prefs.syncHasSources(local)) return null
+                    if (!prefs.syncHasSourcesJson(local)) return null
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when (val result = put(savedRevision, local)) {
                         is Put.Saved -> { saved(uid, local); return null }
@@ -437,48 +477,87 @@ class LiveTvCloudSync(
 
     /** Keeps what a merge found: duplicate add-on lists noted as removed. */
     private suspend fun keepReport(report: AddonMergeReport) {
-        runCatching {
-            prefs.noteRemovedPlaylists(report.removed)
-        }
+        trySync { prefs.noteRemovedPlaylists(report.removed) }
     }
 
-    private fun usable(data: JSONObject): Boolean = prefs.syncHasSources(data)
+    private fun usable(data: JsonObject): Boolean = prefs.syncHasSourcesJson(data)
+
+    private fun merge(
+        base: JsonObject?,
+        local: JsonObject,
+        remote: JsonObject,
+        localWinsWithoutBase: Boolean,
+        removedHere: Set<String>,
+        report: AddonMergeReport? = null,
+    ): JsonObject = mergeLiveTvSetups(base, local, remote, localWinsWithoutBase, removedHere, report)
 
     /** Writes a saved setup into this device, without it being saved straight back. */
-    private suspend fun apply(data: JSONObject) {
+    private suspend fun apply(data: JsonObject) {
         applying = true
         try {
-            drive.applyLocally(data)
+            val before = prefs.exportForSyncJson()
+            val changed = applyImport?.invoke(data) ?: prefs.importFromSyncJson(data)
+            val after = prefs.exportForSyncJson()
+            // What really changed here. Nothing: no reload at all (reading the guide again on every
+            // sync at start-up is wasted work when the other device's setup matches this one).
+            val keys = (before.keys.asSequence() + after.keys.asSequence()).toSet()
+                .filter { k ->
+                    k !in MusicLibrarySync.KEYS &&
+                        before[k]?.toString() != after[k]?.toString()
+                }
+            if (keys.isEmpty() && changed.isEmpty()) {
+                LiveTvLoadReport.add("Sync: saved setup is the same as this one; nothing to reload")
+                return
+            }
+            LiveTvLoadReport.add("Sync: applied changes from your Nuvio account (${keys.take(6).joinToString()}${if (keys.size > 6) "…" else ""})")
+            // Download any playlists or guides this device doesn't have yet, playlists whose address
+            // or login changed on the other device, and rebuild the guide.
+            repository.reloadAfterSync(changed)
+            afterReload?.invoke(changed)
+            delay(500L)
         } finally {
             applying = false
         }
     }
 
     /** Remembers what both sides now agree on: the starting point for the next combine. */
-    private suspend fun saved(uid: String, data: JSONObject) {
+    private suspend fun saved(uid: String, data: JsonObject) {
         val removedHere = prefs.removedSourceIds()
-        runCatching { baseFile().writeText(data.toString()) }
-        store.edit()
-            .putString(KEY_BASE_USER, uid)
-            .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
-            .putString(KEY_LOCAL_HASH, sha(prefs.exportForSync().toString()))
-            .apply()
+        writeBase(data)
+        store.putString(KEY_BASE_USER, uid)
+        store.putLong(KEY_LAST_SYNC, nowMs())
+        store.putString(KEY_LOCAL_HASH, sha(prefs.exportForSyncJson().toString()))
         if (removedHere.isNotEmpty()) prefs.forgetRemovedSources(removedHere)
     }
 
-    private fun baseFile() = File(appContext.filesDir, "livetv_cloud_base.json")
+    private fun baseFilePath(): String? =
+        LiveTvPlatform.filesDirPath()?.let { "$it/$BASE_FILE_NAME" }
+
+    private fun writeBase(data: JsonObject) {
+        val path = baseFilePath() ?: return
+        runCatching { LiveTvPlatform.writeTextFile(path, data.toString()) }
+    }
+
+    private fun deleteBase() {
+        val path = baseFilePath() ?: return
+        runCatching { LiveTvPlatform.deleteFile(path) }
+    }
 
     /** What both sides last agreed on, but only if it was for this account. */
-    private fun readBase(uid: String): JSONObject? {
-        if (store.getString(KEY_BASE_USER, null) != uid) return null
-        return runCatching { JSONObject(baseFile().readText()) }.getOrNull()
+    private fun readBase(uid: String): JsonObject? {
+        if (store.getString(KEY_BASE_USER) != uid) return null
+        val path = baseFilePath() ?: return null
+        return runCatching {
+            val text = LiveTvPlatform.readTextFile(path) ?: return@runCatching null
+            cloudJson.parseToJsonElement(text) as? JsonObject
+        }.getOrNull()
     }
 
     // ------------------------------------------------------------------ the service
 
     private sealed interface Remote {
         data object None : Remote
-        data class Found(val revision: Int, val data: JSONObject) : Remote
+        data class Found(val revision: Int, val data: JsonObject) : Remote
         data class Failed(val code: Int) : Remote
     }
 
@@ -490,20 +569,22 @@ class LiveTvCloudSync(
         data class Failed(val code: Int) : Put
     }
 
-    private class Reply(val code: Int, val json: JSONObject?)
+    private class Reply(val code: Int, val json: JsonObject?)
 
     private fun serverAvailable(): Boolean {
         val server = ServerConfigurationRepository.active.value
+        val host = runCatching { Url(server.backendUrl).host }.getOrNull()
         return !server.isCustom &&
-            server.backendUrl.toHttpUrlOrNull()?.host.equals("api.nuvio.tv", ignoreCase = true)
+            host.equals("api.nuvio.tv", ignoreCase = true) &&
+            CLOUD_URL.isNotBlank()
     }
 
     private suspend fun fetch(): Remote {
         val reply = call("GET", "/v1/setup")
-        val data = reply.json?.optJSONObject("data")
+        val data = reply.json?.get("data") as? JsonObject
         return when {
             reply.code == 200 && data != null ->
-                Remote.Found(reply.json?.optInt("revision") ?: 0, data)
+                Remote.Found(reply.json.intOr("revision", 0), data)
             reply.code == 404 -> Remote.None
             else -> Remote.Failed(reply.code)
         }
@@ -511,17 +592,18 @@ class LiveTvCloudSync(
 
     /** This device's name, sent with each save. */
     private val deviceName: String
-        get() = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Phone"
+        get() = cloudSyncDeviceName()
 
-    private suspend fun put(baseRevision: Int, data: JSONObject): Put {
-        val body = JSONObject()
-            .put("baseRevision", baseRevision)
-            .put("device", deviceName)
-            .put("deviceId", deviceId)
-            .put("data", data)
+    private suspend fun put(baseRevision: Int, data: JsonObject): Put {
+        val body = buildJsonObject {
+            put("baseRevision", baseRevision)
+            put("device", deviceName)
+            put("deviceId", deviceId)
+            put("data", data)
+        }
         val reply = call("PUT", "/v1/setup", body)
         return when (reply.code) {
-            200 -> Put.Saved(reply.json?.optInt("revision") ?: (baseRevision + 1))
+            200 -> Put.Saved(reply.json.intOr("revision", baseRevision + 1))
             409 -> Put.Conflict
             413 -> Put.TooBig
             429 -> Put.Limit
@@ -530,30 +612,35 @@ class LiveTvCloudSync(
     }
 
     /** Calls the service with the Nuvio sign-in; if the sign-in has just expired, refreshes it once and retries. */
-    private suspend fun call(method: String, path: String, body: JSONObject? = null): Reply {
-        var reply = callOnce(method, path, body)
+    private suspend fun call(httpMethod: String, path: String, body: JsonObject? = null): Reply {
+        var reply = callOnce(httpMethod, path, body)
         if (reply.code == 401) {
             runCatching { SupabaseProvider.client.auth.refreshCurrentSession() }
-            reply = callOnce(method, path, body)
+            reply = callOnce(httpMethod, path, body)
         }
         return reply
     }
 
-    private suspend fun callOnce(method: String, path: String, body: JSONObject?): Reply = withContext(Dispatchers.IO) {
-        val token = SupabaseProvider.client.auth.currentSessionOrNull()?.accessToken
-            ?.takeIf { it.isNotBlank() }
-            ?: return@withContext Reply(401, null)
-        val server = ServerConfigurationRepository.active.value
-        val request = Request.Builder()
-            .url(CLOUD_URL + path)
-            .header("Authorization", "Bearer $token")
-            .header("apikey", server.publishableKey)
-            .method(method, body?.toString()?.toRequestBody(json))
-            .build()
-        http.newCall(request).execute().use { response ->
-            Reply(response.code, runCatching { JSONObject(response.body?.string().orEmpty()) }.getOrNull())
+    private suspend fun callOnce(httpMethod: String, path: String, body: JsonObject?): Reply =
+        withContext(musicIoDispatcher) {
+            val token = SupabaseProvider.client.auth.currentSessionOrNull()?.accessToken
+                ?.takeIf { it.isNotBlank() }
+                ?: return@withContext Reply(401, null)
+            val server = ServerConfigurationRepository.active.value
+            val response = http.request(CLOUD_URL + path) {
+                this.method = HttpMethod.parse(httpMethod)
+                header("Authorization", "Bearer $token")
+                header("apikey", server.publishableKey)
+                if (body != null) {
+                    setBody(TextContent(body.toString(), ContentType.Application.Json))
+                }
+            }
+            val text = response.bodyAsText()
+            Reply(
+                response.status.value,
+                runCatching { cloudJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+            )
         }
-    }
 
     private fun failText(code: Int) = when (code) {
         401 -> "Sign in to Nuvio again to sync."
@@ -568,14 +655,30 @@ class LiveTvCloudSync(
         is Put.Saved -> ""
     }
 
-    private fun sha(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun sha(text: String): String = LiveTvPlatform.sha256Hex(text.encodeToByteArray())
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+    /** Like runCatching, but lets coroutine cancellation pass through. */
+    private suspend fun <T> trySync(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+
+    private fun JsonObject?.intOr(key: String, default: Int): Int =
+        (this?.get(key) as? JsonPrimitive)?.intOrNull ?: default
 
     companion object {
         /** The new Cloudflare Worker + D1 service, shared with the TV app. */
         val CLOUD_URL: String = SyncBuildConfig.LIVETV_SYNC_URL
         private const val UPDATED_TEXT = "Updated from your other device."
         private const val NETWORK_TEXT = "Couldn't reach sync. Will try again."
+        private const val PREFS_NAME = "livetv_cloud_sync"
+        private const val BASE_FILE_NAME = "livetv_cloud_base.json"
         private const val KEY_ENABLED = "enabled_"
         private const val KEY_DECLINED = "declined_"
         private const val KEY_BASE_USER = "base_user"

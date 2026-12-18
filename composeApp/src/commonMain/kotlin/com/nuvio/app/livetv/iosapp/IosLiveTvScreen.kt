@@ -140,6 +140,9 @@ fun IosLiveTvScreen(
     val combineProgress by session.recorder.combineProgress.collectAsState()
     val liveNotice by LiveTvNotice.current.collectAsState()
     val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
+    // Nuvio Cloud sync (Setup Sync): the one-time save/choose prompt is shown over the screen.
+    val cloudSync = session.cloudSync
+    val cloudState by cloudSync.state.collectAsState()
 
     // Per-profile lists from LiveTvPreferences; empty until the stored preferences have loaded.
     val favorites = userState?.favorites.orEmpty()
@@ -958,6 +961,11 @@ fun IosLiveTvScreen(
                 },
                 onDismiss = { confirmHideChannel = null },
             )
+        }
+
+        // Setup Sync's one-time question (the same as Android's LiveTvCloudPrompt).
+        cloudState.prompt?.let { prompt ->
+            IosLiveTvCloudPromptDialog(prompt = prompt, sync = cloudSync)
         }
 
         // "Schedule a recording" from the Recordings tab: pick channel, start (minutes from now) and length.
@@ -1865,6 +1873,11 @@ private fun IosLiveTvSettingsTab(
     var driveRestoreInfo by remember { mutableStateOf<LiveTvDriveSync.BackupInfo?>(null) }
     var driveConfirmDisconnect by remember { mutableStateOf(false) }
 
+    // Nuvio Cloud sync (Setup Sync): status from the session's sync object and delete confirm.
+    val cloudSync = session.cloudSync
+    val cloudState by cloudSync.state.collectAsState()
+    var cloudConfirmDelete by remember { mutableStateOf(false) }
+
     val lockedGroupLabels = remember(
         settings.parentalPin,
         userState?.lockedGroups,
@@ -2083,6 +2096,11 @@ private fun IosLiveTvSettingsTab(
             },
             onDisconnectRequest = { driveConfirmDisconnect = true },
         )
+        IosLiveTvCloudSyncSettingsSection(
+            sync = cloudSync,
+            state = cloudState,
+            onDeleteRequest = { cloudConfirmDelete = true },
+        )
         LtvRecentlyWatchedSettingsSection(
             favoriteCount = favoriteCount,
             recentCount = recentCount,
@@ -2266,6 +2284,21 @@ private fun IosLiveTvSettingsTab(
                 driveSync.disconnect()
             },
             onDismiss = { driveConfirmDisconnect = false },
+        )
+    }
+
+    // Nuvio Cloud sync: confirmation before removing the account's saved copy.
+    if (cloudConfirmDelete) {
+        LtvConfirmDialog(
+            title = "Delete the saved Live TV setup?",
+            message = "Your Nuvio account's saved copy is removed. This device keeps its own setup; other devices keep theirs but stop receiving changes.",
+            confirmText = "Delete",
+            destructive = true,
+            onConfirm = {
+                cloudConfirmDelete = false
+                cloudSync.deleteCloudCopy()
+            },
+            onDismiss = { cloudConfirmDelete = false },
         )
     }
 
