@@ -310,9 +310,12 @@ class WatchStatsViewModel @Inject constructor(
                     val results = coroutineScope {
                         chunk.map { (kind, id) ->
                             async {
+                                // First terminal result, not first Success: a not-found title ends
+                                // in Error, and first { Success } would throw NoSuchElementException
+                                // when the flow completes, crashing the page.
                                 val meta = withTimeoutOrNull(FETCH_RUNTIME_TIMEOUT_MS) {
                                     metaRepository.getMetaFromAllAddons(kind, id)
-                                        .first { it is NetworkResult.Success }
+                                        .first { it !is NetworkResult.Loading }
                                 } as? NetworkResult.Success ?: return@async null
                                 (kind to id) to meta.data.curioRuntimes()
                             }
