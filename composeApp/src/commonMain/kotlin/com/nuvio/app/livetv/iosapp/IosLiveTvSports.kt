@@ -76,6 +76,7 @@ import com.nuvio.app.livetv.sports.Standing
 import com.nuvio.app.livetv.sports.StatLine
 import com.nuvio.app.livetv.sports.TableRow
 import com.nuvio.app.livetv.sports.TeamInfo
+import com.nuvio.app.livetv.sports.allowsOnMyChannels
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
@@ -262,7 +263,11 @@ private fun IosSportsGamesList(
 ) {
     val from = remember(day) { repo.dayStart(day) }
     val to = remember(day) { repo.dayStart(day + 1) }
-    val shown = remember(events, from, to) { events.filter { it.startMs in from until to } }
+    val shown = remember(events, from, to, sportsSettings.onlyOnMyChannels, matches, follows) {
+        events
+            .filter { it.startMs in from until to }
+            .filter { ev -> sportsSettings.allowsOnMyChannels(ev, follows, matches[ev.id]) }
+    }
     val groups = remember(shown) { groupSportsByLeague(shown) }
 
     Column(Modifier.fillMaxSize()) {

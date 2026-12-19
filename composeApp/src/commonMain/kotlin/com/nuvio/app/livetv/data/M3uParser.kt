@@ -3,7 +3,9 @@ package com.nuvio.app.livetv.data
 import com.nuvio.app.livetv.model.CatchupInfo
 import io.ktor.http.decodeURLQueryComponent
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
 /** Raw channel entry as read from a playlist, before numbering and keying. */
@@ -132,40 +134,90 @@ object M3uParser {
     }
 
     /**
-     * DRM from "#KODIPROP" lines: license_type (clearkey / com.widevine.alpha /
-     * com.microsoft.playready), license_key (URL, possibly "url|Header=…", or ClearKey
-     * "kid:key" pairs / JSON), manifest_type.
+     * DRM from "#KODIPROP" lines: license_type, drm, drm_legacy (the older Kodi spelling, also
+     * "<scheme>|<license>" in one value), license_key (URL, possibly "url|Header=…", or ClearKey
+     * "kid:key" pairs / JSON key ids) and manifest_type.
      */
     private fun drmFrom(props: Map<String, String>): com.nuvio.app.livetv.model.DrmInfo? {
-        val type = (props["license_type"] ?: props["drm"])?.lowercase() ?: return null
+        val legacyValue = props["drm_legacy"]
+        val drmValue = props["drm"]
+        val drmJson = drmValue?.trim()?.takeIf { it.startsWith("{") }
+        // drm_legacy is the older Kodi spelling of the same license type; newer playlists can
+        // also pack "<scheme>|<license>" into that one value.
+        val legacyType = legacyValue?.let { value ->
+            if ('|' in value) value.substringBefore('|') else value
+        }
+        // First non-blank candidate, keeping the old precedence (license_type, drm, drm_legacy);
+        // a blank legacy line must not hide a valid drm value.
+        val type = listOfNotNull(props["license_type"], drmValue, legacyType, legacyValue)
+            .firstOrNull { it.isNotBlank() }?.lowercase()?.trim() ?: return null
         val scheme = when {
             "clearkey" in type || "org.w3" in type -> "clearkey"
             "widevine" in type -> "widevine"
             "playready" in type -> "playready"
             else -> return null
         }
-        val raw = props["license_key"].orEmpty()
+        var raw = props["license_key"].orEmpty()
+        if (raw.isBlank()) {
+            // Kodi's updated guideline puts the ClearKey key ids in the drm JSON itself, or
+            // writes drm_legacy=org.w3.clearkey|kid:key with no separate license_key line.
+            raw = when {
+                scheme == "clearkey" && drmJson != null -> drmJson
+                legacyValue != null && '|' in legacyValue -> legacyValue.substringAfter('|')
+                else -> ""
+            }
+        }
         // "url|Header=value&Header2=value|R{SSM}|" (Kodi): the URL, then optional headers.
         val parts = raw.split('|')
         val license = parts.firstOrNull().orEmpty().trim()
         val headers = LinkedHashMap<String, String>()
         parts.getOrNull(1)?.takeIf { it.contains('=') }?.split('&')?.forEach { h ->
             val k = h.substringBefore('=').trim()
-            if (k.isNotEmpty()) headers[normalizeHeader(k)] = h.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true)
+            if (k.isNotEmpty()) {
+                headers[normalizeHeader(k)] = runCatching {
+                    h.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true)
+                }.getOrDefault(h.substringAfter('=', ""))
+            }
         }
         // Newer Kodi style: license request headers on their own line.
         props["license_headers"]?.takeIf { it.isNotBlank() }?.split('&')?.forEach { h ->
             val k = h.substringBefore('=').trim()
             if (k.isNotEmpty()) headers[normalizeHeader(k)] =
-                runCatching { h.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true) }.getOrDefault(h.substringAfter('=', ""))
+                runCatching { h.substringAfter('=', "").decodeURLQueryComponent(plusIsSpace = true) }
+                    .getOrDefault(h.substringAfter('=', ""))
         }
         if (license.isBlank() && scheme != "clearkey") return null
         return com.nuvio.app.livetv.model.DrmInfo(
             scheme = scheme,
-            license = if (scheme == "clearkey") raw.trim() else license,
+            license = if (scheme == "clearkey") {
+                // Key ids can be in a JSON blob (which may itself contain no pipes) or kid:key
+                // pairs; anything after a pipe is license headers, already parsed above.
+                clearKeyLicense(if (raw.trimStart().startsWith("{")) raw.trim() else license)
+            } else license,
             licenseHeaders = headers,
             manifestType = props["manifest_type"]?.lowercase()
         )
+    }
+
+    /**
+     * ClearKey as playlists write it: "kid:key" pairs (kept, the builder encodes them), a JWK
+     * key set (kept as is), or Kodi's JSON {"org.w3.clearkey":{"license":{"keyids":{kid:key}}}}
+     * (turned into pairs, which the builder then encodes the same way).
+     */
+    private fun clearKeyLicense(raw: String): String {
+        if (!raw.startsWith("{")) return raw
+        val root = runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return raw
+        if (root.containsKey("keys")) return raw
+        val keyids = ((root["org.w3.clearkey"] as? JsonObject)?.get("license") as? JsonObject)
+            ?.get("keyids") as? JsonObject
+            ?: (root["license"] as? JsonObject)?.get("keyids") as? JsonObject
+            ?: root["keyids"] as? JsonObject
+            ?: return raw
+        val pairs = keyids.entries.mapNotNull { (kid, value) ->
+            val key = (value as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+            if (kid.isNotBlank() && key != null) "$kid:$key" else null
+        }
+        return pairs.joinToString(",").ifBlank { raw }
     }
 
     private fun buildEntry(

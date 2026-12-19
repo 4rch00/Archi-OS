@@ -304,7 +304,10 @@ internal class SportsMatcher(private val db: EpgStore) {
                             val showText = p?.let { norm(it.title + " " + (it.episode ?: "")) }
                             val score = when {
                                 ev.id !in discIds && showText != null && hasWord(showText, "disc golf") -> 0
-                                p == null -> if (keys.size < 400 && national) 45 else 0
+                                // No guide show on the channel (no EPG entry for it, or a gap in its
+                                // guide): the channel's own name matching the listed network is still
+                                // a valid lead, shown as a maybe. Only skip absurdly broad matches.
+                                p == null -> if (candidates[n].orEmpty().size < 400) NO_GUIDE_NETWORK_SCORE else 0
                                 // The guide says it's a different game: not this one.
                                 terms[ev.id]?.otherGame(showText!!) == true -> 0
                                 sporty.any { hasWord(norm(p.title), it) } && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(norm(p.title), it) } ->
@@ -582,8 +585,10 @@ internal class SportsMatcher(private val db: EpgStore) {
     companion object {
         private const val MINUTE = 60_000L
         private const val HOUR = 60 * MINUTE
-        /** How far ahead games are looked for in your channels (most guides cover 2–3 days). */
+        /** How far ahead games are looked for in your channels (most guides cover 2-3 days). */
         const val AHEAD_MS = 56 * HOUR
+        /** Matched by the broadcast network in the channel's name, with no guide show on it. */
+        const val NO_GUIDE_NETWORK_SCORE = 45
 
         private val NAME_PREFIX = Regex("""^\s*[A-Za-z]{2,3}\s*[:|\-]\s*""")
         private val NAME_NOISE = Regex(""" (fhd|uhd|hd|sd|4k|hevc|raw|backup|vip) """)

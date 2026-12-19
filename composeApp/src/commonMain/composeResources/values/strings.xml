@@ -3715,6 +3715,7 @@
 <string name="live_tv_drive_code_expired">The code expired. Try again.</string>
 <string name="live_tv_drive_no_sign_in">Google didn't return a sign-in. Try again.</string>
 <string name="live_tv_drive_disconnected">Disconnected. Your backup stays in your Google Drive.</string>
+<string name="live_tv_drive_connected_choose">Connected to Google Drive. Nothing was backed up or restored: use Back up now or Restore when you are ready, and turn on automatic sync if you want it.</string>
 <string name="live_tv_drive_backing_up">Backing up.</string>
 <string name="live_tv_drive_restoring">Restoring.</string>
 <string name="live_tv_drive_backup_failed">Backup failed: %1$s</string>

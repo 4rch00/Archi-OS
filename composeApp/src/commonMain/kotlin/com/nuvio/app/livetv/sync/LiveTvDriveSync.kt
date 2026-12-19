@@ -51,7 +51,7 @@ data class DriveSyncState(
     val available: Boolean = false,
     val connected: Boolean = false,
     val email: String? = null,
-    val autoSync: Boolean = true,
+    val autoSync: Boolean = false,
     val busy: Boolean = false,
     val message: String? = null,
     val lastSyncMs: Long = 0L,
@@ -153,7 +153,7 @@ class LiveTvDriveSync(
         available = clientId.isNotBlank() && clientSecret.isNotBlank(),
         connected = store.getString(KEY_REFRESH) != null,
         email = store.getString(KEY_EMAIL),
-        autoSync = store.getBoolean(KEY_AUTO, true),
+        autoSync = store.getBoolean(KEY_AUTO, false),
         lastSyncMs = store.getLong(KEY_LAST_SYNC, 0L),
     )
 
@@ -271,9 +271,18 @@ class LiveTvDriveSync(
         val email = oauth.emailFromIdToken(token.driveString("id_token"))
         store.putString(KEY_REFRESH, refresh)
         if (email != null) store.putString(KEY_EMAIL, email) else store.remove(KEY_EMAIL)
-        _state.value = _state.value.copy(connected = true, email = email, signIn = null, message = null)
-        // First connection: use the Drive copy if there is one, otherwise back this TV up.
-        if (!pull(force = true, onlyIfExists = true)) push(force = true)
+        // Connecting only connects: no automatic first backup or restore. The person chooses
+        // Back up now / Restore in settings, and automatic sync stays off until they turn it on
+        // unless they had already chosen it before disconnecting.
+        val autoSync = store.getBoolean(KEY_AUTO, false)
+        store.putBoolean(KEY_AUTO, autoSync)
+        _state.value = _state.value.copy(
+            connected = true,
+            email = email,
+            signIn = null,
+            autoSync = autoSync,
+            message = getString(Res.string.live_tv_drive_connected_choose),
+        )
     }
 
     fun disconnect() {

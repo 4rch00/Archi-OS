@@ -10,8 +10,9 @@ private val LocalIsoDateTimeRegex = Regex(
 )
 
 /**
- * Converts timestamped releases into the viewer's local calendar date. Plain dates have no
- * timezone information and are preserved as supplied by the provider.
+ * Converts episode releases into the viewer's local calendar date. Plain dates and add-ons'
+ * UTC-midnight serialization of a date-only release keep their encoded calendar day; real
+ * timestamped releases use the viewer's timezone.
  */
 internal fun parseEpisodeReleaseLocalDate(
     raw: String?,
@@ -19,6 +20,8 @@ internal fun parseEpisodeReleaseLocalDate(
 ): String? {
     val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     parseIsoCalendarDate(value)?.let { return it }
+
+    parseUtcMidnightCalendarDate(value)?.let { return it }
 
     parseZonedIsoDateTimeToEpochMs(value)?.let { epochMs ->
         return localDateAtEpochMs(epochMs)
@@ -32,23 +35,34 @@ internal fun parseEpisodeReleaseLocalDate(
 }
 
 /**
- * Zoned timestamps use their exact instant. Date only values use midnight UTC, while timestamps
- * without a zone are interpreted in the viewer's timezone.
+ * Returns the release instant in epoch milliseconds. Zoned timestamps use their exact instant,
+ * while date-only values (and UTC-midnight serializations of date-only releases) start on the
+ * viewer's local calendar day. A local timestamp without a zone is interpreted in the viewer's
+ * timezone.
  */
-internal fun parseEpisodeReleaseEpochMs(raw: String?): Long? {
+internal fun parseEpisodeReleaseEpochMs(
+    raw: String?,
+    localDateTimeToEpochMs: (String) -> Long? = EpisodeReleaseDatePlatform::localDateTimeToEpochMs,
+): Long? {
     val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    parseIsoCalendarDate(value)?.let { date ->
+        return localMidnightEpochMs(date, localDateTimeToEpochMs)
+    }
+    parseUtcMidnightCalendarDate(value)?.let { date ->
+        return localMidnightEpochMs(date, localDateTimeToEpochMs)
+    }
     return parseZonedIsoDateTimeToEpochMs(value)
-        ?: parseLocalIsoDateTimeToEpochMs(value)
-        ?: parseIsoCalendarDate(value)?.let(::isoDateAtUtcMidnightEpochMs)
+        ?: parseLocalIsoDateTimeToEpochMs(value, localDateTimeToEpochMs)
         ?: EmbeddedIsoDateRegex.find(value)?.value
             ?.let(::parseIsoCalendarDate)
-            ?.let(::isoDateAtUtcMidnightEpochMs)
+            ?.let { date -> localMidnightEpochMs(date, localDateTimeToEpochMs) }
 }
 
 internal fun isEpisodeReleaseAired(
     raw: String?,
     nowEpochMs: Long = EpisodeReleaseDatePlatform.nowEpochMs(),
-): Boolean? = parseEpisodeReleaseEpochMs(raw)?.let { releaseEpochMs ->
+    localDateTimeToEpochMs: (String) -> Long? = EpisodeReleaseDatePlatform::localDateTimeToEpochMs,
+): Boolean? = parseEpisodeReleaseEpochMs(raw, localDateTimeToEpochMs)?.let { releaseEpochMs ->
     releaseEpochMs <= nowEpochMs
 }
 
@@ -78,11 +92,35 @@ internal fun parseZonedIsoDateTimeToEpochMs(value: String): Long? {
     return components.toUtcEpochMs() - offsetMs
 }
 
-private fun parseLocalIsoDateTimeToEpochMs(value: String): Long? {
+private fun parseLocalIsoDateTimeToEpochMs(
+    value: String,
+    localDateTimeToEpochMs: (String) -> Long? = EpisodeReleaseDatePlatform::localDateTimeToEpochMs,
+): Long? {
     val match = LocalIsoDateTimeRegex.matchEntire(value) ?: return null
     val components = match.dateTimeComponentsOrNull() ?: return null
-    return EpisodeReleaseDatePlatform.localDateTimeToEpochMs(components.normalizedLocalDateTime())
+    return localDateTimeToEpochMs(components.normalizedLocalDateTime())
 }
+
+/**
+ * Some add-ons serialize a date-only episode release as UTC midnight
+ * ("2026-12-18T00:00:00.000Z"). That is a calendar date, not an airtime: keep the encoded day
+ * instead of shifting it to the previous evening in western timezones.
+ */
+private fun parseUtcMidnightCalendarDate(value: String): String? {
+    val trimmed = value.trim()
+    val match = ZonedIsoDateTimeRegex.matchEntire(trimmed) ?: return null
+    val components = match.dateTimeComponentsOrNull() ?: return null
+    if (parseOffsetMs(match.groupValues[8]) != 0L) return null
+    if (components.hour != 0 || components.minute != 0 || components.second != 0 ||
+        components.millisecond != 0
+    ) return null
+    return parseIsoCalendarDate(trimmed.take(10))
+}
+
+private fun localMidnightEpochMs(
+    date: String,
+    localDateTimeToEpochMs: (String) -> Long?,
+): Long? = localDateTimeToEpochMs("${date}T00:00:00.000")
 
 private data class DateTimeComponents(
     val year: Int,
@@ -140,8 +178,6 @@ private fun parseOffsetMs(value: String): Long? {
     val minutes = digits.drop(2).toIntOrNull()?.takeIf { it in 0..59 } ?: return null
     return sign * (hours * MillisPerHour + minutes * MillisPerMinute)
 }
-
-private fun isoDateAtUtcMidnightEpochMs(date: String): Long = isoEpochDay(date) * MillisPerDay
 
 internal fun isoEpochDay(date: String): Long = isoEpochDay(
     year = date.substring(0, 4).toInt(),

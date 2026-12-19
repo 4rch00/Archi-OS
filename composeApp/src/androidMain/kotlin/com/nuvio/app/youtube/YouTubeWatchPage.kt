@@ -1035,7 +1035,9 @@ private fun WatchNextRow(item: YtItem, onClick: () -> Unit) {
 
 /** The watch page's own player: one ExoPlayer for the page, released with it. */
 internal class WatchPlayerHolder(context: android.content.Context) {
-    val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build()
+    val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+        .setLoadControl(com.nuvio.app.features.player.buildOneTubeVodLoadControl())
+        .build()
     var onEnded: (() -> Unit)? = null
     var errorMessage by mutableStateOf<String?>(null)
 

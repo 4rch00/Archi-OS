@@ -31,6 +31,28 @@ private const val MAX_BUFFER_SECONDS = 3_600
 private const val MAX_TARGET_BUFFER_MB = 4_096
 private const val MIN_TARGET_BUFFER_BYTES = 16L * MB
 
+// OneTube VOD segments are fetched near the playhead: googlevideo refuses requests when the
+// loader races far ahead (the stock 50s window on high-bitrate streams), so cap the steady-state
+// window and byte budget. Same limits as TV's OneTubeStartupBufferPolicy.
+private const val ONE_TUBE_MAX_BUFFER_MS = 20_000
+private const val ONE_TUBE_MIN_BUFFER_MS = 15_000
+private const val ONE_TUBE_START_BUFFER_MS = 2_500
+private const val ONE_TUBE_REBUFFER_MS = 5_000
+private const val ONE_TUBE_MAX_TARGET_BUFFER_BYTES = 24L * MB
+
+/** Load control for OneTube VOD: keep requests near the playhead instead of racing ahead. */
+internal fun buildOneTubeVodLoadControl(): DefaultLoadControl =
+    DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            ONE_TUBE_MIN_BUFFER_MS,
+            ONE_TUBE_MAX_BUFFER_MS,
+            ONE_TUBE_START_BUFFER_MS,
+            ONE_TUBE_REBUFFER_MS,
+        )
+        .setTargetBufferBytes(ONE_TUBE_MAX_TARGET_BUFFER_BYTES.toInt())
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .build()
+
 internal fun isProgressivePlaybackSource(
     url: String,
     responseHeaders: Map<String, String>,

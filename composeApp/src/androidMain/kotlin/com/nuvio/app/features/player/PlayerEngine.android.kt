@@ -588,13 +588,17 @@ private fun ExoPlayerSurface(
             setParameters(parameters)
         }
 
-        // A Live TV channel uses its own buffer (Settings > Live TV > Buffer size).
+        // A Live TV channel uses its own buffer (Settings > Live TV > Buffer size). OneTube VOD
+        // caps buffering near the playhead so googlevideo requests stay reliable.
         val liveBuffer = if (liveChannel) com.nuvio.app.livetv.player.LivePlayback.buffer() else null
+        val oneTubeVodSource = com.nuvio.app.youtube.oneTubeVideoIdFromSourceUrl(sourceUrl) != null
         val loadControl = if (liveBuffer != null) {
             androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBackBuffer(playerSettings.playbackBackBufferSeconds * 1000, true)
                 .setBufferDurationsMs(liveBuffer.minMs, liveBuffer.maxMs, liveBuffer.playMs, liveBuffer.rebufferMs)
                 .build()
+        } else if (oneTubeVodSource) {
+            buildOneTubeVodLoadControl()
         } else {
             playerSettings.buildPlaybackLoadControl(localFileSource = isLocalFileSource)
         }

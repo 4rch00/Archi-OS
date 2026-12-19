@@ -62,6 +62,8 @@ import com.nuvio.app.livetv.sports.Sport
 import com.nuvio.app.livetv.sports.SportsCatalog
 import com.nuvio.app.livetv.sports.SportsEvent
 import com.nuvio.app.livetv.sports.SportsRepository
+import com.nuvio.app.livetv.sports.SportsSettings
+import com.nuvio.app.livetv.sports.allowsOnMyChannels
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -117,8 +119,10 @@ fun SportsPage(
     val sportChoices = remember(sportsToday, sport) {
         (sportsToday + listOfNotNull(sport)).distinct().sortedBy { it.ordinal }
     }
-    val shown = remember(ofDay, sport) {
-        ofDay.filter { sport == null || SportsCatalog.league(it.leagueId)?.sport == sport }
+    val shown = remember(ofDay, sport, settings.onlyOnMyChannels, matches, follows) {
+        ofDay
+            .filter { sport == null || SportsCatalog.league(it.leagueId)?.sport == sport }
+            .filter { ev -> settings.allowsOnMyChannels(ev, follows, matches[ev.id]) }
     }
     fun isFavourite(ev: SportsEvent): Boolean =
         ev.leagueId in follows.leagues || ev.leagueId in follows.pins ||

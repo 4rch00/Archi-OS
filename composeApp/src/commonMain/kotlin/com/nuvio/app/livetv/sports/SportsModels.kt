@@ -263,6 +263,26 @@ data class SportsSettings(
     }
 }
 
+/**
+ * Whether a game should be shown under "Only games on my channels". Finished games and games a
+ * followed team/name/event league plays in always stay; otherwise a matched channel is needed.
+ * Followed whole leagues do not count as "my channels" — that would turn the switch off.
+ */
+internal fun SportsSettings.allowsOnMyChannels(
+    ev: SportsEvent,
+    follows: SportsFollows,
+    matches: List<ChannelMatch>?,
+): Boolean {
+    if (!onlyOnMyChannels) return true
+    if (ev.state == GameState.POST) return true
+    if (ev.word != null) return true
+    if (ev.leagueId in follows.pins && SportsCatalog.league(ev.leagueId)?.kind == LeagueKind.EVENT) return true
+    if (ev.sides.any { follows.followsTeam(ev.leagueId, it.team.id) }) return true
+    if (follows.words.any { it.isNotBlank() && ev.title.contains(it, ignoreCase = true) }) return true
+    if (follows.reminders.any { it.eventId == ev.id }) return true
+    return !matches.isNullOrEmpty()
+}
+
 /** A team you follow, with enough saved to show it before the feeds have loaded. */
 data class FollowedTeam(
     val leagueId: String,

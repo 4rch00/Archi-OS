@@ -32,6 +32,9 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -764,6 +767,14 @@ class OnDemandRepository(
         else -> 0
     }
 
+    private fun sourceRank(s: OnDemandSource): Int = when (s.tech?.quality) {
+        "4K" -> 4
+        "1080p" -> 3
+        "720p" -> 2
+        "SD" -> 1
+        else -> qualityRank(qualityOf(s.title).orEmpty())
+    }
+
     /** Genres from your addons' metadata, saved for titles the provider sent none for. */
     suspend fun fillGenres(item: VodItem, genres: List<String>) = withContext(musicIoDispatcher) {
         val text = genres.map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString(", ")
@@ -971,33 +982,50 @@ class OnDemandRepository(
             val name = runCatching { db.categoryName(item.playlistId, item.kind, item.categoryId) }.getOrNull().orEmpty()
             !com.nuvio.app.livetv.parental.ParentalControls.isLocked("vod:$uid", name, settings, user.lockedGroups)
         }
-        val out = ArrayList<OnDemandSource>()
-        for (item in allowed.take(6)) {
-            val pl = playlist(item.playlistId) ?: continue
+        // Best copies first: by the quality in the name here (so a 4K copy isn't cut by the
+        // limit), then by what the provider reports about each file below. Copies are asked
+        // about in batches of six until six usable ones are found (a copy can still turn out
+        // not to have the episode asked for), trying at most 24. All copies in a batch are
+        // resolved at the same time.
+        suspend fun sourceFor(item: VodItem): OnDemandSource? {
+            val pl = playlist(item.playlistId) ?: return null
             val headers = if (pl.userAgent.isNotBlank()) mapOf("User-Agent" to pl.userAgent) else emptyMap()
             if (kind == VodKind.MOVIE) {
-                val url = movieUrl(item) ?: continue
+                val url = movieUrl(item) ?: return null
                 val tech = runCatching { info(item)?.tech }.getOrNull()
-                out += OnDemandSource(
+                return OnDemandSource(
                     "${pl.name} · ${(item.ext ?: "mp4").uppercase()}", url, headers,
-                    title = item.name, year = item.year, providerName = pl.name, ext = item.ext ?: "mp4", tech = tech
-                )
-            } else if (season != null && episode != null) {
-                val episodes = info(item)?.episodes.orEmpty()
-                // Exact season and episode; if the provider lists the show as a single season
-                // (common for daily shows), match the episode number alone.
-                val ep = episodes.firstOrNull { it.season == season && it.episode == episode }
-                    ?: episodes.takeIf { list -> list.map { it.season }.distinct().size == 1 }
-                        ?.firstOrNull { it.episode == episode }
-                    ?: continue
-                out += OnDemandSource(
-                    "${pl.name} · S${season}E${episode} · ${ep.ext.uppercase()}", ep.url, headers,
-                    title = item.name, year = item.year, providerName = pl.name, ext = ep.ext, tech = ep.tech,
-                    episodeTag = "S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
+                    title = item.name, year = item.year, providerName = pl.name,
+                    ext = item.ext ?: "mp4", tech = tech,
                 )
             }
+            if (season == null || episode == null) return null
+            val episodes = info(item)?.episodes.orEmpty()
+            // Exact season and episode; if the provider lists the show as a single season
+            // (common for daily shows), match the episode number alone.
+            val ep = episodes.firstOrNull { it.season == season && it.episode == episode }
+                ?: episodes.takeIf { list -> list.map { it.season }.distinct().size == 1 }
+                    ?.firstOrNull { it.episode == episode }
+                ?: return null
+            return OnDemandSource(
+                "${pl.name} · S${season}E${episode} · ${ep.ext.uppercase()}", ep.url, headers,
+                title = item.name, year = item.year, providerName = pl.name, ext = ep.ext, tech = ep.tech,
+                episodeTag = "S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}",
+            )
         }
-        out
+        val ranked = allowed.sortedByDescending { qualityRank(qualityOf(it.name).orEmpty()) }
+        val out = ArrayList<OnDemandSource>()
+        var attempted = 0
+        for (batchAll in ranked.chunked(6)) {
+            if (out.size >= 6 || attempted >= 24) break
+            val batch = batchAll.take(24 - attempted)
+            attempted += batch.size
+            val batchOut = coroutineScope {
+                batch.map { item -> async { sourceFor(item) } }.awaitAll().filterNotNull()
+            }
+            out += batchOut
+        }
+        out.sortedByDescending { sourceRank(it) }
     }
 
     // ------------------------------------------------------------------ helpers
