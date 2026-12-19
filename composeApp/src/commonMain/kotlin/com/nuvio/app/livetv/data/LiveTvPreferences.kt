@@ -1791,7 +1791,7 @@ class LiveTvPreferences(
 
     /** Profile ids whose custom-channel definitions this device carries or may receive. */
     private fun customProfileIds(extra: Collection<Int> = emptyList()): Set<Int> {
-        val ids = sortedSetOf<Int>()
+        val ids = mutableSetOf<Int>()
         profileManager.activeProfileId.value.takeIf { it > 0 }?.let { ids += it }
         extra.filterTo(ids) { it > 0 }
         runCatching { CustomChannels.existingProfileIds().filterTo(ids) { it > 0 } }
@@ -1800,7 +1800,7 @@ class LiveTvPreferences(
 
     /** Profiles this device knows: its active/profile-keyed state and 24/7 files. */
     private fun knownProfileIds(p: LiveTvPrefsData): Set<Int> {
-        val ids = sortedSetOf(1)
+        val ids = mutableSetOf(1)
         profileManager.activeProfileId.value.takeIf { it > 0 }?.let { ids += it }
         p.asMap.keys.forEach { name ->
             PROFILE_SUFFIX.find(name)?.value?.removePrefix("_p")?.toIntOrNull()?.takeIf { it > 0 }?.let { ids += it }
@@ -1856,7 +1856,7 @@ class LiveTvPreferences(
         // Custom 24/7 channel definitions travel as their own keys, mirrored from their separate
         // per-profile JSON files (see CustomChannels): never through the playlists payload.
         // Only profiles whose file exists are carried/claimed; an emptied file is carried as "[]".
-        val carriedCustomProfileIds = sortedSetOf<Int>()
+        val carriedCustomProfileIds = mutableSetOf<Int>()
         customProfileIds().forEach { pid ->
             val raw = CustomChannels.readRaw(pid) ?: return@forEach
             val text = raw.takeIf { it.isNotBlank() } ?: "[]"
