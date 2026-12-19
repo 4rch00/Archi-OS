@@ -29,12 +29,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.player.StalkerPlayback
+import com.nuvio.app.livetv.player.liveTvHttpFactory
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,11 +49,9 @@ fun SportsVideoWindow(channel: LiveChannel, onFullScreen: () -> Unit, onClose: (
     var buffering by remember(channel.key) { mutableStateOf(true) }
     var failed by remember(channel.key) { mutableStateOf(false) }
     val player = remember(channel.key) {
-        val http = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(channel.headers)
+        val http = liveTvHttpFactory(channel.headers).let { StalkerPlayback.wrap(it) }
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(com.nuvio.app.livetv.player.StalkerPlayback.wrap(http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             // A small buffer: it's a window, and it starts quickly.
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_500, 3_000).build())
             .build()

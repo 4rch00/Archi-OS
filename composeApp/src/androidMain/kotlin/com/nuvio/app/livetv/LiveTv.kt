@@ -83,6 +83,12 @@ class LiveTv private constructor(context: Context) {
         }.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, false)
 
     init {
+        // Where you'd got to in recordings follows you between TVs and phones (account sync).
+        runCatching {
+            com.nuvio.app.livetv.record.RecordingWatchedSync.start(
+                prefs.recordingWatched, prefs::editRecordingWatched
+            )
+        }
         // A Google account that's connected: check Drive for a newer setup, and back up changes.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { kotlinx.coroutines.delay(5_000); runCatching { driveSync } }
         // The Nuvio account's saved setup: restored on a new device and kept up to date.

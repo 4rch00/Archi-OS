@@ -9,13 +9,11 @@ import com.nuvio.app.music.MusicPrefs
  * (`livetv_recording_resume`), so saved positions survive the port to the shared implementation.
  * The Context overloads are kept for existing Android callers (`NuvioApplication`,
  * `LiveTvViewModel`); the shared recorder uses the Context-free methods, which read the app
- * context from [MusicPrefs].
+ * context from [MusicPrefs]. Value encoding and sync rules live in [RecordingResumeCodec].
  */
 actual object RecordingResume {
     private const val PREFS = "livetv_recording_resume"
     private const val PREFIX = "rec:"
-    /** The saved value that means "watched to the end" (reads as no position, so it plays from the start). */
-    private const val WATCHED = "W"
 
     actual val CONTENT_TYPE: String = "recording"
     actual val YOUTUBE_CONTENT_TYPE: String = "youtube"
@@ -61,33 +59,70 @@ actual object RecordingResume {
 
     fun save(context: Context, contentId: String?, positionMs: Long, durationMs: Long) {
         val id = contentId?.removePrefix(PREFIX) ?: return
-        // Near the end counts as watched: start from the beginning next time.
-        val done = durationMs > 0 && positionMs >= durationMs - 60_000L
-        runCatching {
-            prefs(context).edit().apply {
-                if (done) putString(id, WATCHED) else putString(id, "$positionMs,$durationMs")
-            }.apply()
-        }
+        val now = RecordingResumeCodec.nowMs()
+        val done = RecordingResumeCodec.isDone(positionMs, durationMs)
+        val value = RecordingResumeCodec.encodeSave(positionMs, durationMs, now)
+        runCatching { prefs(context).edit().putString(id, value).apply() }
+        RecordingWatchedSync.onLocalChanged(id, immediate = done)
     }
 
     fun isWatched(context: Context, recordingId: String): Boolean =
-        runCatching { prefs(context).getString(recordingId, null) == WATCHED }.getOrDefault(false)
+        runCatching {
+            RecordingResumeCodec.isWatched(prefs(context).getString(recordingId, null))
+        }.getOrDefault(false)
 
     fun markWatched(context: Context, recordingId: String) {
-        runCatching { prefs(context).edit().putString(recordingId, WATCHED).apply() }
+        val now = RecordingResumeCodec.nowMs()
+        val value = RecordingResumeCodec.encodeWatched(now)
+        runCatching { prefs(context).edit().putString(recordingId, value).apply() }
+        RecordingWatchedSync.onLocalChanged(recordingId, immediate = true)
     }
 
     /** Position and length, or null if not started (or finished). */
     fun load(context: Context, contentId: String?): Pair<Long, Long>? {
         val id = contentId?.removePrefix(PREFIX) ?: return null
         val v = runCatching { prefs(context).getString(id, null) }.getOrNull() ?: return null
-        if (v == WATCHED) return null
-        val p = v.split(',')
-        val pos = p.getOrNull(0)?.toLongOrNull() ?: return null
-        return pos to (p.getOrNull(1)?.toLongOrNull() ?: 0L)
+        return RecordingResumeCodec.decodeResume(v)
     }
 
     fun clear(context: Context, recordingId: String) {
-        runCatching { prefs(context).edit().remove(recordingId).apply() }
+        val now = RecordingResumeCodec.nowMs()
+        val value = RecordingResumeCodec.encodeCleared(now)
+        // A tombstone rather than removing the entry, so the clearing reaches the other devices.
+        runCatching { prefs(context).edit().putString(recordingId, value).apply() }
+        RecordingWatchedSync.onLocalChanged(recordingId, immediate = true)
+    }
+}
+
+internal actual object RecordingResumeStore {
+    private const val PREFS = "livetv_recording_resume"
+
+    private fun prefs(): SharedPreferences? {
+        val context = runCatching { MusicPrefs.applicationContext() }.getOrNull() ?: return null
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
+
+    actual fun read(recordingId: String): String? =
+        runCatching { prefs()?.getString(recordingId, null) }.getOrNull()
+
+    actual fun readAll(): Map<String, String> = runCatching {
+        val out = LinkedHashMap<String, String>()
+        prefs()?.all?.forEach { (id, any) ->
+            val value = any as? String ?: return@forEach
+            if (id.isNotBlank()) out[id] = value
+        }
+        out
+    }.getOrDefault(emptyMap())
+
+    actual fun write(changes: Map<String, String?>) {
+        if (changes.isEmpty()) return
+        val p = prefs() ?: return
+        runCatching {
+            val edit = p.edit()
+            changes.forEach { (id, value) ->
+                if (value == null) edit.remove(id) else edit.putString(id, value)
+            }
+            edit.apply()
+        }
     }
 }

@@ -84,7 +84,6 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.ui.PlayerView
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -109,6 +108,7 @@ import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.EpgProgram
 import com.nuvio.app.livetv.model.LiveChannel
+import com.nuvio.app.livetv.player.liveTvHttpFactory
 import com.nuvio.app.livetv.sports.Sport
 import com.nuvio.app.livetv.model.PlaylistGroupOrder
 import nuvio.composeapp.generated.resources.*
@@ -1501,11 +1501,9 @@ private fun InlineChannelPlayer(
         }
     }
     val player = remember(request.channelKey, request.url) {
-        val http = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setDefaultRequestProperties(request.headers)
+        val http = liveTvHttpFactory(request.headers).let { com.nuvio.app.livetv.player.StalkerPlayback.wrap(it) }
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(com.nuvio.app.livetv.player.StalkerPlayback.wrap(http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             // A small buffer: it's a window, and it starts quickly.
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_500, 3_000).build())
             .build()

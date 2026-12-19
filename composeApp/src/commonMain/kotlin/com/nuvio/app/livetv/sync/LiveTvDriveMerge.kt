@@ -7,6 +7,7 @@ import com.nuvio.app.livetv.data.AddonListDuplicates
 import com.nuvio.app.livetv.data.AddonMergeReport
 import com.nuvio.app.livetv.data.SyncManifest
 import com.nuvio.app.livetv.data.TvAddonEnabled
+import com.nuvio.app.livetv.record.RecordingResumeCodec
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -36,19 +37,34 @@ internal fun mergeLiveTvSetups(
         // playlists only the other TVs had.
         val (first, second) = if (localWinsWithoutBase) local to remote else remote to local
         val out = LinkedHashMap<String, JsonElement>(first)
-        for (k in SOURCE_LISTS) {
+        for (k in (first.keys.asSequence() + second.keys.asSequence())
+            .filter { baseNameOf(it) in SOURCE_LISTS }
+            .distinct()
+        ) {
             val a = first[k] as? JsonObject
             val b = second[k] as? JsonObject
             if (b == null) continue
             if (a == null) {
-                out[k] = JsonObject(b)
+                val merged = runCatching {
+                    unionSources(
+                        "[]",
+                        b.driveString("v"),
+                        removedForKey(k, removedHere),
+                        (if (localWinsWithoutBase) remoteManifest else localManifest)?.playlistFields ?: emptySet(),
+                    )
+                }.getOrNull()
+                out[k] = JsonObject(
+                    LinkedHashMap<String, JsonElement>(b).apply {
+                        put("v", JsonPrimitive(merged ?: b.driveString("v")))
+                    }
+                )
                 continue
             }
             runCatching {
                 unionSources(
                     a.driveString("v"),
                     b.driveString("v"),
-                    removedHere,
+                    removedForKey(k, removedHere),
                     (if (localWinsWithoutBase) localManifest else remoteManifest)?.playlistFields ?: emptySet(),
                 )
             }.getOrNull()?.let { merged ->
@@ -73,7 +89,9 @@ internal fun mergeLiveTvSetups(
         // the losing side had is not a deletion. Claim only the keys it actually carries, or
         // a device that pushes before its first pull would have every other device delete them.
         if (localManifest != null || remoteManifest != null) {
-            val present = out.keys.asSequence().map(::baseNameOf).toSet()
+            // Exact key names: a shared "custom_channels" / "playlists" claim only ever claims
+            // itself and can never claim or delete profile 2's suffixed key.
+            val present = out.keys
             SyncManifest.entry(present, manifestFields)?.let {
                 out[SyncManifest.KEY] = it
             }
@@ -92,9 +110,15 @@ internal fun mergeLiveTvSetups(
         // A value only this device has, on a build that cannot claim the key (an older app,
         // a phone) is not a deletion: without this the merged copy dropped it and the
         // manifest then made every device delete it.
-        val remoteClaimsKey = remoteManifest?.keys?.contains(baseNameOf(k)) == true
+        val remoteClaimsKey = remoteManifest?.keys?.contains(k) == true
         val keyBlind = local.containsKey(k) && !remote.containsKey(k) && !remoteClaimsKey
         if (keyBlind) {
+            local[k]?.let { out[k] = it }
+            continue
+        }
+        // A source list missing on the other side (empty copy, older build, cleared TV) is
+        // not a deletion of everything this TV has: keep ours; removals travel as tombstones.
+        if (baseNameOf(k) in SOURCE_LISTS && local.containsKey(k) && !remote.containsKey(k)) {
             local[k]?.let { out[k] = it }
             continue
         }
@@ -108,13 +132,13 @@ internal fun mergeLiveTvSetups(
             // playlist switched off, the server's time zone learned) threw away the other
             // TV's edits, like a provider's new server address, and then sent the old one back.
             // A list missing on one side counts as empty (never "remove everything").
-            val listMerged = if (k in SOURCE_LISTS && (local.containsKey(k) || remote.containsKey(k))) {
+            val listMerged = if (baseNameOf(k) in SOURCE_LISTS && (local.containsKey(k) || remote.containsKey(k))) {
                 runCatching {
                     mergeSources(
                         (base[k] as? JsonObject)?.driveString("v"),
                         (local[k] as? JsonObject)?.driveString("v") ?: "[]",
                         (remote[k] as? JsonObject)?.driveString("v") ?: "[]",
-                        removedHere,
+                        removedForKey(k, removedHere),
                         remoteManifest?.playlistFields ?: emptySet(),
                     )
                 }.getOrNull()
@@ -131,6 +155,13 @@ internal fun mergeLiveTvSetups(
                     val lo = local[k] as? JsonObject
                     val ro = remote[k] as? JsonObject
                     if (lo != null && ro != null) runCatching { unionCustomGroups(lo, ro) }.getOrNull() else null
+                }
+                baseNameOf(k) == RecordingResumeCodec.SYNC_KEY -> {
+                    // TV's recording_watched rule: per recording, whichever side changed it last
+                    // wins (watched and cleared tombstones included; see RecordingResumeCodec).
+                    val lo = local[k] as? JsonObject
+                    val ro = remote[k] as? JsonObject
+                    if (ro == null) null else runCatching { mergeRecordingWatchedEntry(lo, ro) }.getOrNull()
                 }
                 else -> null
             }
@@ -152,11 +183,9 @@ internal fun mergeLiveTvSetups(
     // it everywhere".
     if (localManifest != null || remoteManifest != null) {
         val claims = HashSet<String>()
-        out.keys.forEach { claims += baseNameOf(it) }
-        val localNames = local.keys.asSequence().map(::baseNameOf).toSet()
-        base.keys.forEach { if (baseNameOf(it) !in localNames) claims += baseNameOf(it) }
-        val remoteNames = remote.keys.asSequence().map(::baseNameOf).toSet()
-        remoteManifest?.keys.orEmpty().forEach { if (it !in remoteNames) claims += it }
+        out.keys.forEach { claims += it }
+        base.keys.forEach { if (it !in local.keys) claims += it }
+        remoteManifest?.keys.orEmpty().forEach { if (it !in remote.keys) claims += it }
         SyncManifest.entry(claims, manifestFields)?.let {
             out[SyncManifest.KEY] = it
         }
@@ -304,6 +333,21 @@ private fun mergeItemList(base: List<String>, local: List<String>, remote: List<
     local.forEach { if (it in kept) out += it }
     out += kept
     return out.toList()
+}
+
+/**
+ * TV's `recording_watched` item merge: per recording the newest change wins (each value ends
+ * with the time it changed; see [RecordingResumeCodec]). [remote] has the value (the caller
+ * only merges when the other device has one); [local] may be missing.
+ */
+private fun mergeRecordingWatchedEntry(local: JsonObject?, remote: JsonObject): JsonObject {
+    val shell = LinkedHashMap<String, JsonElement>(local ?: remote)
+    val merged = RecordingResumeCodec.mergeSyncedBlob(
+        localRaw = local?.driveString("v"),
+        remoteRaw = remote.driveString("v"),
+    )
+    shell["v"] = JsonPrimitive(merged)
+    return JsonObject(shell)
 }
 
 private fun unionEntry(first: JsonObject, second: JsonObject): JsonObject {
@@ -457,7 +501,8 @@ private fun unionSources(
     val first = readSources(firstRaw)
     val second = readSources(secondRaw)
     val result = ArrayList<JsonObject>()
-    first.values.forEach { result += it }
+    // Tombstoned ids are left out of both sides: a removal on this device wins without a base.
+    first.values.forEach { row -> if (row.driveString("id") !in removedHere) result += row }
     for ((id, o) in second) {
         if (id !in first && id !in removedHere) result += o
     }
@@ -480,12 +525,13 @@ private fun unionSources(
 }
 
 /** Settings that are lists of sources, merged source by source. */
-private val SOURCE_LISTS = setOf("playlists", "epg_sources", "music_liked", "music_playlists")
+private val SOURCE_LISTS = setOf("playlists", "epg_sources", "custom_channels", "music_liked", "music_playlists")
 
 /** Personal choices that combine between devices instead of one side overwriting the other. */
 private val PERSONAL_UNION_KEYS = setOf("favorites", "hidden_channels", "hidden_groups", "hidden_playlists")
 
 private const val CUSTOM_GROUPS_KEY = "custom_groups"
+private const val CUSTOM_CHANNELS_BASE = "custom_channels"
 
 /** The item keys TV merges three ways (the same names TV uses in its sync file). */
 private val TV_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden_categories", "favorites", "custom_groups", "channel_copies")
@@ -493,3 +539,25 @@ private val TV_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden
 private val TV_SET_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden_categories")
 
 private val PROFILE_SUFFIX_RE = Regex("""_p\d+$""")
+
+private fun profileOfKey(key: String): Int =
+    PROFILE_SUFFIX_RE.find(key)?.value?.removePrefix("_p")?.toIntOrNull() ?: 1
+
+/**
+ * Tombstones a source list may use: shared mobile playlist/guide tombstones are plain ids and
+ * stay global as before; custom 24/7 removals are scoped "profileId|id" (old unscoped ones
+ * apply to profile 1). Scoped tombstones for other profiles never remove another profile's list.
+ */
+private fun removedForKey(key: String, removed: Set<String>): Set<String> {
+    val base = key.replace(PROFILE_SUFFIX_RE, "")
+    val profileId = profileOfKey(key)
+    return removed.mapNotNullTo(HashSet()) { value ->
+        val delimiter = value.indexOf('|')
+        if (delimiter < 0) {
+            if (base == CUSTOM_CHANNELS_BASE) value.takeIf { profileId == 1 } else value
+        } else {
+            val owner = value.substring(0, delimiter).toIntOrNull()
+            value.substring(delimiter + 1).takeIf { owner == profileId }
+        }
+    }
+}

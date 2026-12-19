@@ -185,6 +185,13 @@ object IosLiveTvSession {
         prefs.userState.stateIn<LiveUserState?>(scope, SharingStarted.Eagerly, null)
 
     init {
+        // Where you'd got to in recordings follows you between TVs and phones (account sync),
+        // like Android's `LiveTv.init` and the TV app's startup.
+        runCatching {
+            com.nuvio.app.livetv.record.RecordingWatchedSync.start(
+                prefs.recordingWatched, prefs::editRecordingWatched
+            )
+        }
         // Same as Android's LiveTv.onDemand: load the saved On Demand catalog and import/refresh
         // movies and series in the background (idempotent; start() is a no-op if already started).
         onDemand.start()

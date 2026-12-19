@@ -12,11 +12,19 @@ internal object PlatformPlaybackDataSourceFactory {
         useYoutubeChunkedPlayback: Boolean,
         useLongReadTimeout: Boolean = false,
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList(),
+        enableLiveTvUserAgentFallback: Boolean = false,
     ): DataSource.Factory {
-        val httpFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
-            defaultRequestHeaders,
-            useLongReadTimeout,
-        )
+        val httpFactory = if (enableLiveTvUserAgentFallback) {
+            PlayerPlaybackNetworking.createHttpDataSourceFactoryWithFallback(
+                defaultRequestHeaders,
+                useLongReadTimeout,
+            )
+        } else {
+            PlayerPlaybackNetworking.createHttpDataSourceFactory(
+                defaultRequestHeaders,
+                useLongReadTimeout,
+            )
+        }
         val subtitleHeaderFactory = SubtitleRequestHeaderDataSourceFactory(
             upstreamFactory = httpFactory,
             externalSubtitles = externalSubtitles

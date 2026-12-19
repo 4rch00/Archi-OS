@@ -58,13 +58,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import com.nuvio.app.livetv.model.LiveChannel
 import com.nuvio.app.livetv.player.StalkerPlayback
+import com.nuvio.app.livetv.player.liveTvHttpFactory
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -257,8 +257,7 @@ internal fun LiveTvMultiviewScreen(
     val players = remember(panes, playerNonce) {
         panes.mapIndexed { index, channel ->
             runCatching {
-                val http = DefaultHttpDataSource.Factory()
-                    .setDefaultRequestProperties(channel.headers)
+                val http = liveTvHttpFactory(channel.headers)
                 val dataSource = StalkerPlayback.wrap(DefaultDataSource.Factory(context, http))
                 val loadControl = DefaultLoadControl.Builder()
                     .setBufferDurationsMs(15_000, 45_000, 1_500, 3_000)

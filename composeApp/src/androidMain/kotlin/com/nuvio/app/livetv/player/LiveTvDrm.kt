@@ -5,7 +5,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm
@@ -13,7 +12,6 @@ import androidx.media3.exoplayer.drm.LocalMediaDrmCallback
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.extractor.ExtractorsFactory
-import com.nuvio.app.livetv.data.LiveTvRepository
 import com.nuvio.app.livetv.model.DrmInfo
 import com.nuvio.app.livetv.model.LiveChannel
 import java.util.concurrent.ConcurrentHashMap
@@ -50,12 +48,7 @@ object LiveTvDrm {
         val drm = entry.drm
         val headers = entry.headers
         return runCatching {
-            val http = DefaultHttpDataSource.Factory()
-                .setUserAgent(headers["User-Agent"] ?: LiveTvRepository.DEFAULT_UA)
-                .setDefaultRequestProperties(headers.filterKeys { it != "User-Agent" })
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15_000)
-                .setReadTimeoutMs(20_000)
+            val http = liveTvHttpFactory(headers, connectTimeoutMs = 15_000, readTimeoutMs = 20_000)
             val itemBuilder = item.buildUpon()
             if (drm.manifestType == "mpd" || url.lowercase().contains(".mpd")) itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
             if (drm.manifestType == "hls") itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -83,12 +76,26 @@ object LiveTvDrm {
                 headers.forEach { (k, v) ->
                     if (k.equals("User-Agent", true) || k.equals("Referer", true) || k.equals("Origin", true)) licenseHeaders[k] = v
                 }
-                licenseHeaders.putAll(drm.licenseHeaders)
+                drm.licenseHeaders.forEach { (k, v) ->
+                    val existingKey = licenseHeaders.keys.firstOrNull { it.equals(k, ignoreCase = true) }
+                    if (existingKey != null) licenseHeaders.remove(existingKey)
+                    licenseHeaders[k] = v
+                }
+                // The stream's User-Agent belongs on the factory (so the fallback agent can
+                // replace it when a host rejects the browser one), not in the license request
+                // headers, where it would override the fallback. An explicit license User-Agent
+                // from the playlist is kept.
+                val explicitLicenseUa = drm.licenseHeaders.keys.any { it.equals("User-Agent", true) }
+                val licenseRequestHeaders = if (explicitLicenseUa) {
+                    licenseHeaders
+                } else {
+                    licenseHeaders.filterKeys { !it.equals("User-Agent", true) }
+                }
                 factory.setDrmSessionManagerProvider(DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) })
                 itemBuilder.setDrmConfiguration(
                     MediaItem.DrmConfiguration.Builder(uuid)
                         .setLicenseUri(license)
-                        .setLicenseRequestHeaders(licenseHeaders)
+                        .setLicenseRequestHeaders(licenseRequestHeaders)
                         .setMultiSession(true)
                         .build()
                 )

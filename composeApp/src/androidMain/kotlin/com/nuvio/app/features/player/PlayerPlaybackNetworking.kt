@@ -3,7 +3,10 @@ package com.nuvio.app.features.player
 import android.content.Context
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.nuvio.app.livetv.player.FallbackUserAgentHttpDataSourceFactory
+import com.nuvio.app.livetv.player.LiveTvUserAgentFallback
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.IPv4FirstDns
 import com.nuvio.app.core.network.NuvioProviderDns
@@ -80,7 +83,7 @@ internal object PlayerPlaybackNetworking {
     fun createHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
-    ): DataSource.Factory {
+    ): HttpDataSource.Factory {
         val requestHeaders = sanitizeHeaders(defaultHeaders)
         val baseClient = if (useLongReadTimeout) loopbackPlaybackHttpClient else playbackHttpClient
         val client = requestHeaders.headerValue("Authorization")?.let { authorization ->
@@ -106,6 +109,25 @@ internal object PlayerPlaybackNetworking {
                 setUserAgent(DEFAULT_USER_AGENT)
             }
         }
+    }
+
+    /** Live TV playback: like [createHttpDataSourceFactory], with a one-time retry using the plain player UA when a host rejects the browser one. */
+    fun createHttpDataSourceFactoryWithFallback(
+        defaultHeaders: Map<String, String> = emptyMap(),
+        useLongReadTimeout: Boolean = false,
+    ): HttpDataSource.Factory {
+        val primaryUa = defaultHeaders.entries
+            .firstOrNull { it.key.trim().equals("User-Agent", ignoreCase = true) }
+            ?.value?.trim()?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_USER_AGENT
+        if (primaryUa == LiveTvUserAgentFallback.FALLBACK_USER_AGENT) {
+            return createHttpDataSourceFactory(defaultHeaders, useLongReadTimeout)
+        }
+        val primary = createHttpDataSourceFactory(defaultHeaders, useLongReadTimeout)
+        val fallbackHeaders = defaultHeaders.filterKeys { !it.trim().equals("User-Agent", ignoreCase = true) } +
+            ("User-Agent" to LiveTvUserAgentFallback.FALLBACK_USER_AGENT)
+        val fallback = createHttpDataSourceFactory(fallbackHeaders, useLongReadTimeout)
+        return FallbackUserAgentHttpDataSourceFactory(primary, fallback, primaryUa)
     }
 
     fun createDataSourceFactory(

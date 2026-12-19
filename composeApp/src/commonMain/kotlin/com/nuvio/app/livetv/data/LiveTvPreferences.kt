@@ -11,9 +11,11 @@ import com.nuvio.app.livetv.model.PlaylistSource
 import com.nuvio.app.livetv.model.Reminder
 import com.nuvio.app.livetv.model.ZapMode
 import com.nuvio.app.livetv.model.matchFrameRate
+import com.nuvio.app.livetv.platform.LiveTvFiles
 import com.nuvio.app.livetv.platform.LiveTvPrefsData
 import com.nuvio.app.livetv.platform.LiveTvPrefsDataStore
 import com.nuvio.app.livetv.platform.LiveTvPrefsKey
+import com.nuvio.app.livetv.platform.LiveTvSeries
 import com.nuvio.app.livetv.platform.booleanKey
 import com.nuvio.app.livetv.platform.get
 import com.nuvio.app.livetv.platform.intKey
@@ -31,12 +33,15 @@ import com.nuvio.app.music.musicRandomId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -102,6 +107,45 @@ internal object SyncManifest {
     }
 }
 
+/**
+ * Manifest claims are exact key names: profile 1's "custom_channels" never claims profile 2's
+ * "custom_channels_p2". Base keys are claimed for every profile this device knows, while a
+ * custom 24/7 key is claimed only for a profile whose definitions file is carried here.
+ */
+internal fun exactSyncManifestKeys(
+    baseKeys: Collection<String>,
+    profileIds: Collection<Int>,
+    carriedCustomProfileIds: Collection<Int>
+): Set<String> {
+    val bases = baseKeys.filterNot { it == "custom_channels" }.toSet()
+    val keys = LinkedHashSet<String>(bases)
+    for (id in profileIds) {
+        if (id > 1) bases.forEach { keys += "${it}_p$id" }
+    }
+    for (id in carriedCustomProfileIds) {
+        if (id > 0) keys += CustomChannels.syncKeyName(id)
+    }
+    return keys
+}
+
+/** The JSON text to save for an imported custom-channels key, or null for empty/invalid definitions. */
+internal fun customChannelTextToSave(entryText: String?): String? {
+    if (entryText.isNullOrBlank()) return null
+    return entryText.takeIf { CustomChannels.decode(it).isNotEmpty() }
+}
+
+/** True when [manifest] claims this exact custom-channel key (never a generic base claim). */
+internal fun customChannelManifestClaims(manifest: SyncManifest.Parsed?, keyName: String): Boolean =
+    manifest != null && keyName in manifest.keys
+
+/** An explicit entry (including "[]") or an exact manifest claim lets import delete the file. */
+internal fun shouldDeleteCustomChannelFile(entryPresent: Boolean, exactManifestClaim: Boolean): Boolean =
+    entryPresent || exactManifestClaim
+
+/** Profile-scoped sync tombstones ("profileId|id"), ignoring blank ids. */
+internal fun profileScopedTombstones(profileId: Int, ids: Collection<String>): Set<String> =
+    ids.filter { it.isNotBlank() }.mapTo(HashSet()) { "$profileId|$it" }
+
 class LiveTvPreferences(
     private val profileManager: com.nuvio.app.livetv.data.LiveTvProfile
 ) {
@@ -130,6 +174,8 @@ class LiveTvPreferences(
          * knows it deletes it everywhere by absence — and older builds just preserve it.
          */
         val customChannels = stringKey("custom_channels")
+        /** Bumped when the per-profile 24/7 definitions in their own files change, so sync wakes up. */
+        val customChannelsWake = longKey("custom_channels_wake")
         val epgs = stringKey("epg_sources")
 
         val showInSidebar = booleanKey("show_in_sidebar")
@@ -160,6 +206,7 @@ class LiveTvPreferences(
         val autoReconnect = booleanKey("auto_reconnect")
         val autoBackupChannel = booleanKey("auto_backup_channel")
         val catchupCache = booleanKey("catchup_cache")
+        val catchupDaysCap = intKey("catchup_days_cap")
         val channelSort = stringKey("channel_sort")
         val solidHighlight = booleanKey("solid_highlight")
         val showInSearch = booleanKey("show_in_search")
@@ -234,6 +281,8 @@ class LiveTvPreferences(
         val recordingStorage = stringKey("recording_storage")
     val recordingSmbEnabled = booleanKey("recording_smb_enabled")
         val recordingSpaceRule = stringKey("recording_space_rule")
+        /** Where you'd got to in each recording (JSON object), kept the same on every TV and phone by account sync. */
+        val recordingWatched = stringKey("recording_watched")
         val recordPre = intKey("record_pre_minutes")
         val recordPost = intKey("record_post_minutes")
         val vodSorts = stringKey("vod_sorts")
@@ -310,6 +359,7 @@ class LiveTvPreferences(
             playlists,
             addonChannels,
             customChannels,
+            customChannelsWake,
             epgs,
             showInSidebar,
             showNames,
@@ -339,6 +389,7 @@ class LiveTvPreferences(
             autoReconnect,
             autoBackupChannel,
             catchupCache,
+            catchupDaysCap,
             channelSort,
             solidHighlight,
             showInSearch,
@@ -411,6 +462,7 @@ class LiveTvPreferences(
             recordingStorage,
             recordingSmbEnabled,
             recordingSpaceRule,
+            recordingWatched,
             recordPre,
             recordPost,
             vodSorts,
@@ -559,6 +611,44 @@ class LiveTvPreferences(
         deviceStore.edit { it[Keys.groupPlaylistTurnedOn] = true }
     }
 
+    private val _customChannelChanges = MutableStateFlow(0)
+
+    /** Emits a new count when the active profile's 24/7 definitions change (saved, removed or synced in). */
+    val customChannelChanges: Flow<Int> = _customChannelChanges.drop(1)
+
+    /** Tells sync watchers something changed; definitions live in their own files, not this store. */
+    internal suspend fun noteCustomChannelsChanged() {
+        store.edit { it[Keys.customChannelsWake] = (it[Keys.customChannelsWake] ?: 0L) + 1L }
+        _customChannelChanges.update { it + 1 }
+    }
+
+    /**
+     * Clears this profile's Live TV data when the profile is deleted (ready to wire from the
+     * profile deletion flow): its profile-scoped keys, 24/7 definitions and schedules, noting
+     * the removed 24/7 channels as scoped tombstones for sync.
+     */
+    suspend fun removeProfileData(profileId: Int) {
+        if (profileId <= 1) return
+        val customIds = CustomChannels.load(profileId).map { it.id }
+        val suffix = "_p$profileId"
+        store.edit { p ->
+            p.keys.filter { it.endsWith(suffix) }.forEach { p.remove(it) }
+        }
+        deviceStore.edit { p ->
+            p.keys.filter { it.endsWith(suffix) }.forEach { p.remove(it) }
+            if (customIds.isNotEmpty()) {
+                p[Keys.removedSources] = (p[Keys.removedSources] ?: emptySet()) + profileScopedTombstones(profileId, customIds)
+            }
+        }
+        withContext(musicIoDispatcher) {
+            CustomChannels.delete(profileId)
+            customIds.forEach { id ->
+                LiveTvFiles.delete("playlists/${LiveTvSeries.playlistIdFor(id)}.series")
+            }
+        }
+        _customChannelChanges.update { it + 1 }
+    }
+
     val playlists: Flow<List<PlaylistSource>> = store.data
         .map { decodePlaylists(it[Keys.playlists]) }
         .distinctUntilChanged()
@@ -602,6 +692,7 @@ class LiveTvPreferences(
             autoReconnect = p[Keys.autoReconnect] ?: d.autoReconnect,
             autoBackupChannel = p[Keys.autoBackupChannel] ?: d.autoBackupChannel,
             catchupCache = p[Keys.catchupCache] ?: d.catchupCache,
+            catchupDaysCap = (p[Keys.catchupDaysCap] ?: d.catchupDaysCap).coerceIn(0, 7),
             channelSort = p[Keys.channelSort]?.let { runCatching { ChannelSort.valueOf(it) }.getOrNull() } ?: d.channelSort,
             solidHighlight = p[Keys.solidHighlight] ?: d.solidHighlight,
             showInSearch = p[Keys.showInSearch] ?: d.showInSearch,
@@ -816,6 +907,13 @@ class LiveTvPreferences(
         deviceStore.edit { it[Keys.removedSources] = (it[Keys.removedSources] ?: emptySet()) + clean }
     }
 
+    /** Notes 24/7 channels taken out of [profileId] (the active profile by default) for sync. */
+    internal suspend fun noteRemovedCustomChannels(ids: Set<String>, profileId: Int = currentProfile) {
+        val scoped = profileScopedTombstones(profileId, ids)
+        if (scoped.isEmpty()) return
+        deviceStore.edit { it[Keys.removedSources] = (it[Keys.removedSources] ?: emptySet()) + scoped }
+    }
+
     suspend fun removedSourceIds(): Set<String> =
         (deviceStore.data.first()[Keys.removedSources] ?: emptySet()) +
             // Liked songs and Music playlists removed here (Music library sync).
@@ -875,6 +973,17 @@ class LiveTvPreferences(
         store.edit { it[Keys.calendarPlans] = transform(it[Keys.calendarPlans] ?: "") }
     }
 
+    /** Where you'd got to in each recording (JSON object), kept the same on every TV and phone by account sync. */
+    val recordingWatched: Flow<String> = store.data.map { it[Keys.recordingWatched] ?: "" }.distinctUntilChanged()
+
+    suspend fun editRecordingWatched(transform: (String) -> String) {
+        store.edit {
+            val before = it[Keys.recordingWatched] ?: ""
+            val after = transform(before)
+            if (after != before) it[Keys.recordingWatched] = after
+        }
+    }
+
     // ---------- settings ----------
 
     suspend fun updateSettings(transform: (LiveTvSettings) -> LiveTvSettings) {
@@ -911,6 +1020,7 @@ class LiveTvPreferences(
         p[Keys.autoReconnect] = s.autoReconnect
         p[Keys.autoBackupChannel] = s.autoBackupChannel
         p[Keys.catchupCache] = s.catchupCache
+        p[Keys.catchupDaysCap] = s.catchupDaysCap.coerceIn(0, 7)
         p[Keys.channelSort] = s.channelSort.name
         p[Keys.solidHighlight] = s.solidHighlight
         p[Keys.showInSearch] = s.showInSearch
@@ -1681,11 +1791,27 @@ class LiveTvPreferences(
 
     /** Profile ids whose custom-channel definitions this device carries or may receive. */
     private fun customProfileIds(extra: Collection<Int> = emptyList()): Set<Int> {
-        val ids = mutableSetOf(profileManager.activeProfileId.value)
-        ids += extra
-        runCatching { ids += CustomChannels.existingProfileIds() }
+        val ids = sortedSetOf<Int>()
+        profileManager.activeProfileId.value.takeIf { it > 0 }?.let { ids += it }
+        extra.filterTo(ids) { it > 0 }
+        runCatching { CustomChannels.existingProfileIds().filterTo(ids) { it > 0 } }
         return ids
     }
+
+    /** Profiles this device knows: its active/profile-keyed state and 24/7 files. */
+    private fun knownProfileIds(p: LiveTvPrefsData): Set<Int> {
+        val ids = sortedSetOf(1)
+        profileManager.activeProfileId.value.takeIf { it > 0 }?.let { ids += it }
+        p.asMap.keys.forEach { name ->
+            PROFILE_SUFFIX.find(name)?.value?.removePrefix("_p")?.toIntOrNull()?.takeIf { it > 0 }?.let { ids += it }
+        }
+        runCatching { CustomChannels.existingProfileIds().filterTo(ids) { it > 0 } }
+        return ids
+    }
+
+    /** Exact manifest keys: base keys plus known profile copies and carried custom-channel keys. */
+    private fun knownSyncKeys(p: LiveTvPrefsData, carriedCustomProfileIds: Collection<Int>): Set<String> =
+        exactSyncManifestKeys(knownSyncBaseKeys(), knownProfileIds(p), carriedCustomProfileIds)
 
     /**
      * Everything worth carrying to another TV, as JSON: sources, settings, favorites, hidden
@@ -1729,15 +1855,18 @@ class LiveTvPreferences(
         }
         // Custom 24/7 channel definitions travel as their own keys, mirrored from their separate
         // per-profile JSON files (see CustomChannels): never through the playlists payload.
+        // Only profiles whose file exists are carried/claimed; an emptied file is carried as "[]".
+        val carriedCustomProfileIds = sortedSetOf<Int>()
         customProfileIds().forEach { pid ->
-            val text = CustomChannels.readRaw(pid)
-            if (!text.isNullOrBlank()) {
-                out[CustomChannels.syncKeyName(pid)] = buildJsonObject { put("t", "str"); put("v", text) }
-            }
+            val raw = CustomChannels.readRaw(pid) ?: return@forEach
+            val text = raw.takeIf { it.isNotBlank() } ?: "[]"
+            out[CustomChannels.syncKeyName(pid)] = buildJsonObject { put("t", "str"); put("v", text) }
+            carriedCustomProfileIds += pid
         }
         // Which keys (and playlist fields) this build knows, so receivers only delete
-        // keys a sender actually knew about (see SyncManifest).
-        SyncManifest.entry(knownSyncBaseKeys(), SyncManifest.PLAYLIST_FIELDS)?.let { out[SyncManifest.KEY] = it }
+        // keys a sender actually knew about (see SyncManifest). Claims are exact key names so
+        // profile 1 can never claim or delete profile 2's keys or custom-channel file.
+        SyncManifest.entry(knownSyncKeys(p, carriedCustomProfileIds), SyncManifest.PLAYLIST_FIELDS)?.let { out[SyncManifest.KEY] = it }
         // Liked Songs and Music playlists (shared with the other apps too).
         runCatching { MusicLibrarySync.export() }
             .getOrNull()
@@ -1745,14 +1874,20 @@ class LiveTvPreferences(
         return JsonObject(out)
     }
 
-    /** Whether a setup from [exportForSyncJson] has any playlist or guide in it. */
+    /** Whether a setup from [exportForSyncJson] has any playlist, guide or custom 24/7 channel in it. */
     fun syncHasSourcesJson(data: JsonObject?): Boolean {
         if (data == null) return false
         val root: JsonObject = data
         fun raw(key: String) = ((root[key] as? JsonObject)?.get("v") as? JsonPrimitive)?.contentOrNull
-        return runCatching { decodePlaylists(raw(Keys.playlists.name)).isNotEmpty() }.getOrDefault(false) ||
-            runCatching { decodeEpgs(raw(Keys.epgs.name)).isNotEmpty() }.getOrDefault(false) ||
-            MusicLibrarySync.hasMusic(root)
+        val hasSources = root.keys.any { name ->
+            when (name.replace(PROFILE_SUFFIX, "")) {
+                Keys.playlists.name -> runCatching { decodePlaylists(raw(name)).isNotEmpty() }.getOrDefault(false)
+                Keys.epgs.name -> runCatching { decodeEpgs(raw(name)).isNotEmpty() }.getOrDefault(false)
+                Keys.customChannels.name -> runCatching { CustomChannels.decode(raw(name)).isNotEmpty() }.getOrDefault(false)
+                else -> false
+            }
+        }
+        return hasSources || MusicLibrarySync.hasMusic(root)
     }
 
     /** Replaces this TV's Live TV setup with [data] from [exportForSyncJson], keeping per-TV state. */
@@ -1771,7 +1906,9 @@ class LiveTvPreferences(
                     name !in MusicLibrarySync.KEYS &&
                     name != SyncManifest.KEY &&
                     manifest != null &&
-                    name.replace(PROFILE_SUFFIX, "") in manifest.keys &&
+                    // Exact match: a profile 1 "custom_channels" / "playlists" claim does not
+                    // cover profile 2's "custom_channels_p2" / "playlists_p2".
+                    name in manifest.keys &&
                     !data.containsKey(name)
             }.forEach { name ->
                 p.remove(stringKey(name))
@@ -1831,22 +1968,34 @@ class LiveTvPreferences(
                 }
             }
         }
-        // Custom 24/7 definitions: write each profile's file from the payload, or delete it when
-        // a sender that knows the key no longer carries it (the manifest's claim). A sender that
-        // never knew the key leaves local files untouched.
+        // Custom 24/7 definitions: write each in-scope profile's file when the payload has
+        // non-empty definitions, or delete it on an explicit entry (including "[]") / an exact
+        // manifest claim for that profile's key. A generic base claim never deletes another
+        // profile's file, and a sender that never knew the key leaves local files untouched.
         val payloadManifest = SyncManifest.parse(data)
         val payloadProfileIds = data.keys.asSequence()
             .mapNotNull { CustomChannels.profileIdOfSyncKey(it) }.toList()
+        var customChanged = false
         customProfileIds(payloadProfileIds).forEach { pid ->
             val keyName = CustomChannels.syncKeyName(pid)
             val entry = data[keyName] as? JsonObject
             val text = if (entry != null) entry.optString("v") else null
-            if (!text.isNullOrBlank()) {
-                CustomChannels.saveRaw(pid, text)
-            } else if (entry != null || (payloadManifest != null && Keys.customChannels.name in payloadManifest.keys)) {
+            val saveText = customChannelTextToSave(text)
+            if (saveText != null) {
+                val before = CustomChannels.readRaw(pid)
+                CustomChannels.saveRaw(pid, saveText)
+                if (before != saveText) customChanged = true
+            } else if (
+                shouldDeleteCustomChannelFile(
+                    entryPresent = entry != null,
+                    exactManifestClaim = customChannelManifestClaims(payloadManifest, keyName)
+                )
+            ) {
+                if (CustomChannels.readRaw(pid) != null) customChanged = true
                 CustomChannels.delete(pid)
             }
         }
+        if (customChanged) _customChannelChanges.update { it + 1 }
         // Liked Songs and Music playlists: their own store, no Live TV reload for them.
         runCatching { MusicLibrarySync.import(data) }
         return changed
@@ -2041,7 +2190,7 @@ class LiveTvPreferences(
     private companion object {
         const val EPG_SEP = "\u0001"
         /** Per-TV keys that Google Drive sync never copies. */
-        private val SYNC_EXCLUDED_BASE = setOf("last_channel", "previous_channel", "last_group", "recent", "on_demand_imports", "channel_quality", "developer_tools", "recording_storage", "recording_smb_enabled", "addon_channels")
+        private val SYNC_EXCLUDED_BASE = setOf("last_channel", "previous_channel", "last_group", "recent", "on_demand_imports", "channel_quality", "developer_tools", "recording_storage", "recording_smb_enabled", "addon_channels", "custom_channels_wake")
         private val PROFILE_SUFFIX = Regex("""_p\d+$""")
         /** Also matches each profile's own copy ("recent_p2"). */
         val SYNC_EXCLUDED = object : AbstractSet<String>() {

@@ -465,6 +465,7 @@ private fun ExoPlayerSurface(
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
             useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
             externalSubtitles = externalSubtitles,
+            enableLiveTvUserAgentFallback = com.nuvio.app.livetv.player.LiveTvReconnect.isLive(sourceUrl),
         ).let { com.nuvio.app.livetv.player.StalkerPlayback.wrap(it) }.withPlaybackBuffering(
             context = context,
             settings = playerSettings,

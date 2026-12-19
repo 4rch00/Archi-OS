@@ -374,6 +374,8 @@ data class LiveTvSettings(
     val autoBackupChannel: Boolean = true,
     /** Catch-up replays saved to the device while they play, for instant skipping. */
     val catchupCache: Boolean = true,
+    /** Catch-up kept at most this many days (0 = each channel's own provider amount). */
+    val catchupDaysCap: Int = 0,
     val channelSort: ChannelSort = ChannelSort.PLAYLIST,
     /** Fill the focused cell with the accent color instead of outlining it. */
     val solidHighlight: Boolean = false,
