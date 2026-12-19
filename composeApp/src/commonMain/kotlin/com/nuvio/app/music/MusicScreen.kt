@@ -121,7 +121,9 @@ private fun Song.hasMusicVideo(): Boolean =
 @Composable
 fun MusicScreen() {
     val viewModel: MusicViewModel = viewModel { MusicViewModel() }
-    val state by viewModel.state.collectAsState()
+    val rawState by viewModel.state.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val state = remember(rawState, dislikedKeys) { rawState.withoutDisliked(dislikedKeys) }
     val playback by MusicPlayer.state.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
     val recents by MusicLibrary.recents.collectAsState()
@@ -130,6 +132,18 @@ fun MusicScreen() {
     val homeRows by MusicHomeRows.config.collectAsState()
     val party by MusicPartyManager.state.collectAsState()
     val account by MusicYouTubeAccount.state.collectAsState()
+    val likedSongs = remember(liked, dislikedKeys) {
+        liked.map { it.toSong() }.withoutDislikedSongs(dislikedKeys)
+    }
+    val recentSongs = remember(recents, dislikedKeys) {
+        recents.map { it.toSong() }.withoutDislikedSongs(dislikedKeys)
+    }
+    val visiblePlaylists = remember(playlists, dislikedKeys) {
+        playlists.map { it.withoutDisliked(dislikedKeys) }
+    }
+    val visibleGemini = remember(gemini, dislikedKeys) {
+        gemini.withoutDisliked(dislikedKeys)
+    }
 
     // Read once here: the callbacks below run outside composition.
     val youtubeMusicAccountLabel = stringResource(Res.string.music_ui_youtube_music_account)
@@ -170,7 +184,7 @@ fun MusicScreen() {
     val topNavFocus = remember { FocusRequester() }
     val openNuvioSidebar = LocalOpenSidebar.current
     val sidebarExpanded = LocalSidebarExpanded.current
-    val openPlaylist = playlists.firstOrNull { it.id == openPlaylistId }
+    val openPlaylist = visiblePlaylists.firstOrNull { it.id == openPlaylistId }
 
     /** Opens the video for [song], or returns to Now Playing when it has none. */
     fun showVideoFor(song: Song, startPositionMs: Long, keepMini: Boolean = false) {
@@ -521,8 +535,7 @@ fun MusicScreen() {
                         state = state.detail,
                         onBack = viewModel::closeDetail,
                         onPlay = { index ->
-                            viewModel.playDetail(index)
-                            showNowPlaying = true
+                            play(state.detail.songs, index)
                         },
                         onRetry = {
                             val detail = state.detail
@@ -539,9 +552,9 @@ fun MusicScreen() {
                     )
                     state.tab == MusicTab.HOME -> MusicHomeScreen(
                         state = state.home,
-                        recentSongs = recents.map { it.toSong() },
-                        localPlaylists = playlists,
-                        gemini = gemini,
+                        recentSongs = recentSongs,
+                        localPlaylists = visiblePlaylists,
+                        gemini = visibleGemini,
                         curation = state.home.curation,
                         curationLoading = state.home.curationLoading,
                         homeRows = homeRows,
@@ -620,9 +633,9 @@ fun MusicScreen() {
                             }
                         )
                     state.tab == MusicTab.LIBRARY -> MusicLibraryScreen(
-                        liked = liked.map { it.toSong() },
-                        recents = recents.map { it.toSong() },
-                        playlists = playlists,
+                        liked = likedSongs,
+                        recents = recentSongs,
+                        playlists = visiblePlaylists,
                         accountName = account.accountName,
                         accountLiked = state.accountLibrary.liked,
                         accountPlaylists = state.accountLibrary.playlists,
@@ -650,10 +663,10 @@ fun MusicScreen() {
                             openPlaylistId = created.id
                         },
                         onPlayLiked = { index ->
-                            play(liked.map { it.toSong() }, index)
+                            play(likedSongs, index)
                         },
                         onPlayRecents = { index ->
-                            play(recents.map { it.toSong() }, index)
+                            play(recentSongs, index)
                         },
                         onOpenPlaylist = { playlist -> openPlaylistId = playlist.id },
                         onOpenDownloads = { showDownloads = true },

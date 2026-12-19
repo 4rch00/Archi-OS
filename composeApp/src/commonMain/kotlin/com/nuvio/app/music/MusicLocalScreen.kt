@@ -58,7 +58,11 @@ internal fun MusicLocalScreen(
     onPlay: (List<Song>, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tracks by LocalMusicRepository.tracks.collectAsState()
+    val rawTracks by LocalMusicRepository.tracks.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val tracks = remember(rawTracks, dislikedKeys) {
+        rawTracks.withoutDislikedSongs(dislikedKeys)
+    }
     val scanning by LocalMusicRepository.scanning.collectAsState()
     val error by LocalMusicRepository.error.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
@@ -78,7 +82,7 @@ internal fun MusicLocalScreen(
     }
 
     LaunchedEffect(hasPermission) {
-        if (hasPermission && tracks.isEmpty() && !scanning) {
+        if (hasPermission && rawTracks.isEmpty() && !scanning) {
             LocalMusicRepository.scan()
         }
     }

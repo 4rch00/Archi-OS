@@ -211,6 +211,41 @@ class EpgDatabase(context: Context) :
         }
     }
 
+    /**
+     * Re-stamps a stored guide without re-reading its listings. Listings and automatic matches
+     * for dropped 24/7 channels are dropped at the same time: those channels are local
+     * schedules, not guide matches.
+     */
+    override fun adoptFingerprint(
+        fingerprint: String,
+        parts: String?,
+        dropChannels: Collection<String>,
+        dropChannelPrefix: String?
+    ) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (dropChannels.isNotEmpty()) {
+                dropChannels.chunked(400).forEach { part ->
+                    val placeholders = part.joinToString(",") { "?" }
+                    val args = part.toTypedArray()
+                    db.delete("programs", "ch IN ($placeholders)", args)
+                    db.delete("auto", "ch IN ($placeholders)", args)
+                }
+            }
+            val prefix = dropChannelPrefix?.takeIf { it.isNotBlank() }
+            if (prefix != null) {
+                val args = arrayOf(prefix.length.toString(), prefix)
+                db.delete("programs", "substr(ch, 1, ?) = ?", args)
+                db.delete("auto", "substr(ch, 1, ?) = ?", args)
+            }
+            putFingerprint(db, fingerprint, parts)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     override fun fingerprint(): String? =
         readableDatabase.rawQuery("SELECT v FROM meta WHERE k = 'fingerprint'", null).use { c ->
             if (c.moveToFirst()) c.getString(0) else null

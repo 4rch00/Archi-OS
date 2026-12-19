@@ -1674,16 +1674,42 @@ class LiveTvRepository(
         runCatching { LiveTvFiles.delete(savedGuideFile) } // the old single-file copy isn't used any more
         val expected = guideFingerprint(settings, targets)
         val stored = pre?.fingerprint ?: runCatching { guideDb.fingerprint() }.getOrNull()
+        // Guides stored before Nuvio-created 24/7 channels were left out of matching included
+        // them in the channel stamp. Adopt the new stamp instead of re-matching every guide on upgrade.
+        val seriesKeys = _channels.value.asSequence()
+            .filter { LiveTvSeries.is24Ref(it.url) }
+            .mapTo(HashSet()) { it.key }
+        val aggregatePrefix = LiveTvSeries.AGGREGATE_ID + "|"
+        var adopted = false
         if (stored != expected) {
+            val legacyExpected = guideFingerprint(settings, targets, include247Channels = true)
+            if (stored == legacyExpected) {
+                val ok = runCatching {
+                    guideDb.adoptFingerprint(
+                        expected,
+                        guideParts(settings, targets, expected),
+                        dropChannels = seriesKeys,
+                        dropChannelPrefix = aggregatePrefix
+                    )
+                }.onFailure { InAppLogger.warn(TAG, "Couldn't adopt stored guide fingerprint: ${it.message}") }.isSuccess
+                if (ok) {
+                    adopted = true
+                    LIVE_REPORT.add("Stored guide adopted without re-matching 24/7 channels")
+                }
+            }
+        }
+        if (stored != expected && !adopted) {
             LIVE_REPORT.add(if (stored == null) "No stored guide yet" else "Stored guide out of date: ${fingerprintDiff(stored, expected)}")
             return@withContext false
         }
         val now = nowMs()
         val from = pre?.from ?: (now - 60 * 60 * 1000L)
         val to = pre?.to ?: (now + 4 * HOUR)
-        _programs.value = mergeSeriesPrograms(pre?.window.orEmpty(), from, to)
+        val preWindow = pre?.window.orEmpty().filterKeys { it !in seriesKeys && !it.startsWith(aggregatePrefix) }
+        _programs.value = mergeSeriesPrograms(preWindow, from, to)
         fullRangeChannels.clear(); _guideGeneration.value++
-        _autoMatches.value = runCatching { guideDb.autoMatches() }.getOrDefault(emptyMap())
+        val storedAuto = runCatching { guideDb.autoMatches() }.getOrDefault(emptyMap())
+        _autoMatches.value = filterSeriesAutoMatches(storedAuto, _channels.value)
         loadedFrom = from
         loadedTo = to
         guideInDb = true
@@ -2050,8 +2076,16 @@ class LiveTvRepository(
         }
     }
 
-    /** Everything the matched guide depends on; a different value means the cache is stale. */
-    private suspend fun guideFingerprint(settings: LiveTvSettings, targets: List<EpgTarget>): String {
+    /**
+     * Everything the matched guide depends on; a different value means the cache is stale.
+     * 24/7 channels are left out unless [include247Channels] is asked for, which is only used to
+     * recognize a guide stored before they were excluded.
+     */
+    private suspend fun guideFingerprint(
+        settings: LiveTvSettings,
+        targets: List<EpgTarget>,
+        include247Channels: Boolean = false
+    ): String {
         val overrides = prefs.userState.first().epgOverrides
         val sb = StringBuilder()
         sb.append(GUIDE_CACHE_VERSION).append('|')
@@ -2061,7 +2095,10 @@ class LiveTvRepository(
             sb.append(t.fileId).append(':').append(LiveTvFiles.length(f)).append(':').append(contentStamp(f)).append(',')
         }
         sb.append('|').append(overrides.hashCode())
-        sb.append('|').append(_channels.value.size).append(':').append(_channels.value.sumOf { it.key.hashCode().toLong() })
+        // Only Nuvio-created 24/7 channels (placeholder series-ref:/custom-ref: links) have no
+        // guide to match. Provider channels, including their own 24/7 ones, stay in the stamp.
+        val guideChannels = channelsForGuide(_channels.value, include247Channels)
+        sb.append('|').append(guideChannels.size).append(':').append(guideChannels.sumOf { it.key.hashCode().toLong() })
         return sb.toString()
     }
 
@@ -2080,7 +2117,7 @@ class LiveTvRepository(
     private suspend fun guideParts(settings: LiveTvSettings, targets: List<EpgTarget>, fingerprint: String): String {
         val overrides = prefs.userState.first().epgOverrides
         val playlists = buildJsonObject {
-            _channels.value.groupBy { it.sourceId }.forEach { (id, list) ->
+            channelsForGuide(_channels.value).groupBy { it.sourceId }.forEach { (id, list) ->
                 put(id, "${list.size}:${list.sumOf { it.key.hashCode().toLong() }}")
             }
         }
@@ -2137,7 +2174,8 @@ class LiveTvRepository(
         val keys = channels.mapTo(HashSet()) { it.key }
         // A remaining channel matched to a guide that went away would need another match: read it all.
         val auto = runCatching { guideDb.autoMatches() }.getOrNull() ?: return@withContext false
-        if (auto.any { (key, a) -> key in keys && a.sourceId in removedTargets }) return@withContext false
+        val matchedAuto = filterSeriesAutoMatches(auto, channels)
+        if (matchedAuto.any { (key, a) -> key in keys && a.sourceId in removedTargets }) return@withContext false
 
         // Hidden channels: group ids can change with the number of playlists ("playlist::group"
         // with several, just "group" with one), so check what's hidden against the stored guide.
@@ -2220,8 +2258,11 @@ class LiveTvRepository(
             }?.userAgent.orEmpty()
             targets += EpgTarget(src.id, src.id, src.name, src.url, ua)
         }
-        val playlists = prefs.currentPlaylists().filter { it.liveEnabled && it.useEmbeddedEpg }
+        val playlists = guidePlaylists(prefs.currentPlaylists())
         for (pl in playlists) {
+            // Nuvio-created 24/7 series/custom channels are generated locally from schedules;
+            // they never have a guide URL. Provider channels named "24/7" are not series sources.
+            if (pl.isSeries) continue
             val urls = mutableListOf<String>()
             pl.xtreamEpgUrl()?.let { urls += it }
             if (pl.isStalker) urls += StalkerLinks.EPG_SCHEME + pl.id
@@ -2316,6 +2357,10 @@ class LiveTvRepository(
             "Guide matching: ${channels.size} of ${all.size} channels shown somewhere" +
                 " (${channels.count { !it.tvgId.isNullOrBlank() }} with a tvg-id)"
         )
+        // Nuvio-created 24/7 channels play locally saved schedules and skip EPG matching; their
+        // listings are generated from those schedules (see mergeSeriesPrograms). Provider channels,
+        // including ones with "24/7" names or groups, stay in matching.
+        val matchChannels = channelsForGuide(channels)
         // Which playlist the channels come from (so "171,518 channels" can be told apart: one huge
         // playlist, or several), and how full the app's memory is to begin with.
         run {
@@ -2331,11 +2376,11 @@ class LiveTvRepository(
 
         // Hand-picked guides (long-press > Change EPG) win over automatic matching.
         val overrides = prefs.userState.first().epgOverrides
-            .filterKeys { key -> channels.any { it.key == key } }
+            .filterKeys { key -> matchChannels.any { it.key == key } }
 
         val byTvgId = HashMap<String, MutableList<LiveChannel>>()
         val byName = HashMap<String, MutableList<LiveChannel>>()
-        channels.forEach { c ->
+        matchChannels.forEach { c ->
             if (c.key in overrides) return@forEach
             c.tvgId?.lowercase()?.let { byTvgId.getOrPut(it) { ArrayList() }.add(c) }
             normalize(c.tvgName ?: "").takeIf { it.isNotEmpty() }?.let { byName.getOrPut(it) { ArrayList() }.add(c) }
@@ -2371,8 +2416,8 @@ class LiveTvRepository(
         // What a guide's stored copy depends on besides the file: the channels it was matched for,
         // hand-picked guides and the hours kept. Unchanged, a guide file isn't read again.
         val matchStamp = run {
-            var h = channels.size.toLong()
-            for (c in channels) h = h * 31 + c.key.hashCode() * 7L + (c.tvgId?.hashCode() ?: 0) * 3L + (c.tvgName?.hashCode() ?: 0) + c.name.hashCode()
+            var h = matchChannels.size.toLong()
+            for (c in matchChannels) h = h * 31 + c.key.hashCode() * 7L + (c.tvgId?.hashCode() ?: 0) * 3L + (c.tvgName?.hashCode() ?: 0) + c.name.hashCode()
             "$h|${overrides.hashCode()}|${settings.epgPastHours}|${settings.epgFutureDays}"
         }
 
@@ -2549,12 +2594,12 @@ class LiveTvRepository(
             if (count > 0 && entries.size >= 20 && idHits.size + nameHits.size < entries.size / 5) {
                 val hit = idHits.keys + nameHits.keys
                 val guideSide = entries.filter { it.id !in hit }.take(4).joinToString { e -> e.id + (e.names.firstOrNull()?.let { " ($it)" } ?: "") }
-                val ourSide = channels.filter { it.tvgId?.isNotBlank() == true }.take(4).joinToString { "${it.tvgId} (${it.name})" }
+                val ourSide = matchChannels.filter { it.tvgId?.isNotBlank() == true }.take(4).joinToString { "${it.tvgId} (${it.name})" }
                 LIVE_REPORT.add("Guide \"${target.name}\" mostly unmatched: guide has [$guideSide], playlist has [$ourSide]")
             }
             if (count == 0) {
                 val guideIds = entries.take(3).joinToString { it.id }
-                val ourIds = channels.mapNotNull { it.tvgId?.takeIf { id -> id.isNotBlank() } }.take(3).joinToString()
+                val ourIds = matchChannels.mapNotNull { it.tvgId?.takeIf { id -> id.isNotBlank() } }.take(3).joinToString()
                 val totalListings = meta.values.sumOf { it.count }
                 LIVE_REPORT.add(
                     "Guide \"${target.name}\" matched nothing: guide ids like [$guideIds], playlist tvg-ids like [$ourIds], " +
@@ -2750,16 +2795,22 @@ class LiveTvRepository(
         val now = nowMs()
         val windowStart = now - settings.epgPastHours.coerceAtLeast(1) * HOUR
         val windowEnd = now + settings.epgFutureDays.coerceAtLeast(1) * 24 * HOUR
-        val assigned = changes.filterValues { it != null && !it.isNone }.mapValues { it.value!! }
+        // Nuvio-created 24/7 channels play local schedules: guide assignments don't apply to them.
+        val guideChanges = changes.filterKeys { key ->
+            _channels.value.none { it.key == key && LiveTvSeries.is24Ref(it.url) } &&
+                !key.startsWith(LiveTvSeries.AGGREGATE_ID + "|")
+        }
+        if (guideChanges.isEmpty()) return@withContext true
+        val assigned = guideChanges.filterValues { it != null && !it.isNone }.mapValues { it.value!! }
 
         // Back to automatic: possible matches, from the guides' channel lists.
         data class Cand(val order: Int, val sourceId: String, val xmltvId: String, val idMatch: Boolean)
-        val autoBack = changes.filterValues { it == null }.keys
+        val autoBack = guideChanges.filterValues { it == null }.keys
         val cands = HashMap<String, MutableList<Cand>>()
         if (autoBack.isNotEmpty()) {
             val lists = _epgSources.value
             if (lists.isEmpty()) return@withContext false
-            val chans = _channels.value.filter { it.key in autoBack }
+            val chans = channelsForGuide(_channels.value).filter { it.key in autoBack }
             targets.forEachIndexed { order, t ->
                 val list = lists.firstOrNull { it.sourceId == t.fileId } ?: return@forEachIndexed
                 chans.forEach { c ->
@@ -2815,7 +2866,7 @@ class LiveTvRepository(
             }
         }
 
-        val changed = changes.keys
+        val changed = guideChanges.keys
         // Stored guide first (when the guide is kept in the database), then what's on screen.
         if (guideInDb) {
             val fp = guideFingerprint(settings, targets)
@@ -3568,6 +3619,36 @@ class LiveTvRepository(
         )
         private val VOD_PATH = Regex("""/(movie|movies|series|vod)/""", RegexOption.IGNORE_CASE)
         private val VOD_EXT = Regex("""\.(mp4|mkv|avi|mov|wmv|m4v|webm|flv)(\?|$)""", RegexOption.IGNORE_CASE)
+
+        /**
+         * Channels that take part in guide matching and the guide fingerprint: Nuvio-created 24/7
+         * channels play local schedules and are left out unless [include247Channels] is asked for
+         * (only to recognize a guide stored before they were excluded).
+         */
+        internal fun channelsForGuide(
+            channels: List<LiveChannel>,
+            include247Channels: Boolean = false
+        ): List<LiveChannel> = if (include247Channels) channels
+        else channels.filterNot { LiveTvSeries.is24Ref(it.url) }
+
+        /** Playlists that can bring a guide URL: 24/7 playlists are local schedules, not guide consumers. */
+        internal fun guidePlaylists(playlists: List<PlaylistSource>): List<PlaylistSource> =
+            playlists.filter { it.liveEnabled && it.useEmbeddedEpg && !it.isSeries }
+
+        /**
+         * Drops automatic matches for Nuvio-created 24/7 channels and the aggregate playlist:
+         * those channels use locally generated listings, never a guide match.
+         */
+        internal fun filterSeriesAutoMatches(
+            auto: Map<String, EpgAssignment>,
+            channels: List<LiveChannel>
+        ): Map<String, EpgAssignment> {
+            val seriesKeys = channels.asSequence()
+                .filter { LiveTvSeries.is24Ref(it.url) }
+                .mapTo(HashSet()) { it.key }
+            val aggregatePrefix = LiveTvSeries.AGGREGATE_ID + "|"
+            return auto.filterKeys { it !in seriesKeys && !it.startsWith(aggregatePrefix) }
+        }
 
         /** A movie or episode in an M3U (by its link), not a live channel. A series channel's
          * placeholder link contains "/series/" too, but it is a live channel (as on TV). */

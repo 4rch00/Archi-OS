@@ -65,6 +65,12 @@ expect object MusicPlayer {
     fun toggle()
 
     /**
+     * Thumbs [song] down or back up. Disliking hides every version of the song, drops it from
+     * the queue and moves off it if it is playing. Returns true when the song is now disliked.
+     */
+    fun toggleDislike(song: Song): Boolean
+
+    /**
      * Stops audio without throwing away the queue. Canceling an in-flight resolve matters:
      * without it, leaving the app while a track is buffering would still start playback when
      * the stream comes back.

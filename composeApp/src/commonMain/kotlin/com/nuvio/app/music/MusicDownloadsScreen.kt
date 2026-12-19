@@ -89,7 +89,11 @@ internal fun MusicDownloadsScreen(
     onClose: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit
 ) {
-    val downloads by MusicDownloads.state.collectAsState()
+    val rawDownloads by MusicDownloads.state.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
+    val downloads = remember(rawDownloads, dislikedKeys) {
+        rawDownloads.withoutDisliked(dislikedKeys)
+    }
     val playback by MusicPlayer.state.collectAsState()
     val closeFocus = remember { FocusRequester() }
     val firstRowFocus = remember { FocusRequester() }

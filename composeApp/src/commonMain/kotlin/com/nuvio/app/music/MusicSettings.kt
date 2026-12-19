@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,13 @@ object MusicSettings {
     private const val KEY_FILTER_EXPLICIT = "filter_explicit"
     private const val KEY_FILTER_EXPLICIT_LYRICS = "filter_explicit_lyrics"
     private const val KEY_EXPORTED = "exported_tracks"
+    private const val KEY_DISLIKED = "disliked_song_keys"
+
+    private val SONG_KEY_PARENS = Regex("\\([^)]*\\)")
+    private val SONG_KEY_BRACKETS = Regex("\\[[^\\]]*\\]")
+    private val SONG_KEY_VERSION_SUFFIX = Regex(
+        """\s+-\s+(remaster.*|live.*|official.*|karaoke.*|instrumental.*|acoustic.*|sped up.*|slowed.*)$"""
+    )
 
     private val lock = SynchronizedObject()
     private var initialized = false
@@ -111,6 +119,44 @@ object MusicSettings {
     private val _exportedTracks = MutableStateFlow<Set<String>>(emptySet())
     val exportedTracks: StateFlow<Set<String>> = _exportedTracks.asStateFlow()
 
+    /** Songs the listener thumbs-downed, keyed by [songKey] so every version stays hidden. */
+    private val _disliked = MutableStateFlow<Set<String>>(emptySet())
+    val disliked: StateFlow<Set<String>> = _disliked.asStateFlow()
+
+    fun isDisliked(key: String): Boolean = key in _disliked.value
+
+    fun setDisliked(key: String, disliked: Boolean) {
+        if (key.isBlank()) return
+        synchronized(lock) {
+            val next = if (disliked) _disliked.value + key else _disliked.value - key
+            if (next == _disliked.value) return
+            _disliked.value = next
+            MusicPrefs.putStringSet(PREFS_NAME, KEY_DISLIKED, next)
+        }
+    }
+
+    /**
+     * One song-and-artist identity across versions: titles lose "(Remastered)"-style tails and
+     * featured-artist credits, artists lose their featured tail, everything else folds plain.
+     */
+    fun songKey(title: String, artist: String): String {
+        fun norm(raw: String): String {
+            var v = MusicMatchKeys.foldAccents(raw).lowercase()
+            v = v.replace(SONG_KEY_PARENS, " ")
+            v = v.replace(SONG_KEY_BRACKETS, " ")
+            v = v.substringBefore(" feat").substringBefore(" ft.").substringBefore(" featuring")
+            v = v.replace(SONG_KEY_VERSION_SUFFIX, " ")
+            v = v.trimEnd('-', '–', '—', ' ')
+            v = v.filter { it.isLetterOrDigit() || it == ' ' }
+            return v.split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+        }
+        val primaryArtist = artist.substringBefore(" feat").substringBefore(" ft.").substringBefore(" featuring")
+        return norm(title) + "|" + norm(primaryArtist)
+    }
+
+    fun songKey(song: Song): String =
+        songKey(song.title, song.artist.ifBlank { song.artists.firstOrNull()?.name.orEmpty() })
+
     /**
      * Keep explicitly-labelled songs out of queues and shuffle. On for a house with children:
      * the safe default is to hide a track whose catalogue entry we cannot read either way.
@@ -154,6 +200,10 @@ object MusicSettings {
         _filterExplicit.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_FILTER_EXPLICIT, false)
         _filterExplicitLyrics.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_FILTER_EXPLICIT_LYRICS, false)
         _exportedTracks.value = MusicPrefs.getStringSet(PREFS_NAME, KEY_EXPORTED).orEmpty()
+        // Fold accents on load so keys saved before accent-insensitive matching keep matching.
+        _disliked.value = MusicPrefs.getStringSet(PREFS_NAME, KEY_DISLIKED).orEmpty()
+            .map { MusicMatchKeys.foldAccents(it) }
+            .toSet()
     }
 
     /** Remembers that [videoId] was exported as [extension], so its row can say so. */

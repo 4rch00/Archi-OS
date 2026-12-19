@@ -63,6 +63,19 @@ interface EpgStore {
         parts: String
     )
 
+    /**
+     * Re-stamps the stored guide without re-reading its listings. Listings and automatic matches
+     * for [dropChannels] and for keys starting with [dropChannelPrefix] are dropped too (Nuvio-created
+     * 24/7 channels are local schedules, not guide matches), and the fingerprint and parts are stored,
+     * all in one go.
+     */
+    fun adoptFingerprint(
+        fingerprint: String,
+        parts: String?,
+        dropChannels: Collection<String> = emptyList(),
+        dropChannelPrefix: String? = null
+    )
+
     fun fingerprint(): String?
 
     /**

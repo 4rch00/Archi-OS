@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
@@ -150,6 +151,7 @@ internal fun MusicNowPlayingScreen(
 ) {
     val state by MusicPlayer.state.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -180,6 +182,19 @@ internal fun MusicNowPlayingScreen(
     }
     val artOpen = openAlbum ?: openArtist
     val isLiked = song?.videoId?.let { id -> liked.any { it.videoId == id } } == true
+    val isDisliked = song?.isDisliked(dislikedKeys) == true
+    fun toggleDislike(target: Song) {
+        val nowDisliked = MusicPlayer.toggleDislike(target)
+        if (nowDisliked && isLiked) {
+            // A song you dislike is not one you like.
+            MusicLibrary.toggleLike(target)
+            when {
+                target.videoId.startsWith("navidrome:") ->
+                    scope.launch(musicIoDispatcher) { MusicNavidrome.setStarred(target, false) }
+                target.localUri.isNullOrBlank() -> MusicAccountRepository.syncLike(target, false)
+            }
+        }
+    }
     val downloadEntry = song?.videoId?.let { downloads.entry(it) }
     val downloadStarting = song?.videoId?.let { downloads.starting.containsKey(it) } == true
     val downloadActive = downloadStarting ||
@@ -474,6 +489,12 @@ internal fun MusicNowPlayingScreen(
                                 }
                             )
                             PlayerIconButton(
+                                icon = Icons.Default.ThumbDown,
+                                label = if (isDisliked) stringResource(Res.string.music_np_disliked) else stringResource(Res.string.music_np_dislike),
+                                active = isDisliked,
+                                onClick = { song?.let { toggleDislike(it) } }
+                            )
+                            PlayerIconButton(
                                 icon = Icons.Default.PlaylistAdd,
                                 label = stringResource(Res.string.music_ui_playlist),
                                 onClick = { if (song != null) showPlaylistPicker = true }
@@ -661,6 +682,12 @@ internal fun MusicNowPlayingScreen(
                                         }
                                     }
                                 }
+                            )
+                            MusicActionChip(
+                                icon = Icons.Default.ThumbDown,
+                                label = if (isDisliked) stringResource(Res.string.music_np_disliked) else stringResource(Res.string.music_np_dislike),
+                                active = isDisliked,
+                                onClick = { song?.let { toggleDislike(it) } }
                             )
                             MusicActionChip(
                                 icon = Icons.Default.PlaylistAdd,

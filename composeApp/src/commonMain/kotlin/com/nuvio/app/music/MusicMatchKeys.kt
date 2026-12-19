@@ -29,8 +29,55 @@ internal object MusicMatchKeys {
     fun song(title: String, artist: String): String =
         "${titleKey(title)}|${artistKey(artist)}"
 
+    /**
+     * Accent-insensitive folding ("Beyoncé" == "Beyonce") without java.text.Normalizer, so it
+     * works on every target including iOS. Combining marks are dropped and common accented
+     * Latin letters are mapped to their plain base letter(s).
+     */
+    internal fun foldAccents(value: String): String {
+        if (value.isEmpty()) return value
+        val out = StringBuilder(value.length)
+        for (ch in value) {
+            if (ch.code in 0x0300..0x036F) continue
+            val folded = ACCENT_FOLDS[ch]
+            if (folded != null) out.append(folded) else out.append(ch)
+        }
+        return out.toString()
+    }
+
+    private val ACCENT_FOLDS: Map<Char, String> = HashMap<Char, String>().also { folds ->
+        fun both(upperPlain: String, lowerPlain: String, upperChars: String, lowerChars: String) {
+            upperChars.forEach { folds[it] = upperPlain }
+            lowerChars.forEach { folds[it] = lowerPlain }
+        }
+        // Latin-1 Supplement and Latin Extended-A, grouped by folded letter.
+        both("A", "a", "ÀÁÂÃÄÅĀĂĄ", "àáâãäåāăą")
+        both("AE", "ae", "Æ", "æ")
+        both("C", "c", "ÇĆĈĊČ", "çćĉċč")
+        both("D", "d", "ÐĎĐ", "ðďđ")
+        both("E", "e", "ÈÉÊËĒĔĖĘĚ", "èéêëēĕėęě")
+        both("G", "g", "ĜĞĠĢ", "ĝğġģ")
+        both("H", "h", "ĤĦ", "ĥħ")
+        both("I", "i", "ÌÍÎÏĨĪĬĮİ", "ìíîïĩīĭįı")
+        both("J", "j", "Ĵ", "ĵ")
+        both("K", "k", "Ķ", "ķ")
+        both("L", "l", "ĹĻĽĿŁ", "ĺļľŀł")
+        both("N", "n", "ÑŃŅŇŉ", "ñńņň")
+        both("O", "o", "ÒÓÔÕÖØŌŎŐ", "òóôõöøōŏő")
+        both("OE", "oe", "Œ", "œ")
+        both("R", "r", "ŔŖŘ", "ŕŗř")
+        both("S", "s", "ŚŜŞŠ", "śŝşš")
+        both("SS", "ss", "ẞ", "ß")
+        both("TH", "th", "Þ", "þ")
+        both("T", "t", "ŢŤŦ", "ţťŧ")
+        both("U", "u", "ÙÚÛÜŨŪŬŮŰŲ", "ùúûüũūŭůűų")
+        both("W", "w", "Ŵ", "ŵ")
+        both("Y", "y", "ÝŶŸ", "ýŷÿ")
+        both("Z", "z", "ŹŻŽ", "źżž")
+    }
+
     fun titleKey(value: String): String {
-        var text = value.lowercase().trim()
+        var text = foldAccents(value).lowercase().trim()
         text = text.replace("'", "").replace("\u2019", "")
         val versions = mutableListOf<String>()
         text = BRACKETS.replace(text) { match ->
@@ -50,14 +97,14 @@ internal object MusicMatchKeys {
     }
 
     private fun versionWords(value: String): String {
-        val words = NON_WORD.replace(value.lowercase(), " ")
+        val words = NON_WORD.replace(foldAccents(value).lowercase(), " ")
             .split(' ')
             .filter { it in VERSION_WORDS }
         return words.distinct().joinToString(" ")
     }
 
     fun artistKey(value: String): String {
-        var text = value.lowercase().trim()
+        var text = foldAccents(value).lowercase().trim()
         text = text.replace("'", "").replace("\u2019", "")
         text = text.substringBefore(",").substringBefore(" & ")
         text = text.substringBefore(" feat").substringBefore(" ft.")

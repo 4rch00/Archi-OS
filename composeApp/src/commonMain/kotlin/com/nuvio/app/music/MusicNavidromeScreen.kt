@@ -89,6 +89,7 @@ internal fun MusicNavidromeScreen(
     onPlay: (List<Song>, Int) -> Unit
 ) {
     val config by MusicNavidrome.config.collectAsState()
+    val dislikedKeys by MusicSettings.disliked.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -106,6 +107,12 @@ internal fun MusicNavidromeScreen(
     var savedMessage by remember { mutableStateOf<String?>(null) }
 
     val closeFocus = remember { FocusRequester() }
+    val visibleAlbumDetail = remember(albumDetail, dislikedKeys) {
+        albumDetail?.withoutDisliked(dislikedKeys)
+    }
+    val visiblePlaylistDetail = remember(playlistDetail, dislikedKeys) {
+        playlistDetail?.withoutDisliked(dislikedKeys)
+    }
 
     LaunchedEffect(Unit) {
         MusicNavidrome.init()
@@ -247,8 +254,8 @@ internal fun MusicNavidromeScreen(
                     }
                 )
 
-                albumDetail != null -> AlbumDetailContent(
-                    detail = albumDetail!!,
+                visibleAlbumDetail != null -> AlbumDetailContent(
+                    detail = visibleAlbumDetail,
                     loading = detailLoading,
                     error = detailError,
                     playback = playback,
@@ -257,8 +264,8 @@ internal fun MusicNavidromeScreen(
                     onPlay = onPlay
                 )
 
-                playlistDetail != null -> PlaylistDetailContent(
-                    detail = playlistDetail!!,
+                visiblePlaylistDetail != null -> PlaylistDetailContent(
+                    detail = visiblePlaylistDetail,
                     loading = detailLoading,
                     error = detailError,
                     playback = playback,
@@ -267,7 +274,7 @@ internal fun MusicNavidromeScreen(
                     onBack = { playlistDetail = null },
                     onPlay = onPlay,
                     onSave = {
-                        val detail = playlistDetail
+                        val detail = visiblePlaylistDetail
                         if (detail != null && detail.songs.isNotEmpty()) {
                             MusicLibrary.importPlaylist(detail.playlist.name, detail.songs)
                             savedMessage = "Saved “${detail.playlist.name}” to Library."

@@ -185,6 +185,25 @@ private class IosEpgStore : EpgStore {
         fingerprintValue
     }
 
+    override fun adoptFingerprint(
+        fingerprint: String,
+        parts: String?,
+        dropChannels: Collection<String>,
+        dropChannelPrefix: String?
+    ) {
+        synchronized(lock) {
+            ensureLoadedLocked()
+            val exact = dropChannels.toSet()
+            val prefix = dropChannelPrefix?.takeIf { it.isNotBlank() }
+            fun dropped(ch: String): Boolean = ch in exact || (prefix != null && ch.startsWith(prefix))
+            this.programs.keys.filter { dropped(it) }.forEach { this.programs.remove(it) }
+            this.auto.keys.filter { dropped(it) }.forEach { this.auto.remove(it) }
+            fingerprintValue = fingerprint
+            partsValue = parts
+            persistLocked()
+        }
+    }
+
     // ------------------------------------------------------------ reading
 
     override fun range(

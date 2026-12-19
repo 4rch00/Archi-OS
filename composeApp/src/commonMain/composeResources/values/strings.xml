@@ -4067,6 +4067,8 @@
 <string name="music_ui_canvas_lyrics">Canvas lyrics</string>
 <string name="music_ui_nothing_playing">Nothing playing</string>
 <string name="music_ui_like">Like</string>
+<string name="music_np_dislike">Dislike</string>
+<string name="music_np_disliked">Disliked</string>
 <string name="music_ui_shuffle_on">Shuffle on</string>
 <string name="music_ui_the_queue_starts_over_when_this_ends">The queue starts over when this ends.</string>
 <string name="music_ui_this_is_the_last_track_in_the_queue">This is the last track in the queue.</string>
