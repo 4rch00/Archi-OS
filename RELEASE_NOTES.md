@@ -1,6 +1,6 @@
 **Nuvio One TV 1.2.0-beta.6 - Curio, OneTube, Music, 24/7 and more (Part 1 of 3)**
 
-🎬 **Meet Curio, your personalized movie curator**
+🎬 **New Curio interface**
 - **Rebuilt engine:** learns taste from history and ratings, saves picks per profile, rebuilds daily and re-ranks instantly on rate/hide
 - **Studio layout:** movie/series/documentary/anime choices, mood descriptions, backdrop/trailer, "Something different" shelf and "Why this?" in the poster menu
 - **Rate and hide:** rate with undo; "Not for me" removes a title from Curio, Home and Library
