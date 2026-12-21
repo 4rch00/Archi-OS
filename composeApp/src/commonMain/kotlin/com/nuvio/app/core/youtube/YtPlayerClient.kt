@@ -257,9 +257,13 @@ object YtPlayerClient {
 
     private val innertubeApiKeyRegex = Regex("\"INNERTUBE_API_KEY\":\"([^\"]+)\"")
     private val visitorDataRegex = Regex("\"VISITOR_DATA\":\"([^\"]+)\"")
+    private val visitorDataValueRegex = Regex("""Cg[A-Za-z0-9_%-]{40,}""")
     private const val WATCH_PAGE_UA =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 " +
             "(KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+    private const val WEB_VISITOR_UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
     @Volatile
     private var visitorData: String? = null
@@ -283,7 +287,10 @@ object YtPlayerClient {
         if (visitorData != null && !forceRefresh) return
         visitorMutex.withLock {
             if (visitorData != null && !forceRefresh) return
+            if (forceRefresh) visitorData = null
             loadWatchConfig(videoId, hl)
+            if (visitorData != null) return
+            loadServiceWorkerVisitorData()
             if (visitorData != null) return
             val bootstrap = CLIENTS.firstOrNull { it.clientName == "ANDROID_VR" } ?: CLIENTS.last()
             try {
@@ -320,9 +327,11 @@ object YtPlayerClient {
 
     private suspend fun loadWatchConfig(videoId: String, hl: String) {
         try {
-            val response = http.get("https://www.youtube.com/watch?v=$videoId&hl=$hl") {
+            val response = http.get("https://www.youtube.com/watch?v=$videoId&hl=$hl&gl=US") {
                 header("User-Agent", WATCH_PAGE_UA)
                 header("Accept-Language", "en-US,en;q=0.9")
+                // Avoid a consent interstitial in regions where YouTube shows one.
+                header("Cookie", "SOCS=CAI; CONSENT=YES+")
             }
             if (response.status.value !in 200..299) return
             val html = response.bodyAsText()
@@ -333,7 +342,23 @@ object YtPlayerClient {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
-            // Fall through to the browse bootstrap / ordinary player attempt.
+            // Fall through to the service-worker/bootstrap visitor id.
+        }
+    }
+
+    /** Mints a visitor id from YouTube's web service-worker bootstrap (small, no consent page). */
+    private suspend fun loadServiceWorkerVisitorData() {
+        try {
+            val response = http.get("https://www.youtube.com/sw.js_data") {
+                header("User-Agent", WEB_VISITOR_UA)
+            }
+            if (response.status.value !in 200..299) return
+            val body = response.bodyAsText()
+            visitorDataValueRegex.find(body)?.value?.let { visitorData = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Fall back to the browse bootstrap in ensureVisitorData.
         }
     }
 

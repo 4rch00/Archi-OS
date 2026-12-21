@@ -33,9 +33,11 @@ import com.nuvio.app.music.engine.data.platformSha1Hex
 import com.nuvio.app.music.musicRandomId
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Url
@@ -3203,7 +3205,7 @@ class LiveTvRepository(
         val (etag, lastModified) = if (!full && LiveTvFiles.exists(target) && LiveTvFiles.exists(meta)) {
             (LiveTvFiles.read(meta)?.lines() ?: emptyList()).let { it.getOrNull(0).orEmpty() to it.getOrNull(1).orEmpty() }
         } else "" to ""
-        val response = http.get(url) {
+        val response = httpGetFollowingRedirects(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
             // Ask for gzip explicitly: some providers compress playlists, and this keeps the
@@ -3545,7 +3547,7 @@ class LiveTvRepository(
         val user = urlEncode(pl.xtreamUsername.trim())
         val pass = urlEncode(pl.xtreamPassword.trim())
         var count = 0
-        val response = http.get(url) {
+        val response = httpGetFollowingRedirects(url) {
             header("User-Agent", pl.effectiveUserAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
         }
@@ -3700,12 +3702,36 @@ class LiveTvRepository(
     }.getOrNull()
 
     private suspend fun getText(url: String, userAgent: String): String {
-        val response = http.get(url) {
+        val response = httpGetFollowingRedirects(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
         }
         if (!response.status.isSuccess()) error(httpError(response.status.value))
         return response.bodyAsText()
+    }
+
+    /**
+     * GET with explicit 301/302/303/307/308 handling. Ktor's engine-level redirect handling
+     * returned the 301 to callers on iOS, so IPTV links behind a redirect failed with "HTTP 301".
+     */
+    private suspend fun httpGetFollowingRedirects(
+        url: String,
+        configure: HttpRequestBuilder.() -> Unit
+    ): HttpResponse {
+        var current = url
+        var hops = 0
+        while (true) {
+            val response = http.get(current) { configure() }
+            val code = response.status.value
+            if (code !in REDIRECT_CODES) return response
+            val location = response.headers["Location"]?.trim()
+            if (location.isNullOrBlank()) return response
+            if (hops >= MAX_REDIRECT_HOPS) error("Too many redirects")
+            // Drain redirect responses (normally tiny) so the connection can be reused.
+            runCatching { response.bodyAsText() }
+            current = resolveHttpRedirect(current, location)
+            hops++
+        }
     }
 
     /** The first [maxBytes] of [url], for a quick look at a big guide without downloading it all. */
@@ -3857,6 +3883,8 @@ class LiveTvRepository(
     companion object {
         private const val TAG = "LiveTvRepository"
         private const val HOUR = 60L * 60L * 1000L
+        private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+        private const val MAX_REDIRECT_HOPS = 8
         /** How often to look for playlists and guides past their update time while the app is open. */
         private const val STALE_CHECK_MS = 30L * 60L * 1000L
         /** Extra guide hours read ahead, so the window moves along a few times a day, not constantly. */

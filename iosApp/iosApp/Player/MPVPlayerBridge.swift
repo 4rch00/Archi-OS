@@ -727,16 +727,21 @@ final class MPVPlayerViewController: UIViewController {
         activeRequestHeaders = sanitizedHeaders
         applyRequestHeaders(sanitizedHeaders)
         // YouTube throttles unbounded googlevideo downloads (an open-ended Range request) to
-        // roughly the stream's own bitrate, so a marginal connection buffers constantly. Bounded
-        // ranged requests are served at full speed. FFmpeg's HTTP request_size splits the read
-        // into bounded ranges and keeps the connection alive between them (short_seek_size lets
-        // readahead reuse the connection across small seeks). Only OneTube requests opt in.
-        setStringProperty(
-            "stream-lavf-o",
-            request.boundedHttpRequests
-                ? "request_size=10485760,multiple_requests=1,short_seek_size=10485760"
-                : ""
-        )
+        // well below 1080p bitrate, so playback buffers constantly. Bounded ranged requests are
+        // served at full speed. FFmpeg's HTTP request_size splits the read into bounded ranges and
+        // keeps the connection alive between them (short_seek_size lets readahead reuse the
+        // connection across small seeks). Only OneTube requests opt in.
+        //
+        // This must be set through mpv's `file-local-options/` property: the bare
+        // "stream-lavf-o" name is not a runtime property, so setting it there silently failed
+        // and left the streams unbounded.
+        let lavfOptions = request.boundedHttpRequests
+            ? "request_size=10485760,multiple_requests=1,short_seek_size=10485760"
+            : ""
+        let localCode = mpv_set_property_string(mpv, "file-local-options/stream-lavf-o", lavfOptions)
+        if localCode < 0 {
+            checkError(mpv_set_property_string(mpv, "stream-lavf-o", lavfOptions))
+        }
         isPlayerLoading = true
         isPlayerEnded = false
         isFileLoaded = false

@@ -1,5 +1,7 @@
 package com.nuvio.app.livetv.data
 
+import io.ktor.http.Url
+
 /** The server answered with an error status (the code is kept so callers can retry selectively). */
 internal class HttpStatusException(val code: Int, message: String) : IllegalStateException(message)
 
@@ -48,4 +50,51 @@ internal fun playlistAgentAttempts(
         fallbackUserAgent = if (agent == defaultUserAgent) "" else agent,
     )
     return listOf(attempt(first), attempt(second))
+}
+
+/**
+ * Resolves an HTTP redirect `Location` (absolute, protocol-relative, root-relative or relative
+ * path, query-only) against [baseUrl]. Some IPTV servers answer 301/302, and Ktor's default
+ * engine handling did not follow them on iOS, so Live TV follows them explicitly.
+ */
+internal fun resolveHttpRedirect(baseUrl: String, location: String): String {
+    val loc = location.trim()
+    if (loc.isEmpty()) return baseUrl
+    if (loc.startsWith("http://", ignoreCase = true) || loc.startsWith("https://", ignoreCase = true)) {
+        return loc
+    }
+    val base = runCatching { Url(baseUrl) }.getOrNull() ?: return loc
+    val scheme = base.protocol.name
+    if (loc.startsWith("//")) return "$scheme:$loc"
+    val host = if (base.host.contains(':') && !base.host.startsWith("[")) "[${base.host}]" else base.host
+    val authority = buildString {
+        append(scheme).append("://").append(host)
+        if (base.specifiedPort > 0) append(':').append(base.specifiedPort)
+    }
+    val path = base.encodedPath.ifEmpty { "/" }
+    if (loc.startsWith("/")) return authority + normalizeRedirectTarget(loc)
+    if (loc.startsWith("?")) return authority + path + loc
+    if (loc.startsWith("#")) {
+        val query = base.encodedQuery
+        return authority + path + (if (query.isNotEmpty()) "?$query" else "") + loc
+    }
+    val directory = path.substringBeforeLast('/', "")
+    return authority + normalizeRedirectTarget("$directory/$loc")
+}
+
+private fun normalizeRedirectTarget(raw: String): String {
+    val split = raw.indexOfFirst { it == '?' || it == '#' }
+    val pathPart = if (split >= 0) raw.substring(0, split) else raw
+    val suffix = if (split >= 0) raw.substring(split) else ""
+    val trailingSlash = pathPart.endsWith("/")
+    val segments = ArrayList<String>()
+    for (segment in pathPart.split('/')) {
+        when (segment) {
+            "", "." -> Unit
+            ".." -> if (segments.isNotEmpty()) segments.removeAt(segments.lastIndex)
+            else -> segments += segment
+        }
+    }
+    val path = "/" + segments.joinToString("/")
+    return (if (trailingSlash && path.length > 1) "$path/" else path) + suffix
 }

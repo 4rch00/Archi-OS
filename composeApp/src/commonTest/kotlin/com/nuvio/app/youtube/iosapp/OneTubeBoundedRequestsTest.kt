@@ -9,15 +9,17 @@ class OneTubeBoundedRequestsTest {
     private val iosUrl = "https://rr1---sn.googlevideo.com/videoplayback?id=o-1&c=IOS"
 
     @Test
-    fun `visionos full-range streams do not force bounded requests`() {
-        assertFalse(shouldUseBoundedHttpRequests(visionOsUrl, null, "VISIONOS"))
-        assertFalse(shouldUseBoundedHttpRequests(visionOsUrl, visionOsUrl, null))
+    fun `visionos googlevideo streams also use bounded requests`() {
+        // VISIONOS throttles open-ended requests too; 10 MB ranges run at full speed.
+        assertTrue(shouldUseBoundedHttpRequests(visionOsUrl, null, "VISIONOS"))
+        assertTrue(shouldUseBoundedHttpRequests(visionOsUrl, visionOsUrl, null))
     }
 
     @Test
-    fun `capped fallback clients use bounded requests`() {
+    fun `all onetube clients use bounded requests`() {
         assertTrue(shouldUseBoundedHttpRequests(iosUrl, null, "IOS"))
         assertTrue(shouldUseBoundedHttpRequests(iosUrl, null, "ANDROID_VR"))
+        assertTrue(shouldUseBoundedHttpRequests(iosUrl, null, "ANDROID"))
         assertTrue(shouldUseBoundedHttpRequests(iosUrl, null, null))
     }
 

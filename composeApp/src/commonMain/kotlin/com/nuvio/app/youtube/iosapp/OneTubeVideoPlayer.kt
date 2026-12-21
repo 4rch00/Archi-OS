@@ -60,11 +60,10 @@ data class OneTubeSubtitleTrack(
 )
 
 /**
- * YouTube throttles open-ended HTTP range requests for the IOS and ANDROID_VR clients, so those
- * need FFmpeg's bounded request_size workaround. VISIONOS (the Safari client) already serves
- * open-ended requests at full speed; forcing 10 MB ranges there made playback stall briefly every
- * time a range boundary was crossed. Non-OneTube streams (Live TV, direct files) keep FFmpeg's
- * defaults.
+ * YouTube throttles open-ended HTTP range requests for every InnerTube client (even VISIONOS
+ * serves an open-ended request at under 1 MB/s, while 10 MB ranges run at full speed), so every
+ * OneTube stream needs FFmpeg's bounded request_size workaround. Non-OneTube streams (Live TV,
+ * direct files) keep FFmpeg's defaults.
  */
 internal fun shouldUseBoundedHttpRequests(
     videoUrl: String?,
@@ -72,12 +71,10 @@ internal fun shouldUseBoundedHttpRequests(
     clientName: String?,
 ): Boolean {
     val client = clientName?.trim()?.uppercase()
-    if (!client.isNullOrEmpty()) return client != "VISIONOS"
+    if (!client.isNullOrEmpty()) return true
     val urls = listOfNotNull(videoUrl, audioUrl).filter { it.isNotBlank() }
     if (urls.isEmpty()) return false
-    val googleVideo = urls.any { it.contains("googlevideo.com", ignoreCase = true) }
-    if (!googleVideo) return false
-    return urls.none { it.contains("c=VISIONOS", ignoreCase = true) }
+    return urls.any { it.contains("googlevideo.com", ignoreCase = true) }
 }
 
 /**

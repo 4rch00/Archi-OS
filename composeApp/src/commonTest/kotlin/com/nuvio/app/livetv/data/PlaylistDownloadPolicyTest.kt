@@ -42,4 +42,15 @@ class PlaylistDownloadPolicyTest {
         assertEquals(playerUa, learned.effectiveUserAgent)
         assertEquals("Custom/1.0", learned.copy(userAgent = "Custom/1.0").effectiveUserAgent)
     }
+
+    @Test
+    fun `http redirect locations resolve absolute and relative forms`() {
+        val base = "http://provider.test:8080/iptv/get.php?username=u&password=p"
+        assertEquals("https://cdn.test/list.m3u", resolveHttpRedirect(base, "https://cdn.test/list.m3u"))
+        assertEquals("http://cdn.test/list.m3u", resolveHttpRedirect(base, "//cdn.test/list.m3u"))
+        assertEquals("http://provider.test:8080/other/list.m3u", resolveHttpRedirect(base, "/other/list.m3u"))
+        assertEquals("http://provider.test:8080/iptv/next.m3u", resolveHttpRedirect(base, "next.m3u"))
+        assertEquals("http://provider.test:8080/next.m3u", resolveHttpRedirect(base, "../next.m3u"))
+        assertEquals("http://provider.test:8080/iptv/get.php?token=2", resolveHttpRedirect(base, "?token=2"))
+    }
 }
