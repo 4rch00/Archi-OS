@@ -732,14 +732,18 @@ final class MPVPlayerViewController: UIViewController {
         // keeps the connection alive between them (short_seek_size lets readahead reuse the
         // connection across small seeks). Only OneTube requests opt in.
         //
-        // This must be set through mpv's `file-local-options/` property: the bare
-        // "stream-lavf-o" name is not a runtime property, so setting it there silently failed
-        // and left the streams unbounded.
+        // This must be set through mpv's `options/` property path: the bare "stream-lavf-o"
+        // name is not a runtime property, so setting it there silently failed and left the
+        // streams unbounded. Use the global `options/` path because this runs before loadfile,
+        // when file-local options are not attached to the next file yet.
         let lavfOptions = request.boundedHttpRequests
             ? "request_size=10485760,multiple_requests=1,short_seek_size=10485760"
             : ""
-        let localCode = mpv_set_property_string(mpv, "file-local-options/stream-lavf-o", lavfOptions)
-        if localCode < 0 {
+        var optionCode = mpv_set_property_string(mpv, "options/stream-lavf-o", lavfOptions)
+        if optionCode < 0 {
+            optionCode = mpv_set_property_string(mpv, "file-local-options/stream-lavf-o", lavfOptions)
+        }
+        if optionCode < 0 {
             checkError(mpv_set_property_string(mpv, "stream-lavf-o", lavfOptions))
         }
         isPlayerLoading = true
