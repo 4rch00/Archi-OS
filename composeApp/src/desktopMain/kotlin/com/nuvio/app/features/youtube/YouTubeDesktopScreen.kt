@@ -84,8 +84,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -3958,33 +3956,32 @@ private fun VideoDetailPane(
         }
     }
 
-    // The same player moves between the watch page and the fullscreen overlay (movable content keeps
-    // its controller, host and stream alive) instead of being rebuilt on every fullscreen toggle.
-    val latestPlayerSurface = rememberUpdatedState(playerSurface)
-    val movablePlayerSurface = remember(activePlayback?.videoUrl, activePlayback?.audioUrl) {
-        movableContentOf<Modifier, Boolean> { surfaceModifier, fullscreen ->
-            latestPlayerSurface.value(surfaceModifier, fullscreen)
-        }
-    }
-
+    // Hoisted so the page keeps its scroll position across fullscreen toggles.
+    val detailScrollState = rememberScrollState()
     Box(modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .then(if (appFullscreen) Modifier else Modifier.padding(18.dp)),
+            verticalArrangement = Arrangement.spacedBy(if (appFullscreen) 0.dp else 14.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextButton(onClick = onBack) { Text("Back") }
-                Text(
-                    "OneTube",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = YouTubeTextDim,
-                )
+            if (!appFullscreen) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(onClick = onBack) { Text("Back") }
+                    Text(
+                        "OneTube",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = YouTubeTextDim,
+                    )
+                }
             }
 
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // One player, always at this same place in the tree: fullscreen only changes the Box's
+        // size (the column's remaining height) and hides the page around it, so the controller,
+        // host and stream stay alive and toggling fullscreen never rebuilds the player.
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().then(if (appFullscreen) Modifier.weight(1f) else Modifier),
+        ) {
             val density = LocalDensity.current
             val viewportHeight = with(density) {
                 LocalWindowInfo.current.containerSize.height.toDp()
@@ -4001,19 +3998,25 @@ private fun VideoDetailPane(
                 minOf(maxWidth * 9f / 16f, viewportHeight * 0.56f)
             }
             Box(
-                Modifier.fillMaxWidth().height(playerHeight)
-                    .then(if (shortsLayout) Modifier else Modifier.background(Color.Black, RoundedCornerShape(10.dp))),
+                if (appFullscreen) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxWidth().height(playerHeight)
+                        .then(if (shortsLayout) Modifier else Modifier.background(Color.Black, RoundedCornerShape(10.dp)))
+                },
                 contentAlignment = Alignment.Center,
             ) {
             val source = activePlayback
             when {
                 resolving -> CircularProgressIndicator()
-                source != null -> {
-                    if (!appFullscreen) movablePlayerSurface(
-                        if (shortsLayout) Modifier.width(playerHeight * 9f / 16f).fillMaxHeight().background(Color.Black) else Modifier.fillMaxSize(),
-                        false,
-                    )
-                }
+                source != null -> playerSurface(
+                    when {
+                        appFullscreen -> Modifier.fillMaxSize()
+                        shortsLayout -> Modifier.width(playerHeight * 9f / 16f).fillMaxHeight().background(Color.Black)
+                        else -> Modifier.fillMaxSize()
+                    },
+                    appFullscreen,
+                )
                 playbackError != null -> Text(
                     playbackError,
                     color = MaterialTheme.colorScheme.error,
@@ -4079,6 +4082,11 @@ private fun VideoDetailPane(
         }
         }
 
+        if (!appFullscreen) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScrollState),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
         detailError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         // A Short shows only the video itself: no title, channel or details under it.
@@ -4538,11 +4546,12 @@ private fun VideoDetailPane(
                 Text("Load more comments")
             }
         }
-
+            }
+        }
         }
 
         // A Short is just the Short: no autoplay, up-next or queue panel beside it.
-        if (!music && !selected.isShortClip()) {
+        if (!appFullscreen && !music && !selected.isShortClip()) {
             WatchSidebar(
                 modifier = Modifier.width(342.dp).fillMaxHeight(),
                 suggestions = details?.suggestions.orEmpty(),
@@ -4552,12 +4561,6 @@ private fun VideoDetailPane(
                 queueNext = queueNext,
                 onQueueNext = onQueueNext,
             )
-        }
-    }
-    // Window full screen: the player covers the window, with the same single player (as in Music).
-    if (appFullscreen && activePlayback != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            movablePlayerSurface(Modifier.fillMaxSize(), true)
         }
     }
     }

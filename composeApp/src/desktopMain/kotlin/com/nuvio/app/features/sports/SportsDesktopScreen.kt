@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,7 +62,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,11 +71,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -166,13 +169,11 @@ internal fun SportsDesktopScreen(
     var inlineChannel by remember { mutableStateOf<LiveChannel?>(null) }
     // Multiview: four tiles, one per slot; an empty slot is a tile still waiting for a channel.
     var multiview by remember { mutableStateOf<List<PlaybackTarget?>?>(null) }
-    // One player instance that moves between the inline card / side panel and the fullscreen
-    // branch without being rebuilt, so toggling fullscreen keeps the stream running.
-    val inlinePlayerContent = remember {
-        movableContentOf<LiveChannel, Modifier> { channel, modifier ->
-            SportsInlinePlayer(channel, modifier)
-        }
-    }
+    // The single inline player is drawn at the root over the measured video slot (or fills the
+    // window in fullscreen), so fullscreen toggles never move/rebuild the native player.
+    var inlinePlayerBounds by remember { mutableStateOf<Rect?>(null) }
+    var inlinePlayerSlot by remember { mutableStateOf<Any?>(null) }
+    var sportsRootBounds by remember { mutableStateOf<Rect?>(null) }
 
     var dayEvents by remember { mutableStateOf<List<SportsEvent>>(emptyList()) }
     var hubLoading by remember { mutableStateOf(false) }
@@ -383,28 +384,31 @@ internal fun SportsDesktopScreen(
         }
         return
     }
-    val fullscreenChannel = inlineChannel
-    if (appFullscreen && fullscreenChannel != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            inlinePlayerContent(fullscreenChannel, Modifier.fillMaxSize())
-            Row(
-                Modifier.align(Alignment.BottomStart).padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SportsBadge("Live", SportsLive)
-                Text(
-                    fullscreenChannel.name,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
+    // Placeholder passed into the panes: it only measures where the video slot is on screen.
+    // The one native player is drawn at the root over that slot (or filling the window in
+    // fullscreen), so toggling fullscreen never moves or rebuilds it.
+    val inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit = { _, modifier ->
+        val token = remember { Any() }
+        DisposableEffect(token) {
+            inlinePlayerSlot = token
+            onDispose {
+                if (inlinePlayerSlot === token) {
+                    inlinePlayerSlot = null
+                    inlinePlayerBounds = null
+                }
             }
         }
-        return
+        Box(
+            modifier.onGloballyPositioned { coordinates ->
+                if (inlinePlayerSlot === token) {
+                    inlinePlayerBounds = coordinates.boundsInRoot()
+                }
+            },
+        )
     }
 
     val multi = multiview
+    Box(Modifier.fillMaxSize().onGloballyPositioned { sportsRootBounds = it.boundsInRoot() }) {
     Surface(color = SportsBackground, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
             SportsTopBar(
@@ -491,7 +495,7 @@ internal fun SportsDesktopScreen(
                         hideVideo = showSettings,
                         onPlayGame = ::playGame,
                         onPlayChannel = { inlineChannel = it },
-                        inlinePlayer = inlinePlayerContent,
+                        inlinePlayer = inlinePlayer,
                     )
 
                     SportsMode.LEAGUE -> LeaguePane(
@@ -613,7 +617,7 @@ internal fun SportsDesktopScreen(
                             }
                         },
                         onOpenTeam = ::openTeam,
-                        inlinePlayer = inlinePlayerContent,
+                        inlinePlayer = inlinePlayer,
                     )
 
                     SportsMode.LISTINGS -> ListingsPane(
@@ -627,6 +631,46 @@ internal fun SportsDesktopScreen(
                 }
             }
         }
+    }
+
+    // The one native player, at a fixed place in the tree: over the measured video slot, or
+    // filling the window in fullscreen. Only its offset and size change between the two, so the
+    // controller, host and stream stay alive when fullscreen is toggled.
+    val fullscreenChannel = inlineChannel
+    if (fullscreenChannel != null) {
+        val root = sportsRootBounds
+        val target = if (appFullscreen) root else inlinePlayerBounds
+        if (root != null && target != null) {
+            val density = LocalDensity.current
+            SportsInlinePlayer(
+                fullscreenChannel,
+                Modifier
+                    .offset(
+                        x = with(density) { (target.left - root.left).toDp() },
+                        y = with(density) { (target.top - root.top).toDp() },
+                    )
+                    .size(
+                        width = with(density) { target.width.toDp() },
+                        height = with(density) { target.height.toDp() },
+                    ),
+            )
+        }
+        if (appFullscreen) {
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SportsBadge("Live", SportsLive)
+                Text(
+                    fullscreenChannel.name,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+            }
+        }
+    }
     }
 
     // The video windows sit above Compose, so they hide while a dialog is open over them.
