@@ -366,6 +366,7 @@ internal fun SportsDesktopScreen(
     }
 
     val appFullscreen = isFullscreenActionActive()
+    val topChromePadding = com.nuvio.app.LocalDesktopTopChromePadding.current
     com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && (inlineChannel != null || multiview != null))
     val multiFull = multiview
     if (appFullscreen && multiFull != null) {
@@ -405,7 +406,7 @@ internal fun SportsDesktopScreen(
 
     val multi = multiview
     Surface(color = SportsBackground, contentColor = Color.White) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
             SportsTopBar(
                 chip = if (mode == SportsMode.LISTINGS) "guide" else chip,
                 liveCount = dayEvents.count { it.isLive },

@@ -263,6 +263,7 @@ private fun YouTubeApp(
     onInitialVideoHandled: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val topChromePadding = com.nuvio.app.LocalDesktopTopChromePadding.current
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
     val hiddenTabs = YouTubeSettingsStore.hiddenTabs
@@ -871,7 +872,7 @@ private fun YouTubeApp(
 
     com.nuvio.app.core.ui.CoverNativeVideo(settingsOpen || castMenuOpen || accountsOpen || signInCode != null)
     Surface(color = YouTubeBackground, contentColor = Color.White) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
             // Window full screen with a video open: the player covers everything, so no header.
             if (!(isFullscreenActionActive() && selected != null)) {
             Column(Modifier.fillMaxWidth().background(YouTubeHeader)) {

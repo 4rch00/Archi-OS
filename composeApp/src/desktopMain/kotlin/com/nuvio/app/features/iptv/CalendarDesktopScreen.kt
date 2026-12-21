@@ -119,6 +119,7 @@ internal fun CalendarDesktopScreen(
     var filter by remember { mutableStateOf(CalendarFilter.ALL) }
     var view by remember { mutableStateOf(CalendarViewMode.LIST) }
     var focusKey by remember { mutableStateOf<String?>(null) }
+    val topChromePadding = com.nuvio.app.LocalDesktopTopChromePadding.current
 
     LaunchedEffect(Unit) { IptvCalendarRepository.load() }
 
@@ -153,7 +154,7 @@ internal fun CalendarDesktopScreen(
         // The artwork sits behind everything, like the TV app's backdrop.
         CalendarBackdrop(hero)
 
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
             error?.let { message ->
                 Text(
                     message,

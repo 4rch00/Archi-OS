@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,6 +101,13 @@ internal fun PlayerFullscreenPlaybackEffect(active: Boolean) {
         onDispose { PlayerFullscreenPlaybackState.set(owner, false) }
     }
 }
+
+/**
+ * Height of the desktop top navigation bar when it overlays the content, or null when the top
+ * bar is not shown (sidebar layout, fullscreen player, mobile/tablet layouts). Desktop-only
+ * sections (Live TV, Sports, OneTube, Calendar) read this to keep their own headers below it.
+ */
+internal val LocalDesktopTopChromePadding = compositionLocalOf<Dp?> { null }
 
 @Composable
 internal fun MainTabsDestination(
@@ -349,6 +357,7 @@ internal fun MainTabsDestination(
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isDesktop && !isTabletLayout && navBarStyleSetting != NavBarStyle.CLASSIC) 72.dp else 0.dp,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
+                    LocalDesktopTopChromePadding provides topChromePadding,
                 ) {
                     val mainContentModifier = Modifier
                         .fillMaxSize()

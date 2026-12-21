@@ -800,6 +800,7 @@ fun goTab(tab: String) {
         mainScroll.animateScrollTo(0) }
 }
 val appFullscreen = isFullscreenActionActive()
+val topChromePadding = com.nuvio.app.LocalDesktopTopChromePadding.current
 com.nuvio.app.PlayerFullscreenPlaybackEffect((playerFullscreen && playing != null) || (appFullscreen && multiview != null))
 val multiFull = multiview
 if (appFullscreen && multiFull != null) {
@@ -821,7 +822,7 @@ return
 Surface(color = IptvBackground, contentColor = IptvText) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Column(
-        Modifier.fillMaxSize().pointerInput(Unit) {
+        Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp).pointerInput(Unit) {
             // Any press anywhere takes focus off the search field, so it can close.
             awaitPointerEventScope {
                 while (true) {
