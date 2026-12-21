@@ -95,10 +95,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
-import com.nuvio.app.core.ui.isFullscreenActionActive
 import com.nuvio.app.core.ui.secondaryClickAt
-import com.nuvio.app.core.ui.toggleFullscreenAction
-import com.nuvio.app.features.player.desktop.isDesktopAppFullscreen
+import com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen
+import com.nuvio.app.features.player.desktop.PlayerVideoActiveEffect
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.player.PlayerEngineController
@@ -197,12 +196,9 @@ var editingSource by remember {
     mutableStateOf<IptvSource?>(null) }
 var playing by remember {
     mutableStateOf<PlaybackTarget?>(null) }
-// Player full screen (expand button / double-click on the video): fills the window and hides
-// the Live TV chrome + app navigation. Entering it also enters window fullscreen when needed,
-// and remembers whether this screen turned window fullscreen on — so leaving player fullscreen
-// returns to an existing F11 fullscreen session instead of dropping the window out of it.
-var playerFullscreen by rememberSaveable { mutableStateOf(false) }
-var playerFullscreenOwnsWindow by rememberSaveable { mutableStateOf(false) }
+// Player full screen (expand button / double-click / F11 with a channel playing) is
+// DesktopPlayerFullscreen: it fills the window and hides the Live TV chrome + app navigation,
+// while leaving it returns to the window state it came from (windowed, or F11 browsing).
 // The programme a replay is playing, with the key of its channel (null when playing live).
 var replaying by remember {
     mutableStateOf<Pair<String, EpgProgram>?>(null) }
@@ -709,28 +705,6 @@ fun chooseTile(index: Int, target: PlaybackTarget?) {
     multiview = multiview?.toMutableList()?.also {
         it[index] = target }
 }
-fun enterPlayerFullscreen() {
-    if (playerFullscreen) return
-    playerFullscreen = true
-    if (!com.nuvio.app.features.player.desktop.isDesktopAppFullscreen()) {
-        playerFullscreenOwnsWindow = true
-        toggleFullscreenAction()
-    } else {
-        // Already in F11/window fullscreen: leaving player fullscreen must keep it.
-        playerFullscreenOwnsWindow = false
-    }
-}
-fun exitPlayerFullscreen() {
-    if (!playerFullscreen) return
-    playerFullscreen = false
-    if (playerFullscreenOwnsWindow) {
-        playerFullscreenOwnsWindow = false
-        if (com.nuvio.app.features.player.desktop.isDesktopAppFullscreen()) toggleFullscreenAction()
-    }
-}
-fun togglePlayerFullscreen() {
-    if (playerFullscreen) exitPlayerFullscreen() else enterPlayerFullscreen()
-}
 fun play(channel: LiveChannel) {
     playbackError = null
     replaying = null
@@ -748,7 +722,7 @@ fun play(channel: LiveChannel) {
         playing = PlaybackTarget(channel.url, playbackHeaders(channel.headers, channel.drm), channel.name)
     }
     // The "Open channels full screen" switch: go full screen as the channel starts.
-    if (settings.openChannelsFullScreen) enterPlayerFullscreen()
+    if (settings.openChannelsFullScreen) DesktopPlayerFullscreen.enter()
     // Settings → Recent group: newest first, last 30 channels.
     val recent = (listOf(channel.key) + settings.recentChannelKeys.filter {
         it != channel.key }).take(30)
@@ -821,11 +795,13 @@ fun goTab(tab: String) {
     scope.launch {
         mainScroll.animateScrollTo(0) }
 }
-val appFullscreen = isFullscreenActionActive()
+val playerFullscreen = DesktopPlayerFullscreen.active
+val liveVideoActive = (playing != null && activeTab == "live") || multiview != null
+PlayerVideoActiveEffect(liveVideoActive)
 val topChromePadding = com.nuvio.app.LocalDesktopTopChromePadding.current
-com.nuvio.app.PlayerFullscreenPlaybackEffect((playerFullscreen && playing != null) || (appFullscreen && multiview != null))
+com.nuvio.app.PlayerFullscreenPlaybackEffect(playerFullscreen && liveVideoActive)
 val multiFull = multiview
-if (appFullscreen && multiFull != null) {
+if (playerFullscreen && multiFull != null) {
     Box(Modifier.fillMaxSize().background(Color.Black).padding(8.dp)) {
         LiveMultiview(
         tiles = multiFull,
@@ -835,7 +811,7 @@ if (appFullscreen && multiFull != null) {
         onClose = {
             multiview = null },
         onToggleFullscreen = {
-            toggleFullscreenAction() },
+            DesktopPlayerFullscreen.toggle() },
         modifier = Modifier.fillMaxSize(),
         )
     }
@@ -1165,7 +1141,7 @@ else -> {
         selectedMovie = selectedMovie,
         onDemand = onDemand,
         fullscreen = playerFullscreen && playing != null,
-        onExitFullscreen = { exitPlayerFullscreen() },
+        onExitFullscreen = { DesktopPlayerFullscreen.exit() },
         currentProgram = currentProgram,
         nextProgram = nextProgram,
         now = now,
@@ -1339,13 +1315,8 @@ else -> {
                 }
             },
             onPickChannel = { selected?.let { play(it) } },
-            onPlayerControlsEvent = { type, _ ->
-                if (type == "toggleFullscreen") {
-                    togglePlayerFullscreen()
-                    true
-                } else {
-                    false
-                }
+            onPlayerControlsEvent = { type, value ->
+                DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)
             },
         )
     }

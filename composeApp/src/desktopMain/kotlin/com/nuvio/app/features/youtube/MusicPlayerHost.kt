@@ -33,8 +33,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.aspectRatio
-import com.nuvio.app.core.ui.toggleFullscreenAction
-import com.nuvio.app.core.ui.isFullscreenActionActive
 import com.nuvio.app.core.ui.CoverNativeVideo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,7 +108,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
+import com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen
 import com.nuvio.app.features.player.desktop.DesktopPlayerVolumeStorage
+import com.nuvio.app.features.player.desktop.PlayerVideoActiveEffect
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -495,9 +495,12 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
     val playlists = MusicLibraryStore.playlists
     val isLiked = likedTracks.any { it.videoId == item.videoId }
 
-    val appFullscreen = isFullscreenActionActive()
-    com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && showVideo)
+    val playerFullscreen = DesktopPlayerFullscreen.active
+    com.nuvio.app.PlayerFullscreenPlaybackEffect(playerFullscreen && showVideo)
+    // A music video is showing: F11 fullscreens it; audio-only keeps F11 for the window.
+    PlayerVideoActiveEffect(showVideo)
     fun exitVideo() {
+        if (showVideo) DesktopPlayerFullscreen.exit()
         audioResumeMs = videoPositionMs
         videoPlayback = null
         controller = null
@@ -506,7 +509,6 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
     // Leaves the video first: the artist page opens behind Now Playing otherwise, and Now Playing stays up while a video is on.
     fun openArtistFromPlayer() {
         val artist = musicArtistsFor(item).firstOrNull()
-        if (appFullscreen) toggleFullscreenAction()
         exitVideo()
         openMusicArtist(artist?.name ?: item.author.orEmpty(), artist?.id)
     }
@@ -529,10 +531,14 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                     initialPositionRequestKey = "music-video-${item.videoId}",
                     useNativeController = true,
                     playerControlsState = PlayerControlsState(
-                        hideControls = !appFullscreen,
+                        hideControls = !playerFullscreen,
                         hideBackButton = true,
+                        controlsFullscreen = playerFullscreen,
                         showMusicControls = true,
                     ),
+                    onPlayerControlsEvent = { type, value ->
+                        DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)
+                    },
                     // Music buttons in the native bar. Queue, playlist and artist use Compose panels that the
                     // video window covers, so in full screen they first leave full screen.
                     onPlayerControlsAction = { action ->
@@ -546,11 +552,11 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                                 true
                             }
                             PlayerControlsAction.MusicQueue -> {
-                                if (appFullscreen) toggleFullscreenAction()
+                                if (playerFullscreen) DesktopPlayerFullscreen.exit()
                                 true
                             }
                             PlayerControlsAction.MusicPlaylist -> {
-                                if (appFullscreen) toggleFullscreenAction()
+                                if (playerFullscreen) DesktopPlayerFullscreen.exit()
                                 showPlaylistPicker = true
                                 true
                             }
@@ -583,7 +589,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
     val videoControlsContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Taller touch areas: the labels are small, and taps just above or beside them were missing.
-            TextButton(onClick = { toggleFullscreenAction() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text("Full screen", color = MusicMuted, fontSize = 12.5.sp) }
+            TextButton(onClick = { DesktopPlayerFullscreen.toggle() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text("Full screen", color = MusicMuted, fontSize = 12.5.sp) }
             TextButton(onClick = { exitVideo() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text("Back to music", color = MusicMuted, fontSize = 12.5.sp) }
         }
     }
@@ -611,7 +617,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
             ) {
                 if (videoPlayback == null) {
                     Text("Loading video…", color = MusicMuted, fontSize = 12.5.sp)
-                } else if (appFullscreen) {
+                } else if (playerFullscreen) {
                     Text("Playing full screen", color = MusicMuted, fontSize = 12.5.sp)
                 }
             }
@@ -667,7 +673,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
         if (showVideo) {
             val density = LocalDensity.current
             val root = rootBounds
-            val target: androidx.compose.ui.geometry.Rect? = if (appFullscreen) root else artworkBounds
+            val target: androidx.compose.ui.geometry.Rect? = if (playerFullscreen) root else artworkBounds
             if (target != null && root != null) {
                 val offsetX = with(density) { (target.left - root.left).toDp() }
                 val offsetY = with(density) { (target.top - root.top).toDp() }
@@ -680,7 +686,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
         }
 
         when {
-            appFullscreen && showVideo -> Box(Modifier.fillMaxSize().background(Color.Black))
+            playerFullscreen && showVideo -> Box(Modifier.fillMaxSize().background(Color.Black))
             MusicPlaybackQueue.expanded || showVideo -> NowPlayingScreen(
                 item = item,
                 snapshot = snapshot,

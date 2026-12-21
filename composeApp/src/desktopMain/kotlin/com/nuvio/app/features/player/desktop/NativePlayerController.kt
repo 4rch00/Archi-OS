@@ -531,7 +531,7 @@ internal class NativePlayerController(
         )
         currentVolumeLevel = stateWithVolume.volumeLevel ?: currentVolumeLevel
         controlsState = stateWithVolume
-        val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
+        val isFullscreen = state.controlsFullscreen ?: isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
             isFullscreen = isFullscreen,
@@ -720,6 +720,9 @@ internal class NativePlayerController(
                 }
             }
             "toggleWindowFullscreen" -> {
+                // Section players handle F11 themselves (video fullscreen vs. window fullscreen);
+                // the rest fall back to toggling the window.
+                if (onEvent(type, value)) return
                 if (DesktopPlayerPictureInPicture.isEnabled) {
                     DesktopPlayerPictureInPicture.toggle()
                 } else {
@@ -1549,7 +1552,7 @@ private fun List<String>.toHeaderMap(): Map<String, String> =
 private fun String.toPlayerControlsAction(): PlayerControlsAction? =
     when (this) {
         "toggleChrome" -> PlayerControlsAction.ToggleChrome
-        "back" -> PlayerControlsAction.Back
+        "back", "escape" -> PlayerControlsAction.Back
         "toggle" -> PlayerControlsAction.TogglePlayback
         "keyboardToggle" -> PlayerControlsAction.KeyboardTogglePlayback
         "seekBack" -> PlayerControlsAction.SeekBack

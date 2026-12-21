@@ -134,6 +134,12 @@ data class PlayerControlsState(
     val hideControls: Boolean = false,
     /** Hides the top-right "close player" X (used where that X has nothing to close, such as music video). */
     val hideBackButton: Boolean = false,
+    /**
+     * Desktop: what the native player controls treat as fullscreen (their icon and Escape
+     * handling). Section players keep video fullscreen separate from OS window fullscreen, so
+     * they pass their player-fullscreen state; null keeps the platform's window fullscreen.
+     */
+    val controlsFullscreen: Boolean? = null,
     /** A live TV channel: it has no title, so subtitle add-ons have nothing to fetch for it. */
     val isLiveStream: Boolean = false,
     /** The title is anime; the desktop anime upscaler's "Anime only" setting uses it. */

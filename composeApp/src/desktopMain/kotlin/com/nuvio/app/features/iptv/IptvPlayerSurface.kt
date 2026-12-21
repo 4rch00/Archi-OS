@@ -33,9 +33,14 @@ import com.nuvio.app.features.player.PlayerResizeMode
  * Controls for a live channel's player, with the pop-out (picture-in-picture) button on —
  * the same labels the movie and OneTube players carry, so the floating window works here too.
  */
-internal fun livePlayerControlsState(title: String, isArchive: Boolean): PlayerControlsState =
+internal fun livePlayerControlsState(
+    title: String,
+    isArchive: Boolean,
+    controlsFullscreen: Boolean? = null,
+): PlayerControlsState =
     PlayerControlsState(
         hideBackButton = true,
+        controlsFullscreen = controlsFullscreen,
         isLiveStream = !isArchive,
         title = title,
         pipLabel = "Picture in picture",
@@ -76,6 +81,7 @@ internal fun IptvPlayerSurface(
                 playerControlsState = livePlayerControlsState(
                     title = target.title.ifBlank { selected?.name.orEmpty() },
                     isArchive = target.isArchive,
+                    controlsFullscreen = com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen.active,
                 ),
                 resizeMode = when (settings.aspectMode) {
                     "fill" -> PlayerResizeMode.Fill

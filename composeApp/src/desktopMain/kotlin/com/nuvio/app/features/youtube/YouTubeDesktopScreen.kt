@@ -126,9 +126,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import com.nuvio.app.core.ui.NuvioAsyncImage
-import com.nuvio.app.core.ui.isFullscreenActionActive
-import com.nuvio.app.core.ui.toggleFullscreenAction
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
+import com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen
+import com.nuvio.app.features.player.desktop.PlayerVideoActiveEffect
 import com.liskovsoft.mediaserviceinterfaces.data.ChatItem
 import com.liskovsoft.mediaserviceinterfaces.data.NotificationState
 import com.liskovsoft.mediaserviceinterfaces.data.SearchOptions
@@ -871,8 +871,8 @@ private fun YouTubeApp(
     com.nuvio.app.core.ui.CoverNativeVideo(settingsOpen || castMenuOpen || accountsOpen || signInCode != null)
     Surface(color = YouTubeBackground, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
-            // Window full screen with a video open: the player covers everything, so no header.
-            if (!(isFullscreenActionActive() && selected != null)) {
+            // Fullscreen video playing: the player covers everything, so no header.
+            if (!(DesktopPlayerFullscreen.active && selected != null)) {
             Column(Modifier.fillMaxWidth().background(YouTubeHeader)) {
                 Box(Modifier.fillMaxWidth().height(74.dp).padding(horizontal = 22.dp)) {
                     Row(
@@ -3658,8 +3658,10 @@ private fun VideoDetailPane(
     // Chapters in the player bar (button, list, seek-bar marks); none for live streams.
     val videoChapters = if (isLive) emptyList() else details?.chapters.orEmpty()
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
-    val appFullscreen = isFullscreenActionActive()
-    com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && activePlayback != null)
+    val playerFullscreen = DesktopPlayerFullscreen.active
+    com.nuvio.app.PlayerFullscreenPlaybackEffect(playerFullscreen)
+    // A video is open in the player page: F11 fullscreens it instead of just the window.
+    PlayerVideoActiveEffect(true)
     var subtitleDelayMs by remember { mutableStateOf(0) }
     var subtitleFontsRevision by remember { mutableStateOf(0) }
     var subtitleFontImportRequest by remember { mutableStateOf(0) }
@@ -3694,8 +3696,8 @@ private fun VideoDetailPane(
     LaunchedEffect(playerController, playerSettings.subtitleStyle, playerSettings.useLibass) {
         playerController?.applySubtitleStyle(playerSettings.subtitleStyle, playerSettings.useLibass)
     }
-    LaunchedEffect(appFullscreen, pipAfterFullscreen) {
-        if (pipAfterFullscreen && !appFullscreen) {
+    LaunchedEffect(playerFullscreen, pipAfterFullscreen) {
+        if (pipAfterFullscreen && !playerFullscreen) {
             kotlinx.coroutines.delay(1200)
             DesktopPlayerPictureInPicture.toggle()
             pipAfterFullscreen = false
@@ -3703,6 +3705,7 @@ private fun VideoDetailPane(
     }
 
     val nativeControlsState = PlayerControlsState(
+        controlsFullscreen = playerFullscreen,
         title = DeArrowDesktop.title(selected),
         subtitleLanguageItems = subtitleLanguages,
         subtitleOptionItems = subtitleOptions,
@@ -3750,10 +3753,10 @@ private fun VideoDetailPane(
         }
     }
 
-    // The player surface, drawn in the page or (window fullscreen) over the whole window.
+    // The player surface, drawn in the page or (video fullscreen) over the whole window.
     val playerSurface: @Composable (Modifier, Boolean) -> Unit = { surfaceModifier, fullscreen ->
         // Captured once per surface: the start position must not follow every progress update, or the player keeps re-seeking.
-        // Fullscreen is deliberately not a key: the same player is moved into fullscreen, so it must not re-seek or reattach.
+        // Fullscreen is deliberately not a key: the same player stays at this one call site in fullscreen, so it must not re-seek or reattach.
         val resumeAt = remember(activePlayback?.videoUrl) { playbackPosition.ms }
         // YouTube caps one long download at ~0.5 MB/s; the proxy fetches in 10 MB pieces instead.
         val source = remember(activePlayback) { activePlayback?.let(YouTubeStreamProxy::wrapPlayback) }
@@ -3775,13 +3778,14 @@ private fun VideoDetailPane(
                                     showQualityMenu = !showQualityMenu
                                     true
                                 } else if (action == PlayerControlsAction.Back) {
-                                    if (appFullscreen) toggleFullscreenAction()
+                                    // Leave the video fullscreen first; F11 browsing stays on.
+                                    DesktopPlayerFullscreen.exit()
                                     onBack()
                                     true
                                 } else if (action == PlayerControlsAction.PictureInPicture) {
-                                    if (appFullscreen) {
+                                    if (playerFullscreen) {
                                         pipAfterFullscreen = true
-                                        toggleFullscreenAction()
+                                        DesktopPlayerFullscreen.exit()
                                         true
                                     } else {
                                         false
@@ -3791,7 +3795,9 @@ private fun VideoDetailPane(
                                 }
                             },
                             onPlayerControlsEvent = { type, value ->
-                                if (applySubtitleStyleControlEvent(
+                                if (DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)) {
+                                    true
+                                } else if (applySubtitleStyleControlEvent(
                                         type = type,
                                         value = value,
                                         onImportFont = {
@@ -3962,10 +3968,10 @@ private fun VideoDetailPane(
     Row(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).fillMaxHeight()
-                .then(if (appFullscreen) Modifier else Modifier.padding(18.dp)),
-            verticalArrangement = Arrangement.spacedBy(if (appFullscreen) 0.dp else 14.dp),
+                .then(if (playerFullscreen) Modifier else Modifier.padding(18.dp)),
+            verticalArrangement = Arrangement.spacedBy(if (playerFullscreen) 0.dp else 14.dp),
         ) {
-            if (!appFullscreen) {
+            if (!playerFullscreen) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextButton(onClick = onBack) { Text("Back") }
                     Text(
@@ -3980,7 +3986,7 @@ private fun VideoDetailPane(
         // size (the column's remaining height) and hides the page around it, so the controller,
         // host and stream stay alive and toggling fullscreen never rebuilds the player.
         BoxWithConstraints(
-            Modifier.fillMaxWidth().then(if (appFullscreen) Modifier.weight(1f) else Modifier),
+            Modifier.fillMaxWidth().then(if (playerFullscreen) Modifier.weight(1f) else Modifier),
         ) {
             val density = LocalDensity.current
             val viewportHeight = with(density) {
@@ -3998,7 +4004,7 @@ private fun VideoDetailPane(
                 minOf(maxWidth * 9f / 16f, viewportHeight * 0.56f)
             }
             Box(
-                if (appFullscreen) {
+                if (playerFullscreen) {
                     Modifier.fillMaxSize()
                 } else {
                     Modifier.fillMaxWidth().height(playerHeight)
@@ -4011,11 +4017,11 @@ private fun VideoDetailPane(
                 resolving -> CircularProgressIndicator()
                 source != null -> playerSurface(
                     when {
-                        appFullscreen -> Modifier.fillMaxSize()
+                        playerFullscreen -> Modifier.fillMaxSize()
                         shortsLayout -> Modifier.width(playerHeight * 9f / 16f).fillMaxHeight().background(Color.Black)
                         else -> Modifier.fillMaxSize()
                     },
-                    appFullscreen,
+                    playerFullscreen,
                 )
                 playbackError != null -> Text(
                     playbackError,
@@ -4082,7 +4088,7 @@ private fun VideoDetailPane(
         }
         }
 
-        if (!appFullscreen) {
+        if (!playerFullscreen) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -4551,7 +4557,7 @@ private fun VideoDetailPane(
         }
 
         // A Short is just the Short: no autoplay, up-next or queue panel beside it.
-        if (!appFullscreen && !music && !selected.isShortClip()) {
+        if (!playerFullscreen && !music && !selected.isShortClip()) {
             WatchSidebar(
                 modifier = Modifier.width(342.dp).fillMaxHeight(),
                 suggestions = details?.suggestions.orEmpty(),

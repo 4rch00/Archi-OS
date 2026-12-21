@@ -4230,7 +4230,9 @@ document.addEventListener("keydown", event => {
     } else if (state.isFullscreen) {
       togglePlayerFullscreen(true);
     } else {
-      send("back", 0);
+      // Escape when the player is not fullscreen: the app exits F11/window fullscreen if it is
+      // on, otherwise this acts like Back.
+      send("escape", 0);
     }
     return;
   }
@@ -4241,11 +4243,11 @@ document.addEventListener("keydown", event => {
     clearSpaceHoldTimerAndStopSpeedBoost();
     event.preventDefault();
     focusShortcutRoot();
-    // F11 (and macOS' Ctrl+Cmd+F) toggle the whole window, like the desktop app's own
-    // shortcut; the expand button, double-click and plain F stay player-only fullscreen.
+    // F11 (and macOS' Ctrl+Cmd+F) is the app's fullscreen shortcut: with a video playing it
+    // fullscreens the video (and the window with it when needed), otherwise it toggles the whole
+    // window. The expand button, double-click and plain F toggle the player fullscreen.
     // On Windows the native bridge intercepts F11 before this page sees it; the Linux
-    // WebKit overlay receives the key here, so this keeps window fullscreen separate
-    // from Live TV's in-app player fullscreen on every platform.
+    // WebKit overlay receives the key here.
     if (event.code === "F11" || isMacFullscreenShortcut) {
       send("toggleWindowFullscreen", 0);
     } else {

@@ -90,18 +90,19 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.CoverNativeVideo
-import com.nuvio.app.core.ui.isFullscreenActionActive
+import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.iptv.EpgProgram
 import com.nuvio.app.features.iptv.IptvAddonChannels
 import com.nuvio.app.features.iptv.IptvSession
 import com.nuvio.app.features.iptv.LiveMultiview
 import com.nuvio.app.features.iptv.PlaybackTarget
-import com.nuvio.app.core.ui.toggleFullscreenAction
 import com.nuvio.app.features.iptv.IptvSourceStore
 import com.nuvio.app.features.iptv.LiveChannel
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import com.nuvio.app.features.player.desktop.NativePlayerHost
+import com.nuvio.app.features.player.desktop.PlayerVideoActiveEffect
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -366,11 +367,13 @@ internal fun SportsDesktopScreen(
         multiview = multiview?.toMutableList()?.also { it[index] = target }
     }
 
-    val appFullscreen = isFullscreenActionActive()
+    val playerFullscreen = DesktopPlayerFullscreen.active
+    val hasVideo = inlineChannel != null || multiview != null
+    PlayerVideoActiveEffect(hasVideo)
     val topChromePadding = com.nuvio.app.LocalDesktopTopChromePadding.current
-    com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && (inlineChannel != null || multiview != null))
+    com.nuvio.app.PlayerFullscreenPlaybackEffect(playerFullscreen && hasVideo)
     val multiFull = multiview
-    if (appFullscreen && multiFull != null) {
+    if (playerFullscreen && multiFull != null) {
         Box(Modifier.fillMaxSize().background(Color.Black).padding(8.dp)) {
             LiveMultiview(
                 tiles = multiFull,
@@ -378,7 +381,7 @@ internal fun SportsDesktopScreen(
                 fullscreen = true,
                 onChoose = ::chooseMultiviewTile,
                 onClose = { multiview = null },
-                onToggleFullscreen = { toggleFullscreenAction() },
+                onToggleFullscreen = { DesktopPlayerFullscreen.toggle() },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -453,7 +456,7 @@ internal fun SportsDesktopScreen(
                         fullscreen = false,
                         onChoose = ::chooseMultiviewTile,
                         onClose = { multiview = null },
-                        onToggleFullscreen = { toggleFullscreenAction() },
+                        onToggleFullscreen = { DesktopPlayerFullscreen.toggle() },
                         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
                     )
                 } else if (teamQuery.isNotBlank()) {
@@ -639,7 +642,7 @@ internal fun SportsDesktopScreen(
     val fullscreenChannel = inlineChannel
     if (fullscreenChannel != null) {
         val root = sportsRootBounds
-        val target = if (appFullscreen) root else inlinePlayerBounds
+        val target = if (playerFullscreen) root else inlinePlayerBounds
         if (root != null && target != null) {
             val density = LocalDensity.current
             SportsInlinePlayer(
@@ -655,7 +658,7 @@ internal fun SportsDesktopScreen(
                     ),
             )
         }
-        if (appFullscreen) {
+        if (playerFullscreen) {
             Row(
                 Modifier.align(Alignment.BottomStart).padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1460,9 +1463,23 @@ private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifi
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val host = remember(channel.key) { NativePlayerHost() }
     val controller = remember(host) { NativePlayerController(host) }
+    val playerFullscreen = DesktopPlayerFullscreen.active
 
     DisposableEffect(controller) {
+        // The player's own fullscreen button, double-click and F11 drive the video fullscreen.
+        controller.setControlCallbacks(
+            onAction = { false },
+            onEvent = { type, value ->
+                DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)
+            },
+            onScrubChange = { false },
+            onScrubFinished = { false },
+        )
         onDispose { controller.dispose() }
+    }
+    LaunchedEffect(controller, playerFullscreen) {
+        // Keep the controls' fullscreen icon in step with the video fullscreen.
+        controller.updateControls(PlayerControlsState(controlsFullscreen = playerFullscreen))
     }
 
     // An addon channel has no link until it is opened: ask its addon for the stream first.

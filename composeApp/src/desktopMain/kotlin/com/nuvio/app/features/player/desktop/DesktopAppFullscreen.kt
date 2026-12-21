@@ -334,12 +334,17 @@ internal fun installDesktopAppFullscreenShortcuts(window: Window): () -> Unit {
         if (event.id == KeyEvent.KEY_PRESSED && MediaKeyRouter.handle(event.keyCode)) {
             return@KeyEventDispatcher true
         }
-        // Escape leaves full screen while the window is full screen.
-        if (event.id == KeyEvent.KEY_PRESSED && event.keyCode == KeyEvent.VK_ESCAPE && isDesktopAppFullscreen(window)) {
-            toggleDesktopAppFullscreen(window)
-            return@KeyEventDispatcher true
+        // Escape leaves full screen: the fullscreen video first, then the window.
+        if (event.id == KeyEvent.KEY_PRESSED && event.keyCode == KeyEvent.VK_ESCAPE) {
+            if (DesktopPlayerFullscreen.handleEscapeShortcut()) return@KeyEventDispatcher true
+            if (isDesktopAppFullscreen(window)) {
+                toggleDesktopAppFullscreen(window)
+                return@KeyEventDispatcher true
+            }
         }
         if (!event.isDesktopAppFullscreenShortcut()) return@KeyEventDispatcher false
+        // With a video playing, F11 fullscreens the video (and the window with it when needed).
+        if (DesktopPlayerFullscreen.handleFullscreenShortcut()) return@KeyEventDispatcher true
         toggleDesktopAppFullscreen(window)
         true
     }
