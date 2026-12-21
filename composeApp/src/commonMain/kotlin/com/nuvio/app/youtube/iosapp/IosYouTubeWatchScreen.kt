@@ -1325,6 +1325,7 @@ private fun IosReadyPlayer(
             playWhenReady = playWhenReady,
             controller = controller,
             subtitles = subtitles,
+            clientName = urls.clientName,
             onState = { updated ->
                 playerState = updated
                 val hasProgress = updated.positionMs > 0L && updated.durationMs > 0L

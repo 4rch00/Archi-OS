@@ -317,7 +317,7 @@ class OnDemandRepository(
         val what = if (kind == VodKind.MOVIE) "movies" else "series"
         val categories = ArrayList<Pair<String, String>>()
         runCatching {
-            val arr = liveTvJson.parseToJsonElement(getText("$api&action=$catAction", pl.userAgent)) as? JsonArray
+            val arr = liveTvJson.parseToJsonElement(getText("$api&action=$catAction", pl.effectiveUserAgent)) as? JsonArray
             arr?.forEach { element ->
                 val c = element as? JsonObject ?: return@forEach
                 categories += c.jsonString("category_id") to c.jsonString("category_name").ifBlank { "Other" }
@@ -570,7 +570,8 @@ class OnDemandRepository(
         }
         val text: String? = try {
             http.prepareGet(url) {
-                header("User-Agent", pl.userAgent.ifBlank { LiveTvRepository.DEFAULT_UA })
+                header("User-Agent", pl.effectiveUserAgent.ifBlank { LiveTvRepository.DEFAULT_UA })
+                header("Accept", "*/*")
             }.execute { response ->
                 if (!response.status.isSuccess()) {
                     report(IllegalStateException("HTTP ${response.status.value}"))
@@ -837,7 +838,7 @@ class OnDemandRepository(
         }
         val api = pl.xtreamApiUrl()
         val action = if (item.kind == VodKind.MOVIE) "get_vod_info&vod_id=${item.id}" else "get_series_info&series_id=${item.id}"
-        val json = runCatching { liveTvJson.parseToJsonElement(getText("$api&action=$action", pl.userAgent)) as? JsonObject }.getOrNull()
+        val json = runCatching { liveTvJson.parseToJsonElement(getText("$api&action=$action", pl.effectiveUserAgent)) as? JsonObject }.getOrNull()
             ?: return@withContext null
         val info = json.jsonObject("info") ?: JsonObject(emptyMap())
         val episodes = ArrayList<VodEpisode>()
@@ -989,7 +990,7 @@ class OnDemandRepository(
         // resolved at the same time.
         suspend fun sourceFor(item: VodItem): OnDemandSource? {
             val pl = playlist(item.playlistId) ?: return null
-            val headers = if (pl.userAgent.isNotBlank()) mapOf("User-Agent" to pl.userAgent) else emptyMap()
+            val headers = if (pl.effectiveUserAgent.isNotBlank()) mapOf("User-Agent" to pl.effectiveUserAgent) else emptyMap()
             if (kind == VodKind.MOVIE) {
                 val url = movieUrl(item) ?: return null
                 val tech = runCatching { info(item)?.tech }.getOrNull()
@@ -1033,6 +1034,7 @@ class OnDemandRepository(
     private suspend fun getText(url: String, userAgent: String): String {
         val response = http.get(url) {
             header("User-Agent", userAgent.ifBlank { LiveTvRepository.DEFAULT_UA })
+            header("Accept", "*/*")
         }
         if (!response.status.isSuccess()) error("HTTP ${response.status.value}")
         return response.bodyAsText()

@@ -178,6 +178,7 @@ internal fun IosFeedPreview(
             startPositionMs = 0L,
             playWhenReady = true,
             controller = controller,
+            clientName = ready.clientName,
             onState = { state ->
                 if (state.positionMs > 0L) showing = true
             },

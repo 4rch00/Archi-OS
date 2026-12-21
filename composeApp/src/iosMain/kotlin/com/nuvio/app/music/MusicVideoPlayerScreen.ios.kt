@@ -343,6 +343,7 @@ internal actual fun MusicVideoPlayerScreen(
                         startPositionMs = positionMs.coerceAtLeast(0L),
                         playWhenReady = playWhenReady,
                         controller = controller,
+                        clientName = urls.clientName,
                         onState = { updated -> playerState = updated },
                         onEnded = {
                             val playback = MusicPlayer.state.value

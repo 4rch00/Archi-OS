@@ -1840,7 +1840,10 @@ class LiveTvPreferences(
                         // whether HLS catch-up works) stay per TV: they differ between boxes, and
                         // syncing them made each TV look changed to the other, so both reloaded.
                         Keys.playlists.name -> encodePlaylists(decodePlaylists(value).map {
-                            it.copy(lastUpdatedMs = 0, lastError = null, channelCount = 0, serverTimezone = "", catchupNoHlsSince = 0L)
+                            it.copy(
+                                lastUpdatedMs = 0, lastError = null, channelCount = 0, serverTimezone = "",
+                                catchupNoHlsSince = 0L, fallbackUserAgent = "",
+                            )
                         })
                         Keys.epgs.name -> encodeEpgs(decodeEpgs(value).map {
                             it.copy(lastUpdatedMs = 0, lastError = null, programCount = 0)
@@ -1952,7 +1955,13 @@ class LiveTvPreferences(
                                     ) changed += r.id
                                     base.copy(
                                         lastUpdatedMs = l.lastUpdatedMs, lastError = l.lastError, channelCount = l.channelCount,
-                                        serverTimezone = l.serverTimezone, catchupNoHlsSince = l.catchupNoHlsSince
+                                        serverTimezone = l.serverTimezone, catchupNoHlsSince = l.catchupNoHlsSince,
+                                        // The learned fallback agent is per device; keep ours unless the source changed.
+                                        fallbackUserAgent = if (
+                                            l.url == base.url && l.xtreamServer == base.xtreamServer &&
+                                            l.xtreamUsername == base.xtreamUsername && l.xtreamPassword == base.xtreamPassword &&
+                                            l.stalkerPortal == base.stalkerPortal && l.stalkerMac == base.stalkerMac
+                                        ) l.fallbackUserAgent else ""
                                     )
                                 } ?: r
                             })
@@ -2043,6 +2052,7 @@ class LiveTvPreferences(
                     enabled = o.optBoolean("enabled", true),
                     enabledAt = o.optLong("enabledAt", 0L),
                     userAgent = o.optString("userAgent"),
+                    fallbackUserAgent = o.optString("fallbackUserAgent"),
                     useEmbeddedEpg = o.optBoolean("useEmbeddedEpg", true),
                     xtreamServer = o.optString("xtreamServer"),
                     xtreamUsername = o.optString("xtreamUsername"),
@@ -2081,6 +2091,7 @@ class LiveTvPreferences(
                 put("enabled", s.enabled)
                 put("enabledAt", s.enabledAt)
                 put("userAgent", s.userAgent)
+                if (s.fallbackUserAgent.isNotBlank()) put("fallbackUserAgent", s.fallbackUserAgent)
                 put("useEmbeddedEpg", s.useEmbeddedEpg)
                 put("xtreamServer", s.xtreamServer)
                 put("xtreamUsername", s.xtreamUsername)

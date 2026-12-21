@@ -60,6 +60,27 @@ data class OneTubeSubtitleTrack(
 )
 
 /**
+ * YouTube throttles open-ended HTTP range requests for the IOS and ANDROID_VR clients, so those
+ * need FFmpeg's bounded request_size workaround. VISIONOS (the Safari client) already serves
+ * open-ended requests at full speed; forcing 10 MB ranges there made playback stall briefly every
+ * time a range boundary was crossed. Non-OneTube streams (Live TV, direct files) keep FFmpeg's
+ * defaults.
+ */
+internal fun shouldUseBoundedHttpRequests(
+    videoUrl: String?,
+    audioUrl: String?,
+    clientName: String?,
+): Boolean {
+    val client = clientName?.trim()?.uppercase()
+    if (!client.isNullOrEmpty()) return client != "VISIONOS"
+    val urls = listOfNotNull(videoUrl, audioUrl).filter { it.isNotBlank() }
+    if (urls.isEmpty()) return false
+    val googleVideo = urls.any { it.contains("googlevideo.com", ignoreCase = true) }
+    if (!googleVideo) return false
+    return urls.none { it.contains("c=VISIONOS", ignoreCase = true) }
+}
+
+/**
  * Video surface for OneTube watch playback.
  *
  * On iOS it hosts the native MPV player view (see the Nuvio player bridge); on Android, where
@@ -84,5 +105,7 @@ expect fun OneTubeVideoSurface(
     subtitles: List<OneTubeSubtitleTrack> = emptyList(),
     preferredAudioLanguages: List<String> = emptyList(),
     captionsPreference: String? = null,
+    /** InnerTube client that resolved the URLs ("VISIONOS", "IOS", "ANDROID_VR"; null for non-OneTube streams). */
+    clientName: String? = null,
     modifier: Modifier = Modifier,
 )

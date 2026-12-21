@@ -20,6 +20,11 @@ data class PlaylistSource(
     val url: String,
     val enabled: Boolean = true,
     val userAgent: String = "",
+    /**
+     * Learned automatically when the link refuses the default browser User-Agent but accepts a
+     * media player's: kept on this device only, used when [userAgent] is blank.
+     */
+    val fallbackUserAgent: String = "",
     /** Also load the EPG URL advertised in the playlist header (url-tvg / x-tvg-url). */
     val useEmbeddedEpg: Boolean = true,
     val xtreamServer: String = "",
@@ -86,6 +91,9 @@ data class PlaylistSource(
      */
     val isSeries: Boolean
         get() = sourceType == SERIES_TYPE && !isStalker
+
+    /** The User-Agent to send for this source: explicit first, else the one learned automatically. */
+    val effectiveUserAgent: String get() = userAgent.ifBlank { fallbackUserAgent }
 
     val isXtream: Boolean get() = !isStalker && !isAddon && !isSeries && xtreamServer.isNotBlank()
 

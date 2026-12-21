@@ -30,6 +30,7 @@ actual fun OneTubeVideoSurface(
     subtitles: List<OneTubeSubtitleTrack>,
     preferredAudioLanguages: List<String>,
     captionsPreference: String?,
+    clientName: String?,
     modifier: Modifier,
 ) {
     LaunchedEffect(Unit) {

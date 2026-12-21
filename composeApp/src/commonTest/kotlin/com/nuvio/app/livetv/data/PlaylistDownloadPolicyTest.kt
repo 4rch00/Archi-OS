@@ -1,0 +1,45 @@
+package com.nuvio.app.livetv.data
+
+import com.nuvio.app.livetv.model.PlaylistSource
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class PlaylistDownloadPolicyTest {
+    private val defaultUa = "Mozilla/5.0 (Linux; Android 12; Android TV) Chrome/120.0"
+    private val playerUa = "VLC/3.0.20 LibVLC/3.0.20"
+
+    @Test
+    fun `playlist body accepts m3u headers and rejects html or binary media`() {
+        assertNull(notAPlaylistReason("#EXTM3U\n#EXTINF:-1,Channel\nhttp://example.test/live.ts".encodeToByteArray()))
+        assertNull(notAPlaylistReason("  #extinf:-1,Channel".encodeToByteArray()))
+        assertEquals("a web page", notAPlaylistReason("<!DOCTYPE html><html>blocked</html>".encodeToByteArray()))
+        assertEquals("a video or other file", notAPlaylistReason(byteArrayOf(0x00, 0x01, 0x02, 0x03)))
+        assertNull(notAPlaylistReason(ByteArray(0)))
+    }
+
+    @Test
+    fun `no explicit agent tries default then vlc and remembers vlc only`() {
+        val attempts = playlistAgentAttempts("", defaultUa, playerUa)
+        assertEquals(defaultUa, attempts[0].userAgent)
+        assertEquals("", attempts[0].fallbackUserAgent)
+        assertEquals(playerUa, attempts[1].userAgent)
+        assertEquals(playerUa, attempts[1].fallbackUserAgent)
+    }
+
+    @Test
+    fun `remembered vlc agent is tried first and cleared if default succeeds`() {
+        val attempts = playlistAgentAttempts(playerUa, defaultUa, playerUa)
+        assertEquals(playerUa, attempts[0].userAgent)
+        assertEquals(playerUa, attempts[0].fallbackUserAgent)
+        assertEquals(defaultUa, attempts[1].userAgent)
+        assertEquals("", attempts[1].fallbackUserAgent)
+    }
+
+    @Test
+    fun `effective user agent prefers explicit over learned fallback`() {
+        val learned = PlaylistSource(id = "1", name = "P", url = "https://example.test/list.m3u", fallbackUserAgent = playerUa)
+        assertEquals(playerUa, learned.effectiveUserAgent)
+        assertEquals("Custom/1.0", learned.copy(userAgent = "Custom/1.0").effectiveUserAgent)
+    }
+}

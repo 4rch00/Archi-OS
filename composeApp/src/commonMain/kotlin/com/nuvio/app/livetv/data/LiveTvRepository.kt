@@ -111,6 +111,7 @@ class LiveTvRepository(
             socketTimeoutMillis = 90_000
             requestTimeoutMillis = 10 * 60_000L
         }
+        expectSuccess = false
         followRedirects = true
     }
 
@@ -1273,7 +1274,7 @@ class LiveTvRepository(
                         !unchanged
                     } else if (pl.isSeries) {
                         downloadSeriesList(pl, file)
-                    } else download(pl.resolvedUrl(), file, pl.userAgent, progressLabel = "Downloading playlist \"${pl.name}\"")
+                    } else downloadM3u(pl, file)
                 }
                 // M3U links from Xtream providers (get.php with a login): the account's details.
                 if (!pl.isXtream && !pl.isStalker && !pl.isSeries) refreshM3uAccount(pl)
@@ -1559,7 +1560,7 @@ class LiveTvRepository(
                 playlistFingerprintSegment(
                     playlistId = pl.id,
                     nameHash = pl.name.hashCode(),
-                    userAgentHash = pl.userAgent.hashCode(),
+                    userAgentHash = pl.effectiveUserAgent.hashCode(),
                     fileLength = LiveTvFiles.length(f),
                     contentStamp = contentStamp(f),
                     catchupDaysCap = catchupCap,
@@ -2173,7 +2174,7 @@ class LiveTvRepository(
                             urlEncode(pl.xtreamUsername.trim()) +
                             "&password=" + urlEncode(pl.xtreamPassword.trim()) +
                             "&action=get_simple_data_table&stream_id=$streamId"
-                        val json = liveTvJson.parseToJsonElement(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })) as JsonObject
+                        val json = liveTvJson.parseToJsonElement(getText(url, pl.effectiveUserAgent)) as JsonObject
                         val arr = json.jsonArray("epg_listings") ?: return@runCatching
                         fun b64(v: String): String = decodeBase64Text(v)
                         val list = ArrayList<EpgProgram>()
@@ -2436,9 +2437,9 @@ class LiveTvRepository(
         prefs.currentEpgSources().filter { it.enabled && it.url.isNotBlank() }.forEach { src ->
             val host = hostOf(src.url)
             val ua = allPlaylists.firstOrNull { pl ->
-                pl.userAgent.isNotBlank() && host != null &&
+                pl.effectiveUserAgent.isNotBlank() && host != null &&
                     hostOf(if (pl.isXtream) pl.xtreamBase() else pl.url) == host
-            }?.userAgent.orEmpty()
+            }?.effectiveUserAgent.orEmpty()
             targets += EpgTarget(src.id, src.id, src.name, src.url, ua)
         }
         val playlists = guidePlaylists(prefs.currentPlaylists())
@@ -2454,7 +2455,7 @@ class LiveTvRepository(
             urls += embeddedEpgUrls[pl.id].orEmpty()
             urls.distinct().forEach { url ->
                 if (targets.none { it.url == url }) {
-                    targets += EpgTarget("auto_" + sha1(url), null, "${pl.name} (built-in)", url, pl.userAgent, playlistId = pl.id)
+                    targets += EpgTarget("auto_" + sha1(url), null, "${pl.name} (built-in)", url, pl.effectiveUserAgent, playlistId = pl.id)
                 }
             }
         }
@@ -2491,8 +2492,9 @@ class LiveTvRepository(
                 while (!usedKeys.add(key)) { key = "$baseKey#${n++}" }
                 val number = e.chno ?: counter
                 counter = maxOf(counter, number) + 1
-                val headers = if (pl.userAgent.isNotBlank() && "User-Agent" !in e.headers) {
-                    e.headers + ("User-Agent" to pl.userAgent)
+                val playlistUa = pl.effectiveUserAgent
+                val headers = if (playlistUa.isNotBlank() && e.headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                    e.headers + ("User-Agent" to playlistUa)
                 } else e.headers
                 out += LiveChannel(
                     key = key,
@@ -3131,6 +3133,50 @@ class LiveTvRepository(
      * modified" (we send the ETag / Last-Modified from last time), or the new file is identical.
      * Unchanged files skip the re-reading and re-matching that follows a download.
      */
+    /**
+     * Downloads an M3U link. With no explicit user agent: if the link refuses the app's default
+     * browser agent (or answers with a web page / video instead of channels), try a media player
+     * agent, like other IPTV apps. The one that worked is remembered on this device for the
+     * playlist; its channels and embedded guide then use the same agent.
+     */
+    private suspend fun downloadM3u(pl: PlaylistSource, target: String): Boolean {
+        val url = pl.resolvedUrl()
+        val progressLabel = "Downloading playlist \"${pl.name}\""
+        if (pl.userAgent.isNotBlank()) {
+            return download(url, target, pl.userAgent, progressLabel = progressLabel, checkPlaylist = true)
+        }
+        val attempts = playlistAgentAttempts(
+            fallbackUserAgent = pl.fallbackUserAgent,
+            defaultUserAgent = DEFAULT_UA,
+            playerUserAgent = PLAYER_UA,
+        )
+        val first = attempts[0]
+        val second = attempts[1]
+        fun nameOf(agent: String) = if (agent == DEFAULT_UA) "the app's user agent" else "a media player's user agent"
+        val firstProblem = try {
+            val changed = download(url, target, first.userAgent, progressLabel = progressLabel, checkPlaylist = true)
+            rememberPlaylistFallbackAgent(pl.id, first.fallbackUserAgent)
+            return changed || pl.fallbackUserAgent != first.fallbackUserAgent
+        } catch (e: NotAPlaylistException) {
+            e.what
+        }
+        LIVE_REPORT.add("Playlist \"${pl.name}\": ${nameOf(first.userAgent)} got $firstProblem, not channels; trying ${nameOf(second.userAgent)}")
+        val changed = try {
+            download(url, target, second.userAgent, progressLabel = progressLabel, checkPlaylist = true)
+        } catch (e: NotAPlaylistException) {
+            LIVE_REPORT.add("Playlist \"${pl.name}\": ${nameOf(second.userAgent)} got ${e.what} too")
+            error("The link sent $firstProblem instead of a channel list. If the provider asks for a specific user agent, enter it in this playlist's settings.")
+        }
+        rememberPlaylistFallbackAgent(pl.id, second.fallbackUserAgent)
+        LIVE_REPORT.add("Playlist \"${pl.name}\": loaded with ${nameOf(second.userAgent)}; using it for this playlist from now on")
+        return changed || pl.fallbackUserAgent != second.fallbackUserAgent
+    }
+
+    private suspend fun rememberPlaylistFallbackAgent(playlistId: String, userAgent: String) {
+        if (prefs.currentPlaylists().firstOrNull { it.id == playlistId }?.fallbackUserAgent == userAgent) return
+        prefs.updatePlaylists { list -> list.map { if (it.id == playlistId) it.copy(fallbackUserAgent = userAgent) else it } }
+    }
+
     private suspend fun download(
         url: String,
         target: String,
@@ -3140,7 +3186,9 @@ class LiveTvRepository(
          *  answers "not changed" otherwise keeps an old guide forever). */
         full: Boolean = false,
         /** Name for the Start-Up Report line saying what came back (guides only). */
-        reportAs: String? = null
+        reportAs: String? = null,
+        /** Reject an HTML page or a media file instead of saving it as a playlist. */
+        checkPlaylist: Boolean = false
     ): Boolean = withContext(musicIoDispatcher) {
         require(url.isNotBlank()) { "No URL set" }
         // A Stalker portal's guide isn't a file on a server: it's asked for and written as XMLTV.
@@ -3157,6 +3205,7 @@ class LiveTvRepository(
         } else "" to ""
         val response = http.get(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
+            header("Accept", "*/*")
             if (etag.isNotBlank()) header("If-None-Match", etag)
             if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
         }
@@ -3165,7 +3214,15 @@ class LiveTvRepository(
             reportAs?.let { LIVE_REPORT.add("Guide \"$it\": server said not changed since last time; kept the copy we have") }
             return@withContext false
         }
-        if (!response.status.isSuccess()) error(httpError(response.status.value))
+        if (!response.status.isSuccess()) {
+            val code = response.status.value
+            // A playlist link that blocks this agent often answers 403/406/428; let the caller
+            // retry as a media player when no explicit user agent was set.
+            if (checkPlaylist && code in setOf(403, 406, 428)) {
+                throw NotAPlaylistException("an error (${httpError(code)})")
+            }
+            throw HttpStatusException(code, httpError(code))
+        }
         // With a label: how much has come in so far, so a big download doesn't look frozen.
         val total = response.contentLength()?.takeIf { it > 0 }
         val raw = LiveTvDataWriter(64 * 1024)
@@ -3188,6 +3245,10 @@ class LiveTvRepository(
             }
         }
         val bodyBytes = raw.toByteArray()
+        if (checkPlaylist) {
+            val decoded = if (isGzipBytes(bodyBytes)) LiveTvPlatform.gunzipBytes(bodyBytes) ?: bodyBytes else bodyBytes
+            notAPlaylistReason(decoded)?.let { throw NotAPlaylistException(it) }
+        }
         // Saved zipped: guide files (XMLTV) and big playlists shrink to about a tenth,
         // and plain guides of several hundred MB made the app take up close to 1 GB.
         // Ones that already arrive zipped (.xml.gz) are kept as they are.
@@ -3287,7 +3348,7 @@ class LiveTvRepository(
         val api = pl.xtreamApiUrl()
         val apiResult = runCatching {
             // 1. Account
-            val info = liveTvJson.parseToJsonElement(getText(api, pl.userAgent)) as? JsonObject
+            val info = liveTvJson.parseToJsonElement(getText(api, pl.effectiveUserAgent)) as? JsonObject
                 ?: error("Not an Xtream API response")
             // Which stream formats this account may use (some panels turn off .ts and only
             // allow .m3u8; asking for .ts then fails on every channel with "bad http status").
@@ -3302,7 +3363,7 @@ class LiveTvRepository(
                     // The server names no zone: read it from the provider's own guide instead.
                     val login = "username=" + urlEncode(pl.xtreamUsername.trim()) +
                         "&password=" + urlEncode(pl.xtreamPassword.trim())
-                    probeText("${pl.xtreamBase()}/xmltv.php?$login", pl.userAgent)?.let { ZoneFinder.fromGuide(it) }
+                    probeText("${pl.xtreamBase()}/xmltv.php?$login", pl.effectiveUserAgent)?.let { ZoneFinder.fromGuide(it) }
                 }.getOrNull()
             zone?.let { (tz, why) ->
                 if (tz != pl.serverTimezone) {
@@ -3330,7 +3391,7 @@ class LiveTvRepository(
             val categoryOrder = ArrayList<String>()
             runCatching {
                 val parsed = runCatching {
-                    liveTvJson.parseToJsonElement(getText("$api&action=get_live_categories", pl.userAgent))
+                    liveTvJson.parseToJsonElement(getText("$api&action=get_live_categories", pl.effectiveUserAgent))
                 }.getOrNull() as? JsonArray ?: return@runCatching
                 for (element in parsed) {
                     val c = element as? JsonObject ?: continue
@@ -3348,9 +3409,10 @@ class LiveTvRepository(
         val error = apiResult.exceptionOrNull() ?: return@withContext
         if (error is XtreamLoginError) throw error
         InAppLogger.warn(TAG, "Xtream API failed for ${pl.name}, trying get.php: ${error.message}")
-        // Fallback: the classic one-shot playlist. If that fails too, report the API error.
-        runCatching { download(pl.resolvedUrl(), target, pl.userAgent) }
-            .onFailure { throw IllegalStateException(error.message ?: it.message) }
+        // Fallback: the classic one-shot playlist (with the media-player user-agent retry when
+        // no explicit agent was set). If that fails too, report the API error.
+        runCatching { downloadM3u(pl, target) }
+            .onFailure { throw IllegalStateException(error.message ?: it.message, it) }
     }
 
     /** The channels of the portals loaded this run, so the guide doesn't have to ask for them again. */
@@ -3474,7 +3536,8 @@ class LiveTvRepository(
         val pass = urlEncode(pl.xtreamPassword.trim())
         var count = 0
         val response = http.get(url) {
-            header("User-Agent", pl.userAgent.ifBlank { DEFAULT_UA })
+            header("User-Agent", pl.effectiveUserAgent.ifBlank { DEFAULT_UA })
+            header("Accept", "*/*")
         }
         if (!response.status.isSuccess()) error(httpError(response.status.value))
         val body = response.bodyAsText()
@@ -3543,7 +3606,7 @@ class LiveTvRepository(
         var tz = runCatching {
             val url = "$host/player_api.php?username=" + urlEncode(user) +
                 "&password=" + urlEncode(pass)
-            val parsed = liveTvJson.parseToJsonElement(getText(url, pl.userAgent.ifBlank { DEFAULT_UA })) as? JsonObject
+            val parsed = liveTvJson.parseToJsonElement(getText(url, pl.effectiveUserAgent)) as? JsonObject
             ZoneFinder.fromServerInfo(parsed?.jsonObject("server_info"))?.first
         }.getOrNull()
         if (tz == null) {
@@ -3551,7 +3614,7 @@ class LiveTvRepository(
             tz = runCatching {
                 val guide = "$host/xmltv.php?username=" + urlEncode(user) +
                     "&password=" + urlEncode(pass)
-                probeText(guide, pl.userAgent.ifBlank { DEFAULT_UA })?.let { ZoneFinder.fromGuide(it)?.first }
+                probeText(guide, pl.effectiveUserAgent)?.let { ZoneFinder.fromGuide(it)?.first }
             }.getOrNull()
         }
         LIVE_REPORT.add(if (tz != null) "Server time zone for \"${pl.name}\": $tz" else "Server time zone for \"${pl.name}\": unknown")
@@ -3600,7 +3663,7 @@ class LiveTvRepository(
     private suspend fun refreshM3uAccount(pl: PlaylistSource) = withContext(musicIoDispatcher) {
         val api = m3uAccountUrl(pl.url) ?: return@withContext
         runCatching {
-            val ui = (liveTvJson.parseToJsonElement(getText(api, pl.userAgent.ifBlank { DEFAULT_UA })) as? JsonObject)
+            val ui = (liveTvJson.parseToJsonElement(getText(api, pl.effectiveUserAgent)) as? JsonObject)
                 ?.jsonObject("user_info")
                 ?: return@runCatching
             accountOf(ui)?.let { saveAccount(pl, it) }
@@ -3629,6 +3692,7 @@ class LiveTvRepository(
     private suspend fun getText(url: String, userAgent: String): String {
         val response = http.get(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
+            header("Accept", "*/*")
         }
         if (!response.status.isSuccess()) error(httpError(response.status.value))
         return response.bodyAsText()
@@ -3638,6 +3702,7 @@ class LiveTvRepository(
     private suspend fun probeText(url: String, userAgent: String, maxBytes: Int = 16 * 1024): String? = runCatching {
         http.prepareGet(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
+            header("Accept", "*/*")
             header("Range", "bytes=0-${maxBytes - 1}")
         }.execute { response ->
             if (!response.status.isSuccess()) return@execute null
@@ -3843,6 +3908,8 @@ class LiveTvRepository(
         fun isPlaceholderTitle(title: String): Boolean = PLACEHOLDER_TITLES.matches(title.trim().lowercase())
 
         const val DEFAULT_UA = "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+        /** Media-player agent tried when a link blocks the app's default browser-style agent. */
+        const val PLAYER_UA = "VLC/3.0.20 LibVLC/3.0.20"
 
         private val qualityTokens = Regex("""\b(fhd|uhd|hd|sd|4k|8k|hevc|h265|h264|1080p|720p|backup|raw)\b""")
         private val prefixToken = Regex("""^[a-z]{2,3}\s*[:|]\s*""")

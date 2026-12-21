@@ -549,6 +549,7 @@ private fun IosShortsPlayer(
             startPositionMs = 0L,
             playWhenReady = playWhenReady,
             controller = controller,
+            clientName = urls.clientName,
             onState = { updated -> playerState = updated },
             onEnded = { latestOnEnded.value() },
             modifier = Modifier.fillMaxSize(),

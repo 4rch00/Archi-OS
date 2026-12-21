@@ -1679,7 +1679,7 @@ private fun startVodPlayback(
     playlists: List<PlaylistSource>?,
     onPlay: (IosVodPlayback) -> Unit,
 ) {
-    val userAgent = playlists?.firstOrNull { it.id == playlistId }?.userAgent?.trim().orEmpty()
+    val userAgent = playlists?.firstOrNull { it.id == playlistId }?.effectiveUserAgent?.trim().orEmpty()
     val headers = if (userAgent.isNotEmpty()) mapOf("User-Agent" to userAgent) else emptyMap()
     VodResume.remember(title, poster, url, headers)
     val startPositionMs = VodResume.positionFor(url).coerceAtLeast(0L)

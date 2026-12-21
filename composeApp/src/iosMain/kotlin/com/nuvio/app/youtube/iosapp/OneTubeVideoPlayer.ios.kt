@@ -75,6 +75,7 @@ actual fun OneTubeVideoSurface(
     subtitles: List<OneTubeSubtitleTrack>,
     preferredAudioLanguages: List<String>,
     captionsPreference: String?,
+    clientName: String?,
     modifier: Modifier,
 ) {
     val latestOnState = rememberUpdatedState(onState)
@@ -83,8 +84,8 @@ actual fun OneTubeVideoSurface(
     val feedPreview = remember(controller) { controller.feedPreview }
     val bridge = remember { NuvioPlayerBridgeFactory.create() }
     val headersJson = remember(headers) { encodeOneTubeBridgeHeaders(headers) }
-    val sourceKey = remember(videoUrl, audioUrl, headersJson) {
-        listOf(videoUrl.orEmpty(), audioUrl.orEmpty(), headersJson.orEmpty()).joinToString("\u0000")
+    val sourceKey = remember(videoUrl, audioUrl, headersJson, clientName) {
+        listOf(videoUrl.orEmpty(), audioUrl.orEmpty(), headersJson.orEmpty(), clientName.orEmpty()).joinToString("\u0000")
     }
     val density = LocalDensity.current
 
@@ -149,7 +150,7 @@ actual fun OneTubeVideoSurface(
             audioUrl = audioUrl?.takeIf { it.isNotBlank() },
             headersJson = headersJson,
             subtitlesJson = startupSubtitles,
-            boundedHttpRequests = true,
+            boundedHttpRequests = shouldUseBoundedHttpRequests(videoUrl, audioUrl, clientName),
         )
         if (feedPreview) {
             // The view controller exists now that the load request is queued; make sure the
