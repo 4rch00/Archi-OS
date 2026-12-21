@@ -197,9 +197,12 @@ var editingSource by remember {
     mutableStateOf<IptvSource?>(null) }
 var playing by remember {
     mutableStateOf<PlaybackTarget?>(null) }
-// Player-only full screen (expand button / double-click on the video): fills the window
-// content and hides the Live TV chrome, but never touches the OS window — that is F11's job.
+// Player full screen (expand button / double-click on the video): fills the window and hides
+// the Live TV chrome + app navigation. Entering it also enters window fullscreen when needed,
+// and remembers whether this screen turned window fullscreen on — so leaving player fullscreen
+// returns to an existing F11 fullscreen session instead of dropping the window out of it.
 var playerFullscreen by rememberSaveable { mutableStateOf(false) }
+var playerFullscreenOwnsWindow by rememberSaveable { mutableStateOf(false) }
 // The programme a replay is playing, with the key of its channel (null when playing live).
 var replaying by remember {
     mutableStateOf<Pair<String, EpgProgram>?>(null) }
@@ -706,6 +709,28 @@ fun chooseTile(index: Int, target: PlaybackTarget?) {
     multiview = multiview?.toMutableList()?.also {
         it[index] = target }
 }
+fun enterPlayerFullscreen() {
+    if (playerFullscreen) return
+    playerFullscreen = true
+    if (!com.nuvio.app.features.player.desktop.isDesktopAppFullscreen()) {
+        playerFullscreenOwnsWindow = true
+        toggleFullscreenAction()
+    } else {
+        // Already in F11/window fullscreen: leaving player fullscreen must keep it.
+        playerFullscreenOwnsWindow = false
+    }
+}
+fun exitPlayerFullscreen() {
+    if (!playerFullscreen) return
+    playerFullscreen = false
+    if (playerFullscreenOwnsWindow) {
+        playerFullscreenOwnsWindow = false
+        if (com.nuvio.app.features.player.desktop.isDesktopAppFullscreen()) toggleFullscreenAction()
+    }
+}
+fun togglePlayerFullscreen() {
+    if (playerFullscreen) exitPlayerFullscreen() else enterPlayerFullscreen()
+}
 fun play(channel: LiveChannel) {
     playbackError = null
     replaying = null
@@ -723,10 +748,7 @@ fun play(channel: LiveChannel) {
         playing = PlaybackTarget(channel.url, playbackHeaders(channel.headers, channel.drm), channel.name)
     }
     // The "Open channels full screen" switch: go full screen as the channel starts.
-    if (settings.openChannelsFullScreen) {
-        playerFullscreen = true
-        if (!com.nuvio.app.features.player.desktop.isDesktopAppFullscreen()) toggleFullscreenAction()
-    }
+    if (settings.openChannelsFullScreen) enterPlayerFullscreen()
     // Settings → Recent group: newest first, last 30 channels.
     val recent = (listOf(channel.key) + settings.recentChannelKeys.filter {
         it != channel.key }).take(30)
@@ -1143,10 +1165,7 @@ else -> {
         selectedMovie = selectedMovie,
         onDemand = onDemand,
         fullscreen = playerFullscreen && playing != null,
-        onExitFullscreen = {
-            playerFullscreen = false
-            if (appFullscreen) toggleFullscreenAction()
-        },
+        onExitFullscreen = { exitPlayerFullscreen() },
         currentProgram = currentProgram,
         nextProgram = nextProgram,
         now = now,
@@ -1322,12 +1341,7 @@ else -> {
             onPickChannel = { selected?.let { play(it) } },
             onPlayerControlsEvent = { type, _ ->
                 if (type == "toggleFullscreen") {
-                    val entering = !playerFullscreen
-                    playerFullscreen = entering
-                    // One click on the player's fullscreen button is true fullscreen: the OS window
-                    // follows the player state (F11 on its own still just toggles the window while
-                    // keeping the navigation for browsing).
-                    if (entering != appFullscreen) toggleFullscreenAction()
+                    togglePlayerFullscreen()
                     true
                 } else {
                     false
