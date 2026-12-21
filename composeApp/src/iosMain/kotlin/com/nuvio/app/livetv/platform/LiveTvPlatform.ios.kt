@@ -173,6 +173,10 @@ actual object LiveTvPlatform {
             stream.zalloc = null
             stream.zfree = null
             stream.opaque = null
+            stream.next_in = null
+            stream.avail_in = 0u
+            stream.next_out = null
+            stream.avail_out = 0u
             val level = if (bestSpeed) 1 else Z_DEFAULT_COMPRESSION
             // windowBits = 15 + 16 = 31: gzip wrapper format.
             val init = deflateInit2(stream.ptr, level, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY)
@@ -217,6 +221,10 @@ actual object LiveTvPlatform {
             stream.zalloc = null
             stream.zfree = null
             stream.opaque = null
+            stream.next_in = null
+            stream.avail_in = 0u
+            stream.next_out = null
+            stream.avail_out = 0u
             // windowBits = 15 + 32 = 47: gzip or zlib wrapper, detected automatically.
             val init = inflateInit2(stream.ptr, 47)
             check(init == Z_OK) { "inflateInit2 failed: $init" }
@@ -225,7 +233,7 @@ actual object LiveTvPlatform {
                     stream.next_in = pinIn.addressOf(0).reinterpret()
                     stream.avail_in = bytes.size.toUInt()
                     var status: Int = Z_OK
-                    do {
+                    while (status == Z_OK) {
                         val chunk = ByteArray(64 * 1024)
                         chunk.usePinned { pinOut ->
                             stream.next_out = pinOut.addressOf(0).reinterpret()
@@ -237,7 +245,7 @@ actual object LiveTvPlatform {
                                 total += produced
                             }
                         }
-                    } while (status == Z_OK)
+                    }
                     check(status == Z_STREAM_END) { "inflate failed: $status" }
                 }
             } finally {

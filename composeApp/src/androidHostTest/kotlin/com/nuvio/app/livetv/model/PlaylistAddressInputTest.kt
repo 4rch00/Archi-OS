@@ -67,4 +67,22 @@ class PlaylistAddressInputTest {
         )
         assertEquals("http://example.test:8080", PlaylistSource.cleanXtreamServer("example.test:8080"))
     }
+
+    @Test
+    fun xtreamServerKeepsAFolderPathButDropsPastLinkEndings() {
+        assertEquals(
+            "http://example.test:8080/iptv",
+            PlaylistSource.cleanXtreamServer(
+                "http://example.test:8080/iptv/player_api.php?username=user&password=pass",
+            ),
+        )
+        assertEquals(
+            "https://example.test/iptv",
+            PlaylistSource.cleanXtreamServer("https://example.test/iptv"),
+        )
+        assertEquals(
+            "https://example.test/iptv",
+            PlaylistSource.cleanXtreamServer("https://example.test/iptv/live/user/pass/123.ts"),
+        )
+    }
 }

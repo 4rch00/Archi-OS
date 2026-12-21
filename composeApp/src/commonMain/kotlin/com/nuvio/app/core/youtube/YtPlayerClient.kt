@@ -3,6 +3,7 @@ package com.nuvio.app.core.youtube
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -194,37 +195,51 @@ object YtPlayerClient {
         val clientNameHeader: String,
         val apiKey: String,
         val userAgent: String,
-        val deviceMake: String,
-        val deviceModel: String,
+        val deviceMake: String? = null,
+        val deviceModel: String? = null,
         val osName: String,
         val osVersion: String,
         val androidSdkVersion: Int? = null,
+        val platform: String? = null,
     )
 
     private val CLIENTS = listOf(
         // Safari-identity client: unlike IOS/ANDROID_VR, its googlevideo URLs serve the entire
         // file to open-ended Range requests (what MPV sends) and are not cut off after ~60s.
+        // Keep this version/device in step with a currently accepted YouTube web client; an old
+        // version gets LOGIN_REQUIRED ("Sign in to confirm you're not a bot").
         ClientConfig(
             clientName = "VISIONOS",
-            clientVersion = "0.1",
+            clientVersion = "1.02",
             clientNameHeader = "101",
             apiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
             deviceMake = "Apple",
-            deviceModel = "RealityDevice14,1",
+            deviceModel = "RealityDevice17,1",
             osName = "visionOS",
-            osVersion = "1.3.21O771",
+            osVersion = "26.5.23O471",
+        ),
+        ClientConfig(
+            clientName = "ANDROID",
+            clientVersion = "20.10.35",
+            clientNameHeader = "3",
+            apiKey = "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
+            userAgent = "com.google.android.youtube/20.10.35 (Linux; U; Android 14; en_US) gzip",
+            osName = "Android",
+            osVersion = "14",
+            androidSdkVersion = 34,
+            platform = "MOBILE",
         ),
         ClientConfig(
             clientName = "IOS",
-            clientVersion = "20.10.4",
+            clientVersion = "20.10.1",
             clientNameHeader = "5",
             apiKey = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
-            userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)",
-            deviceMake = "Apple",
+            userAgent = "com.google.ios.youtube/20.10.1 (iPhone16,2; U; CPU iOS 17_4 like Mac OS X)",
             deviceModel = "iPhone16,2",
             osName = "iPhone",
-            osVersion = "18.3.1.22D72",
+            osVersion = "17.4.0.21E219",
+            platform = "MOBILE",
         ),
         ClientConfig(
             clientName = "ANDROID_VR",
@@ -240,18 +255,35 @@ object YtPlayerClient {
         ),
     )
 
+    private val innertubeApiKeyRegex = Regex("\"INNERTUBE_API_KEY\":\"([^\"]+)\"")
+    private val visitorDataRegex = Regex("\"VISITOR_DATA\":\"([^\"]+)\"")
+    private const val WATCH_PAGE_UA =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 " +
+            "(KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+
     @Volatile
     private var visitorData: String? = null
+
+    @Volatile
+    private var watchApiKey: String? = null
     private val visitorMutex = Mutex()
 
     /**
-     * Obtains the visitor id YouTube expects in authenticated-looking player requests. Captured
-     * once from a lightweight browse call and sent in later player requests (client context and
-     * `X-Goog-Visitor-Id`); without it most clients answer LOGIN_REQUIRED / "not a bot".
+     * Obtains the visitor id YouTube expects in authenticated-looking player requests, from the
+     * watch page (as the YouTube web player does). Without a matching visitor id most clients
+     * answer LOGIN_REQUIRED / "Sign in to confirm you're not a bot", even when the user is signed
+     * in. The watch page's current InnerTube API key is kept too.
      */
-    private suspend fun ensureVisitorData(hl: String, gl: String) {
-        if (visitorData != null) return
+    private suspend fun ensureVisitorData(
+        videoId: String,
+        hl: String,
+        gl: String,
+        forceRefresh: Boolean = false,
+    ) {
+        if (visitorData != null && !forceRefresh) return
         visitorMutex.withLock {
+            if (visitorData != null && !forceRefresh) return
+            loadWatchConfig(videoId, hl)
             if (visitorData != null) return
             val bootstrap = CLIENTS.firstOrNull { it.clientName == "ANDROID_VR" } ?: CLIENTS.last()
             try {
@@ -286,6 +318,25 @@ object YtPlayerClient {
         }
     }
 
+    private suspend fun loadWatchConfig(videoId: String, hl: String) {
+        try {
+            val response = http.get("https://www.youtube.com/watch?v=$videoId&hl=$hl") {
+                header("User-Agent", WATCH_PAGE_UA)
+                header("Accept-Language", "en-US,en;q=0.9")
+            }
+            if (response.status.value !in 200..299) return
+            val html = response.bodyAsText()
+            innertubeApiKeyRegex.find(html)?.groupValues?.getOrNull(1)
+                ?.trim()?.takeIf { it.isNotEmpty() }?.let { watchApiKey = it }
+            visitorDataRegex.find(html)?.groupValues?.getOrNull(1)
+                ?.trim()?.takeIf { it.isNotEmpty() }?.let { visitorData = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Fall through to the browse bootstrap / ordinary player attempt.
+        }
+    }
+
     /** [CLIENTS] in request order, putting [preferredClient] first when it names a known client. */
     private fun orderedClients(preferredClient: String?): List<ClientConfig> {
         val wanted = preferredClient?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return CLIENTS
@@ -306,27 +357,33 @@ object YtPlayerClient {
         val id = videoId.trim()
         if (id.isEmpty()) return Result.failure(IllegalArgumentException("videoId is blank"))
         val (hl, gl) = localeParts(localeTag)
-        ensureVisitorData(hl, gl)
+        ensureVisitorData(id, hl, gl)
 
         var firstParsed: YtPlayerResult? = null
         var lastError: Throwable? = null
-        for (client in orderedClients(preferredClient)) {
-            // VISIONOS is the only client whose stream URLs stay playable past the first
-            // minute; YouTube occasionally answers its first request with a transient
-            // LOGIN_REQUIRED/UNPLAYABLE, so give it one retry before falling back to a capped
-            // client.
-            val attempts = if (client.clientName == "VISIONOS") 2 else 1
-            for (attempt in 0 until attempts) {
-                try {
-                    val result = fetchPlayer(client, id, hl, gl)
-                    if (result.isUsable()) return Result.success(result)
-                    if (firstParsed == null) firstParsed = result
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    lastError = e
+        // A refused visitor id makes every client answer LOGIN_REQUIRED. Try once with a fresh
+        // watch-page visitor before reporting the playability error to the user.
+        for (round in 0..1) {
+            if (round > 0) ensureVisitorData(id, hl, gl, forceRefresh = true)
+            for (client in orderedClients(preferredClient)) {
+                // VISIONOS is the only client whose stream URLs stay playable past the first
+                // minute; YouTube occasionally answers its first request with a transient
+                // LOGIN_REQUIRED/UNPLAYABLE, so give it one retry before falling back to a capped
+                // client.
+                val attempts = if (client.clientName == "VISIONOS") 2 else 1
+                for (attempt in 0 until attempts) {
+                    try {
+                        val result = fetchPlayer(client, id, hl, gl)
+                        if (result.isUsable()) return Result.success(result)
+                        if (firstParsed == null) firstParsed = result
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        lastError = e
+                    }
                 }
             }
+            if (round == 0 && firstParsed == null && lastError == null) break
         }
         firstParsed?.let { return Result.success(it) }
         return Result.failure(
@@ -588,10 +645,13 @@ object YtPlayerClient {
     private suspend fun fetchPlayer(client: ClientConfig, videoId: String, hl: String, gl: String): YtPlayerResult {
         val body = playerRequestBody(client, videoId, hl, gl)
         val visitor = visitorData
-        val response = http.post("$PLAYER_ENDPOINT?prettyPrint=false&key=${client.apiKey}") {
+        val apiKey = watchApiKey ?: client.apiKey
+        val response = http.post("$PLAYER_ENDPOINT?prettyPrint=false&key=$apiKey") {
             header("User-Agent", client.userAgent)
             header("X-YouTube-Client-Name", client.clientNameHeader)
             header("X-YouTube-Client-Version", client.clientVersion)
+            header("Origin", "https://www.youtube.com")
+            header("Accept-Language", "en-US,en;q=0.9")
             visitor?.let { header("X-Goog-Visitor-Id", it) }
             contentType(ContentType.Application.Json)
             setBody(body.toString())
@@ -617,9 +677,10 @@ object YtPlayerClient {
     ): JsonObject = buildJsonObject {
         put("clientName", client.clientName)
         put("clientVersion", client.clientVersion)
-        put("deviceMake", client.deviceMake)
-        put("deviceModel", client.deviceModel)
+        client.deviceMake?.let { put("deviceMake", it) }
+        client.deviceModel?.let { put("deviceModel", it) }
         client.androidSdkVersion?.let { put("androidSdkVersion", it) }
+        client.platform?.let { put("platform", it) }
         put("osName", client.osName)
         put("osVersion", client.osVersion)
         put("hl", hl)
@@ -639,6 +700,15 @@ object YtPlayerClient {
             put("videoId", videoId)
             put("contentCheckOk", true)
             put("racyCheckOk", true)
+            put(
+                "playbackContext",
+                buildJsonObject {
+                    put(
+                        "contentPlaybackContext",
+                        buildJsonObject { put("html5Preference", "HTML5_PREF_WANTS") },
+                    )
+                },
+            )
         }
 
     /** "en-US" -> (hl=en, gl=US); missing language falls back to "en", missing region to "US". */

@@ -3206,6 +3206,9 @@ class LiveTvRepository(
         val response = http.get(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
+            // Ask for gzip explicitly: some providers compress playlists, and this keeps the
+            // response encoding predictable across Android and iOS engines.
+            header("Accept-Encoding", "gzip")
             if (etag.isNotBlank()) header("If-None-Match", etag)
             if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
         }
@@ -3246,8 +3249,15 @@ class LiveTvRepository(
         }
         val bodyBytes = raw.toByteArray()
         if (checkPlaylist) {
-            val decoded = if (isGzipBytes(bodyBytes)) LiveTvPlatform.gunzipBytes(bodyBytes) ?: bodyBytes else bodyBytes
-            notAPlaylistReason(decoded)?.let { throw NotAPlaylistException(it) }
+            if (isGzipBytes(bodyBytes)) {
+                // Decode before checking; if decompression itself fails let the normal read path
+                // report that instead of mistaking the compressed body for media.
+                LiveTvPlatform.gunzipBytes(bodyBytes)?.let { decoded ->
+                    notAPlaylistReason(decoded)?.let { throw NotAPlaylistException(it) }
+                }
+            } else {
+                notAPlaylistReason(bodyBytes)?.let { throw NotAPlaylistException(it) }
+            }
         }
         // Saved zipped: guide files (XMLTV) and big playlists shrink to about a tenth,
         // and plain guides of several hundred MB made the app take up close to 1 GB.
