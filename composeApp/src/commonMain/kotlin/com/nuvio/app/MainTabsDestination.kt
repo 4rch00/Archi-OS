@@ -25,9 +25,11 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,11 +72,33 @@ import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
 /**
- * True while the Live TV player occupies the full window. The desktop sidebar makes way for
- * it in that state only — plain F11 browsing keeps the menu available.
+ * True while a fullscreen video player owns the window (Live TV player fullscreen, or OneTube /
+ * Sports / Music video in window fullscreen). The desktop navigation makes way for it in that
+ * state only — plain F11 browsing keeps the menu available. Owner-based so overlapping players
+ * (for example the global Music host) cannot clear another screen's flag.
  */
 internal object PlayerFullscreenPlaybackState {
-    val active = mutableStateOf(false)
+    private val owners = mutableStateListOf<Any>()
+
+    val active: Boolean get() = owners.isNotEmpty()
+
+    fun set(owner: Any, active: Boolean) {
+        if (active) {
+            if (owner !in owners) owners.add(owner)
+        } else {
+            owners.remove(owner)
+        }
+    }
+}
+
+/** Marks a video player as owning fullscreen while [active] is true (and while composed). */
+@Composable
+internal fun PlayerFullscreenPlaybackEffect(active: Boolean) {
+    val owner = remember { Any() }
+    DisposableEffect(owner, active) {
+        PlayerFullscreenPlaybackState.set(owner, active)
+        onDispose { PlayerFullscreenPlaybackState.set(owner, false) }
+    }
 }
 
 @Composable
@@ -101,7 +125,7 @@ internal fun MainTabsDestination(
     val activeSection = sectionNavigation?.active
     val sectionOpen = isDesktop && activeSection != null
     val appFullscreen = isDesktop && isFullscreenActionActive()
-    val playerFullscreenPlayback = PlayerFullscreenPlaybackState.active.value
+    val playerFullscreenPlayback = PlayerFullscreenPlaybackState.active
     val selectMainTab: (AppScreenTab) -> Unit = { tab ->
         sectionNavigation?.close?.invoke()
         onTabSelected(tab)
@@ -119,10 +143,10 @@ internal fun MainTabsDestination(
         val useDesktopSidebar = isDesktop &&
             isTabletLayout &&
             !useNativeBottomTabs &&
-            !(appFullscreen && playerFullscreenPlayback) &&
+            !playerFullscreenPlayback &&
             desktopNavigationLayout == DesktopNavigationLayout.Sidebar
         val useDesktopTopBar = isDesktop &&
-            !(appFullscreen && playerFullscreenPlayback) &&
+            !playerFullscreenPlayback &&
             !useNativeBottomTabs &&
             !useDesktopSidebar &&
             activeSection != DesktopSection.MUSIC

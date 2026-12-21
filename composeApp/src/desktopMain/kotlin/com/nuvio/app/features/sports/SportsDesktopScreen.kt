@@ -61,6 +61,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -165,6 +166,13 @@ internal fun SportsDesktopScreen(
     var inlineChannel by remember { mutableStateOf<LiveChannel?>(null) }
     // Multiview: four tiles, one per slot; an empty slot is a tile still waiting for a channel.
     var multiview by remember { mutableStateOf<List<PlaybackTarget?>?>(null) }
+    // One player instance that moves between the inline card / side panel and the fullscreen
+    // branch without being rebuilt, so toggling fullscreen keeps the stream running.
+    val inlinePlayerContent = remember {
+        movableContentOf<LiveChannel, Modifier> { channel, modifier ->
+            SportsInlinePlayer(channel, modifier)
+        }
+    }
 
     var dayEvents by remember { mutableStateOf<List<SportsEvent>>(emptyList()) }
     var hubLoading by remember { mutableStateOf(false) }
@@ -358,6 +366,7 @@ internal fun SportsDesktopScreen(
     }
 
     val appFullscreen = isFullscreenActionActive()
+    com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && (inlineChannel != null || multiview != null))
     val multiFull = multiview
     if (appFullscreen && multiFull != null) {
         Box(Modifier.fillMaxSize().background(Color.Black).padding(8.dp)) {
@@ -376,7 +385,7 @@ internal fun SportsDesktopScreen(
     val fullscreenChannel = inlineChannel
     if (appFullscreen && fullscreenChannel != null) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            SportsInlinePlayer(fullscreenChannel, Modifier.fillMaxSize())
+            inlinePlayerContent(fullscreenChannel, Modifier.fillMaxSize())
             Row(
                 Modifier.align(Alignment.BottomStart).padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -481,6 +490,7 @@ internal fun SportsDesktopScreen(
                         hideVideo = showSettings,
                         onPlayGame = ::playGame,
                         onPlayChannel = { inlineChannel = it },
+                        inlinePlayer = inlinePlayerContent,
                     )
 
                     SportsMode.LEAGUE -> LeaguePane(
@@ -602,6 +612,7 @@ internal fun SportsDesktopScreen(
                             }
                         },
                         onOpenTeam = ::openTeam,
+                        inlinePlayer = inlinePlayerContent,
                     )
 
                     SportsMode.LISTINGS -> ListingsPane(
@@ -975,6 +986,7 @@ private fun HubPane(
     hideVideo: Boolean,
     onPlayGame: (SportsEvent) -> Unit,
     onPlayChannel: (LiveChannel) -> Unit,
+    inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
 ) {
     if (chip == "tables") {
         TablesPickerPane(sport = sport, onOpenLeague = onOpenLeague)
@@ -1173,6 +1185,7 @@ private fun HubPane(
                     onOpenEvent = onOpenEvent,
                     onWatch = onWatch,
                     onPlayChannel = onPlayChannel,
+                    inlinePlayer = inlinePlayer,
                 )
             }
         }
@@ -1193,6 +1206,7 @@ private fun SportsSidePanel(
     onOpenEvent: (String) -> Unit,
     onWatch: (String) -> Unit,
     onPlayChannel: (LiveChannel) -> Unit,
+    inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
 ) {
     val now = rememberNow()
     val matched = remember(spotlight?.id, channels, programs, now / 30_000L) {
@@ -1236,7 +1250,7 @@ private fun SportsSidePanel(
             contentAlignment = Alignment.BottomStart,
         ) {
             if (inlineChannel != null) {
-                SportsInlinePlayer(inlineChannel, if (hideVideo) Modifier.size(1.dp) else Modifier.fillMaxSize())
+                inlinePlayer(inlineChannel, if (hideVideo) Modifier.size(1.dp) else Modifier.fillMaxSize())
                 Row(
                     Modifier.align(Alignment.BottomStart).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2873,6 +2887,7 @@ private fun EventPane(
     onPlayHighlight: (SportsHighlightVideo) -> Unit = {},
     onBack: () -> Unit,
     onOpenTeam: (String) -> Unit,
+    inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
 ) {
     val event = data?.event
     val homeColor = sportsTeamColor(event?.homeTeam.orEmpty(), event?.homeColor, event?.homeAltColor)
@@ -2909,7 +2924,8 @@ private fun EventPane(
                     inlineChannel,
                     hideVideo,
                     onPlayGame,
-                    Modifier.fillMaxWidth().height(videoHeight),
+                    inlinePlayer = inlinePlayer,
+                    modifier = Modifier.fillMaxWidth().height(videoHeight),
                 )
                 EventScoreCard(event, hideScores, homeColor, awayColor, onOpenTeam)
                 val hasLeft = data != null && (data.stats.isNotEmpty() || data.quarters.isNotEmpty())
@@ -2971,7 +2987,7 @@ private fun EventPane(
                 EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
                     onToggleReminder, onToggleAutoSwitch, onFixChannel, onRecord, onCancelRecord)
                 recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
-                EventVideoPanel(event, inlineChannel, hideVideo, onPlayGame)
+                EventVideoPanel(event, inlineChannel, hideVideo, onPlayGame, inlinePlayer = inlinePlayer)
                 EventScoreCard(event, hideScores, homeColor, awayColor, onOpenTeam)
                 if (data != null) {
                     if (data.quarters.isNotEmpty()) {
@@ -3130,6 +3146,7 @@ private fun EventVideoPanel(
     channel: LiveChannel?,
     hideVideo: Boolean,
     onPlayGame: (SportsEvent) -> Unit,
+    inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
 ) {
     val homeColor = sportsTeamColor(event?.homeTeam.orEmpty(), event?.homeColor, event?.homeAltColor)
@@ -3151,7 +3168,7 @@ private fun EventVideoPanel(
         contentAlignment = Alignment.Center,
     ) {
         if (channel != null) {
-            SportsInlinePlayer(channel, if (hideVideo) Modifier.size(1.dp) else Modifier.fillMaxSize())
+            inlinePlayer(channel, if (hideVideo) Modifier.size(1.dp) else Modifier.fillMaxSize())
             Row(
                 Modifier.align(Alignment.BottomStart).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,

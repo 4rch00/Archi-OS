@@ -84,6 +84,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -3658,6 +3660,7 @@ private fun VideoDetailPane(
     val videoChapters = if (isLive) emptyList() else details?.chapters.orEmpty()
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val appFullscreen = isFullscreenActionActive()
+    com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && activePlayback != null)
     var subtitleDelayMs by remember { mutableStateOf(0) }
     var subtitleFontsRevision by remember { mutableStateOf(0) }
     var subtitleFontImportRequest by remember { mutableStateOf(0) }
@@ -3751,7 +3754,8 @@ private fun VideoDetailPane(
     // The player surface, drawn in the page or (window fullscreen) over the whole window.
     val playerSurface: @Composable (Modifier, Boolean) -> Unit = { surfaceModifier, fullscreen ->
         // Captured once per surface: the start position must not follow every progress update, or the player keeps re-seeking.
-        val resumeAt = remember(activePlayback?.videoUrl, fullscreen) { playbackPosition.ms }
+        // Fullscreen is deliberately not a key: the same player is moved into fullscreen, so it must not re-seek or reattach.
+        val resumeAt = remember(activePlayback?.videoUrl) { playbackPosition.ms }
         // YouTube caps one long download at ~0.5 MB/s; the proxy fetches in 10 MB pieces instead.
         val source = remember(activePlayback) { activePlayback?.let(YouTubeStreamProxy::wrapPlayback) }
         LaunchedEffect(source?.videoUrl, fullscreen) {
@@ -3764,7 +3768,7 @@ private fun VideoDetailPane(
                             sourceHeaders = source.headers,
                             modifier = surfaceModifier,
                             initialPositionMs = resumeAt,
-                            initialPositionRequestKey = "yt-resume-${selected.videoId}-$qualityRevision-$fullscreen",
+                            initialPositionRequestKey = "yt-resume-${selected.videoId}-$qualityRevision",
                             useNativeController = true,
                             playerControlsState = nativeControlsState,
                             onPlayerControlsAction = { action ->
@@ -3953,6 +3957,15 @@ private fun VideoDetailPane(
         }
     }
 
+    // The same player moves between the watch page and the fullscreen overlay (movable content keeps
+    // its controller, host and stream alive) instead of being rebuilt on every fullscreen toggle.
+    val latestPlayerSurface = rememberUpdatedState(playerSurface)
+    val movablePlayerSurface = remember(activePlayback?.videoUrl, activePlayback?.audioUrl) {
+        movableContentOf<Modifier, Boolean> { surfaceModifier, fullscreen ->
+            latestPlayerSurface.value(surfaceModifier, fullscreen)
+        }
+    }
+
     Box(modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize()) {
         Column(
@@ -3994,8 +4007,8 @@ private fun VideoDetailPane(
             val source = activePlayback
             when {
                 resolving -> CircularProgressIndicator()
-                source != null -> key(source.videoUrl, source.audioUrl) {
-                    if (!appFullscreen) playerSurface(
+                source != null -> {
+                    if (!appFullscreen) movablePlayerSurface(
                         if (shortsLayout) Modifier.width(playerHeight * 9f / 16f).fillMaxHeight().background(Color.Black) else Modifier.fillMaxSize(),
                         false,
                     )
@@ -4543,9 +4556,7 @@ private fun VideoDetailPane(
     // Window full screen: the player covers the window, with the same single player (as in Music).
     if (appFullscreen && activePlayback != null) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            key(activePlayback.videoUrl, activePlayback.audioUrl) {
-                playerSurface(Modifier.fillMaxSize(), true)
-            }
+            movablePlayerSurface(Modifier.fillMaxSize(), true)
         }
     }
     }

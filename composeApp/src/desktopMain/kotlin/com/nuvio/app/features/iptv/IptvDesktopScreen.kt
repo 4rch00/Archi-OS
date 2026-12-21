@@ -723,7 +723,10 @@ fun play(channel: LiveChannel) {
         playing = PlaybackTarget(channel.url, playbackHeaders(channel.headers, channel.drm), channel.name)
     }
     // The "Open channels full screen" switch: go full screen as the channel starts.
-    if (settings.openChannelsFullScreen) playerFullscreen = true
+    if (settings.openChannelsFullScreen) {
+        playerFullscreen = true
+        if (!com.nuvio.app.features.player.desktop.isDesktopAppFullscreen()) toggleFullscreenAction()
+    }
     // Settings → Recent group: newest first, last 30 channels.
     val recent = (listOf(channel.key) + settings.recentChannelKeys.filter {
         it != channel.key }).take(30)
@@ -797,10 +800,7 @@ fun goTab(tab: String) {
         mainScroll.animateScrollTo(0) }
 }
 val appFullscreen = isFullscreenActionActive()
-    DisposableEffect(playerFullscreen, playing) {
-        com.nuvio.app.PlayerFullscreenPlaybackState.active.value = playerFullscreen && playing != null
-        onDispose { com.nuvio.app.PlayerFullscreenPlaybackState.active.value = false }
-    }
+com.nuvio.app.PlayerFullscreenPlaybackEffect((playerFullscreen && playing != null) || (appFullscreen && multiview != null))
 val multiFull = multiview
 if (appFullscreen && multiFull != null) {
     Box(Modifier.fillMaxSize().background(Color.Black).padding(8.dp)) {
@@ -1142,7 +1142,10 @@ else -> {
         selectedMovie = selectedMovie,
         onDemand = onDemand,
         fullscreen = playerFullscreen && playing != null,
-        onExitFullscreen = { playerFullscreen = false },
+        onExitFullscreen = {
+            playerFullscreen = false
+            if (appFullscreen) toggleFullscreenAction()
+        },
         currentProgram = currentProgram,
         nextProgram = nextProgram,
         now = now,
@@ -1318,7 +1321,12 @@ else -> {
             onPickChannel = { selected?.let { play(it) } },
             onPlayerControlsEvent = { type, _ ->
                 if (type == "toggleFullscreen") {
-                    playerFullscreen = !playerFullscreen
+                    val entering = !playerFullscreen
+                    playerFullscreen = entering
+                    // One click on the player's fullscreen button is true fullscreen: the OS window
+                    // follows the player state (F11 on its own still just toggles the window while
+                    // keeping the navigation for browsing).
+                    if (entering != appFullscreen) toggleFullscreenAction()
                     true
                 } else {
                     false

@@ -496,6 +496,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
     val isLiked = likedTracks.any { it.videoId == item.videoId }
 
     val appFullscreen = isFullscreenActionActive()
+    com.nuvio.app.PlayerFullscreenPlaybackEffect(appFullscreen && showVideo)
     fun exitVideo() {
         audioResumeMs = videoPositionMs
         videoPlayback = null
