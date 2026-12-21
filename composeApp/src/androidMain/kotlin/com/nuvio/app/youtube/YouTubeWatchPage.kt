@@ -110,6 +110,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -122,7 +123,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Speed
+import com.nuvio.app.features.player.PlaybackSpeedRange
+import com.nuvio.app.features.player.PlayerSpeedPopup
+import com.nuvio.app.features.player.formatPlaybackSpeedLabel
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.compose_player_speed
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.detail_comments_title
 import nuvio.composeapp.generated.resources.music_ui_like
@@ -1035,7 +1041,17 @@ private fun WatchNextRow(item: YtItem, onClick: () -> Unit) {
 
 /** The watch page's own player: one ExoPlayer for the page, released with it. */
 internal class WatchPlayerHolder(context: android.content.Context) {
-    val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build()
+    private val appContext = context.applicationContext
+    val player: ExoPlayer = ExoPlayer.Builder(appContext).build()
+    var speed by mutableStateOf(PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed(appContext)))
+        private set
+
+    fun changeSpeed(value: Float) {
+        speed = PlaybackSpeedRange.Video.clamp(value)
+        player.playbackParameters = PlaybackParameters(speed)
+        YouTubeSettings.setPlaybackSpeed(appContext, speed)
+    }
+
     var onEnded: (() -> Unit)? = null
     var errorMessage by mutableStateOf<String?>(null)
 
@@ -1096,6 +1112,8 @@ internal class WatchPlayerHolder(context: android.content.Context) {
             return
         }
         loadedVideoId = playable.videoId
+        speed = PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed(appContext))
+        player.playbackParameters = PlaybackParameters(speed)
         errorMessage = null
         player.setMediaItem(MediaItem.fromUri(playable.url))
         val startMs = startAtMs ?: playable.startPositionMs
@@ -1292,6 +1310,7 @@ private fun WatchPlayerSurface(
         }
     }
     var selectedSub by remember(playable.videoId) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var showSpeed by remember(playable.videoId) { mutableStateOf(false) }
     var showSubtitles by remember(playable.videoId) { mutableStateOf(false) }
     val captionsOn = selectedSub != null
 
@@ -1310,8 +1329,8 @@ private fun WatchPlayerSurface(
     }
     // Fade the chrome out a few seconds after the last touch, while playing (official app does
     // the same in portrait and fullscreen; the progress line stays).
-    LaunchedEffect(playing, controlsTouch, buffering) {
-        if (playing && controlsVisible && !buffering) {
+    LaunchedEffect(playing, controlsTouch, buffering, showSpeed) {
+        if (playing && controlsVisible && !buffering && !showSpeed) {
             delay(3_000)
             if (holder.player.isPlaying) controlsVisible = false
         }
@@ -1602,6 +1621,21 @@ private fun WatchPlayerSurface(
                                 tint = Color.White,
                             )
                         }
+                    }
+                    Box {
+                        IconButton(onClick = { showSpeed = true }) {
+                            Icon(
+                                Icons.Filled.Speed,
+                                contentDescription = "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(holder.speed)}",
+                                tint = Color.White,
+                            )
+                        }
+                        PlayerSpeedPopup(
+                            visible = showSpeed,
+                            currentSpeed = holder.speed,
+                            onSpeedSelected = holder::changeSpeed,
+                            onDismiss = { showSpeed = false },
+                        )
                     }
                     IconButton(onClick = {
                         showSubtitles = true

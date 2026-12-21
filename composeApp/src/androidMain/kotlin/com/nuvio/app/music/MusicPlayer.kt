@@ -13,6 +13,7 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -25,6 +26,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionResult
+import com.nuvio.app.features.player.PlaybackSpeedRange
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.engine.data.model.artworkAt
 import com.nuvio.app.music.engine.data.model.durationMillis
@@ -560,9 +562,9 @@ object MusicPlayer {
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        val safe = speed.coerceIn(0.5f, 2.0f)
+        val safe = PlaybackSpeedRange.Music.clamp(speed)
         MusicSettings.setPlaybackSpeed(safe)
-        player?.setPlaybackSpeed(safe)
+        player?.playbackParameters = PlaybackParameters(safe)
     }
 
     fun setFadeSeconds(seconds: Int) {

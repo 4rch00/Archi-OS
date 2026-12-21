@@ -514,7 +514,10 @@ internal fun playerControlActions(
     onEpisodesClick: (() -> Unit)?,
     onChaptersClick: (() -> Unit)?,
     onNextEpisodeClick: (() -> Unit)?,
-    onSpeedClick: () -> Unit,
+    onSpeedClick: (() -> Unit)?,
+    speedPickerVisible: Boolean,
+    onSpeedSelected: (Float) -> Unit,
+    onSpeedPickerDismiss: () -> Unit,
     onResizeModeClick: () -> Unit,
     onVideoSettingsClick: (() -> Unit)?,
     onOpenInExternalPlayer: (() -> Unit)?,
@@ -621,10 +624,20 @@ internal fun playerControlActions(
                 painter = appIconPainter(AppIconResource.PlayerEpisodes),
             )
         },
-        PlayerControlAction(
-            "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
-            onSpeedClick, icon = Icons.Rounded.Speed,
-        ),
+        onSpeedClick?.let {
+            PlayerControlAction(
+                "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
+                it, icon = Icons.Rounded.Speed,
+                popup = {
+                    PlayerSpeedPopup(
+                        visible = speedPickerVisible,
+                        currentSpeed = playbackSnapshot.playbackSpeed,
+                        onSpeedSelected = onSpeedSelected,
+                        onDismiss = onSpeedPickerDismiss,
+                    )
+                },
+            )
+        },
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
             painter = appIconPainter(AppIconResource.PlayerAspectRatio),

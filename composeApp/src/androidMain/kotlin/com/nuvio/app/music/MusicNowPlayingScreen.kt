@@ -1,5 +1,7 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.features.player.PlaybackSpeedRange
+import com.nuvio.app.features.player.PlayerSpeedPopup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -68,6 +70,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
@@ -121,6 +124,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.nuvio.app.features.player.formatPlaybackSpeedLabel
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.audio.MusicBitPerfectUsb
 import com.nuvio.app.sharePlainText
@@ -150,6 +154,8 @@ internal fun MusicNowPlayingScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val state by MusicPlayer.state.collectAsState()
+    val playbackSpeed by MusicSettings.playbackSpeed.collectAsState()
+    var speedPickerVisible by remember { mutableStateOf(false) }
     val liked by MusicLibrary.liked.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
@@ -325,13 +331,15 @@ internal fun MusicNowPlayingScreen(
                 )
                 Spacer(Modifier.width(if (compact) 9.dp else 14.dp))
                 Text(
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     text = if (compact) stringResource(Res.string.music_ui_now_playing_nuvio_one_music) else kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_now_playing) },
                     color = Color.White.copy(alpha = 0.62f),
                     fontSize = if (compact) 9.sp else 11.sp,
                     letterSpacing = if (compact) 1.6.sp else 2.4.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.weight(1f))
                 if (song != null && song.localUri.isNullOrBlank()) {
                     NowHeaderButton(
                         icon = when {
@@ -382,6 +390,22 @@ internal fun MusicNowPlayingScreen(
                         },
                     )
                 }
+                Spacer(Modifier.width(8.dp))
+                Box {
+                    NowHeaderButton(
+                        icon = Icons.Default.Speed,
+                        label = "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSpeed)}",
+                        onClick = { speedPickerVisible = true }
+                    )
+                    PlayerSpeedPopup(
+                        visible = speedPickerVisible,
+                        currentSpeed = playbackSpeed,
+                        onSpeedSelected = MusicPlayer::setPlaybackSpeed,
+                        onDismiss = { speedPickerVisible = false },
+                        range = PlaybackSpeedRange.Music
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
                 NowHeaderButton(
                     icon = Icons.Default.Settings,
                     label = stringResource(Res.string.music_settings_title),

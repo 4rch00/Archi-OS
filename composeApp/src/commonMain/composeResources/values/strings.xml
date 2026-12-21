@@ -2844,6 +2844,11 @@
 <string name="compose_player_more_actions">More controls</string>
 <string name="compose_player_fewer_actions">Fewer controls</string>
 <string name="compose_player_speed">Playback speed</string>
+    <string name="player_speed_decrease">Decrease playback speed by %1$s</string>
+    <string name="player_speed_increase">Increase playback speed by %1$s</string>
+    <string name="player_speed_edit">Enter playback speed</string>
+    <string name="player_speed_apply">Apply playback speed</string>
+    <string name="player_speed_input_range">Enter a speed from %1$s to %2$s</string>
 <string name="compose_player_show_elapsed_time">Show elapsed time</string>
 <string name="compose_player_show_remaining_time">Show remaining time</string>
 <string name="compose_player_brightness">Brightness</string>
