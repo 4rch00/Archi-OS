@@ -1316,16 +1316,20 @@ private fun IosReadyPlayer(
         }
     }
 
+    // The HLS master playlist carries muxed 1080p H.264 + AAC variants in small segment requests,
+    // avoiding YouTube's open-range throttling and fragile separate video/audio streams. A
+    // selected alternate audio track still uses the adaptive video + audio pair below.
+    val hlsUrl = urls.hlsUrl?.takeIf { it.isNotBlank() && selectedAudioTrackId == null && !casting }
     Box(modifier) {
         OneTubeVideoSurface(
-            videoUrl = urls.videoUrl,
-            audioUrl = activeAudioUrl,
+            videoUrl = hlsUrl ?: urls.videoUrl,
+            audioUrl = if (hlsUrl != null) null else activeAudioUrl,
             headers = urls.headers,
             startPositionMs = audioResumePositionMs,
             playWhenReady = playWhenReady,
             controller = controller,
             subtitles = subtitles,
-            clientName = urls.clientName,
+            clientName = if (hlsUrl != null) "HLS" else urls.clientName,
             onState = { updated ->
                 playerState = updated
                 val hasProgress = updated.positionMs > 0L && updated.durationMs > 0L

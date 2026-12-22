@@ -736,8 +736,14 @@ final class MPVPlayerViewController: UIViewController {
         // name is not a runtime property, so setting it there silently failed and left the
         // streams unbounded. Use the global `options/` path because this runs before loadfile,
         // when file-local options are not attached to the next file yet.
+        //
+        // Reconnect options matter because YouTube's CDN sometimes drops one ranged response
+        // mid-file while the separate audio file has already finished downloading; without a
+        // retry the video freezes on its last frame while audio keeps playing.
         let lavfOptions = request.boundedHttpRequests
-            ? "request_size=10485760,multiple_requests=1,short_seek_size=10485760"
+            ? "request_size=10485760,multiple_requests=1,short_seek_size=10485760," +
+                "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1," +
+                "reconnect_at_eof=1,reconnect_delay_max=2,reconnect_max_retries=5"
             : ""
         var optionCode = mpv_set_property_string(mpv, "options/stream-lavf-o", lavfOptions)
         if optionCode < 0 {
@@ -745,6 +751,14 @@ final class MPVPlayerViewController: UIViewController {
         }
         if optionCode < 0 {
             checkError(mpv_set_property_string(mpv, "stream-lavf-o", lavfOptions))
+        }
+        // YouTube HLS master playlists also offer 4K VP9 variants; keep automatic selection at
+        // 1080p H.264/AAC on mobile so decoding stays hardware-accelerated.
+        if request.urlString.contains("manifest.googlevideo.com") || request.urlString.contains("hls_variant") {
+            let hlsCode = mpv_set_property_string(mpv, "options/hls-bitrate", "5000000")
+            if hlsCode < 0 {
+                checkError(mpv_set_property_string(mpv, "hls-bitrate", "5000000"))
+            }
         }
         isPlayerLoading = true
         isPlayerEnded = false

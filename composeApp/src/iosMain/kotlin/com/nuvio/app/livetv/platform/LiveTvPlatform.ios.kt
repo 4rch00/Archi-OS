@@ -167,50 +167,12 @@ actual object LiveTvPlatform {
                 .orEmpty()
         }.getOrDefault(emptyList())
 
-    actual fun gzipBytes(bytes: ByteArray, bestSpeed: Boolean): ByteArray? = runCatching {
-        memScoped {
-            val stream = alloc<z_stream>()
-            stream.zalloc = null
-            stream.zfree = null
-            stream.opaque = null
-            stream.next_in = null
-            stream.avail_in = 0u
-            stream.next_out = null
-            stream.avail_out = 0u
-            val level = if (bestSpeed) 1 else Z_DEFAULT_COMPRESSION
-            // windowBits = 15 + 16 = 31: gzip wrapper format.
-            val init = deflateInit2(stream.ptr, level, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY)
-            check(init == Z_OK) { "deflateInit2 failed: $init" }
-            try {
-                val maxSize = maxOf(deflateBound(stream.ptr, bytes.size.toULong()).toInt() + 32, 64)
-                val output = ByteArray(maxSize)
-                val written = if (bytes.isEmpty()) {
-                    output.usePinned { pinOut ->
-                        stream.next_in = null
-                        stream.avail_in = 0u
-                        stream.next_out = pinOut.addressOf(0).reinterpret()
-                        stream.avail_out = maxSize.toUInt()
-                        deflate(stream.ptr, Z_FINISH).let { check(it == Z_STREAM_END) { "deflate failed: $it" } }
-                        maxSize - stream.avail_out.toInt()
-                    }
-                } else {
-                    bytes.usePinned { pinIn ->
-                        output.usePinned { pinOut ->
-                            stream.next_in = pinIn.addressOf(0).reinterpret()
-                            stream.avail_in = bytes.size.toUInt()
-                            stream.next_out = pinOut.addressOf(0).reinterpret()
-                            stream.avail_out = maxSize.toUInt()
-                            deflate(stream.ptr, Z_FINISH).let { check(it == Z_STREAM_END) { "deflate failed: $it" } }
-                            maxSize - stream.avail_out.toInt()
-                        }
-                    }
-                }
-                output.copyOf(written)
-            } finally {
-                deflateEnd(stream.ptr)
-            }
-        }
-    }.getOrNull()
+    actual fun gzipBytes(bytes: ByteArray, bestSpeed: Boolean): ByteArray? {
+        // Store Live TV files uncompressed on iOS. The common downloader already accepts plain
+        // bytes, and skipping zlib compression avoids an extra native encode/decode step on every
+        // playlist/guide update; gunzipBytes below still handles genuinely gzipped remote files.
+        return bytes
+    }
 
     actual fun gunzipBytes(bytes: ByteArray): ByteArray? = runCatching {
         if (bytes.isEmpty()) return@runCatching null

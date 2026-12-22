@@ -3208,9 +3208,6 @@ class LiveTvRepository(
         val response = httpGetFollowingRedirects(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
-            // Ask for gzip explicitly: some providers compress playlists, and this keeps the
-            // response encoding predictable across Android and iOS engines.
-            header("Accept-Encoding", "gzip")
             if (etag.isNotBlank()) header("If-None-Match", etag)
             if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
         }

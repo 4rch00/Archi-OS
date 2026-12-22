@@ -24,7 +24,8 @@ class OneTubeBoundedRequestsTest {
     }
 
     @Test
-    fun `non-youtube streams keep ffmpeg defaults`() {
+    fun `hls streams and non-youtube streams keep ffmpeg defaults`() {
+        assertFalse(shouldUseBoundedHttpRequests("https://manifest.googlevideo.com/api/manifest/hls_variant/x", null, "HLS"))
         assertFalse(shouldUseBoundedHttpRequests("https://provider.example/live.ts", null, null))
         assertFalse(shouldUseBoundedHttpRequests(null, null, null))
     }

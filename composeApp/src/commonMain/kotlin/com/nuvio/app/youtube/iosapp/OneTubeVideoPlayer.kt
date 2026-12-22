@@ -71,6 +71,7 @@ internal fun shouldUseBoundedHttpRequests(
     clientName: String?,
 ): Boolean {
     val client = clientName?.trim()?.uppercase()
+    if (client == "HLS") return false
     if (!client.isNullOrEmpty()) return true
     val urls = listOfNotNull(videoUrl, audioUrl).filter { it.isNotBlank() }
     if (urls.isEmpty()) return false
