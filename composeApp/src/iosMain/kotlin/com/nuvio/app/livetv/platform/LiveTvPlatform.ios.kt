@@ -39,17 +39,9 @@ import platform.posix.ftell
 import platform.posix.fwrite
 import platform.posix.rename
 import platform.posix.rewind
-import platform.zlib.Z_DEFAULT_COMPRESSION
-import platform.zlib.Z_DEFAULT_STRATEGY
-import platform.zlib.Z_DEFLATED
-import platform.zlib.Z_FINISH
 import platform.zlib.Z_NO_FLUSH
 import platform.zlib.Z_OK
 import platform.zlib.Z_STREAM_END
-import platform.zlib.deflate
-import platform.zlib.deflateBound
-import platform.zlib.deflateEnd
-import platform.zlib.deflateInit2
 import platform.zlib.inflate
 import platform.zlib.inflateEnd
 import platform.zlib.inflateInit2
