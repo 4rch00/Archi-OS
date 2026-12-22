@@ -73,6 +73,28 @@ class OneTubePlaybackUrlsTest {
     }
 
     @Test
+    fun `hls master playlist stays available alongside adaptive formats`() {
+        val result = YtPlayerResult(
+            videoId = "dQw4w9WgXcQ",
+            status = "OK",
+            clientName = "VISIONOS",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 Safari/605.1.15",
+            adaptiveFormats = listOf(
+                stream(137, "video/mp4; codecs=\"avc1.640028\"", "https://cdn/v1080", height = 1080),
+                stream(140, "audio/mp4; codecs=\"mp4a.40.2\"", "https://cdn/a140", bitrate = 130_000),
+            ),
+            hlsManifestUrl = "https://manifest.googlevideo.com/api/manifest/hls_variant/x",
+        )
+
+        val urls = YtPlayerClient.playbackUrlsFrom(result).getOrThrow()
+
+        assertEquals("https://cdn/v1080", urls.videoUrl)
+        assertEquals("https://cdn/a140", urls.audioUrl)
+        assertEquals("https://manifest.googlevideo.com/api/manifest/hls_variant/x", urls.hlsUrl)
+        assertEquals("VISIONOS", urls.clientName)
+    }
+
+    @Test
     fun `a response without a user agent has no forced header`() {
         val result = YtPlayerResult(
             videoId = "dQw4w9WgXcQ",
