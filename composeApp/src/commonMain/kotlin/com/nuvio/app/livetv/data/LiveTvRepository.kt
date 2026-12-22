@@ -3771,6 +3771,8 @@ class LiveTvRepository(
             if (k == 0) continue
             n += k
         }
+        // The response may carry much more than the probe window: stop it instead of leaving it open.
+        runCatching { channel.cancel(null) }
         buf.decodeToString(0, n)
     }.getOrNull()
 
