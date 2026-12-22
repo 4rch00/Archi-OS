@@ -58,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -1831,6 +1833,12 @@ private fun LtvPlaylistCard(
 
 // ---- Settings tab ------------------------------------------------------------
 
+private fun liveTvReportText(): String = buildString {
+    appendLine(LiveTvLoadReport.buildLine)
+    appendLine(LiveTvLoadReport.deviceLine)
+    append(LiveTvLoadReport.shortText(limit = 8_000))
+}
+
 @Composable
 private fun IosLiveTvSettingsTab(
     settings: LiveTvSettings,
@@ -1856,6 +1864,7 @@ private fun IosLiveTvSettingsTab(
 ) {
     val session = remember { IosLiveTvSession }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     val unlockedGroups by session.unlockedGroups.collectAsState()
     var pinStep by remember { mutableStateOf<String?>(null) }
 
@@ -2136,16 +2145,21 @@ private fun IosLiveTvSettingsTab(
             LtvInfoRow(title = "Live TV kit", value = LiveTvLoadReport.KIT_STAMP)
             LtvDivider()
             LtvActionRow(
+                title = "Copy Live TV report",
+                description = "Copy the latest Live TV download steps, redirects and errors to the clipboard. Links and logins are not included.",
+                actionText = "Copy",
+                onAction = {
+                    clipboard.setText(AnnotatedString(liveTvReportText()))
+                    onNotify("Live TV report copied.", false)
+                },
+            )
+            LtvDivider()
+            LtvActionRow(
                 title = "Share Live TV report",
                 description = "Share the latest Live TV download steps, redirects and errors. Links and logins are not included.",
                 actionText = "Share",
                 onAction = {
-                    val report = buildString {
-                        appendLine(LiveTvLoadReport.buildLine)
-                        appendLine(LiveTvLoadReport.deviceLine)
-                        append(LiveTvLoadReport.shortText(limit = 8_000))
-                    }
-                    runCatching { shareMusicText(report, "Live TV report") }
+                    runCatching { shareMusicText(liveTvReportText(), "Live TV report") }
                         .onFailure { onNotify("Couldn't open the share sheet.", true) }
                 },
             )

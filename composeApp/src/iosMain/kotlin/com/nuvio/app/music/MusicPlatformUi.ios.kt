@@ -38,12 +38,16 @@ import kotlinx.coroutines.launch
 import platform.Foundation.NSError
 import platform.Foundation.NSHTTPCookie
 import platform.Foundation.NSMutableURLRequest
+import platform.Foundation.NSThread
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
-import platform.UIKit.NSTextAlignmentCenter
 import platform.UIKit.UIAction
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.UIPasteboard
+import platform.UIKit.UISceneActivationStateForegroundActive
+import platform.UIKit.UIWindowScene
+import platform.UIKit.popoverPresentationController
 import platform.UIKit.UIBarButtonItem
 import platform.UIKit.UIButton
 import platform.UIKit.UIButtonTypeSystem
@@ -79,11 +83,46 @@ actual fun KeepMusicScreenAwake(enabled: Boolean) {
 }
 
 actual fun shareMusicText(text: String, chooserTitle: String) {
-    runCatching {
-        val root = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
-        val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
-        root.presentViewController(sheet, animated = true, completion = null)
+    val present = {
+        runCatching {
+            val presenter = topMostViewController()
+            if (presenter == null) {
+                // No window to present from: keep the text available rather than losing it.
+                UIPasteboard.generalPasteboard.string = text
+                return@runCatching
+            }
+            val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
+            // Required on iPad: an unanchored UIActivityViewController popover raises an
+            // Objective-C exception and terminates the app.
+            sheet.popoverPresentationController?.let { popover ->
+                popover.sourceView = presenter.view
+                popover.sourceRect = presenter.view.bounds.useContents {
+                    CGRectMake(size.width / 2.0, size.height / 2.0, 1.0, 1.0)
+                }
+                popover.permittedArrowDirections = 0uL
+            }
+            presenter.presentViewController(sheet, animated = true, completion = null)
+        }
     }
+    if (NSThread.isMainThread) {
+        present()
+    } else {
+        dispatch_async(dispatch_get_main_queue()) { present() }
+    }
+}
+
+private fun topMostViewController(): UIViewController? {
+    val scenes = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
+    val window = scenes
+        .firstOrNull { it.activationState == UISceneActivationStateForegroundActive && it.keyWindow != null }
+        ?.keyWindow
+        ?: scenes.firstOrNull()?.keyWindow
+        ?: UIApplication.sharedApplication.keyWindow
+    var controller = window?.rootViewController ?: return null
+    while (true) {
+        controller = controller.presentedViewController ?: break
+    }
+    return controller
 }
 
 actual fun openYouTubeActivatePage(link: String) {
