@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Pause
@@ -63,6 +62,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbDown
@@ -85,6 +85,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,21 +102,23 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
-import com.nuvio.app.features.youtube.WatchFullscreenState
+import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.features.player.PlaybackSpeedRange
+import com.nuvio.app.features.player.PlayerSpeedPopup
+import com.nuvio.app.features.player.formatPlaybackSpeedLabel
+import com.nuvio.app.features.youtube.YouTubePlayRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -124,6 +127,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
+import nuvio.composeapp.generated.resources.compose_player_speed
 import nuvio.composeapp.generated.resources.detail_comments_title
 import nuvio.composeapp.generated.resources.music_ui_like
 import nuvio.composeapp.generated.resources.player_cast
@@ -158,8 +162,8 @@ private val WatchMuted = Color(0xFFAAAAAA)
 /**
  * The watch page, as in the official YouTube app: the player pinned at the top with the title,
  * channel, actions, description, comments and what to play next scrolling underneath it.
- * Tapping a video in the feed lands here instead of straight in the fullscreen player; the
- * fullscreen button expands this same player in place (it never pauses) and locks to landscape.
+ * The inline player is portrait-only for continuous browsing; tapping fullscreen or turning the
+ * phone to landscape hands the stream to the app's full-screen player.
  */
 @Composable
 internal fun YouTubeWatchPage(
@@ -167,11 +171,13 @@ internal fun YouTubeWatchPage(
     queue: List<YtItem>,
     holder: WatchPlayerHolder,
     feedVm: YouTubeViewModel,
+    onPlay: (YouTubePlayRequest) -> Unit,
     onClose: () -> Unit,
     onSwitchVideo: (YtItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current.applicationContext
+    val screenActive = LocalScreenActive.current
     val vm: YouTubePlayerViewModel = viewModel(key = "yt-watch-${playable.videoId}") { YouTubePlayerViewModel(context) }
     val state by vm.state.collectAsStateWithLifecycle()
     val info = state.info
@@ -187,35 +193,55 @@ internal fun YouTubeWatchPage(
     var showPlaylists by remember(playable.videoId) { mutableStateOf(false) }
     var showQuality by remember { mutableStateOf(false) }
     var openRepliesKey by remember(playable.videoId) { mutableStateOf<String?>(null) }
-    var playerFullscreen by remember { mutableStateOf(false) }
-    var autoEnteredFullscreen by remember { mutableStateOf(false) }
-
-    // While the watch page is inline the phone is held portrait: turning it landscape goes to
-    // the player's fullscreen (immersive, landscape-locked) instead of rotating the whole app.
-    // Turning back to portrait leaves fullscreen, as in the official app.
-    val activityContext = LocalContext.current
-    val activity = remember(activityContext) { activityContext.findActivity() }
-    DisposableEffect(activity, playerFullscreen) {
-        if (!playerFullscreen) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-        } else {
-            onDispose { }
+    var handedOff by remember(playable.videoId) { mutableStateOf(false) }
+    // Inline is portrait-only. Tapping fullscreen or turning the phone to landscape hands the
+    // stream to the app's full-screen player, which owns landscape, PiP, speed and lock-screen
+    // playback. The inline page stays in memory so Back returns to it.
+    val latestFullPlayerTitle = rememberUpdatedState(info?.title?.takeIf { it.isNotBlank() } ?: playable.title)
+    val openFullPlayer: (Boolean) -> Unit = { force ->
+        if (force || !handedOff) {
+            handedOff = true
+            val player = holder.player
+            val isVod = oneTubeVideoIdFromSourceUrl(playable.url) != null
+            val currentMs = player.currentPosition.coerceAtLeast(0L)
+            val saved = YouTubeProgress.localState(playable.videoId)?.first
+            val startMs = if (isVod) {
+                currentMs.takeIf { it > 0L } ?: saved?.takeIf { it > 0L } ?: playable.startPositionMs
+            } else {
+                0L
+            }
+            if (startMs >= 1_000L) {
+                YouTubeProgress.record(playable.videoId, startMs, player.duration.coerceAtLeast(0L))
+            }
+            player.pause()
+            onPlay(
+                YouTubePlayRequest(
+                    url = playable.url,
+                    title = latestFullPlayerTitle.value,
+                    poster = playable.poster,
+                    videoId = playable.videoId,
+                    startPositionMs = startMs,
+                    headers = playable.headers,
+                ),
+            )
         }
     }
-    DisposableEffect(activity) {
+    val activityContext = LocalContext.current
+    val activity = remember(activityContext) { activityContext.findActivity() }
+    // Inline stays portrait while this page is on screen; the full player sets landscape when it opens.
+    DisposableEffect(activity, screenActive) {
+        if (!screenActive) return@DisposableEffect onDispose { }
+        val previous = activity?.requestedOrientation
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose { activity?.requestedOrientation = previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    DisposableEffect(activity, playable.videoId, screenActive) {
+        if (!screenActive) return@DisposableEffect onDispose { }
         val listener = object : OrientationEventListener(context, SensorManager.SENSOR_DELAY_NORMAL) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
                 val landscape = orientation in 60..120 || orientation in 240..300
-                val portrait = orientation in 0..40 || orientation in 320..359
-                if (!playerFullscreen && landscape) {
-                    autoEnteredFullscreen = true
-                    playerFullscreen = true
-                } else if (playerFullscreen && autoEnteredFullscreen && portrait) {
-                    autoEnteredFullscreen = false
-                    playerFullscreen = false
-                }
+                if (landscape) openFullPlayer(false)
             }
         }
         if (listener.canDetectOrientation()) listener.enable()
@@ -344,36 +370,28 @@ internal fun YouTubeWatchPage(
         if (next != null) onSwitchVideo(next)
     }
 
-    if (playerFullscreen) {
-        WatchFullscreen(
-            holder = holder,
-            playable = playable,
-            chapters = info?.chapters.orEmpty(),
-            onEnded = advanceOnEnd,
-            onExit = { playerFullscreen = false },
-            onQualityClick = { showQuality = true },
-            onPreviousVideo = previousItem?.let { item -> { onSwitchVideo(item) } },
-            onNextVideo = nextItem?.let { item -> { onSwitchVideo(item) } },
-        )
-    } else {
     // The player is pinned above the scrolling column, like the official app in portrait:
     // title, actions, comments and up-next scroll underneath it; it never scrolls away.
-    Column(modifier.fillMaxSize().background(WatchBlack)) {
-        WatchPlayerSurface(
-            holder = holder,
-            playable = playable,
-            chapters = info?.chapters.orEmpty(),
-            onEnded = advanceOnEnd,
-            onFullscreen = {
-                autoEnteredFullscreen = false
-                playerFullscreen = true
-            },
-            onClose = onClose,
-            onQualityClick = { showQuality = true },
-            onPreviousVideo = previousItem?.let { item -> { onSwitchVideo(item) } },
-            onNextVideo = nextItem?.let { item -> { onSwitchVideo(item) } },
-        )
-    LazyColumn(state = watchListState, modifier = Modifier.fillMaxSize()) {
+    // Landscape is the old full-screen player; the inline player is portrait-only.
+    BoxWithConstraints(modifier = modifier.fillMaxSize().background(WatchBlack)) {
+        val landscape = maxWidth > maxHeight
+        LaunchedEffect(playable.videoId, landscape, screenActive) {
+            if (screenActive && landscape) openFullPlayer(false)
+        }
+        if (!landscape) {
+            Column(Modifier.fillMaxSize()) {
+                WatchPlayerSurface(
+                    holder = holder,
+                    playable = playable,
+                    chapters = info?.chapters.orEmpty(),
+                    onEnded = advanceOnEnd,
+                    onFullscreen = { openFullPlayer(true) },
+                    onClose = onClose,
+                    onQualityClick = { showQuality = true },
+                    onPreviousVideo = previousItem?.let { item -> { onSwitchVideo(item) } },
+                    onNextVideo = nextItem?.let { item -> { onSwitchVideo(item) } },
+                )
+                LazyColumn(state = watchListState, modifier = Modifier.fillMaxSize()) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(
@@ -634,18 +652,45 @@ internal fun YouTubeWatchPage(
             WatchNextRow(item) { onSwitchVideo(item) }
         }
         item { Spacer(Modifier.height(24.dp)) }
-    }
-    }
+                }
+            }
+        }
     }
 
-    // Back from a nested origin (e.g. system back while lists are here is handled by BackHandler above).
+    // Pause the inline player when another screen covers it, and pick playback up from YouTube's
+    // saved place when this page is visible again (e.g. back from the full-screen player).
+    LaunchedEffect(screenActive, playable.videoId, holder) {
+        val player = holder.player
+        if (!screenActive) {
+            player.pause()
+            return@LaunchedEffect
+        }
+        handedOff = false
+        val saved = YouTubeProgress.localState(playable.videoId)?.first?.takeIf { it >= 1_000L }
+        if (saved != null && kotlin.math.abs(saved - player.currentPosition.coerceAtLeast(0L)) > 2_000L) {
+            player.seekTo(saved)
+        }
+        if (player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED) {
+            player.play()
+        }
+    }
+    // Back from a nested origin / background: the player's own place wins if it moved on.
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, holder, playable.videoId) {
+    DisposableEffect(lifecycleOwner, holder, playable.videoId, screenActive) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && !playerFullscreen) {
-                val saved = YouTubeProgress.localState(playable.videoId)?.first ?: 0L
-                if (saved > holder.player.currentPosition + 15_000L) holder.player.seekTo(saved)
-                holder.player.play()
+            val player = holder.player
+            when (event) {
+                Lifecycle.Event.ON_STOP -> player.pause()
+                Lifecycle.Event.ON_RESUME -> if (screenActive) {
+                    val saved = YouTubeProgress.localState(playable.videoId)?.first ?: 0L
+                    if (saved >= 1_000L && kotlin.math.abs(saved - player.currentPosition.coerceAtLeast(0L)) > 2_000L) {
+                        player.seekTo(saved)
+                    }
+                    if (player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED) {
+                        player.play()
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -678,58 +723,6 @@ private fun Context.findActivity(): Activity? {
         current = current.baseContext
     }
     return null
-}
-
-@Composable
-private fun WatchFullscreen(
-    holder: WatchPlayerHolder,
-    playable: YtPlayable,
-    chapters: List<Pair<String, Long>>,
-    onEnded: () -> Unit = {},
-    onExit: () -> Unit,
-    onQualityClick: () -> Unit,
-    onPreviousVideo: (() -> Unit)? = null,
-    onNextVideo: (() -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
-    DisposableEffect(activity) {
-        WatchFullscreenState.active.value = true
-        val window = activity?.window
-        android.util.Log.i("WatchFullscreen", "activity=${activity?.javaClass?.simpleName} window=${window != null}")
-        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val previousOrientation = activity?.requestedOrientation
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
-        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            window?.decorView?.windowInsetsController?.hide(android.view.WindowInsets.Type.systemBars())
-        }
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        onDispose {
-            WatchFullscreenState.active.value = false
-            activity?.requestedOrientation = previousOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                window?.decorView?.windowInsetsController?.show(android.view.WindowInsets.Type.systemBars())
-            }
-            WindowCompat.setDecorFitsSystemWindows(window ?: return@onDispose, true)
-        }
-    }
-    BackHandler { onExit() }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        WatchPlayerSurface(
-            holder = holder,
-            playable = playable,
-            chapters = chapters,
-            onEnded = onEnded,
-            onFullscreen = onExit,
-            onClose = onExit,
-            onQualityClick = onQualityClick,
-            onPreviousVideo = onPreviousVideo,
-            onNextVideo = onNextVideo,
-            fullscreen = true,
-        )
-    }
 }
 
 @Composable
@@ -1038,6 +1031,15 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
         .setLoadControl(com.nuvio.app.features.player.buildOneTubeVodLoadControl())
         .build()
+    var speed by mutableStateOf(PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed()))
+        private set
+
+    fun changeSpeed(value: Float) {
+        speed = PlaybackSpeedRange.Video.clamp(value)
+        player.playbackParameters = PlaybackParameters(speed)
+        YouTubeSettings.setPlaybackSpeed(speed)
+    }
+
     var onEnded: (() -> Unit)? = null
     var errorMessage by mutableStateOf<String?>(null)
 
@@ -1098,9 +1100,20 @@ internal class WatchPlayerHolder(context: android.content.Context) {
             return
         }
         loadedVideoId = playable.videoId
+        speed = PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed())
+        player.playbackParameters = PlaybackParameters(speed)
         errorMessage = null
         player.setMediaItem(MediaItem.fromUri(playable.url))
-        val startMs = startAtMs ?: playable.startPositionMs
+        // Coming back from the app's full-screen player, resume from where YouTube last saved the
+        // video. Live streams always start live.
+        val saved = if (oneTubeVideoIdFromSourceUrl(playable.url) != null) {
+            YouTubeProgress.localState(playable.videoId)?.let { (positionMs, durationMs) ->
+                if (positionMs >= 1_000L && durationMs > 0L && positionMs < durationMs - 5_000L) positionMs else null
+            }
+        } else {
+            null
+        }
+        val startMs = startAtMs ?: saved ?: playable.startPositionMs
         if (startMs > 0L) player.seekTo(startMs)
         player.prepare()
         player.playWhenReady = true
@@ -1251,9 +1264,10 @@ internal fun WatchMiniPlayer(
 }
 
 /**
- * The inline/fullscreen player surface. Single tap toggles the chrome (which also fades out on
+ * The inline portrait player surface. Single tap toggles the chrome (which also fades out on
  * its own while playing), double-tap seeks ten seconds with a flash, and the thin red progress
  * line stays at the bottom edge even when the chrome is hidden — like the official app.
+ * The fullscreen button hands playback to the app's full-screen player.
  */
 @Composable
 private fun WatchPlayerSurface(
@@ -1266,7 +1280,6 @@ private fun WatchPlayerSurface(
     onQualityClick: () -> Unit,
     onPreviousVideo: (() -> Unit)? = null,
     onNextVideo: (() -> Unit)? = null,
-    fullscreen: Boolean = false,
 ) {
     var playing by remember(playable.videoId) { mutableStateOf(true) }
     var buffering by remember(playable.videoId) { mutableStateOf(true) }
@@ -1294,8 +1307,12 @@ private fun WatchPlayerSurface(
         }
     }
     var selectedSub by remember(playable.videoId) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var showSpeed by remember(playable.videoId) { mutableStateOf(false) }
     var showSubtitles by remember(playable.videoId) { mutableStateOf(false) }
     val captionsOn = selectedSub != null
+
+    val playerViewRef = remember(playable.videoId) { mutableStateOf<PlayerView?>(null) }
+    var zoomFilled by remember(playable.videoId) { mutableStateOf(false) }
 
     LaunchedEffect(holder, playable.videoId) {
         holder.onEnded = onEnded
@@ -1307,13 +1324,14 @@ private fun WatchPlayerSurface(
             durationMs = player.duration.coerceAtLeast(0L)
             playing = player.isPlaying
             buffering = player.playbackState == Player.STATE_BUFFERING
+            playerViewRef.value?.keepScreenOn = player.isPlaying || buffering
             delay(250)
         }
     }
     // Fade the chrome out a few seconds after the last touch, while playing (official app does
-    // the same in portrait and fullscreen; the progress line stays).
-    LaunchedEffect(playing, controlsTouch, buffering) {
-        if (playing && controlsVisible && !buffering) {
+    // the same while the progress line stays).
+    LaunchedEffect(playing, controlsTouch, buffering, showSpeed) {
+        if (playing && controlsVisible && !buffering && !showSpeed) {
             delay(3_000)
             if (holder.player.isPlaying) controlsVisible = false
         }
@@ -1325,18 +1343,14 @@ private fun WatchPlayerSurface(
         }
     }
 
-    val playerViewRef = remember(playable.videoId) { mutableStateOf<PlayerView?>(null) }
-    var zoomFilled by remember(playable.videoId) { mutableStateOf(false) }
-
     Box(
-        if (fullscreen) Modifier.fillMaxSize().background(Color.Black)
-        else Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+        Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
     ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 (android.view.LayoutInflater.from(ctx).inflate(com.nuvio.app.R.layout.player_view_texture, null) as PlayerView).apply {
-                    // TextureView (layout attr), not SurfaceView: this surface churns on
+                    // TextureView (layout attr), not SurfaceView: this surface used to churn on
                     // fullscreen/rotation transitions, and SurfaceView layer transactions race
                     // their destruction into a native crash on some devices.
                     // Keep the video's own aspect (letterbox/pillarbox) instead of stretching to fill.
@@ -1344,9 +1358,11 @@ private fun WatchPlayerSurface(
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     player = holder.player
                     playerViewRef.value = this
+                    keepScreenOn = holder.player.isPlaying || holder.player.playbackState == Player.STATE_BUFFERING
                 }
             },
             onRelease = { view ->
+                view.keepScreenOn = false
                 view.player = null
                 if (playerViewRef.value === view) playerViewRef.value = null
             },
@@ -1582,7 +1598,7 @@ private fun WatchPlayerSurface(
                     modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
                 ) {
                     Icon(
-                        if (fullscreen) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowDown,
+                        Icons.Filled.KeyboardArrowDown,
                         contentDescription = null,
                         tint = Color.White,
                     )
@@ -1604,6 +1620,21 @@ private fun WatchPlayerSurface(
                                 tint = Color.White,
                             )
                         }
+                    }
+                    Box {
+                        IconButton(onClick = { showSpeed = true }) {
+                            Icon(
+                                Icons.Filled.Speed,
+                                contentDescription = "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(holder.speed)}",
+                                tint = Color.White,
+                            )
+                        }
+                        PlayerSpeedPopup(
+                            visible = showSpeed,
+                            currentSpeed = holder.speed,
+                            onSpeedSelected = holder::changeSpeed,
+                            onDismiss = { showSpeed = false },
+                        )
                     }
                     IconButton(onClick = {
                         showSubtitles = true
@@ -1704,7 +1735,7 @@ private fun WatchPlayerSurface(
                     }
                     IconButton(onClick = onFullscreen) {
                         Icon(
-                            if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                            Icons.Filled.Fullscreen,
                             contentDescription = null,
                             tint = Color.White,
                         )
@@ -1756,66 +1787,57 @@ private fun WatchPlayerSurface(
         }
         // While casting, the Cast overlay covers the picture: the device's state and controls.
         castUi?.let { ui ->
-            val castLive = oneTubeVideoIdFromSourceUrl(playable.url) == null
             // Swallows touches so the faded player gestures underneath can't seek or zoom the phone's
             // paused picture while the overlay is up; the overlay's own buttons still get their taps.
             Box(
                 Modifier.fillMaxSize().background(Color(0xF2000000))
                     .pointerInput(Unit) { detectTapGestures(onTap = {}, onDoubleTap = {}) },
             ) {
-                if (fullscreen) {
-                    com.nuvio.app.features.cast.CastOverlay(
-                        ui = ui,
-                        title = playable.title,
-                        live = castLive,
+                // The inline surface is 16:9, shorter than the full overlay, so show the device
+                // and the essentials here; the fullscreen button hands off to the full player.
+                Column(
+                    Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        stringResource(Res.string.player_cast_casting_to, ui.deviceName),
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                } else {
-                    // The inline surface is 16:9, shorter than the full overlay, so show the device
-                    // and the essentials here; the fullscreen button opens the rest.
-                    Column(
-                        Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                    Text(
+                        playable.title,
+                        color = WatchMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ui.message?.let {
                         Text(
-                            stringResource(Res.string.player_cast_casting_to, ui.deviceName),
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            playable.title,
-                            color = WatchMuted,
+                            it,
+                            color = Color(0xFFFFB74D),
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
-                        ui.message?.let {
-                            Text(
-                                it,
-                                color = Color(0xFFFFB74D),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { com.nuvio.app.features.cast.CastHost.togglePlayback?.invoke() }) {
+                            Icon(
+                                if (ui.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { com.nuvio.app.features.cast.CastHost.togglePlayback?.invoke() }) {
-                                Icon(
-                                    if (ui.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                )
-                            }
-                            TextButton(onClick = { com.nuvio.app.features.cast.CastHost.stop?.invoke() }) {
-                                Text("Stop casting", color = Color(0xFFFF6B6B))
-                            }
+                        TextButton(onClick = { com.nuvio.app.features.cast.CastHost.stop?.invoke() }) {
+                            Text("Stop casting", color = Color(0xFFFF6B6B))
                         }
                     }
-                    IconButton(onClick = onFullscreen, modifier = Modifier.align(Alignment.BottomEnd)) {
-                        Icon(Icons.Filled.Fullscreen, contentDescription = null, tint = Color.White)
-                    }
+                }
+                IconButton(onClick = onFullscreen, modifier = Modifier.align(Alignment.BottomEnd)) {
+                    Icon(Icons.Filled.Fullscreen, contentDescription = null, tint = Color.White)
                 }
             }
         }

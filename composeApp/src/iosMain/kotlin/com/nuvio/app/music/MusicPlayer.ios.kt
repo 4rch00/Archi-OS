@@ -3,6 +3,7 @@ package com.nuvio.app.music
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.youtube.YtPlayerClient
 import com.nuvio.app.core.youtube.YtStreamFormat
+import com.nuvio.app.features.player.PlaybackSpeedRange
 import com.nuvio.app.music.engine.data.YtMusicRepository
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.engine.data.model.durationMillis
@@ -560,14 +561,14 @@ actual object MusicPlayer {
     }
 
     actual fun setPlaybackSpeed(speed: Float) {
-        val safe = speed.coerceIn(0.5f, 2.0f)
+        val safe = PlaybackSpeedRange.Music.clamp(speed)
         MusicSettings.setPlaybackSpeed(safe)
         val p = avPlayer ?: return
         if (p.rate > 0f) p.rate = safe
     }
 
     private fun applyPlaybackSpeed(p: AVPlayer) {
-        val speed = MusicSettings.playbackSpeed.value.coerceIn(0.5f, 2.0f)
+        val speed = PlaybackSpeedRange.Music.clamp(MusicSettings.playbackSpeed.value)
         if (speed != 1f) p.rate = speed
     }
 

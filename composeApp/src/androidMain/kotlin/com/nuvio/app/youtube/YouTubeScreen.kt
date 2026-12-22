@@ -86,6 +86,28 @@ import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.features.youtube.YouTubePlayRequest
 import nuvio.composeapp.generated.resources.*
 
+/**
+ * Remembers the inline watch page across a trip to the app's full-screen player. The YouTube tab
+ * is rebuilt when the player route is popped, so without this returning from fullscreen or
+ * landscape would drop back on the feed instead of the video that was playing.
+ */
+internal object YouTubeInlineWatchMemory {
+    var playable: YtPlayable? = null
+    var queue: List<YtItem> = emptyList()
+}
+
+private fun youTubeFullPlayerRequest(
+    playable: YtPlayable,
+    startPositionMs: Long = playable.startPositionMs,
+): YouTubePlayRequest = YouTubePlayRequest(
+    url = playable.url,
+    title = playable.title,
+    poster = playable.poster,
+    videoId = playable.videoId,
+    startPositionMs = startPositionMs,
+    headers = playable.headers,
+)
+
 /** The YouTube page: feeds, search and sign-in, laid out for touch. Playing hands off to Nuvio's own player. */
 @Composable
 fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) -> Unit) {
@@ -120,8 +142,8 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
     BackHandler(enabled = vm.canGoBack) { vm.back() }
 
-    var watchPlayable by remember { mutableStateOf<YtPlayable?>(null) }
-    var watchQueue by remember { mutableStateOf<List<YtItem>>(emptyList()) }
+    var watchPlayable by remember { mutableStateOf(YouTubeInlineWatchMemory.playable) }
+    var watchQueue by remember { mutableStateOf(YouTubeInlineWatchMemory.queue) }
     // One player for the watch page and its miniplayer; closing the page minimizes into the
     // miniplayer instead of stopping, like the official app.
     var miniPlayable by remember { mutableStateOf<YtPlayable?>(null) }
@@ -134,10 +156,15 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
             if (item.isShorts || YouTubeSettings.legacyWatchPage()) {
                 // Shorts keep the fullscreen vertical player, like the official app's shorts viewer.
                 // The old watch page setting hands every video off to the full player instead.
-                onPlay(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, p.startPositionMs))
+                YouTubeInlineWatchMemory.playable = null
+                YouTubeInlineWatchMemory.queue = emptyList()
+                onPlay(youTubeFullPlayerRequest(p))
             } else {
+                miniPlayable = null
                 watchQueue = from
                 watchPlayable = p
+                YouTubeInlineWatchMemory.playable = p
+                YouTubeInlineWatchMemory.queue = from
             }
         }
     }
@@ -156,14 +183,18 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 queue = watchQueue,
                 holder = watchHolder,
                 feedVm = vm,
+                onPlay = onPlay,
                 onClose = {
                     miniPlayable = watch
                     watchPlayable = null
+                    YouTubeInlineWatchMemory.playable = null
+                    YouTubeInlineWatchMemory.queue = emptyList()
                 },
                 onSwitchVideo = { next ->
                     vm.activate(next, watchQueue) { p ->
                         YouTubeProgress.remember(p.videoId, p.title, p.poster)
                         watchPlayable = p
+                        YouTubeInlineWatchMemory.playable = p
                     }
                 },
                 modifier = Modifier.fillMaxSize().statusBarsPadding().padding(bottom = bottomBar),
@@ -333,10 +364,16 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
             playable = mini,
             maxWidth = maxWidth,
             maxHeight = maxHeight,
-            onExpand = { watchPlayable = mini },
+            onExpand = {
+                watchPlayable = mini
+                YouTubeInlineWatchMemory.playable = mini
+                YouTubeInlineWatchMemory.queue = watchQueue
+            },
             onCloseMini = {
                 watchHolder.stop()
                 miniPlayable = null
+                YouTubeInlineWatchMemory.playable = null
+                YouTubeInlineWatchMemory.queue = emptyList()
             },
             modifier = Modifier.align(Alignment.TopStart),
         )

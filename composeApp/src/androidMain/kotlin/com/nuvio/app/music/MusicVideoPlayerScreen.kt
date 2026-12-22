@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -82,6 +83,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -95,6 +97,9 @@ import com.nuvio.app.R
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.nuvio.app.features.player.PlaybackSpeedRange
+import com.nuvio.app.features.player.PlayerSpeedPopup
+import com.nuvio.app.features.player.formatPlaybackSpeedLabel
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -132,6 +137,8 @@ internal actual fun MusicVideoPlayerScreen(
     val lyricsViewModel: MusicLyricsViewModel = viewModel { MusicLyricsViewModel() }
     val lyricsState by lyricsViewModel.state.collectAsState()
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    val playbackSpeed by MusicSettings.playbackSpeed.collectAsState()
+    var speedPickerVisible by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val videoErrorLabel = stringResource(Res.string.music_ui_this_music_video_couldn_t_be_played)
@@ -272,10 +279,15 @@ internal actual fun MusicVideoPlayerScreen(
                 })
             }
         player = exo
+        exo.playbackParameters = PlaybackParameters(MusicSettings.playbackSpeed.value)
         exo.setMediaItem(MediaItem.fromUri(stream.url))
         exo.prepare()
         if (startPositionMs > 0L) exo.seekTo(startPositionMs)
         exo.playWhenReady = true
+    }
+
+    LaunchedEffect(player, playbackSpeed) {
+        player?.playbackParameters = PlaybackParameters(playbackSpeed)
     }
 
     LaunchedEffect(player) {
@@ -336,8 +348,8 @@ internal actual fun MusicVideoPlayerScreen(
     }
 
     // Controls fade away while the video plays; any touch brings them back.
-    LaunchedEffect(controlsVisible, controlsTick, isPlaying, loading, error, showQueue, showLyrics, minimized) {
-        if (minimized || !controlsVisible || showQueue || showLyrics || loading || error != null ||
+    LaunchedEffect(controlsVisible, controlsTick, isPlaying, loading, error, showQueue, showLyrics, minimized, speedPickerVisible) {
+        if (speedPickerVisible || minimized || !controlsVisible || showQueue || showLyrics || loading || error != null ||
             !isPlaying
         ) {
             return@LaunchedEffect
@@ -462,6 +474,20 @@ internal actual fun MusicVideoPlayerScreen(
                     fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box {
+                VideoCircleButton(
+                    icon = Icons.Default.Speed,
+                    label = "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSpeed)}",
+                    onClick = { speedPickerVisible = true }
+                )
+                PlayerSpeedPopup(
+                    visible = speedPickerVisible,
+                    currentSpeed = playbackSpeed,
+                    onSpeedSelected = MusicPlayer::setPlaybackSpeed,
+                    onDismiss = { speedPickerVisible = false },
+                    range = PlaybackSpeedRange.Music
                 )
             }
             VideoCircleButton(

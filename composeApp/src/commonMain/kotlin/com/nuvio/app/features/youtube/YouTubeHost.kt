@@ -10,6 +10,10 @@ data class YouTubePlayRequest(
     val poster: String?,
     val videoId: String,
     val startPositionMs: Long = 0L,
+    /** Separate audio track for adaptive streams (null for muxed/HLS streams). */
+    val audioUrl: String? = null,
+    /** Request headers the stream URLs were issued against (e.g. the YouTube client User-Agent). */
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /** A video started in OneTube, shown in the YouTube Continue Watching row on Home. */

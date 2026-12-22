@@ -1,11 +1,14 @@
 package com.nuvio.app.music
 
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.player.PlaybackSpeedRange
+import com.nuvio.app.features.player.PlaybackSpeedSelector
 import com.nuvio.app.features.settings.DownloadLocationPicker
 import com.nuvio.app.features.settings.formatUriForDisplay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -258,15 +261,33 @@ internal fun MusicSettingsScreen(onClose: () -> Unit) {
                 }
 
                 item(key = "sound-label") { SettingsSection(stringResource(Res.string.music_settings_section_sound)) }
-                val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
                 item(key = "playback-speed") {
-                    SettingsSelector(
-                        title = stringResource(Res.string.music_settings_playback_speed),
-                        detail = stringResource(Res.string.music_settings_playback_speed_detail),
-                        options = speeds.map(::speedLabel),
-                        selectedIndex = speeds.indexOf(playbackSpeed).coerceAtLeast(0),
-                        onSelect = { MusicPlayer.setPlaybackSpeed(speeds[it]) }
-                    )
+                    var focused by remember { mutableStateOf(false) }
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .settingsSelectorSurface(focused)
+                            .onFocusChanged { focused = it.hasFocus }
+                            .focusGroup()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.music_settings_playback_speed),
+                            color = MusicPalette.text,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(Res.string.music_settings_playback_speed_detail),
+                            color = MusicPalette.textMuted,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        PlaybackSpeedSelector(playbackSpeed, PlaybackSpeedRange.Music, MusicPlayer::setPlaybackSpeed)
+                    }
                 }
                 item(key = "equalizer") {
                     SettingsSelector(
@@ -514,6 +535,17 @@ private fun SettingsSection(title: String) {
     )
 }
 
+private fun Modifier.settingsSelectorSurface(focused: Boolean): Modifier {
+    val shape = RoundedCornerShape(12.dp)
+    return clip(shape)
+        .background(if (focused) MusicPalette.surfaceFocused else MusicPalette.surface.copy(alpha = 0.55f))
+        .border(
+            width = if (focused) 2.dp else 1.dp,
+            color = if (focused) MusicPalette.text else MusicPalette.border.copy(alpha = 0.55f),
+            shape = shape
+        )
+}
+
 /**
  * One focus target per setting. Left/Right (or Center) changes the value, Up/Down moves
  * between rows. The current value is the only option shown, keeping the list compact.
@@ -539,15 +571,7 @@ private fun SettingsSelector(
         modifier
             .fillMaxWidth()
             .height(64.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (focused) MusicPalette.surfaceFocused else MusicPalette.surface.copy(alpha = 0.55f)
-            )
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) MusicPalette.text else MusicPalette.border.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(12.dp)
-            )
+            .settingsSelectorSurface(focused)
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -671,6 +695,3 @@ private fun SettingsCloseButton(onClick: () -> Unit, onDown: () -> Unit) {
         )
     }
 }
-
-private fun speedLabel(speed: Float): String =
-    if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x"

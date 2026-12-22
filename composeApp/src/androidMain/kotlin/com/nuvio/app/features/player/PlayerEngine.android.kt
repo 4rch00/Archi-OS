@@ -57,6 +57,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
@@ -1234,11 +1235,15 @@ private fun ExoPlayerSurface(
                     val isInPictureInPicture =
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true
                     val isFinishing = activity?.isFinishing == true
+                    // Keep playing while the screen is locked / the app is in the background so the
+                    // lock-screen controls and audio carry on; pause only once the session is gone.
+                    val hasActiveNowPlayingSession = nowPlayingController.isActive
                     InAppLogger.debug(
                         "ExoPlayer/Android",
-                        "lifecycle ON_STOP pip=$isInPictureInPicture finishing=$isFinishing positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}",
+                        "lifecycle ON_STOP pip=$isInPictureInPicture finishing=$isFinishing " +
+                            "nowPlaying=$hasActiveNowPlayingSession positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}",
                     )
-                    if (!isInPictureInPicture || isFinishing) {
+                    if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing) {
                         exoPlayer.pause()
                     }
                 }
@@ -1323,7 +1328,7 @@ private fun ExoPlayerSurface(
 
                 override fun setPlaybackSpeed(speed: Float) {
                     InAppLogger.info("ExoPlayer/Android", "control speed=$speed")
-                    exoPlayer.setPlaybackSpeed(speed)
+                    exoPlayer.playbackParameters = PlaybackParameters(speed, 1f)
                 }
 
                 override fun setVideoZoom(scale: Float) {
@@ -1760,7 +1765,8 @@ private fun LibmpvPlayerSurface(
                     val isInPictureInPicture =
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true
                     val isFinishing = activity?.isFinishing == true
-                    if (!isInPictureInPicture || isFinishing) {
+                    val hasActiveNowPlayingSession = nowPlayingController?.isActive == true
+                    if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing) {
                         view.setPaused(true)
                     }
                 }
@@ -2142,6 +2148,7 @@ private class NuvioLibmpvView(
         // Give up on a stream that stops answering after 15 seconds, so libmpv reports an error (and the app shows
         // its error message) instead of spinning on a bad channel forever.
         mpv.setOptionString("network-timeout", "15").logIfMpvError("network-timeout")
+        mpv.setOptionString("audio-pitch-correction", "yes").logIfMpvError("audio-pitch-correction")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
         if (yuv420pEnabled) {
             mpv.setOptionString("vf", "format=yuv420p")

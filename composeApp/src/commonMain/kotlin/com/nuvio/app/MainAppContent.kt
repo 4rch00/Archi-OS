@@ -1093,6 +1093,8 @@ internal fun MainAppContent(
                 profileId = activePlaybackProfileId,
                 title = request.title,
                 sourceUrl = request.url,
+                sourceAudioUrl = request.audioUrl,
+                sourceHeaders = request.headers,
                 poster = request.poster,
                 streamTitle = request.title,
                 providerName = "OneTube",

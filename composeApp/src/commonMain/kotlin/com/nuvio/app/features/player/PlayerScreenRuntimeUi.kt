@@ -714,7 +714,6 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             speedPickerVisible = showSpeedPanel,
             onSpeedSelected = { speed ->
                 setPlaybackSpeedFromPicker(speed)
-                showSpeedPanel = false
                 controlsActivityTick += 1
             },
             onSpeedPickerDismiss = {

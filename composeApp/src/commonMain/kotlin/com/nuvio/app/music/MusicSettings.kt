@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.features.player.PlaybackSpeedRange
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -185,7 +186,7 @@ object MusicSettings {
         }.getOrDefault(MusicAudioQuality.HIGH)
         _autoplay.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_AUTOPLAY, true)
         _skipSilence.value = MusicPrefs.getBoolean(PREFS_NAME, KEY_SKIP_SILENCE, false)
-        _playbackSpeed.value = MusicPrefs.getFloat(PREFS_NAME, KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
+        _playbackSpeed.value = PlaybackSpeedRange.Music.clamp(MusicPrefs.getFloat(PREFS_NAME, KEY_SPEED, 1.0f))
         _fadeSeconds.value = MusicPrefs.getInt(PREFS_NAME, KEY_FADE, 0).coerceIn(0, 4)
         _equalizerPreset.value = runCatching {
             MusicEqualizerPreset.valueOf(MusicPrefs.getString(PREFS_NAME, KEY_EQUALIZER).orEmpty())
@@ -230,7 +231,7 @@ object MusicSettings {
     }
 
     fun setPlaybackSpeed(value: Float) {
-        val safe = value.coerceIn(0.5f, 2.0f)
+        val safe = PlaybackSpeedRange.Music.clamp(value)
         _playbackSpeed.value = safe
         MusicPrefs.putFloat(PREFS_NAME, KEY_SPEED, safe)
     }
