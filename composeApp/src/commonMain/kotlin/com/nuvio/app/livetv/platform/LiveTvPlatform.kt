@@ -32,6 +32,18 @@ expect object LiveTvPlatform {
     /** Writes raw bytes atomically, creating its directory when needed; true on success. */
     fun writeBytesFile(path: String, bytes: ByteArray): Boolean
 
+    /** Appends [length] bytes of [bytes] (from [offset]) to a file, creating it and its folder when needed. */
+    fun appendBytesFile(path: String, bytes: ByteArray, offset: Int, length: Int): Boolean
+
+    /** Moves [fromPath] over [toPath] (replacing an existing file); true on success. */
+    fun replaceFile(fromPath: String, toPath: String): Boolean
+
+    /**
+     * True when downloads should be streamed straight to their file instead of being buffered in
+     * memory (iOS). Android keeps the in-memory gzip path so big guides stay compressed on disk.
+     */
+    val streamsDownloadsToDisk: Boolean
+
     /** The first [maxBytes] bytes of a file, or null when it is missing or unreadable. */
     fun readFilePrefix(path: String, maxBytes: Int): ByteArray?
 
@@ -89,6 +101,15 @@ object LiveTvFiles {
 
     fun writeBytes(name: String, bytes: ByteArray): Boolean =
         path(name)?.let { LiveTvPlatform.writeBytesFile(it, bytes) } ?: false
+
+    fun appendBytes(name: String, bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset): Boolean =
+        path(name)?.let { LiveTvPlatform.appendBytesFile(it, bytes, offset, length) } ?: false
+
+    fun replace(fromName: String, toName: String): Boolean {
+        val from = path(fromName) ?: return false
+        val to = path(toName) ?: return false
+        return LiveTvPlatform.replaceFile(from, to)
+    }
 
     fun readPrefix(name: String, maxBytes: Int): ByteArray? =
         path(name)?.let { LiveTvPlatform.readFilePrefix(it, maxBytes) }

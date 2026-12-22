@@ -1299,6 +1299,9 @@ class LiveTvRepository(
                         if (it.id == pl.id) it.copy(lastUpdatedMs = if (err == null) now else it.lastUpdatedMs, lastError = err) else it
                     }
                 }
+                if (err == null) {
+                    LIVE_REPORT.add("Playlist \"${pl.name}\": downloaded ${sizeLabel(LiveTvFiles.length(file))}")
+                }
                 if (err != null) {
                     InAppLogger.warn(TAG, "Playlist ${pl.name} failed: $err")
                     LIVE_REPORT.add("Playlist \"${pl.name}\" failed: $err" + if (pl.isXtream) " (Xtream login: server ${if (pl.xtreamServer.isBlank()) "missing" else "set"}, user ${if (pl.xtreamUsername.isBlank()) "missing" else "set"}, password ${if (pl.xtreamPassword.isBlank()) "missing" else "set"})" else "")
@@ -2486,11 +2489,13 @@ class LiveTvRepository(
             val file = playlistFile(pl.id)
             if (!LiveTvFiles.exists(file)) continue
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_reading_channels_from, pl.name) + (if (playlists.size > 1) getString(Res.string.live_tv_ui_status_step, plIndex + 1, playlists.size) else "") + "…")
+            LIVE_REPORT.add("Reading channels from \"${pl.name}\" (${sizeLabel(LiveTvFiles.length(file))})")
             val parsed = runCatching {
                 M3uParser.parse(readTextMaybeGzip(file).lineSequence()) { url -> !isVodEntry(url) }
             }
                 .onFailure { InAppLogger.warn(TAG, "Parse ${pl.name} failed: ${it.message}") }
                 .getOrNull() ?: continue
+            LIVE_REPORT.add("Playlist \"${pl.name}\": ${parsed.entries.size} channels")
             embeddedEpgUrls[pl.id] = parsed.epgUrls
             for (e in parsed.entries) {
                 val groupTitle = e.group?.ifBlank { null } ?: "Uncategorized"
@@ -3233,24 +3238,86 @@ class LiveTvRepository(
         }
         // With a label: how much has come in so far, so a big download doesn't look frozen.
         val total = response.contentLength()?.takeIf { it > 0 }
-        val raw = LiveTvDataWriter(64 * 1024)
         val channel = response.bodyAsChannel()
         val buf = ByteArray(64 * 1024)
         var read = 0L
         var shownAt = 0L
+        suspend fun showProgress() {
+            if (progressLabel == null) return
+            val now = nowMs()
+            if (now - shownAt <= 750) return
+            shownAt = now
+            setStatus(
+                loading = true,
+                message = getString(Res.string.live_tv_ui_status_progress, progressLabel) +
+                    sizeLabel(read) +
+                    (total?.let { getString(Res.string.live_tv_ui_status_of, sizeLabel(it)) } ?: "")
+            )
+        }
+
+        // iOS streams the download straight to its file (plain bytes): no multi-copy memory
+        // build-up for large playlists/guides (the old in-memory buffer grew by doubling).
+        if (LiveTvPlatform.streamsDownloadsToDisk) {
+            val tempName = "$target.download"
+            LiveTvFiles.delete(tempName)
+            val prefix = ByteArray(16 * 1024)
+            var prefixLen = 0
+            try {
+                while (true) {
+                    val n = channel.readAvailable(buf, 0, buf.size)
+                    if (n == -1) break
+                    if (n == 0) continue
+                    if (prefixLen < prefix.size) {
+                        val copy = minOf(n, prefix.size - prefixLen)
+                        buf.copyInto(prefix, prefixLen, 0, copy)
+                        prefixLen += copy
+                    }
+                    if (!LiveTvFiles.appendBytes(tempName, buf, 0, n)) error("Couldn't save the download")
+                    read += n
+                    showProgress()
+                }
+                if (read <= 0L) error("Empty response")
+                val head = prefix.copyOf(prefixLen)
+                if (checkPlaylist) {
+                    if (isGzipBytes(head)) {
+                        // Decode before checking; if decompression itself fails let the normal
+                        // read path report that instead of mistaking gzip data for media.
+                        val all = LiveTvFiles.readBytes(tempName) ?: error("Couldn't read the download")
+                        LiveTvPlatform.gunzipBytes(all)?.let { decoded ->
+                            notAPlaylistReason(decoded)?.let { throw NotAPlaylistException(it) }
+                        }
+                    } else {
+                        notAPlaylistReason(head)?.let { throw NotAPlaylistException(it) }
+                    }
+                }
+                runCatching {
+                    LiveTvFiles.write(meta, response.headers["ETag"].orEmpty() + "\n" + response.headers["Last-Modified"].orEmpty())
+                }
+                val same = LiveTvFiles.exists(target) &&
+                    LiveTvFiles.length(target) == read &&
+                    sameDecoded(target, tempName)
+                val serverDate = response.headers["Last-Modified"]?.let { " (server's date: $it)" }.orEmpty()
+                if (same) {
+                    LiveTvFiles.setLastModified(target, nowMs())
+                    reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded ${sizeLabel(read)}, same as the copy we had$serverDate") }
+                    return@withContext false
+                }
+                reportAs?.let { LIVE_REPORT.add("Guide \"$it\": downloaded, new copy ${sizeLabel(read)}$serverDate") }
+                if (!LiveTvFiles.replace(tempName, target)) error("Couldn't save the download")
+                markChanged(target)
+                return@withContext true
+            } finally {
+                LiveTvFiles.delete(tempName)
+            }
+        }
+        val raw = LiveTvDataWriter(64 * 1024)
         while (true) {
             val n = channel.readAvailable(buf, 0, buf.size)
             if (n == -1) break
             if (n == 0) continue
             raw.write(buf, 0, n)
             read += n
-            if (progressLabel != null) {
-                val now = nowMs()
-                if (now - shownAt > 750) {
-                    shownAt = now
-                    setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_progress, progressLabel) + sizeLabel(read) + (total?.let { getString(Res.string.live_tv_ui_status_of, sizeLabel(it)) } ?: ""))
-                }
-            }
+            showProgress()
         }
         val bodyBytes = raw.toByteArray()
         if (checkPlaylist) {

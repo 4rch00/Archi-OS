@@ -88,6 +88,33 @@ actual object LiveTvPlatform {
     actual fun readBytesFile(path: String): ByteArray? =
         runCatching { readBytes(path) }.getOrNull()
 
+    actual fun appendBytesFile(path: String, bytes: ByteArray, offset: Int, length: Int): Boolean = runCatching {
+        if (length <= 0) return@runCatching true
+        val parent = path.substringBeforeLast('/', "")
+        val fileManager = NSFileManager.defaultManager
+        if (parent.isNotEmpty() && !fileManager.fileExistsAtPath(parent)) {
+            fileManager.createDirectoryAtPath(parent, true, null, null)
+        }
+        val file = fopen(path, "ab") ?: return@runCatching false
+        try {
+            val wrote = bytes.usePinned { pinned ->
+                fwrite(pinned.addressOf(offset), 1.convert(), length.convert(), file)
+            }
+            wrote.toLong() == length.toLong()
+        } finally {
+            fclose(file)
+        }
+    }.getOrDefault(false)
+
+    actual fun replaceFile(fromPath: String, toPath: String): Boolean = runCatching {
+        if (!NSFileManager.defaultManager.fileExistsAtPath(fromPath)) return@runCatching false
+        rename(fromPath, toPath) == 0
+    }.getOrDefault(false)
+
+    // Stream playlist/guide downloads straight to disk on iOS: avoids holding the whole file
+    // (and its growing copies) in memory while downloading big playlists or guides.
+    actual val streamsDownloadsToDisk: Boolean = true
+
     actual fun writeBytesFile(path: String, bytes: ByteArray): Boolean = runCatching {
         val parent = path.substringBeforeLast('/', "")
         val fileManager = NSFileManager.defaultManager

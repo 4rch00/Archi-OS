@@ -67,6 +67,31 @@ actual object LiveTvPlatform {
         true
     }.getOrDefault(false)
 
+    actual fun appendBytesFile(path: String, bytes: ByteArray, offset: Int, length: Int): Boolean = runCatching {
+        if (length <= 0) return@runCatching true
+        val file = File(path)
+        val parent = file.parentFile
+        if (parent != null && !parent.exists()) parent.mkdirs()
+        java.io.FileOutputStream(file, true).use { it.write(bytes, offset, length) }
+        true
+    }.getOrDefault(false)
+
+    actual fun replaceFile(fromPath: String, toPath: String): Boolean = runCatching {
+        val from = File(fromPath)
+        if (!from.isFile) return@runCatching false
+        val to = File(toPath)
+        val parent = to.parentFile
+        if (parent != null && !parent.exists()) parent.mkdirs()
+        if (to.exists()) to.delete()
+        if (!from.renameTo(to)) {
+            from.copyTo(to, overwrite = true)
+            from.delete()
+        }
+        true
+    }.getOrDefault(false)
+
+    actual val streamsDownloadsToDisk: Boolean = false
+
     actual fun readFilePrefix(path: String, maxBytes: Int): ByteArray? = runCatching {
         val file = File(path)
         if (!file.isFile) return@runCatching null
