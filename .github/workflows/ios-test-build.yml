@@ -11,16 +11,6 @@ on:
           - Debug
           - Release
         default: Release
-      runner:
-        description: Hosted macOS runner pool (macos-15-intel is a separate pool from the arm64 ones)
-        required: true
-        type: choice
-        options:
-          - macos-26
-          - macos-15-intel
-          - macos-15
-          - macos-14
-        default: macos-26
 
 permissions:
   contents: read
@@ -32,9 +22,10 @@ concurrency:
 jobs:
   build:
     name: Build unsigned full ${{ inputs.configuration }} IPA
-    runs-on: ${{ inputs.runner }}
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
       GRADLE_OPTS: -Dfile.encoding=UTF-8
       IOS_CONFIGURATION: ${{ inputs.configuration }}
       KOTLIN_DAEMON_JVMARGS: -Xmx2048M
@@ -62,11 +53,6 @@ jobs:
           key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: |
             konan-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          xcodebuild -version
 
       - name: Verify Apple toolchain
         run: |
