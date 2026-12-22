@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import AVFoundation
+import Metal
 import Libmpv
 import ComposeApp
 
@@ -381,13 +382,37 @@ final class MPVPlayerViewController: UIViewController {
 
     // MARK: - Lifecycle
 
+    private final class WeakPlayer {
+        weak var value: MPVPlayerViewController?
+        init(_ value: MPVPlayerViewController) { self.value = value }
+    }
+
+    private static var livePlayers: [WeakPlayer] = []
+
+    /// Only one full player should hold a GPU/audio pipeline at a time; a previous watch screen
+    /// that hasn't been torn down yet can otherwise keep a second mpv/Vulkan context alive.
+    private func retireOtherPlayers() {
+        guard !feedPreviewMode else { return }
+        let others = Self.livePlayers.compactMap(\.value).filter { other in
+            other !== self && !other.feedPreviewMode && other.mpv != nil
+        }
+        Self.livePlayers.removeAll { $0.value == nil }
+        Self.livePlayers.append(WeakPlayer(self))
+        for other in others {
+            other.destroyPlayer()
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
         view.layer.masksToBounds = true
 
         metalLayer.contentsGravity = .resize
-        metalLayer.contentsScale = view.window?.screen.nativeScale ?? UIScreen.main.nativeScale
+        // Give the layer its Metal device on the main thread before mpv/MoltenVK starts; setting
+        // it from mpv's video thread races with Core Animation and can freeze presentation.
+        if metalLayer.device == nil { metalLayer.device = MTLCreateSystemDefaultDevice() }
+        metalLayer.contentsScale = renderScale()
         metalLayer.framebufferOnly = true
         metalLayer.backgroundColor = UIColor.black.cgColor
         metalLayer.wantsExtendedDynamicRangeContent = true
@@ -400,6 +425,7 @@ final class MPVPlayerViewController: UIViewController {
         }
         view.layer.addSublayer(metalLayer)
         layoutMetalLayer()
+        retireOtherPlayers()
 
         setupMpv()
         if feedPreviewMode {
@@ -538,11 +564,16 @@ final class MPVPlayerViewController: UIViewController {
         }
     }
 
+    private func renderScale() -> CGFloat {
+        let screen = view.window?.screen ?? UIScreen.main
+        return max(screen.scale, screen.nativeScale)
+    }
+
     private func layoutMetalLayer() {
         let bounds = CGRect(origin: .zero, size: externallyManagedViewSize ?? view.bounds.size)
         guard bounds.width > 1, bounds.height > 1 else { return }
 
-        let scale = view.window?.screen.nativeScale ?? UIScreen.main.nativeScale
+        let scale = renderScale()
         let drawableSize = CGSize(
             width: (bounds.width * scale).rounded(.toNearestOrAwayFromZero),
             height: (bounds.height * scale).rounded(.toNearestOrAwayFromZero)
@@ -554,7 +585,8 @@ final class MPVPlayerViewController: UIViewController {
         metalLayer.position = .zero
         metalLayer.bounds = CGRect(origin: .zero, size: bounds.size)
         pictureInPictureController?.displayLayer.frame = bounds
-        let drawableSizeChanged = drawableSize != lastAppliedDrawableSize
+        metalLayer.preferredDrawableSize = drawableSize
+        let drawableSizeChanged = drawableSize != lastAppliedDrawableSize || metalLayer.drawableSize != drawableSize
         if drawableSizeChanged {
             // mpv's moltenvk context polls drawableSize and resizes its swapchain.
             metalLayer.drawableSize = drawableSize
@@ -593,8 +625,11 @@ final class MPVPlayerViewController: UIViewController {
         checkError(mpv_set_option_string(mpv, "vulkan-queue-count", "1"))
         checkError(mpv_set_option_string(mpv, "vulkan-async-compute", "no"))
         checkError(mpv_set_option_string(mpv, "vulkan-async-transfer", "no"))
-        checkError(mpv_set_option_string(mpv, "vulkan-disable-interop", "yes"))
         checkError(mpv_set_option_string(mpv, "video-rotate", "no"))
+        // Keep mpv's read-ahead modest on phones (the defaults are larger and can pressure iOS
+        // memory, especially with OneTube feed previews or big 1080p/4K streams).
+        checkError(mpv_set_option_string(mpv, "demuxer-max-bytes", "\(64 * 1024 * 1024)"))
+        checkError(mpv_set_option_string(mpv, "demuxer-max-back-bytes", "\(32 * 1024 * 1024)"))
         checkError(mpv_set_option_string(mpv, "subs-match-os-language", "yes"))
         checkError(mpv_set_option_string(mpv, "subs-fallback", "yes"))
         configureBundledSubtitleFont()
