@@ -2134,6 +2134,21 @@ private fun IosLiveTvSettingsTab(
             )
             LtvDivider()
             LtvInfoRow(title = "Live TV kit", value = LiveTvLoadReport.KIT_STAMP)
+            LtvDivider()
+            LtvActionRow(
+                title = "Share Live TV report",
+                description = "Share the latest Live TV download steps, redirects and errors. Links and logins are not included.",
+                actionText = "Share",
+                onAction = {
+                    val report = buildString {
+                        appendLine(LiveTvLoadReport.buildLine)
+                        appendLine(LiveTvLoadReport.deviceLine)
+                        append(LiveTvLoadReport.shortText(limit = 8_000))
+                    }
+                    runCatching { shareMusicText(report, "Live TV report") }
+                        .onFailure { onNotify("Couldn't open the share sheet.", true) }
+                },
+            )
         }
         Spacer(Modifier.height(14.dp))
         Text(
