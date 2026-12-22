@@ -33,10 +33,10 @@ import com.nuvio.app.music.engine.data.platformSha1Hex
 import com.nuvio.app.music.musicRandomId
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
@@ -113,8 +113,14 @@ class LiveTvRepository(
             socketTimeoutMillis = 90_000
             requestTimeoutMillis = 10 * 60_000L
         }
+        // Keep cookies between Live TV requests like a browser or VLC does: providers hand out
+        // session/load-balancer cookies and expect them back on the next playlist or guide call.
+        install(HttpCookies)
         expectSuccess = false
-        followRedirects = true
+        // Redirects are followed explicitly in httpGetFollowingRedirects: Ktor's redirect plugin
+        // refuses HTTPS -> HTTP downgrades (common on IPTV panels) and mishandles query-only
+        // Location values (it resolves them against the parent directory instead of the path).
+        followRedirects = false
     }
 
     private val _channels = MutableStateFlow<List<LiveChannel>>(emptyList())
@@ -3708,8 +3714,11 @@ class LiveTvRepository(
     }
 
     /**
-     * GET with explicit 301/302/303/307/308 handling. Ktor's engine-level redirect handling
-     * returned the 301 to callers on iOS, so IPTV links behind a redirect failed with "HTTP 301".
+     * GET with explicit 301/302/303/307/308 handling. The Live TV client has Ktor's own redirect
+     * plugin switched off so every redirect is resolved here: HTTPS-to-HTTP downgrades (common on
+     * IPTV panels, refused by Ktor's plugin), relative and query-only Location values, and
+     * `<...>` or space-containing Location headers all work, and cookies from redirect responses
+     * are kept by the HttpCookies plugin for the next hop.
      */
     private suspend fun httpGetFollowingRedirects(
         url: String,
@@ -3721,35 +3730,48 @@ class LiveTvRepository(
             val response = http.get(current) { configure() }
             val code = response.status.value
             if (code !in REDIRECT_CODES) return response
-            val location = response.headers["Location"]?.trim()
+            val location = response.headers["Location"]
             if (location.isNullOrBlank()) return response
             if (hops >= MAX_REDIRECT_HOPS) error("Too many redirects")
             // Drain redirect responses (normally tiny) so the connection can be reused.
             runCatching { response.bodyAsText() }
-            current = resolveHttpRedirect(current, location)
+            val next = resolveHttpRedirect(current, location)
+            if (next == current) return response
+            if (hops == 0) {
+                LIVE_REPORT.add(
+                    "Redirect: HTTP $code from ${safeHost(current)} to ${safeHost(next)}"
+                )
+            }
+            current = next
             hops++
         }
     }
 
+    /** Host-only label for reports (never the path or query, which often carry a login). */
+    private fun safeHost(url: String): String =
+        runCatching { Url(url.trim()).host.lowercase().ifBlank { "unknown server" } }.getOrDefault("unknown server")
+
     /** The first [maxBytes] of [url], for a quick look at a big guide without downloading it all. */
     private suspend fun probeText(url: String, userAgent: String, maxBytes: Int = 16 * 1024): String? = runCatching {
-        http.prepareGet(url) {
+        val response = httpGetFollowingRedirects(url) {
             header("User-Agent", userAgent.ifBlank { DEFAULT_UA })
             header("Accept", "*/*")
             header("Range", "bytes=0-${maxBytes - 1}")
-        }.execute { response ->
-            if (!response.status.isSuccess()) return@execute null
-            val channel = response.bodyAsChannel()
-            val buf = ByteArray(maxBytes)
-            var n = 0
-            while (n < maxBytes) {
-                val k = channel.readAvailable(buf, n, maxBytes - n)
-                if (k == -1) break
-                if (k == 0) continue
-                n += k
-            }
-            buf.decodeToString(0, n)
         }
+        if (!response.status.isSuccess()) {
+            runCatching { response.bodyAsText() }
+            return@runCatching null
+        }
+        val channel = response.bodyAsChannel()
+        val buf = ByteArray(maxBytes)
+        var n = 0
+        while (n < maxBytes) {
+            val k = channel.readAvailable(buf, n, maxBytes - n)
+            if (k == -1) break
+            if (k == 0) continue
+            n += k
+        }
+        buf.decodeToString(0, n)
     }.getOrNull()
 
     /** Plain-English reasons for the HTTP errors people actually hit. */

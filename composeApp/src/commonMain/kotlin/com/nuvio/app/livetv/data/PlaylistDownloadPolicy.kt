@@ -54,11 +54,15 @@ internal fun playlistAgentAttempts(
 
 /**
  * Resolves an HTTP redirect `Location` (absolute, protocol-relative, root-relative or relative
- * path, query-only) against [baseUrl]. Some IPTV servers answer 301/302, and Ktor's default
- * engine handling did not follow them on iOS, so Live TV follows them explicitly.
+ * path, query-only) against [baseUrl]. Some IPTV servers answer 301/302, and Ktor's built-in
+ * redirect plugin refuses HTTPS-to-HTTP downgrades and resolves query-only locations against
+ * the directory instead of the full path, so Live TV follows redirects explicitly.
+ *
+ * Characters that are not allowed in a URL (spaces, control characters, non-ASCII text, angle
+ * brackets) are percent-encoded, the way a browser or VLC tolerates them in a Location header.
  */
 internal fun resolveHttpRedirect(baseUrl: String, location: String): String {
-    val loc = location.trim()
+    val loc = sanitizeRedirectLocation(location)
     if (loc.isEmpty()) return baseUrl
     if (loc.startsWith("http://", ignoreCase = true) || loc.startsWith("https://", ignoreCase = true)) {
         return loc
@@ -81,6 +85,39 @@ internal fun resolveHttpRedirect(baseUrl: String, location: String): String {
     val directory = path.substringBeforeLast('/', "")
     return authority + normalizeRedirectTarget("$directory/$loc")
 }
+
+/** Trims a Location header, removes the optional `<...>` wrapper and percent-encodes unsafe characters. */
+internal fun sanitizeRedirectLocation(location: String): String {
+    var raw = location.trim()
+    if (raw.length >= 2 && raw.startsWith("<") && raw.endsWith(">")) {
+        raw = raw.substring(1, raw.length - 1).trim()
+    }
+    if (raw.isEmpty()) return raw
+    val out = StringBuilder(raw.length + 16)
+    var i = 0
+    while (i < raw.length) {
+        val ch = raw[i]
+        var end = i + 1
+        if (ch.isHighSurrogate() && end < raw.length && raw[end].isLowSurrogate()) end++
+        val code = ch.code
+        val needsEncoding = code <= 0x20 || code >= 0x7F ||
+            ch == '"' || ch == '<' || ch == '>' || ch == '\\' || ch == '^' || ch == '`' || ch == '{' || ch == '|' || ch == '}'
+        if (needsEncoding) {
+            val bytes = raw.substring(i, end).encodeToByteArray()
+            for (b in bytes) {
+                out.append('%')
+                out.append(HEX_DIGITS[(b.toInt() shr 4) and 0xF])
+                out.append(HEX_DIGITS[b.toInt() and 0xF])
+            }
+        } else {
+            out.append(ch)
+        }
+        i = end
+    }
+    return out.toString()
+}
+
+private const val HEX_DIGITS = "0123456789ABCDEF"
 
 private fun normalizeRedirectTarget(raw: String): String {
     val split = raw.indexOfFirst { it == '?' || it == '#' }

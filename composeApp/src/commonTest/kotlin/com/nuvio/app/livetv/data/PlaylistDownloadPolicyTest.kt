@@ -53,4 +53,28 @@ class PlaylistDownloadPolicyTest {
         assertEquals("http://provider.test:8080/next.m3u", resolveHttpRedirect(base, "../next.m3u"))
         assertEquals("http://provider.test:8080/iptv/get.php?token=2", resolveHttpRedirect(base, "?token=2"))
     }
+
+    @Test
+    fun `https to http downgrade redirects are followed`() {
+        val base = "https://provider.test/get.php?username=u&password=p"
+        assertEquals("http://provider.test/get.php?username=u&password=p", resolveHttpRedirect(base, "http://provider.test/get.php?username=u&password=p"))
+        // A protocol-relative Location inherits the scheme of the URL that redirected (still https here).
+        assertEquals("https://provider.test:8080/live/list.m3u", resolveHttpRedirect(base, "//provider.test:8080/live/list.m3u"))
+    }
+
+    @Test
+    fun `redirect location tolerates angle brackets, spaces and non-ascii text`() {
+        assertEquals("https://cdn.test/list.m3u", resolveHttpRedirect("http://a.test/x", "<https://cdn.test/list.m3u>"))
+        assertEquals("https://cdn.test/my list.m3u", sanitizeRedirectLocation("https://cdn.test/my list.m3u").replace("%20", " "))
+        assertEquals("http://a.test/a%20b/c.m3u", resolveHttpRedirect("http://a.test/x", "/a b/c.m3u"))
+        assertEquals("https://cdn.test/caf%C3%A9.m3u", resolveHttpRedirect("https://cdn.test/x", "caf\u00e9.m3u"))
+        assertEquals("https://cdn.test/%E2%82%AC/x.m3u", resolveHttpRedirect("http://a.test/x", "https://cdn.test/\u20ac/x.m3u"))
+    }
+
+    @Test
+    fun `query only redirect keeps the redirecting path`() {
+        val base = "https://provider.test:8443/iptv/get.php?username=u"
+        assertEquals("https://provider.test:8443/iptv/get.php?token=2", resolveHttpRedirect(base, "?token=2"))
+        assertEquals("https://provider.test:8443/iptv/get.php?username=u#top", resolveHttpRedirect(base, "#top"))
+    }
 }
