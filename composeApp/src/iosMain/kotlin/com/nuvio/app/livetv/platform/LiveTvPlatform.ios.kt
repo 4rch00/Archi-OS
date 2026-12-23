@@ -225,6 +225,11 @@ actual object LiveTvPlatform {
                                 chunks.add(chunk.copyOf(produced))
                                 total += produced
                             }
+                            if (status == Z_OK && produced == 0 && stream.avail_in == 0u) {
+                                // Truncated stream: zlib should report Z_BUF_ERROR here, but never
+                                // risk spinning forever if inflate keeps saying Z_OK without progress.
+                                status = -5
+                            }
                         }
                     }
                     check(status == Z_STREAM_END) { "inflate failed: $status" }
