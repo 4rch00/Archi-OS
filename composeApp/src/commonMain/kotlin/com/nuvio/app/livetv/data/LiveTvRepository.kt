@@ -3204,6 +3204,9 @@ class LiveTvRepository(
         checkPlaylist: Boolean = false
     ): Boolean = withContext(musicIoDispatcher) {
         require(url.isNotBlank()) { "No URL set" }
+        val downloadStartedAt = nowMs()
+        val downloadLabel = reportAs?.let { "Guide \"$it\"" } ?: if (checkPlaylist) "Playlist" else null
+        downloadLabel?.let { LIVE_REPORT.add("$it download: connecting to ${safeHost(url)}") }
         // A Stalker portal's guide isn't a file on a server: it's asked for and written as XMLTV.
         if (url.startsWith(StalkerLinks.EPG_SCHEME)) {
             return@withContext downloadStalkerGuide(url.removePrefix(StalkerLinks.EPG_SCHEME), target)
@@ -3221,6 +3224,10 @@ class LiveTvRepository(
             header("Accept", "*/*")
             if (etag.isNotBlank()) header("If-None-Match", etag)
             if (lastModified.isNotBlank()) header("If-Modified-Since", lastModified)
+        }
+        downloadLabel?.let {
+            val size = response.contentLength()?.takeIf { len -> len > 0 }?.let { len -> sizeLabel(len) } ?: "size unknown"
+            LIVE_REPORT.add("$it download: HTTP ${response.status.value}, $size, headers in ${nowMs() - downloadStartedAt} ms")
         }
         if (response.status.value == 304 && LiveTvFiles.exists(target)) {
             LiveTvFiles.setLastModified(target, nowMs()) // checked again after the usual interval
@@ -3258,6 +3265,7 @@ class LiveTvRepository(
         // iOS streams the download straight to its file (plain bytes): no multi-copy memory
         // build-up for large playlists/guides (the old in-memory buffer grew by doubling).
         if (LiveTvPlatform.streamsDownloadsToDisk) {
+            downloadLabel?.let { LIVE_REPORT.add("$it download: streaming body to disk") }
             val tempName = "$target.download"
             LiveTvFiles.delete(tempName)
             val prefix = ByteArray(16 * 1024)
@@ -3266,7 +3274,10 @@ class LiveTvRepository(
                 while (true) {
                     val n = channel.readAvailable(buf, 0, buf.size)
                     if (n == -1) break
-                    if (n == 0) continue
+                    if (n == 0) {
+                        if (!channel.awaitContent()) break
+                        continue
+                    }
                     if (prefixLen < prefix.size) {
                         val copy = minOf(n, prefix.size - prefixLen)
                         buf.copyInto(prefix, prefixLen, 0, copy)
@@ -3275,6 +3286,9 @@ class LiveTvRepository(
                     if (!LiveTvFiles.appendBytes(tempName, buf, 0, n)) error("Couldn't save the download")
                     read += n
                     showProgress()
+                }
+                downloadLabel?.let {
+                    LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms")
                 }
                 if (read <= 0L) error("Empty response")
                 val head = prefix.copyOf(prefixLen)
@@ -3310,14 +3324,21 @@ class LiveTvRepository(
                 LiveTvFiles.delete(tempName)
             }
         }
+        downloadLabel?.let { LIVE_REPORT.add("$it download: buffering body in memory") }
         val raw = LiveTvDataWriter(64 * 1024)
         while (true) {
             val n = channel.readAvailable(buf, 0, buf.size)
             if (n == -1) break
-            if (n == 0) continue
+            if (n == 0) {
+                if (!channel.awaitContent()) break
+                continue
+            }
             raw.write(buf, 0, n)
             read += n
             showProgress()
+        }
+        downloadLabel?.let {
+            LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms")
         }
         val bodyBytes = raw.toByteArray()
         if (checkPlaylist) {
@@ -3835,7 +3856,10 @@ class LiveTvRepository(
         while (n < maxBytes) {
             val k = channel.readAvailable(buf, n, maxBytes - n)
             if (k == -1) break
-            if (k == 0) continue
+            if (k == 0) {
+                if (!channel.awaitContent()) break
+                continue
+            }
             n += k
         }
         // The response may carry much more than the probe window: stop it instead of leaving it open.

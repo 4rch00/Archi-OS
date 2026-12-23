@@ -591,7 +591,10 @@ class LiveTvRecorder(
                             while (currentCoroutineContext().isActive && !isStopRequested(rec.id) && nowMs() < currentStop(rec.id)) {
                                 val n = channel.readAvailable(buf, 0, buf.size)
                                 if (n < 0) break
-                                if (n == 0) continue
+                                if (n == 0) {
+                                    if (!channel.awaitContent()) break
+                                    continue
+                                }
                                 if (!sniffed) {
                                     sniffed = true
                                     // A direct MP4 file (not MPEG-TS): save it whole instead of cutting TS packets.
@@ -904,7 +907,10 @@ class LiveTvRecorder(
                         while (currentCoroutineContext().isActive && !isStopRequested(start.id) && nowMs() < currentStop(start.id)) {
                             val n = channel.readAvailable(buf, 0, buf.size)
                             if (n < 0) { ended = true; break }
-                            if (n == 0) continue
+                            if (n == 0) {
+                                if (!channel.awaitContent()) { ended = true; break }
+                                continue
+                            }
                             if (!writer.write(buf, 0, n)) error("Couldn't write to the recording folder")
                             val now = nowMs()
                             if (now - lastReport >= 5_000) {
@@ -1230,7 +1236,10 @@ class LiveTvRecorder(
                         currentCoroutineContext().ensureActive()
                         val n = channel.readAvailable(buf, 0, buf.size)
                         if (n < 0) break
-                        if (n == 0) continue
+                        if (n == 0) {
+                            if (!channel.awaitContent()) break
+                            continue
+                        }
                         if (!writer.write(buf, 0, n)) throw IllegalStateException("Couldn't save the recording piece")
                     }
                     writer.flush()

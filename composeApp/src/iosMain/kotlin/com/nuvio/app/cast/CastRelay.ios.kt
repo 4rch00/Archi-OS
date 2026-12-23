@@ -432,7 +432,10 @@ internal object IosCastRelay {
                     currentCoroutineContext().ensureActive()
                     val read = channel.readAvailable(buffer, 0, buffer.size)
                     if (read == -1) break
-                    if (read == 0) continue
+                    if (read == 0) {
+                        if (!channel.awaitContent()) break
+                        continue
+                    }
                     if (!connection.writeBytes(buffer, 0, read)) break
                 }
             }
@@ -478,7 +481,10 @@ internal object IosCastRelay {
             currentCoroutineContext().ensureActive()
             val read = channel.readAvailable(buffer, 0, buffer.size)
             if (read == -1) break
-            if (read == 0) continue
+            if (read == 0) {
+                if (!channel.awaitContent()) break
+                continue
+            }
             total += read
             if (total > limit) return null
             chunks.add(buffer.copyOf(read))

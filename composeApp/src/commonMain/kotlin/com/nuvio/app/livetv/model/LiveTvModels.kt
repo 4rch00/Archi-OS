@@ -1,12 +1,15 @@
 package com.nuvio.app.livetv.model
 
 import com.nuvio.app.core.auth.currentDeviceClientMetadata
+import com.nuvio.app.livetv.platform.LiveTvFiles
 import io.ktor.http.Url
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -906,12 +909,43 @@ object LiveTvLoadReport {
     val buildLine: String
         get() = "Build: kit $KIT_STAMP · Nuvio mobile"
 
+    /** Saved under the app's Documents folder so it is readable in Files even if the UI freezes. */
+    const val LOG_FILE = "load_report.log"
+    private const val PREVIOUS_LOG_FILE = "load_report_prev.log"
+    private val fileLock = SynchronizedObject()
+    private var fileSessionStarted = false
+
     private val startedAt = Clock.System.now().toEpochMilliseconds()
     val lines = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
     fun add(text: String) {
         val t = (Clock.System.now().toEpochMilliseconds() - startedAt) / 100 / 10.0
-        lines.value = (lines.value + "+${t}s  $text").takeLast(160)
+        val line = "+${t}s  $text"
+        lines.value = (lines.value + line).takeLast(160)
+        logToFile(line)
     }
+
+    private fun logToFile(line: String) {
+        runCatching {
+            synchronized(fileLock) {
+                val entry = "$line\n".encodeToByteArray()
+                if (!fileSessionStarted) {
+                    // Keep the previous run's file so a freeze can still be looked at after a restart.
+                    val old = LiveTvFiles.read(LOG_FILE)
+                    if (!old.isNullOrBlank()) LiveTvFiles.write(PREVIOUS_LOG_FILE, old)
+                    val header = "${buildLine}\n${deviceLine}\nsession started\n".encodeToByteArray()
+                    if (LiveTvFiles.writeBytes(LOG_FILE, header + entry)) fileSessionStarted = true
+                } else {
+                    LiveTvFiles.appendBytes(LOG_FILE, entry)
+                }
+            }
+        }
+    }
+
+    /** The current session's log file (under Documents/livetv); empty when nothing has been written yet. */
+    fun savedLog(): String = runCatching { LiveTvFiles.read(LOG_FILE).orEmpty() }.getOrDefault("")
+
+    /** The previous session's log, kept when a new session starts. */
+    fun previousLog(): String = runCatching { LiveTvFiles.read(PREVIOUS_LOG_FILE).orEmpty() }.getOrDefault("")
 
     /** The device, for the top of the short report. */
     val deviceLine: String

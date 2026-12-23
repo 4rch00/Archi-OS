@@ -585,7 +585,10 @@ class OnDemandRepository(
                     while (true) {
                         val n = channel.readAvailable(buf, 0, buf.size)
                         if (n == -1) break
-                        if (n == 0) continue
+                        if (n == 0) {
+                            if (!channel.awaitContent()) break
+                            continue
+                        }
                         chunks += buf.copyOf(n)
                         total += n
                     }

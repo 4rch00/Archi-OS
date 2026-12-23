@@ -1837,6 +1837,20 @@ private fun liveTvReportText(): String = buildString {
     appendLine(LiveTvLoadReport.buildLine)
     appendLine(LiveTvLoadReport.deviceLine)
     append(LiveTvLoadReport.shortText(limit = 8_000))
+    val saved = LiveTvLoadReport.savedLog().trim()
+    if (saved.isNotEmpty()) {
+        appendLine()
+        appendLine()
+        appendLine("Saved log (Documents/livetv/${LiveTvLoadReport.LOG_FILE}):")
+        append(saved.takeLast(12_000))
+    }
+    val previous = LiveTvLoadReport.previousLog().trim()
+    if (previous.isNotEmpty()) {
+        appendLine()
+        appendLine()
+        appendLine("Previous session log:")
+        append(previous.takeLast(12_000))
+    }
 }
 
 @Composable

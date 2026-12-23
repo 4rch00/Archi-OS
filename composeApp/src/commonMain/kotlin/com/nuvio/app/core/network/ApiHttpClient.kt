@@ -21,7 +21,10 @@ internal suspend fun readBoundedResponseBody(
         val buffer = ByteArray(minOf(8_192, maxBytes - total + 1))
         val count = channel.readAvailable(buffer, 0, buffer.size)
         if (count == -1) break
-        if (count == 0) continue
+        if (count == 0) {
+            if (!channel.awaitContent()) break
+            continue
+        }
         total += count
         if (total > maxBytes) throw IOException("Response exceeds size limit")
         chunks += buffer.copyOf(count)

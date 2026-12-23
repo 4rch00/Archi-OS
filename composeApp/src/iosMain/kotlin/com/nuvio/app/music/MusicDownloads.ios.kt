@@ -464,7 +464,10 @@ actual object MusicDownloads {
                         currentCoroutineContext().ensureActive()
                         val read = channel.readAvailable(buffer, 0, buffer.size)
                         if (read == -1) break
-                        if (read == 0) continue
+                        if (read == 0) {
+                            if (!channel.awaitContent()) break
+                            continue
+                        }
                         val wrote = buffer.usePinned { pinned ->
                             fwrite(pinned.addressOf(0), 1.convert(), read.convert(), file)
                         }.toLong()
