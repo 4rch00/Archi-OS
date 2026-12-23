@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.youtube.YouTubePlayRequest
 import nuvio.composeapp.generated.resources.*
 
@@ -149,6 +151,11 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     var miniPlayable by remember { mutableStateOf<YtPlayable?>(null) }
     val watchHolder = remember { WatchPlayerHolder(context) }
     DisposableEffect(watchHolder) { onDispose { watchHolder.release() } }
+    // Tell the player shell that the inline watch page now owns the orientation (portrait only).
+    val screenActive = LocalScreenActive.current
+    val inlineWatchVisible = watchPlayable != null && screenActive
+    SideEffect { YouTubeHost.inlineWatchActive.value = inlineWatchVisible }
+    DisposableEffect(Unit) { onDispose { YouTubeHost.inlineWatchActive.value = false } }
 
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->

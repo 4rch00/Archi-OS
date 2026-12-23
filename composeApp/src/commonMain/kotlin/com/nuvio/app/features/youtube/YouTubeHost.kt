@@ -96,4 +96,11 @@ object YouTubeHost {
 
     var screen: (@Composable (modifier: Modifier, onPlay: (YouTubePlayRequest) -> Unit) -> Unit)? = null
     val available: Boolean get() = screen != null
+
+    /**
+     * True while the Android OneTube inline watch page is on screen. The inline page is
+     * portrait-only, so the player's landscape lock must let it take over the orientation as
+     * soon as the full-screen player is popped instead of pulling it back to landscape.
+     */
+    val inlineWatchActive = androidx.compose.runtime.mutableStateOf(false)
 }

@@ -941,12 +941,28 @@ private fun ExoPlayerSurface(
                                 reportPlayerError(error)
                                 return@launch
                             }
+                            val freshHeaders = sanitizePlaybackHeaders(fresh.headers)
                             Log.i(
                                 TAG,
                                 "OneTube $oneTubeVideoId: new links from client=" +
-                                    com.nuvio.app.youtube.OneTubeStreamRefresh.clientFor(oneTubeVideoId),
+                                    com.nuvio.app.youtube.OneTubeStreamRefresh.clientFor(oneTubeVideoId) +
+                                    " requestHeaders=${InAppLogger.headerKeys(freshHeaders)}",
                             )
-                            exoPlayer.setPlaybackMediaItem(resolvedMediaItem, savedPosition.takeIf { it > 0L })
+                            // The fresh links were issued to the client that just answered, so they
+                            // need that client's User-Agent. Build the media source with its own
+                            // data source instead of the player's original request headers.
+                            val freshDataSourceFactory = PlatformPlaybackDataSourceFactory.create(
+                                context = context,
+                                defaultRequestHeaders = freshHeaders,
+                                defaultResponseHeaders = sanitizedSourceResponseHeaders,
+                                useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
+                                useLongReadTimeout = isLoopbackPlaybackSource(sourceUrl),
+                                externalSubtitles = externalSubtitles,
+                                enableLiveTvUserAgentFallback = false,
+                            )
+                            val freshMediaSource = DefaultMediaSourceFactory(freshDataSourceFactory, extractorsFactory)
+                                .createMediaSource(resolvedMediaItem)
+                            exoPlayer.setMediaSource(freshMediaSource, savedPosition.coerceAtLeast(0L))
                             exoPlayer.prepare()
                             exoPlayer.playWhenReady = true
                         }

@@ -360,7 +360,13 @@ internal fun MainAppContent(
     val topPlayerRoute = currentRoute as? PlayerRoute
     val hostedPlayerRoute = MiniPlayerController.hostedRoute(topPlayerRoute, miniPlayerHostEnabled)
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
-    if (currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
+    // While the OneTube inline watch page is back on screen it owns portrait: don't keep the
+    // full-screen player's landscape lock alive through the pop transition (that made the
+    // screen flip portrait -> landscape -> portrait on exit).
+    val inlineWatchActive = com.nuvio.app.features.youtube.YouTubeHost.inlineWatchActive.value
+    if (currentRoute is PlayerRoute ||
+        ((visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) && !inlineWatchActive)
+    ) {
         LockPlayerToLandscape()
         HidePlayerSystemBars()
     }

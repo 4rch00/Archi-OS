@@ -110,14 +110,21 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.features.player.PlaybackSpeedRange
+import com.nuvio.app.features.player.PlayerPlaybackNetworking
 import com.nuvio.app.features.player.PlayerSpeedPopup
+import com.nuvio.app.features.player.buildOneTubeVodLoadControl
 import com.nuvio.app.features.player.formatPlaybackSpeedLabel
+import com.nuvio.app.features.player.sanitizePlaybackHeaders
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.youtube.YouTubePlayRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -214,6 +221,9 @@ internal fun YouTubeWatchPage(
             return@openFullPlayer
         }
         handedOff = true
+        // The full-screen player takes over orientation immediately; don't leave the inline
+        // page's portrait claim active while the player opens in landscape.
+        YouTubeHost.inlineWatchActive.value = false
         val isVod = oneTubeVideoIdFromSourceUrl(playable.url) != null
         val currentMs = currentPlayer.currentPosition.coerceAtLeast(0L)
         val saved = YouTubeProgress.localState(playable.videoId)?.first
@@ -1110,6 +1120,37 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     private var loadedVideoId: String? = null
     private var justReturned = false
 
+    // The inline player sends the OneTube client's User-Agent (YouTube ties stream links to the
+    // client that asked for them). The factory is kept so fresh links from another client can
+    // swap the headers before the same player loads them.
+    private var inlineHttpFactory: OkHttpDataSource.Factory? = null
+    private var inlineHeaders: Map<String, String> = emptyMap()
+    private var ownsInlineNetwork = false
+
+    private fun buildInlinePlayer(headers: Map<String, String>): ExoPlayer {
+        val sanitized = sanitizePlaybackHeaders(headers)
+        val httpFactory = PlayerPlaybackNetworking.createHttpDataSourceFactory(
+            sanitized,
+            useLongReadTimeout = true,
+        )
+        inlineHttpFactory = httpFactory
+        inlineHeaders = sanitized
+        ownsInlineNetwork = true
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(appContext, httpFactory))
+        return ExoPlayer.Builder(appContext)
+            .setLoadControl(buildOneTubeVodLoadControl())
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+    }
+
+    private fun updateInlineHeaders(target: ExoPlayer, headers: Map<String, String>) {
+        if (!ownsInlineNetwork || target !== player) return
+        val sanitized = sanitizePlaybackHeaders(headers)
+        if (sanitized == inlineHeaders) return
+        inlineHeaders = sanitized
+        inlineHttpFactory?.setDefaultRequestProperties(sanitized)
+    }
+
     /** True once after a player came back from the full-screen player, so callers skip the saved seek. */
     fun consumeJustReturned(): Boolean {
         val value = justReturned
@@ -1166,7 +1207,18 @@ internal class WatchPlayerHolder(context: android.content.Context) {
                         // Only a finished video resumes at its old position; a live stream starts live.
                         val resumeAt = if (oneTubeVideoIdFromSourceUrl(fresh.url) != null) savedPosition else 0L
                         val current = player
-                        if (current != null) load(current, fresh, resumeAt) else play(fresh, startAtMs = resumeAt)
+                        if (current != null && ownsInlineNetwork) {
+                            load(current, fresh, resumeAt)
+                        } else {
+                            // A player handed back by the full-screen player uses that player's
+                            // network stack; replace it so the fresh client's headers take effect.
+                            val old = detach()
+                            if (old != null) {
+                                old.stop()
+                                old.release()
+                            }
+                            play(fresh, startAtMs = resumeAt)
+                        }
                     }
                 }
                 return
@@ -1191,6 +1243,9 @@ internal class WatchPlayerHolder(context: android.content.Context) {
         waitingUrl = null
         loadedVideoId = playable.videoId
         errorMessage = null
+        ownsInlineNetwork = false
+        inlineHttpFactory = null
+        inlineHeaders = sanitizePlaybackHeaders(playable.headers)
         speed = PlaybackSpeedRange.Video.clamp(returned.playbackParameters.speed)
         if (returned.playbackState == Player.STATE_IDLE) returned.prepare()
         returned.playWhenReady = true
@@ -1208,8 +1263,17 @@ internal class WatchPlayerHolder(context: android.content.Context) {
                 current.playWhenReady = true
                 return
             }
-            load(current, playable, startAtMs)
-            return
+            if (ownsInlineNetwork) {
+                load(current, playable, startAtMs)
+                return
+            }
+            // The player came back from the full-screen player and uses that player's network
+            // stack; rebuild it so this stream's own OneTube client headers are sent.
+            val old = detach()
+            if (old != null) {
+                old.stop()
+                old.release()
+            }
         }
         // The stream is still playing away from this page (full screen / mini player): wait for it.
         if (OneTubePlayerHandoff.isAway(playable.url)) {
@@ -1221,9 +1285,7 @@ internal class WatchPlayerHolder(context: android.content.Context) {
             com.nuvio.app.features.player.MiniPlayerController.close()
         }
         waitingUrl = null
-        val created = ExoPlayer.Builder(appContext)
-            .setLoadControl(com.nuvio.app.features.player.buildOneTubeVodLoadControl())
-            .build()
+        val created = buildInlinePlayer(playable.headers)
         attach(created)
         load(created, playable, startAtMs)
     }
@@ -1235,6 +1297,7 @@ internal class WatchPlayerHolder(context: android.content.Context) {
         speed = PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed())
         target.playbackParameters = PlaybackParameters(speed)
         errorMessage = null
+        updateInlineHeaders(target, playable.headers)
         target.setMediaItem(MediaItem.fromUri(playable.url))
         // Coming back from the app's full-screen player, resume from where YouTube last saved the
         // video. Live streams always start live.
@@ -1268,6 +1331,9 @@ internal class WatchPlayerHolder(context: android.content.Context) {
         }
         waitingUrl = null
         loadedVideoId = null
+        inlineHttpFactory = null
+        inlineHeaders = emptyMap()
+        ownsInlineNetwork = false
     }
 }
 

@@ -123,6 +123,16 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         const val LOOKUP_BUDGET_MS = 75_000L
         const val LOOKUP_TIMEOUT_MESSAGE = "OneTube took too long to find this video. Try again."
         const val PREFETCH_DELAY_MS = 250L
+
+        /**
+         * Clients the engine marks as needing a proof-of-origin token. Their plain stream URLs come
+         * back HTTP 403 in the player often enough that they are not worth trying for finished
+         * videos. Live HLS from them is still used, since that path works.
+         */
+        val BROKEN_CLIENTS = setOf(
+            "WEB", "WEB_CREATOR", "WEB_REMIX", "WEB_EMBEDDED_PLAYER", "MWEB",
+            "ANDROID_VR", "iOS", "TVHTML5_SIMPLY_EMBEDDED_PLAYER"
+        )
         const val MAX_CACHED = 24
         /** Stops endless scrolling from growing a feed without limit; plenty to browse. */
         const val MAX_ROW_ITEMS = 300
@@ -712,6 +722,9 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     /** Looks up the stream details for [videoId]; slow (several requests), so call off the main thread. */
     private fun resolveBlocking(videoId: String, title: String, thumbnail: String?): YtPlayable {
+        // Start from the default client every time. The TV client can spend 20+ seconds on its
+        // SABR/PO-token path before we switch; VISIONOS returns plain DASH quickly.
+        runCatching { service.resetPlaybackClient() }
         val startedAt = android.os.SystemClock.elapsedRealtime()
         val deadline = startedAt + LOOKUP_BUDGET_MS
         fun since() = android.os.SystemClock.elapsedRealtime() - startedAt
@@ -1015,16 +1028,32 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     private fun playable(info: MediaItemFormatInfo): Boolean {
         if (info.isUnplayable) return false
+        // Live HLS works from these clients; their URLs for finished videos usually give a 403.
+        if (!info.isLive && info.clientInfo?.clientName in BROKEN_CLIENTS) return false
         // YouTube refused this client's links earlier in the session (see OneTubeStreamRefresh).
         if (!info.isLive && OneTubeStreamRefresh.isRefused(info.clientInfo?.clientName)) return false
-        return info.containsDashFormats() || (info.isLive && info.containsHlsUrl())
+        if (info.isLive) {
+            // A live answer that only has adaptive DASH can be a dynamic manifest the player
+            // can't use. Try the next client: another one usually has HLS or YouTube's own
+            // manifest for the same stream.
+            return info.containsHlsUrl() || !info.dashManifestUrl.isNullOrBlank() || info.containsUrlFormats()
+        }
+        return info.containsDashFormats()
     }
 
     private fun dashUrl(videoId: String, info: MediaItemFormatInfo): String? {
         if (!info.containsDashFormats()) return null
         val mpd = runCatching { info.createMpdStream()?.use { it.readBytes() } }.getOrNull()
         Log.i(TAG, "mpd bytes=${mpd?.size}")
-        return mpd?.takeIf { it.isNotEmpty() }?.let { YouTubeMpdServer.publish(videoId, it) }
+        if (mpd == null || mpd.isEmpty()) return null
+        // The engine writes a live manifest as dynamic, without the availability time the player's
+        // DASH engine requires, so it would fail with "Unexpected IllegalStateException". Leave those
+        // to HLS or YouTube's own manifest.
+        if (mpd.toString(Charsets.UTF_8).contains("type=\"dynamic\"")) {
+            Log.i(TAG, "mpd is dynamic; not using it")
+            return null
+        }
+        return YouTubeMpdServer.publish(videoId, mpd)
     }
 
     // ---- search suggestions and recent searches ----

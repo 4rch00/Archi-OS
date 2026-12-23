@@ -80,10 +80,11 @@ internal object PlayerPlaybackNetworking {
     fun createHttpClient(useLongReadTimeout: Boolean = false): OkHttpClient =
         if (useLongReadTimeout) loopbackPlaybackHttpClient else playbackHttpClient
 
+    /** OkHttp-backed HTTP data source; its default request headers can be updated for fresh stream links. */
     fun createHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
-    ): HttpDataSource.Factory {
+    ): OkHttpDataSource.Factory {
         val requestHeaders = sanitizeHeaders(defaultHeaders)
         val baseClient = if (useLongReadTimeout) loopbackPlaybackHttpClient else playbackHttpClient
         val client = requestHeaders.headerValue("Authorization")?.let { authorization ->

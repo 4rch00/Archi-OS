@@ -35,7 +35,11 @@ actual fun LockPlayerToLandscape() {
     val activity = LocalContext.current.findActivity() ?: return
     if (!activity.shouldForceLandscapePlayer()) return
     val portrait = PlayerOrientationPreference.portrait.collectAsState().value
-    val target = if (portrait) {
+    // The inline OneTube watch page is portrait-only; if it is already taking over while the
+    // full-screen entry is still animating out, move to portrait now rather than pulling it
+    // back to landscape for a frame.
+    val inlineWatchPortrait = com.nuvio.app.features.youtube.YouTubeHost.inlineWatchActive.value
+    val target = if (portrait || inlineWatchPortrait) {
         ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     } else {
         ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -45,7 +49,13 @@ actual fun LockPlayerToLandscape() {
         val previousOrientation = activity.requestedOrientation
 
         onDispose {
-            activity.requestedOrientation = previousOrientation
+            activity.requestedOrientation = if (
+                com.nuvio.app.features.youtube.YouTubeHost.inlineWatchActive.value
+            ) {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            } else {
+                previousOrientation
+            }
             PlayerOrientationPreference.reset()
         }
     }

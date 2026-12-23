@@ -7,6 +7,7 @@ import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.youtubeapi.app.AppService;
 import com.liskovsoft.youtubeapi.app.PoTokenGate;
+import com.liskovsoft.youtubeapi.app.visitor.ClientVisitorService;
 import com.liskovsoft.youtubeapi.common.helpers.AppClient;
 import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
@@ -19,6 +20,9 @@ import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfoHls;
 import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfoReel;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 
 import retrofit2.Call;
 
@@ -55,6 +59,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
     private AppClient mNextClient = null;
     private boolean mUseAuth;
     private List<TranslationLanguage> mCachedTranslationLanguages;
+    private int mTranslationLanguagesAttempts;
     private boolean mIsUnplayable;
 
     private VideoInfoService() {
@@ -185,6 +190,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
 
         if (result != null) {
             result.setClient(client);
+            ClientVisitorService.updateFromPlayer(client, result.getResponseVisitorData());
         }
 
         return result;
@@ -194,12 +200,12 @@ public class VideoInfoService extends VideoInfoServiceBase {
         boolean auth = client.isAuthSupported() && mUseAuth;
 
         if (client.isReelClient()) {
-            Call<VideoInfoReel> wrapper = mVideoInfoApi.getVideoInfoReel(videoInfoQuery, mAppService.getVisitorData(),
+            Call<VideoInfoReel> wrapper = mVideoInfoApi.getVideoInfoReel(videoInfoQuery, ClientVisitorService.getVisitorData(client),
                     client.getUserAgent(), client.getInnerTubeName(), client.getClientVersion());
             return getVideoInfoReel(wrapper, auth);
         }
 
-        Call<VideoInfo> wrapper = mVideoInfoApi.getVideoInfo(videoInfoQuery, mAppService.getVisitorData(),
+        Call<VideoInfo> wrapper = mVideoInfoApi.getVideoInfo(videoInfoQuery, ClientVisitorService.getVisitorData(client),
                 client.getUserAgent(), client.getInnerTubeName(), client.getClientVersion());
         return getVideoInfo(wrapper, auth);
     }
@@ -234,7 +240,7 @@ public class VideoInfoService extends VideoInfoServiceBase {
     }
 
     private VideoInfoHls getVideoInfoHls(AppClient client, String videoInfoQuery) {
-        Call<VideoInfoHls> wrapper = mVideoInfoApi.getVideoInfoHls(videoInfoQuery, mAppService.getVisitorData(),
+        Call<VideoInfoHls> wrapper = mVideoInfoApi.getVideoInfoHls(videoInfoQuery, ClientVisitorService.getVisitorData(client),
                 client.getUserAgent(), client.getInnerTubeName(), client.getClientVersion());
 
         return RetrofitHelper.get(wrapper, client.isAuthSupported() && mUseAuth);
@@ -263,7 +269,11 @@ public class VideoInfoService extends VideoInfoServiceBase {
         if (needMoreSubtitles(result)) {
             Log.d(TAG, "Enable full list of auto generated subtitles...");
 
-            if (mCachedTranslationLanguages == null || mCachedTranslationLanguages.size() < 100) {
+            // The translation languages list is global (same for every video), so fetch it once
+            // per session. Previously a full extra WEB video info request ran before EVERY
+            // video whenever the list had < 100 entries, adding seconds to playback start.
+            if (mCachedTranslationLanguages == null && mTranslationLanguagesAttempts < 2) {
+                mTranslationLanguagesAttempts++;
                 mUseAuth = false;
                 VideoInfo webInfo = null;
                 try {
@@ -271,13 +281,24 @@ public class VideoInfoService extends VideoInfoServiceBase {
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
-                if (webInfo != null) {
+                if (webInfo != null && webInfo.getTranslationLanguages() != null && !webInfo.getTranslationLanguages().isEmpty()) {
                     mCachedTranslationLanguages = webInfo.getTranslationLanguages();
                 }
             }
 
             if (mCachedTranslationLanguages != null) {
-                result.setTranslationLanguages(mCachedTranslationLanguages);
+                List<TranslationLanguage> merged = new ArrayList<>();
+                Set<String> codes = new HashSet<>();
+                List<TranslationLanguage> original = result.getTranslationLanguages();
+                if (original != null) {
+                    for (TranslationLanguage language : original) {
+                        if (language.getLanguageCode() != null && codes.add(language.getLanguageCode())) merged.add(language);
+                    }
+                }
+                for (TranslationLanguage language : mCachedTranslationLanguages) {
+                    if (language.getLanguageCode() != null && codes.add(language.getLanguageCode())) merged.add(language);
+                }
+                result.setTranslationLanguages(merged);
             }
         }
 
