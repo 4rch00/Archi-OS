@@ -67,8 +67,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.diagnostics.DebugReportHost
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
+import com.nuvio.app.features.settings.DebugReportDialog
 import com.nuvio.app.livetv.data.CatchupUrlBuilder
 import com.nuvio.app.livetv.data.LiveTvStatus
 import com.nuvio.app.livetv.data.StalkerClient
@@ -1833,7 +1835,7 @@ private fun LtvPlaylistCard(
 
 // ---- Settings tab ------------------------------------------------------------
 
-private fun liveTvReportText(): String = buildString {
+internal fun liveTvReportText(): String = buildString {
     appendLine(LiveTvLoadReport.buildLine)
     appendLine(LiveTvLoadReport.deviceLine)
     append(LiveTvLoadReport.shortText(limit = 8_000))
@@ -1881,6 +1883,7 @@ private fun IosLiveTvSettingsTab(
     val clipboard = LocalClipboardManager.current
     val unlockedGroups by session.unlockedGroups.collectAsState()
     var pinStep by remember { mutableStateOf<String?>(null) }
+    var showDebugReport by remember { mutableStateOf(false) }
 
     // Backup & restore: export preview, paste dialog, and the confirmation before replacing anything.
     var exportingBackup by remember { mutableStateOf(false) }
@@ -2177,6 +2180,15 @@ private fun IosLiveTvSettingsTab(
                         .onFailure { onNotify("Couldn't open the share sheet.", true) }
                 },
             )
+            if (DebugReportHost.available) {
+                LtvDivider()
+                LtvActionRow(
+                    title = "Send debug report",
+                    description = "Upload app, device, Live TV and recent log details for support. Tokens, passwords, emails, IP addresses and full URLs are removed before sending.",
+                    actionText = "Send",
+                    onAction = { showDebugReport = true },
+                )
+            }
         }
         Spacer(Modifier.height(14.dp))
         Text(
@@ -2373,6 +2385,8 @@ private fun IosLiveTvSettingsTab(
             onDismiss = { pinStep = null },
         )
     }
+
+    if (showDebugReport) DebugReportDialog(onDismiss = { showDebugReport = false })
 }
 
 // ---- Add source sheet --------------------------------------------------------

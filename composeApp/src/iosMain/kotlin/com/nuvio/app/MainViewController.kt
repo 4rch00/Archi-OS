@@ -5,6 +5,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import com.nuvio.app.cast.installIosCastHost
+import com.nuvio.app.core.diagnostics.installIosDebugReportHost
 import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
@@ -120,6 +121,7 @@ private fun nuvioComposeViewController(
     installIosYouTubeHost()
     installIosLiveTvHost()
     installIosCastHost()
+    installIosDebugReportHost()
     AutoSyncPreferencesIos.initialize()
     UsenetPlatform.initialize()
     return ComposeUIViewController(
