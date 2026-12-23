@@ -11,8 +11,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlin.concurrent.Volatile
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -275,47 +273,6 @@ object YtPlayerClient {
     private val visitorMutex = Mutex()
 
     /**
-     * Visitor ids fetched for each client. YouTube issues a visitor id per client; reusing the
-     * watch page's visitor for every client raises the bot score, which surfaces as refusals and
-     * missing formats (mirrors the TV app's ClientVisitorService).
-     */
-    private val sessionLock = SynchronizedObject()
-    private val clientVisitors = mutableMapOf<String, String>()
-
-    /** Clients whose links failed to play this session, so other clients are asked first. */
-    private val refusedClients = mutableSetOf<String>()
-
-    /** Remembers that [clientName]'s links failed to play; other clients are asked first from now on. */
-    fun markClientRefused(clientName: String?) {
-        val name = CLIENTS.firstOrNull { it.clientName.equals(clientName?.trim(), ignoreCase = true) }
-            ?.clientName ?: return
-        synchronized(sessionLock) { refusedClients += name }
-    }
-
-    /** The client to try after [clientName] failed: the next one in request order that hasn't failed yet. */
-    fun nextClientAfter(clientName: String?): String? = synchronized(sessionLock) {
-        val names = CLIENTS.map { it.clientName }
-        val index = names.indexOfFirst { it.equals(clientName?.trim(), ignoreCase = true) }
-        if (index < 0) {
-            return@synchronized names.firstOrNull { it !in refusedClients } ?: names.firstOrNull()
-        }
-        for (step in 1 until names.size) {
-            val candidate = names[(index + step) % names.size]
-            if (candidate !in refusedClients) return@synchronized candidate
-        }
-        names[(index + 1) % names.size]
-    }
-
-    internal fun resetSessionStateForTest() {
-        synchronized(sessionLock) {
-            clientVisitors.clear()
-            refusedClients.clear()
-        }
-        visitorData = null
-        watchApiKey = null
-    }
-
-    /**
      * Obtains the visitor id YouTube expects in authenticated-looking player requests, from the
      * watch page (as the YouTube web player does). Without a matching visitor id most clients
      * answer LOGIN_REQUIRED / "Sign in to confirm you're not a bot", even when the user is signed
@@ -405,20 +362,11 @@ object YtPlayerClient {
         }
     }
 
-    /**
-     * [CLIENTS] in request order, putting [preferredClient] first when it names a known client.
-     * Clients whose links already failed this session go last, so fresh clients are tried first
-     * (the TV app's OneTubeStreamRefresh does the same for its engine).
-     */
+    /** [CLIENTS] in request order, putting [preferredClient] first when it names a known client. */
     private fun orderedClients(preferredClient: String?): List<ClientConfig> {
-        val refused = synchronized(sessionLock) { refusedClients.toSet() }
-        val wanted = preferredClient?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-        val preferred = wanted?.let { name -> CLIENTS.firstOrNull { it.clientName.lowercase() == name } }
-        val rest = CLIENTS.filter { it !== preferred }
-        val fresh = rest.filter { it.clientName !in refused }
-        val refusedRest = rest.filter { it.clientName in refused }
-        val first = preferred?.takeIf { it.clientName !in refused || fresh.isEmpty() }
-        return listOfNotNull(first) + fresh + refusedRest
+        val wanted = preferredClient?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return CLIENTS
+        val preferred = CLIENTS.firstOrNull { it.clientName.lowercase() == wanted } ?: return CLIENTS
+        return listOf(preferred) + CLIENTS.filter { it !== preferred }
     }
 
     /**
@@ -720,8 +668,8 @@ object YtPlayerClient {
             )
 
     private suspend fun fetchPlayer(client: ClientConfig, videoId: String, hl: String, gl: String): YtPlayerResult {
-        val visitor = clientVisitor(client, hl, gl)
-        val body = playerRequestBody(client, videoId, hl, gl, visitor)
+        val body = playerRequestBody(client, videoId, hl, gl)
+        val visitor = visitorData
         val apiKey = watchApiKey ?: client.apiKey
         val response = http.post("$PLAYER_ENDPOINT?prettyPrint=false&key=$apiKey") {
             header("User-Agent", client.userAgent)
@@ -742,64 +690,8 @@ object YtPlayerClient {
         val root = json.parseToJsonElement(raw) as? JsonObject
             ?: throw IllegalStateException("YouTube player response was not a JSON object")
         (root["responseContext"] as? JsonObject).strOrNull("visitorData")
-            ?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                visitorData = it
-                synchronized(sessionLock) { clientVisitors[client.clientName] = it }
-            }
+            ?.trim()?.takeIf { it.isNotEmpty() }?.let { visitorData = it }
         return parsePlayer(root, videoId, client)
-    }
-
-    /**
-     * Visitor id for [client], fetched from YouTube's visitor endpoint the first time the client
-     * is used this session. Falls back to the shared watch-page visitor when the lookup fails.
-     */
-    private suspend fun clientVisitor(client: ClientConfig, hl: String, gl: String): String? {
-        synchronized(sessionLock) { clientVisitors[client.clientName] }
-            ?.takeIf { it.isNotBlank() }?.let { return it }
-        fetchClientVisitor(client, hl, gl)?.let {
-            synchronized(sessionLock) { clientVisitors[client.clientName] = it }
-            return it
-        }
-        return visitorData
-    }
-
-    private suspend fun fetchClientVisitor(client: ClientConfig, hl: String, gl: String): String? {
-        return try {
-            val body = buildJsonObject {
-                put(
-                    "context",
-                    buildJsonObject {
-                        put(
-                            "client",
-                            buildJsonObject {
-                                put("clientName", client.clientName)
-                                put("clientVersion", client.clientVersion)
-                                put("hl", hl)
-                                put("gl", gl)
-                            },
-                        )
-                        put("request", buildJsonObject { put("useSsl", true) })
-                        put("user", buildJsonObject { put("lockedSafetyMode", false) })
-                    },
-                )
-            }
-            val response = http.post("https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false&fields=responseContext.visitorData") {
-                header("User-Agent", client.userAgent)
-                header("X-YouTube-Client-Name", client.clientNameHeader)
-                header("X-YouTube-Client-Version", client.clientVersion)
-                header("Accept-Language", "en-US,en;q=0.9")
-                contentType(ContentType.Application.Json)
-                setBody(body.toString())
-            }
-            if (response.status.value !in 200..299) return null
-            val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
-            (root?.get("responseContext") as? JsonObject)
-                ?.strOrNull("visitorData")?.trim()?.takeIf { it.isNotEmpty() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            null
-        }
     }
 
     private fun clientContextJson(
@@ -821,14 +713,9 @@ object YtPlayerClient {
         visitor?.let { put("visitorData", it) }
     }
 
-    private fun playerRequestBody(
-        client: ClientConfig,
-        videoId: String,
-        hl: String,
-        gl: String,
-        visitor: String?,
-    ): JsonObject =
+    private fun playerRequestBody(client: ClientConfig, videoId: String, hl: String, gl: String): JsonObject =
         buildJsonObject {
+            val visitor = visitorData
             put(
                 "context",
                 buildJsonObject {

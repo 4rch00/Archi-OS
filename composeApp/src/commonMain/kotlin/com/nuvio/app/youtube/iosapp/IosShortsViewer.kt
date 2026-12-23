@@ -436,8 +436,11 @@ private fun IosShortsPage(
                         if (autoRetryCount < 2) {
                             autoRetryCount += 1
                             val lastClient = result.urls.clientName
-                            YtPlayerClient.markClientRefused(lastClient)
-                            preferredClient = YtPlayerClient.nextClientAfter(lastClient)
+                            preferredClient = when {
+                                lastClient.equals("IOS", ignoreCase = true) -> "ANDROID_VR"
+                                lastClient.equals("ANDROID_VR", ignoreCase = true) -> "IOS"
+                                else -> preferredClient
+                            }
                             attempt += 1
                         }
                     },

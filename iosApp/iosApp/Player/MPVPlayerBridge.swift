@@ -736,12 +736,6 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     private func queueLoad(_ request: PendingLoadRequest) {
-        InAppLogBridge.shared.info(
-            tag: "Player/MPV",
-            message: "queued host=\(URL(string: request.urlString)?.host ?? "?") " +
-                "audio=\(request.audioUrl?.isEmpty == false ? "yes" : "no") " +
-                "bounded=\(request.boundedHttpRequests)"
-        )
         pendingLoadRequest = request
         attemptStartPendingLoad()
     }
@@ -796,26 +790,12 @@ final class MPVPlayerViewController: UIViewController {
         }
         // YouTube HLS master playlists also offer 4K VP9 variants; keep automatic selection at
         // 1080p H.264/AAC on mobile so decoding stays hardware-accelerated.
-        let isYouTubeHls = request.urlString.contains("manifest.googlevideo.com") || request.urlString.contains("hls_variant")
-        if isYouTubeHls {
+        if request.urlString.contains("manifest.googlevideo.com") || request.urlString.contains("hls_variant") {
             let hlsCode = mpv_set_property_string(mpv, "options/hls-bitrate", "5000000")
             if hlsCode < 0 {
                 checkError(mpv_set_property_string(mpv, "hls-bitrate", "5000000"))
             }
         }
-        let loadHost = URL(string: request.urlString)?.host ?? "?"
-        let audioHost: String
-        if let audioUrl = request.audioUrl, !audioUrl.isEmpty {
-            audioHost = URL(string: audioUrl)?.host ?? "?"
-        } else {
-            audioHost = "none"
-        }
-        let headerKeys = sanitizedHeaders.keys.sorted().joined(separator: ",")
-        InAppLogBridge.shared.info(
-            tag: "Player/MPV",
-            message: "start host=\(loadHost) hls=\(isYouTubeHls) bounded=\(request.boundedHttpRequests) " +
-                "audio=\(audioHost) headers=[\(headerKeys)] subtitles=\(request.subtitles.count)"
-        )
         isPlayerLoading = true
         isPlayerEnded = false
         isFileLoaded = false
@@ -1459,10 +1439,8 @@ final class MPVPlayerViewController: UIViewController {
         if !trimmedFallback.isEmpty && !parts.contains(trimmedFallback) {
             parts.append(trimmedFallback)
         }
-        let message = parts.isEmpty ? "Unable to play this stream." : parts.joined(separator: "\n")
-        _currentErrorMessage = message
+        _currentErrorMessage = parts.isEmpty ? "Unable to play this stream." : parts.joined(separator: "\n")
         errorStateLock.unlock()
-        InAppLogBridge.shared.error(tag: "Player/MPV", message: "playback error: \(message)")
     }
 
     // MARK: - Event Loop
@@ -1490,7 +1468,6 @@ final class MPVPlayerViewController: UIViewController {
                         self.clearPlaybackError()
                         self.isPlayerLoading = false
                         self.isFileLoaded = true
-                        InAppLogBridge.shared.info(tag: "Player/MPV", message: "file loaded")
                         let subtitles = self.startupSubtitles
                         self.startupSubtitles = []
                         subtitles.forEach { self.addSubtitle($0, mode: "auto") }
@@ -1525,14 +1502,6 @@ final class MPVPlayerViewController: UIViewController {
                         let level = String(cString: msg.pointee.level!)
                         let text = String(cString: msg.pointee.text!)
                         self.appendPlaybackLog(prefix: prefix, level: level, text: text)
-                        if level == "warn" || level == "error" || level == "fatal" {
-                            let tag = prefix.isEmpty ? "MPV/iOS" : "MPV/iOS/\(prefix)"
-                            if level == "error" || level == "fatal" {
-                                InAppLogBridge.shared.error(tag: tag, message: text)
-                            } else {
-                                InAppLogBridge.shared.warn(tag: tag, message: text)
-                            }
-                        }
                         print("[MPV][\(prefix)] \(level): \(text)", terminator: "")
                     }
                 default:
@@ -1620,9 +1589,7 @@ final class MPVPlayerViewController: UIViewController {
 
     private func checkError(_ status: CInt) {
         if status < 0 {
-            let text = String(cString: mpv_error_string(status))
-            InAppLogBridge.shared.warn(tag: "MPV/API", message: "API error: \(text)")
-            print("[MPV] API error: \(text)")
+            print("[MPV] API error: \(String(cString: mpv_error_string(status)))")
         }
     }
 

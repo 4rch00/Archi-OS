@@ -287,14 +287,16 @@ internal fun IosYouTubeWatchScreen(
         playback = resolved
     }
 
-    // Retries after a failed player keep the last position and move to the next InnerTube client so
-    // the next resolve asks another client for fresh URLs (a refused URL from the same client is
-    // tried on the other client, like the TV app's OneTubeStreamRefresh).
+    // Retries after a failed player keep the last position and rotate the InnerTube client so the
+    // next resolve asks another client for fresh URLs (a refused URL is tried on the other client).
     val retryPlayback: (Long) -> Unit = { positionMs ->
         if (positionMs > 0L) resumePositionMs = positionMs
         val lastClient = (playback as? IosPlaybackResolution.Ready)?.urls?.clientName
-        YtPlayerClient.markClientRefused(lastClient)
-        preferredClient = YtPlayerClient.nextClientAfter(lastClient)
+        preferredClient = when {
+            lastClient.equals("IOS", ignoreCase = true) -> "ANDROID_VR"
+            lastClient.equals("ANDROID_VR", ignoreCase = true) -> "IOS"
+            else -> preferredClient
+        }
         playbackAttempt += 1
     }
     val autoRetryPlayback: (Long) -> Unit = { positionMs ->
