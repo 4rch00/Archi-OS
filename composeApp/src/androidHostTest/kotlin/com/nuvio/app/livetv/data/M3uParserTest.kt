@@ -104,4 +104,37 @@ class M3uParserTest {
         assertEquals("widevine", drm?.scheme)
         assertEquals("Bearer%ZZ", drm?.licenseHeaders?.get("Authorization"))
     }
+
+    @Test
+    fun `attributes parse quoted and unquoted values`() {
+        val attrs = M3uParser.attributes(
+            """#EXTINF:-1 tvg-id = "abc" tvg-name=News group-title="World, News" tvg-logo="https://x/logo.png" catchup-days=7,Channel"""
+        )
+
+        assertEquals("abc", attrs["tvg-id"])
+        assertEquals("News", attrs["tvg-name"])
+        assertEquals("World, News", attrs["group-title"])
+        assertEquals("https://x/logo.png", attrs["tvg-logo"])
+        assertEquals("7", attrs["catchup-days"])
+        assertEquals(false, "extinf" in attrs)
+    }
+
+    @Test
+    fun `attributes let quoted values win and keep the first unquoted one`() {
+        // Same precedence as the two former regex passes: quoted values first (last one wins),
+        // then unquoted values only where the key is still missing (first one wins).
+        val attrs = M3uParser.attributes("""a=1 a=2 b="quoted" a="3"""")
+        assertEquals("3", attrs["a"])
+        assertEquals("quoted", attrs["b"])
+    }
+
+    @Test
+    fun `vod entry check matches the old patterns without regex`() {
+        assertEquals(true, LiveTvRepository.isVodEntry("https://provider.test/movies/123"))
+        assertEquals(true, LiveTvRepository.isVodEntry("https://provider.test/VOD/title"))
+        assertEquals(true, LiveTvRepository.isVodEntry("https://provider.test/file.MP4?token=x"))
+        assertEquals(false, LiveTvRepository.isVodEntry("https://provider.test/live/channel.m3u8"))
+        assertEquals(false, LiveTvRepository.isVodEntry("series-ref:1/series/abc"))
+        assertEquals(false, LiveTvRepository.isVodEntry("https://provider.test/file.mp4#fragment"))
+    }
 }

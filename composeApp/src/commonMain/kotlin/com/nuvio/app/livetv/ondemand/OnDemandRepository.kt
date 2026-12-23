@@ -424,7 +424,12 @@ class OnDemandRepository(
     private fun importM3u(pl: PlaylistSource, kind: VodKind) {
         val path = repository.m3uFilePath(pl.id)
         if (path == null || !LiveTvPlatform.fileExists(path)) error("the playlist hasn't been downloaded yet")
-        val text = LiveTvPlatform.readTextFile(path) ?: error("the playlist hasn't been downloaded yet")
+        // Read the bytes and decode them like the channel list does: a raw gzipped download (or
+        // one with non-UTF-8 bytes from an IPTV provider) must not fail the whole import.
+        val raw = LiveTvPlatform.readBytesFile(path) ?: error("the playlist hasn't been downloaded yet")
+        val isGzip = raw.size >= 2 && (raw[0].toInt() and 0xFF) == 0x1f && (raw[1].toInt() and 0xFF) == 0x8b
+        val bytes = if (isGzip) LiveTvPlatform.gunzipBytes(raw) ?: error("Couldn't unzip the playlist") else raw
+        val text = bytes.decodeToString()
         // Only movie and episode links are kept, so a huge channel list isn't held in memory.
         val parsed = M3uParser.parse(text.lineSequence()) { url -> LiveTvRepository.isVodEntry(url) }
         val categories = LinkedHashMap<String, String>()

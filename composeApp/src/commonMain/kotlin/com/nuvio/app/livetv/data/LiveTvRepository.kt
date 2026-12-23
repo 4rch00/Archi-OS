@@ -2491,9 +2491,22 @@ class LiveTvRepository(
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_reading_channels_from, pl.name) + (if (playlists.size > 1) getString(Res.string.live_tv_ui_status_step, plIndex + 1, playlists.size) else "") + "…")
             LIVE_REPORT.add("Reading channels from \"${pl.name}\" (${sizeLabel(LiveTvFiles.length(file))})")
             val parsed = runCatching {
-                M3uParser.parse(readTextMaybeGzip(file).lineSequence()) { url -> !isVodEntry(url) }
+                val readStart = nowMs()
+                val text = readTextMaybeGzip(file)
+                LIVE_REPORT.add(
+                    "Playlist \"${pl.name}\": text ready (${text.length} chars) in ${nowMs() - readStart} ms"
+                )
+                val parseStart = nowMs()
+                val playlist = M3uParser.parse(text.lineSequence()) { url -> !isVodEntry(url) }
+                LIVE_REPORT.add(
+                    "Playlist \"${pl.name}\": parsed ${playlist.entries.size} entries in ${nowMs() - parseStart} ms"
+                )
+                playlist
             }
-                .onFailure { InAppLogger.warn(TAG, "Parse ${pl.name} failed: ${it.message}") }
+                .onFailure {
+                    InAppLogger.warn(TAG, "Parse ${pl.name} failed: ${it.message}")
+                    LIVE_REPORT.add("Playlist \"${pl.name}\": couldn't read: ${it.message ?: it::class.simpleName}")
+                }
                 .getOrNull() ?: continue
             LIVE_REPORT.add("Playlist \"${pl.name}\": ${parsed.entries.size} channels")
             embeddedEpgUrls[pl.id] = parsed.epgUrls
@@ -4016,8 +4029,7 @@ class LiveTvRepository(
                 """to be announced|tba|tbd|n/?a|off air|no data|no epg|not available|information not available|""" +
                 """regular programming|scheduled programming|paid programming|coming soon|no program guide available)\.?"""
         )
-        private val VOD_PATH = Regex("""/(movie|movies|series|vod)/""", RegexOption.IGNORE_CASE)
-        private val VOD_EXT = Regex("""\.(mp4|mkv|avi|mov|wmv|m4v|webm|flv)(\?|$)""", RegexOption.IGNORE_CASE)
+        private val VOD_EXTENSIONS = arrayOf("mp4", "mkv", "avi", "mov", "wmv", "m4v", "webm", "flv")
 
         /**
          * Channels that take part in guide matching and the guide fingerprint: Nuvio-created 24/7
@@ -4051,8 +4063,28 @@ class LiveTvRepository(
 
         /** A movie or episode in an M3U (by its link), not a live channel. A series channel's
          * placeholder link contains "/series/" too, but it is a live channel (as on TV). */
-        fun isVodEntry(url: String): Boolean =
-            !LiveTvSeries.is24Ref(url) && (VOD_PATH.containsMatchIn(url) || VOD_EXT.containsMatchIn(url))
+        fun isVodEntry(url: String): Boolean {
+            if (LiveTvSeries.is24Ref(url)) return false
+            // Same tests as the former regexes (`/(movie|movies|series|vod)/` and
+            // `\.(mp4|mkv|avi|mov|wmv|m4v|webm|flv)(\?|$)`), written without regex for iOS speed.
+            if (url.contains("/movie/", ignoreCase = true) ||
+                url.contains("/movies/", ignoreCase = true) ||
+                url.contains("/series/", ignoreCase = true) ||
+                url.contains("/vod/", ignoreCase = true)
+            ) return true
+            var dot = url.indexOf('.')
+            while (dot >= 0) {
+                val start = dot + 1
+                for (ext in VOD_EXTENSIONS) {
+                    val end = start + ext.length
+                    if (end <= url.length && url.regionMatches(start, ext, 0, ext.length, ignoreCase = true)) {
+                        if (end == url.length || url[end] == '?') return true
+                    }
+                }
+                dot = url.indexOf('.', start)
+            }
+            return false
+        }
 
         /** "Programming", "No information", "To Be Announced"… (no real show to show a poster for). */
         fun isPlaceholderTitle(title: String): Boolean = PLACEHOLDER_TITLES.matches(title.trim().lowercase())

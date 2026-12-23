@@ -34,9 +34,6 @@ data class M3uPlaylist(
  */
 object M3uParser {
 
-    private val attrRegex = Regex("""([A-Za-z0-9_\-]+)\s*=\s*"([^"]*)"""")
-    private val attrRegexUnquoted = Regex("""([A-Za-z0-9_\-]+)\s*=\s*([^\s",]+)""")
-
     fun parse(lines: Sequence<String>, keepUrl: (String) -> Boolean = { true }): M3uPlaylist {
         val epgUrls = mutableListOf<String>()
         val entries = ArrayList<M3uEntry>(4096)
@@ -280,12 +277,60 @@ object M3uParser {
         else -> key
     }
 
+    private fun isAttrKeyChar(c: Char): Boolean =
+        c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_' || c == '-'
+
+    /**
+     * Reads `key="quoted"` and `key=unquoted` attributes with a plain scanner. This is on the hot
+     * path of every playlist line (thousands per load) and avoids regex engines that are slow on
+     * Kotlin/Native; it is also immune to backtracking on malformed lines.
+     */
     internal fun attributes(line: String): Map<String, String> {
         val map = HashMap<String, String>()
-        attrRegex.findAll(line).forEach { m -> map[m.groupValues[1].lowercase()] = m.groupValues[2] }
-        attrRegexUnquoted.findAll(line).forEach { m ->
-            val key = m.groupValues[1].lowercase()
-            if (key !in map && key != "extinf") map[key] = m.groupValues[2]
+        val n = line.length
+        var i = 0
+        while (i < n) {
+            if (!isAttrKeyChar(line[i])) {
+                i++
+                continue
+            }
+            val keyStart = i
+            i++
+            while (i < n && isAttrKeyChar(line[i])) i++
+            val key = line.substring(keyStart, i).lowercase()
+            var eq = i
+            while (eq < n && line[eq].isWhitespace()) eq++
+            if (eq >= n || line[eq] != '=') {
+                // Not a `key=value` pair (e.g. the "EXTINF" prefix): continue at the next token.
+                i = if (eq < n) eq else n
+                continue
+            }
+            var valueStart = eq + 1
+            while (valueStart < n && line[valueStart].isWhitespace()) valueStart++
+            if (valueStart >= n) break
+            if (line[valueStart] == '"') {
+                val quotedStart = valueStart + 1
+                val quotedEnd = line.indexOf('"', quotedStart)
+                if (quotedEnd < 0) {
+                    i = valueStart
+                    continue
+                }
+                map[key] = line.substring(quotedStart, quotedEnd)
+                i = quotedEnd + 1
+            } else {
+                var valueEnd = valueStart
+                while (valueEnd < n) {
+                    val ch = line[valueEnd]
+                    if (ch.isWhitespace() || ch == '"' || ch == ',') break
+                    valueEnd++
+                }
+                if (valueEnd > valueStart) {
+                    if (key !in map && key != "extinf") map[key] = line.substring(valueStart, valueEnd)
+                    i = valueEnd
+                } else {
+                    i = valueStart
+                }
+            }
         }
         return map
     }
