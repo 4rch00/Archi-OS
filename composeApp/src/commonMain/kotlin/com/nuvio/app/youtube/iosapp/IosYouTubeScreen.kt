@@ -113,6 +113,15 @@ private data class IosWatchTarget(
 )
 
 /**
+ * Remembers the inline watch page across a trip to the app's full-screen player. The OneTube tab
+ * is rebuilt when PlayRoute is popped, so without this returning from landscape/fullscreen would
+ * drop you back on the feed instead of the video you were watching.
+ */
+private object IosInlineWatchMemory {
+    var target: IosWatchTarget? = null
+}
+
+/**
  * The OneTube (YouTube) experience for iOS: the full OneTube tab set (Home, Search, Subscriptions,
  * History, Playlists, Live, Music, Gaming, News, Sports, Shorts, Channels) backed by the shared
  * [YouTubei] data client and the TVHTML5 feeds, with an in-screen watch page played by MPV.
@@ -166,7 +175,11 @@ fun IosYouTubeScreen(
     val shortsGridState = remember(accountKey) {
         IosShortsState(initialVideos = emptyList(), feedMode = true)
     }
-    var watchTarget by remember { mutableStateOf<IosWatchTarget?>(null) }
+    var watchTarget by remember { mutableStateOf(IosInlineWatchMemory.target) }
+    val setWatchTarget: (IosWatchTarget?) -> Unit = { target ->
+        IosInlineWatchMemory.target = target
+        watchTarget = target
+    }
     var showSettings by remember { mutableStateOf(false) }
     // Bumped whenever the settings sheet changes something, so the screen re-reads YouTubeSettings.
     var settingsRevision by remember { mutableStateOf(0) }
@@ -227,26 +240,29 @@ fun IosYouTubeScreen(
         }
     }
 
-    // OneTube videos play in the in-screen watch page below (IosYouTubeWatchScreen), which
-    // resolves streams through YtPlayerClient and drives MPV itself. Do NOT hand the tap to the
-    // shell's full-screen player (onPlay): that player only accepts an already-resolved stream
-    // URL, so an empty URL opens a "Playback error" dialog over the working OneTube player.
+    // Portrait opens the inline watch page below (IosYouTubeWatchScreen) for continuous browsing.
+    // Rotating to landscape or tapping fullscreen hands the resolved stream to the app's
+    // full-screen player (onPlay), which owns landscape orientation and the old player UI.
     val openVideo: (YtVideoItem) -> Unit = { video ->
-        watchTarget = IosWatchTarget(
-            videoId = video.videoId,
-            title = video.title,
-            poster = video.thumbnailUrl,
-            channelName = video.channelName,
-            channelId = video.channelId,
-            durationText = video.durationText,
+        setWatchTarget(
+            IosWatchTarget(
+                videoId = video.videoId,
+                title = video.title,
+                poster = video.thumbnailUrl,
+                channelName = video.channelName,
+                channelId = video.channelId,
+                durationText = video.durationText,
+            ),
         )
     }
 
     val openContinue: (YouTubeProgress.YouTubeContinueEntry) -> Unit = { entry ->
-        watchTarget = IosWatchTarget(
-            videoId = entry.videoId,
-            title = entry.title,
-            poster = entry.poster,
+        setWatchTarget(
+            IosWatchTarget(
+                videoId = entry.videoId,
+                title = entry.title,
+                poster = entry.poster,
+            ),
         )
     }
 
@@ -271,7 +287,7 @@ fun IosYouTubeScreen(
     }
 
     val openChannelFromWatch: (String, String, String?) -> Unit = { channelId, channelTitle, avatarUrl ->
-        watchTarget = null
+        setWatchTarget(null)
         openChannel(channelId, channelTitle, avatarUrl)
     }
 
@@ -344,9 +360,10 @@ fun IosYouTubeScreen(
                     videoId = target.videoId,
                     initialTitle = target.title,
                     initialPoster = target.poster,
-                    onBack = { watchTarget = null },
+                    onBack = { setWatchTarget(null) },
                     onOpenVideo = openVideo,
                     onOpenChannel = openChannelFromWatch,
+                    onPlay = onPlay,
                     initialChannelName = target.channelName,
                     initialChannelId = target.channelId,
                     initialDurationText = target.durationText,

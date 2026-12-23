@@ -61,6 +61,7 @@ import platform.UIKit.UILabel
 import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UINavigationController
 import platform.UIKit.UIScreen
+import platform.UIKit.NSTextAlignmentCenter
 import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
@@ -82,6 +83,7 @@ actual fun KeepMusicScreenAwake(enabled: Boolean) {
     }
 }
 
+@OptIn(ExperimentalForeignApi::class)
 actual fun shareMusicText(text: String, chooserTitle: String) {
     val present = {
         runCatching {

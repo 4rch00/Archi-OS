@@ -91,6 +91,7 @@ import com.nuvio.app.features.cast.CastUi
 import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.features.youtube.WatchFullscreenState
+import com.nuvio.app.features.youtube.YouTubePlayRequest
 import com.nuvio.app.youtube.OneTubeCastManifest
 import com.nuvio.app.youtube.OneTubeStoryboards
 import com.nuvio.app.youtube.YouTubeProgress
@@ -125,6 +126,8 @@ internal fun IosYouTubeWatchScreen(
     onBack: () -> Unit,
     onOpenVideo: (YtVideoItem) -> Unit,
     onOpenChannel: (String, String, String?) -> Unit = { _, _, _ -> },
+    /** Hands the resolved stream to the app's full-screen player (landscape / fullscreen button). */
+    onPlay: (YouTubePlayRequest) -> Unit = {},
     initialChannelName: String = "",
     initialChannelId: String? = null,
     initialDurationText: String? = null,
@@ -151,45 +154,17 @@ internal fun IosYouTubeWatchScreen(
     var showAudioTracksSheet by remember(videoId) { mutableStateOf(false) }
     val audioTrackController = remember(videoId) { IosAudioTrackController() }
 
-    // Fullscreen: rotating to landscape enters it automatically (the player fills the screen and
-    // the tab bar, top bar and watch details are hidden); the button locks to landscape when
-    // entering from portrait. Auto-entered fullscreen leaves again on rotating back to portrait.
-    var fullscreen by remember(videoId) { mutableStateOf(false) }
-    var autoEnteredFullscreen by remember(videoId) { mutableStateOf(false) }
-    var lockLandscape by remember(videoId) { mutableStateOf(false) }
-    val exitFullscreen: () -> Unit = {
-        fullscreen = false
-        autoEnteredFullscreen = false
-        lockLandscape = false
-    }
-    val toggleFullscreen: () -> Unit = {
-        if (fullscreen) {
-            exitFullscreen()
-        } else {
-            fullscreen = true
-            autoEnteredFullscreen = false
-            lockLandscape = true
-        }
-    }
+    // The inline player below is portrait-only (continuous browsing). Tapping fullscreen or
+    // rotating to landscape hands the stream to the app's full-screen player, the old OneTube
+    // player path, which owns landscape orientation and the standard player controls.
+    var handoffStarted by remember(videoId) { mutableStateOf(false) }
 
     PlatformBackHandler(enabled = true) {
         when {
             showAudioTracksSheet -> showAudioTracksSheet = false
             state.showCaptionsSheet -> state.showCaptionsSheet = false
             state.showLiveChat -> state.showLiveChat = false
-            fullscreen -> exitFullscreen()
             else -> onBack()
-        }
-    }
-
-    DisposableEffect(fullscreen) {
-        WatchFullscreenState.active.value = fullscreen
-        NativeTabBridge.publishPageFullscreen(fullscreen)
-        onDispose {
-            if (fullscreen) {
-                WatchFullscreenState.active.value = false
-                NativeTabBridge.publishPageFullscreen(false)
-            }
         }
     }
 
@@ -220,6 +195,35 @@ internal fun IosYouTubeWatchScreen(
     var autoRetryCount by remember(videoId) { mutableStateOf(0) }
     var resumePositionMs by remember(videoId) {
         mutableStateOf(YouTubeProgress.localState(videoId)?.first ?: 0L)
+    }
+
+    // Hands playback to the app's full-screen player with the stream that is already resolved here.
+    // A tap on the fullscreen button always hands off; the rotation trigger is guarded so it only
+    // fires once per landscape entry.
+    val openFullPlayer: (IosPlaybackResolution.Ready, Boolean) -> Unit = { ready, force ->
+        if (force || !handoffStarted) {
+            handoffStarted = true
+            val urls = ready.urls
+            val hls = urls.hlsUrl?.takeIf { it.isNotBlank() && selectedAudioTrackId == null }
+            val audio = if (hls != null) {
+                null
+            } else {
+                selectedAudioTrackId?.let { id -> urls.audioTracks.firstOrNull { it.id == id }?.playableUrl }
+                    ?: urls.audioUrl
+            }
+            val position = YouTubeProgress.localState(videoId)?.first ?: resumePositionMs
+            onPlay(
+                YouTubePlayRequest(
+                    url = hls ?: urls.videoUrl,
+                    title = watchDisplay.title.ifBlank { watchTitle },
+                    poster = watchDisplay.thumbnailUrl ?: initialPoster,
+                    videoId = videoId,
+                    startPositionMs = position,
+                    audioUrl = audio,
+                    headers = urls.headers,
+                ),
+            )
+        }
     }
 
     LaunchedEffect(videoId) {
@@ -329,50 +333,31 @@ internal fun IosYouTubeWatchScreen(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(if (fullscreen) Color.Black else YtIosColors.background)
+            .background(YtIosColors.background)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         val landscape = maxWidth > maxHeight
-        var wasLandscape by remember(videoId) { mutableStateOf(false) }
-        LaunchedEffect(videoId, landscape) {
-            val gained = landscape && !wasLandscape
-            val lost = !landscape && wasLandscape
-            wasLandscape = landscape
-            if (gained && !fullscreen) {
-                fullscreen = true
-                autoEnteredFullscreen = true
-                lockLandscape = false
-            } else if (lost && fullscreen && autoEnteredFullscreen) {
-                exitFullscreen()
+        // Landscape is the old full-screen player; the inline player is portrait-only. If the
+        // stream is still resolving, this effect runs again as soon as it becomes ready.
+        LaunchedEffect(videoId, landscape, playback) {
+            if (!landscape) {
+                handoffStarted = false
+                return@LaunchedEffect
             }
-        }
-        if (lockLandscape) {
-            LockPlayerToLandscape()
+            val ready = playback as? IosPlaybackResolution.Ready ?: return@LaunchedEffect
+            openFullPlayer(ready, false)
         }
 
-        // Inline the player is capped so landscape tablets/phones still have room for the
-        // details below it; fullscreen uses the largest 16:9 box that fits the screen.
-        val playerWidth = if (fullscreen) {
-            minOf(maxWidth, maxHeight * (16f / 9f)).coerceAtLeast(0.dp)
-        } else {
-            minOf(maxWidth - 24.dp, 720.dp, maxHeight * 0.42f * (16f / 9f))
-                .coerceAtLeast(0.dp)
-        }
+        // Inline the player is capped so portrait phones still have room for the details below it.
+        val playerWidth = minOf(maxWidth - 24.dp, 720.dp, maxHeight * 0.42f * (16f / 9f))
+            .coerceAtLeast(0.dp)
         Column(Modifier.fillMaxSize()) {
-            if (!fullscreen) {
-                IosWatchTopBar(
-                    title = watchDisplay.title,
-                    onBack = onBack,
-                )
-            }
+            IosWatchTopBar(
+                title = watchDisplay.title,
+                onBack = onBack,
+            )
             Box(
-                Modifier.then(
-                    if (fullscreen) {
-                        Modifier.fillMaxSize()
-                    } else {
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    },
-                ),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val selectedCaption = state.selectedCaptionTrack()
@@ -395,8 +380,8 @@ internal fun IosYouTubeWatchScreen(
                     captionsActive = state.selectedCaptionKey != null && state.subtitleError == null,
                     captionsLoading = state.subtitleLoading,
                     captionsLabel = selectedCaption?.let { captionButtonLabel(it) } ?: "CC",
-                    fullscreen = fullscreen,
-                    onToggleFullscreen = toggleFullscreen,
+                    fullscreen = false,
+                    onToggleFullscreen = { (playback as? IosPlaybackResolution.Ready)?.let { openFullPlayer(it, true) } },
                     onOpenCaptions = { state.showCaptionsSheet = true },
                     onOpenLiveChat = { state.showLiveChat = true },
                     onOpenAudioTracks = { showAudioTracksSheet = true },
@@ -411,10 +396,9 @@ internal fun IosYouTubeWatchScreen(
                     modifier = Modifier.width(playerWidth),
                 )
             }
-            if (!fullscreen) {
-                Spacer(Modifier.height(8.dp))
-                val info = state.info
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+            Spacer(Modifier.height(8.dp))
+            val info = state.info
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (info != null) {
                         val nearEnd by remember(listState) {
                             derivedStateOf {
@@ -465,7 +449,6 @@ internal fun IosYouTubeWatchScreen(
                     }
                 }
             }
-        }
         if (state.showCaptionsSheet) {
             IosCaptionsSheet(
                 state = state,
