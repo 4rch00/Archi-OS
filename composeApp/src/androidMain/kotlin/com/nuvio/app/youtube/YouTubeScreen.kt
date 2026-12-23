@@ -185,10 +185,14 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 feedVm = vm,
                 onPlay = onPlay,
                 onClose = {
-                    miniPlayable = watch
+                    // While the stream is away in the full-screen / floating mini player there is
+                    // no inline player to shrink into a YouTube mini player; closing the watch
+                    // page lets the floating player finish on its own.
+                    if (watchHolder.player != null) miniPlayable = watch
                     watchPlayable = null
                     YouTubeInlineWatchMemory.playable = null
                     YouTubeInlineWatchMemory.queue = emptyList()
+                    OneTubePlayerHandoff.discardReturned()
                 },
                 onSwitchVideo = { next ->
                     vm.activate(next, watchQueue) { p ->
@@ -374,6 +378,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 miniPlayable = null
                 YouTubeInlineWatchMemory.playable = null
                 YouTubeInlineWatchMemory.queue = emptyList()
+                OneTubePlayerHandoff.discardReturned()
             },
             modifier = Modifier.align(Alignment.TopStart),
         )

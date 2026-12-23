@@ -194,37 +194,65 @@ internal fun YouTubeWatchPage(
     var showQuality by remember { mutableStateOf(false) }
     var openRepliesKey by remember(playable.videoId) { mutableStateOf<String?>(null) }
     var handedOff by remember(playable.videoId) { mutableStateOf(false) }
+    // After returning from the full-screen player, auto-enter on landscape only once the phone has
+    // actually been held portrait again, so backing out while still holding it sideways doesn't
+    // immediately throw us back into the full-screen player.
+    var landscapeArmed by remember(playable.videoId) { mutableStateOf(false) }
     // Inline is portrait-only. Tapping fullscreen or turning the phone to landscape hands the
     // stream to the app's full-screen player, which owns landscape, PiP, speed and lock-screen
     // playback. The inline page stays in memory so Back returns to it.
     val latestFullPlayerTitle = rememberUpdatedState(info?.title?.takeIf { it.isNotBlank() } ?: playable.title)
-    val openFullPlayer: (Boolean) -> Unit = { force ->
-        if (force || !handedOff) {
-            handedOff = true
-            val player = holder.player
-            val isVod = oneTubeVideoIdFromSourceUrl(playable.url) != null
-            val currentMs = player.currentPosition.coerceAtLeast(0L)
-            val saved = YouTubeProgress.localState(playable.videoId)?.first
-            val startMs = if (isVod) {
-                currentMs.takeIf { it > 0L } ?: saved?.takeIf { it > 0L } ?: playable.startPositionMs
-            } else {
-                0L
-            }
-            if (startMs >= 1_000L) {
-                YouTubeProgress.record(playable.videoId, startMs, player.duration.coerceAtLeast(0L))
-            }
-            player.pause()
-            onPlay(
-                YouTubePlayRequest(
-                    url = playable.url,
-                    title = latestFullPlayerTitle.value,
-                    poster = playable.poster,
-                    videoId = playable.videoId,
-                    startPositionMs = startMs,
-                    headers = playable.headers,
-                ),
-            )
+    val openFullPlayer: (Boolean) -> Unit = openFullPlayer@{ force ->
+        if (!force && handedOff) return@openFullPlayer
+        val currentPlayer = holder.player ?: run {
+            // The stream is still out in the full-screen player / floating mini player; that
+            // card expands on tap, so don't start a second player for it.
+            if (holder.adoptReturned(playable)) holder.player else null
         }
+        if (currentPlayer == null) {
+            handedOff = true
+            return@openFullPlayer
+        }
+        handedOff = true
+        val isVod = oneTubeVideoIdFromSourceUrl(playable.url) != null
+        val currentMs = currentPlayer.currentPosition.coerceAtLeast(0L)
+        val saved = YouTubeProgress.localState(playable.videoId)?.first
+        val startMs = if (isVod) {
+            currentMs.takeIf { it > 0L } ?: saved?.takeIf { it > 0L } ?: playable.startPositionMs
+        } else {
+            0L
+        }
+        if (startMs >= 1_000L) {
+            YouTubeProgress.record(playable.videoId, startMs, currentPlayer.duration.coerceAtLeast(0L))
+        }
+        // Continue the same ExoPlayer in the full-screen player when it is already playing,
+        // so expanding doesn't reload the stream.
+        val engine = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.androidPlaybackEngine
+        val canContinue = isVod &&
+            engine != com.nuvio.app.features.player.AndroidPlaybackEngine.Libmpv &&
+            holder.isAttached &&
+            currentPlayer.playbackState != Player.STATE_IDLE &&
+            currentPlayer.playbackState != Player.STATE_ENDED
+        if (canContinue) {
+            val handedOver = holder.detachForHandoff(playable.url)
+            if (handedOver != null) {
+                OneTubePlayerHandoff.stash(handedOver, playable.url)
+            } else {
+                currentPlayer.pause()
+            }
+        } else {
+            currentPlayer.pause()
+        }
+        onPlay(
+            YouTubePlayRequest(
+                url = playable.url,
+                title = latestFullPlayerTitle.value,
+                poster = playable.poster,
+                videoId = playable.videoId,
+                startPositionMs = startMs,
+                headers = playable.headers,
+            ),
+        )
     }
     val activityContext = LocalContext.current
     val activity = remember(activityContext) { activityContext.findActivity() }
@@ -235,13 +263,26 @@ internal fun YouTubeWatchPage(
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onDispose { activity?.requestedOrientation = previous ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
+    // The full player unlocks its landscape orientation while it leaves; make sure the portrait
+    // watch page wins once it is back on screen.
+    LaunchedEffect(activity, screenActive) {
+        if (!screenActive || activity == null) return@LaunchedEffect
+        if (activity.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
     DisposableEffect(activity, playable.videoId, screenActive) {
         if (!screenActive) return@DisposableEffect onDispose { }
         val listener = object : OrientationEventListener(context, SensorManager.SENSOR_DELAY_NORMAL) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
+                val portrait = orientation in 0..40 || orientation in 320..359 || orientation in 160..200
                 val landscape = orientation in 60..120 || orientation in 240..300
-                if (landscape) openFullPlayer(false)
+                if (portrait) {
+                    landscapeArmed = true
+                } else if (landscape && landscapeArmed) {
+                    openFullPlayer(false)
+                }
             }
         }
         if (listener.canDetectOrientation()) listener.enable()
@@ -277,7 +318,7 @@ internal fun YouTubeWatchPage(
         while (true) {
             delay(5_000)
             val player = holder.player
-            if (player.isPlaying) {
+            if (player != null && player.isPlaying) {
                 YouTubeProgress.record(playable.videoId, player.currentPosition, player.duration.coerceAtLeast(0L))
             }
         }
@@ -298,19 +339,19 @@ internal fun YouTubeWatchPage(
                 title = info?.title?.takeIf { it.isNotBlank() } ?: playable.title,
                 subtitle = info?.author,
                 poster = playable.poster,
-                positionMs = holder.player.currentPosition.coerceAtLeast(0L),
+                positionMs = holder.player?.currentPosition?.coerceAtLeast(0L) ?: 0L,
                 live = castLive,
             ),
         ) == true
         if (!sent) com.nuvio.app.features.cast.CastHost.stop?.invoke()
     }
-    LaunchedEffect(casting, playable.videoId) { if (casting) holder.player.pause() }
+    LaunchedEffect(casting, playable.videoId) { if (casting) holder.player?.pause() }
     var wasCasting by remember { mutableStateOf(false) }
     LaunchedEffect(casting) {
         if (!casting && wasCasting) {
             val back = com.nuvio.app.features.cast.CastHost.lastPositionMs
-            if (!castLive && back > 0L) holder.player.seekTo(back)
-            holder.player.play()
+            if (!castLive && back > 0L) holder.player?.seekTo(back)
+            holder.player?.play()
         }
         wasCasting = casting
     }
@@ -372,14 +413,10 @@ internal fun YouTubeWatchPage(
 
     // The player is pinned above the scrolling column, like the official app in portrait:
     // title, actions, comments and up-next scroll underneath it; it never scrolls away.
-    // Landscape is the old full-screen player; the inline player is portrait-only.
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(WatchBlack)) {
-        val landscape = maxWidth > maxHeight
-        LaunchedEffect(playable.videoId, landscape, screenActive) {
-            if (screenActive && landscape) openFullPlayer(false)
-        }
-        if (!landscape) {
-            Column(Modifier.fillMaxSize()) {
+    // The inline player is portrait-only; rotating the phone to landscape or tapping fullscreen
+    // hands off to the full-screen player (see the orientation listener above).
+    Box(modifier = modifier.fillMaxSize().background(WatchBlack)) {
+        Column(Modifier.fillMaxSize()) {
                 WatchPlayerSurface(
                     holder = holder,
                     playable = playable,
@@ -464,7 +501,7 @@ internal fun YouTubeWatchPage(
                                 Row(
                                     Modifier.fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .clickable { holder.player.seekTo(startMs) }
+                                        .clickable { holder.player?.seekTo(startMs) }
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -654,18 +691,25 @@ internal fun YouTubeWatchPage(
         item { Spacer(Modifier.height(24.dp)) }
                 }
             }
-        }
     }
 
-    // Pause the inline player when another screen covers it, and pick playback up from YouTube's
-    // saved place when this page is visible again (e.g. back from the full-screen player).
-    LaunchedEffect(screenActive, playable.videoId, holder) {
-        val player = holder.player
+    // Pause the inline player when another screen covers it, take the player back when returning
+    // from the full-screen player / floating mini player, and otherwise pick playback up from
+    // YouTube's saved place.
+    val handoffTick = OneTubePlayerHandoff.returnTick
+    LaunchedEffect(screenActive, playable.videoId, holder, handoffTick) {
         if (!screenActive) {
-            player.pause()
+            holder.player?.pause()
             return@LaunchedEffect
         }
         handedOff = false
+        if (holder.player == null) {
+            // The full-screen / floating mini player gave the stream back: pick it up where it is.
+            if (holder.adoptReturned(playable)) holder.consumeJustReturned()
+            return@LaunchedEffect
+        }
+        if (holder.consumeJustReturned()) return@LaunchedEffect
+        val player = holder.player ?: return@LaunchedEffect
         val saved = YouTubeProgress.localState(playable.videoId)?.first?.takeIf { it >= 1_000L }
         if (saved != null && kotlin.math.abs(saved - player.currentPosition.coerceAtLeast(0L)) > 2_000L) {
             player.seekTo(saved)
@@ -678,10 +722,10 @@ internal fun YouTubeWatchPage(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, holder, playable.videoId, screenActive) {
         val observer = LifecycleEventObserver { _, event ->
-            val player = holder.player
+            val player = holder.player ?: return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_RESUME -> if (screenActive) {
+                Lifecycle.Event.ON_RESUME -> if (screenActive && !holder.consumeJustReturned()) {
                     val saved = YouTubeProgress.localState(playable.videoId)?.first ?: 0L
                     if (saved >= 1_000L && kotlin.math.abs(saved - player.currentPosition.coerceAtLeast(0L)) > 2_000L) {
                         player.seekTo(saved)
@@ -946,8 +990,9 @@ private fun WatchPillButton(
 
 @Composable
 private fun WatchQualityDialog(holder: WatchPlayerHolder, onDismiss: () -> Unit) {
-    val heights = remember(holder) {
-        holder.player.currentTracks.groups
+    val activePlayer = holder.player
+    val heights = remember(activePlayer) {
+        activePlayer?.currentTracks?.groups.orEmpty()
             .filter { it.type == C.TRACK_TYPE_VIDEO }
             .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).height.takeIf { h -> h > 0 } } }
             .distinct().sortedDescending()
@@ -958,14 +1003,18 @@ private fun WatchQualityDialog(holder: WatchPlayerHolder, onDismiss: () -> Unit)
         text = {
             Column {
                 TextButton(onClick = {
-                    holder.player.trackSelectionParameters = holder.player.trackSelectionParameters.buildUpon()
-                        .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE).build()
+                    holder.player?.let { player ->
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE).build()
+                    }
                     onDismiss()
                 }) { Text(stringResource(Res.string.youtube_watch_quality) + " (Auto)") }
                 heights.forEach { h ->
                     TextButton(onClick = {
-                        holder.player.trackSelectionParameters = holder.player.trackSelectionParameters.buildUpon()
-                            .setMaxVideoSize(Int.MAX_VALUE, h).build()
+                        holder.player?.let { player ->
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setMaxVideoSize(Int.MAX_VALUE, h).build()
+                        }
                         onDismiss()
                     }) { Text("${h}p") }
                 }
@@ -1026,17 +1075,30 @@ private fun WatchNextRow(item: YtItem, onClick: () -> Unit) {
     }
 }
 
-/** The watch page's own player: one ExoPlayer for the page, released with it. */
+/**
+ * The watch page's own player. Normally one ExoPlayer owned by this page; while the stream is in
+ * the app's full-screen player or its floating mini player, [player] is null and the full-screen
+ * player owns the very same ExoPlayer (see [OneTubePlayerHandoff]).
+ */
 internal class WatchPlayerHolder(context: android.content.Context) {
-    val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
-        .setLoadControl(com.nuvio.app.features.player.buildOneTubeVodLoadControl())
-        .build()
+    private val appContext = context.applicationContext
+
+    /** The player this page controls right now, or null while it is away in the full player. */
+    var player by mutableStateOf<ExoPlayer?>(null)
+        private set
+
+    val isAttached: Boolean get() = player != null
+
+    /** The stream URL currently playing away from this page (full screen / mini player). */
+    var waitingUrl: String? = null
+        private set
+
     var speed by mutableStateOf(PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed()))
         private set
 
     fun changeSpeed(value: Float) {
         speed = PlaybackSpeedRange.Video.clamp(value)
-        player.playbackParameters = PlaybackParameters(speed)
+        player?.playbackParameters = PlaybackParameters(speed)
         YouTubeSettings.setPlaybackSpeed(speed)
     }
 
@@ -1044,6 +1106,31 @@ internal class WatchPlayerHolder(context: android.content.Context) {
     var errorMessage by mutableStateOf<String?>(null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var boundPlayer: ExoPlayer? = null
+    private var loadedVideoId: String? = null
+    private var justReturned = false
+
+    /** True once after a player came back from the full-screen player, so callers skip the saved seek. */
+    fun consumeJustReturned(): Boolean {
+        val value = justReturned
+        justReturned = false
+        return value
+    }
+
+    private fun attach(target: ExoPlayer) {
+        target.removeListener(listener)
+        target.addListener(listener)
+        boundPlayer = target
+        player = target
+    }
+
+    private fun detach(): ExoPlayer? {
+        val current = player ?: return null
+        current.removeListener(listener)
+        if (boundPlayer === current) boundPlayer = null
+        player = null
+        return current
+    }
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -1057,7 +1144,7 @@ internal class WatchPlayerHolder(context: android.content.Context) {
             if (videoId != null) OneTubeStreamRefresh.forget(videoId)
             val refused = error.findInvalidResponseCodeException()?.responseCode == 403
             if (videoId != null && refused && OneTubeStreamRefresh.takeAttempt(videoId)) {
-                val savedPosition = player.currentPosition.coerceAtLeast(0L)
+                val savedPosition = boundPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
                 android.util.Log.i(
                     "OneTubeWatch",
                     "video $videoId got 403 from client=${OneTubeStreamRefresh.clientFor(videoId)} " +
@@ -1078,7 +1165,8 @@ internal class WatchPlayerHolder(context: android.content.Context) {
                     if (loadedVideoId == videoId) {
                         // Only a finished video resumes at its old position; a live stream starts live.
                         val resumeAt = if (oneTubeVideoIdFromSourceUrl(fresh.url) != null) savedPosition else 0L
-                        play(fresh, startAtMs = resumeAt)
+                        val current = player
+                        if (current != null) load(current, fresh, resumeAt) else play(fresh, startAtMs = resumeAt)
                     }
                 }
                 return
@@ -1087,23 +1175,67 @@ internal class WatchPlayerHolder(context: android.content.Context) {
         }
     }
 
-    init {
-        player.addListener(listener)
+    /** Hands the live player to the full-screen player; this holder no longer owns or releases it. */
+    fun detachForHandoff(url: String): ExoPlayer? {
+        val current = detach() ?: return null
+        waitingUrl = url
+        justReturned = false
+        return current
     }
 
-    private var loadedVideoId: String? = null
+    /** Takes back a player the full-screen player returned for [playable]'s stream. */
+    fun adoptReturned(playable: YtPlayable): Boolean {
+        if (player != null) return false
+        val returned = OneTubePlayerHandoff.takeReturned(playable.url) ?: return false
+        attach(returned)
+        waitingUrl = null
+        loadedVideoId = playable.videoId
+        errorMessage = null
+        speed = PlaybackSpeedRange.Video.clamp(returned.playbackParameters.speed)
+        if (returned.playbackState == Player.STATE_IDLE) returned.prepare()
+        returned.playWhenReady = true
+        justReturned = true
+        return true
+    }
 
     fun play(playable: YtPlayable, startAtMs: Long? = null) {
-        // Reopening the same video (miniplayer expand) resumes in place instead of restarting.
-        if (startAtMs == null && playable.videoId == loadedVideoId && player.playbackState != Player.STATE_IDLE) {
-            player.playWhenReady = true
+        // Returning from the full-screen player / floating mini player: keep the same buffer.
+        if (adoptReturned(playable)) return
+        val current = player
+        if (current != null) {
+            // Reopening the same video (miniplayer expand) resumes in place instead of restarting.
+            if (startAtMs == null && playable.videoId == loadedVideoId && current.playbackState != Player.STATE_IDLE) {
+                current.playWhenReady = true
+                return
+            }
+            load(current, playable, startAtMs)
             return
         }
+        // The stream is still playing away from this page (full screen / mini player): wait for it.
+        if (OneTubePlayerHandoff.isAway(playable.url)) {
+            waitingUrl = playable.url
+            return
+        }
+        if (waitingUrl != null && waitingUrl != playable.url) {
+            // A different video is playing in the app's floating mini player; dismiss it first.
+            com.nuvio.app.features.player.MiniPlayerController.close()
+        }
+        waitingUrl = null
+        val created = ExoPlayer.Builder(appContext)
+            .setLoadControl(com.nuvio.app.features.player.buildOneTubeVodLoadControl())
+            .build()
+        attach(created)
+        load(created, playable, startAtMs)
+    }
+
+    private fun load(target: ExoPlayer, playable: YtPlayable, startAtMs: Long?) {
         loadedVideoId = playable.videoId
+        waitingUrl = null
+        justReturned = false
         speed = PlaybackSpeedRange.Video.clamp(YouTubeSettings.playbackSpeed())
-        player.playbackParameters = PlaybackParameters(speed)
+        target.playbackParameters = PlaybackParameters(speed)
         errorMessage = null
-        player.setMediaItem(MediaItem.fromUri(playable.url))
+        target.setMediaItem(MediaItem.fromUri(playable.url))
         // Coming back from the app's full-screen player, resume from where YouTube last saved the
         // video. Live streams always start live.
         val saved = if (oneTubeVideoIdFromSourceUrl(playable.url) != null) {
@@ -1114,22 +1246,28 @@ internal class WatchPlayerHolder(context: android.content.Context) {
             null
         }
         val startMs = startAtMs ?: saved ?: playable.startPositionMs
-        if (startMs > 0L) player.seekTo(startMs)
-        player.prepare()
-        player.playWhenReady = true
+        if (startMs > 0L) target.seekTo(startMs)
+        target.prepare()
+        target.playWhenReady = true
     }
 
     /** Stops playback and forgets the video (miniplayer dismissed). The player stays reusable. */
     fun stop() {
-        player.stop()
-        player.clearMediaItems()
+        val current = player ?: return
+        current.stop()
+        current.clearMediaItems()
         loadedVideoId = null
     }
 
     fun release() {
         scope.cancel()
-        player.removeListener(listener)
-        player.release()
+        val current = detach()
+        if (current != null) {
+            current.stop()
+            current.release()
+        }
+        waitingUrl = null
+        loadedVideoId = null
     }
 }
 
@@ -1152,12 +1290,13 @@ internal fun WatchMiniPlayer(
     onCloseMini: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var playing by remember(playable.videoId) { mutableStateOf(holder.player.isPlaying) }
+    var playing by remember(playable.videoId) { mutableStateOf(holder.player?.isPlaying == true) }
     var progress by remember(playable.videoId) { mutableStateOf(0f) }
     var pipOffsetX by remember { mutableStateOf(12.dp) }
     var pipOffsetY by remember { mutableStateOf(76.dp) }
     var pipWidth by remember { mutableStateOf(300.dp) }
     val pipDensity = androidx.compose.ui.platform.LocalDensity.current
+    val pipPlayer = holder.player
     val pipHeight = pipWidth * 9f / 16f + 44.dp
     pipWidth = pipWidth.coerceIn(200.dp, minOf(520.dp, (maxWidth - 16.dp).coerceAtLeast(200.dp)))
     pipOffsetX = pipOffsetX.coerceIn(0.dp, (maxWidth - pipWidth).coerceAtLeast(0.dp))
@@ -1165,9 +1304,13 @@ internal fun WatchMiniPlayer(
     LaunchedEffect(playable.videoId) {
         while (true) {
             val player = holder.player
-            playing = player.isPlaying
-            val duration = player.duration.coerceAtLeast(1L)
-            progress = (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f)
+            if (player != null) {
+                playing = player.isPlaying
+                val duration = player.duration.coerceAtLeast(1L)
+                progress = (player.currentPosition.toFloat() / duration).coerceIn(0f, 1f)
+            } else {
+                playing = false
+            }
             delay(250)
         }
     }
@@ -1189,9 +1332,10 @@ internal fun WatchMiniPlayer(
                         (android.view.LayoutInflater.from(ctx).inflate(com.nuvio.app.R.layout.player_view_texture, null) as PlayerView).apply {
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setShutterBackgroundColor(android.graphics.Color.BLACK)
-                            player = holder.player
+                            player = pipPlayer
                         }
                     },
+                    update = { view -> if (view.player !== holder.player) view.player = holder.player },
                     onRelease = { view -> view.player = null },
                 )
                 // One gesture surface: tap expands; drag moves, pinch resizes.
@@ -1247,7 +1391,10 @@ internal fun WatchMiniPlayer(
                     modifier = Modifier.weight(1f).padding(start = 12.dp).clickable(onClick = onExpand),
                 )
                 IconButton(onClick = {
-                    if (holder.player.isPlaying) holder.player.pause() else holder.player.play()
+                    val player = holder.player
+                    if (player != null) {
+                        if (player.isPlaying) player.pause() else player.play()
+                    }
                 }) {
                     Icon(
                         if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -1313,6 +1460,24 @@ private fun WatchPlayerSurface(
 
     val playerViewRef = remember(playable.videoId) { mutableStateOf<PlayerView?>(null) }
     var zoomFilled by remember(playable.videoId) { mutableStateOf(false) }
+    val activePlayer = holder.player
+    if (activePlayer == null) {
+        // The same stream is playing in the full-screen player or its floating mini player;
+        // show its poster here until that player is handed back instead of starting another.
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+        ) {
+            if (!playable.poster.isNullOrBlank()) {
+                AsyncImage(
+                    model = playable.poster,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+        return
+    }
 
     LaunchedEffect(holder, playable.videoId) {
         holder.onEnded = onEnded
@@ -1320,11 +1485,18 @@ private fun WatchPlayerSurface(
     LaunchedEffect(playable.videoId, holder) {
         while (true) {
             val player = holder.player
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            durationMs = player.duration.coerceAtLeast(0L)
-            playing = player.isPlaying
-            buffering = player.playbackState == Player.STATE_BUFFERING
-            playerViewRef.value?.keepScreenOn = player.isPlaying || buffering
+            if (player != null) {
+                positionMs = player.currentPosition.coerceAtLeast(0L)
+                durationMs = player.duration.coerceAtLeast(0L)
+                playing = player.isPlaying
+                buffering = player.playbackState == Player.STATE_BUFFERING
+                playerViewRef.value?.keepScreenOn = player.isPlaying || buffering
+            } else {
+                // The stream is in the full-screen / floating mini player.
+                playing = false
+                buffering = false
+                playerViewRef.value?.keepScreenOn = false
+            }
             delay(250)
         }
     }
@@ -1333,7 +1505,7 @@ private fun WatchPlayerSurface(
     LaunchedEffect(playing, controlsTouch, buffering, showSpeed) {
         if (playing && controlsVisible && !buffering && !showSpeed) {
             delay(3_000)
-            if (holder.player.isPlaying) controlsVisible = false
+            if (holder.player?.isPlaying == true) controlsVisible = false
         }
     }
     LaunchedEffect(seekFlash) {
@@ -1356,10 +1528,13 @@ private fun WatchPlayerSurface(
                     // Keep the video's own aspect (letterbox/pillarbox) instead of stretching to fill.
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    player = holder.player
+                    player = activePlayer
                     playerViewRef.value = this
-                    keepScreenOn = holder.player.isPlaying || holder.player.playbackState == Player.STATE_BUFFERING
+                    keepScreenOn = activePlayer.isPlaying || activePlayer.playbackState == Player.STATE_BUFFERING
                 }
+            },
+            update = { view ->
+                if (view.player !== holder.player) view.player = holder.player
             },
             onRelease = { view ->
                 view.keepScreenOn = false
@@ -1451,7 +1626,7 @@ private fun WatchPlayerSurface(
                                     if (kotlin.math.hypot(totalX, totalY) > viewConfiguration.touchSlop) {
                                         dragMode = if (kotlin.math.abs(totalX) > kotlin.math.abs(totalY)) 1 else 2
                                         if (dragMode == 1) {
-                                            startPosition = holder.player.currentPosition.coerceAtLeast(0L)
+                                            startPosition = holder.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
                                             scrubTarget = null
                                             controlsVisible = false
                                         } else {
@@ -1464,7 +1639,7 @@ private fun WatchPlayerSurface(
                                 }
                                 if (dragMode == 1) {
                                     change.consume()
-                                    val dur = holder.player.duration.coerceAtLeast(0L)
+                                    val dur = holder.player?.duration?.coerceAtLeast(0L) ?: 0L
                                     if (dur > 0L) {
                                         val target = (startPosition + (totalX / size.width * dur).toLong()).coerceIn(0L, dur)
                                         scrubTarget = target
@@ -1492,7 +1667,7 @@ private fun WatchPlayerSurface(
                             when {
                                 pinchSeen -> dragInfo = null
                                 dragMode == 1 -> {
-                                    scrubTarget?.let { holder.player.seekTo(it) }
+                                    scrubTarget?.let { target -> holder.player?.seekTo(target) }
                                     dragInfo = null
                                     controlsTouch = System.currentTimeMillis()
                                 }
@@ -1503,7 +1678,9 @@ private fun WatchPlayerSurface(
                                     if (isDouble) {
                                         lastTapUpAt = 0L
                                         val delta = if (downPos.x < size.width / 2) -10_000L else 10_000L
-                                        holder.player.seekTo((holder.player.currentPosition + delta).coerceAtLeast(0L))
+                                        holder.player?.let { active ->
+                                            active.seekTo((active.currentPosition + delta).coerceAtLeast(0L))
+                                        }
                                         seekFlash = (if (delta < 0) -1L else 1L) to System.currentTimeMillis()
                                         controlsTouch = System.currentTimeMillis()
                                     } else {
@@ -1562,8 +1739,9 @@ private fun WatchPlayerSurface(
                     Modifier.size(80.dp).clip(CircleShape)
                         .background(Color(0x99000000))
                         .clickable {
-                            if (holder.player.isPlaying) holder.player.pause() else holder.player.play()
-                            playing = holder.player.isPlaying
+                            val transport = holder.player ?: return@clickable
+                            if (transport.isPlaying) transport.pause() else transport.play()
+                            playing = transport.isPlaying
                             controlsTouch = System.currentTimeMillis()
                             controlsVisible = true
                         },
@@ -1684,7 +1862,7 @@ private fun WatchPlayerSurface(
                                     detectTapGestures { offset ->
                                         val fraction = (offset.x / size.width).coerceIn(0f, 1f)
                                         positionMs = (durationMs * fraction).toLong()
-                                        holder.player.seekTo(positionMs)
+                                        holder.player?.seekTo(positionMs)
                                         controlsTouch = System.currentTimeMillis()
                                     }
                                 }
@@ -1693,7 +1871,7 @@ private fun WatchPlayerSurface(
                                         onDragStart = { barDragging = true },
                                         onDragEnd = {
                                             barDragging = false
-                                            holder.player.seekTo(positionMs)
+                                            holder.player?.seekTo(positionMs)
                                             controlsTouch = System.currentTimeMillis()
                                         },
                                         onDragCancel = { barDragging = false },
@@ -1844,7 +2022,7 @@ private fun WatchPlayerSurface(
     }
 
     if (showSubtitles) {
-        val groups = holder.player.currentTracks.groups
+        val groups = holder.player?.currentTracks?.groups.orEmpty()
         val textGroups = groups.mapIndexedNotNull { index, group ->
             if (group.type == C.TRACK_TYPE_TEXT) index to group else null
         }
@@ -1854,9 +2032,11 @@ private fun WatchPlayerSurface(
             text = {
                 Column {
                     TextButton(onClick = {
-                        holder.player.trackSelectionParameters = holder.player.trackSelectionParameters.buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .build()
+                        holder.player?.let { active ->
+                            active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                                .build()
+                        }
                         selectedSub = null
                         showSubtitles = false
                     }) {
@@ -1875,15 +2055,17 @@ private fun WatchPlayerSurface(
                                 ?: "Track ${trackIndex + 1}"
                             val isSelected = selectedSub == (groupIndex to trackIndex)
                             TextButton(onClick = {
-                                holder.player.trackSelectionParameters = holder.player.trackSelectionParameters.buildUpon()
-                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                    .setOverrideForType(
-                                        androidx.media3.common.TrackSelectionOverride(
-                                            group.mediaTrackGroup,
-                                            listOf(trackIndex),
+                                holder.player?.let { active ->
+                                    active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                        .setOverrideForType(
+                                            androidx.media3.common.TrackSelectionOverride(
+                                                group.mediaTrackGroup,
+                                                listOf(trackIndex),
+                                            )
                                         )
-                                    )
-                                    .build()
+                                        .build()
+                                }
                                 selectedSub = groupIndex to trackIndex
                                 showSubtitles = false
                             }) {

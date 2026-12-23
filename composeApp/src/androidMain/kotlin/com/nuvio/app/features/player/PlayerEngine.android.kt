@@ -282,6 +282,10 @@ actual fun PlatformPlayerSurface(
                     onInitialPositionHandled(key, false)
                 }
             }
+            LaunchedEffect(sourceUrl) {
+                // libmpv cannot adopt the inline ExoPlayer; let go of one that was handed over.
+                com.nuvio.app.youtube.OneTubePlayerHandoff.discardPendingFor(sourceUrl)
+            }
             LibmpvPlayerSurface(
                 sourceUrl = sourceUrl,
                 sourceAudioUrl = sourceAudioUrl,
@@ -535,6 +539,15 @@ private fun ExoPlayerSurface(
         initialPositionRequestKey,
         videoEffectsNeeded,
     ) {
+        // OneTube: expanding from the inline watch page hands over the already-playing ExoPlayer
+        // so full screen continues the same stream (and its buffer) without reloading.
+        com.nuvio.app.youtube.OneTubePlayerHandoff.peekForFullscreen(sourceUrl)?.also { adopted ->
+            InAppLogger.info(
+                "ExoPlayer/Android",
+                "adopt inline OneTube player url=${InAppLogger.redactUrl(sourceUrl)} " +
+                    "positionMs=${adopted.currentPosition.coerceAtLeast(0L)}",
+            )
+        } ?: run {
         val liveChannel = com.nuvio.app.livetv.player.LiveTvReconnect.isLive(sourceUrl)
         val renderersFactory = SubtitleOffsetRenderersFactory(
             context = context,
@@ -670,6 +683,10 @@ private fun ExoPlayerSurface(
             useCustomSubtitles = false,
         )
         player
+        }
+    }
+    val adoptedFromOneTubeInline = remember(exoPlayer) {
+        com.nuvio.app.youtube.OneTubePlayerHandoff.claimForFullscreen(sourceUrl, exoPlayer)
     }
 
     val nowPlayingController = remember(context, exoPlayer) {
@@ -737,6 +754,21 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer, resolvedMediaItem, initialPositionRequestKey) {
+        if (adoptedFromOneTubeInline) {
+            // Already playing this exact OneTube stream: keep its position and buffer instead of
+            // loading the media item again. The launch's start position is already behind us.
+            InAppLogger.info(
+                "ExoPlayer/Android",
+                "continue OneTube stream in full screen positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} " +
+                    "state=${exoPlayer.playbackState}",
+            )
+            exoPlayer.playWhenReady = latestPlayWhenReady.value
+            dispatchExoPlayerSnapshot()
+            initialPositionRequestKey?.let { key ->
+                latestOnInitialPositionHandled.value(key, true)
+            }
+            return@LaunchedEffect
+        }
         val mediaItem = resolvedMediaItem
         InAppLogger.info(
             "ExoPlayer/Android",
@@ -1258,7 +1290,18 @@ private fun ExoPlayerSurface(
                 "release positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} durationMs=${exoPlayer.duration.coerceAtLeast(0L)}",
             )
             playerViewRef?.releaseLibassOverlay()
-            exoPlayer.release()
+            // An ExoPlayer adopted from the inline OneTube player is handed back so the watch
+            // page can carry on from the same position without reloading; otherwise release it.
+            val returnedToInline = adoptedFromOneTubeInline &&
+                com.nuvio.app.youtube.OneTubePlayerHandoff.giveBackFromFullscreen(sourceUrl, exoPlayer)
+            if (returnedToInline) {
+                InAppLogger.info(
+                    "ExoPlayer/Android",
+                    "return OneTube player to inline page positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)}",
+                )
+            } else {
+                exoPlayer.release()
+            }
         }
     }
 
@@ -1677,6 +1720,11 @@ private fun ExoPlayerSurface(
                 if (subtitleStyleGuard.shouldApply(playerView, currentSubtitleStyle, pipVideoHeightPx)) {
                     playerView.applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
                 }
+            },
+            onRelease = { playerView ->
+                // Detach the video surface so the same ExoPlayer can be handed back to the
+                // inline watch page (or picked up again when the mini player expands).
+                if (playerView.player === exoPlayer) playerView.player = null
             },
         )
         StyledSubtitleOverlay(subtitlePresenter.cues, currentSubtitleStyle)
