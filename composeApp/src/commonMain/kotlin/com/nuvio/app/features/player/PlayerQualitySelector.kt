@@ -107,7 +107,11 @@ internal object PlayerQualityResolver {
         requestHeaders: Map<String, String> = emptyMap(),
     ): PlayerQualitySelectionState {
         val normalizedUrl = sourceUrl.trim()
-        if (!looksLikeHlsPlaylist(normalizedUrl)) {
+        // YouTube's HLS master playlist needs the InnerTube request headers (User-Agent) on every
+        // variant fetch. Rewriting it into a local sanitized master makes MPV fetch the variants
+        // from a file:// source, where those headers are not applied, and FFmpeg fails to parse
+        // the refused variant playlist. Let MPV load the original remote master directly.
+        if (!looksLikeHlsPlaylist(normalizedUrl) || isYouTubeHlsManifest(normalizedUrl)) {
             InAppLogger.debug(
                 "Player/Quality",
                 "skip HLS quality inspection url=${InAppLogger.redactUrl(normalizedUrl)}",
@@ -338,6 +342,11 @@ internal expect fun writeTemporaryHlsPlaylist(playlistText: String): String?
 private fun looksLikeHlsPlaylist(url: String): Boolean {
     val path = url.substringBefore('?').substringBefore('#').lowercase()
     return path.endsWith(".m3u8") || url.contains(".m3u8", ignoreCase = true)
+}
+
+private fun isYouTubeHlsManifest(url: String): Boolean {
+    val lower = url.lowercase()
+    return "manifest.googlevideo.com" in lower || "googlevideo.com/api/manifest/hls" in lower
 }
 
 internal fun playerQualityNameForResolution(
