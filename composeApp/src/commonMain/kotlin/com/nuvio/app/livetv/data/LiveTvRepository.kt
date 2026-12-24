@@ -583,8 +583,8 @@ class LiveTvRepository(
     }
 
     /** Recreates the aggregate 24/7 playlist record when definitions exist without it (e.g. after a sync). */
-    private suspend fun ensureAggregatePlaylist() {
-        val profileId = activeProfileId()
+    private suspend fun ensureAggregatePlaylist(profileId: Int = activeProfileId()) {
+        if (activeProfileId() != profileId) return
         if (CustomChannels.load(profileId).isEmpty()) return
         if (prefs.currentPlaylists().any { it.id == LiveTvSeries.AGGREGATE_ID }) return
         prefs.updatePlaylists { list ->
@@ -602,15 +602,16 @@ class LiveTvRepository(
     }
 
     /** Drops the aggregate 24/7 playlist record once it has neither series channels nor custom channels. */
-    private suspend fun pruneEmptyAggregatePlaylist() {
-        val profileId = activeProfileId()
+    private suspend fun pruneEmptyAggregatePlaylist(profileId: Int = activeProfileId()) {
+        if (activeProfileId() != profileId) return
         val agg = prefs.currentPlaylists().firstOrNull { it.id == LiveTvSeries.AGGREGATE_ID } ?: return
         if (agg.seriesId.isNotBlank() || LiveTvSeries.entryIds(agg).isNotEmpty()) return
         if (CustomChannels.load(profileId).isNotEmpty()) return
         prefs.updatePlaylists { list -> list.filterNot { it.id == LiveTvSeries.AGGREGATE_ID } }
-        val target = playlistFile(LiveTvSeries.AGGREGATE_ID)
+        val target = playlistFile(LiveTvSeries.AGGREGATE_ID, profileId)
         LiveTvFiles.delete(target)
         LiveTvFiles.delete(stampFile(target))
+        LiveTvFiles.delete(aggregateDefinitionsStampFile(profileId))
     }
 
     private suspend fun createSeriesPlaylist(
@@ -672,8 +673,9 @@ class LiveTvRepository(
     }
 
     private suspend fun refreshCustomChannelsAfterChange() = mutex.withLock {
-        pruneEmptyAggregatePlaylist()
-        ensureAggregatePlaylist()
+        val profileId = activeProfileId()
+        pruneEmptyAggregatePlaylist(profileId)
+        ensureAggregatePlaylist(profileId)
         rebuildSeriesChannelsOnlyLocked()
     }
 
@@ -764,6 +766,17 @@ class LiveTvRepository(
         val name = seriesScheduleFile(key)
         if (!LiveTvFiles.exists(name)) {
             synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
+            // A missing schedule file (cleaned up, or synced from a device that never had it) is
+            // rebuilt from the custom definition so the guide and player agree without waiting
+            // for the next playlist refresh.
+            val def = LiveTvSeries.decodeCustomRef(channel.url)
+                ?.let { ref -> CustomChannels.loadAll().firstOrNull { it.id == ref.channelId } }
+            if (def != null) {
+                val rebuilt = CustomChannels.scheduleFor(def)
+                runCatching { LiveTvSeries.writeSchedule(name, rebuilt) }
+                    .onFailure { InAppLogger.warn(TAG, "Couldn't save the 24/7 schedule for ${channel.name}: ${it.message}") }
+                return rebuilt
+            }
             return null
         }
         val stamp = LiveTvFiles.lastModified(name) to LiveTvFiles.length(name)
@@ -837,7 +850,7 @@ class LiveTvRepository(
                     LiveTvFiles.delete(target)
                     LiveTvFiles.delete(stampFile(target))
                 }
-                writeAggregateDefinitionsStamp(customDefs)
+                writeAggregateDefinitionsStamp(profileId, customDefs)
                 return existed
             }
             if (LiveTvFiles.exists(target)) {
@@ -875,15 +888,12 @@ class LiveTvRepository(
             for (def in customDefs) {
                 val key = LiveTvSeries.playlistIdFor(def.id)
                 val scheduleFile = seriesScheduleFile(key)
-                var schedule = LiveTvSeries.readSchedule(scheduleFile)
-                if (schedule == null) {
-                    schedule = CustomChannels.scheduleFor(def)
-                    LiveTvSeries.writeSchedule(scheduleFile, schedule)
-                } else if (schedule.anchorMs != def.anchorMs || schedule.shuffle != def.shuffle || schedule.episodes.size != def.entries.size) {
+                val wanted = CustomChannels.scheduleFor(def)
+                val schedule = LiveTvSeries.readSchedule(scheduleFile)
+                if (schedule != wanted) {
                     // The synced definition wins: a schedule file from an older lineup must not
-                    // keep the channel on the old anchor, order mode or entry list.
-                    schedule = CustomChannels.scheduleFor(def)
-                    LiveTvSeries.writeSchedule(scheduleFile, schedule)
+                    // keep the channel on an old anchor, order mode or entry list.
+                    LiveTvSeries.writeSchedule(scheduleFile, wanted)
                 }
                 synchronized(seriesSchedulesLock) { seriesSchedules.remove(key) }
                 val link = LiveTvSeries.customRef(def.anchorMs, def.id)
@@ -923,33 +933,41 @@ class LiveTvRepository(
         val unchanged = old != null && sameDecoded(old, target)
         old?.let { LiveTvFiles.delete(it) }
         if (!unchanged) markChanged(target)
-        if (pl.id == LiveTvSeries.AGGREGATE_ID) writeAggregateDefinitionsStamp(customDefs)
+        if (pl.id == LiveTvSeries.AGGREGATE_ID) writeAggregateDefinitionsStamp(profileId, customDefs)
         return !unchanged
     }
 
-    /** Last custom-definitions hash folded into the aggregate 24/7 playlist file. */
-    private fun aggregateDefinitionsStampFile() = "playlists/${LiveTvSeries.AGGREGATE_ID}.defs"
+    /** Last custom-definitions hash folded into the aggregate 24/7 playlist file (per profile). */
+    private fun aggregateDefinitionsStampFile(profileId: Int = activeProfileId()): String =
+        if (profileId <= 1) "playlists/${LiveTvSeries.AGGREGATE_ID}.defs"
+        else "playlists/${LiveTvSeries.AGGREGATE_ID}_p$profileId.defs"
 
-    private fun customDefinitionsStamp(profileId: Int = activeProfileId()): String =
-        CustomChannels.encode(CustomChannels.load(profileId)).hashCode().toString()
-
-    private fun writeAggregateDefinitionsStamp(defs: List<CustomChannelDef>) {
+    private fun writeAggregateDefinitionsStamp(profileId: Int, defs: List<CustomChannelDef>) {
         runCatching {
-            LiveTvFiles.write(aggregateDefinitionsStampFile(), CustomChannels.encode(defs).hashCode().toString())
+            LiveTvFiles.write(aggregateDefinitionsStampFile(profileId), CustomChannels.encode(defs).hashCode().toString())
         }
     }
 
     /**
      * Regenerates the aggregate 24/7 channel list when its saved custom definitions changed
-     * (e.g. brought in by sync while this profile was inactive or before the repository started).
+     * (e.g. brought in by sync while this profile was inactive or before the repository started),
+     * or when a custom channel's schedule file is missing. Runs from rebuildLocked (startup and
+     * after Drive/cloud sync reloads), not only after an explicit save.
      */
     private suspend fun refreshAggregateIfDefinitionsChanged(profileId: Int = activeProfileId()) {
-        val pl = prefs.currentPlaylists()
-            .firstOrNull { it.id == LiveTvSeries.AGGREGATE_ID && it.liveEnabled } ?: return
-        val file = playlistFile(pl.id)
-        val stamp = customDefinitionsStamp(profileId)
-        val saved = runCatching { LiveTvFiles.read(aggregateDefinitionsStampFile())?.trim() }.getOrNull()
-        if (LiveTvFiles.exists(file) && saved == stamp) return
+        if (activeProfileId() != profileId) return
+        // Regenerate even while the aggregate playlist is switched off, so turning it back on
+        // shows the current definitions straight away; disabled playlists still load no channels.
+        val pl = prefs.currentPlaylists().firstOrNull { it.id == LiveTvSeries.AGGREGATE_ID } ?: return
+        if (activeProfileId() != profileId) return
+        val file = playlistFile(pl.id, profileId)
+        val defs = CustomChannels.load(profileId)
+        val stamp = CustomChannels.encode(defs).hashCode().toString()
+        val saved = runCatching { LiveTvFiles.read(aggregateDefinitionsStampFile(profileId))?.trim() }.getOrNull()
+        val schedulesMissing = defs.any { def ->
+            !LiveTvFiles.exists(seriesScheduleFile(LiveTvSeries.playlistIdFor(def.id)))
+        }
+        if (LiveTvFiles.exists(file) && saved == stamp && !schedulesMissing) return
         runCatching { downloadSeriesList(pl, file, profileId) }
             .onFailure { InAppLogger.warn(TAG, "24/7 playlist regeneration failed: ${it.message}") }
     }
@@ -1181,7 +1199,7 @@ class LiveTvRepository(
         prefs.updatePlaylists { list -> list.map { if (it.id == id) it.copy(logoSource = logoSource) else it } }
     }
 
-    private suspend fun rebuild() {
+    internal suspend fun rebuild() {
         mutex.withLock { rebuildLocked() }
     }
 
@@ -1236,9 +1254,14 @@ class LiveTvRepository(
         var count = 0
         fun sweep(dir: String, idOf: (String) -> String, keep: Set<String>) {
             LiveTvFiles.listNamesIn(dir).forEach { name ->
+                // 24/7 episode schedules and definition stamps are not playlists: never sweep
+                // them as leftover files.
+                if (name.endsWith(".series") || name.endsWith(".defs")) return@forEach
                 val path = "$dir/$name"
                 if (LiveTvFiles.lastModified(path) > oldEnough) return@forEach
-                if (idOf(name) in keep) return@forEach
+                val id = idOf(name)
+                // Keep each profile's aggregate 24/7 playlist file; inactive profiles aren't in keep.
+                if (id in keep || id.startsWith(LiveTvSeries.AGGREGATE_ID + "_p")) return@forEach
                 val size = LiveTvFiles.length(path)
                 if (LiveTvFiles.delete(path)) { freed += size; count++ }
             }
@@ -1398,8 +1421,8 @@ class LiveTvRepository(
         // bubble only shows if the playlists really have to be read again.
         setStatus(loading = true, message = null, quiet = true)
         val profileId = activeProfileId()
-        pruneEmptyAggregatePlaylist()
-        ensureAggregatePlaylist()
+        pruneEmptyAggregatePlaylist(profileId)
+        ensureAggregatePlaylist(profileId)
         refreshAggregateIfDefinitionsChanged(profileId)
         // The channel list as it was last read, when no playlist has changed since: Live TV
         // (Favorites included) appears straight away instead of re-reading every playlist file.
@@ -3186,7 +3209,9 @@ class LiveTvRepository(
 
     // ---------------------------------------------------------------- IO helpers
 
-    private fun playlistFile(id: String) = "playlists/$id.m3u"
+    private fun playlistFile(id: String, profileId: Int = activeProfileId()): String =
+        if (id == LiveTvSeries.AGGREGATE_ID && profileId > 1) "playlists/${id}_p$profileId.m3u"
+        else "playlists/$id.m3u"
 
     /** The downloaded playlist file, for the On Demand importer. */
     fun m3uFilePath(id: String): String? = LiveTvFiles.path(playlistFile(id))

@@ -8,4 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 class LiveTvProfile {
     private val _activeProfileId = MutableStateFlow(1)
     val activeProfileId: StateFlow<Int> = _activeProfileId.asStateFlow()
+
+    /** Switches the profile whose Live TV data is used (hosts call this when profiles change). */
+    fun setActiveProfile(profileId: Int) {
+        if (profileId > 0) _activeProfileId.value = profileId
+    }
 }

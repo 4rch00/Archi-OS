@@ -33,6 +33,7 @@ import com.nuvio.app.music.musicRandomId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -147,15 +148,17 @@ internal fun profileScopedTombstones(profileId: Int, ids: Collection<String>): S
     ids.filter { it.isNotBlank() }.mapTo(HashSet()) { "$profileId|$it" }
 
 class LiveTvPreferences(
-    private val profileManager: com.nuvio.app.livetv.data.LiveTvProfile
+    private val profileManager: com.nuvio.app.livetv.data.LiveTvProfile,
+    storeOverride: LiveTvPrefsDataStore? = null,
+    deviceStoreOverride: LiveTvPrefsDataStore? = null,
 ) {
-    private val store: LiveTvPrefsDataStore = liveTvPrefsDataStore("live_tv")
+    private val store: LiveTvPrefsDataStore = storeOverride ?: liveTvPrefsDataStore("live_tv")
 
     /**
      * Small, frequently written, this-TV-only data (quality badges, On Demand import times),
      * kept apart so saving it doesn't rewrite and re-read the main settings every time.
      */
-    private val deviceStore: LiveTvPrefsDataStore = liveTvPrefsDataStore("live_tv_device")
+    private val deviceStore: LiveTvPrefsDataStore = deviceStoreOverride ?: liveTvPrefsDataStore("live_tv_device")
 
     /** Forgets every Live TV setting: playlists, guides, groups, edits, favorites, PIN, reminders. */
     suspend fun clearAll() {
@@ -611,15 +614,17 @@ class LiveTvPreferences(
         deviceStore.edit { it[Keys.groupPlaylistTurnedOn] = true }
     }
 
-    private val _customChannelChanges = MutableStateFlow(0)
+    // A SharedFlow (not a StateFlow with drop(1)): a change made while a collector is still
+    // starting up is never mistaken for the initial value and dropped.
+    private val _customChannelChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** Emits a new count when the active profile's 24/7 definitions change (saved, removed or synced in). */
-    val customChannelChanges: Flow<Int> = _customChannelChanges.drop(1)
+    /** Emits when the active profile's 24/7 definitions change (saved, removed or synced in). */
+    val customChannelChanges: Flow<Unit> = _customChannelChanges
 
     /** Tells sync watchers something changed; definitions live in their own files, not this store. */
     internal suspend fun noteCustomChannelsChanged() {
         store.edit { it[Keys.customChannelsWake] = (it[Keys.customChannelsWake] ?: 0L) + 1L }
-        _customChannelChanges.update { it + 1 }
+        _customChannelChanges.tryEmit(Unit)
     }
 
     /**
@@ -646,7 +651,7 @@ class LiveTvPreferences(
                 LiveTvFiles.delete("playlists/${LiveTvSeries.playlistIdFor(id)}.series")
             }
         }
-        _customChannelChanges.update { it + 1 }
+        _customChannelChanges.tryEmit(Unit)
     }
 
     val playlists: Flow<List<PlaylistSource>> = store.data
@@ -2004,7 +2009,7 @@ class LiveTvPreferences(
                 CustomChannels.delete(pid)
             }
         }
-        if (customChanged) _customChannelChanges.update { it + 1 }
+        if (customChanged) _customChannelChanges.tryEmit(Unit)
         // Liked Songs and Music playlists: their own store, no Live TV reload for them.
         runCatching { MusicLibrarySync.import(data) }
         return changed
