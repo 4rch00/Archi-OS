@@ -15,10 +15,17 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
@@ -30,15 +37,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +76,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -76,6 +94,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -91,6 +110,9 @@ import com.nuvio.app.youtube.YouTubeAccountViewModel
 import com.nuvio.app.music.LocalOpenSidebar
 import com.nuvio.app.music.LocalSidebarExpanded
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.music_add_link
+import nuvio.composeapp.generated.resources.music_add_link_detail
+import nuvio.composeapp.generated.resources.music_link_loading
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_search
@@ -124,7 +146,15 @@ private fun Song.hasMusicVideo(): Boolean =
  */
 @Composable
 fun MusicScreen() {
+    ProvideMusicMotion { MusicScreenContent() }
+}
+
+@Composable
+private fun MusicScreenContent() {
     val context = LocalContext.current
+    // the sync switches are read before the first heart or play is sent to the account
+    remember { MusicYtSyncSettings.init(context) }
+    remember { MusicSaved.init(context) }
     val viewModel: MusicViewModel = viewModel { MusicViewModel(context) }
     val state by viewModel.state.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
@@ -142,15 +172,63 @@ fun MusicScreen() {
     val albumLabel = stringResource(Res.string.music_ui_album)
     val profileState by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsState()
     val profileName = profileState.activeProfile?.name
+    androidx.compose.runtime.SideEffect {
+        SongMenuNav.openAlbum = { title, artist, thumbnailUrl ->
+            viewModel.openAlbumByQuery(title, artist, thumbnailUrl)
+        }
+        SongMenuNav.openArtist = { browseId, name, thumbnailUrl ->
+            if (!browseId.isNullOrBlank()) {
+                viewModel.openDetail(
+                    browseId = browseId,
+                    title = name,
+                    subtitle = artistLabel,
+                    thumbnailUrl = thumbnailUrl,
+                    type = BrowseType.ARTIST
+                )
+            } else {
+                viewModel.openArtistByQuery(name, thumbnailUrl)
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            SongMenuNav.openAlbum = null
+            SongMenuNav.openArtist = null
+        }
+    }
     var showNowPlaying by remember { mutableStateOf(false) }
+    // a page opened from Now Playing (the artist, the album) goes back to Now Playing, not to Home
+    var returnToNowPlaying by remember { mutableStateOf(false) }
+    var showAddMusic by remember { mutableStateOf(false) }
+    var miniBounds by remember { mutableStateOf<Rect?>(null) }
+    // the player grows out of the mini player and folds back into it under a finger
+    val revealScope = androidx.compose.runtime.rememberCoroutineScope()
+    val npReveal = remember {
+        NpReveal(
+            scope = revealScope,
+            requestOpen = { showNowPlaying = true },
+            requestClose = { showNowPlaying = false }
+        )
+    }
+    androidx.compose.runtime.SideEffect {
+        npReveal.canOpen = miniBounds != null && playback.song != null
+        npReveal.travelPx = context.resources.displayMetrics.heightPixels * 0.75f
+        NpRevealHost.current = npReveal
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (NpRevealHost.current === npReveal) NpRevealHost.current = null }
+    }
     LaunchedEffect(MusicHost.openNowPlayingRequest) {
-        if (MusicHost.openNowPlayingRequest > 0 && playback.song != null) {
+        if (MusicHost.openNowPlayingRequest > MusicHost.handledNowPlayingRequest && playback.song != null) {
+            MusicHost.handledNowPlayingRequest = MusicHost.openNowPlayingRequest
             showNowPlaying = true
         }
     }
     DisposableEffect(Unit) {
         onDispose { MusicVideoHost.clear() }
     }
+    // full-screen music video: the song's own picture, with the song still playing
+    var showVideoMode by remember { mutableStateOf(false) }
     var musicVideo by remember { mutableStateOf<MusicVideoRequest?>(null) }
     var musicVideoMinimized by remember { mutableStateOf(false) }
     var musicVideoMiniPositionMs by remember { mutableStateOf(0L) }
@@ -163,13 +241,24 @@ fun MusicScreen() {
         }
     }
     var showSettings by remember { mutableStateOf(false) }
-    var showDownloads by remember { mutableStateOf(false) }
+    // Settings opened Integrations or Party: going back from there returns to Settings
+    var settingsBelow by remember { mutableStateOf(false) }
     var showParty by remember { mutableStateOf(false) }
     var showWebDav by remember { mutableStateOf(false) }
     var showIntegrations by remember { mutableStateOf(false) }
     var showSources by remember { mutableStateOf(false) }
     var showNavidrome by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
+    var showYtSync by remember { mutableStateOf(false) }
+    var showCustomizeHome by remember { mutableStateOf(false) }
+    var showLinkDialog by remember { mutableStateOf(false) }
+    var showRecents by remember { mutableStateOf(false) }
+    var showAccountSwitcher by remember { mutableStateOf(false) }
+    var showStorage by remember { mutableStateOf(false) }
+    var showLikesReview by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
+    var libraryStartOnLiked by remember { mutableStateOf(false) }
+    val linkLoadingLabel = stringResource(Res.string.music_link_loading)
     var lastAccountKey by remember { mutableStateOf<String?>(null) }
     var openPlaylistId by remember { mutableStateOf<String?>(null) }
     val topNavFocus = remember { FocusRequester() }
@@ -288,9 +377,9 @@ fun MusicScreen() {
     }
 
     LaunchedEffect(Unit) {
-        MusicPlayer.init(context)
-        MusicLibrary.init(context)
-        MusicDownloads.init(context)
+        MusicLoadTimer.time("init MusicPlayer") { MusicPlayer.init(context) }
+        MusicLoadTimer.time("init MusicLibrary (screen)") { MusicLibrary.init(context) }
+        MusicLoadTimer.time("init MusicDownloads") { MusicDownloads.init(context) }
         MusicGeminiController.init(context)
         MusicHomeRows.init(context)
         accountViewModel.refresh()
@@ -332,6 +421,32 @@ fun MusicScreen() {
         showNowPlaying = true
     }
 
+    // A pasted YouTube or YouTube Music link: a song plays, a playlist, album or artist opens its page.
+    fun openMusicLink(text: String): Boolean {
+        val target = parseMusicLink(text) ?: return false
+        showAddMusic = false
+        when (target) {
+            is MusicLinkTarget.SongLink -> play(
+                listOf(
+                    Song(
+                        videoId = target.videoId,
+                        title = linkLoadingLabel,
+                        artist = "",
+                        thumbnailUrl = "https://i.ytimg.com/vi/${target.videoId}/hqdefault.jpg",
+                    )
+                ),
+                0
+            )
+            is MusicLinkTarget.PlaylistLink ->
+                viewModel.openDetail(target.browseId, linkLoadingLabel, "", null, BrowseType.PLAYLIST)
+            is MusicLinkTarget.AlbumLink ->
+                viewModel.openDetail(target.browseId, linkLoadingLabel, "", null, BrowseType.ALBUM)
+            is MusicLinkTarget.ArtistLink ->
+                viewModel.openDetail(target.browseId, linkLoadingLabel, "", null, BrowseType.ARTIST)
+        }
+        return true
+    }
+
     fun openShelfItem(shelf: HomeShelf, index: Int) {
         val item = shelf.items.getOrNull(index) ?: return
         if (item.videoId != null) {
@@ -351,7 +466,9 @@ fun MusicScreen() {
     }
 
     fun selectTab(tab: MusicTab) {
+        returnToNowPlaying = false
         openPlaylistId = null
+        settingsBelow = false
         showIntegrations = false
         showWebDav = false
         showSources = false
@@ -365,9 +482,24 @@ fun MusicScreen() {
 
     val musicOverlayOpen = showNowPlaying || state.detail.open ||
         state.explore.selected != null || openPlaylistId != null ||
-        showSettings || showDownloads || showParty || showWebDav ||
-        showIntegrations || showSources || showNavidrome || showAccount ||
-        musicVideo != null && !musicVideoMinimized
+        showSettings || showParty || showWebDav ||
+        showIntegrations || showSources || showNavidrome || showAccount || showYtSync ||
+        showVideoMode || musicVideo != null && !musicVideoMinimized
+
+    // A phone keeps Music upright whichever way it is held; a tablet turns with its wide layouts. The full-screen music
+    // video is let go so it can turn, and the app's own setting is put back when Music is left.
+    val phoneScreen = isPhoneScreen()
+    val videoFullScreen = musicVideo != null && !musicVideoMinimized
+    val hostActivity = androidx.compose.ui.platform.LocalContext.current.let { context ->
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>()
+            .firstOrNull()
+    }
+    androidx.compose.runtime.DisposableEffect(hostActivity, phoneScreen, videoFullScreen) {
+        val before = hostActivity?.requestedOrientation
+        musicRequestedOrientation(phoneScreen, videoFullScreen)?.let { hostActivity?.requestedOrientation = it }
+        onDispose { if (hostActivity != null && before != null) hostActivity.requestedOrientation = before }
+    }
 
     // Re-anchor focus to the selected top tab whenever the tab changes or an overlay closes.
     // Without this, tapping a tab (which does not move focus) or closing Integrations leaves
@@ -381,7 +513,14 @@ fun MusicScreen() {
     // Tapping the art (or artist) in Now Playing opens a detail page; close Now Playing
     // once that page is actually open.
     LaunchedEffect(state.detail.open) {
-        if (state.detail.open) showNowPlaying = false
+        if (state.detail.open) {
+            if (showNowPlaying) returnToNowPlaying = true
+            showNowPlaying = false
+        } else if (returnToNowPlaying) {
+            // back from that page: Now Playing is where you were
+            returnToNowPlaying = false
+            if (playback.song != null) showNowPlaying = true
+        }
     }
 
     BackHandler(
@@ -402,10 +541,23 @@ fun MusicScreen() {
     BackHandler(enabled = !musicOverlayOpen && !sidebarExpanded) {
         openNuvioSidebar()
     }
+    // From Library, Search, Local and the rest, Back goes to Home first; from Home it opens Nuvio's menu
+    BackHandler(enabled = !musicOverlayOpen && !sidebarExpanded && state.tab != MusicTab.HOME) {
+        selectTab(MusicTab.HOME)
+    }
 
     MusicTextTheme {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
+        val phoneHeader = true
+        // On the phone the page runs behind the system bars: only the sides keep their room, and the pages and the
+        // header pad themselves for the status bar and the gesture bar.
+        val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val navInset = if (phoneHeader) {
+            androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        } else {
+            0.dp
+        }
         val maxWidthPx = with(density) { maxWidth.toPx() }
         val maxHeightPx = with(density) { maxHeight.toPx() }
         val edgePx = with(density) { 14.dp.toPx() }
@@ -430,13 +582,43 @@ fun MusicScreen() {
                 )
             }
         }
+        // A theme module's app background goes behind everything, over a black base; without one the song's own wash does.
+        // a dynamic theme takes its accent from the cover of the song playing
+        val dynamicSongColor = rememberSongColor(playback.song?.let { it.thumbnailUrl ?: it.title })
+        SideEffect { MusicLookCompose.setSongColor(dynamicSongColor) }
+        // the import pill gives way to the folded header's buttons, which sit in the same place
+        var importPillHidden by remember { mutableStateOf(false) }
+        val appSkin by MusicSkinHost.background.collectAsState()
+        val skinBackdrop = appSkin
+        Box(Modifier.fillMaxSize().background(MusicPalette.background))
+        if (skinBackdrop != null) {
+            SkinAppBackdrop(
+                skin = skinBackdrop,
+                coverUrl = playback.song?.thumbnailUrl,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Column(
             Modifier
                 .fillMaxSize()
-                .background(MusicPalette.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .then(
+                    if (skinBackdrop == null) {
+                        Modifier.songWash(playback.song?.let { it.thumbnailUrl ?: it.title })
+                    } else {
+                        Modifier
+                    }
+                )
+                .windowInsetsPadding(
+                    if (phoneHeader) {
+                        WindowInsets.safeDrawing
+                            .only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)
+                            .add(WindowInsets.ime)
+                    } else {
+                        WindowInsets.safeDrawing
+                    }
+                )
         ) {
-            MusicTopNavigation(
+            if (!phoneHeader) MusicTopNavigation(
                 selectedTab = state.tab,
                 onTabSelected = ::selectTab,
                 playback = playback,
@@ -446,10 +628,14 @@ fun MusicScreen() {
                 partyOpen = showParty,
                 integrationsOpen = showIntegrations,
                 onOpenNowPlaying = { showNowPlaying = true },
-                onOpenAccount = { showAccount = true },
+                onOpenAccount = { showAccountSwitcher = true },
                 onOpenSettings = { showSettings = true },
-                onOpenParty = { showParty = true },
+                onOpenParty = {
+                    settingsBelow = false
+                    showParty = true
+                },
                 onOpenIntegrations = {
+                    settingsBelow = false
                     showIntegrations = true
                     showWebDav = false
                     showNavidrome = false
@@ -474,78 +660,65 @@ fun MusicScreen() {
                 }
             }
             val navBottomPadding = LocalNuvioBottomNavigationOverlayPadding.current
+            val miniVisible = playback.song != null && !showVideoMode && (musicVideo == null || musicVideoMinimized)
+            // Lets Nuvio's Floating button sit above this mini player while it is showing.
+            androidx.compose.runtime.SideEffect { MusicHost.screenMiniVisible = miniVisible }
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                onDispose { MusicHost.screenMiniVisible = false }
+            }
+            // An album or artist page stays on screen while it slides away.
+            val motionScale = LocalMotionScale.current
+            var detailExiting by remember { mutableStateOf(false) }
+            var lastDetail by remember { mutableStateOf<MusicDetailState?>(null) }
+            SideEffect { if (state.detail.open) lastDetail = state.detail }
+            LaunchedEffect(state.detail.open) {
+                if (state.detail.open) {
+                    detailExiting = false
+                } else if (lastDetail != null) {
+                    detailExiting = true
+                    kotlinx.coroutines.delay(motionDuration(320, motionScale).toLong())
+                    detailExiting = false
+                }
+            }
+            // The folded header floats over the page; a page that has its own top bar or is a pushed page hides it.
+            val headerShown = phoneHeader && !state.detail.open && !detailExiting && openPlaylistId == null &&
+                state.explore.selected == null && !showWebDav && !showNavidrome && !showSources &&
+                !showIntegrations
+            SideEffect { importPillHidden = headerShown }
+            // Room for Nuvio's bar, and for the mini player above it when a song is loaded.
+            val pageBottomInset = navBottomPadding + navInset + MusicHost.miniRise + if (miniVisible) 82.dp else 24.dp
+            // Every page's list scrolls on under the mini player instead of stopping above a strip: the rows dissolve
+            // into a soft shade there, and each list leaves its own room at the end so the last row can be reached.
+            val homeFlows = headerShown
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(bottom = navBottomPadding + 24.dp)
             ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    // Home runs up under the header; the other sections start below it.
+                    .padding(
+                        top = when {
+                            !phoneHeader -> 0.dp
+                            // a pushed page on a phone runs up behind the status bar and makes room for it itself
+                            (state.detail.open || detailExiting) &&
+                                isPhoneScreen() -> 0.dp
+                            !headerShown -> statusTop
+                            state.tab == MusicTab.HOME -> 0.dp
+                            else -> OrbHeaderInset + statusTop
+                        }
+                    )
+                    // nothing is held back at the bottom: the mini player floats over the page, and a list leaves its own room
+                    .padding(bottom = 0.dp)
+            ) {
+              androidx.compose.runtime.CompositionLocalProvider(
+                  LocalMusicListBottomInset provides if (state.tab != MusicTab.HOME) pageBottomInset else 0.dp
+              ) {
                 when {
-                    showWebDav -> MusicWebDavScreen(
-                        onClose = {
-                            showWebDav = false
-                            showIntegrations = true
-                        },
-                        onPlay = { songs, index ->
-                            showWebDav = false
-                            showIntegrations = false
-                            MusicPlayer.playQueue(songs, index)
-                            showNowPlaying = true
-                        }
-                    )
-                    showNavidrome -> MusicNavidromeScreen(
-                        onClose = {
-                            showNavidrome = false
-                            showIntegrations = true
-                        },
-                        onPlay = { songs, index ->
-                            showNavidrome = false
-                            showIntegrations = false
-                            MusicPlayer.playQueue(songs, index)
-                            showNowPlaying = true
-                        }
-                    )
-                    showSources -> MusicSourcesScreen(
-                        onClose = {
-                            showSources = false
-                            showIntegrations = true
-                        }
-                    )
-                    showIntegrations -> MusicIntegrationsScreen(
-                        onClose = { showIntegrations = false },
-                        onOpenWebDav = {
-                            showIntegrations = false
-                            showWebDav = true
-                        },
-                        onOpenNavidrome = {
-                            showIntegrations = false
-                            showNavidrome = true
-                        },
-                        onOpenSources = {
-                            showIntegrations = false
-                            showSources = true
-                        }
-                    )
-                    state.detail.open -> MusicDetailScreen(
-                        state = state.detail,
-                        onBack = viewModel::closeDetail,
-                        onPlay = { index ->
-                            viewModel.playDetail(index)
-                            showNowPlaying = true
-                        },
-                        onRetry = {
-                            val detail = state.detail
-                            viewModel.openDetail(
-                                browseId = detail.browseId,
-                                title = detail.title,
-                                subtitle = detail.subtitle,
-                                thumbnailUrl = detail.thumbnailUrl,
-                                type = detail.type
-                            )
-                        },
-                        onShelfItemClick = ::openShelfItem,
-                        onLoadMore = viewModel::loadMoreDetail
-                    )
+                    // The page itself is drawn above this content, so it can slide out as well as in.
+                    state.detail.open && !detailExiting -> Unit
                     state.tab == MusicTab.HOME -> MusicHomeScreen(
                         state = state.home,
                         recentSongs = recents.map { it.toSong() },
@@ -560,6 +733,26 @@ fun MusicScreen() {
                             showNowPlaying = true
                         },
                         onPlayCurated = { songs, index -> play(songs, index) },
+                        onIdentify = { query ->
+                            selectTab(MusicTab.SEARCH)
+                            viewModel.onSearchQueryChanged(query)
+                            viewModel.submitSearch(query)
+                        },
+                        onCustomizeHome = { showCustomizeHome = true },
+                        onOpenRecents = { showRecents = true },
+                        orbHeader = phoneHeader,
+                        statusTop = statusTop,
+                        bottomInset = if (homeFlows) pageBottomInset else 0.dp,
+                        onMood = { query ->
+                            selectTab(MusicTab.SEARCH)
+                            viewModel.onSearchQueryChanged(query)
+                            viewModel.submitSearch(query)
+                        },
+                        onOpenLiked = {
+                            libraryStartOnLiked = true
+                            selectTab(MusicTab.LIBRARY)
+                        },
+                        likedCount = liked.size + state.accountLibrary.liked.size,
                         onOpenLocalPlaylist = { openPlaylistId = it.id },
                         onOpenGeminiAlbum = { album ->
                             viewModel.openDetail(
@@ -584,7 +777,7 @@ fun MusicScreen() {
                         onLoadMore = viewModel::loadMoreHome,
                         onRetry = viewModel::loadHome
                     )
-                    state.tab == MusicTab.EXPLORE -> MusicExploreScreen(
+                    state.tab == MusicTab.EXPLORE || state.explore.selected != null -> MusicExploreScreen(
                         state = state.explore,
                         curation = state.home.curation,
                         curationLoading = state.home.curationLoading,
@@ -617,7 +810,46 @@ fun MusicScreen() {
                         }
                     )
                     state.tab == MusicTab.LIBRARY && openPlaylist != null ->
+                        MusicLocalPlaylistPhone(
+                            playlist = openPlaylist,
+                            onBack = { openPlaylistId = null },
+                            onPlay = { songs, index -> play(songs, index) },
+                            onDelete = {
+                                MusicLibrary.deletePlaylist(openPlaylist.id)
+                                openPlaylistId = null
+                            },
+                            onOpenNowPlaying = { showNowPlaying = true },
+                            onArtistClick = { name, artistId ->
+                                if (!artistId.isNullOrBlank()) {
+                                    viewModel.openDetail(
+                                        browseId = artistId,
+                                        title = name,
+                                        subtitle = "",
+                                        thumbnailUrl = null,
+                                        type = BrowseType.ARTIST
+                                    )
+                                } else {
+                                    viewModel.openArtistByQuery(name, null)
+                                }
+                            }
+                        )
+                    state.tab == MusicTab.LIBRARY && openPlaylist != null ->
                         MusicLocalPlaylistScreen(
+                            onPlaySongs = { songs, index -> play(songs, index) },
+                            onOpenNowPlaying = { showNowPlaying = true },
+                            onArtistClick = { name, artistId ->
+                                if (!artistId.isNullOrBlank()) {
+                                    viewModel.openDetail(
+                                        browseId = artistId,
+                                        title = name,
+                                        subtitle = "",
+                                        thumbnailUrl = null,
+                                        type = BrowseType.ARTIST
+                                    )
+                                } else {
+                                    viewModel.openArtistByQuery(name, null)
+                                }
+                            },
                             playlist = openPlaylist,
                             onBack = { openPlaylistId = null },
                             onPlay = { index ->
@@ -628,7 +860,53 @@ fun MusicScreen() {
                                 openPlaylistId = null
                             }
                         )
+                    state.tab == MusicTab.LIBRARY -> MusicLibraryPhone(
+                        liked = liked.map { it.toSong() },
+                        recents = recents.map { it.toSong() },
+                        playlists = playlists,
+                        accountName = account.accountName,
+                        accountLiked = state.accountLibrary.liked,
+                        accountPlaylists = state.accountLibrary.playlists,
+                        accountLoading = state.accountLibrary.loading,
+                        onRefreshAccount = viewModel::refreshAccountLibrary,
+                        onAddMusic = { showAddMusic = true },
+                        startOnLiked = libraryStartOnLiked,
+                        onStartConsumed = { libraryStartOnLiked = false },
+                        onReviewLikes = { showLikesReview = true },
+                        onOpenPlaylist = { playlist -> openPlaylistId = playlist.id },
+                        onOpenAccountPlaylist = { playlist ->
+                            viewModel.openDetail(
+                                browseId = "account:playlist:${playlist.id}",
+                                title = playlist.title,
+                                subtitle = youtubeMusicAccountLabel,
+                                thumbnailUrl = playlist.thumbnailUrl,
+                                type = BrowseType.PLAYLIST
+                            )
+                        },
+                        onPlay = { songs, index -> play(songs, index) },
+                        onOpenBrowse = { browseId, title, subtitle, thumbnailUrl, type ->
+                            viewModel.openDetail(
+                                browseId = browseId,
+                                title = title,
+                                subtitle = subtitle,
+                                thumbnailUrl = thumbnailUrl,
+                                type = type
+                            )
+                        }
+                    )
                     state.tab == MusicTab.LIBRARY -> MusicLibraryScreen(
+                        onPlay = { songs, index -> play(songs, index) },
+                        onOpenBrowse = { browseId, title, subtitle, thumbnailUrl, type ->
+                            viewModel.openDetail(
+                                browseId = browseId,
+                                title = title,
+                                subtitle = subtitle,
+                                thumbnailUrl = thumbnailUrl,
+                                type = type
+                            )
+                        },
+                        startOnLiked = libraryStartOnLiked,
+                        onStartConsumed = { libraryStartOnLiked = false },
                         liked = liked.map { it.toSong() },
                         recents = recents.map { it.toSong() },
                         playlists = playlists,
@@ -665,7 +943,6 @@ fun MusicScreen() {
                             play(recents.map { it.toSong() }, index)
                         },
                         onOpenPlaylist = { playlist -> openPlaylistId = playlist.id },
-                        onOpenDownloads = { showDownloads = true },
                         onPlayDownloaded = { songs, index -> play(songs, index) }
                     )
                     state.tab == MusicTab.LOCAL -> MusicLocalScreen(
@@ -673,11 +950,21 @@ fun MusicScreen() {
                     )
                     else -> MusicSearchScreen(
                         state = state.search,
+                        explore = state.explore,
+                        curation = state.home.curation,
+                        recommended = remember(state.home.shelves, state.home.curation) {
+                            recommendedSongs(state.home.shelves, state.home.curation, MusicTasteSignals.blocked())
+                        },
+                        onMoodClick = viewModel::openMood,
+                        onPlayCurated = { songs, index -> play(songs, index) },
+                        onRetryExplore = viewModel::loadExplore,
                         onQueryChange = viewModel::onSearchQueryChanged,
                         onSubmit = { query ->
                             viewModel.submitSearch(query)
                         },
                         onFilterChange = viewModel::setSearchFilter,
+                        onSourceChange = viewModel::setSearchSource,
+                        onRecentSongClick = { song -> play(listOf(song), 0) },
                         onTrackClick = { song ->
                             val songs = state.search.songs
                             val index = songs.indexOfFirst { it.videoId == song.videoId }
@@ -693,108 +980,285 @@ fun MusicScreen() {
                                 type = item.type
                             )
                         },
-                        onLoadMore = viewModel::loadMoreSearch
+                        onLoadMore = viewModel::loadMoreSearch,
+                        onOpenExplore = { selectTab(MusicTab.EXPLORE) }
+                    )
+                }
+              }
+                val layerDetail = if (state.detail.open) state.detail else if (detailExiting) lastDetail else null
+                if (layerDetail != null) {
+                    androidx.compose.runtime.key(layerDetail.browseId) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(MusicPalette.background)
+                                .musicEnter(EnterEdge.RIGHT, active = state.detail.open)
+                        ) {
+                            MusicDetailScreen(
+                                state = layerDetail,
+                                edgeToEdge = true,
+                                onBack = viewModel::closeDetail,
+                                onPlay = { index ->
+                                    viewModel.playDetail(index)
+                                    showNowPlaying = true
+                                },
+                                onRetry = {
+                                    viewModel.openDetail(
+                                        browseId = layerDetail.browseId,
+                                        title = layerDetail.title,
+                                        subtitle = layerDetail.subtitle,
+                                        thumbnailUrl = layerDetail.thumbnailUrl,
+                                        type = layerDetail.type
+                                    )
+                                },
+                                onShelfItemClick = ::openShelfItem,
+                                onLoadMore = viewModel::loadMoreDetail,
+                                onArtistClick = { name, artistId ->
+                                    if (!artistId.isNullOrBlank()) {
+                                        viewModel.openDetail(
+                                            browseId = artistId,
+                                            title = name,
+                                            subtitle = "",
+                                            thumbnailUrl = null,
+                                            type = BrowseType.ARTIST
+                                        )
+                                    } else {
+                                        viewModel.openArtistByQuery(name, null)
+                                    }
+                                },
+                                onPlaySongs = { songs, index ->
+                                    MusicPlayer.playQueue(songs, index)
+                                    showNowPlaying = true
+                                },
+                                onOpenNowPlaying = { showNowPlaying = true }
+                            )
+                        }
+                    }
+                }
+            }
+            // nothing is drawn behind the mini player: it floats over the page, as it does on Home
+            if (miniVisible) {
+                MusicMiniPlayer(
+                    playback = playback,
+                    onOpen = { showNowPlaying = true },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 10.dp)
+                        .padding(bottom = navBottomPadding + navInset + MusicHost.miniRise + 8.dp)
+                        // measured inside the padding: the player grows out of the card itself, not the room around it
+                        .onGloballyPositioned { c ->
+                            miniBounds = Rect(c.positionOnScreen(), c.size.toSize())
+                        }
+                )
+            }
+            if (headerShown) {
+                Box(Modifier.align(Alignment.TopCenter)) {
+                    // the shade starts at the very top of the screen, over the status bar, so rows scrolling under it dissolve
+                    MusicHeaderFade(
+                        height = statusTop + 110.dp,
+                        strength = if (state.tab == MusicTab.HOME) 0.55f else 0.85f
+                    )
+                    MusicCollapsedHeader(
+                        modifier = Modifier.padding(top = statusTop),
+                        selected = state.tab,
+                        onSelect = ::selectTab,
+                        accountName = account.accountName,
+                        accountAvatar = account.accounts.firstOrNull { it.selected }?.avatar,
+                        onOpenAccount = { showAccountSwitcher = true },
+                        onOpenSettings = { showSettings = true },
                     )
                 }
             }
+            }
         }
-        musicVideo?.let { request ->
-            MusicVideoPlayerScreen(
-                video = request.video,
-                startPositionMs = musicVideoMiniPositionMs,
-                minimized = musicVideoMinimized,
-                onMinimize = ::minimizeVideo,
-                onExpand = ::expandVideo,
-                onClose = ::closeVideo,
-                onSkip = { skipVideo(it) },
-                onSelectQueue = ::selectVideoQueue,
-                onEnded = { skipVideo(direction = 1, auto = true) },
-                pipGestureModifier = Modifier.pointerInput(maxWidthPx, maxHeightPx, maxMiniWidthDp, miniBottomClearancePx) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        val newWidthDp = (miniVideoWidthDp * zoom).coerceIn(160f, maxMiniWidthDp)
-                        miniVideoWidthDp = newWidthDp
-                        val newWidthPx = with(density) { newWidthDp.dp.toPx() }
-                        val newHeightPx = newWidthPx * 9f / 16f
-                        val base = miniVideoOffset ?: Offset(
-                            (maxWidthPx - newWidthPx - edgePx).coerceAtLeast(0f),
-                            with(density) { 120.dp.toPx() }
-                        )
-                        miniVideoOffset = Offset(
-                            (base.x + pan.x).coerceIn(0f, (maxWidthPx - newWidthPx).coerceAtLeast(0f)),
-                            (base.y + pan.y).coerceIn(
-                                0f,
-                                (maxHeightPx - newHeightPx - miniBottomClearancePx).coerceAtLeast(0f)
-                            ),
-                        )
-                    }
-                },
-                modifier = if (musicVideoMinimized) {
-                    Modifier
-                        .offset { IntOffset(miniPos.x.roundToInt(), miniPos.y.roundToInt()) }
-                        .width(miniVideoWidthDp.dp)
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.5.dp, MusicPalette.accent.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+        if (showVideoMode) {
+            MusicVideoModeScreen(
+                onClose = {
+                    showVideoMode = false
+                    showNowPlaying = true
+                }
+            )
+        }
+        // "Added to queue" / "Added to library" after a swipe on a song
+        MusicSwipeNoticeHost(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = 150.dp)
+        )
+        // a small status pill at the top while an import runs
+        MusicImportStatusPill(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 6.dp),
+            hidden = importPillHidden
+        )
+        }
+    }
+
+    // Shows only while Monochrome's site check needs a tap.
+    MusicWebCheckCard()
+
+    MusicOverlayDialog(
+        show = showNowPlaying,
+        onDismiss = { showNowPlaying = false },
+        edge = EnterEdge.BOTTOM,
+        origin = miniBounds.takeIf { playback.song != null },
+        reveal = npReveal
+    ) {
+        MusicNowPlayingScreen(
+            onClose = { showNowPlaying = false },
+            onOpenSettings = { showSettings = true },
+            onOpenMusicVideo = { _, _ ->
+                // the song keeps playing: full screen is another view of it, not a second player
+                showNowPlaying = false
+                showVideoMode = true
+            },
+            onOpenAlbum = { browseId, title, artist, thumbnailUrl ->
+                returnToNowPlaying = true
+                showNowPlaying = false
+                if (!browseId.isNullOrBlank()) {
+                    viewModel.openDetail(
+                        browseId = browseId,
+                        title = title,
+                        subtitle = artist.ifBlank { albumLabel },
+                        thumbnailUrl = thumbnailUrl,
+                        type = BrowseType.ALBUM
+                    )
                 } else {
-                    Modifier.fillMaxSize()
+                    viewModel.openAlbumByQuery(title, artist, thumbnailUrl)
                 }
+            },
+            onOpenArtist = { browseId, name, thumbnailUrl ->
+                returnToNowPlaying = true
+                showNowPlaying = false
+                if (!browseId.isNullOrBlank()) {
+                    viewModel.openDetail(
+                        browseId = browseId,
+                        title = name,
+                        subtitle = artistLabel,
+                        thumbnailUrl = thumbnailUrl,
+                        type = BrowseType.ARTIST
+                    )
+                } else {
+                    viewModel.openArtistByQuery(name, thumbnailUrl)
+                }
+            }
+        )
+    }
+
+    MusicOverlayDialog(show = showAddMusic, onDismiss = { showAddMusic = false }, edge = EnterEdge.NONE) {
+        MusicMoreSheet(
+            title = stringResource(Res.string.music_add_title),
+            subtitle = stringResource(Res.string.music_add_sub),
+            items = listOf(
+                MoreSheetItem(
+                    Icons.Default.Download,
+                    stringResource(Res.string.music_add_import),
+                    stringResource(Res.string.music_add_import_detail),
+                ) {
+                    settingsBelow = false
+                    showIntegrations = true
+                    showWebDav = false
+                    showNavidrome = false
+                },
+                MoreSheetItem(
+                    Icons.Default.PhoneAndroid,
+                    stringResource(Res.string.music_add_files),
+                    stringResource(Res.string.music_add_files_detail),
+                ) { selectTab(MusicTab.LOCAL) },
+                MoreSheetItem(
+                    Icons.Default.Link,
+                    stringResource(Res.string.music_add_link),
+                    stringResource(Res.string.music_add_link_detail),
+                ) { showLinkDialog = true },
+                MoreSheetItem(
+                    Icons.Default.Add,
+                    stringResource(Res.string.music_ui_new_playlist),
+                    stringResource(Res.string.music_add_new_detail),
+                ) {
+                    val created = MusicLibrary.createPlaylist()
+                    openPlaylistId = created.id
+                },
+            ),
+            onDismiss = { showAddMusic = false }
+        )
+    }
+
+    if (showAccountSwitcher) {
+        MusicAccountSwitcherSheet(
+            onDismiss = { showAccountSwitcher = false },
+            onAddAccount = {
+                showAccount = true
+                accountViewModel.startSignIn()
+            },
+        )
+    }
+
+    // Keep the YouTube account state in step after any switch, remove or finished sign-in.
+    LaunchedEffect(Unit) {
+        MusicAccountRepository.activeAccountChanges.collect { accountViewModel.refresh() }
+    }
+
+    if (showLinkDialog) {
+        MusicLinkDialog(
+            onOpen = { openMusicLink(it) },
+            onDismiss = { showLinkDialog = false },
+        )
+    }
+
+    MusicOverlayDialog(show = showRecents, onDismiss = { showRecents = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicRecentlyPlayedScreen(
+            songs = recents.map { it.toSong() },
+            playedAt = recents.map { it.addedAt },
+            onBack = { showRecents = false },
+            onPlay = { songs, index -> play(songs, index) },
+        )
+    }
+
+    MusicOverlayDialog(show = showCustomizeHome, onDismiss = { showCustomizeHome = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicCustomizeHomeScreen(onClose = { showCustomizeHome = false })
+    }
+
+    MusicOverlayDialog(show = showSettings, onDismiss = { showSettings = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicSettingsScreen(
+            onClose = { showSettings = false },
+            onOpenParty = {
+                showSettings = false
+                settingsBelow = true
+                showParty = true
+            },
+            onOpenIntegrations = {
+                showIntegrations = true
+                showWebDav = false
+                showNavidrome = false
+            },
+            onOpenStorage = { showStorage = true },
+            onOpenProfile = { showProfile = true }
+        )
+    }
+
+    // Integrations and the pages it opens stack one over the other, so Back always lands on the page it came from.
+    MusicOverlayDialog(show = showIntegrations, onDismiss = { showIntegrations = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            MusicIntegrationsScreen(
+                onClose = { showIntegrations = false },
+                onOpenWebDav = { showWebDav = true },
+                onOpenNavidrome = { showNavidrome = true },
+                onOpenSources = { showSources = true },
+                onOpenYouTube = { showAccount = true }
             )
         }
-        }
     }
 
-    if (showNowPlaying) {
-        MusicOverlayDialog(onDismiss = { showNowPlaying = false }) {
-            MusicNowPlayingScreen(
-                onClose = { showNowPlaying = false },
-                onOpenSettings = { showSettings = true },
-                onOpenMusicVideo = { video, startPositionMs ->
-                    showVideoFor(video, startPositionMs)
-                },
-                onOpenAlbum = { browseId, title, artist, thumbnailUrl ->
-                    showNowPlaying = false
-                    if (!browseId.isNullOrBlank()) {
-                        viewModel.openDetail(
-                            browseId = browseId,
-                            title = title,
-                            subtitle = artist.ifBlank { albumLabel },
-                            thumbnailUrl = thumbnailUrl,
-                            type = BrowseType.ALBUM
-                        )
-                    } else {
-                        viewModel.openAlbumByQuery(title, artist, thumbnailUrl)
-                    }
-                },
-                onOpenArtist = { browseId, name, thumbnailUrl ->
-                    showNowPlaying = false
-                    if (!browseId.isNullOrBlank()) {
-                        viewModel.openDetail(
-                            browseId = browseId,
-                            title = name,
-                            subtitle = artistLabel,
-                            thumbnailUrl = thumbnailUrl,
-                            type = BrowseType.ARTIST
-                        )
-                    } else {
-                        viewModel.openArtistByQuery(name, thumbnailUrl)
-                    }
-                }
-            )
-        }
-    }
-
-    if (showSettings) {
-        MusicOverlayDialog(onDismiss = { showSettings = false }) {
-            MusicSettingsScreen(onClose = { showSettings = false })
-        }
-    }
-
-    if (showDownloads) {
-        MusicOverlayDialog(onDismiss = { showDownloads = false }) {
-            MusicDownloadsScreen(
-                onClose = { showDownloads = false },
+    MusicOverlayDialog(show = showWebDav, onDismiss = { showWebDav = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            MusicWebDavScreen(
+                onClose = { showWebDav = false },
                 onPlay = { songs, index ->
-                    showDownloads = false
+                    showWebDav = false
+                    showIntegrations = false
+                    showSettings = false
                     MusicPlayer.playQueue(songs, index)
                     showNowPlaying = true
                 }
@@ -802,30 +1266,84 @@ fun MusicScreen() {
         }
     }
 
-    if (showParty) {
-        MusicOverlayDialog(onDismiss = { showParty = false }) {
-            MusicPartyScreen(onClose = { showParty = false })
+    MusicOverlayDialog(show = showNavidrome, onDismiss = { showNavidrome = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            MusicNavidromeScreen(
+                onClose = { showNavidrome = false },
+                onOpenPage = { browseId, title, subtitle, thumbnailUrl, type ->
+                    showNavidrome = false
+                    showIntegrations = false
+                    showSettings = false
+                    viewModel.openDetail(browseId, title, subtitle, thumbnailUrl, type)
+                },
+                onPlay = { songs, index ->
+                    showNavidrome = false
+                    showIntegrations = false
+                    showSettings = false
+                    MusicPlayer.playQueue(songs, index)
+                    showNowPlaying = true
+                }
+            )
         }
     }
 
-    if (showAccount) {
-        MusicOverlayDialog(onDismiss = { showAccount = false }) {
-            MusicAccountScreen(
-                account = account,
-                profileName = profileName,
-                onClose = { showAccount = false },
-                onSignIn = { accountViewModel.startSignIn() },
-                onCancelSignIn = { accountViewModel.cancelSignIn() },
-                onSelectAccount = { id ->
-                    accountViewModel.selectAccount(id) { viewModel.reloadForAccount() }
-                },
-                onAddAccount = { accountViewModel.startSignIn() },
-                onSignOut = {
-                    accountViewModel.signOut { viewModel.reloadForAccount() }
-                },
-                onLinkToNuvioOne = accountViewModel::linkToNuvioOne
-            )
+    MusicOverlayDialog(show = showSources, onDismiss = { showSources = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicSourcesScreen(onClose = { showSources = false })
+    }
+
+    MusicOverlayDialog(show = showLikesReview, onDismiss = { showLikesReview = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicLikedReviewPage(
+            accountLiked = state.accountLibrary.liked,
+            onClose = { showLikesReview = false }
+        )
+    }
+
+    MusicOverlayDialog(show = showStorage, onDismiss = { showStorage = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicStoragePage(onBack = { showStorage = false })
+    }
+
+    MusicOverlayDialog(show = showProfile, onDismiss = { showProfile = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicProfilePage(
+            onBack = { showProfile = false },
+            onOpenBlocked = {
+                showProfile = false
+                showSettings = true
+            }
+        )
+    }
+
+    val closeParty = {
+        showParty = false
+        if (settingsBelow) {
+            settingsBelow = false
+            showSettings = true
         }
+    }
+    MusicOverlayDialog(show = showParty, onDismiss = closeParty, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicPartyScreen(onClose = closeParty)
+    }
+
+    MusicOverlayDialog(show = showAccount, onDismiss = { showAccount = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicAccountScreen(
+            account = account,
+            profileName = profileName,
+            onClose = { showAccount = false },
+            onSignIn = { accountViewModel.startSignIn() },
+            onCancelSignIn = { accountViewModel.cancelSignIn() },
+            onSelectAccount = { id ->
+                accountViewModel.selectAccount(id) { viewModel.reloadForAccount() }
+            },
+            onAddAccount = { accountViewModel.startSignIn() },
+            onSignOut = {
+                accountViewModel.signOut { viewModel.reloadForAccount() }
+            },
+            onLinkToNuvioOne = accountViewModel::linkToNuvioOne,
+            onOpenSync = { showYtSync = true }
+        )
+    }
+
+    MusicOverlayDialog(show = showYtSync, onDismiss = { showYtSync = false }, onOpenNowPlaying = { showNowPlaying = true }, onMiniBounds = { miniBounds = it }) {
+        MusicYtSyncScreen(onClose = { showYtSync = false })
     }
 }
 
@@ -848,9 +1366,27 @@ private fun MusicTextTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun MusicOverlayDialog(
+    show: Boolean,
     onDismiss: () -> Unit,
+    edge: EnterEdge = EnterEdge.RIGHT,
+    origin: Rect? = null,
+    reveal: NpReveal? = null,
+    // When set, the mini player stays at the bottom of this page, and a tap on it opens the full player.
+    onOpenNowPlaying: (() -> Unit)? = null,
+    onMiniBounds: ((Rect) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    // Stay composed while the page slides away, then let go of the window.
+    var present by remember { mutableStateOf(show) }
+    val scale = LocalMotionScale.current
+    if (show && !present) present = true
+    LaunchedEffect(show) {
+        if (!show) {
+            kotlinx.coroutines.delay(motionDuration(320, scale).toLong())
+            present = false
+        }
+    }
+    if (!present) return
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -861,8 +1397,49 @@ private fun MusicOverlayDialog(
         )
     ) {
         MusicTextTheme {
-            Box(Modifier.fillMaxSize()) {
-                content()
+            // With a known starting rectangle (the mini player) the page grows out of it; otherwise it slides.
+            var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+            val enter = when {
+                edge == EnterEdge.NONE -> Modifier
+                origin != null -> Modifier.musicExpand(origin.translate(-rootOrigin), active = show, reveal = reveal)
+                else -> Modifier.musicEnter(edge, active = show)
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { rootOrigin = it.positionOnScreen() }
+                    .then(enter)
+            ) {
+                val playback by MusicPlayer.state.collectAsState()
+                val miniShown = onOpenNowPlaying != null && playback.song != null
+                val navInset = androidx.compose.foundation.layout.WindowInsets.navigationBars
+                    .asPaddingValues().calculateBottomPadding()
+                // The page runs to the bottom edge and the mini player floats over it; a list leaves its own room at the end
+                // so the last row can be reached.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (miniShown) Modifier.background(Color.Black) else Modifier)
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalMusicListBottomInset provides if (miniShown) navInset + 82.dp else 0.dp
+                    ) {
+                        content()
+                    }
+                }
+                if (miniShown) {
+                    MusicMiniPlayer(
+                        playback = playback,
+                        onOpen = { onOpenNowPlaying?.invoke() },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 10.dp)
+                            .padding(bottom = navInset + 8.dp)
+                            .onGloballyPositioned { c ->
+                                onMiniBounds?.invoke(Rect(c.positionOnScreen(), c.size.toSize()))
+                            }
+                    )
+                }
             }
         }
     }
@@ -891,35 +1468,35 @@ private fun MusicTopNavigation(
         // Stack them into two rows there, with the tabs scrolling sideways like the concept.
         // TVs keep the original single-row layout.
         if (maxWidth < 1040.dp) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().height(42.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MusicBrand(compact = true)
-                    Spacer(Modifier.weight(1f))
-                    MusicAccountButton(
-                        name = accountName,
-                        avatar = accountAvatar,
-                        onClick = onOpenAccount
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    MusicSettingsButton(onClick = onOpenSettings)
-                }
-                Spacer(Modifier.height(5.dp))
-                MusicNavigationPill(
-                    selectedTab = selectedTab,
-                    onTabSelected = onTabSelected,
-                    partyRunning = partyRunning,
-                    partyOpen = partyOpen,
-                    integrationsOpen = integrationsOpen,
-                    onOpenParty = onOpenParty,
-                    onOpenIntegrations = onOpenIntegrations,
-                    onOpenNuvioMenu = onOpenNuvioMenu,
-                    initialFocus = initialFocus,
-                    scrollable = true,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+            // Nuvio's own bar owns the bottom, so the four Music sections sit at the top.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MusicSectionControl(
+                    selected = selectedTab,
+                    onSelect = onTabSelected,
+                    modifier = Modifier.weight(1f)
                 )
+                MusicHeaderButton(
+                    description = accountName
+                        ?: stringResource(Res.string.music_ui_sign_in_to_youtube_music),
+                    onClick = onOpenAccount
+                ) {
+                    MusicProfileAvatar(Modifier.fillMaxSize())
+                }
+                MusicHeaderButton(
+                    description = stringResource(Res.string.music_settings_title),
+                    onClick = onOpenSettings
+                ) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = MusicPalette.text,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         } else {
             Box(
@@ -1229,7 +1806,7 @@ private fun NowPlayingChip(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = playback.song?.artist.orEmpty(),
+                text = playback.song?.artist.orEmpty().withoutChannelHandles(),
                 color = MusicPalette.textSecondary,
                 fontSize = 7.5.sp,
                 maxLines = 1,
@@ -1330,29 +1907,24 @@ private fun MusicAccountButton(name: String?, avatar: String?, onClick: () -> Un
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (avatar != null) {
-            AsyncImage(
-                model = avatar,
-                contentDescription = name ?: stringResource(Res.string.music_ui_youtube_music_account),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().clip(CircleShape)
-            )
-        } else {
-            Icon(
-                Icons.Default.AccountCircle,
-                contentDescription = if (name == null) stringResource(Res.string.music_ui_sign_in_to_youtube_music) else name,
-                tint = if (focused) MusicPalette.text else MusicPalette.textSecondary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        MusicProfileAvatar(
+            Modifier.fillMaxSize(),
+            fallbackTint = if (focused) MusicPalette.text else MusicPalette.textSecondary
+        )
     }
 }
 
 /** The browse id prefixes YouTube Music uses, for cards that don't carry a type. */
 private fun browseTypeOf(browseId: String): BrowseType = when {
+    browseId.startsWith("navidrome:album:") -> BrowseType.ALBUM
+    browseId.startsWith("navidrome:artist:") -> BrowseType.ARTIST
     browseId.startsWith("mpreb") -> BrowseType.ALBUM
     browseId.startsWith("UC") -> BrowseType.ARTIST
     browseId.startsWith("VL") || browseId.startsWith("PL") ||
         browseId.startsWith("OLAK5uy") -> BrowseType.PLAYLIST
     else -> BrowseType.OTHER
 }
+
+/** The orientation Music asks the activity for: upright on a phone, except while a music video is open full screen. */
+internal fun musicRequestedOrientation(phone: Boolean, videoFullScreen: Boolean): Int? =
+    if (phone && !videoFullScreen) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else null

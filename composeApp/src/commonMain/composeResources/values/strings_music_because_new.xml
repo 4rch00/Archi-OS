@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_because_kind">Because you listen to</string>
+    <string name="music_because_listen_to">Because you listen to</string>
+    <string name="music_because_like">Because you like</string>
+</resources>

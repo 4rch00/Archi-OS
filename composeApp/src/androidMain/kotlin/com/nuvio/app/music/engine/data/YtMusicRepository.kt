@@ -25,6 +25,7 @@ import com.nuvio.app.music.engine.data.model.SongMenu
 import com.nuvio.app.music.engine.data.model.UserPlaylist
 import com.nuvio.app.music.engine.data.model.VersionTimeMap
 import com.nuvio.app.music.engine.data.model.WatchTarget
+import com.nuvio.app.music.engine.data.sources.MusicBrainzVideos
 import com.nuvio.app.music.engine.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,8 @@ object YtMusicRepository {
     private val audioVersionCache = ConcurrentHashMap<String, Song>()
     // Cache for video version lookups from audio tracks (null means no video found).
     private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    // YouTube Music's own label for an upload; "" where it answered without one.
+    private val uploadTypeCache = ConcurrentHashMap<String, String>()
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
@@ -462,30 +465,101 @@ object YtMusicRepository {
      *
      * This is the inverse of [resolveAudio] - it finds the music video
      * for a catalogue track. Returns null when no video version is found.
+     *
+     * Only an official video is ever returned; a song without one has no video. A track marked as a video is its own
+     * answer, unless YouTube says the upload is only sound over a cover: songs from an imported YouTube playlist are all
+     * marked as videos, and those are looked up like any other song.
      */
-    suspend fun resolveVideo(song: Song): Song? {
-        if (song.isVideo) return null
-        videoVersionCache[song.videoId]?.let { return it }
+    suspend fun resolveVideo(asked: Song): Song? {
+        videoVersionCache[asked.videoId]?.let { return it }
+        val song = if (!asked.isVideo) {
+            asked
+        } else {
+            // when YouTube can't be asked, the track's own mark is all there is to go by
+            val type = uploadType(asked.videoId).getOrElse { return asked }
+            if (type != TrackMatcher.AUDIO_ONLY_UPLOAD) return asked
+            asked.copy(isVideo = false, artist = InnertubeParser.stripHandles(asked.artist) ?: asked.artist)
+        }
         officialVersion(song, wantAudio = false)?.let { video ->
             videoVersionCache[song.videoId] = video
             return video
         }
         val target = TrackMatcher.targetOf(song)
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
-                .getOrNull()
+        val seen = LinkedHashMap<String, Song>()
+        var anyAnswered = false
+        // a match whose label could not be read is not shown, but it is not "no video" either
+        var unchecked = false
+        suspend fun official(matches: List<Song>): Song? = matches.take(MAX_VIDEO_CHECKS).firstOrNull { match ->
+            uploadType(match.videoId).fold(
+                onSuccess = { type ->
+                    TrackMatcher.isOfficialVideo(type, match, song).also { ok ->
+                        if (!ok) Log.d(TAG, "video switch: '${match.title}' by '${match.artist}' is not official ($type)")
+                    }
+                },
+                onFailure = {
+                    unchecked = true
+                    false
+                },
+            )
+        }
+        // The usual queries, then one that asks for the video by name: a plain title-and-artist search lists the
+        // audio uploads first, and the video can sit further down than the matcher is shown.
+        val usual = TrackMatcher.queries(target)
+        val queries = (usual + usual.take(1).map { "$it official music video" }).distinct()
+        for (query in queries) {
+            val answer = search(query, SearchFilter.VIDEOS).getOrNull()
+            if (answer != null) anyAnswered = true
+            val candidates = answer
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
+                .filter { it.videoId != song.videoId }
+            candidates.forEach { seen.putIfAbsent(it.videoId, it) }
+            official(TrackMatcher.videos(candidates, target))?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
                 videoVersionCache[song.videoId] = match
                 return match
             }
         }
-        Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        // MusicBrainz links a music video to its song; that is an answer where the search was only a guess.
+        MusicBrainzVideos.find(song)?.let { official(listOf(it)) }?.let { match ->
+            Log.d(TAG, "video switch: MusicBrainz links '${song.title}' to ${match.videoId}")
+            videoVersionCache[song.videoId] = match
+            return match
+        }
+        // A second look across everything the searches returned, with the looser rules for a video.
+        official(TrackMatcher.looserVideos(seen.values.toList(), target))?.let { match ->
+            Log.d(TAG, "video switch: looser match '${song.title}' -> '${match.title}' by '${match.artist}'")
+            videoVersionCache[song.videoId] = match
+            return match
+        }
+        Log.w(
+            TAG,
+            "video switch: no video match for '${song.title}' by '${song.artist}' (${song.durationText}); " +
+                "saw " + seen.values.take(6).joinToString { "'${it.title}' by '${it.artist}' ${it.durationText}" },
+        )
+        // No search answered at all: the network failed, which is not the same as there being no video, so
+        // say so and let the caller look again the next time the player opens.
+        if (!anyAnswered || unchecked) error("The video search did not answer.")
         return null
+    }
+
+    /** How many matches of one search are asked about before it is given up on. */
+    private const val MAX_VIDEO_CHECKS = 3
+
+    /** What YouTube Music labels the upload [videoId], or null when it answers without a label. Fails when it can't be asked. */
+    private suspend fun uploadType(videoId: String): Result<String?> {
+        uploadTypeCache[videoId]?.let { return Result.success(it.ifEmpty { null }) }
+        return try {
+            val type = InnertubeParser.parseUploadType(Innertube.next(videoId), videoId)
+            uploadTypeCache[videoId] = type.orEmpty()
+            Result.success(type)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "upload type lookup failed for $videoId: ${e.message}")
+            Result.failure(e)
+        }
     }
 
     /**
@@ -638,6 +712,13 @@ object YtMusicRepository {
         call("radio:$videoId:$preferVideo") {
             InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo)
         }
+
+    /** The songs YouTube Music files as related to [videoId]: closer to that one song than its radio is. */
+    suspend fun relatedSongs(videoId: String): Result<List<Song>> = call("related:$videoId") {
+        InnertubeParser.parseRelatedBrowseId(Innertube.next(videoId))
+            ?.let { InnertubeParser.parseRelatedSongs(Innertube.browse(it)) }
+            .orEmpty()
+    }
 
     /**
      * The page of the artist called exactly [name], or null when there is none.
@@ -997,6 +1078,10 @@ object YtMusicRepository {
      */
     suspend fun releaseLibraryState(browseId: String): Result<LibraryState?> =
         call("library-state:$browseId") { InnertubeParser.parseLibraryState(Innertube.browse(browseId)) }
+
+    /** The `OLAK5uy_…` playlist behind an album's page, or null when the page names none. */
+    suspend fun albumPlaylistId(browseId: String): Result<String?> =
+        call("album-playlist:$browseId") { InnertubeParser.parseAlbumPlaylistId(Innertube.browse(browseId)) }
 
     suspend fun setSaved(playlistId: String, saved: Boolean): Result<Unit> =
         call("library:$playlistId") { Innertube.ratePlaylist(playlistId, saved) }

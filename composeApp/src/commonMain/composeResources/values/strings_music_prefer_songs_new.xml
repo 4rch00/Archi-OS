@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_settings_prefer_songs">Prefer song versions</string>
+    <string name="music_settings_prefer_songs_detail">When a music video comes up, play the album version of the song instead. The video stays one tap away in the player.</string>
+    <string name="music_settings_hide_kids">Hide children's music</string>
+    <string name="music_settings_hide_kids_detail">Keep nursery rhymes and kids' channels out of Home, mixes and suggestions.</string>
+</resources>

@@ -1,0 +1,14 @@
+This app's Music section includes code and ideas adapted from other free software, all under the
+GNU General Public License v3.0 (see LICENSE):
+
+- Mochy Music by realidkroo (https://github.com/realidkroo/Mochy-Music): playback, lyrics and
+  library features, and the module system. Changed here: ported into this app's own player, engine
+  and interface.
+- ViviMusic and Metrolist, on which Mochy Music is built.
+- BitChord by kushagrasinghx (https://github.com/kushagrasinghx/BitChord): the Music section and
+  its YouTube Music engine.
+- LastWave Native by Clash-Projects (https://github.com/Clash-Projects/LastWave-Native): native USB
+  audio output.
+
+Files adapted from these projects keep their original copyright headers. The full list of credits
+is in README.md.

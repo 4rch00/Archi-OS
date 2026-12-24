@@ -410,6 +410,8 @@ data class ShelfItem(
      * picture the player can show. Drawn as a 16:9 card, as the web player does.
      */
     val isVideo: Boolean = false,
+    /** The playlist the card plays into, where it says so; a generated mix or radio carries an "RD" id. */
+    val playlistId: String? = null,
 )
 
 /** How a shelf's items are laid out — the web player's `ShelfLayout`, by the same rules. */

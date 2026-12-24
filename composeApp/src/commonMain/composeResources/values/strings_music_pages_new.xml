@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Files (local music) -->
+    <string name="music_pg_upload">Upload</string>
+    <string name="music_pg_drive">Drive</string>
+    <string name="music_pg_scanning_title">Looking for music</string>
+    <string name="music_pg_scan_failed_title">Couldn't scan for music</string>
+    <string name="music_pg_search_placeholder">Search your files</string>
+    <string name="music_pg_search_clear">Clear search</string>
+    <string name="music_pg_no_matches_title">No matches</string>
+    <string name="music_pg_no_matches_body">Nothing in your files matches %1$s. Try another word.</string>
+    <string name="music_pg_no_albums_title">No albums found</string>
+    <string name="music_pg_no_albums_body">None of these files carry an album name.</string>
+    <string name="music_pg_back_to_albums">Back to albums</string>
+    <string name="music_pg_album_line">%1$s · %2$s</string>
+    <string name="music_pg_open_signin">Open sign-in page</string>
+    <string name="music_pg_drive_uploading">Uploading %1$d of %2$d</string>
+    <string name="music_pg_drive_connected_as">Connected as %1$s</string>
+    <string name="music_pg_drive_folder">Drive folder: %1$s</string>
+    <string name="music_pg_views_description">View</string>
+
+    <!-- Explore -->
+    <string name="music_pg_explore_loading_title">Loading moods and genres</string>
+    <string name="music_pg_explore_loading_body">This takes a moment.</string>
+    <string name="music_pg_explore_error_title">Couldn't load Explore</string>
+    <string name="music_pg_moods_genres">Moods and genres</string>
+    <string name="music_pg_weekly_picks">Your weekly picks</string>
+    <string name="music_pg_new_releases">New releases</string>
+    <string name="music_pg_artists_to_try">Artists to try</string>
+    <string name="music_pg_mood_loading_title">Loading</string>
+    <string name="music_pg_mood_error_title">Couldn't open this mood</string>
+    <string name="music_pg_mood_empty_title">Nothing here yet</string>
+    <string name="music_pg_mood_empty_body">This mood has no songs right now. Try another one.</string>
+    <string name="music_pg_open_mood">Open %1$s</string>
+
+    <!-- Downloads -->
+    <string name="music_pg_dl_storage_title">%1$s used by downloads</string>
+    <string name="music_pg_dl_storage_free">%1$s free on this device</string>
+    <string name="music_pg_dl_storage_none">Nothing downloaded yet</string>
+    <string name="music_pg_dl_storage_description">Storage used by downloads</string>
+    <string name="music_pg_dl_preparing_one">Getting 1 song ready</string>
+    <string name="music_pg_dl_preparing_many">Getting %1$d songs ready</string>
+    <string name="music_pg_dl_preparing_body">Downloads start in a moment.</string>
+    <string name="music_pg_dl_waiting_title">Waiting for Wi-Fi</string>
+    <string name="music_pg_dl_dismiss">Dismiss</string>
+    <string name="music_pg_dl_cancel_download">Cancel download for %1$s</string>
+    <string name="music_pg_dl_retry_download">Try %1$s again</string>
+    <string name="music_pg_dl_remove_named">Remove %1$s</string>
+    <string name="music_pg_dl_export_named">Export %1$s</string>
+    <string name="music_pg_dl_status_waiting">Waiting</string>
+    <string name="music_pg_dl_status_downloading">Downloading, %1$s</string>
+    <string name="music_pg_dl_status_downloading_of">Downloading, %1$s of %2$s</string>
+    <string name="music_pg_dl_status_paused">Paused, %1$s</string>
+    <string name="music_pg_dl_status_failed">Didn't finish. Tap to try again.</string>
+    <string name="music_pg_dl_exported_to">%1$s was exported to %2$s</string>
+    <string name="music_pg_dl_not_exportable">%1$s can't be exported: %2$s</string>
+    <string name="music_pg_dl_not_exportable_reason">there is no single-file audio format</string>
+    <string name="music_pg_dl_export_failed">Couldn't export %1$s. %2$s</string>
+
+    <!-- Music video -->
+    <string name="music_pg_vid_quality">Video quality</string>
+    <string name="music_pg_vid_quality_hint">A lower quality uses less data. Auto picks the best one your connection allows.</string>
+    <string name="music_pg_vid_quality_auto">Auto</string>
+    <string name="music_pg_vid_quality_auto_sub">Up to 1080p, chosen for you</string>
+    <string name="music_pg_vid_quality_p">%1$dp</string>
+    <string name="music_pg_vid_quality_button">Quality, now %1$s</string>
+    <string name="music_pg_vid_loading">Getting the video ready</string>
+    <string name="music_pg_vid_seek">Seek</string>
+    <string name="music_pg_vid_position">%1$s of %2$s</string>
+    <string name="music_pg_vid_queue_empty">Nothing is queued after this video.</string>
+    <string name="music_pg_vid_now_playing">Playing now</string>
+    <string name="music_pg_vid_error_title">This video isn't available</string>
+
+    <!-- Mix transition -->
+    <string name="music_pg_mix_from">From</string>
+    <string name="music_pg_mix_into">Into</string>
+    <string name="music_pg_mix_preview_title">How it will go</string>
+    <string name="music_pg_mix_preview_body">The first song fades out as the next one comes in, over %1$s.</string>
+    <string name="music_pg_mix_preview_description">Transition shape: song 1 fades out and song 2 fades in over %1$s</string>
+</resources>

@@ -9,4 +9,7 @@
     <files-path
         name="nuvio_downloads"
         path="downloads/" />
+    <cache-path
+        name="nuvio_lyrics_share"
+        path="lyrics_share/" />
 </paths>

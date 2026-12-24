@@ -102,7 +102,7 @@ internal object MusicWidgetUpdater {
                     Snapshot(
                         videoId = state.song?.videoId,
                         title = state.song?.title.orEmpty(),
-                        artist = state.song?.artist.orEmpty(),
+                        artist = state.song?.artist.orEmpty().withoutChannelHandles(),
                         isPlaying = state.isPlaying,
                         nextTitle = state.upNext.firstOrNull()?.title
                     )

@@ -557,10 +557,14 @@ object MusicAddonRegistry {
         persist(updated)
     }
 
-    /** Searches every enabled addon in parallel; a slow or broken one never holds up the rest. */
-    suspend fun search(query: String): List<MusicAddonSearchHit> = withContext(Dispatchers.IO) {
+    /**
+     * Searches every enabled addon in parallel; a slow or broken one never holds up the rest. With
+     * [onlyConfigId] set, only that addon is asked.
+     */
+    suspend fun search(query: String, onlyConfigId: String? = null): List<MusicAddonSearchHit> = withContext(Dispatchers.IO) {
         val enabled = _configs.value.filter {
-            it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
+            (onlyConfigId == null || it.id == onlyConfigId) &&
+                it.enabled && (onlyConfigId != null || !it.requiresLossless || MusicLosslessOutput.capable)
         }
         if (enabled.isEmpty() || query.isBlank()) return@withContext emptyList()
         val hits = coroutineScope {
@@ -601,29 +605,37 @@ object MusicAddonRegistry {
      * Only rows with a known runtime are considered, and [TrackMatcher] still requires the
      * artist and duration to line up. Successful and failed lookups are cached briefly so a
      * queue does not repeat the same searches on every play.
+     *
+     * With [onlyConfigId] set (the listener picked that addon for this song) only that addon is asked,
+     * and neither the cached match nor the cached miss is read or written: it is a one-off lookup.
      */
-    suspend fun substitute(song: Song): MusicAddonStream? {
-        if (song.isVideo || song.title.isBlank()) return null
+    suspend fun substitute(song: Song, onlyConfigId: String? = null): MusicAddonStream? {
+        // a song the listener picked an addon for is looked up even when it is a music video
+        if ((song.isVideo && onlyConfigId == null) || song.title.isBlank()) return null
         val now = System.currentTimeMillis()
-        substitutions[song.videoId]?.let { cached ->
-            val source = _configs.value.firstOrNull { it.id == cached.configId }
-            val usable = now - cached.savedAt < SUBSTITUTION_TTL_MS &&
-                source != null &&
-                source.enabled &&
-                (!source.requiresLossless || MusicLosslessOutput.capable)
-            if (usable) return cached.stream
-            substitutions.remove(song.videoId)
-        }
-        substitutionMisses[song.videoId]?.let { missedAt ->
-            if (now - missedAt < SUBSTITUTION_MISS_TTL_MS) return null
-            substitutionMisses.remove(song.videoId)
+        val remember = onlyConfigId == null
+        if (remember) {
+            substitutions[song.videoId]?.let { cached ->
+                val source = _configs.value.firstOrNull { it.id == cached.configId }
+                val usable = now - cached.savedAt < SUBSTITUTION_TTL_MS &&
+                    source != null &&
+                    source.enabled &&
+                    (!source.requiresLossless || MusicLosslessOutput.capable)
+                if (usable) return cached.stream
+                substitutions.remove(song.videoId)
+            }
+            substitutionMisses[song.videoId]?.let { missedAt ->
+                if (now - missedAt < SUBSTITUTION_MISS_TTL_MS) return null
+                substitutionMisses.remove(song.videoId)
+            }
         }
         val target = TrackMatcher.targetOf(song)
         if (target.artist.isBlank()) return null
         val queries = TrackMatcher.queries(target).take(2)
         if (queries.isEmpty()) return null
         val available = _configs.value.count {
-            it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
+            (onlyConfigId == null || it.id == onlyConfigId) &&
+                it.enabled && (onlyConfigId != null || !it.requiresLossless || MusicLosslessOutput.capable)
         }
         if (available == 0) return null
 
@@ -631,7 +643,7 @@ object MusicAddonRegistry {
         for (query in queries) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) break
-            val hits = withTimeoutOrNull(remaining) { search(query) }.orEmpty()
+            val hits = withTimeoutOrNull(remaining) { search(query, onlyConfigId) }.orEmpty()
             if (hits.isEmpty()) continue
             val byId = LinkedHashMap<String, Pair<MusicAddonSearchHit, Song>>()
             hits.forEach { hit ->
@@ -647,23 +659,27 @@ object MusicAddonRegistry {
             }.sortedBy { (source, _) -> order[source.config.id] ?: Int.MAX_VALUE }
             for ((source, candidate) in ordered.take(4)) {
                 if (System.currentTimeMillis() >= deadline) break
-                val stream = resolveStream(candidate.videoId).getOrNull() ?: continue
-                if (substitutions.size > 256) substitutions.clear()
-                substitutions[song.videoId] = CachedSubstitution(
-                    savedAt = System.currentTimeMillis(),
-                    configId = source.config.id,
-                    stream = stream
-                )
+                val stream = resolveStream(candidate.videoId, ignoreOutputCheck = onlyConfigId != null).getOrNull() ?: continue
+                if (remember) {
+                    if (substitutions.size > 256) substitutions.clear()
+                    substitutions[song.videoId] = CachedSubstitution(
+                        savedAt = System.currentTimeMillis(),
+                        configId = source.config.id,
+                        stream = stream
+                    )
+                }
                 return stream
             }
         }
-        if (substitutionMisses.size > 512) substitutionMisses.clear()
-        substitutionMisses[song.videoId] = System.currentTimeMillis()
+        if (remember) {
+            if (substitutionMisses.size > 512) substitutionMisses.clear()
+            substitutionMisses[song.videoId] = System.currentTimeMillis()
+        }
         return null
     }
 
     /** Blocking; called from the stream resolver's IO path. */
-    fun resolveStream(videoId: String): Result<MusicAddonStream> {
+    fun resolveStream(videoId: String, ignoreOutputCheck: Boolean = false): Result<MusicAddonStream> {
         val (configId, trackId) = parseTrackKey(videoId)
             ?: return Result.failure(IllegalArgumentException("That isn't an addon track."))
         val config = _configs.value.firstOrNull { it.id == configId }
@@ -675,7 +691,7 @@ object MusicAddonRegistry {
                 IllegalStateException("${config.name} is turned off in Music sources.")
             )
         }
-        if (config.requiresLossless && !MusicLosslessOutput.capable) {
+        if (config.requiresLossless && !MusicLosslessOutput.capable && !ignoreOutputCheck) {
             return Result.failure(
                 IllegalStateException(
                     "${config.name} needs a lossless-capable output (HDMI, USB or wired)."

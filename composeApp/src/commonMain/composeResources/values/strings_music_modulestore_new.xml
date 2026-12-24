@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_mstore_entry_title">Module store</string>
+    <string name="music_mstore_entry_detail">Browse looks, sources and more. Everything you add starts switched off.</string>
+
+    <string name="music_mstore_title">Module store</string>
+    <string name="music_mstore_subtitle">Find modules and add them. They stay off until you switch them on.</string>
+    <string name="music_mstore_search_hint">Search every module list</string>
+    <string name="music_mstore_all">All</string>
+    <string name="music_mstore_essentials">Essentials</string>
+    <string name="music_mstore_featured">Worth a look</string>
+    <string name="music_mstore_add_all">Add several</string>
+    <string name="music_mstore_updates_pill">Updates (%1$d)</string>
+    <string name="music_mstore_sources_pill">Store sources</string>
+    <string name="music_mstore_results">Results (%1$d)</string>
+    <string name="music_mstore_no_results">Nothing matches '%1$s'. Try fewer or different words.</string>
+    <string name="music_mstore_retry">Try again</string>
+    <string name="music_mstore_try_again">Try again</string>
+
+    <string name="music_mstore_saved_list">Showing saved list. Pull down to refresh.</string>
+    <string name="music_mstore_data_saver_note">Data saver is on, so this is the saved list. Pull down to refresh anyway.</string>
+    <string name="music_mstore_refresh_failed">Couldn't refresh the lists. Showing the last saved copy.</string>
+    <string name="music_mstore_sources_off_title">Every store source is off</string>
+    <string name="music_mstore_sources_off_body">Switch a source on to see its modules.</string>
+    <string name="music_mstore_empty_title">No modules yet</string>
+    <string name="music_mstore_empty_body">The lists loaded, but nothing is published in them yet. You can still add a module from a link, a GitHub release or a file with Add module.</string>
+    <string name="music_mstore_empty_failed">The lists couldn't be loaded and there is no saved copy yet. Check your connection and try again.</string>
+
+    <string name="music_mstore_needs_newer_why">You can add it now, but it stays off until a newer version of Nuvio supports it.</string>
+    <string name="music_mstore_needs_newer_why_long">You can add this module now. It stays switched off until a newer version of Nuvio can use what it brings.</string>
+    <string name="music_mstore_added_hint">It's in your list under Installed. Switch it on there when you want it.</string>
+    <string name="music_mstore_starts_off">Modules start switched off. Nothing changes until you turn one on.</string>
+
+    <string name="music_mstore_detail_shelf">Category</string>
+    <string name="music_mstore_detail_list">From the list</string>
+    <string name="music_mstore_detail_link">Link</string>
+    <string name="music_mstore_detail_checked">Checked file</string>
+    <string name="music_mstore_detail_checked_body">The signed list pins this file. If it doesn't match, it is refused.</string>
+
+    <string name="music_mstore_updates_title">Updates</string>
+    <string name="music_mstore_updates_count">%1$d waiting</string>
+    <string name="music_mstore_updates_none">Everything you added is up to date.</string>
+    <string name="music_mstore_update_all">Update all</string>
+    <string name="music_mstore_updates_versions">%1$s to %2$s</string>
+    <string name="music_mstore_updates_newer_copy">A newer copy is ready.</string>
+    <string name="music_mstore_update_all_done">%1$s updated.</string>
+    <string name="music_mstore_update_all_none">Nothing was updated. Open a module to see why.</string>
+
+    <string name="music_mstore_batch_title">Add several modules</string>
+    <string name="music_mstore_batch_sub">Pick the packs you want. They are added one after another.</string>
+    <string name="music_mstore_batch_add">Add %1$d picked</string>
+    <string name="music_mstore_batch_nothing">Nothing to add</string>
+    <string name="music_mstore_batch_done">%1$s added. They stay off until you switch them on.</string>
+    <string name="music_mstore_batch_none">Nothing was added. The line under a pack says why.</string>
+
+    <string name="music_mstore_sources_title">Store sources</string>
+    <string name="music_mstore_sources_sub">Where the store looks for modules. Switch one off to hide its modules.</string>
+    <string name="music_mstore_source_off">Switched off</string>
+    <string name="music_mstore_source_count">%1$d listed</string>
+    <string name="music_mstore_sources_trust">Only add a list from someone you trust. Modules never run code, and each one starts switched off.</string>
+    <string name="music_mstore_sources_refresh_note">Lists refresh when you open the store, about every six hours. You can also pull down in the store.</string>
+    <string name="music_mstore_sources_data_saver_on">Data saver is on, so lists wait for Wi-Fi. Pull down in the store to fetch them anyway.</string>
+</resources>

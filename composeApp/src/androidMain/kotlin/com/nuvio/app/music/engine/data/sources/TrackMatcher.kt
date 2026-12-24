@@ -171,6 +171,85 @@ object TrackMatcher {
     }
 
     /**
+     * The best of [candidates] that is the music video of [target]. Like [best], except that the title must be the
+     * song's own, not merely contain it or be contained: [best] lets "Get Back" match "Get Back Up", which is right for
+     * finding a stream of a song and wrong for choosing a video someone will watch.
+     *
+     * The channel must be the act's own as well. [score] lets an equal runtime stand in for the credit, which put
+     * another singer's "Get Back (ASAP)" on Mario's "Get Back" because the two are a second apart.
+     */
+    fun bestVideo(candidates: List<Song>, target: Target): Song? = videos(candidates, target).firstOrNull()
+
+    /** Every candidate [bestVideo] would take, best first. */
+    fun videos(candidates: List<Song>, target: Target): List<Song> {
+        val wanted = parseTitle(target.title, target.artist)
+        if (wanted.core.isEmpty()) return emptyList()
+        return ranked(candidates.filter { creditedToAct(it, target) }, target).filter { candidate ->
+            val got = parseTitle(candidate.title, candidate.artist)
+            wanted.core == got.core ||
+                romajiOf(wanted.core) == romajiOf(got.core) ||
+                isTranslationMatch(wanted, got)
+        }
+    }
+
+    /**
+     * The music video for a song, chosen from search results the ordinary matcher found nothing in.
+     *
+     * Looser than [best] in the two places a real video differs from its song: the length, which a video's intro and
+     * outro stretch (it may differ by up to [VIDEO_LOOKUP_DRIFT_SEC] and only ranks), and the credit, since a channel
+     * is often named for the act in a way the song's credit is not ("ONE OR EIGHT Official"). A title that names the act
+     * is not enough: every fan upload does that. The title still has to be the song's, with the same version markers, so
+     * a cover, a live take or a remix cannot take its place.
+     */
+    fun bestVideoFor(candidates: List<Song>, target: Target): Song? = looserVideos(candidates, target).firstOrNull()
+
+    /** Every candidate [bestVideoFor] would take, best first. */
+    fun looserVideos(candidates: List<Song>, target: Target): List<Song> {
+        val wanted = parseTitle(target.title, target.artist)
+        if (wanted.core.isEmpty()) return emptyList()
+        return candidates
+            .mapNotNull { candidate ->
+                val got = parseTitle(candidate.title, candidate.artist)
+                if (got.core.isEmpty()) return@mapNotNull null
+                val sameTitle = wanted.core == got.core || romajiOf(wanted.core) == romajiOf(got.core)
+                if (!sameTitle || wanted.versions != got.versions) return@mapNotNull null
+                if (!creditedToAct(candidate, target)) return@mapNotNull null
+                val credit = artistScore(target.artist, candidate.artist)
+                val gap = target.durationSec?.let { expected ->
+                    secondsOf(candidate.durationText)?.let { actual -> abs(expected - actual) }
+                } ?: 0
+                if (gap > VIDEO_LOOKUP_DRIFT_SEC) return@mapNotNull null
+                val points = (credit ?: 0) * 1_000 + (if (candidate.isVideo) 200 else 0) - gap
+                candidate to points
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
+    /** Whether the channel [candidate] is on is one of the song's own artists, however the channel spells the name. */
+    private fun creditedToAct(candidate: Song, target: Target): Boolean {
+        if (sharesArtist(target.artist, candidate.artist)) return true
+        val actKey = squashed(primaryArtist(target.artist))
+        return actKey.length >= 3 && squashed(candidate.artist).contains(actKey)
+    }
+
+    /**
+     * Whether an upload YouTube Music labels [type] is an official video of [song]. The label is YouTube's own: an
+     * official video, an audio-only track, or a listener's upload. A listener's upload still counts when it is on the
+     * very channel the song is credited to, since small acts post their videos that way.
+     */
+    fun isOfficialVideo(type: String?, candidate: Song, song: Song): Boolean = when (type) {
+        "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC" -> true
+        AUDIO_ONLY_UPLOAD -> false
+        else -> song.artistId != null && candidate.artistId == song.artistId
+    }
+
+    /** YouTube Music's label for an upload that is only the song's sound over its cover. */
+    const val AUDIO_ONLY_UPLOAD = "MUSIC_VIDEO_TYPE_ATV"
+
+    private fun squashed(text: String): String = normalize(text).replace(NON_ALNUM, "")
+
+    /**
      * Every candidate that really is [target], most confident first.
      *
      * The whole list rather than the winner, because identity is not the only
@@ -846,6 +925,9 @@ object TrackMatcher {
 
     /** Visual intros/outros can make the video substantially longer than its audio master. */
     private const val VIDEO_DURATION_LIMIT_SEC = 90
+
+    /** How far a music video's length may be from its song's before [bestVideoFor] rules it out. */
+    private const val VIDEO_LOOKUP_DRIFT_SEC = 180
 
     private const val BRACKET_PASSES = 3
     private const val DASH_PASSES = 3

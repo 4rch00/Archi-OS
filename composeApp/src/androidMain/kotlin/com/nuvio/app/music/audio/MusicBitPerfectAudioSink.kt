@@ -82,7 +82,9 @@ internal class MusicBitPerfectAudioSink(
         val useDirect = MusicSettings.bitPerfectUsb.value && usb.isWanted() &&
             MusicBitPerfectUsb.isSourceLossless() && isDirectPcm(format) && channelMapIsIdentity &&
             !MusicSettings.skipSilence.value && MusicSettings.equalizerPreset.value == MusicEqualizerPreset.OFF &&
-            playbackParameters.speed == 1f && playbackParameters.pitch == 1f
+            com.nuvio.app.music.MusicAutoEq.active.value == null &&
+            playbackParameters.speed == 1f && playbackParameters.pitch == 1f &&
+            !MusicSettings.speedSound.value.reverb
         if (!useDirect && (directActive || usb.isActive())) {
             MusicBitPerfectUsb.markDirectReleased()
             usb.reset()

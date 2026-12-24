@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Libre.fm -->
+    <string name="music_int_librefm_title">Libre.fm</string>
+    <string name="music_int_librefm_subtitle_off">Scrobble what you play to your Libre.fm account.</string>
+    <string name="music_int_librefm_subtitle_on">Scrobbling as %1$s.</string>
+    <string name="music_int_librefm_subtitle_paused">Signed in as %1$s. Scrobbling is off.</string>
+    <string name="music_int_librefm_subtitle_expired">Signed in as %1$s. Libre.fm needs you to sign in again.</string>
+    <string name="music_int_librefm_username">Username</string>
+    <string name="music_int_librefm_password">Password</string>
+    <string name="music_int_librefm_username_hint">Libre.fm username</string>
+    <string name="music_int_librefm_password_hint">Libre.fm password</string>
+    <string name="music_int_librefm_privacy">Your password goes to Libre.fm once and is never saved. Only a session key stays on this device.</string>
+    <string name="music_int_librefm_sign_in">Sign in</string>
+    <string name="music_int_librefm_signing_in">Signing in…</string>
+    <string name="music_int_librefm_sign_out">Sign out</string>
+    <string name="music_int_librefm_turn_on">Turn scrobbling on</string>
+    <string name="music_int_librefm_turn_off">Turn scrobbling off</string>
+    <string name="music_int_librefm_signed_in">Signed in as %1$s. Scrobbling is on.</string>
+    <string name="music_int_librefm_is_on">Scrobbling is on.</string>
+    <string name="music_int_librefm_is_off">Scrobbling is off.</string>
+    <string name="music_int_librefm_signed_out">Signed out of Libre.fm.</string>
+    <string name="music_int_librefm_bad_login">Libre.fm didn't accept that username or password.</string>
+    <string name="music_int_librefm_enter_both">Enter your Libre.fm username and password.</string>
+    <string name="music_int_librefm_unreachable">Couldn't reach Libre.fm. Check your connection and try again.</string>
+
+    <!-- Apple Music and Tidal playlist links -->
+    <string name="music_int_apple_title">Apple Music playlists</string>
+    <string name="music_int_tidal_title">Tidal playlists</string>
+    <string name="music_int_link_subtitle">Import a public playlist by link. Songs are matched in the music catalog.</string>
+    <string name="music_int_link_label">Playlist link</string>
+    <string name="music_int_apple_hint">https://music.apple.com/…/playlist/…</string>
+    <string name="music_int_tidal_hint">https://tidal.com/playlist/…</string>
+    <string name="music_int_public_note">Only public playlists work. You don't need a %1$s account.</string>
+    <string name="music_int_import">Import playlist</string>
+    <string name="music_int_importing">Importing…</string>
+    <string name="music_int_cancel_import">Cancel import</string>
+    <string name="music_int_paste_first">Paste a %1$s playlist link first.</string>
+    <string name="music_int_apple_bad_link">That isn't an Apple Music playlist link. It should look like https://music.apple.com/us/playlist/…</string>
+    <string name="music_int_apple_not_found">Apple Music didn't show that playlist. Make sure it is public.</string>
+    <string name="music_int_tidal_bad_link">That isn't a Tidal playlist link. It should look like https://tidal.com/playlist/…</string>
+    <string name="music_int_tidal_not_found">Tidal didn't show that playlist. Make sure it is public.</string>
+    <string name="music_int_no_tracks">%1$s didn't list any songs for this playlist. Make sure it is public.</string>
+    <string name="music_int_no_matches">None of those songs could be found in the music catalog.</string>
+    <string name="music_int_already_imported">That playlist was already imported.</string>
+    <string name="music_int_network_error">Couldn't reach %1$s. Check your connection and try again.</string>
+    <string name="music_int_http_error">%1$s returned HTTP %2$d.</string>
+    <!-- Integrations page: hero, section headings and status chips -->
+    <string name="music_int_kicker">Music services</string>
+    <string name="music_int_hero_title">Connect your music</string>
+    <string name="music_int_hero_count">%1$d of %2$d connected</string>
+    <string name="music_int_hero_hint">Open a service below to set it up.</string>
+    <string name="music_int_status_connected">Connected</string>
+    <string name="music_int_status_not_connected">Not connected</string>
+    <string name="music_int_status_paused">Paused</string>
+    <string name="music_int_status_sign_in_again">Sign in again</string>
+    <string name="music_int_signed_in_as">Signed in as %1$s.</string>
+    <string name="music_int_sec_servers">Servers</string>
+    <string name="music_int_sec_servers_sub">Your own libraries on your network</string>
+    <string name="music_int_sec_scrobble">Scrobbling</string>
+    <string name="music_int_sec_scrobble_sub">Keep a log of what you play</string>
+    <string name="music_int_sec_import">Import</string>
+    <string name="music_int_sec_import_sub">Bring playlists in from other services</string>
+    <string name="music_int_sec_suggest">Suggestions</string>
+    <string name="music_int_sec_suggest_sub">An AI picks from what you choose to share</string>
+</resources>

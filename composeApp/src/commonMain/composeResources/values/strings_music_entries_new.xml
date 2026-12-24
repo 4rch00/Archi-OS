@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_entry_profile">Listening profile</string>
+    <string name="music_entry_profile_sub">Your week, top artists and songs</string>
+    <string name="music_entry_storage">Storage</string>
+    <string name="music_entry_storage_sub">What Music keeps on this phone</string>
+    <string name="music_drive_data_saver">Data saver is on, so uploads wait for Wi-Fi.</string>
+</resources>

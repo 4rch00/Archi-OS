@@ -1,0 +1,21 @@
+<resources>
+    <string name="music_monochrome_title">Monochrome lossless</string>
+    <string name="music_monochrome_detail">Plays lossless FLAC for songs Monochrome has. Monochrome is a third-party service. It can change, limit access or go offline at any time, and Nuvio can't control that.</string>
+    <string name="music_monochrome_on">On</string>
+    <string name="music_monochrome_off">Off</string>
+    <string name="music_monochrome_servers">Servers</string>
+    <string name="music_monochrome_built_in">Built in</string>
+    <string name="music_monochrome_remove">Remove</string>
+    <string name="music_monochrome_add_server">Add server</string>
+    <string name="music_monochrome_server_hint">Paste a Monochrome site or server link</string>
+    <string name="music_monochrome_check">Check connection</string>
+    <string name="music_monochrome_checking">Checking…</string>
+    <string name="music_monochrome_check_reachable">Monochrome answered.</string>
+    <string name="music_monochrome_check_busy">Monochrome asked to slow down. Try again shortly.</string>
+    <string name="music_monochrome_check_unreachable">Monochrome can't be reached right now.</string>
+    <string name="music_monochrome_problem_not_link">That doesn't look like a link.</string>
+    <string name="music_monochrome_problem_unreachable">That server didn't answer.</string>
+    <string name="music_monochrome_problem_not_server">That link isn't a Monochrome server.</string>
+    <string name="music_monochrome_problem_already_added">That server is already added.</string>
+    <string name="music_monochrome_added">Server added.</string>
+</resources>

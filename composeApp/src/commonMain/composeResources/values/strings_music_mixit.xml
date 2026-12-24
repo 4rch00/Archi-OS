@@ -1,0 +1,62 @@
+<resources>
+    <string name="music_mixit_title">Mix transition</string>
+    <string name="music_mixit_detail">Choose how this song hands over to the next one in the queue.</string>
+    <string name="music_mixit_pair">%1$s into %2$s</string>
+    <string name="music_mixit_presets">Presets</string>
+    <string name="music_mixit_out_effect">Outgoing effect</string>
+    <string name="music_mixit_in_effect">Incoming effect</string>
+    <string name="music_mixit_length">Length</string>
+    <string name="music_mixit_length_value">%1$d beats, %2$s</string>
+    <string name="music_mixit_shorter">Shorter</string>
+    <string name="music_mixit_longer">Longer</string>
+    <string name="music_mixit_beat_matching">Beat matching</string>
+    <string name="music_mixit_bass_swap">Bass swap</string>
+    <string name="music_mixit_bass_swap_detail">Hands the low end from one song to the next so the kicks don't clash.</string>
+    <string name="music_mixit_swap_point">Bass swap point</string>
+    <string name="music_mixit_start_here">Start here</string>
+    <string name="music_mixit_out_start">Song 1 starts at %1$s</string>
+    <string name="music_mixit_save">Save</string>
+    <string name="music_mixit_cancel">Cancel</string>
+    <string name="music_mixit_reset">Reset</string>
+
+    <string name="music_mixit_preset_smooth_blend">Smooth Blend</string>
+    <string name="music_mixit_preset_club_bass_swap">Club Bass Swap</string>
+    <string name="music_mixit_preset_echo_drop">Echo Drop</string>
+    <string name="music_mixit_preset_filter_ride">Filter Ride</string>
+    <string name="music_mixit_preset_dreamy_reverb">Dreamy Reverb</string>
+    <string name="music_mixit_preset_vinyl_backspin">Vinyl Backspin</string>
+    <string name="music_mixit_preset_tape_stop">Tape Stop</string>
+    <string name="music_mixit_preset_hype_loop_roll">Hype Loop Roll</string>
+    <string name="music_mixit_preset_lofi_melt">Lo-Fi Melt</string>
+    <string name="music_mixit_preset_spatial_orbit">3D Orbit</string>
+
+    <string name="music_mixit_effect_none">Off</string>
+    <string name="music_mixit_effect_crossfade">Crossfade</string>
+    <string name="music_mixit_effect_echo">Echo</string>
+    <string name="music_mixit_effect_dub_echo">Dub echo</string>
+    <string name="music_mixit_effect_reverb">Reverb</string>
+    <string name="music_mixit_effect_low_pass">Low pass</string>
+    <string name="music_mixit_effect_high_pass">High pass</string>
+    <string name="music_mixit_effect_backspin">Backspin</string>
+    <string name="music_mixit_effect_tape_stop">Tape stop</string>
+    <string name="music_mixit_effect_loop_roll">Loop roll</string>
+    <string name="music_mixit_effect_stutter_gate">Stutter gate</string>
+    <string name="music_mixit_effect_riser">Riser</string>
+    <string name="music_mixit_effect_phaser">Phaser</string>
+    <string name="music_mixit_effect_lofi_melt">Lo-fi melt</string>
+    <string name="music_mixit_effect_orbit">3D orbit</string>
+    <string name="music_mixit_effect_dampen">Far away</string>
+
+    <string name="music_mixit_beatmatch_auto">Auto</string>
+    <string name="music_mixit_beatmatch_match_out">Match outgoing</string>
+    <string name="music_mixit_beatmatch_match_in">Match incoming</string>
+    <string name="music_mixit_beatmatch_off">Off</string>
+
+    <string name="music_mixit_tempo_natural">Both songs at %1$d BPM</string>
+    <string name="music_mixit_tempo_matched_out">Incoming song matched to %1$d BPM</string>
+    <string name="music_mixit_tempo_matched_in">Outgoing song matched to %1$d BPM</string>
+    <string name="music_mixit_tempo_custom">Incoming song at %1$d percent speed</string>
+    <string name="music_mixit_tempo_gap">Tempos differ too much to lock, so this mix runs free</string>
+    <string name="music_mixit_tempo_unknown">No steady tempo found for these songs</string>
+    <string name="music_mixit_tempo_off">Beat matching is off</string>
+</resources>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Words the settings search also matches -->
+    <string name="music_trans_kw">length overlap beat tempo bpm key match close pause skip fade ramp hear preview test</string>
+    <string name="music_eq_kw">preamp gain boost cut bypass decibel db level curve</string>
+
+    <!-- Transition modes -->
+    <string name="music_trans_modes_label">Transition between songs</string>
+    <string name="music_trans_mode_fade">Fade</string>
+    <string name="music_trans_mode_fade_detail">One fades out, the next fades in</string>
+    <string name="music_trans_mode_crossmix">Crossmix</string>
+    <string name="music_trans_mode_crossmix_detail">Blend on the beat</string>
+    <string name="music_trans_mode_gapless">Gapless</string>
+    <string name="music_trans_mode_gapless_detail">No silence between songs</string>
+    <string name="music_trans_mode_off">Off</string>
+    <string name="music_trans_mode_off_detail">One song after another</string>
+
+    <!-- Picture of the overlap -->
+    <string name="music_trans_visual_off">Off. The next song is looked up and starts after this one ends.</string>
+    <string name="music_trans_visual_crossmix_length">Crossmix. The end of one song is blended into the start of the next, matched to the beat, over about %1$d seconds.</string>
+    <string name="music_trans_visual_overlap">%1$d s overlap</string>
+    <string name="music_trans_visual_overlap_auto">Overlap set by the songs</string>
+    <string name="music_trans_visual_no_overlap">No overlap</string>
+
+    <!-- Length -->
+    <string name="music_trans_length_title">Length</string>
+    <string name="music_trans_length_detail_fade">How long the two songs overlap</string>
+    <string name="music_trans_length_detail_crossmix">How long the blend lasts</string>
+    <string name="music_trans_length_a11y">Transition length</string>
+    <string name="music_trans_seconds_short">%1$d s</string>
+    <string name="music_trans_seconds_long">%1$d seconds</string>
+    <string name="music_trans_length_auto">Auto</string>
+    <string name="music_trans_length_auto_long">Automatic, chosen from the two songs</string>
+
+    <!-- Blending and pause switches -->
+    <string name="music_trans_head_blending">Blending</string>
+    <string name="music_trans_head_pause">Pause and skip</string>
+    <string name="music_trans_head_try">Try it</string>
+    <string name="music_trans_match_title">Match the beat</string>
+    <string name="music_trans_match_detail">Nudge speed by up to 3 percent so beats line up</string>
+    <string name="music_trans_close_title">Only when songs are close</string>
+    <string name="music_trans_close_detail">Tempo within 6 BPM and a matching key, otherwise a plain fade</string>
+    <string name="music_trans_fade_pause_title">Fade on pause and skip</string>
+    <string name="music_trans_fade_pause_detail">A 0.4 second fade, so sound never cuts off</string>
+
+    <!-- Hear a transition -->
+    <string name="music_trans_hear_title">Hear a transition</string>
+    <string name="music_trans_hear_detail">Plays the end of this song into the next one</string>
+    <string name="music_trans_hear_started">Playing the end of %1$s into %2$s</string>
+    <string name="music_trans_hear_nothing">Play a song first, then try again</string>
+    <string name="music_trans_hear_no_next">There is no next song. Add one to the queue first.</string>
+    <string name="music_trans_hear_not_ready">The next song is still loading. Try again in a moment.</string>
+    <string name="music_trans_hear_needs_preload">Turn on Preload next song in Playback to hear a blend</string>
+    <string name="music_trans_hear_unavailable">Not available while USB direct output is on</string>
+    <string name="music_trans_hear_too_short">This song is too short to blend</string>
+
+    <!-- Equalizer page -->
+    <string name="music_eq_switch_off_detail">Bypassed. Songs play without the equalizer or the preamp.</string>
+    <string name="music_eq_preamp_title">Preamp</string>
+    <string name="music_eq_preamp_detail">Raises or lowers the whole level before the equalizer. Separate from Even out volume.</string>
+    <string name="music_eq_preamp_a11y">Preamp in decibels</string>
+    <string name="music_eq_db_value">%1$s dB</string>
+    <string name="music_eq_preamp_reset">Reset to 0 dB</string>
+    <string name="music_eq_preamp_no_boost">This device can only lower the level. Boosts are not available.</string>
+    <string name="music_eq_scale_a11y">Scale from minus %1$d to plus %1$d decibels</string>
+    <string name="music_eq_bypassed_caption">The equalizer is off, so this curve is not applied.</string>
+
+    <!-- Blur level -->
+    <string name="music_blur_low">Low</string>
+    <string name="music_blur_full">Full</string>
+    <string name="music_blur_group_label">Blur level</string>
+    <string name="music_blur_preview_a11y">Preview of the blur level. Activate to play it again.</string>
+    <string name="music_blur_preview_page">Page preview</string>
+    <string name="music_blur_preview_hint">Tap to replay</string>
+</resources>

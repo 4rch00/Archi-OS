@@ -58,7 +58,7 @@ object ThemeSettingsRepository {
     private val _selectedAppLanguage = MutableStateFlow(AppLanguage.DEVICE)
     val selectedAppLanguage: StateFlow<AppLanguage> = _selectedAppLanguage.asStateFlow()
 
-    private val _navBarStyle = MutableStateFlow(NavBarStyle.ADAPTIVE)
+    private val _navBarStyle = MutableStateFlow(NavBarStyle.DEFAULT)
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
     private val _navBarPosition = MutableStateFlow(NavBarPosition.BOTTOM)
@@ -106,6 +106,14 @@ object ThemeSettingsRepository {
     /** Whether Curio is pinned to the phone bar. It shares the pin slots with the tabs. */
     val navPinnedCurio: StateFlow<Boolean> = _navPinnedCurio.asStateFlow()
 
+    private val _navNewPins = MutableStateFlow(DEFAULT_NAV_NEW_PINS)
+    /** Section ids on the Floating button and Auto-hide bars, in order. Classic keeps its own pins. */
+    val navNewPins: StateFlow<List<String>> = _navNewPins.asStateFlow()
+
+    private val _navEditRequest = MutableStateFlow(0)
+    /** Goes up each time Settings asks the new bars to open in edit mode. */
+    val navEditRequest: StateFlow<Int> = _navEditRequest.asStateFlow()
+
     private val _liveTvTabEnabled = MutableStateFlow(true)
     val liveTvTabEnabled: StateFlow<Boolean> = _liveTvTabEnabled.asStateFlow()
 
@@ -150,7 +158,7 @@ object ThemeSettingsRepository {
         navBarDefaultIconColorDraftDirty = false
         _navBarLiquidGlassBarEffects.value = LiquidGlassEffectDefaults.floatingBar
         _navBarLiquidGlassSelectionEffects.value = LiquidGlassEffectDefaults.selectionLens
-        _navBarStyle.value = NavBarStyle.ADAPTIVE
+        _navBarStyle.value = NavBarStyle.DEFAULT
         _navBarPosition.value = NavBarPosition.BOTTOM
         _navBarGlass.value = LiquidGlassStyle.Default
         _musicTabEnabled.value = true
@@ -159,6 +167,7 @@ object ThemeSettingsRepository {
         _navMoreHidden.value = false
         _navPinnedTabs.value = DEFAULT_NAV_PINNED_TABS
         _navPinnedCurio.value = false
+        _navNewPins.value = DEFAULT_NAV_NEW_PINS
         applyLiquidGlassEffectsEnabled(true)
     }
 
@@ -204,6 +213,7 @@ object ThemeSettingsRepository {
             _navPinnedTabs.value = pins.tabs
             _navPinnedCurio.value = pins.curio
         }
+        _navNewPins.value = parseNavNewPins(ThemeSettingsStorage.loadNavNewPins())
         navBarDefaultIconColorDraftDirty = false
         _navBarLiquidGlassBarEffects.value = decodeLiquidGlassEffectSettings(
             ThemeSettingsStorage.loadNavBarLiquidGlassBarEffects(),
@@ -326,6 +336,19 @@ object ThemeSettingsRepository {
         _navPinnedTabs.value = normalized.tabs
         _navPinnedCurio.value = normalized.curio
         ThemeSettingsStorage.saveNavPinnedTabs(encodeNavPins(normalized))
+    }
+
+    fun setNavNewPins(ids: List<String>) {
+        ensureLoaded()
+        val normalized = normalizeNavNewPins(ids)
+        if (_navNewPins.value == normalized) return
+        _navNewPins.value = normalized
+        ThemeSettingsStorage.saveNavNewPins(encodeNavNewPins(normalized))
+    }
+
+    /** Asks the Floating button or Auto-hide bar to open in edit mode (the Settings "Edit bar" row). */
+    fun requestNavBarEdit() {
+        _navEditRequest.value += 1
     }
 
     fun setNavPinnedTabs(tabs: List<AppScreenTab>) {

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- shared -->
+    <string name="music_setp_back">Back</string>
+    <string name="music_setp_minutes_long">%1$d min</string>
+
+    <!-- groups, summaries and search words for the pages -->
+    <string name="music_setp_group_data_saver">Data saver</string>
+    <string name="music_setp_sub_data_saver_on">On · low quality on mobile data</string>
+    <string name="music_setp_sub_data_saver_off">Off</string>
+    <string name="music_setp_kw_playback">streaming bitrate kbps even out loudness leveling next song skip silence speed autoplay lossless usb dac</string>
+    <string name="music_setp_kw_lyrics">readings romaji romanization hangul translate google deepl openai gemini claude groq deepseek mistral ollama api key language pill permission timing sync share card</string>
+    <string name="music_setp_kw_sources">third-party server servers flac</string>
+    <string name="music_setp_kw_downloads">download quality bitrate export folder explicit lyrics filter wi-fi drive upload backup offline</string>
+    <string name="music_setp_kw_data_saver">data saver mobile data cellular metered wi-fi only downloads quality video previews artwork uploads</string>
+    <string name="music_setp_kw_home">move up down show hide pin playlists reset</string>
+    <string name="music_setp_kw_timer">sleep timer minutes stop pause countdown</string>
+    <string name="music_setp_kw_blocked">blocked unblock artists songs recommend</string>
+
+    <!-- Playback -->
+    <string name="music_setp_quality_card_detail">kbps · about %1$d MB an hour</string>
+    <string name="music_setp_quality_saving">Data saver is holding streaming at Low while you are on mobile data. Your choice comes back on Wi-Fi.</string>
+    <string name="music_setp_head_listening">Listening</string>
+    <string name="music_setp_preload_detail">Gets the next song ready while this one plays, so it starts sooner. Uses a little extra data.</string>
+    <string name="music_setp_head_volume">Volume</string>
+    <string name="music_setp_volume_title">Even out volume</string>
+    <string name="music_setp_volume_off_detail">Songs play at their own level.</string>
+    <string name="music_setp_volume_track_detail">Loud songs are turned down to match quiet ones, using the volume tags in your files.</string>
+    <string name="music_setp_volume_album_detail">Songs on an album keep their differences, and albums are matched to each other.</string>
+    <string name="music_setp_preamp_title">Loudness offset</string>
+    <string name="music_setp_preamp_detail">Moves the whole level up or down. A higher value turns loud songs down less.</string>
+    <string name="music_setp_preamp_a11y">Loudness offset in decibels</string>
+    <string name="music_setp_head_output">Output</string>
+    <string name="music_setp_bit_perfect_detail">Sends supported lossless songs untouched to a USB DAC. The equalizer and volume leveling are bypassed. Needs USB permission and a compatible DAC.</string>
+
+    <!-- Lyrics -->
+    <string name="music_setp_head_readings">Readings</string>
+    <string name="music_setp_head_translation">Translation</string>
+    <string name="music_setp_head_over_apps">Over other apps</string>
+    <string name="music_setp_head_in_lyrics">In the lyrics view</string>
+    <string name="music_setp_readings_title">Show readings</string>
+    <string name="music_setp_readings_detail">Writes the words in letters you can read, under each lyric line.</string>
+    <string name="music_setp_readings_style_detail">How Japanese and Chinese lyrics are written out.</string>
+    <string name="music_setp_reading_example">Example</string>
+    <string name="music_setp_reading_sample">桜が咲く</string>
+    <string name="music_setp_reading_sample_latin">sakura ga saku</string>
+    <string name="music_setp_reading_sample_hangul">사쿠라 가 사쿠</string>
+    <string name="music_setp_readings_korean_note">Korean lyrics are always written in Latin letters.</string>
+    <string name="music_setp_translation_privacy">Lyric text is sent to the service you pick, and only when you translate a song.</string>
+    <string name="music_setp_provider_detail">Google Translate needs no key. The others use your own key or a server of your own.</string>
+    <string name="music_setp_no_key_needed">No key needed for this service.</string>
+    <string name="music_setp_key_saved_status">A key is saved on this device.</string>
+    <string name="music_setp_key_missing_status">No key saved yet.</string>
+    <string name="music_setp_mode_translate_detail">Lyrics in your language.</string>
+    <string name="music_setp_mode_romanize_detail">The original words, written in Latin letters.</string>
+    <string name="music_setp_mode_transcribe_detail">How each line sounds, written in your language's letters.</string>
+    <string name="music_setp_lyrics_tools_title">Timing and sharing</string>
+    <string name="music_setp_lyrics_tools_detail">These work on the song playing. Open its lyrics and tap Timing to line them up with the song, or Share to make a card from a few lines.</string>
+    <string name="music_setp_floating_permission_title">Needs one permission</string>
+
+    <!-- Sources -->
+    <string name="music_setp_mono_switch_detail">Plays lossless FLAC for songs Monochrome has.</string>
+    <string name="music_setp_mono_data_saver">Data saver is on and you are on mobile data, so lossless is skipped for now.</string>
+    <string name="music_setp_mono_third_party_title">A third-party service</string>
+    <string name="music_setp_mono_third_party_body">Monochrome can change, limit access or go offline at any time, and Nuvio can't control that.</string>
+    <string name="music_setp_mono_remove_a11y">Remove %1$s</string>
+
+    <!-- Downloads -->
+    <string name="music_setp_head_where">Where they go</string>
+    <string name="music_setp_head_network">Network</string>
+    <string name="music_setp_head_filters">Filters</string>
+    <string name="music_setp_head_drive">Google Drive</string>
+    <string name="music_setp_wifi_only_title">Wi-Fi only downloads</string>
+    <string name="music_setp_wifi_only_saver_note">Data saver is on, so downloads still wait for Wi-Fi.</string>
+    <string name="music_setp_drive_title">Google Drive upload</string>
+    <string name="music_setp_drive_connected_as">Connected as %1$s. Upload local music from the Local music screen.</string>
+    <string name="music_setp_drive_connected">Connected. Upload local music from the Local music screen.</string>
+    <string name="music_setp_drive_not_connected">Not connected. Connect it from the Local music screen to back up your files.</string>
+    <string name="music_setp_drive_saver">Uploads wait for Wi-Fi while Data saver is on.</string>
+
+    <!-- Data saver -->
+    <string name="music_setp_saver_status_mobile">You are on mobile data</string>
+    <string name="music_setp_saver_status_wifi">You are on Wi-Fi</string>
+    <string name="music_setp_saver_status_saving">Data saver is saving data right now.</string>
+    <string name="music_setp_saver_status_ready">Data saver is on. It starts saving when you are on mobile data.</string>
+    <string name="music_setp_saver_status_off">Data saver is off.</string>
+    <string name="music_setp_saver_switch_detail">Save data while you are on mobile data. A Wi-Fi hotspot counts as mobile data.</string>
+    <string name="music_setp_saver_head_does">While it is saving</string>
+    <string name="music_setp_saver_quality_title">Streaming quality</string>
+    <string name="music_setp_saver_quality_detail">Held at Low, about %1$d kbps. Your own choice comes back on Wi-Fi.</string>
+    <string name="music_setp_saver_video_title">Video previews</string>
+    <string name="music_setp_saver_video_detail">Skipped, so video clips do not start on their own.</string>
+    <string name="music_setp_saver_artwork_title">Artwork</string>
+    <string name="music_setp_saver_artwork_detail">Large artwork is not loaded ahead of time.</string>
+    <string name="music_setp_saver_transfers_title">Downloads and uploads</string>
+    <string name="music_setp_saver_transfers_detail">Downloads and Google Drive uploads wait for Wi-Fi, then carry on.</string>
+    <string name="music_setp_head_downloads">Downloads</string>
+    <string name="music_setp_saver_footnote">Songs you already downloaded play without using data.</string>
+
+    <!-- Home -->
+    <string name="music_setp_head_home_rows">Rows on Home</string>
+    <string name="music_setp_home_reset_detail">Show every row again, in the original order.</string>
+    <string name="music_setp_home_row_shown">Shown</string>
+    <string name="music_setp_home_row_hidden">Hidden</string>
+    <string name="music_setp_home_move_up_a11y">Move %1$s up</string>
+    <string name="music_setp_home_move_down_a11y">Move %1$s down</string>
+
+    <!-- Sleep timer -->
+    <string name="music_setp_timer_off_spoken">No sleep timer is set.</string>
+    <string name="music_setp_timer_running_detail">Music pauses when it reaches zero.</string>
+    <string name="music_setp_timer_pick">Pick a time</string>
+
+    <!-- Blocked -->
+    <string name="music_setp_unblock_a11y">Unblock %1$s</string>
+</resources>

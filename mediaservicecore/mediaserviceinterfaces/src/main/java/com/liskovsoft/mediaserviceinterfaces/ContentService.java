@@ -28,6 +28,8 @@ public interface ContentService {
      * NOTE: returns unnamed group
      */
     MediaGroup getGroup(String reloadPageKey);
+    /** Opens a playlist by its id, for cards that carry no continuation key. */
+    MediaGroup getPlaylist(String playlistId);
     MediaGroup continueGroup(MediaGroup mediaGroup);
     void enableHistory(boolean enable);
     void clearHistory();
@@ -62,7 +64,6 @@ public interface ContentService {
     Observable<MediaGroup> getChannelSearchObserve(String channelId, String query);
     Observable<List<MediaGroup>> getPlaylistRowsObserve();
     Observable<MediaGroup> getPlaylistsObserve();
-    MediaGroup getPlaylist(String playlistId);
     Observable<MediaGroup> getSubscribedChannelsObserve();
     Observable<MediaGroup> getSubscribedChannelsByNewContentObserve();
     Observable<MediaGroup> getSubscribedChannelsByNameObserve();

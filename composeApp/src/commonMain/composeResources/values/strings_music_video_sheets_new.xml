@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Full-screen music video: song info picture block -->
+    <string name="music_video_info_stream">Stream</string>
+    <string name="music_video_stream_adaptive">Adaptive</string>
+    <string name="music_video_stream_streamed">Streamed</string>
+    <string name="music_video_stream_single">Single file</string>
+    <string name="music_video_stream_none">Not loaded yet</string>
+
+    <!-- Full-screen music video: picker for another music video -->
+    <string name="music_video_pick_title">Pick a music video</string>
+    <string name="music_video_pick_searching">Searching for music videos…</string>
+    <string name="music_video_pick_empty">No other music videos turned up for this song.</string>
+    <string name="music_video_pick_error">Couldn't search for music videos. Check the connection and try again.</string>
+</resources>

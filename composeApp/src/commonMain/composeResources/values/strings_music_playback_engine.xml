@@ -1,0 +1,14 @@
+<resources>
+    <string name="music_settings_crossfade">Crossfade</string>
+    <string name="music_settings_crossfade_detail">Blends the end of each song into the next. Off switches straight over. Not used with bit-perfect USB output.</string>
+    <string name="music_settings_crossfade_seconds">%1$d s</string>
+    <string name="music_settings_replay_gain">ReplayGain</string>
+    <string name="music_settings_replay_gain_detail">Evens out loudness using the ReplayGain tags in your files. It only turns loud songs down, so it never clips. Off with bit-perfect USB output.</string>
+    <string name="music_replay_gain_track">Track</string>
+    <string name="music_replay_gain_album">Album</string>
+    <string name="music_settings_replay_gain_preamp">ReplayGain pre-amp</string>
+    <string name="music_settings_replay_gain_preamp_detail">Shifts the ReplayGain level. A higher value turns loud songs down less.</string>
+    <string name="music_settings_db_value">%1$s dB</string>
+    <string name="music_settings_preload_next">Preload next song</string>
+    <string name="music_settings_preload_next_detail">Starts loading the next song while the current one plays, so it begins sooner. Uses some extra data.</string>
+</resources>

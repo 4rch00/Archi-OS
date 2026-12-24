@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_set_head_look">Look and motion</string>
+    <string name="music_set_head_listening">Listening</string>
+    <string name="music_set_head_library">Library and sources</string>
+    <string name="music_set_head_tools">Tools</string>
+
+    <string name="music_set_group_playback">Playback</string>
+    <string name="music_set_group_transitions">Transitions</string>
+    <string name="music_set_group_equalizer">Equalizer</string>
+    <string name="music_set_group_lyrics">Lyrics</string>
+    <string name="music_set_group_sources">Sources</string>
+    <string name="music_set_group_downloads">Downloads</string>
+    <string name="music_set_group_home">Customize Home</string>
+    <string name="music_set_group_timer">Sleep timer</string>
+
+    <string name="music_set_sub_playback">Quality, autoplay, volume and speed</string>
+    <string name="music_set_sub_gapless">Gapless</string>
+    <string name="music_set_sub_crossfade">Crossfade, %1$d seconds</string>
+    <string name="music_set_sub_crossmix">Crossmix, beat-matched blends</string>
+    <string name="music_set_sub_lyrics">Translation, readings and floating lyrics</string>
+    <string name="music_set_sub_sources">Monochrome lossless</string>
+    <string name="music_set_sub_downloads">Quality %1$s, folder and filters</string>
+    <string name="music_set_sub_home">Choose and reorder the rows on Home</string>
+
+    <string name="music_set_anim_title">Animation speed</string>
+    <string name="music_set_anim_detail">Screens, sheets and lyrics</string>
+    <string name="music_set_anim_half">0.5×</string>
+    <string name="music_set_anim_normal">1×</string>
+    <string name="music_set_anim_double">2×</string>
+    <string name="music_set_anim_preview">Preview of the animation speed</string>
+    <string name="music_set_blur_title">Blur while moving</string>
+    <string name="music_set_blur_detail">Soft focus on pages as they arrive</string>
+    <string name="music_set_follow_title">Follow the system</string>
+    <string name="music_set_follow_detail">Use Android's animation scale too</string>
+
+    <string name="music_set_search_hint">Search settings</string>
+    <string name="music_set_search_clear">Clear search</string>
+    <string name="music_set_search_none">No settings match \"%1$s\"</string>
+    <string name="music_set_kw_motion">animation speed motion reduce blur</string>
+    <string name="music_set_kw_playback">quality autoplay replaygain volume loudness speed skip silence preload usb bit-perfect dac</string>
+    <string name="music_set_kw_transitions">crossfade crossmix gapless fade blend mix</string>
+    <string name="music_set_kw_equalizer">eq bass vocal rock preset headphone autoeq correction</string>
+    <string name="music_set_kw_lyrics">translation romaji reading floating overlay</string>
+    <string name="music_set_kw_sources">monochrome lossless flac</string>
+    <string name="music_set_kw_downloads">folder wifi explicit filter offline export</string>
+    <string name="music_set_kw_home">rows reorder pin shelves</string>
+    <string name="music_set_kw_timer">sleep timer stop</string>
+    <string name="music_set_kw_blocked">dont recommend unblock hide skip</string>
+    <string name="music_set_kw_party">together share listen friends</string>
+    <string name="music_set_kw_integrations">spotify webdav navidrome import server</string>
+
+    <string name="music_visual_between">Between two songs</string>
+    <string name="music_visual_gapless">Gapless. The next song starts the moment this one ends.</string>
+    <string name="music_visual_crossfade">Crossfade. The two songs overlap for %1$d seconds.</string>
+    <string name="music_visual_crossmix">Crossmix. The end of one song is blended into the start of the next, matched to the beat. The overlap depends on the songs.</string>
+    <string name="music_visual_eq_caption">The preset's curve from low to high pitch. A headphone correction replaces it while one is set.</string>
+</resources>

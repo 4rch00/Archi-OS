@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_np_no_video">No music video</string>
+    <string name="music_np_no_video_detail">This song doesn't have one</string>
+    <string name="music_np_video_looking">Looking for it…</string>
+</resources>

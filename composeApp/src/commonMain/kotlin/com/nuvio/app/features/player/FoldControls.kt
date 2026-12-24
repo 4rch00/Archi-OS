@@ -126,7 +126,10 @@ internal fun FoldControls(
     onEpisodesClick: (() -> Unit)?,
     onChaptersClick: (() -> Unit)?,
     chapters: List<PlayerChapter>,
-    onSpeedClick: () -> Unit,
+    onSpeedClick: (() -> Unit)?,
+    speedPickerVisible: Boolean,
+    onSpeedSelected: (Float) -> Unit,
+    onSpeedPickerDismiss: () -> Unit,
     onResizeModeClick: () -> Unit,
     onVideoSettingsClick: (() -> Unit)?,
     onOpenInExternalPlayer: (() -> Unit)?,
@@ -155,6 +158,9 @@ internal fun FoldControls(
         onChaptersClick = onChaptersClick,
         onNextEpisodeClick = null,
         onSpeedClick = onSpeedClick,
+        speedPickerVisible = speedPickerVisible,
+        onSpeedSelected = onSpeedSelected,
+        onSpeedPickerDismiss = onSpeedPickerDismiss,
         onResizeModeClick = onResizeModeClick,
         onVideoSettingsClick = onVideoSettingsClick,
         onOpenInExternalPlayer = onOpenInExternalPlayer,
@@ -315,7 +321,10 @@ internal fun FoldControls(
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
             actions.forEach { action ->
-                ActionTile(action = action, onClick = interact(action.onClick))
+                Box {
+                    ActionTile(action = action, onClick = interact(action.onClick))
+                    action.popup?.invoke()
+                }
             }
         }
     }

@@ -1,0 +1,4 @@
+<resources>
+    <string name="music_webcheck_title">Quick check for %1$s</string>
+    <string name="music_webcheck_body">Tap the box so %1$s can play</string>
+</resources>

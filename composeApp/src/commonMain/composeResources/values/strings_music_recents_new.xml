@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_recents_quick_picks_note">Shuffled daily</string>
+    <string name="music_recents_empty">Songs you play will show up here, newest first.</string>
+    <string name="music_recents_row_playing">Now playing</string>
+    <string name="music_recents_row_paused">Paused</string>
+    <string name="music_recents_list_description">Recently played songs, newest first</string>
+    <string name="music_recents_today">Today</string>
+    <string name="music_recents_yesterday">Yesterday</string>
+    <string name="music_recents_earlier">Earlier</string>
+</resources>

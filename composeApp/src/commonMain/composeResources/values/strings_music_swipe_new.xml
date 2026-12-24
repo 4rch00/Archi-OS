@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_swipe_add_queue">Add to queue</string>
+    <string name="music_swipe_add_library">Add to library</string>
+    <string name="music_swipe_added_queue">Added to queue</string>
+    <string name="music_swipe_added_library">Added to library</string>
+    <string name="music_swipe_in_queue">Already in the queue</string>
+    <string name="music_swipe_in_library">Already in your library</string>
+</resources>

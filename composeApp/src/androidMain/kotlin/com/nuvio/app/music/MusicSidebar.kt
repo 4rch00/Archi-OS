@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,10 +64,15 @@ import nuvio.composeapp.generated.resources.compose_settings_page_integrations
 import nuvio.composeapp.generated.resources.compose_settings_page_root
 import nuvio.composeapp.generated.resources.music_tab_explore
 import nuvio.composeapp.generated.resources.music_tab_local
+import nuvio.composeapp.generated.resources.music_shell_sections
 import nuvio.composeapp.generated.resources.music_tab_party
 import org.jetbrains.compose.resources.stringResource
 
-/** The Music section's own rail, matching the listening-room mockup. */
+/**
+ * The Music section's own rail in the same look as the phone: pure black, white pill for the
+ * selected section, charcoal for the one holding focus, and an accent ring on focus. Every row is at
+ * least 48 dp tall and reads as a tab to a screen reader.
+ */
 @Composable
 internal fun MusicSidebar(
     selectedTab: MusicTab,
@@ -75,12 +86,13 @@ internal fun MusicSidebar(
     initialFocus: FocusRequester,
     modifier: Modifier = Modifier
 ) {
+    val sectionsDescription = stringResource(Res.string.music_shell_sections)
     Column(
         modifier
-            .width(186.dp)
+            .width(224.dp)
             .fillMaxHeight()
-            .background(MusicPalette.backgroundTop)
-            .border(1.dp, MusicPalette.border.copy(alpha = 0.7f))
+            .background(MusicPalette.background)
+            .semantics { contentDescription = sectionsDescription }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
                     onOpenNuvioMenu()
@@ -89,7 +101,7 @@ internal fun MusicSidebar(
                     false
                 }
             }
-            .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 15.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 7.dp),
@@ -97,8 +109,8 @@ internal fun MusicSidebar(
         ) {
             Box(
                 Modifier
-                    .size(33.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(musicCorner(12.dp)))
                     .background(
                         Brush.linearGradient(
                             listOf(MusicPalette.accent, MusicPalette.accentTeal)
@@ -133,9 +145,9 @@ internal fun MusicSidebar(
             }
         }
 
-        Spacer(Modifier.height(23.dp))
+        Spacer(Modifier.height(24.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MusicSidebarItem(
                 label = stringResource(Res.string.compose_nav_home),
                 icon = Icons.Default.Home,
@@ -235,62 +247,60 @@ private fun MusicSidebarItem(
     live: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = CircleShape
     Row(
         modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(
                 when {
+                    selected -> Color.White
                     focused -> MusicPalette.surfaceFocused
-                    selected -> MusicPalette.surfaceRaised
                     else -> Color.Transparent
                 }
             )
             .border(
                 2.dp,
-                if (focused) Color.White else Color.Transparent,
+                if (focused) MusicPalette.accent else Color.Transparent,
                 shape
             )
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
             .onFocusChanged { focused = it.isFocused }
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .width(3.dp)
-                .height(17.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(
-                    if (selected || focused) MusicPalette.accent else Color.Transparent
-                )
-        )
-        Spacer(Modifier.width(8.dp))
         Icon(
             icon,
             contentDescription = null,
             tint = when {
+                selected -> MusicPalette.background
                 focused -> MusicPalette.text
-                selected -> MusicPalette.accent
                 else -> MusicPalette.textSecondary
             },
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(20.dp)
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = label,
-            color = if (focused || selected) MusicPalette.text else MusicPalette.textSecondary,
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = when {
+                selected -> MusicPalette.background
+                focused -> MusicPalette.text
+                else -> MusicPalette.textSecondary
+            },
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             maxLines = 1
         )
         if (live) {
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier
-                    .size(7.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
                     .background(MusicPalette.accentTeal)
             )

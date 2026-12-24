@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.collectAsState
@@ -50,11 +51,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.FloatingNavigationBar
 import com.nuvio.app.core.ui.FloatingNavigationItem
+import com.nuvio.app.core.ui.NavSectionChip
+import com.nuvio.app.core.ui.NewStyleNavigationBar
+import com.nuvio.app.core.ui.NuvioNavBarScrollState
+import com.nuvio.app.features.settings.NAV_NEW_SECTION_IDS
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.PlatformBackHandler
@@ -140,16 +147,18 @@ internal fun MainTabsDestination(
         } else {
             null
         }
-        val floatingBarOnTop = navBarStyleSetting != NavBarStyle.CLASSIC && navBarPosition == NavBarPosition.TOP
+        val navBarNew = navBarStyleSetting.isNewBar
+        val floatingBarOnTop = navBarStyleSetting != NavBarStyle.CLASSIC && !navBarNew && navBarPosition == NavBarPosition.TOP
         val watchFullscreen by com.nuvio.app.features.youtube.WatchFullscreenState.active.collectAsStateWithLifecycle()
         // The backdrop source is only consumed by the custom floating bar, not native or CLASSIC navigation.
         val floatingBarVisible = tabsRouteActive && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC && !watchFullscreen
         val navBarBackdrop = if (floatingBarVisible) rememberNuvioBackdrop() else null
         var navMoreOpen by remember { mutableStateOf(false) }
+        var newBarOpen by remember { mutableStateOf(false) }
         val navEnabledTabs = rememberNavEnabledTabs(showLiveTvInNavigation)
         val navPinnedTabs by ThemeSettingsRepository.navPinnedTabs.collectAsStateWithLifecycle()
         val navPinnedCurio by ThemeSettingsRepository.navPinnedCurio.collectAsStateWithLifecycle()
-        val floatingNavigationItems = mainFloatingNavigationItems(
+        val floatingNavigationItems = if (navBarNew) emptyList() else mainFloatingNavigationItems(
             highlightedTab = highlightedTab,
             showLiveTv = showLiveTvInNavigation,
             onTabSelected = onTabSelected,
@@ -208,7 +217,7 @@ internal fun MainTabsDestination(
                                     Modifier
                                 },
                             )
-                            .then(if (tabsRouteActive && navBarStyleSetting == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
+                            .then(if (tabsRouteActive && (navBarStyleSetting == NavBarStyle.ADAPTIVE || navBarNew)) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
                             .padding(innerPadding),
                     )
                 }
@@ -222,9 +231,27 @@ internal fun MainTabsDestination(
                         label = "musicPillNavOffset",
                     )
                     val navLabelHeight = if (isTabletLayout) 4.dp else 16.dp
-                    val pillBottom = floatingNavigationBarPadding().calculateBottomPadding() +
+                    val classicPillBottom = floatingNavigationBarPadding().calculateBottomPadding() +
                         48.dp + navLabelHeight * navLabelFraction + 8.dp
-                    if (sections.music) {
+                    // The Floating button and Auto-hide bars take no room when they are tucked or hidden, so the
+                    // pill drops to the bottom and rises again with the bar.
+                    val newBarShown = if (navBarStyleSetting == NavBarStyle.ORB) newBarOpen else navBarScrollState.labelVisibility >= 0.5f
+                    val newPillBottom by animateDpAsState(
+                        targetValue = floatingNavigationBarPadding().calculateBottomPadding() +
+                            if (newBarShown) 48.dp + 8.dp else 0.dp,
+                        animationSpec = tween(260),
+                        label = "newBarPillOffset",
+                    )
+                    val pillBottom = if (navBarNew) newPillBottom else classicPillBottom
+                    // The Music tab's own mini player rises with the bar the same way, so an open bar never covers it.
+                    val musicMiniRise by animateDpAsState(
+                        targetValue = if (navBarNew && newBarShown) 56.dp else 0.dp,
+                        animationSpec = tween(260),
+                        label = "musicMiniRise",
+                    )
+                    androidx.compose.runtime.SideEffect { MusicHost.miniRise = musicMiniRise }
+                    // The Music tab draws its own mini player, so the shared pill is for the other tabs only.
+                    if (sections.music && selectedTab != AppScreenTab.Music) {
                         MusicHost.nowPlayingPill?.invoke(
                             Modifier
                                 .align(Alignment.BottomCenter)
@@ -252,13 +279,30 @@ internal fun MainTabsDestination(
                     )
                 }
 
-                if (floatingBarVisible) {
+                // While the full-screen music video is on its side, the bar is laid on its side with it, so its corner
+                // stays the picture's bottom-right corner.
+                if (floatingBarVisible) Box(Modifier.matchParentSize().quarterTurn(MusicHost.videoTurned)) {
                     when (navBarStyleSetting) {
                         NavBarStyle.EXPANDED -> navBarScrollState.expand()
                         NavBarStyle.COMPACT -> navBarScrollState.collapse()
                         else -> {}
                     }
-                    MainFloatingNavigationBar(
+                    if (navBarNew) {
+                        MainNewStyleBarHost(
+                            style = navBarStyleSetting,
+                            showLiveTv = showLiveTvInNavigation,
+                            highlightedTab = highlightedTab,
+                            onTabSelected = onTabSelected,
+                            onProfileSelected = onProfileSelected,
+                            onAddProfileRequested = onAddProfileRequested,
+                            backdrop = navBarBackdrop,
+                            onCurioClick = tabActions.onCurioClick,
+                            scrollState = navBarScrollState,
+                            open = newBarOpen,
+                            onOpenChange = { newBarOpen = it },
+                            miniPlayerVisible = sections.music && (MusicHost.nowPlayingVisible || MusicHost.screenMiniVisible),
+                        )
+                    } else MainFloatingNavigationBar(
                         modifier = Modifier.align(if (floatingBarOnTop) Alignment.TopCenter else Alignment.BottomCenter),
                         scrollState = navBarScrollState,
                         backdrop = navBarBackdrop,
@@ -276,7 +320,7 @@ internal fun MainTabsDestination(
                         glassStyle = navBarGlass,
                         defaultIconColorOverride = navBarDefaultIconColorOverride,
                     )
-                    if (navMoreOpen) {
+                    if (navMoreOpen && !navBarNew) {
                         NavMoreSheet(
                             enabledTabs = navEnabledTabs,
                             pinnedTabs = navPinnedTabs,
@@ -294,6 +338,24 @@ internal fun MainTabsDestination(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Lays the content on its side (90 degrees clockwise) filling this space: it is measured with the width and height
+ * swapped and turned about the centre, so what was its bottom-right corner lands at the bottom-left of the space.
+ */
+private fun Modifier.quarterTurn(enabled: Boolean): Modifier = layout { measurable, constraints ->
+    if (!enabled || !constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    } else {
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val placeable = measurable.measure(Constraints.fixed(h, w))
+        layout(w, h) {
+            placeable.placeWithLayer((w - h) / 2, (h - w) / 2) { rotationZ = 90f }
         }
     }
 }
@@ -441,6 +503,202 @@ internal fun mainFloatingNavigationItems(
         ),
     )
     }
+}
+
+/**
+ * The sections the Floating button and Auto-hide bars can show right now, in default order. A section the user
+ * has switched off in Settings -> Layout is not offered, so it can never be an empty tab.
+ */
+@Composable
+internal fun rememberNewStyleSections(showLiveTv: Boolean, hasCurio: Boolean): List<String> {
+    val sections = rememberSectionVisibility()
+    return buildList {
+        add("library")
+        if (YouTubeHost.available && sections.youtube) add("youtube")
+        if (com.nuvio.app.features.music.MusicHost.available && sections.music) add("music")
+        if (showLiveTv && sections.liveTv) add("livetv")
+        if (hasCurio) add("curio")
+    }
+}
+
+@Composable
+private fun newStyleSectionLabel(id: String): String = when (id) {
+    "library" -> stringResource(Res.string.compose_nav_library)
+    "youtube" -> "OneTube"
+    "music" -> "Music"
+    "livetv" -> "Live TV"
+    "curio" -> stringResource(Res.string.settings_curio_title)
+    else -> id
+}
+
+/** The whole bar for the Floating button and Auto-hide styles: Home, Search, the chosen sections, Profile. No More. */
+@Composable
+private fun mainNewStyleNavigationItems(
+    highlightedTab: AppScreenTab,
+    pinned: List<String>,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    backdrop: Backdrop?,
+    defaultIconColorOverride: Color?,
+    onCurioClick: (() -> Unit)?,
+    curioOpen: Boolean = false,
+): List<FloatingNavigationItem> = buildList {
+    add(
+        FloatingNavigationItem(
+            selected = !curioOpen && highlightedTab == AppScreenTab.Home,
+            onClick = { onTabSelected(AppScreenTab.Home) },
+            icon = Icons.Filled.Home,
+            label = stringResource(Res.string.compose_nav_home),
+            id = "home",
+        ),
+    )
+    add(
+        FloatingNavigationItem(
+            selected = !curioOpen && highlightedTab == AppScreenTab.Search,
+            onClick = { onTabSelected(AppScreenTab.Search) },
+            drawable = Res.drawable.sidebar_search,
+            label = stringResource(Res.string.compose_nav_search),
+            id = "search",
+        ),
+    )
+    for (id in pinned) {
+        val label = newStyleSectionLabel(id)
+        when (id) {
+            "library" -> add(
+                FloatingNavigationItem(
+                    selected = !curioOpen && highlightedTab == AppScreenTab.Library,
+                    onClick = { onTabSelected(AppScreenTab.Library) },
+                    drawable = Res.drawable.sidebar_library,
+                    label = label,
+                    id = id,
+                ),
+            )
+            "youtube" -> add(
+                FloatingNavigationItem(
+                    selected = !curioOpen && highlightedTab == AppScreenTab.YouTube,
+                    onClick = { onTabSelected(AppScreenTab.YouTube) },
+                    icon = Icons.Filled.PlayCircle,
+                    label = label,
+                    id = id,
+                ),
+            )
+            "music" -> add(
+                FloatingNavigationItem(
+                    selected = !curioOpen && highlightedTab == AppScreenTab.Music,
+                    onClick = { onTabSelected(AppScreenTab.Music) },
+                    icon = Icons.Filled.LibraryMusic,
+                    label = label,
+                    id = id,
+                ),
+            )
+            "livetv" -> add(
+                FloatingNavigationItem(
+                    selected = !curioOpen && highlightedTab == AppScreenTab.LiveTv,
+                    onClick = { onTabSelected(AppScreenTab.LiveTv) },
+                    icon = Icons.Filled.LiveTv,
+                    label = label,
+                    id = id,
+                ),
+            )
+            // Curio opens as its own screen: it is the selected tab while that screen is open.
+            "curio" -> if (onCurioClick != null) add(
+                FloatingNavigationItem(
+                    selected = curioOpen,
+                    onClick = onCurioClick,
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = label,
+                    id = id,
+                ),
+            )
+        }
+    }
+    add(
+        FloatingNavigationItem(
+            selected = !curioOpen && highlightedTab == AppScreenTab.Settings,
+            onClick = { onTabSelected(AppScreenTab.Settings) },
+            label = stringResource(Res.string.compose_nav_profile),
+            content = { onClick, iconColorOverride ->
+                ProfileSwitcherTab(
+                    selected = !curioOpen && highlightedTab == AppScreenTab.Settings,
+                    onClick = onClick,
+                    onProfileSelected = onProfileSelected,
+                    onAddProfileRequested = onAddProfileRequested,
+                    backdrop = backdrop,
+                    popupBelowAnchor = false,
+                    defaultIconColorOverride = iconColorOverride ?: defaultIconColorOverride,
+                )
+            },
+            id = "profile",
+        ),
+    )
+}
+
+/**
+ * Draws the Floating button or Auto-hide bar with everything it needs from settings. Keeps the glass-effect
+ * flows in this leaf so dragging a slider does not recompose the whole tab host.
+ */
+@Composable
+internal fun BoxScope.MainNewStyleBarHost(
+    style: NavBarStyle,
+    showLiveTv: Boolean,
+    highlightedTab: AppScreenTab,
+    onTabSelected: (AppScreenTab) -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    backdrop: Backdrop?,
+    onCurioClick: (() -> Unit)?,
+    scrollState: NuvioNavBarScrollState,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    miniPlayerVisible: Boolean,
+    curioOpen: Boolean = false,
+) {
+    val storedPins by ThemeSettingsRepository.navNewPins.collectAsStateWithLifecycle()
+    val editRequest by ThemeSettingsRepository.navEditRequest.collectAsStateWithLifecycle()
+    val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+    val glass by ThemeSettingsRepository.navBarGlass.collectAsStateWithLifecycle()
+    val barEffects by ThemeSettingsRepository.navBarLiquidGlassBarEffects.collectAsStateWithLifecycle()
+    val selectionEffects by ThemeSettingsRepository.navBarLiquidGlassSelectionEffects.collectAsStateWithLifecycle()
+    val iconColorEnabled by ThemeSettingsRepository.navBarDefaultIconColorEnabled.collectAsStateWithLifecycle()
+    val iconColor by ThemeSettingsRepository.navBarDefaultIconColor.collectAsStateWithLifecycle()
+    val iconColorOverride = if (iconColorEnabled) Color(iconColor or 0xFF000000.toInt()) else null
+
+    val available = rememberNewStyleSections(showLiveTv, onCurioClick != null)
+    val pinned = storedPins.filter { it in available }
+    val unpinned = available.filter { it !in pinned }.map { NavSectionChip(it, newStyleSectionLabel(it)) }
+    val items = mainNewStyleNavigationItems(
+        highlightedTab = highlightedTab,
+        pinned = pinned,
+        onTabSelected = onTabSelected,
+        onProfileSelected = onProfileSelected,
+        onAddProfileRequested = onAddProfileRequested,
+        backdrop = backdrop,
+        defaultIconColorOverride = iconColorOverride,
+        onCurioClick = onCurioClick,
+        curioOpen = curioOpen,
+    )
+    NewStyleNavigationBar(
+        orb = style == NavBarStyle.ORB,
+        open = open,
+        onOpenChange = onOpenChange,
+        items = items,
+        pinned = pinned,
+        unpinned = unpinned,
+        // A section that is off right now keeps its place in the saved list for when it comes back.
+        onPinnedChange = { ids ->
+            ThemeSettingsRepository.setNavNewPins(ids + storedPins.filter { it !in available && it !in ids })
+        },
+        editRequest = editRequest,
+        scrollState = scrollState,
+        backdrop = backdrop,
+        glassStyle = glass,
+        glowEnabled = glowEnabled,
+        liquidGlassBarEffects = barEffects,
+        liquidGlassSelectionEffects = selectionEffects,
+        defaultIconColorOverride = iconColorOverride,
+        miniPlayerVisible = miniPlayerVisible,
+    )
 }
 
 /** Sections the user has switched on that may appear on the phone bar, in bar order. */
@@ -648,6 +906,7 @@ internal fun BoxScope.SettingsRouteNavigationBar(
     onBottomOverlayChanged: (Dp) -> Unit,
     onCurioClick: (() -> Unit)? = null,
     highlightedTab: AppScreenTab = AppScreenTab.Settings,
+    curioOpen: Boolean = false,
 ) {
     val style by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
     val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
@@ -710,6 +969,25 @@ internal fun BoxScope.SettingsRouteNavigationBar(
                     onAddProfileRequested = onAddProfileRequested,
                 )
             }
+        }
+        style.isNewBar -> {
+            SideEffect { onBottomOverlayChanged(72.dp) }
+            var newBarOpen by remember { mutableStateOf(false) }
+            MainNewStyleBarHost(
+                style = style,
+                showLiveTv = showLiveTv,
+                highlightedTab = highlightedTab,
+                onTabSelected = onTabSelected,
+                onProfileSelected = onProfileSelected,
+                onAddProfileRequested = onAddProfileRequested,
+                backdrop = backdrop,
+                onCurioClick = onCurioClick,
+                scrollState = remember { NuvioNavBarScrollState() },
+                open = newBarOpen,
+                onOpenChange = { newBarOpen = it },
+                miniPlayerVisible = false,
+                curioOpen = curioOpen,
+            )
         }
         else -> {
             val onTop = position == NavBarPosition.TOP

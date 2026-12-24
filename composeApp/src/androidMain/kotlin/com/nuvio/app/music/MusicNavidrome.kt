@@ -34,7 +34,8 @@ data class NavidromeAlbum(
     val name: String,
     val artist: String,
     val coverArt: String?,
-    val songCount: Int
+    val songCount: Int,
+    val year: Int = 0
 )
 
 data class NavidromePlaylist(
@@ -183,11 +184,67 @@ object MusicNavidrome {
                     name = album.optString("name").ifBlank { album.optString("title") },
                     artist = album.optString("artist"),
                     coverArt = album.optString("coverArt").takeIf { it.isNotBlank() },
-                    songCount = songs.size
+                    songCount = songs.size,
+                    year = album.optInt("year", 0)
                 ),
                 songs = songs
             )
         }
+    }
+
+    /**
+     * An artist page: the albums the server lists for them and its top songs. Top songs need a
+     * Last.fm key on the server, so when it has none the artist's own songs from a search stand in.
+     */
+    fun artist(id: String): Result<NavidromeArtistDetail> {
+        val config = _config.value
+        if (!config.configured) return Result.failure(IllegalStateException("Navidrome isn't connected."))
+        val root = request(config, "getArtist", mapOf("id" to id)).getOrElse { return Result.failure(it) }
+        val (artist, albums) = MusicNavidromeParser.artistWithAlbums(root)
+            ?: return Result.failure(IllegalStateException("Navidrome has no artist with that id."))
+        var songs = request(
+            config,
+            "getTopSongs",
+            mapOf("artist" to artist.name, "count" to "25")
+        ).map { MusicNavidromeParser.topSongs(it, config) }.getOrDefault(emptyList())
+        if (songs.isEmpty()) {
+            val browseId = MusicNavidromeIds.artistBrowseId(artist.id)
+            songs = request(
+                config,
+                "search3",
+                mapOf(
+                    "query" to artist.name,
+                    "songCount" to "60",
+                    "albumCount" to "0",
+                    "artistCount" to "0"
+                )
+            ).map { MusicNavidromeParser.searchResult(it, config).songs }
+                .getOrDefault(emptyList())
+                .filter { it.artistId == browseId }
+                .take(25)
+        }
+        return Result.success(NavidromeArtistDetail(artist = artist, albums = albums, topSongs = songs))
+    }
+
+    /** Subsonic search3: songs, albums and artists in one call. A count of 0 skips that kind. */
+    internal fun search(
+        query: String,
+        songCount: Int,
+        albumCount: Int,
+        artistCount: Int
+    ): Result<NavidromeSearchResult> {
+        val config = _config.value
+        if (!config.configured) return Result.failure(IllegalStateException("Navidrome isn't connected."))
+        return request(
+            config,
+            "search3",
+            mapOf(
+                "query" to query,
+                "songCount" to songCount.coerceAtLeast(0).toString(),
+                "albumCount" to albumCount.coerceAtLeast(0).toString(),
+                "artistCount" to artistCount.coerceAtLeast(0).toString()
+            )
+        ).map { MusicNavidromeParser.searchResult(it, config) }
     }
 
     fun playlist(id: String): Result<NavidromePlaylistDetail> {
@@ -267,7 +324,8 @@ object MusicNavidrome {
         }
     }
 
-    private fun apiUrl(
+    /** A signed Subsonic URL: the same token and salt every call uses, so stream and cover URLs need no password. */
+    internal fun apiUrl(
         config: NavidromeConfig,
         endpoint: String,
         params: Map<String, String>
@@ -287,26 +345,8 @@ object MusicNavidrome {
         return "$base/rest/$endpoint?$queryString"
     }
 
-    private fun org.json.JSONArray?.toSongs(config: NavidromeConfig): List<Song> {
-        val songs = mutableListOf<Song>()
-        for (i in 0 until (this?.length() ?: 0)) {
-            val item = this?.optJSONObject(i) ?: continue
-            val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
-            val duration = item.optInt("duration", 0)
-            val cover = item.optString("coverArt").takeIf { it.isNotBlank() }
-            songs += Song(
-                videoId = "navidrome:$id",
-                title = item.optString("title").ifBlank { "Unknown track" },
-                artist = item.optString("artist").ifBlank { "Navidrome" },
-                thumbnailUrl = coverUrl(config, cover),
-                durationText = formatDuration(duration),
-                albumId = item.optString("albumId").takeIf { it.isNotBlank() },
-                albumName = item.optString("album").takeIf { it.isNotBlank() },
-                localUri = apiUrl(config, "stream", mapOf("id" to id, "format" to "raw"))
-            )
-        }
-        return songs
-    }
+    private fun org.json.JSONArray?.toSongs(config: NavidromeConfig): List<Song> =
+        MusicNavidromeParser.songs(this, config)
 
     private fun normalizeUrl(raw: String): Result<String> {
         val trimmed = raw.trim().trimEnd('/')
@@ -330,18 +370,6 @@ object MusicNavidrome {
             .joinToString("") { "%02x".format(it) }
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
-
-    private fun formatDuration(seconds: Int): String {
-        if (seconds <= 0) return ""
-        val h = seconds / 3600
-        val m = (seconds % 3600) / 60
-        val s = seconds % 60
-        return if (h > 0) {
-            String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, s)
-        } else {
-            String.format(java.util.Locale.US, "%d:%02d", m, s)
-        }
-    }
 }
 
 /** Sends Subsonic now-playing and scrobble calls for tracks streamed from Navidrome. */

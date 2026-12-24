@@ -65,6 +65,13 @@ fun MusicNowPlayingPill(
 ) {
     val playback by MusicPlayer.state.collectAsState()
     val video by MusicVideoHost.state.collectAsState()
+    // Tell the navigation bar whether this pill is on screen, so the Floating button can sit above it.
+    val pillShown = !(video.active && !video.minimized) &&
+        (if (video.active && video.video != null) video.video else playback.song) != null
+    androidx.compose.runtime.SideEffect { com.nuvio.app.features.music.MusicHost.nowPlayingVisible = pillShown }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { com.nuvio.app.features.music.MusicHost.nowPlayingVisible = false }
+    }
     // Full-screen video has its own controls. Once minimized in the Music screen, show the
     // regular now-playing pill and route its transport buttons to the video player.
     if (video.active && !video.minimized) return
@@ -141,7 +148,7 @@ fun MusicNowPlayingPill(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = song.artist,
+                text = song.artist.withoutChannelHandles(),
                 color = MusicPalette.textSecondary,
                 fontSize = 11.sp,
                 maxLines = 1,

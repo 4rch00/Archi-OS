@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_imported_running_label">Importing now</string>
+    <string name="music_imported_running_title">%1$s, from %2$s</string>
+    <string name="music_imported_unnamed">Playlist</string>
+    <string name="music_imported_reading">Reading the playlist</string>
+    <string name="music_imported_matching_progress">Matching songs, %1$d of %2$d</string>
+    <string name="music_imported_progress_desc">%1$d percent matched</string>
+    <string name="music_imported_cancel">Cancel</string>
+    <string name="music_imported_cancel_desc">Cancel the import of %1$s</string>
+    <string name="music_imported_stopping">Stopping</string>
+    <string name="music_imported_cancelled">Import cancelled. Nothing was saved.</string>
+    <string name="music_imported_cancelled_kept">Import cancelled. Songs already added were kept.</string>
+    <string name="music_imported_done">Imported %1$d of %2$d tracks into “%3$s”.</string>
+    <string name="music_imported_matched">%1$d of %2$d matched</string>
+    <string name="music_imported_not_found">%1$d not found</string>
+    <string name="music_imported_stopped_early">stopped early</string>
+    <string name="music_imported_source_fallback">Imported</string>
+</resources>

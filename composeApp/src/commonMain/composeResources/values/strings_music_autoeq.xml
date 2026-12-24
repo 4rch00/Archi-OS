@@ -1,0 +1,18 @@
+<resources>
+    <string name="music_autoeq_title">AutoEq headphone correction</string>
+    <string name="music_autoeq_detail">Applies a measured correction curve for your headphones to the equalizer.</string>
+    <string name="music_autoeq_none">No headphone correction applied.</string>
+    <string name="music_autoeq_applied">Applied: %1$s</string>
+    <string name="music_autoeq_source">Measured by %1$s</string>
+    <string name="music_autoeq_remove">Remove</string>
+    <string name="music_autoeq_unsupported">The equalizer isn't supported on this device, so the correction can't be heard.</string>
+    <string name="music_autoeq_search_hint">Search headphones, for example HD 600</string>
+    <string name="music_autoeq_searching">Searching...</string>
+    <string name="music_autoeq_no_matches">No headphones match \"%1$s\".</string>
+    <string name="music_autoeq_more_results">Type more of the name to narrow the list.</string>
+    <string name="music_autoeq_applying">Applying...</string>
+    <string name="music_autoeq_error_offline">Can't reach AutoEq. Check your connection and try again.</string>
+    <string name="music_autoeq_error_not_found">AutoEq has no correction file for this headphone.</string>
+    <string name="music_autoeq_error_unavailable">AutoEq's file couldn't be read. Try again later.</string>
+    <string name="music_autoeq_credit">Correction profiles from the AutoEq project (github.com/jaakkopasanen/AutoEq).</string>
+</resources>

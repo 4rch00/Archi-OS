@@ -7,6 +7,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -42,6 +45,7 @@ class MusicPlaybackService : Service() {
         internal const val ACTION_NEXT = "com.nuvio.app.music.NEXT"
         internal const val ACTION_PREVIOUS = "com.nuvio.app.music.PREVIOUS"
         internal const val ACTION_STOP = "com.nuvio.app.music.STOP"
+        internal const val ACTION_LIKE = "com.nuvio.app.music.LIKE"
 
         @Volatile
         var running = false
@@ -58,21 +62,45 @@ class MusicPlaybackService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var notificationJob: Job? = null
+    private var audioManager: AudioManager? = null
+    /** Hears Bluetooth audio devices connect, so playback can start again (see MusicPlayer.onBluetoothAudioConnected). */
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            if (addedDevices.any { isBluetoothAudio(it) }) MusicPlayer.onBluetoothAudioConnected()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         running = true
         MusicPlayer.init(this)
+        MusicLibrary.init(this)
+        MusicFloatingLyrics.attach(this)
+        audioManager = getSystemService(AudioManager::class.java)?.also {
+            it.registerAudioDeviceCallback(audioDeviceCallback, null)
+        }
         createChannel()
         // Satisfy the foreground start immediately; the notification is refined as tracks change.
-        startForeground(NOTIFICATION_ID, buildNotification())
+        if (!goForeground()) {
+            // Android refuses a foreground start from the background, as when the system restarts this service after
+            // it ended the app. Nothing is playing then, so there is nothing to keep alive.
+            audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
+            running = false
+            stopSelf()
+            return
+        }
         notificationJob = scope.launch {
-            combine(MusicPlayer.state, MusicVideoHost.state) { music, video ->
-                Triple(music.song?.videoId, music.isPlaying, video)
+            // The liked flag is part of the key so the heart refreshes when a like changes in the app.
+            combine(MusicPlayer.state, MusicVideoHost.state, MusicLibrary.liked) { music, video, liked ->
+                val songId = music.song?.videoId
+                Pair(
+                    Triple(songId, music.isPlaying, video),
+                    liked.any { it.videoId == songId }
+                )
             }
                 .distinctUntilChanged()
                 .collect {
-                    startForeground(NOTIFICATION_ID, buildNotification())
+                    goForeground()
                 }
         }
     }
@@ -80,11 +108,15 @@ class MusicPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A repeated startForegroundService() still expects a startForeground() call, even when
         // the service is already running. Do it before anything else.
-        startForeground(NOTIFICATION_ID, buildNotification())
+        if (!goForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_TOGGLE -> if (MusicVideoHost.state.value.active) MusicVideoHost.togglePlay() else MusicPlayer.toggle()
             ACTION_NEXT -> if (MusicVideoHost.state.value.active) MusicVideoHost.next() else MusicPlayer.next()
             ACTION_PREVIOUS -> if (MusicVideoHost.state.value.active) MusicVideoHost.previous() else MusicPlayer.previous()
+            ACTION_LIKE -> MusicPlayer.state.value.song?.let { MusicNotificationExtras.toggleLike(it) }
             ACTION_STOP -> {
                 if (MusicVideoHost.state.value.active) MusicVideoHost.close()
                 MusicPlayer.stop()
@@ -96,9 +128,23 @@ class MusicPlaybackService : Service() {
         return START_STICKY
     }
 
+    /** Goes foreground with the current notification; false when Android does not allow it right now. */
+    private fun goForeground(): Boolean = try {
+        startForeground(NOTIFICATION_ID, buildNotification())
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         val video = MusicVideoHost.state.value
-        if (!MusicPlayer.isPlayingNow && (!video.active || (!video.isPlaying && !video.isLoading))) {
+        if (MusicSettings.stopWhenTaskRemoved.value) {
+            // Closed from recents with the setting on: the music, any video and this service all stop.
+            if (video.active) MusicVideoHost.close()
+            MusicPlayer.stop()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        } else if (!MusicPlayer.isPlayingNow && (!video.active || (!video.isPlaying && !video.isLoading))) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -108,12 +154,19 @@ class MusicPlaybackService : Service() {
     override fun onDestroy() {
         running = false
         notificationJob?.cancel()
+        audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
+        audioManager = null
+        MusicFloatingLyrics.detach()
         scope.cancel()
         MusicPlayer.release()
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun isBluetoothAudio(device: AudioDeviceInfo): Boolean =
+        device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && device.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -138,7 +191,7 @@ class MusicPlaybackService : Service() {
         val isPlaying = video?.isPlaying ?: state.isPlaying
         val isLoading = video?.isLoading ?: state.isBuffering
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_music_notification)
+            .setSmallIcon(R.drawable.ic_notification_small)
             .setContentTitle(video?.video?.title ?: state.song?.title ?: "Nuvio Music")
             .setContentText(video?.video?.artist ?: state.song?.artist ?: "Ready to play")
             .setContentIntent(openAppIntent())
@@ -162,6 +215,21 @@ class MusicPlaybackService : Service() {
                 "Next",
                 serviceIntent(ACTION_NEXT, 3)
             )
+
+        // Adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), GPL-3.0.
+        // A heart after Next, so Previous, Play and Next keep their places. Shown only for the
+        // audio track, since the heart acts on it and not on a playing video.
+        val currentSong = state.song
+        if (video == null && currentSong != null) {
+            val isLiked = MusicLibrary.isLiked(currentSong.videoId)
+            builder.addAction(
+                if (isLiked) R.drawable.ic_music_heart_filled else R.drawable.ic_music_heart,
+                getString(
+                    if (isLiked) R.string.music_playback_unlike_action else R.string.music_playback_like_action
+                ),
+                serviceIntent(ACTION_LIKE, 5)
+            )
+        }
 
         if (video == null) MusicPlayer.mediaSession?.let { session ->
             builder.setStyle(

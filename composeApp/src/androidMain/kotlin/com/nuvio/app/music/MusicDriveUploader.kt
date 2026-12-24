@@ -238,6 +238,10 @@ object MusicDriveUploader {
     fun uploadAll(context: Context) {
         init(context)
         if (_state.value.busy) return
+        if (!MusicDataSaver.allowsTransfers()) {
+            _state.value = _state.value.copy(message = kotlinx.coroutines.runBlocking { getString(Res.string.music_drive_data_saver) })
+            return
+        }
         if (!_state.value.connected) {
             _state.value = _state.value.copy(message = kotlinx.coroutines.runBlocking { getString(Res.string.music_drive_connect_first) })
             return

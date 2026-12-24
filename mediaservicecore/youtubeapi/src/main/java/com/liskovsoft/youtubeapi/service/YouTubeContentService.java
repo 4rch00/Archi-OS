@@ -225,6 +225,11 @@ class YouTubeContentService implements ContentService {
     }
 
     @Override
+    public MediaGroup getPlaylist(String playlistId) {
+        return getBrowseService2().getPlaylist(playlistId);
+    }
+
+    @Override
     public MediaGroup getGroup(MediaItem mediaItem) {
         return mediaItem.getReloadPageKey() != null ?
                 getBrowseService2().getGroup(mediaItem.getReloadPageKey(), mediaItem.getType(), mediaItem.getTitle()) :
@@ -446,9 +451,8 @@ class YouTubeContentService implements ContentService {
         List<MediaGroup> groups = groupsAndKey.getFirst();
         String nextKey = groupsAndKey.getSecond();
 
-        while (groups != null && !groups.isEmpty() && !emitter.isDisposed()) {
+        while (groups != null && !groups.isEmpty()) {
             emitGroupsPartial(emitter, groups);
-            if (emitter.isDisposed()) return;
             groupsAndKey = getBrowseService2().continueSectionList(nextKey, groups.get(0).getType());
             groups = groupsAndKey != null ? groupsAndKey.getFirst() : null;
             nextKey = groupsAndKey != null ? groupsAndKey.getSecond() : null;
@@ -473,7 +477,6 @@ class YouTubeContentService implements ContentService {
         List<MediaGroup> collector = new ArrayList<>();
 
         for (MediaGroup group : groups) { // Preserve positions
-            if (emitter.isDisposed()) return;
             if (group == null) {
                 continue;
             }
@@ -485,7 +488,6 @@ class YouTubeContentService implements ContentService {
                 }
 
                 List<MediaGroup> sections = getBrowseService2().continueEmptyGroup(group);
-                if (emitter.isDisposed()) return;
 
                 if (sections != null) {
                     emitter.onNext(sections);
@@ -642,11 +644,6 @@ class YouTubeContentService implements ContentService {
     @Override
     public Observable<MediaGroup> getPlaylistsObserve() {
         return RxHelper.fromCallable(this::getPlaylists);
-    }
-
-    @Override
-    public MediaGroup getPlaylist(String playlistId) {
-        return getBrowseService2().getPlaylist(playlistId);
     }
 
     private MediaGroup getPlaylists() {

@@ -40,10 +40,19 @@ object MusicLyricsRepository {
 
     fun cached(videoId: String): Lyrics? = cache[videoId]
 
+    /** Drops what is remembered for [videoId], so the next look finds the lyrics again (after its own timing changed). */
+    fun forget(videoId: String) {
+        cache.remove(videoId)
+    }
+
     suspend fun lyrics(song: Song): Lyrics? {
         cache[song.videoId]?.let { return it }
+        // lyrics the listener tapped out for this song beat every provider: they made them for this recording
+        MusicLyricsTapStore.get(song.videoId)?.let { lines ->
+            return Lyrics("Synced by you", lines).also { cache[song.videoId] = it }
+        }
         val title = song.title.forLyricsSearch()
-        val artist = song.artist.artistForLyricsSearch()
+        val artist = song.artist.withoutChannelHandles().artistForLyricsSearch()
         val durationMs = song.durationMillis()
         val album = song.albumName
 
@@ -94,7 +103,8 @@ object MusicLyricsRepository {
             found(lrcLib.await(), "LRCLIB")?.let { return@coroutineScope it }
             found(youtubeTranscript.await(), "Captions")?.let { return@coroutineScope it }
             found(youtubeMusic.await(), "Music catalogue")?.let { return@coroutineScope it }
-            null
+            // lyrics modules the listener added, in their module order, only once nothing above had the song
+            MusicModuleSources.lyrics(song)?.let { (name, lines) -> found(lines, name) }
         }
     }
 }

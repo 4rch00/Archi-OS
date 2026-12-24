@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_ytsync_row_title">Sync with YouTube Music</string>
+    <string name="music_ytsync_row_detail">Likes, playlists and history</string>
+    <string name="music_ytsync_title">YouTube Music</string>
+    <string name="music_ytsync_signed_out">Sign in to YouTube Music to choose what stays in sync.</string>
+    <string name="music_ytsync_last_synced">Last synced %1$s</string>
+    <string name="music_ytsync_never_synced">Not synced yet</string>
+    <string name="music_ytsync_sync_now">Sync now</string>
+    <string name="music_ytsync_sync_history">Sync history</string>
+    <string name="music_ytsync_upload_local">Upload local</string>
+
+    <string name="music_ytsync_running_likes">Syncing liked songs…</string>
+    <string name="music_ytsync_running_playlists">Syncing playlists…</string>
+    <string name="music_ytsync_running_playlists_count">Syncing playlists… %1$d of %2$d</string>
+    <string name="music_ytsync_running_albums">Syncing saved albums…</string>
+    <string name="music_ytsync_running_artists">Syncing followed artists…</string>
+    <string name="music_ytsync_running_history">Copying your YouTube history…</string>
+    <string name="music_ytsync_running_upload">Putting playlists on YouTube…</string>
+    <string name="music_ytsync_running">Syncing…</string>
+    <string name="music_ytsync_failed">Couldn't finish syncing. Check your connection and try again.</string>
+    <string name="music_ytsync_up_to_date">Everything is up to date.</string>
+    <string name="music_ytsync_done_likes_added">%1$d likes added</string>
+    <string name="music_ytsync_done_likes_removed">%1$d likes removed</string>
+    <string name="music_ytsync_done_playlists_copied">%1$d playlists copied here</string>
+    <string name="music_ytsync_done_playlists_sent">%1$d playlists sent to YouTube</string>
+    <string name="music_ytsync_done_songs_sent">%1$d songs sent</string>
+    <string name="music_ytsync_done_playlists_deleted">%1$d playlists deleted</string>
+    <string name="music_ytsync_done_albums_added">%1$d albums saved here</string>
+    <string name="music_ytsync_done_albums_removed">%1$d albums removed</string>
+    <string name="music_ytsync_done_albums_sent">%1$d albums saved on YouTube</string>
+    <string name="music_ytsync_done_artists_sent">%1$d artists followed on YouTube</string>
+    <string name="music_ytsync_done_artists_removed">%1$d artists unfollowed</string>
+    <string name="music_ytsync_done_history">%1$d songs added to Recently played</string>
+    <string name="music_ytsync_done_failed">%1$d couldn't be done</string>
+    <string name="music_ytsync_done_held_back">%1$d deletions held back. Sync again to carry on.</string>
+
+    <string name="music_ytsync_head_what">What stays in sync</string>
+    <string name="music_ytsync_on_launch">Sync library on launch</string>
+    <string name="music_ytsync_on_launch_detail">Keeps likes and playlists up to date when Music opens</string>
+    <string name="music_ytsync_likes">Liked songs</string>
+    <string name="music_ytsync_likes_detail">Keep your liked songs mirrored both ways</string>
+    <string name="music_ytsync_playlists">Playlists (two-way mirror)</string>
+    <string name="music_ytsync_playlists_detail">Mirrors songs, names and deleted playlists with YouTube Music</string>
+    <string name="music_ytsync_new_playlists">New playlists go to YouTube</string>
+    <string name="music_ytsync_new_playlists_detail">Creates a YouTube Music playlist whenever you make one here</string>
+    <string name="music_ytsync_albums">Saved albums</string>
+    <string name="music_ytsync_albums_detail">Keep the albums you save mirrored both ways</string>
+    <string name="music_ytsync_artists">Followed artists</string>
+    <string name="music_ytsync_artists_detail">Following an artist here subscribes you on YouTube Music</string>
+    <string name="music_ytsync_history_in">Copy YouTube history here</string>
+    <string name="music_ytsync_history_in_detail">Brings songs you played on YouTube Music into Recently played</string>
+    <string name="music_ytsync_history_out">Send plays to YouTube history</string>
+    <string name="music_ytsync_history_out_detail">Adds songs you play here to your YouTube Music history</string>
+    <string name="music_ytsync_note">With Playlists on, deleting a playlist on one side deletes it on the other. At most three are deleted in one sync, and none if the list from YouTube looks incomplete. A playlist YouTube won't let Music change only follows YouTube.</string>
+
+    <string name="music_ytsync_upload_title">Put local playlists on YouTube?</string>
+    <string name="music_ytsync_upload_body">Each playlist that only exists on this device gets a copy on your YouTube Music account. After that, changes follow the Playlists switch.</string>
+    <string name="music_ytsync_upload_confirm">Upload</string>
+    <string name="music_saved_album_subtitle">Saved album</string>
+    <string name="music_followed_artist_subtitle">Following</string>
+    <string name="music_artist_follow">Follow</string>
+    <string name="music_artist_following">Following</string>
+    <string name="music_album_save">Save album</string>
+    <string name="music_album_saved">Saved</string>
+</resources>

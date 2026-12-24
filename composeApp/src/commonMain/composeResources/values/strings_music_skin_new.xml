@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music theme modules: the options card of a theme that has settings. -->
+    <string name="music_skin_options_title">Module options</string>
+    <string name="music_skin_state_on">On</string>
+    <string name="music_skin_state_off">Off</string>
+</resources>

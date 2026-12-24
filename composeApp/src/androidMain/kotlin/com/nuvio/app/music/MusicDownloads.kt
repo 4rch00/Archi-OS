@@ -108,7 +108,6 @@ data class MusicDownloadsState(
 object MusicDownloads {
     private const val CHANNEL_ID = "music_downloads"
     private const val CACHE_FOLDER = "NuvioDownloads"
-    private const val STREAM_CACHE_BYTES = 512L * 1024 * 1024
     private const val DEFAULT_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
@@ -143,7 +142,7 @@ object MusicDownloads {
         // Pinned download spans are kept even when the budget is reached.
         val simpleCache = SimpleCache(
             dir,
-            LeastRecentlyUsedCacheEvictor(STREAM_CACHE_BYTES)
+            LeastRecentlyUsedCacheEvictor(MusicSettings.songCacheMb.value * 1024L * 1024L)
         )
         val db = StandaloneDatabaseProvider(app)
         val downloadManager = DownloadManager(
@@ -179,6 +178,9 @@ object MusicDownloads {
             .setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
+
+    /** The store streamed songs and downloads share. Null until [init] has run. */
+    internal fun cacheStore(): SimpleCache? = cache
 
     internal fun downloadManager(context: Context): DownloadManager {
         init(context)
@@ -466,6 +468,8 @@ object MusicDownloads {
     /** Fills Coil's disk cache with the covers the offline downloads screens ask for. */
     private fun prefetchArtwork(song: Song) {
         val app = appContext ?: return
+        // Data saver on mobile data skips big artwork fetches.
+        if (!MusicDataSaver.allowsArtworkPrefetch()) return
         val loader = SingletonImageLoader.get(app)
         listOf(480, 1200).forEach { px ->
             val url = song.thumbnailUrl?.artworkAt(px) ?: return@forEach

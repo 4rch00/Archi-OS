@@ -40,6 +40,8 @@ actual object ThemeSettingsStorage {
     private const val youtubeTabEnabledKey = "youtube_tab_enabled"
     private const val liveTvTabEnabledKey = "live_tv_tab_enabled"
     private const val navPinnedTabsKey = "nav_pinned_tabs"
+    private const val navNewPinsKey = "nav_new_pins"
+    private const val navHintSeenKey = "nav_new_hint_seen"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
         customThemeColorsKey,
@@ -267,6 +269,23 @@ actual object ThemeSettingsStorage {
             ?.edit()
             ?.putString(ProfileScopedKey.of(navPinnedTabsKey), value)
             ?.apply()
+    }
+
+    actual fun loadNavNewPins(): String? =
+        preferences?.getString(ProfileScopedKey.of(navNewPinsKey), null)
+
+    actual fun saveNavNewPins(value: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(navNewPinsKey), value)
+            ?.apply()
+    }
+
+    // per device, not per profile: the hint teaches the bar, not a profile
+    actual fun loadNavHintSeen(): Boolean = preferences?.getBoolean(navHintSeenKey, false) ?: false
+
+    actual fun saveNavHintSeen() {
+        preferences?.edit()?.putBoolean(navHintSeenKey, true)?.apply()
     }
 
     actual fun loadYouTubeTabEnabled(): Boolean? =

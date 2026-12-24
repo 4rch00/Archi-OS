@@ -45,10 +45,6 @@ object MusicWebDav {
     private const val KEY_USER = "user"
     private const val KEY_PASSWORD = "password"
 
-    private val audioExtensions = setOf(
-        "mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "m4b"
-    )
-
     private val _config = MutableStateFlow(WebDavConfig())
     val config: StateFlow<WebDavConfig> = _config.asStateFlow()
 
@@ -88,6 +84,8 @@ object MusicWebDav {
         appContext = app
         _config.value = WebDavConfig()
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        // The saved search index belongs to the server that was removed.
+        MusicWebDavIndex.clear(app)
     }
 
     /** Headers for ExoPlayer when it opens a URL from this server. */
@@ -124,8 +122,7 @@ object MusicWebDav {
         result.map { }
     }
 
-    fun isAudio(name: String): Boolean =
-        name.substringAfterLast('.', "").lowercase() in audioExtensions
+    fun isAudio(name: String): Boolean = MusicWebDavIndexLogic.isAudioName(name)
 
     /**
      * Lists one collection. [url] is the absolute URL of the directory. Relative hrefs are
@@ -171,7 +168,7 @@ object MusicWebDav {
             }
         }
 
-    private fun parseEntries(xml: String, baseUrl: String): List<WebDavEntry> {
+    internal fun parseEntries(xml: String, baseUrl: String): List<WebDavEntry> {
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
         parser.setInput(xml.reader())

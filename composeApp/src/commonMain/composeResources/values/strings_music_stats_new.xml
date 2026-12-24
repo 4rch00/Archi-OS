@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Listening stats: period picker -->
+    <string name="music_stats_period_row_description">Listening period</string>
+    <string name="music_stats_period_week">Week</string>
+    <string name="music_stats_period_month">Month</string>
+    <string name="music_stats_period_three_months">3 Months</string>
+    <string name="music_stats_period_six_months">6 Months</string>
+    <string name="music_stats_period_year">Year</string>
+    <string name="music_stats_period_all">All Time</string>
+
+    <string name="music_stats_range_week">Last 7 days</string>
+    <string name="music_stats_range_month">Last 30 days</string>
+    <string name="music_stats_range_three_months">Last 3 months</string>
+    <string name="music_stats_range_six_months">Last 6 months</string>
+    <string name="music_stats_range_year">Last 12 months</string>
+    <string name="music_stats_range_all">Since you started</string>
+
+    <string name="music_stats_previous_week">the 7 days before</string>
+    <string name="music_stats_previous_month">the 30 days before</string>
+    <string name="music_stats_previous_three_months">the 3 months before</string>
+    <string name="music_stats_previous_six_months">the 6 months before</string>
+    <string name="music_stats_previous_year">the 12 months before</string>
+
+    <!-- Total card -->
+    <string name="music_stats_total_title">Listening time</string>
+    <string name="music_stats_fact_plays">Plays</string>
+    <string name="music_stats_fact_artists">Artists</string>
+    <string name="music_stats_fact_songs">Songs</string>
+    <string name="music_stats_compare_more">%1$s more than %2$s</string>
+    <string name="music_stats_compare_less">%1$s less than %2$s</string>
+    <string name="music_stats_compare_same">About the same as %1$s</string>
+    <string name="music_stats_compare_partial">Your history before this is incomplete, so this is only a rough comparison.</string>
+    <string name="music_stats_empty_period_title">No listening in this period</string>
+    <string name="music_stats_empty_period_body">Pick a longer period, or play something and come back.</string>
+
+    <!-- Details note -->
+    <string name="music_stats_since_note">Artists, songs, hours and habits are counted from %1$s on. Older listening only counts toward the totals.</string>
+    <string name="music_stats_no_detail_note">Artists, songs, hours and habits start counting from your next play. Older listening only counts toward the totals.</string>
+
+    <!-- Top lists -->
+    <string name="music_stats_top_artists_empty">No artists to show for this period yet.</string>
+    <string name="music_stats_top_songs_empty">No songs to show for this period yet.</string>
+
+    <!-- When you listen -->
+    <string name="music_stats_section_when">When you listen</string>
+    <string name="music_stats_weekday_title">Busiest day of the week</string>
+    <string name="music_stats_weekday_total">%1$s in total</string>
+    <string name="music_stats_weekday_chart_description">Listening time for each day of the week. %1$s</string>
+    <string name="music_stats_weekday_empty">No listening on any day of the week in this period.</string>
+    <string name="music_stats_chart_item">%1$s: %2$s</string>
+    <string name="music_stats_hour_title">Busiest hour</string>
+    <string name="music_stats_hour_peak_morning">You listen most in the morning</string>
+    <string name="music_stats_hour_peak_afternoon">You listen most in the afternoon</string>
+    <string name="music_stats_hour_peak_evening">You listen most in the evening</string>
+    <string name="music_stats_hour_peak_night">You listen most at night</string>
+    <string name="music_stats_hour_total">%1$s in total</string>
+    <string name="music_stats_hour_chart_description">Listening time for each hour of the day. %1$s</string>
+    <string name="music_stats_hour_empty">Hours are counted from your next play. Play something and check back.</string>
+    <string name="music_stats_hour_since">Hours are counted since %1$s, when they were first recorded. Earlier listening is not in this chart.</string>
+
+    <!-- Repeat -->
+    <string name="music_stats_repeat_title">On repeat</string>
+    <string name="music_stats_repeat_times">%1$d times on %2$s</string>
+    <string name="music_stats_repeat_empty">No song was played three times or more in one day.</string>
+
+    <!-- New finds -->
+    <string name="music_stats_new_title">New finds</string>
+    <string name="music_stats_new_songs_one">1 new song</string>
+    <string name="music_stats_new_songs_many">%1$d new songs</string>
+    <string name="music_stats_new_artists_one">1 new artist</string>
+    <string name="music_stats_new_artists_many">%1$d new artists</string>
+    <string name="music_stats_new_share">%1$s of your plays were songs you had not played before.</string>
+    <string name="music_stats_new_best">Most played new find</string>
+    <string name="music_stats_new_empty">No new songs or artists in this period.</string>
+
+    <!-- Habits -->
+    <string name="music_stats_habits_title">Habits</string>
+    <string name="music_stats_habits_parts_title">Time of day</string>
+    <string name="music_stats_part_morning">Morning</string>
+    <string name="music_stats_part_afternoon">Afternoon</string>
+    <string name="music_stats_part_evening">Evening</string>
+    <string name="music_stats_part_night">Night</string>
+    <string name="music_stats_part_share">%1$s %2$s</string>
+    <string name="music_stats_parts_description">Share of listening by time of day. %1$s</string>
+    <string name="music_stats_habits_parts_empty">The time of day appears after your next play.</string>
+    <string name="music_stats_habit_active_days">Active days</string>
+    <string name="music_stats_habit_active_days_value">%1$d of %2$d</string>
+    <string name="music_stats_habit_streak">Longest streak</string>
+    <string name="music_stats_habit_day_one">1 day</string>
+    <string name="music_stats_habit_day_many">%1$d days</string>
+    <string name="music_stats_habit_weekdays">Weekdays</string>
+    <string name="music_stats_habit_weekend">Weekend</string>
+    <string name="music_stats_habits_empty">Habits show up once you have listened on a few days.</string>
+</resources>

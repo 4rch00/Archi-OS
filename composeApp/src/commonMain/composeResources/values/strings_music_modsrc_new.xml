@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_modsrc_sites_title">Sites it can reach</string>
+    <string name="music_modsrc_sites_none">None</string>
+    <string name="music_modsrc_privacy_note">Nuvio only talks to these sites for this module, over a secure connection, and never follows a link to any other site. The module is told a song's title, artist, album, length and ID. It never gets your accounts, tokens, cookies or library.</string>
+
+    <string name="music_modsrc_state_title">Status</string>
+    <string name="music_modsrc_state_ready">Ready. Source modules are asked in the order of your Modules list, never ahead of your downloads or local files.</string>
+    <string name="music_modsrc_state_off">Switched off in the Modules list.</string>
+    <string name="music_modsrc_state_review">Waiting for you to allow the sites above.</string>
+    <string name="music_modsrc_state_paused">Paused after problems. Skipped until the pause ends.</string>
+    <string name="music_modsrc_state_lossless">Waiting for an output that can carry lossless audio.</string>
+    <string name="music_modsrc_state_broken">Can't be used</string>
+
+    <string name="music_modsrc_review_body">Nuvio won't contact this module until you allow the sites above. If an update adds a site, you'll be asked again.</string>
+    <string name="music_modsrc_review_changed">An update changed the sites this module reaches. Check the list again before it's used.</string>
+    <string name="music_modsrc_allow">Allow these sites</string>
+
+    <string name="music_modsrc_last_answer">Last answer</string>
+    <string name="music_modsrc_last_answer_never">No answer yet</string>
+    <string name="music_modsrc_last_problem">Last problem</string>
+    <string name="music_modsrc_last_problem_none">None</string>
+    <string name="music_modsrc_problem_with_detail">%1$s (%2$s)</string>
+
+    <string name="music_modsrc_paused_until">Paused until %1$s</string>
+    <string name="music_modsrc_retry">Try again now</string>
+    <string name="music_modsrc_limit_note">Each call gets 12 seconds. A module that fails three times in a row is paused for a while, then tried again.</string>
+
+    <string name="music_modsrc_fail_timeout">Didn't answer within 12 seconds</string>
+    <string name="music_modsrc_fail_unreachable">The service couldn't be reached</string>
+    <string name="music_modsrc_fail_http">The service answered with an error</string>
+    <string name="music_modsrc_fail_rate">The service asked Nuvio to slow down</string>
+    <string name="music_modsrc_fail_bad_answer">The answer couldn't be read</string>
+    <string name="music_modsrc_fail_too_big">The answer was too big</string>
+    <string name="music_modsrc_fail_blocked">It asked for a site that isn't allowed</string>
+    <string name="music_modsrc_fail_redirect">It tried to send Nuvio to another site</string>
+
+    <string name="music_modsrc_bad_json">Its description can't be read.</string>
+    <string name="music_modsrc_bad_no_link">It doesn't say where its service lives.</string>
+    <string name="music_modsrc_bad_not_https">Its service address isn't a secure https link.</string>
+    <string name="music_modsrc_bad_host">Its service address isn't a public website name.</string>
+    <string name="music_modsrc_bad_domain">One of its listed sites isn't a plain public website name.</string>
+    <string name="music_modsrc_bad_many">It lists too many sites.</string>
+
+    <string name="music_modsrc_info_from">Song info from %1$s</string>
+    <string name="music_modsrc_info_album">Album</string>
+    <string name="music_modsrc_info_released">Released</string>
+    <string name="music_modsrc_info_genres">Genres</string>
+    <string name="music_modsrc_info_writers">Written by</string>
+    <string name="music_modsrc_info_producers">Produced by</string>
+    <string name="music_modsrc_info_label">Label</string>
+    <string name="music_modsrc_info_about">About this song</string>
+</resources>

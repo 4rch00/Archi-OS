@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_video_setting_head">Music video in the player</string>
+    <string name="music_video_setting_off">Off</string>
+    <string name="music_video_figure_off">Cover</string>
+    <string name="music_video_setting_off_detail">Always show the cover.</string>
+    <string name="music_video_setting_wifi">Wi-Fi only</string>
+    <string name="music_video_figure_wifi">Wi-Fi</string>
+    <string name="music_video_setting_wifi_detail">The video plays over the cover, but not on mobile data.</string>
+    <string name="music_video_setting_always">Always</string>
+    <string name="music_video_figure_always">Any</string>
+    <string name="music_video_setting_always_detail">The video plays over the cover on any connection.</string>
+    <string name="music_video_setting_note">The song keeps playing as before. The picture follows it, muted, and stops when the app is in the background. Songs without a music video keep their cover.</string>
+</resources>

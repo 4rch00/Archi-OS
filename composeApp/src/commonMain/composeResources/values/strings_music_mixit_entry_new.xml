@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Mix it page opened from the player -->
+    <string name="music_mixit_entry_idle_title">Nothing is playing</string>
+    <string name="music_mixit_entry_idle_body">Start a song and queue another one after it, then open Mix it to shape how the first hands over to the second.</string>
+    <string name="music_mixit_entry_no_next_title">No next song to mix into</string>
+    <string name="music_mixit_entry_no_next_body">Mix it shapes the hand-over from this song to the one after it in the queue. Add a song to the queue, or turn off repeat one, then come back.</string>
+
+    <!-- A saved mix for the pair -->
+    <string name="music_mixit_entry_saved_title">Saved for this pair</string>
+    <string name="music_mixit_entry_saved_body">This mix plays instead of the usual transition when the first song hands over to the second.</string>
+    <string name="music_mixit_entry_remove">Remove saved mix</string>
+
+    <!-- Why a saved mix would not play -->
+    <string name="music_mixit_entry_blocked_usb">This mix will not play while USB direct output is on.</string>
+    <string name="music_mixit_entry_blocked_off">This mix will not play while transitions are off. Choose Fade, Crossmix or Gapless in Playback settings.</string>
+    <string name="music_mixit_entry_blocked_preload">This mix will not play while Preload next song is off. Turn it on in Playback settings.</string>
+
+    <!-- Marker on a queue row whose hand-over to the next song has a saved mix -->
+    <string name="music_mixit_entry_marker">Saved mix</string>
+    <string name="music_mixit_entry_title">Mix it</string>
+    <string name="music_mixit_entry_detail">Shape how this song hands over to the next</string>
+</resources>

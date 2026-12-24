@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_np_hide_video">Hide video</string>
+    <string name="music_np_hide_video_detail">Back to the cover</string>
+</resources>

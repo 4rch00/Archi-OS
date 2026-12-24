@@ -567,6 +567,8 @@ kotlin {
                     exclude(group = "com.android.support")
                 }
                 implementation(libs.ktor.client.okhttp)
+                // stream extraction (GPL-3.0, MetrolistGroup); the token minting comes from our own YouTube engine
+                implementation(libs.innertubex)
                 implementation(libs.sentry.android)
                 implementation(libs.androidx.media3.exoplayer.hls)
                 implementation(libs.androidx.media3.exoplayer.dash)

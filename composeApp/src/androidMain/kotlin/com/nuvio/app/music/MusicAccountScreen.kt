@@ -8,32 +8,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,23 +50,36 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.nuvio.app.youtube.YouTubeAccountState
 import com.nuvio.app.youtube.YouTubeSignInReturn
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.getString
 
-/** The Music section's YouTube account panel, using the same TV device-code sign-in as YouTube. */
+/**
+ * The Music section's YouTube account page, using the same device-code sign-in as YouTube.
+ *
+ * It lists every signed-in account from [MusicAccountRepository] and offers the same actions as
+ * the account switcher (switch, rename, remove). [onSelectAccount] and [onSignOut] stay in the
+ * signature so existing call sites keep compiling; accounts are switched and removed through
+ * the repository, which reloads Music by itself, so neither is called any more.
+ *
+ * Rename and remove ask their question in a sheet on this page, not in a dialog.
+ */
 @Composable
 internal fun MusicAccountScreen(
     account: YouTubeAccountState,
@@ -81,74 +90,85 @@ internal fun MusicAccountScreen(
     onSelectAccount: (Int) -> Unit,
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
-    onLinkToNuvioOne: () -> Unit
+    onLinkToNuvioOne: () -> Unit,
+    onOpenSync: (() -> Unit)? = null
 ) {
     BackHandler(onBack = onClose)
 
     val firstActionFocus = remember { FocusRequester() }
+    val registry by MusicAccountRepository.accounts.collectAsState()
+    val actions = rememberMusicAccountActions()
+    // Until the engine has been read once, fall back to what the YouTube section reports.
+    val signedIn = if (registry.ready) registry.activeId != null else account.signedIn
+    val activeName = registry.active?.label ?: account.accountName
+    val profile = profileName ?: stringResource(Res.string.music_src_this_profile)
+    val accountLabel = stringResource(Res.string.compose_settings_page_account)
+    val linked = account.linkedAccount
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MusicPalette.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+    val subtitle = when {
+        account.code != null -> stringResource(Res.string.music_ui_waiting_for_sign_in_approval)
+        signedIn && linked != null -> stringResource(
+            Res.string.music_src_account_signed_linked,
+            activeName ?: accountLabel,
+            profile
+        )
+        signedIn -> activeName ?: accountLabel
+        linked != null -> stringResource(Res.string.music_src_account_linked_as, linked.name)
+        else -> stringResource(Res.string.music_ui_not_signed_in)
+    }
+
+    SrcPage(
+        title = stringResource(Res.string.music_src_account_title),
+        subtitle = subtitle,
+        onBack = onClose,
+        overlay = {
+            actions.renameTarget?.let { target ->
+                AccountRenameSheet(
+                    target = target,
+                    onSave = { actions.rename(target, it) },
+                    onDismiss = actions::dismissDialogs
+                )
+            }
+            actions.removeTarget?.let { target ->
+                SrcConfirmSheet(
+                    title = stringResource(Res.string.music_accounts_remove_title, target.label),
+                    body = if (registry.accounts.size <= 1) {
+                        stringResource(Res.string.music_accounts_remove_body_last, target.label)
+                    } else {
+                        stringResource(Res.string.music_accounts_remove_body, target.label)
+                    },
+                    confirmLabel = stringResource(Res.string.music_accounts_remove_confirm),
+                    onConfirm = { actions.remove(target) },
+                    onDismiss = actions::dismissDialogs
+                )
+            }
+        }
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 40.dp, vertical = 20.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                AccountCloseButton(
-                    onClick = onClose,
-                    onDown = { runCatching { firstActionFocus.requestFocus() } }
-                )
-                Column {
-                    Text(
-                        text = "YouTube Music",
-                        color = MusicPalette.text,
-                        fontFamily = MusicDisplay,
-                        fontSize = 34.sp,
-                        lineHeight = 37.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = when {
-                            account.code != null -> kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_waiting_for_sign_in_approval) }
-                            account.signedIn && account.linkedAccount != null ->
-                                "${account.accountName ?: stringResource(Res.string.compose_settings_page_account)} · Linked to Nuvio One (${profileName ?: "this profile"})"
-                            account.signedIn -> account.accountName ?: stringResource(Res.string.compose_settings_page_account)
-                            account.linkedAccount != null ->
-                                "Linked to Nuvio One as ${account.linkedAccount.name}"
-                            else -> kotlinx.coroutines.runBlocking { getString(Res.string.music_ui_not_signed_in) }
-                        },
-                        color = MusicPalette.textMuted,
-                        fontSize = 13.sp
-                    )
-                }
-            }
+        when {
+            account.code != null -> SignInCodePanel(account, profile, onCancelSignIn, onSignIn, firstActionFocus)
+            signedIn -> AccountsPanel(
+                account = account,
+                profile = profile,
+                registry = registry,
+                actions = actions,
+                onAddAccount = onAddAccount,
+                onLinkToNuvioOne = onLinkToNuvioOne,
+                onOpenSync = onOpenSync,
+                firstActionFocus = firstActionFocus
+            )
+            else -> SignedOutPanel(account, profile, onSignIn, firstActionFocus)
+        }
+    }
+}
 
-            Spacer(Modifier.height(18.dp))
-
-            when {
-                account.code != null -> SignInCodePanel(account, profileName, onCancelSignIn, firstActionFocus)
-                account.signedIn -> AccountsPanel(
-                    account = account,
-                    profileName = profileName,
-                    onSelectAccount = onSelectAccount,
-                    onAddAccount = onAddAccount,
-                    onSignOut = onSignOut,
-                    onLinkToNuvioOne = onLinkToNuvioOne,
-                    firstActionFocus = firstActionFocus
-                )
-                else -> SignedOutPanel(account, profileName, onSignIn, firstActionFocus)
-            }
+/** Hands the first control the remote's focus on a big screen; phones keep touch focus quiet. */
+@Composable
+private fun RequestFirstFocus(requester: FocusRequester, key: Any?) {
+    val wide = !isPhoneScreen()
+    if (wide) {
+        LaunchedEffect(key) {
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
         }
     }
 }
@@ -156,122 +176,347 @@ internal fun MusicAccountScreen(
 @Composable
 private fun SignInCodePanel(
     account: YouTubeAccountState,
-    profileName: String?,
+    profile: String,
     onCancel: () -> Unit,
+    onRetry: () -> Unit,
     firstActionFocus: FocusRequester
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val link = account.activateLink
     val code = account.code.orEmpty()
+    RequestFirstFocus(firstActionFocus, Unit)
 
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { firstActionFocus.requestFocus() }
-    }
-
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    SrcPanel(
+        icon = Icons.Default.AccountCircle,
+        title = stringResource(Res.string.music_ui_sign_in_to_youtube_music),
+        summary = null
     ) {
         Text(
-            text = stringResource(Res.string.music_ui_sign_in_to_youtube_music),
-            color = MusicPalette.text,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
             text = stringResource(Res.string.music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in) +
-                "It links the account to your Nuvio One profile, ${profileName ?: "this profile"}.",
+                stringResource(Res.string.music_src_account_links_profile, profile),
             color = MusicPalette.textSecondary,
-            fontSize = 15.sp
+            fontSize = 14.sp,
+            lineHeight = 20.sp
         )
-        Text(
-            text = code,
-            color = MusicPalette.text,
-            fontSize = 40.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = stringResource(Res.string.music_ui_waiting_for_you_to_approve_it),
-            color = MusicPalette.textMuted,
-            fontSize = 14.sp
-        )
-        AccountAction(
-            icon = Icons.Default.PlayArrow,
-            label = stringResource(Res.string.music_ui_open_youtube),
-            firstFocus = firstActionFocus,
-            onClick = { link?.let { YouTubeSignInReturn.openActivatePage(context, it) } }
-        )
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(musicCorner(22.dp)))
+                .background(MusicPalette.surfaceRaised)
+                .padding(vertical = 22.dp, horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.settings_tracking_device_code_copy))
+            Text(
+                text = code,
+                color = MusicPalette.text,
+                fontFamily = MusicDisplay,
+                fontSize = 40.sp,
+                letterSpacing = 4.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SrcSpinner(size = 18.dp)
+                Text(
+                    text = stringResource(Res.string.music_ui_waiting_for_you_to_approve_it),
+                    color = MusicPalette.textSecondary,
+                    fontSize = 14.sp
+                )
             }
-            TextButton(onClick = onCancel) { Text(stringResource(Res.string.action_cancel)) }
         }
+        SrcPill(
+            label = stringResource(Res.string.music_ui_open_youtube),
+            onClick = { link?.let { YouTubeSignInReturn.openActivatePage(context, it) } },
+            icon = Icons.Default.PlayArrow,
+            style = SrcPillStyle.Main,
+            enabled = link != null,
+            modifier = Modifier.fillMaxWidth().focusRequester(firstActionFocus)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SrcPill(
+                label = stringResource(Res.string.settings_tracking_device_code_copy),
+                onClick = { clipboard.setText(AnnotatedString(code)) },
+                icon = Icons.Default.ContentCopy
+            )
+            SrcPill(
+                label = stringResource(Res.string.action_cancel),
+                onClick = onCancel,
+                style = SrcPillStyle.Ghost
+            )
+        }
+        account.error?.let { raw ->
+            SrcStateCard(
+                tone = SrcTone.Error,
+                title = stringResource(Res.string.music_src_account_failed_title),
+                body = stringResource(Res.string.music_src_account_failed_body)
+            ) {
+                if (raw.isNotBlank()) SrcDetails(text = raw)
+                SrcPill(
+                    label = stringResource(Res.string.music_src_try_again),
+                    onClick = onRetry,
+                    icon = Icons.Default.Refresh
+                )
+            }
+        }
+        SrcDetails(text = stringResource(Res.string.music_src_account_how_it_works))
     }
 }
 
 @Composable
 private fun AccountsPanel(
     account: YouTubeAccountState,
-    profileName: String?,
-    onSelectAccount: (Int) -> Unit,
+    profile: String,
+    registry: MusicAccountsState,
+    actions: MusicAccountActions,
     onAddAccount: () -> Unit,
-    onSignOut: () -> Unit,
     onLinkToNuvioOne: () -> Unit,
+    onOpenSync: (() -> Unit)?,
     firstActionFocus: FocusRequester
 ) {
-    LaunchedEffect(account.accounts.size, account.accountName) {
-        withFrameNanos { }
-        runCatching { firstActionFocus.requestFocus() }
+    RequestFirstFocus(firstActionFocus, registry.accounts.size to registry.activeId)
+
+    when {
+        actions.failure == MusicAccountFailure.SWITCH -> SrcStateCard(
+            tone = SrcTone.Error,
+            title = stringResource(Res.string.music_accounts_switch_failed)
+        )
+        actions.failure == MusicAccountFailure.REMOVE -> SrcStateCard(
+            tone = SrcTone.Error,
+            title = stringResource(Res.string.music_accounts_remove_failed)
+        )
+        actions.busy -> SrcLoadingCard(stringResource(Res.string.music_accounts_switching))
     }
 
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = account.linkedAccount?.let {
-                "Linked to Nuvio One · ${profileName ?: "this profile"} as ${it.name}"
-            } ?: stringResource(Res.string.music_ui_not_linked_to_nuvio_one),
-            color = MusicPalette.textMuted,
-            fontSize = 13.sp
-        )
-        account.accounts.forEachIndexed { index, item ->
-            AccountAction(
-                icon = if (item.selected) Icons.Default.Check else Icons.Default.AccountCircle,
-                label = item.name,
-                detail = item.detail,
-                selected = item.selected,
+    Head(stringResource(Res.string.music_src_account_head_accounts))
+    SettingsCard {
+        registry.accounts.forEachIndexed { index, item ->
+            AccountListRow(
+                info = item,
+                enabled = !actions.busy,
                 firstFocus = if (index == 0) firstActionFocus else null,
-                onClick = { onSelectAccount(item.id) }
+                onSwitch = { actions.switchTo(item) },
+                onRename = { actions.requestRename(item) },
+                onRemove = { actions.requestRemove(item) }
             )
         }
-        Spacer(Modifier.height(8.dp))
-        AccountAction(
+        AccountRow(
             icon = Icons.Default.Add,
-            label = stringResource(Res.string.music_ui_add_another_account),
-            firstFocus = if (account.accounts.isEmpty()) firstActionFocus else null,
+            title = stringResource(Res.string.music_ui_add_another_account),
+            firstFocus = if (registry.accounts.isEmpty()) firstActionFocus else null,
             onClick = onAddAccount
         )
-        if (account.linkedAccount == null) {
-            AccountAction(
+    }
+
+    if (onOpenSync != null) {
+        SettingsCard {
+            AccountRow(
+                icon = Icons.Default.Sync,
+                title = stringResource(Res.string.music_ytsync_row_title),
+                detail = stringResource(Res.string.music_ytsync_row_detail),
+                onClick = onOpenSync
+            )
+        }
+    }
+
+    Head(stringResource(Res.string.music_src_account_head_nuvio))
+    val linked = account.linkedAccount
+    if (linked != null) {
+        SrcStateCard(
+            tone = SrcTone.Good,
+            title = stringResource(Res.string.music_src_account_linked_title),
+            body = stringResource(Res.string.music_src_account_linked_body, linked.name, profile)
+        )
+    } else {
+        SettingsCard {
+            AccountRow(
                 icon = Icons.Default.Link,
-                label = stringResource(Res.string.youtube_settings_link_to_nuvio),
+                title = stringResource(Res.string.youtube_settings_link_to_nuvio),
+                detail = stringResource(Res.string.music_ui_not_linked_to_nuvio_one),
                 onClick = onLinkToNuvioOne
             )
         }
-        AccountAction(
-            icon = Icons.Default.Logout,
-            label = stringResource(Res.string.music_ui_sign_out_of_youtube_music),
-            onClick = onSignOut
+    }
+}
+
+/**
+ * One account on the page: a flat row with the avatar initial, an active mark and rename / remove
+ * controls. The row and each control take focus on their own so the page works with a remote.
+ */
+@Composable
+private fun AccountListRow(
+    info: MusicAccountInfo,
+    enabled: Boolean,
+    firstFocus: FocusRequester?,
+    onSwitch: () -> Unit,
+    onRename: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val switchLabel = stringResource(Res.string.music_accounts_switch_to, info.label)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 66.dp)
+            .background(MusicPalette.surface)
+            .border(2.dp, if (focused) MusicPalette.accent else Color.Transparent)
+            .semantics { selected = info.active },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .then(if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+                .heightIn(min = 66.dp)
+                .onFocusChanged { focused = it.isFocused }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionCenter, Key.Enter -> {
+                            if (enabled) onSwitch()
+                            true
+                        }
+                        Key.DirectionUp -> {
+                            focusManager.moveFocus(FocusDirection.Up)
+                            true
+                        }
+                        Key.DirectionDown -> {
+                            focusManager.moveFocus(FocusDirection.Down)
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                .clickable(enabled = enabled, onClickLabel = switchLabel, role = Role.Button, onClick = onSwitch)
+                .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            MusicAccountAvatar(label = info.label, active = info.active, size = 36.dp)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = info.label,
+                    color = MusicPalette.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                info.detail?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        text = it,
+                        color = MusicPalette.textSecondary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (info.active) {
+                Text(
+                    text = stringResource(Res.string.music_accounts_active),
+                    color = MusicPalette.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        AccountIconAction(
+            icon = Icons.Default.Edit,
+            description = stringResource(Res.string.music_accounts_rename_action, info.label),
+            onClick = onRename
+        )
+        AccountIconAction(
+            icon = Icons.Default.Close,
+            description = stringResource(Res.string.music_accounts_remove_action, info.label),
+            onClick = onRemove
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+    }
+}
+
+/** A round icon-only control (44dp) that works with touch and with a remote. */
+@Composable
+private fun AccountIconAction(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(if (focused) Color.White else Color.Transparent)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter -> {
+                        onClick()
+                        true
+                    }
+                    Key.DirectionUp -> {
+                        focusManager.moveFocus(FocusDirection.Up)
+                        true
+                    }
+                    Key.DirectionDown -> {
+                        focusManager.moveFocus(FocusDirection.Down)
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (focused) MusicPalette.background else MusicPalette.textSecondary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+/** The rename question as a sheet: a labelled name field, with a way back to the original name. */
+@Composable
+private fun AccountRenameSheet(
+    target: MusicAccountInfo,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember(target.id) { mutableStateOf(target.label) }
+    SrcSheet(
+        title = stringResource(Res.string.music_accounts_rename_title),
+        onDismiss = onDismiss
+    ) {
+        SrcField(
+            label = stringResource(Res.string.music_accounts_rename_hint),
+            value = text,
+            onValueChange = { text = it },
+            imeAction = ImeAction.Done,
+            onImeAction = { onSave(text) }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SrcPill(
+                label = stringResource(Res.string.action_cancel),
+                onClick = onDismiss
+            )
+            SrcPill(
+                label = stringResource(Res.string.music_accounts_rename_save),
+                onClick = { onSave(text) },
+                style = SrcPillStyle.Main
+            )
+        }
+        SrcPill(
+            label = stringResource(Res.string.music_accounts_rename_original),
+            onClick = { onSave("") },
+            style = SrcPillStyle.Ghost
         )
     }
 }
@@ -279,62 +524,64 @@ private fun AccountsPanel(
 @Composable
 private fun SignedOutPanel(
     account: YouTubeAccountState,
-    profileName: String?,
+    profile: String,
     onSignIn: () -> Unit,
     firstActionFocus: FocusRequester
 ) {
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { firstActionFocus.requestFocus() }
-    }
+    RequestFirstFocus(firstActionFocus, Unit)
 
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    SrcPanel(
+        icon = Icons.Default.AccountCircle,
+        title = stringResource(Res.string.music_ui_sign_in_to_youtube_music),
+        summary = null
     ) {
-        Text(
-            text = stringResource(Res.string.music_ui_sign_in_to_youtube_music),
-            color = MusicPalette.text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
         Text(
             text = stringResource(Res.string.music_ui_your_likes_playlists_and_personalised_home_follow_the_google) +
                 stringResource(Res.string.music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi) +
-                "${profileName ?: "this profile"}.",
+                profile + ".",
             color = MusicPalette.textSecondary,
-            fontSize = 15.sp
+            fontSize = 14.sp,
+            lineHeight = 20.sp
         )
         account.linkedAccount?.let { linked ->
             Text(
-                text = "Linked to Nuvio One as ${linked.name}. Sign in on this device to use it.",
+                text = stringResource(Res.string.music_src_account_linked_signin_note, linked.name),
                 color = MusicPalette.textMuted,
                 fontSize = 13.sp
             )
         }
-        account.error?.let {
-            Text(it, color = MusicPalette.error, fontSize = 13.sp)
+        account.error?.let { raw ->
+            SrcStateCard(
+                tone = SrcTone.Error,
+                title = stringResource(Res.string.music_src_account_failed_title),
+                body = stringResource(Res.string.music_src_account_failed_body)
+            ) {
+                if (raw.isNotBlank()) SrcDetails(text = raw)
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        AccountAction(
+        SrcPill(
+            label = if (account.error != null) {
+                stringResource(Res.string.music_src_try_again)
+            } else {
+                stringResource(Res.string.music_ui_sign_in_with_youtube)
+            },
+            onClick = onSignIn,
             icon = Icons.Default.AccountCircle,
-            label = stringResource(Res.string.music_ui_sign_in_with_youtube),
-            firstFocus = firstActionFocus,
-            onClick = onSignIn
+            style = SrcPillStyle.Main,
+            modifier = Modifier.fillMaxWidth().focusRequester(firstActionFocus)
         )
     }
 }
 
 /**
- * One focus target for a menu action. Up/Down are handled explicitly so the panel works on
- * Fire TV even though it lives inside a scroll container.
+ * One row of an account menu. Up and Down are handled explicitly so the page still works with a
+ * remote even though it sits inside a scrolling column.
  */
 @Composable
-private fun AccountAction(
+private fun AccountRow(
     icon: ImageVector,
-    label: String,
+    title: String,
     detail: String? = null,
-    selected: Boolean = false,
     firstFocus: FocusRequester? = null,
     onClick: () -> Unit
 ) {
@@ -344,18 +591,10 @@ private fun AccountAction(
         Modifier
             .fillMaxWidth()
             .then(if (firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
-            .height(64.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (focused) MusicPalette.surfaceRaised else Color.Transparent)
-            .border(
-                2.dp,
-                when {
-                    focused -> MusicPalette.text
-                    selected -> MusicPalette.accent
-                    else -> Color.Transparent
-                },
-                RoundedCornerShape(12.dp)
-            )
+            .heightIn(min = 66.dp)
+            .background(MusicPalette.surface)
+            .border(2.dp, if (focused) MusicPalette.accent else Color.Transparent)
+            .semantics { role = Role.Button }
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -376,22 +615,18 @@ private fun AccountAction(
                 }
             }
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (selected && !focused) MusicPalette.accent else MusicPalette.textSecondary,
-            modifier = Modifier.size(24.dp)
-        )
+        IconTile(icon)
         Column(Modifier.weight(1f)) {
             Text(
-                text = label,
+                text = title,
                 color = MusicPalette.text,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -399,59 +634,11 @@ private fun AccountAction(
                 Text(
                     text = it,
                     color = MusicPalette.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        if (selected) {
-            Text(
-                text = stringResource(Res.string.series_status_current),
-                color = MusicPalette.accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
-
-@Composable
-private fun AccountCloseButton(onClick: () -> Unit, onDown: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(if (focused) Color.White else Color(0x33FFFFFF))
-            .border(
-                2.dp,
-                if (focused) Color.White else Color.Transparent,
-                CircleShape
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionDown -> {
-                        onDown()
-                        true
-                    }
-                    Key.DirectionCenter, Key.Enter -> {
-                        onClick()
-                        true
-                    }
-                    else -> false
-                }
-            }
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            Icons.Default.KeyboardArrowDown,
-            contentDescription = stringResource(Res.string.music_ui_close_account_panel),
-            tint = if (focused) MusicPalette.background else Color.White,
-            modifier = Modifier.size(26.dp)
-        )
     }
 }

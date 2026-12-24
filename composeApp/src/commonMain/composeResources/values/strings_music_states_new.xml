@@ -1,0 +1,24 @@
+<resources>
+    <string name="music_states_mic_title">Nuvio can't hear anything</string>
+    <string name="music_states_mic_body">Allow the microphone in system settings, then try again.</string>
+    <string name="music_states_mic_busy_title">The microphone is busy</string>
+    <string name="music_states_mic_busy_body">Another app is using it. Close that app, then try again.</string>
+    <string name="music_states_offline_title">No connection</string>
+    <string name="music_states_offline_body">Connect to the internet, then try again.</string>
+    <string name="music_states_nomatch_title">No match this time</string>
+    <string name="music_states_nomatch_body">Try again closer to the music, or type the title.</string>
+    <string name="music_states_listen_again">Listen again</string>
+    <string name="music_states_busy_title">The service is busy</string>
+    <string name="music_states_busy_body">Wait a moment, then try again.</string>
+    <string name="music_states_unavailable_title">Recognition isn't available</string>
+    <string name="music_states_unavailable_body">The service isn't responding right now. Try again later.</string>
+    <string name="music_states_failed_title">Couldn't identify this song</string>
+    <string name="music_states_failed_body">Something went wrong. Try again.</string>
+    <string name="music_states_details">Details</string>
+    <string name="music_states_hide_details">Hide details</string>
+    <string name="music_states_check_title">One quick check</string>
+    <string name="music_states_check_body">%1$s wants to confirm you're a person before it plays. Tap the box below.</string>
+    <string name="music_states_blocked_empty_title">Nothing blocked yet</string>
+    <string name="music_states_blocked_empty_body">To block a song, use More on the player, then Don't recommend.</string>
+    <string name="music_states_nothing_playing_body">Start a song, then open Stream info again.</string>
+</resources>

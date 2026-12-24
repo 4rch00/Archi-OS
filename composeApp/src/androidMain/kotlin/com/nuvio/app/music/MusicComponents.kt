@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.music.engine.data.model.artistFromChannelName
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +40,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -69,6 +74,10 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -95,35 +104,39 @@ import kotlin.math.max
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** Nuvio One's Music palette: an ink canvas with album-derived violet/cyan light. */
+/** Nuvio One's Music palette: pure black with flat charcoal cards; the song's colour is the accent. */
 internal object MusicPalette {
-    val background = Color(0xFF08070B)
-    val backgroundTop = Color(0xFF0E0C14)
-    val surface = Color(0xFF14111C)
-    val surfaceRaised = Color(0xFF1C1826)
-    val surfaceFocused = Color(0xFF271F35)
-    val border = Color(0xFF2A2436)
-    val text = Color(0xFFF8F6FF)
-    val textSecondary = Color(0xFFA9A4B8)
-    val textMuted = Color(0xFF6D677E)
-    val accent = Color(0xFFA78BFA)
+    val background = Color(0xFF000000)
+    val backgroundTop = Color(0xFF0A0A0C)
+    val surface: Color get() = if (MusicLookCompose.pureBlack) Color(0xFF070708) else Color(0xFF141416)
+    val surfaceRaised: Color get() = if (MusicLookCompose.pureBlack) Color(0xFF0E0E10) else Color(0xFF1C1C1F)
+    val surfaceFocused: Color get() = if (MusicLookCompose.pureBlack) Color(0xFF1A1A1D) else Color(0xFF2A2A2F)
+    val border = Color(0xFF222226)
+    val text = Color(0xFFFFFFFF)
+    val textSecondary = Color(0xFFA8A8B1)
+    val textMuted = Color(0xFF92929B)
+    /** Nuvio's own accent, which a look module may replace while it is on. */
+    val accent: Color get() = MusicLookCompose.accent ?: Color(0xFFA78BFA)
     val accentPurple = Color(0xFF7C3AED)
-    val accentSoft = Color(0xFF231A33)
+    val accentSoft: Color get() = MusicLookCompose.accentSoft ?: Color(0xFF231A33)
     val accentTeal = Color(0xFF5EEAD4)
     val accentCoral = Color(0xFFFB7185)
     val error = Color(0xFFFF6B6B)
 }
 
 /** Schibsted Grotesk: the Music section's single sans family, close to the streaming apps. */
-internal val MusicSans = FontFamily(
+private val MusicSansOwn = FontFamily(
     Font(R.font.schibsted_grotesk_regular, FontWeight.Normal),
     Font(R.font.schibsted_grotesk_medium, FontWeight.Medium),
     Font(R.font.schibsted_grotesk_semibold, FontWeight.SemiBold),
     Font(R.font.schibsted_grotesk_bold, FontWeight.Bold)
 )
 
+/** The Music font in use: Schibsted Grotesk, or the font of a look module while one that brings a font is on. */
+internal val MusicSans: FontFamily get() = MusicLookCompose.font ?: MusicSansOwn
+
 /** The display face is the same family, so headings and lyrics share one voice. */
-internal val MusicDisplay = MusicSans
+internal val MusicDisplay: FontFamily get() = MusicSans
 
 private val MusicAuroraPairs = listOf(
     Color(0xFF7C3AED) to Color(0xFF22D3EE),
@@ -217,6 +230,33 @@ internal fun String.withoutMusicServiceBrand(): String = replace(
     .trim('•', '·', '|', '-')
     .trim()
 
+/**
+ * A credit as it is shown: the channel handles ("@name") a video upload brings along are taken out, whether they came
+ * after a comma ("A, @a") or after a bullet ("A • @a"), and so is the " - Topic" YouTube adds to an artist's audio
+ * channel. A credit that is nothing but a handle is shown as it is. An official channel's name ("KateBushMusic") gives way
+ * to the artist's.
+ */
+internal fun String.withoutChannelHandles(): String {
+    val cleaned = split(" • ")
+        .map { part ->
+            val names = part.split(", ").filter { it.isNotBlank() && !it.trim().startsWith("@") }
+            names
+                // a Topic channel already carries the artist's own name, and so does a credit that lists several
+                .map {
+                    val name = it.replace(TopicChannelSuffix, "")
+                    if (name == it && names.size == 1) it.artistFromChannelName() else name
+                }
+                .filter { it.isNotBlank() }
+                .joinToString(", ")
+        }
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+    return cleaned.ifBlank { this }
+}
+
+/** YouTube names an artist's auto-generated audio channel "Artist - Topic"; the artist is the part before it. */
+private val TopicChannelSuffix = Regex("""\s+-\s+Topic\s*$""", RegexOption.IGNORE_CASE)
+
 @Composable
 internal fun MusicTag(text: String, color: Color = MusicPalette.textSecondary) {
     Box(
@@ -254,7 +294,7 @@ internal fun MusicArtwork(
     artworkPx: Int = 480,
     preferHighResolutionVideoThumbnail: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = RoundedCornerShape(musicCoverCorner(cornerRadius))
     val (first, second) = musicAuroraColors(url)
     // Request large Google-hosted artwork and, for the full-screen player, try larger YouTube
     // video-thumbnail variants before falling back to the original image.
@@ -289,13 +329,33 @@ internal fun MusicArtwork(
             AsyncImage(
                 model = imageUrl,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (imageUrl.isBarredVideoFrame()) BarredFrameCrop else ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
                 onError = {
                     if (imageCandidateIndex < imageUrls.lastIndex) imageCandidateIndex++
                 },
             )
         }
+    }
+}
+
+private val BarredVideoFrame = Regex("""ytimg\.com/vi(?:_webp)?/[^/]+/(?:default|hqdefault|sddefault)\.""", RegexOption.IGNORE_CASE)
+
+/** YouTube's 4:3 stills hold a 16:9 picture with a black bar above and below it. */
+internal fun String.isBarredVideoFrame(): Boolean = BarredVideoFrame.containsMatchIn(this)
+
+/**
+ * Crops a 4:3 still as if only its 16:9 middle were there. A square slot then shows the middle square, which on a song
+ * upload is exactly the cover: the bars above and below and the coloured strips beside it all fall outside.
+ */
+internal object BarredFrameCrop : ContentScale {
+    override fun computeScaleFactor(
+        srcSize: androidx.compose.ui.geometry.Size,
+        dstSize: androidx.compose.ui.geometry.Size,
+    ): androidx.compose.ui.layout.ScaleFactor {
+        val pictureHeight = minOf(srcSize.height, srcSize.width * 9f / 16f)
+        val scale = maxOf(dstSize.width / srcSize.width, dstSize.height / pictureHeight)
+        return androidx.compose.ui.layout.ScaleFactor(scale, scale)
     }
 }
 
@@ -330,8 +390,8 @@ internal fun MusicCard(
         animationSpec = tween(140),
         label = stringResource(Res.string.music_ui_musiccardscale)
     )
-    val artShape = RoundedCornerShape(12.dp)
-    val cardShape = RoundedCornerShape(14.dp)
+    val artShape = RoundedCornerShape(musicCoverCorner(12.dp))
+    val cardShape = RoundedCornerShape(musicCorner(14.dp))
     Column(
         modifier
             .width(MusicCardWidth)
@@ -413,27 +473,34 @@ internal fun MusicCard(
     }
 }
 
+/**
+ * A titled shelf of cards. Phone layouts ([compact]) follow the design: 18 dp sides, 12 dp between
+ * cards, a 22 sp title. [onTitleClick] adds a trailing chevron and makes the title open the full page
+ * for the section; [note] is a dim line on the right, such as "Shuffled daily"; [topPadding] is the
+ * space above the title (the design uses 22 dp between sections).
+ */
 @Composable
 internal fun MusicShelfRow(
     shelf: HomeShelf,
     onItemClick: (ShelfItem, Int) -> Unit,
     compact: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTitleClick: (() -> Unit)? = null,
+    note: String? = null,
+    topPadding: Dp = 0.dp
 ) {
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().padding(top = topPadding)) {
         Column(
             Modifier.padding(
-                start = if (compact) 24.dp else 26.dp,
-                end = if (compact) 16.dp else 26.dp
+                start = if (compact) 18.dp else 26.dp,
+                end = if (compact) 18.dp else 26.dp
             )
         ) {
-            Text(
-                text = shelf.title,
-                color = MusicPalette.text,
-                fontFamily = MusicDisplay,
-                fontSize = if (compact) 19.sp else 21.sp,
-                lineHeight = if (compact) 22.sp else 24.sp,
-                fontWeight = FontWeight.Bold
+            MusicSectionTitleRow(
+                title = shelf.title,
+                compact = compact,
+                onClick = onTitleClick,
+                note = note
             )
             val shelfSubtitle = shelf.subtitle.withoutMusicServiceBrand()
             if (shelfSubtitle.isNotBlank()) {
@@ -449,8 +516,8 @@ internal fun MusicShelfRow(
         }
         Spacer(Modifier.height(10.dp))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = if (compact) 16.dp else 27.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
+            contentPadding = PaddingValues(horizontal = if (compact) 18.dp else 27.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp)
         ) {
             itemsIndexed(
                 items = shelf.items,
@@ -464,6 +531,79 @@ internal fun MusicShelfRow(
     }
 }
 
+/**
+ * The title line shared by [MusicSectionHeader] and [MusicShelfRow]: the title, a chevron when the
+ * section opens a full page, and a dim note pushed to the right edge.
+ */
+@Composable
+private fun MusicSectionTitleRow(
+    title: String,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
+    note: String?,
+    modifier: Modifier = Modifier
+) {
+    val openLabel = stringResource(Res.string.music_section_open, title)
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier
+                    .then(
+                        if (onClick != null) {
+                            Modifier
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(musicCorner(12.dp)))
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = openLabel
+                                }
+                                .clickable(onClick = onClick)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = title,
+                    color = MusicPalette.text,
+                    fontFamily = MusicDisplay,
+                    fontSize = if (compact) 22.sp else 21.sp,
+                    lineHeight = if (compact) 26.sp else 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = if (compact) (-0.77).sp else TextUnit.Unspecified,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (onClick != null) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MusicPalette.textSecondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+        if (!note.isNullOrBlank()) {
+            Text(
+                text = note,
+                color = MusicPalette.textMuted,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 12.dp)
+            )
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun MusicTrackRow(
     song: Song,
@@ -472,8 +612,12 @@ internal fun MusicTrackRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showArtwork: Boolean = true
+    showArtwork: Boolean = true,
+    onMore: (() -> Unit)? = null,
+    /** Swipe right adds the song to the library, left to the queue. */
+    swipeActions: Boolean = true
 ) {
+    val haptics = rememberMusicHaptics()
     var focused by remember { mutableStateOf(false) }
     val background by animateColorAsState(
         targetValue = when {
@@ -484,12 +628,22 @@ internal fun MusicTrackRow(
         animationSpec = tween(120),
         label = stringResource(Res.string.music_ui_musictrackrowbackground)
     )
+    SongSwipeRow(song = song, enabled = swipeActions, inset = 20.dp) {
     Row(
         modifier
             .fillMaxWidth()
             .height(64.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                // holding a row opens its full menu, with a small tick under the finger
+                onLongClick = onMore?.let { more ->
+                    {
+                        haptics.play(MusicHapticCue.SHEET_OPEN)
+                        more()
+                    }
+                }
+            )
             .clip(RoundedCornerShape(10.dp))
             .background(background)
             .border(
@@ -497,7 +651,7 @@ internal fun MusicTrackRow(
                 color = if (focused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(10.dp)
             )
-            .padding(horizontal = 14.dp),
+            .padding(start = 14.dp, end = if (onMore != null) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -536,13 +690,7 @@ internal fun MusicTrackRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = buildString {
-                    append(song.artist)
-                    if (!song.albumName.isNullOrBlank() && song.albumName != song.title) {
-                        if (isNotEmpty()) append(" · ")
-                        append(song.albumName)
-                    }
-                },
+                text = song.artist.withoutChannelHandles(),
                 color = MusicPalette.textSecondary,
                 fontSize = 11.sp,
                 maxLines = 1,
@@ -556,6 +704,28 @@ internal fun MusicTrackRow(
                 fontSize = 11.sp
             )
         }
+        if (onMore != null) {
+            val moreLabel = stringResource(Res.string.music_row_more, song.title)
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = moreLabel
+                    }
+                    .clickable(onClick = onMore),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.MoreHoriz,
+                    contentDescription = null,
+                    tint = MusicPalette.textSecondary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
     }
 }
 
@@ -685,20 +855,31 @@ internal fun MusicPill(
     }
 }
 
+/**
+ * A section title above a grid or list. [onClick] adds a trailing chevron and opens the full page;
+ * [note] is a dim line on the right; [compact] uses the phone design's 18 dp sides and 22 sp title.
+ */
 @Composable
 internal fun MusicSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null
+    subtitle: String? = null,
+    compact: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    note: String? = null,
+    topPadding: Dp = 0.dp
 ) {
-    Column(modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
-        Text(
-            text = title,
-            color = MusicPalette.text,
-            fontFamily = MusicDisplay,
-            fontSize = 21.sp,
-            lineHeight = 24.sp,
-            fontWeight = FontWeight.Bold
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(top = topPadding)
+            .padding(horizontal = if (compact) 18.dp else 26.dp)
+    ) {
+        MusicSectionTitleRow(
+            title = title,
+            compact = compact,
+            onClick = onClick,
+            note = note
         )
         if (!subtitle.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))

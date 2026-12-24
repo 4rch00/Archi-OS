@@ -85,6 +85,8 @@ internal class FloatingNavigationItem(
     val icon: ImageVector? = null,
     val drawable: DrawableResource? = null,
     val content: (@Composable (onClick: () -> Unit, defaultIconColorOverride: Color?) -> Unit)? = null,
+    /** Which section this tab is, for the bars that can be edited. Null for the classic pill. */
+    val id: String? = null,
 )
 
 /**
@@ -123,6 +125,8 @@ internal fun FloatingNavigationBar(
     liquidGlassBarEffects: LiquidGlassEffectSettings = LiquidGlassEffectDefaults.floatingBar,
     liquidGlassSelectionEffects: LiquidGlassEffectSettings = LiquidGlassEffectDefaults.selectionLens,
     inlineLabels: Boolean = false,
+    /** Never show labels, whatever the width: the Floating button and Auto-hide bars are icons only. */
+    iconsOnly: Boolean = false,
     defaultIconColorOverride: Color? = null,
     scrollBounceTrigger: Int = 0,
     scrollBounceDirection: Float = 0f,
@@ -150,8 +154,8 @@ internal fun FloatingNavigationBar(
     // The bar's width on screen (0 until it is laid out). Labels show only when each tab has room for one, so a
     // crowded bar (more pinned tabs) turns to icons and uses more of the width; the tablet bar keeps its labels.
     var barAreaWidthPx by remember { mutableFloatStateOf(0f) }
-    val labelsFit = inlineLabels || barAreaWidthPx <= 0f ||
-        (barAreaWidthPx / density.density - 2 * LabelledSideInsetDp) / items.size >= LabelSlotMinDp
+    val labelsFit = !iconsOnly && (inlineLabels || barAreaWidthPx <= 0f ||
+        (barAreaWidthPx / density.density - 2 * LabelledSideInsetDp) / items.size >= LabelSlotMinDp)
     val labelFraction by animateFloatAsState(
         targetValue = if (labelsFit) scrollState?.labelVisibility ?: 1f else 0f,
         animationSpec = tween(NuvioTokens.Motion.sheetEnterMillis, easing = NuvioTokens.Motion.standard),

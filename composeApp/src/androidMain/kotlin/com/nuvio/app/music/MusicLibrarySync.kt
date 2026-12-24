@@ -14,14 +14,21 @@ import org.json.JSONObject
  * A song is kept small: id, title, artist, length and album; no thumbnail (rebuilt from the
  * video id). Songs that are local files stay on their own device, and Recently Played stays
  * per device.
+ *
+ * Liked Songs belong to one YouTube Music account (see [MusicAccountRepository]). The liked
+ * entry carries an "acct" tag, a hash that is the same for that Google account on every device,
+ * so a list sent by one account is never written into another's. The setting keys themselves
+ * stay as they are, so older builds and the other apps keep syncing. Playlists are device-wide.
  */
 object MusicLibrarySync {
     const val KEY_LIKED = "music_liked"
     const val KEY_PLAYLISTS = "music_playlists"
+    private const val TAG_ACCOUNT = "acct"
     val KEYS = setOf(KEY_LIKED, KEY_PLAYLISTS)
 
     fun export(context: Context): Map<String, JSONObject> {
         MusicLibrary.init(context)
+        val ownerKey = MusicAccountRepository.syncScope(context).ownerKey
         val liked = JSONArray()
         MusicLibrary.liked.value.filter { it.syncable() }.forEach { liked.put(encodeSong(it)) }
         val playlists = JSONArray()
@@ -34,9 +41,11 @@ object MusicLibrarySync {
                     .put("name", p.name)
                     .put("createdAt", p.createdAt)
                     .put("songs", songs)
+                    .also { o -> putImportInfo(o, p) }
             )
         }
-        return mapOf(KEY_LIKED to entry(liked), KEY_PLAYLISTS to entry(playlists))
+        val likedEntry = entry(liked).also { e -> ownerKey?.let { e.put(TAG_ACCOUNT, it) } }
+        return mapOf(KEY_LIKED to likedEntry, KEY_PLAYLISTS to entry(playlists))
     }
 
     /** Whether a synced setup has any music in it. */
@@ -51,7 +60,15 @@ object MusicLibrarySync {
     fun import(context: Context, data: JSONObject): Boolean {
         MusicLibrary.init(context)
         var changed = false
-        data.optJSONObject(KEY_LIKED)?.optString("v")?.let { raw ->
+        val scope = MusicAccountRepository.syncScope(context)
+        val likedEntry = data.optJSONObject(KEY_LIKED)
+        // Another account's list is skipped, never merged into this one.
+        val acceptLiked = MusicAccountsLogic.acceptSyncedLikes(
+            tag = likedEntry?.optString(TAG_ACCOUNT),
+            activeKey = scope.ownerKey,
+            accountCount = scope.accountCount
+        )
+        likedEntry?.takeIf { acceptLiked }?.optString("v")?.let { raw ->
             val synced = runCatching { readArray(raw).mapNotNull(::decodeSong) }.getOrNull() ?: return@let
             val ids = synced.mapTo(HashSet()) { it.videoId }
             val localOnly = MusicLibrary.liked.value.filter { !it.syncable() && it.videoId !in ids }
@@ -67,17 +84,35 @@ object MusicLibrarySync {
                     }.orEmpty()
                     val ids = songs.mapTo(HashSet()) { it.videoId }
                     val localOnly = current[id]?.songs.orEmpty().filter { !it.syncable() && it.videoId !in ids }
+                    val here = current[id]
                     StoredPlaylist(
                         id = id,
                         name = o.optString("name").ifBlank { "Playlist" },
                         songs = songs + localOnly,
-                        createdAt = o.optLong("createdAt")
+                        createdAt = o.optLong("createdAt"),
+                        // Import details are optional in the synced data, so an older device's
+                        // setup keeps what this device already knows.
+                        imported = if (o.has("imp")) o.optBoolean("imp") else here?.imported ?: false,
+                        sourceLabel = o.optString("src").ifBlank { null } ?: here?.sourceLabel,
+                        matchedCount = if (o.has("mc")) o.optInt("mc") else here?.matchedCount,
+                        notFoundCount = if (o.has("nf")) o.optInt("nf") else here?.notFoundCount,
+                        importStopped = if (o.has("stp")) o.optBoolean("stp") else here?.importStopped ?: false
                     )
                 }
             }.getOrNull() ?: return@let
             if (MusicLibrary.replacePlaylists(synced)) changed = true
         }
         return changed
+    }
+
+    /** Writes the optional import details; a playlist made here writes nothing extra. */
+    private fun putImportInfo(o: JSONObject, p: StoredPlaylist) {
+        if (!p.imported) return
+        o.put("imp", true)
+        p.sourceLabel?.takeIf { it.isNotBlank() }?.let { o.put("src", it) }
+        p.matchedCount?.let { o.put("mc", it) }
+        p.notFoundCount?.let { o.put("nf", it) }
+        if (p.importStopped) o.put("stp", true)
     }
 
     private fun StoredSong.syncable() = videoId.isNotBlank() && localUri.isNullOrBlank() && localPath.isNullOrBlank()

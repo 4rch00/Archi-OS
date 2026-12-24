@@ -13,6 +13,7 @@ public interface ServiceManager {
     void refreshCacheIfNeeded();
     void switchNextClient();
     void switchNextClientNow();
+    /** Back to the engine's default playback client, which has HLS for live streams. */
     void resetPlaybackClient();
     /** Forgets the stream links kept for the last video, so its next lookup asks YouTube again. */
     void invalidatePlaybackCache();

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_settings_playlists_feed_liked">Playlist songs in Liked</string>
+    <string name="music_settings_playlists_feed_liked_detail">Keep the songs of your account's playlists in Liked Songs too, added in the background, never twice.</string>
+</resources>

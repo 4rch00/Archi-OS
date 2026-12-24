@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_more_volume">Volume</string>
+    <string name="music_more_output">Change device output</string>
+    <string name="music_more_output_detail">Phone, headphones or a speaker</string>
+    <string name="music_song_menu_download">Download</string>
+    <string name="music_song_menu_downloaded">Downloaded</string>
+    <string name="music_song_menu_play_next">Play next</string>
+    <string name="music_song_menu_view_album">View album</string>
+    <string name="music_song_menu_view_artist">View artist</string>
+    <string name="music_song_menu_block_artist">Don’t recommend %1$s</string>
+</resources>

@@ -144,6 +144,8 @@ internal data class DiscordPlaybackInfo(
     val isLive: Boolean = false,
     val imdbId: String? = null,
     val isTest: Boolean = false,
+    /** A song from the Music section: shown as "Listening" unless the user picked another label. */
+    val isMusic: Boolean = false,
 ) {
     val isPaused: Boolean
         get() = !isPlaying && !isLoading
@@ -490,11 +492,17 @@ internal object DiscordRpcRepository {
         }
 
         val pausedState = playbackLabel.takeIf { info.isPaused && !settings.showPlaybackState }
+        // a song reads "Listening to", unless the user picked another label themselves
+        val activityType = if (info.isMusic && settings.activityType == DiscordRpcActivityType.Watching.value) {
+            DiscordRpcActivityType.Listening.value
+        } else {
+            settings.activityType
+        }
 
         return if (settings.showTitleAsName) {
             CommonDiscordRpc(
                 name = title,
-                type = settings.activityType,
+                type = activityType,
                 details = subtitle,
                 state = pausedState,
                 largeImage = largeImage,
@@ -507,7 +515,7 @@ internal object DiscordRpcRepository {
         } else {
             CommonDiscordRpc(
                 name = appName,
-                type = settings.activityType,
+                type = activityType,
                 details = title,
                 state = subtitle ?: pausedState,
                 largeImage = largeImage,

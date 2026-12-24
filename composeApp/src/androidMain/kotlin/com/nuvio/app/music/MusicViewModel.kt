@@ -11,19 +11,26 @@ import com.nuvio.app.music.engine.data.model.MoodGenre
 import com.nuvio.app.music.engine.data.model.MoodGenreSection
 import com.nuvio.app.music.engine.data.model.SearchFilter
 import com.nuvio.app.music.engine.data.model.SearchResult
+import com.nuvio.app.music.engine.data.model.ShelfItem
 import com.nuvio.app.music.engine.data.model.Song
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.getString
 
 /** The top tabs of the Music section. Library and Settings join these in a later wave. */
 enum class MusicTab(val title: String) {
@@ -57,7 +64,16 @@ data class MusicSearchState(
     val addonRows: List<SearchResult> = emptyList(),
     val continuation: String? = null,
     val error: String? = null,
-    val suggestions: List<String> = emptyList()
+    val suggestions: List<String> = emptyList(),
+    /** Where the search looks: everywhere, or one source. */
+    val source: MusicSearchSource = MusicSearchSource.EVERYWHERE,
+    /** The sources that are set up, in menu order. Always starts with Everywhere and Online. */
+    val availableSources: List<MusicSearchSource> = listOf(
+        MusicSearchSource.EVERYWHERE,
+        MusicSearchSource.ONLINE
+    ),
+    /** True while the WebDAV server's search index is being built or rebuilt. */
+    val webDavIndexing: Boolean = false
 ) {
     /** The playable tracks in this result page, in display order. */
     val songs: List<Song>
@@ -118,6 +134,7 @@ class MusicViewModel(
 ) : ViewModel() {
     private companion object {
         const val TAG = "MusicVM"
+        const val RELOAD_DEDUPE_MS = 2_500L
     }
 
     private val _state = MutableStateFlow(MusicUiState())
@@ -135,19 +152,79 @@ class MusicViewModel(
     private var moodJob: Job? = null
     private var accountJob: Job? = null
     private var curationJob: Job? = null
+    private var reloadJob: Job? = null
+
+    /** The account the last reload was for, and when, so the same switch is not loaded twice. */
+    private var lastReloadAccount: String? = null
+    private var lastReloadAt = 0L
+
+    /** Set when the account changed: the cached picks belong to the other account and must not flash. */
+    private var skipCachedCuration = false
+    private var curationAgain = false
+
+    /** The online rows of the current search, kept apart from rows other sources add. */
+    private var onlineRows: List<SearchResult> = emptyList()
 
     init {
-        MusicLibrary.init(context)
-        MusicListeningStore.init(context)
-        MusicAccountRepository.init(context)
-        MusicAddonRegistry.init(context)
+        MusicLoadTimer.attach(context)
+        // Each of these reads its saved data on the main thread; the timer says which one is slow.
+        MusicLoadTimer.time("init MusicLibrary") { MusicLibrary.init(context) }
+        MusicLoadTimer.time("init MusicListeningStore") { MusicListeningStore.init(context) }
+        MusicLoadTimer.time("init MusicTasteSignals") { MusicTasteSignals.init(context) }
+        MusicLoadTimer.time("init MusicGenres") { MusicGenres.init(context) }
+        MusicLoadTimer.time("init MusicAccountRepository") { MusicAccountRepository.init(context) }
+        MusicLoadTimer.time("init MusicAddonRegistry") { MusicAddonRegistry.init(context) }
+        MusicLoadTimer.time("init MusicRecentSearchesStore") { MusicRecentSearchesStore.init(context) }
+        MusicLoadTimer.time("init MusicNavidrome") { MusicNavidrome.init(context) }
+        MusicLoadTimer.time("init MusicWebDav") { MusicWebDav.init(context) }
+        viewModelScope.launch {
+            // Every way the active account can change (the switcher, the Account page, the
+            // YouTube section, a finished sign-in) ends up here.
+            MusicAccountRepository.activeAccountChanges.collect {
+                skipCachedCuration = true
+                reloadForAccount()
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            // Adopts the account that was already signed in as account #1 and loads the liked
+            // songs of the account that is active, before anything is asked of the account.
+            runCatching { MusicAccountRepository.reconcile() }
+        }
+        // the library loads as Music opens, not only when its tab is first visited, so the Liked count is right on Home
+        viewModelScope.launch {
+            if (MusicAccountRepository.isSignedIn()) loadAccountLibrary()
+        }
+        viewModelScope.launch {
+            MusicWebDavIndex.state
+                .map { it.indexing }
+                .distinctUntilChanged()
+                .collect { indexing ->
+                    _state.update { it.copy(search = it.search.copy(webDavIndexing = indexing)) }
+                }
+        }
+        viewModelScope.launch {
+            // Re-read which sources are set up whenever one of them changes.
+            combine(
+                listOf<Flow<Any>>(
+                    MusicAddonRegistry.configs,
+                    MusicNavidrome.config,
+                    MusicWebDav.config,
+                    LocalMusicRepository.tracks,
+                    MusicLibrary.liked,
+                    MusicLibrary.playlists,
+                    MusicDownloads.state,
+                )
+            ) { 0 }
+                .collect { refreshSearchSources() }
+        }
         viewModelScope.launch {
             combine(
                 MusicLibrary.liked,
                 MusicLibrary.playlists,
                 MusicListeningStore.revision,
-            ) { liked, playlists, revision ->
-                listOf(liked.hashCode(), playlists.hashCode(), revision.hashCode())
+                MusicTasteSignals.revision,
+            ) { liked, playlists, revision, taste ->
+                listOf(liked.hashCode(), playlists.hashCode(), revision.hashCode(), taste.hashCode())
             }
                 .distinctUntilChanged()
                 .debounce(250L)
@@ -156,38 +233,57 @@ class MusicViewModel(
         loadHome()
     }
 
-    /** Shows the last good set immediately and only refreshes after its cache goes stale. */
+    /**
+     * Shows the last good set immediately and only refreshes after it goes stale. A change that arrives during a
+     * build does not restart it: it is looked at once the build is done, so a long import cannot keep Home waiting.
+     */
     private fun loadCuration() {
-        MusicCurator.loadCached(context)?.let { cached ->
-            _state.update { it.copy(home = it.home.copy(curation = cached)) }
+        val fresh = skipCachedCuration
+        skipCachedCuration = false
+        if (!fresh && curationJob?.isActive == true) {
+            curationAgain = true
+            return
         }
         curationJob?.cancel()
+        curationAgain = false
         curationJob = viewModelScope.launch {
-            val liked = MusicLibrary.liked.value
-            val recents = MusicLibrary.recents.value
-            val playlists = MusicLibrary.playlists.value
-            val fingerprint = withContext(Dispatchers.Default) {
-                MusicCurator.fingerprint(liked, recents, playlists)
+            refreshCuration(fresh)
+            while (curationAgain) {
+                curationAgain = false
+                refreshCuration(fresh = false)
             }
-            val cached = MusicCurator.loadCached(context)
-            if (cached != null && !MusicCurator.isStale(cached, fingerprint)) {
-                _state.update {
-                    it.copy(home = it.home.copy(curation = cached, curationLoading = false))
-                }
-                return@launch
+        }
+    }
+
+    /** With [fresh] (another account is active) the saved set is neither shown nor kept. */
+    private suspend fun refreshCuration(fresh: Boolean) {
+        // The saved curation is a file read and a parse, so it is done off the main thread: on it, every like
+        // or unlike froze the screen for a moment when this ran.
+        val cached = withContext(Dispatchers.IO) { MusicCurator.loadCached(context) }
+        if (!fresh && cached != null) {
+            _state.update { it.copy(home = it.home.copy(curation = cached.withoutKids())) }
+        }
+        val liked = MusicLibrary.liked.value
+        val recents = MusicLibrary.recents.value
+        val playlists = MusicLibrary.playlists.value
+        val fingerprint = withContext(Dispatchers.Default) {
+            MusicCurator.fingerprint(liked, recents, playlists)
+        }
+        if (!fresh && cached != null && !MusicCurator.isStale(cached, fingerprint)) {
+            _state.update { it.copy(home = it.home.copy(curationLoading = false)) }
+            return
+        }
+        _state.update { it.copy(home = it.home.copy(curationLoading = true)) }
+        val built = withContext(Dispatchers.IO) {
+            runCatching { MusicCurator.build(liked, recents, playlists) }.getOrNull()
+        }
+        if (built != null && (!built.isEmpty || cached == null)) {
+            withContext(Dispatchers.IO) { MusicCurator.save(context, built) }
+            _state.update {
+                it.copy(home = it.home.copy(curation = built.withoutKids(), curationLoading = false))
             }
-            _state.update { it.copy(home = it.home.copy(curationLoading = true)) }
-            val built = withContext(Dispatchers.IO) {
-                runCatching { MusicCurator.build(liked, recents, playlists) }.getOrNull()
-            }
-            if (built != null && (!built.isEmpty || cached == null)) {
-                MusicCurator.save(context, built)
-                _state.update {
-                    it.copy(home = it.home.copy(curation = built, curationLoading = false))
-                }
-            } else {
-                _state.update { it.copy(home = it.home.copy(curationLoading = false)) }
-            }
+        } else {
+            _state.update { it.copy(home = it.home.copy(curationLoading = false)) }
         }
     }
 
@@ -197,15 +293,21 @@ class MusicViewModel(
         if (_state.value.tab == tab) return
         _state.update { it.copy(tab = tab) }
         when (tab) {
-            MusicTab.HOME -> if (_state.value.home.shelves.isEmpty() && _state.value.home.error == null) {
-                loadHome()
+            MusicTab.HOME -> {
+                loadCuration()
+                if (_state.value.home.shelves.isEmpty() && _state.value.home.error == null) loadHome()
             }
             MusicTab.EXPLORE -> if (_state.value.explore.sections.isEmpty() &&
                 _state.value.explore.error == null
             ) {
                 loadExplore()
             }
-            MusicTab.SEARCH -> Unit
+            // the moods and genres Explore used to show live in Search now
+            MusicTab.SEARCH -> if (_state.value.explore.sections.isEmpty() &&
+                _state.value.explore.error == null
+            ) {
+                loadExplore()
+            }
             MusicTab.LIBRARY -> loadAccountLibrary()
             MusicTab.LOCAL -> Unit
         }
@@ -217,7 +319,8 @@ class MusicViewModel(
         homeJob?.cancel()
         homeJob = viewModelScope.launch {
             _state.update { it.copy(home = it.home.copy(loading = true, error = null)) }
-            val signedIn = MusicAccountRepository.isSignedIn()
+            val signedIn = MusicLoadTimer.time("isSignedIn") { MusicAccountRepository.isSignedIn() }
+            val homeStart = android.os.SystemClock.elapsedRealtime()
             val personal = if (signedIn) {
                 withContext(Dispatchers.IO) {
                     runCatching { MusicAccountRepository.home() }.getOrNull()
@@ -225,13 +328,14 @@ class MusicViewModel(
             } else {
                 null
             }
+            MusicLoadTimer.note("account home request", android.os.SystemClock.elapsedRealtime() - homeStart)
             if (personal != null) {
                 android.util.Log.i(TAG, "account home: ${personal.size} shelves")
                 _state.update {
                     it.copy(
                         home = it.home.copy(
                             loading = false,
-                            shelves = personal,
+                            shelves = MusicFilters.withoutKids(personal),
                             continuation = null,
                             error = null,
                             account = true
@@ -240,7 +344,9 @@ class MusicViewModel(
                 }
                 return@launch
             }
+            val publicStart = android.os.SystemClock.elapsedRealtime()
             val result = withContext(Dispatchers.IO) { YtMusicRepository.home() }
+            MusicLoadTimer.note("public home request", android.os.SystemClock.elapsedRealtime() - publicStart)
             result.fold(
                 onSuccess = { feed ->
                     android.util.Log.i(TAG, "home: ${feed.shelves.size} shelves")
@@ -248,7 +354,7 @@ class MusicViewModel(
                         it.copy(
                             home = it.home.copy(
                                 loading = false,
-                                shelves = feed.shelves.filter { shelf -> shelf.items.isNotEmpty() },
+                                shelves = MusicFilters.withoutKids(feed.shelves).filter { shelf -> shelf.items.isNotEmpty() },
                                 continuation = feed.continuation,
                                 error = null,
                                 account = false
@@ -288,7 +394,7 @@ class MusicViewModel(
                             home = it.home.copy(
                                 loadingMore = false,
                                 shelves = it.home.shelves +
-                                    feed.shelves.filter { shelf ->
+                                    MusicFilters.withoutKids(feed.shelves).filter { shelf ->
                                         shelf.items.isNotEmpty() && shelf.title !in seen
                                     },
                                 continuation = feed.continuation
@@ -303,11 +409,41 @@ class MusicViewModel(
         }
     }
 
-    /** Reloads both halves after a sign-in, sign-out or account switch. */
+    /**
+     * Reloads everything that depends on the account after a sign-in, sign-out or account
+     * switch: Home, the library (likes and playlists), the picks and mixes built from the
+     * account's likes. What the previous account showed is cleared first, so two accounts'
+     * libraries never appear together. Local playlists, downloads and recents are device-wide
+     * and stay.
+     */
     fun reloadForAccount() {
-        MusicAccountRepository.invalidate()
-        loadHome()
-        loadAccountLibrary()
+        reloadJob?.cancel()
+        reloadJob = viewModelScope.launch {
+            val accounts = withContext(Dispatchers.IO) { MusicAccountRepository.reconcile() }
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (accounts.activeId == lastReloadAccount && now - lastReloadAt < RELOAD_DEDUPE_MS) {
+                return@launch
+            }
+            lastReloadAccount = accounts.activeId
+            lastReloadAt = now
+            MusicAccountRepository.invalidate()
+            _state.update {
+                it.copy(
+                    home = it.home.copy(
+                        loading = true,
+                        shelves = emptyList(),
+                        continuation = null,
+                        error = null,
+                        account = false,
+                        curation = MusicCuration(),
+                        curationLoading = false
+                    ),
+                    accountLibrary = MusicAccountLibraryState(signedIn = accounts.activeId != null)
+                )
+            }
+            loadHome()
+            loadAccountLibrary()
+        }
     }
 
     /** Pulls likes and playlists again without reloading the whole Music home. */
@@ -331,6 +467,17 @@ class MusicViewModel(
         }
         accountJob?.cancel()
         accountJob = viewModelScope.launch {
+            // What loaded last time shows at once, so Library and the Liked count are not empty on every cold start.
+            val accountId = withContext(Dispatchers.IO) { runCatching { MusicAccountRepository.activeAccountId() }.getOrNull() }
+            val current = _state.value.accountLibrary
+            if (current.liked.isEmpty() && current.playlists.isEmpty()) {
+                val saved = withContext(Dispatchers.IO) { MusicAccountLibraryCache.load(context, accountId) }
+                if (saved != null) {
+                    _state.update {
+                        it.copy(accountLibrary = saved.copy(loading = true))
+                    }
+                }
+            }
             _state.update {
                 it.copy(
                     accountLibrary = it.accountLibrary.copy(
@@ -342,6 +489,21 @@ class MusicViewModel(
             }
             val result = withContext(Dispatchers.IO) {
                 MusicAccountRepository.library()
+            }
+            result.onSuccess { library ->
+                withContext(Dispatchers.IO) {
+                    MusicAccountLibraryCache.save(context, accountId, library.liked, library.playlists)
+                }
+                // the songs in those playlists are brought into Liked in the background, a few playlists at a time
+                viewModelScope.launch(Dispatchers.IO) {
+                    MusicPlaylistLikedSync.run(context, accountId, library.playlists)
+                }
+                // what the YouTube sync page asks to keep in step runs once a launch, when this is on
+                MusicYtSync.syncOnLaunch(context)
+                // every playlist's songs are read ahead and kept, so each opens at once
+                viewModelScope.launch(Dispatchers.IO) {
+                    MusicPlaylistSongsCache.prefetch(context, accountId, library.playlists)
+                }
             }
             result.fold(
                 onSuccess = { library ->
@@ -381,6 +543,7 @@ class MusicViewModel(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             addonSearchJob?.cancel()
+            onlineRows = emptyList()
             _state.update {
                 it.copy(
                     search = it.search.copy(
@@ -395,12 +558,18 @@ class MusicViewModel(
         searchJob?.cancel()
         searchMoreJob?.cancel()
         addonSearchJob?.cancel()
+        onlineRows = emptyList()
+        MusicRecentSearchesStore.recordQuery(trimmed)
+        val source = _state.value.search.source
+        val filter = _state.value.search.filter
+        val usesOnline = MusicSearchScope.usesOnline(source)
         _state.update {
             it.copy(
                 search = it.search.copy(
                     query = trimmed,
                     submitted = true,
                     loading = true,
+                    loadingMore = false,
                     rows = emptyList(),
                     addonRows = emptyList(),
                     continuation = null,
@@ -409,21 +578,22 @@ class MusicViewModel(
                 )
             )
         }
-        searchAddons(trimmed, _state.value.search.filter)
+        searchExtraSources(trimmed, filter, source, onlinePending = usesOnline)
+        if (!usesOnline) return
         searchJob = viewModelScope.launch {
-            val filter = _state.value.search.filter
             val result = withContext(Dispatchers.IO) {
                 YtMusicRepository.searchPage(trimmed, filter)
             }
             result.fold(
                 onSuccess = { page ->
                     android.util.Log.i(TAG, "search '$trimmed': ${page.rows.size} rows")
+                    if (isCurrentSearch(trimmed, filter, source)) onlineRows = page.rows
                     _state.update {
-                        if (it.search.query != trimmed || it.search.filter != filter) it
+                        if (!it.isCurrentSearch(trimmed, filter, source)) it
                         else it.copy(
                             search = it.search.copy(
                                 loading = false,
-                                rows = it.search.addonRows + page.rows,
+                                rows = MusicSearchScope.mergeRows(it.search.addonRows, onlineRows),
                                 continuation = page.continuation,
                                 error = null
                             )
@@ -432,7 +602,7 @@ class MusicViewModel(
                 },
                 onFailure = { error ->
                     _state.update {
-                        if (it.search.query != trimmed || it.search.filter != filter) it
+                        if (!it.isCurrentSearch(trimmed, filter, source)) it
                         else it.copy(
                             search = it.search.copy(
                                 loading = false,
@@ -445,27 +615,81 @@ class MusicViewModel(
         }
     }
 
+    private fun isCurrentSearch(query: String, filter: SearchFilter, source: MusicSearchSource): Boolean =
+        _state.value.isCurrentSearch(query, filter, source)
+
+    private fun MusicUiState.isCurrentSearch(
+        query: String,
+        filter: SearchFilter,
+        source: MusicSearchSource
+    ): Boolean = search.query == query && search.filter == filter && search.source == source
+
     /**
-     * Addon results arrive independently of YouTube's, so a slow addon never delays the normal
-     * catalogue. Only songs and the combined view ask for them; albums and artists are YouTube-only.
+     * Rows from every source other than the online catalog: the user's addons, the library, files on
+     * the phone and a Navidrome server. Each source reports on its own, so a slow one never delays the
+     * rest. The songs and combined views ask all of them; Navidrome also answers the albums and artists
+     * filters, and playlists are online-only.
+     * When the online catalog is not part of the search, the last source to finish ends the loading.
      */
-    private fun searchAddons(query: String, filter: SearchFilter) {
-        if (filter != SearchFilter.ALL && filter != SearchFilter.SONGS) return
-        if (MusicAddonRegistry.configs.value.none { it.enabled }) return
+    private fun searchExtraSources(
+        query: String,
+        filter: SearchFilter,
+        source: MusicSearchSource,
+        onlinePending: Boolean
+    ) {
+        val sources = MusicSearchScope
+            .extraSources(source, _state.value.search.availableSources)
+            .filter { MusicSearchScope.extraSourceAnswers(it, filter) }
+        if (sources.isEmpty()) {
+            if (!onlinePending) {
+                _state.update {
+                    if (!it.isCurrentSearch(query, filter, source)) it
+                    else it.copy(search = it.search.copy(loading = false))
+                }
+            }
+            return
+        }
+        // The albums and artists filters are about those rows, so Navidrome gives its full page there.
+        val limit = if (source == MusicSearchSource.EVERYWHERE &&
+            filter != SearchFilter.ALBUMS && filter != SearchFilter.ARTISTS
+        ) {
+            MusicSearchScope.EverywhereLimit
+        } else {
+            MusicSearchScope.ScopedLimit
+        }
         addonSearchJob = viewModelScope.launch {
-            val hits = withContext(Dispatchers.IO) { MusicAddonRegistry.search(query) }
-            val rows = hits.map { SearchResult.Track(it.track.toSong(it.config)) }
-            _state.update { current ->
-                if (current.search.query != query || current.search.filter != filter) current
-                else {
-                    val old = current.search.addonRows
-                    val youtubeRows = current.search.rows.filterNot { row -> old.any { it == row } }
-                    current.copy(
-                        search = current.search.copy(
-                            addonRows = rows,
-                            rows = rows + youtubeRows
-                        )
-                    )
+            val found = HashMap<MusicSearchSource, List<SearchResult>>()
+            coroutineScope {
+                sources.forEach { extra ->
+                    launch {
+                        val rows = try {
+                            withContext(Dispatchers.IO) {
+                                MusicSearchSources.search(context, extra, query, limit, filter)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            android.util.Log.w(TAG, "search in $extra failed: ${error.message}")
+                            emptyList()
+                        }
+                        found[extra] = rows
+                        val extraRows = MusicSearchScope.extraOrder.flatMap { found[it].orEmpty() }
+                        _state.update { current ->
+                            if (!current.isCurrentSearch(query, filter, source)) current
+                            else current.copy(
+                                search = current.search.copy(
+                                    addonRows = extraRows,
+                                    rows = MusicSearchScope.mergeRows(extraRows, onlineRows)
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            if (!onlinePending) {
+                _state.update {
+                    if (!it.isCurrentSearch(query, filter, source)) it
+                    else it.copy(search = it.search.copy(loading = false))
                 }
             }
         }
@@ -476,6 +700,31 @@ class MusicViewModel(
         _state.update { it.copy(search = it.search.copy(filter = filter)) }
         val query = _state.value.search.query.trim()
         if (query.isNotEmpty() && _state.value.search.submitted) submitSearch(query)
+    }
+
+    /**
+     * Scopes the search to one source, or back to Everywhere. A source that is not set up is ignored.
+     * With a search on screen it runs again against the new scope.
+     */
+    fun setSearchSource(source: MusicSearchSource) {
+        val current = _state.value.search
+        if (current.source == source) return
+        if (source !in current.availableSources) return
+        _state.update { it.copy(search = it.search.copy(source = source)) }
+        val query = _state.value.search.query.trim()
+        if (query.isNotEmpty() && _state.value.search.submitted) submitSearch(query)
+    }
+
+    /** Works out which sources are set up and drops a scope that no longer is. */
+    private fun refreshSearchSources() {
+        val available = MusicSearchSources.available(context)
+        // A WebDAV server that is set up gets its search index built, or rebuilt once it is a day old.
+        if (MusicSearchSource.WEBDAV in available) MusicWebDavIndex.ensureFresh(context)
+        _state.update {
+            val selected = if (it.search.source in available) it.search.source else MusicSearchSource.EVERYWHERE
+            if (it.search.availableSources == available && it.search.source == selected) it
+            else it.copy(search = it.search.copy(availableSources = available, source = selected))
+        }
     }
 
     fun loadMoreSearch() {
@@ -491,11 +740,12 @@ class MusicViewModel(
             }
             result.fold(
                 onSuccess = { page ->
+                    onlineRows = onlineRows + page.rows
                     _state.update {
                         it.copy(
                             search = it.search.copy(
                                 loadingMore = false,
-                                rows = it.search.rows + page.rows,
+                                rows = MusicSearchScope.mergeRows(it.search.addonRows, onlineRows),
                                 continuation = page.continuation
                             )
                         )
@@ -538,6 +788,10 @@ class MusicViewModel(
         if (browseId.isBlank()) return
         if (browseId.startsWith("account:")) {
             openAccountDetail(browseId, title, subtitle, thumbnailUrl, type)
+            return
+        }
+        if (MusicNavidromeIds.isNavidromeBrowseId(browseId)) {
+            openNavidromeDetail(browseId, title, subtitle, thumbnailUrl)
             return
         }
         detailJob?.cancel()
@@ -715,6 +969,22 @@ class MusicViewModel(
             )
         }
         detailJob = viewModelScope.launch {
+            val playlistId = browseId.removePrefix("account:playlist:").takeIf { browseId.startsWith("account:playlist:") }
+            val accountId = if (playlistId == null) null else {
+                withContext(Dispatchers.IO) { runCatching { MusicAccountRepository.activeAccountId() }.getOrNull() }
+            }
+            // what was read last time is shown at once, and the fresh list replaces it when it arrives
+            var shownSaved = false
+            if (playlistId != null) {
+                val saved = withContext(Dispatchers.IO) { MusicPlaylistSongsCache.load(context, accountId, playlistId) }
+                if (saved != null) {
+                    shownSaved = true
+                    _state.update {
+                        if (it.detail.browseId != browseId) it
+                        else it.copy(detail = it.detail.copy(loading = false, songs = saved))
+                    }
+                }
+            }
             val result = withContext(Dispatchers.IO) {
                 when {
                     browseId.startsWith("account:playlist:") ->
@@ -728,11 +998,117 @@ class MusicViewModel(
             }
             result.fold(
                 onSuccess = { songs ->
+                    if (playlistId != null) {
+                        withContext(Dispatchers.IO) { MusicPlaylistSongsCache.save(context, accountId, playlistId, songs) }
+                    }
                     _state.update {
                         if (it.detail.browseId != browseId) it
                         else it.copy(
                             detail = it.detail.copy(loading = false, songs = songs)
                         )
+                    }
+                },
+                onFailure = { error ->
+                    // a playlist already shown from the saved copy stays as it is; only an empty page shows the error
+                    if (shownSaved) return@fold
+                    _state.update {
+                        if (it.detail.browseId != browseId) it
+                        else it.copy(
+                            detail = it.detail.copy(
+                                loading = false,
+                                error = error.message ?: "Couldn't open this page."
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    /**
+     * Fills the normal detail page from a Navidrome server: "navidrome:album:<id>" is an album and its
+     * songs, "navidrome:artist:<id>" an artist with their top songs and an Albums shelf whose items open
+     * the album pages. Cover art URLs are signed the same way song covers are.
+     */
+    private fun openNavidromeDetail(
+        browseId: String,
+        title: String,
+        subtitle: String,
+        thumbnailUrl: String?
+    ) {
+        val albumId = MusicNavidromeIds.albumIdOf(browseId)
+        val artistId = MusicNavidromeIds.artistIdOf(browseId)
+        val type = if (artistId != null) BrowseType.ARTIST else BrowseType.ALBUM
+        detailJob?.cancel()
+        detailMoreJob?.cancel()
+        _state.update {
+            it.copy(
+                detail = MusicDetailState(
+                    open = true,
+                    loading = true,
+                    browseId = browseId,
+                    title = title,
+                    subtitle = subtitle,
+                    thumbnailUrl = thumbnailUrl,
+                    type = type
+                )
+            )
+        }
+        detailJob = viewModelScope.launch {
+            val albumsLabel = runCatching { getString(Res.string.music_search_section_albums) }
+                .getOrDefault("Albums")
+            val result: Result<MusicDetailState> = withContext(Dispatchers.IO) {
+                val config = MusicNavidrome.config.value
+                when {
+                    albumId != null -> MusicNavidrome.album(albumId).mapCatching { detail ->
+                        check(detail.songs.isNotEmpty() || detail.album.name.isNotBlank()) {
+                            "Navidrome has no album with that id."
+                        }
+                        MusicDetailState(
+                            open = true,
+                            loading = false,
+                            browseId = browseId,
+                            title = detail.album.name.ifBlank { title },
+                            subtitle = MusicNavidromeParser.albumSubtitle(
+                                detail.album.artist.ifBlank { subtitle },
+                                detail.album.year
+                            ),
+                            thumbnailUrl = MusicNavidrome.coverUrl(config, detail.album.coverArt) ?: thumbnailUrl,
+                            type = BrowseType.ALBUM,
+                            songs = detail.songs
+                        )
+                    }
+                    artistId != null -> MusicNavidrome.artist(artistId).map { detail ->
+                        val albums = detail.albums.map { album ->
+                            ShelfItem(
+                                title = album.name.ifBlank { "Unknown album" },
+                                subtitle = MusicNavidromeParser.albumSubtitle("", album.year),
+                                thumbnailUrl = MusicNavidrome.coverUrl(config, album.coverArt),
+                                videoId = null,
+                                browseId = MusicNavidromeIds.albumBrowseId(album.id)
+                            )
+                        }
+                        MusicDetailState(
+                            open = true,
+                            loading = false,
+                            browseId = browseId,
+                            title = detail.artist.name.ifBlank { title },
+                            subtitle = subtitle,
+                            thumbnailUrl = MusicNavidrome.coverUrl(config, detail.artist.coverArt)
+                                ?: thumbnailUrl,
+                            type = BrowseType.ARTIST,
+                            songs = detail.topSongs,
+                            sections = if (albums.isEmpty()) emptyList() else listOf(HomeShelf(albumsLabel, albums))
+                        )
+                    }
+                    else -> Result.failure(IllegalArgumentException("Unknown Navidrome page"))
+                }
+            }
+            result.fold(
+                onSuccess = { detail ->
+                    _state.update {
+                        if (it.detail.browseId != browseId) it
+                        else it.copy(detail = detail)
                     }
                 },
                 onFailure = { error ->
@@ -752,7 +1128,7 @@ class MusicViewModel(
 
     fun loadMoreDetail() {
         val current = _state.value.detail
-        if (current.browseId.startsWith("account:")) return
+        if (current.browseId.startsWith("account:") || MusicNavidromeIds.isNavidromeBrowseId(current.browseId)) return
         val token = current.continuation ?: return
         if (current.loading || current.loadingMore || !current.open) return
         detailMoreJob?.cancel()

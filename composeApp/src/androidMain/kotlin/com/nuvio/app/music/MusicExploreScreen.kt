@@ -1,10 +1,9 @@
 package com.nuvio.app.music
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,37 +13,38 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import com.nuvio.app.music.engine.data.model.HomeShelf
 import com.nuvio.app.music.engine.data.model.MoodGenre
 import com.nuvio.app.music.engine.data.model.ShelfItem
@@ -52,6 +52,11 @@ import com.nuvio.app.music.engine.data.model.Song
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Explore: the weekly picks, new releases and artists to try, then the moods and genres as a grid
+ * of flat charcoal cards. Tapping a mood opens it as its own page with a back button. Every state
+ * (loading, error, empty) is a card under the same 32 sp title.
+ */
 @Composable
 internal fun MusicExploreScreen(
     state: MusicExploreState,
@@ -69,31 +74,22 @@ internal fun MusicExploreScreen(
 ) {
     val selected = state.selected
     if (selected == null) {
-        when {
-            state.loading && state.sections.isEmpty() && curation.isEmpty -> MusicLoading(modifier.fillMaxSize())
-            state.error != null && state.sections.isEmpty() && curation.isEmpty ->
-                MusicErrorState(state.error, onRetry, modifier)
-            state.sections.isEmpty() && curation.isEmpty -> MusicEmptyState(
-                title = stringResource(Res.string.music_ui_nothing_to_explore),
-                message = stringResource(Res.string.music_ui_the_music_service_didn_t_send_any_moods_or_genres),
-                modifier = modifier
-            )
-            else -> MoodList(
-                state = state,
-                curation = curation,
-                curationLoading = curationLoading,
-                onMoodClick = onMoodClick,
-                onPlayCurated = onPlayCurated,
-                onOpenRelease = onOpenRelease,
-                onOpenArtist = onOpenArtist,
-                modifier = modifier
-            )
-        }
+        MoodList(
+            state = state,
+            curation = curation,
+            curationLoading = curationLoading,
+            onMoodClick = onMoodClick,
+            onRetry = onRetry,
+            onPlayCurated = onPlayCurated,
+            onOpenRelease = onOpenRelease,
+            onOpenArtist = onOpenArtist,
+            modifier = modifier
+        )
     } else {
         MoodDetail(
             state = state,
             onBack = onMoodBack,
-            onRetry = { selected?.let(onMoodClick) },
+            onRetry = { onMoodClick(selected) },
             onShelfItemClick = onShelfItemClick,
             onPlayShelfItem = onPlayShelfItem,
             modifier = modifier
@@ -107,6 +103,7 @@ private fun MoodList(
     curation: MusicCuration,
     curationLoading: Boolean,
     onMoodClick: (MoodGenre) -> Unit,
+    onRetry: () -> Unit,
     onPlayCurated: (List<Song>, Int) -> Unit,
     onOpenRelease: (MusicRelease) -> Unit,
     onOpenArtist: (MusicRelatedArtist) -> Unit,
@@ -114,30 +111,82 @@ private fun MoodList(
 ) {
     val firstMoodFocus = remember { FocusRequester() }
     val screenWidth = LocalConfiguration.current.screenWidthDp
-    val columns = if (screenWidth < 600) 2 else 3
-    val gridPadding = if (screenWidth < 600) 16.dp else 26.dp
+    val columns = (screenWidth / 180).coerceIn(2, 5)
     val artistLabel = stringResource(Res.string.music_ui_artist)
+    val moodsLabel = stringResource(Res.string.music_pg_moods_genres)
+    val nothingYet = state.sections.isEmpty() && curation.isEmpty
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp + LocalMusicListBottomInset.current)
     ) {
         item(key = "explore-header") {
-            ExploreHeader()
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                PgTitle(stringResource(Res.string.music_tab_explore))
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(Res.string.music_ui_moods_moments_and_genres_for_every_listening_room),
+                    color = MusicPalette.textSecondary,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+            }
         }
+
+        when {
+            state.loading && nothingYet -> item(key = "explore-loading") {
+                PgLoadingCard(
+                    title = stringResource(Res.string.music_pg_explore_loading_title),
+                    body = stringResource(Res.string.music_pg_explore_loading_body),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                )
+            }
+            state.error != null && nothingYet -> item(key = "explore-error") {
+                PgStateCard(
+                    title = stringResource(Res.string.music_pg_explore_error_title),
+                    body = state.error,
+                    tone = PgTone.Error,
+                    live = true,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                ) {
+                    PgPill(
+                        label = stringResource(Res.string.whats_new_retry),
+                        icon = Icons.Default.Refresh,
+                        main = true,
+                        onClick = onRetry
+                    )
+                }
+            }
+            nothingYet -> item(key = "explore-empty") {
+                PgStateCard(
+                    title = stringResource(Res.string.music_ui_nothing_to_explore),
+                    body = stringResource(Res.string.music_ui_the_music_service_didn_t_send_any_moods_or_genres),
+                    icon = Icons.Default.Explore,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                ) {
+                    PgPill(
+                        label = stringResource(Res.string.whats_new_retry),
+                        icon = Icons.Default.Refresh,
+                        onClick = onRetry
+                    )
+                }
+            }
+            else -> Unit
+        }
+
         curation.discoverWeekly?.let { weekly ->
             item(key = "curated-discover-weekly") {
-                val title = stringResource(Res.string.music_discover_weekly)
+                val title = stringResource(Res.string.music_pg_weekly_picks)
                 MusicShelfRow(
                     shelf = curatedSongShelf(title, weekly.tracks, weekly.artists.joinToString(" · ")),
-                    compact = screenWidth < 600,
+                    compact = true,
+                    topPadding = 22.dp,
                     onItemClick = { _, index -> onPlayCurated(weekly.tracks, index) }
                 )
             }
         }
         if (curation.releaseRadar.isNotEmpty()) {
             item(key = "curated-release-radar") {
-                val title = stringResource(Res.string.music_discover_release_radar)
+                val title = stringResource(Res.string.music_pg_new_releases)
                 MusicShelfRow(
                     shelf = HomeShelf(
                         title = title,
@@ -151,14 +200,15 @@ private fun MoodList(
                             )
                         }
                     ),
-                    compact = screenWidth < 600,
+                    compact = true,
+                    topPadding = 22.dp,
                     onItemClick = { _, index -> curation.releaseRadar.getOrNull(index)?.let(onOpenRelease) }
                 )
             }
         }
         if (curation.fansAlsoLike.isNotEmpty()) {
             item(key = "curated-fans-also-like") {
-                val title = stringResource(Res.string.music_discover_fans_also_like)
+                val title = stringResource(Res.string.music_pg_artists_to_try)
                 MusicShelfRow(
                     shelf = HomeShelf(
                         title = title,
@@ -172,7 +222,8 @@ private fun MoodList(
                             )
                         }
                     ),
-                    compact = screenWidth < 600,
+                    compact = true,
+                    topPadding = 22.dp,
                     onItemClick = { _, index -> curation.fansAlsoLike.getOrNull(index)?.let(onOpenArtist) }
                 )
             }
@@ -182,48 +233,42 @@ private fun MoodList(
                 Text(
                     text = stringResource(Res.string.music_discover_refreshing),
                     color = MusicPalette.textMuted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 26.dp)
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)
                 )
             }
         }
-        itemsIndexed(
-            items = state.sections,
-            key = { index, section -> "${section.title}#$index" }
-        ) { sectionIndex, section ->
-            Column {
-                // The mockup goes straight from the screen head into the mood grid. Keep the
-                // label only when the server actually returns several groups.
-                if (state.sections.size > 1) {
-                    MusicSectionHeader(title = section.title)
-                    Spacer(Modifier.height(10.dp))
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    section.items.chunked(columns).forEachIndexed { rowIndex, row ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = gridPadding),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            row.forEachIndexed { columnIndex, mood ->
-                                val absoluteIndex = rowIndex * columns + columnIndex
-                                MoodTile(
-                                    mood = mood,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .then(
-                                            if (sectionIndex == 0 && absoluteIndex == 0) {
-                                                Modifier.focusRequester(firstMoodFocus)
-                                            } else {
-                                                Modifier
-                                            }
-                                        ),
-                                    onClick = { onMoodClick(mood) }
-                                )
-                            }
-                            repeat(columns - row.size) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
+
+        state.sections.forEachIndexed { sectionIndex, section ->
+            item(key = "mood-label-$sectionIndex#${section.title}") {
+                PgSectionLabel(
+                    text = if (state.sections.size > 1) section.title else moodsLabel,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
+            val rows = section.items.chunked(columns)
+            itemsIndexed(
+                items = rows,
+                key = { rowIndex, _ -> "mood-row-$sectionIndex-$rowIndex" }
+            ) { rowIndex, row ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    row.forEachIndexed { columnIndex, mood ->
+                        val first = sectionIndex == 0 && rowIndex == 0 && columnIndex == 0
+                        MoodTile(
+                            mood = mood,
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(if (first) Modifier.focusRequester(firstMoodFocus) else Modifier),
+                            onClick = { onMoodClick(mood) }
+                        )
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -246,96 +291,74 @@ private fun curatedSongShelf(title: String, songs: List<Song>, subtitle: String 
     }
 )
 
-@Composable
-private fun ExploreHeader() {
-    val compact = LocalConfiguration.current.screenWidthDp < 600
-    Column(
-        Modifier.fillMaxWidth().padding(
-            start = if (compact) 24.dp else 26.dp,
-            end = if (compact) 14.dp else 26.dp
-        )
-    ) {
-        Text(
-            text = stringResource(Res.string.music_tab_explore),
-            color = MusicPalette.text,
-            fontFamily = MusicDisplay,
-            fontSize = if (compact) 30.sp else 40.sp,
-            lineHeight = if (compact) 32.sp else 43.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(5.dp))
-        Text(
-            text = stringResource(Res.string.music_ui_moods_moments_and_genres_for_every_listening_room),
-            color = MusicPalette.textSecondary,
-            fontSize = if (compact) 13.sp else 14.sp
-        )
-    }
-}
-
+/**
+ * One mood or genre: a flat charcoal card with an icon tile (the category's cover, or its own
+ * colour with a note) and the name. The category's colour lives only in the tile.
+ */
 @Composable
 private fun MoodTile(
     mood: MoodGenre,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (focused) 1.04f else 1f,
-        animationSpec = tween(140),
-        label = stringResource(Res.string.music_ui_moodtilescale)
-    )
+    val interaction = remember { MutableInteractionSource() }
     val base = mood.stripeColor?.let { Color(it) } ?: MusicPalette.accentPurple
-    // YouTube's stripe colours range from near-black to pale yellow. Keep every tile
-    // recognisably its own hue, but pull the whole set toward ink so the title can stay white.
-    val light = lerp(base, MusicPalette.background, 0.46f)
-    val dark = lerp(base, MusicPalette.background, 0.64f)
-    val shape = RoundedCornerShape(15.dp)
-    val background = Brush.linearGradient(listOf(light, dark))
-    Box(
+    val tileFill = lerp(PgTileFill, base, 0.5f)
+    val shape = RoundedCornerShape(musicCorner(24.dp))
+    val openLabel = stringResource(Res.string.music_pg_open_mood, mood.title)
+    Row(
         modifier
-            .height(109.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .heightIn(min = 72.dp)
+            .musicPressScale(interaction, 0.96f)
             .clip(shape)
-            .background(background)
-            .border(
-                width = if (focused) 3.dp else 1.dp,
-                color = if (focused) Color.White else Color.White.copy(alpha = 0.12f),
-                shape = shape
+            .background(MusicPalette.surface)
+            .pgFocusRing(shape)
+            .semantics {
+                role = Role.Button
+                contentDescription = openLabel
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = onClick
             )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(15.dp)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // The oversized ring is the mockup's quiet visual signature for a mood tile.
         Box(
             Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 34.dp, y = 40.dp)
-                .size(124.dp)
-                .clip(CircleShape)
-                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-        )
+                .size(44.dp)
+                .clip(RoundedCornerShape(musicCorner(14.dp)))
+                .background(tileFill),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!mood.thumbnailUrl.isNullOrBlank()) {
+                MusicArtwork(
+                    url = mood.thumbnailUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 14.dp,
+                    iconSize = 20.dp
+                )
+            } else {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = lerp(base, Color.White, 0.65f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
         Text(
             text = mood.title,
-            color = Color.White,
-            fontFamily = MusicDisplay,
-            fontSize = 22.sp,
-            lineHeight = 24.sp,
+            color = MusicPalette.text,
+            fontSize = 15.sp,
+            lineHeight = 18.sp,
             fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
             maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.TopStart)
-        )
-        Text(
-            text = stringResource(Res.string.music_ui_browse),
-            color = Color.White.copy(alpha = 0.68f),
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-            modifier = Modifier.align(Alignment.BottomStart)
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
     }
 }
@@ -351,65 +374,53 @@ private fun MoodDetail(
 ) {
     val mood = state.selected ?: return
     val backFocus = remember { FocusRequester() }
+    val view = LocalView.current
     LaunchedEffect(mood.browseId) {
-        runCatching { backFocus.requestFocus() }
+        // Only a remote or keyboard needs focus placed for it; on a touch screen it would draw a ring.
+        if (!view.isInTouchMode) runCatching { backFocus.requestFocus() }
     }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 22.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp + LocalMusicListBottomInset.current)
     ) {
         item(key = "mood-header") {
-            Row(
-                Modifier.padding(horizontal = 26.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                var focused by remember { mutableStateOf(false) }
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(if (focused) Color.White else MusicPalette.surfaceRaised)
-                        .border(
-                            2.dp,
-                            if (focused) Color.White else MusicPalette.border,
-                            RoundedCornerShape(50)
-                        )
-                        .focusRequester(backFocus)
-                        .onFocusChanged { focused = it.isFocused }
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.action_back),
-                        tint = if (focused) MusicPalette.background else MusicPalette.text,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    text = mood.title,
-                    color = MusicPalette.text,
-                    fontFamily = MusicDisplay,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-            }
+            PgTopBar(
+                title = mood.title,
+                onBack = onBack,
+                backModifier = Modifier.focusRequester(backFocus),
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
         }
         when {
             state.selectedLoading -> item(key = "mood-loading") {
-                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                    MusicLoading(Modifier.fillMaxSize())
-                }
+                PgLoadingCard(
+                    title = stringResource(Res.string.music_pg_mood_loading_title),
+                    body = stringResource(Res.string.music_pg_explore_loading_body),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                )
             }
             state.selectedError != null -> item(key = "mood-error") {
-                MusicErrorState(
-                    message = state.selectedError,
-                    onRetry = onRetry,
-                    modifier = Modifier.height(260.dp)
+                PgStateCard(
+                    title = stringResource(Res.string.music_pg_mood_error_title),
+                    body = state.selectedError,
+                    tone = PgTone.Error,
+                    live = true,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
+                ) {
+                    PgPill(
+                        label = stringResource(Res.string.whats_new_retry),
+                        icon = Icons.Default.Refresh,
+                        main = true,
+                        onClick = onRetry
+                    )
+                }
+            }
+            state.selectedShelves.isEmpty() -> item(key = "mood-empty") {
+                PgStateCard(
+                    title = stringResource(Res.string.music_pg_mood_empty_title),
+                    body = stringResource(Res.string.music_pg_mood_empty_body),
+                    icon = Icons.Default.MusicNote,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)
                 )
             }
             else -> itemsIndexed(
@@ -418,6 +429,8 @@ private fun MoodDetail(
             ) { _, shelf ->
                 MusicShelfRow(
                     shelf = shelf,
+                    compact = true,
+                    topPadding = 22.dp,
                     onItemClick = { _, index -> onShelfItemClick(shelf, index) }
                 )
             }

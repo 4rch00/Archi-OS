@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_lyrics_tools_translate">Translate</string>
+    <string name="music_lyrics_tools_translating">Translating…</string>
+    <string name="music_lyrics_tools_retry">Try again</string>
+    <string name="music_lyrics_tools_share">Share</string>
+    <string name="music_lyrics_tools_timing">Timing</string>
+    <string name="music_taste_dont_recommend">Don't recommend</string>
+    <string name="music_taste_dont_recommend_done">Won't recommend this song again</string>
+</resources>

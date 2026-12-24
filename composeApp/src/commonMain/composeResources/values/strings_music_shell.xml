@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_section_files">Files</string>
+    <string name="music_shell_sections">Music sections</string>
+    <string name="music_shell_more">More</string>
+    <string name="music_shell_open_player">Open player</string>
+    <string name="music_shell_play">Play</string>
+    <string name="music_shell_pause">Pause</string>
+    <string name="music_shell_next">Next</string>
+
+    <string name="music_lib_albums">Albums</string>
+    <string name="music_lib_artists">Artists</string>
+    <string name="music_lib_songs">Songs</string>
+    <string name="music_lib_downloads">Downloads</string>
+    <string name="music_lib_liked">Liked</string>
+    <string name="music_lib_song_count">%1$d songs</string>
+    <string name="music_lib_song_count_one">1 song</string>
+    <string name="music_lib_album_count">%1$d songs in your library</string>
+    <string name="music_lib_start_empty">Start empty</string>
+    <string name="music_lib_refresh">Refresh</string>
+    <string name="music_lib_sign_in">Sign in</string>
+    <string name="music_lib_shuffle">Shuffle</string>
+    <string name="music_lib_jump_to_letter">Jump to letter</string>
+    <string name="music_lib_empty_title">Nothing here yet</string>
+    <string name="music_lib_empty_liked">Like a song with the heart on the player and it will show up here.</string>
+    <string name="music_lib_empty_albums">Albums fill in as you like songs that belong to one.</string>
+    <string name="music_lib_empty_artists">Artists fill in as you like their songs.</string>
+    <string name="music_lib_empty_songs">Songs you like, play or download are listed here, A to Z.</string>
+    <string name="music_lib_empty_downloads">Download an album or playlist and it will play offline from here.</string>
+    <string name="music_lib_open_downloads">Open Downloads</string>
+    <string name="music_lib_on_device">%1$s on this device</string>
+
+    <string name="music_more_for">For %1$s</string>
+    <string name="music_more_radio_detail">Play more songs like this one</string>
+    <string name="music_more_info">Song info</string>
+    <string name="music_more_info_detail">Format, bitrate and where it comes from</string>
+    <string name="music_more_crossmix_on">On. Blends into the next song.</string>
+    <string name="music_more_crossmix_off">Off. Tap to blend into the next song.</string>
+    <string name="music_more_share_detail">Send a link to the song</string>
+    <string name="music_more_video_detail">Watch the music video</string>
+    <string name="music_more_dnr_detail">Stop suggesting this song. You can undo.</string>
+    <string name="music_undo">Undo</string>
+    <string name="music_more_lyrics_detail">Read along with the song</string>
+    <string name="music_lib_imported">Imported</string>
+    <string name="music_lib_imported_count">%1$d playlists</string>
+    <string name="music_explore_entry_detail">Moods, new releases and artists to try</string>
+    <string name="music_set_sub_party">Listen together with other people</string>
+    <string name="music_set_sub_integrations">Spotify import, WebDAV, Navidrome and more</string>
+    <string name="music_more_add">Add</string>
+    <string name="music_more_downloaded">Downloaded</string>
+    <string name="music_more_dl_detail">Save it to play offline</string>
+    <string name="music_more_dl_done_detail">Plays offline</string>
+    <string name="music_more_settings_detail">Playback, sound and animation</string>
+
+    <string name="music_add_title">Add music</string>
+    <string name="music_add_sub">Bring songs and playlists into your library.</string>
+    <string name="music_add_import">Import a playlist</string>
+    <string name="music_add_import_detail">From Spotify and other connected services</string>
+    <string name="music_add_files">Songs on this phone</string>
+    <string name="music_add_files_detail">Play files stored on this phone</string>
+    <string name="music_add_new_detail">Start empty</string>
+
+    <string name="music_blocked_title">Blocked</string>
+    <string name="music_blocked_sub">Songs and artists you won't hear. Unblock any time.</string>
+    <string name="music_blocked_intro">Songs and artists you chose not to hear in recommendations.</string>
+    <string name="music_blocked_empty">Nothing is blocked. Use More on the player, then Don't recommend.</string>
+    <string name="music_blocked_artist">Artist</string>
+    <string name="music_blocked_unblock">Unblock</string>
+    <string name="music_queue_move_up">Move up</string>
+    <string name="music_queue_move_down">Move down</string>
+    <string name="music_queue_remove">Remove from queue</string>
+</resources>

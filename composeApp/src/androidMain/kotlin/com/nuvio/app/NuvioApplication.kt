@@ -36,6 +36,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Music's look state must be created here, outside any composition (see MusicLookCompose.touch).
+        com.nuvio.app.music.MusicLookCompose.touch()
         // The same debug report the TV app sends, through the same Discord webhook.
         com.nuvio.app.core.diagnostics.DebugReportHost.available =
             com.nuvio.app.core.diagnostics.DebugReportConfig.DISCORD_WEBHOOK.isNotBlank()

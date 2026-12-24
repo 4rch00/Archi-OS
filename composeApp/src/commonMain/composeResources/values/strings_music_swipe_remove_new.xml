@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_swipe_remove_queue">Remove from queue</string>
+    <string name="music_swipe_remove_library">Remove from library</string>
+    <string name="music_swipe_removed_queue">Removed from queue</string>
+    <string name="music_swipe_removed_library">Removed from library</string>
+    <string name="music_swipe_playing_now">Playing now</string>
+</resources>

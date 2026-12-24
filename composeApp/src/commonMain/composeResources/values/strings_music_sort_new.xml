@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_lib_sort_label">Sort: %1$s</string>
+    <string name="music_lib_sort_title_sheet">Sort songs</string>
+    <string name="music_lib_sort_hint">Tap the one in use to turn it round.</string>
+    <string name="music_lib_sort_recent">Recently liked</string>
+    <string name="music_lib_sort_title">Song name</string>
+    <string name="music_lib_sort_artist">Artist</string>
+    <string name="music_lib_sort_album">Album</string>
+    <string name="music_lib_sort_asc">A to Z</string>
+    <string name="music_lib_sort_desc">Z to A</string>
+    <string name="music_lib_sort_newest">Newest first</string>
+    <string name="music_lib_sort_oldest">Oldest first</string>
+</resources>

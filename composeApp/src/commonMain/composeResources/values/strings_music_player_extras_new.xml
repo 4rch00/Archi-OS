@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- quality chip: "24-BIT" next to the sample rate -->
+    <string name="music_np_quality_bits">%1$d-bit</string>
+
+    <!-- Playback settings: how the player looks -->
+    <string name="music_player_look_head">Player</string>
+    <string name="music_player_style_title">Player style</string>
+    <string name="music_player_style_detail">How the top of the player looks.</string>
+    <string name="music_player_style_cover">Cover</string>
+    <string name="music_player_style_cover_detail">The artwork fills the top of the screen.</string>
+    <string name="music_player_style_turntable">Turntable</string>
+    <string name="music_player_style_turntable_detail">The cover sits on a spinning record.</string>
+    <string name="music_player_style_preview_cover">Preview: the artwork across the top</string>
+    <string name="music_player_style_preview_turntable">Preview: the cover on a record with a tonearm</string>
+    <string name="music_player_turntable_description">Turntable. The record spins while the song plays.</string>
+
+    <string name="music_player_spacing_title">Player spacing</string>
+    <string name="music_player_spacing_detail">Compact tightens the gaps and shortens the artwork, for small screens.</string>
+    <string name="music_player_spacing_comfortable">Comfortable</string>
+    <string name="music_player_spacing_comfortable_detail">The gaps the player was designed with.</string>
+    <string name="music_player_spacing_compact">Compact</string>
+    <string name="music_player_spacing_compact_detail">About a fifth tighter, with shorter artwork.</string>
+</resources>

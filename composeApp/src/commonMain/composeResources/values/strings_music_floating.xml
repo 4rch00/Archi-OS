@@ -1,0 +1,11 @@
+<resources>
+    <string name="music_floating_title">Floating lyrics</string>
+    <string name="music_floating_detail">Shows the lyric line you are hearing in a small pill over other apps while Music plays in the background.</string>
+    <string name="music_floating_permission_needed">Floating lyrics need permission to display over other apps. Turn it on in the system screen that opens, then come back here.</string>
+    <string name="music_floating_allow">Allow display over other apps</string>
+    <string name="music_floating_previous">Previous track</string>
+    <string name="music_floating_next">Next track</string>
+    <string name="music_floating_play">Play</string>
+    <string name="music_floating_pause">Pause</string>
+    <string name="music_floating_close">Hide floating lyrics</string>
+</resources>

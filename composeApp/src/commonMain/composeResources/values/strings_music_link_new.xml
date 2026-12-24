@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_add_link">Paste a link</string>
+    <string name="music_add_link_detail">A song, album, artist or playlist</string>
+    <string name="music_link_title">Paste a link</string>
+    <string name="music_link_hint">https://music.youtube.com/…</string>
+    <string name="music_link_open">Open</string>
+    <string name="music_link_cancel">Cancel</string>
+    <string name="music_link_paste">Paste</string>
+    <string name="music_link_error">That is not a link to a song, album, artist or playlist.</string>
+    <string name="music_link_loading">Loading…</string>
+</resources>

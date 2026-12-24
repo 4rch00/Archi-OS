@@ -74,7 +74,7 @@ class MusicPartyService : Service() {
     }
 
     private fun buildNotification() = NotificationCompat.Builder(this, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_music_notification)
+        .setSmallIcon(R.drawable.ic_notification_small)
         .setContentTitle("Party is live")
         .setContentText("Guests can add songs from the party page.")
         .setContentIntent(openAppIntent())

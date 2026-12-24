@@ -1,0 +1,18 @@
+<resources>
+    <string name="music_lyrics_offset_label">Lyrics timing</string>
+    <string name="music_lyrics_offset_value">%1$s ms</string>
+    <string name="music_lyrics_offset_earlier">-100 ms</string>
+    <string name="music_lyrics_offset_later">+100 ms</string>
+    <string name="music_lyrics_offset_reset">Reset</string>
+    <string name="music_lyrics_offset_auto">Auto</string>
+    <string name="music_lyrics_offset_auto_listening">Listening to the song, %1$d percent</string>
+    <string name="music_lyrics_offset_auto_synced">Lined up with the vocals</string>
+    <string name="music_lyrics_offset_auto_unsure">Best guess, check it by ear</string>
+    <string name="music_lyrics_offset_auto_no_audio">Auto timing needs the song downloaded</string>
+    <string name="music_lyrics_offset_auto_too_little">Not enough singing was heard to line the lyrics up</string>
+    <string name="music_lyrics_offset_auto_no_match">The lyrics could not be lined up with the singing</string>
+    <string name="music_lyrics_offset_auto_failed">Auto timing stopped before it finished</string>
+    <string name="music_lyrics_offset_source_manual">Set by hand</string>
+    <string name="music_lyrics_offset_source_automatic">Matched to the vocals</string>
+    <string name="music_lyrics_offset_source_none">No offset</string>
+</resources>

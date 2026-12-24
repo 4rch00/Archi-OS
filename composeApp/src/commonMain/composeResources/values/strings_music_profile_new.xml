@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Storage page -->
+    <string name="music_storage_title">Storage</string>
+    <string name="music_storage_refresh">Refresh sizes</string>
+    <string name="music_storage_total_label">Music uses on this phone</string>
+    <string name="music_storage_measuring">Measuring…</string>
+    <string name="music_storage_free">%1$s free of %2$s on this phone</string>
+    <string name="music_storage_free_unknown">Free space on this phone isn't available</string>
+    <string name="music_storage_bar_description">Music storage, %1$s in total: %2$s</string>
+    <string name="music_storage_bar_empty_description">Music is not using any storage</string>
+    <string name="music_storage_legend_item">%1$s %2$s</string>
+    <string name="music_storage_section_files">What takes the space</string>
+    <string name="music_storage_section_downloads">Downloads</string>
+
+    <string name="music_storage_kind_downloads">Downloaded songs</string>
+    <string name="music_storage_kind_downloads_hint">Saved for offline listening. Kept until you remove them.</string>
+    <string name="music_storage_kind_stream">Streamed audio</string>
+    <string name="music_storage_kind_stream_hint">Songs you played recently, ready to start fast. Trimmed automatically at 512 MB.</string>
+    <string name="music_storage_kind_covers">Artwork</string>
+    <string name="music_storage_kind_covers_hint">Covers and posters. This cache is shared with the rest of the app.</string>
+    <string name="music_storage_kind_analysis">Crossmix analysis</string>
+    <string name="music_storage_kind_analysis_hint">Beat and tempo notes that make transitions smooth.</string>
+    <string name="music_storage_kind_lyrics">Lyrics translations</string>
+    <string name="music_storage_kind_lyrics_hint">Translations and readings you already asked for.</string>
+    <string name="music_storage_kind_server">Server index</string>
+    <string name="music_storage_kind_server_hint">The list of songs found on your WebDAV server.</string>
+    <string name="music_storage_kind_recommendations">Recommendations</string>
+    <string name="music_storage_kind_recommendations_hint">Saved picks for your Home page.</string>
+    <string name="music_storage_kind_temp">Temporary files</string>
+    <string name="music_storage_kind_temp_hint">Lyrics cards, headphone profiles and leftovers from exports.</string>
+
+    <string name="music_storage_clear_description">Clear %1$s</string>
+    <string name="music_storage_clearing">Clearing…</string>
+    <string name="music_storage_confirm_title">Clear %1$s?</string>
+    <string name="music_storage_confirm_frees">Frees about %1$s. Your downloads and playlists are not touched.</string>
+    <string name="music_storage_effect_covers">Covers load again the next time you see them. Covers for downloaded songs need a connection to come back.</string>
+    <string name="music_storage_effect_analysis">Transitions are analyzed again as songs play.</string>
+    <string name="music_storage_effect_lyrics">Translations are made again the next time you ask for them.</string>
+    <string name="music_storage_effect_server">The list is rebuilt the next time you search your server.</string>
+    <string name="music_storage_effect_recommendations">Home picks are built again the next time you open Music.</string>
+    <string name="music_storage_effect_temp">Nothing is lost. These files are made again when they are needed.</string>
+    <string name="music_storage_cleared">Cleared %1$s. About %2$s freed.</string>
+    <string name="music_storage_cleared_nothing">Cleared %1$s.</string>
+
+    <string name="music_storage_remove_all">Remove all downloads</string>
+    <string name="music_storage_remove_all_detail">%1$d saved or waiting · %2$s</string>
+    <string name="music_storage_remove_all_none">No downloads on this phone</string>
+    <string name="music_storage_remove_all_title">Remove all downloads?</string>
+    <string name="music_storage_remove_all_body">Every downloaded song and every waiting download (%1$d) is deleted from this phone. You can download them again any time.</string>
+    <string name="music_storage_remove_all_confirm">Remove all</string>
+    <string name="music_storage_removed">Removed %1$d downloads.</string>
+
+    <!-- Listening profile page -->
+    <string name="music_profile_title">Listening profile</string>
+    <string name="music_profile_guest">Your profile</string>
+    <string name="music_profile_summary">%1$d plays · %2$d artists</string>
+    <string name="music_profile_summary_empty">No plays yet</string>
+    <string name="music_profile_private_note">Your stats stay on this phone.</string>
+    <string name="music_profile_empty_title">Nothing to show yet</string>
+    <string name="music_profile_empty_body">Play a few songs and your listening stats appear here.</string>
+
+    <string name="music_profile_this_week">This week</string>
+    <string name="music_profile_all_time">All time</string>
+    <string name="music_profile_about">About %1$s</string>
+    <string name="music_profile_estimate_note">Times marked About are worked out from the length of each song you played.</string>
+    <string name="music_profile_time_hm">%1$d h %2$d m</string>
+    <string name="music_profile_time_h">%1$d h</string>
+    <string name="music_profile_time_m">%1$d m</string>
+    <string name="music_profile_time_under">Under 1 m</string>
+    <string name="music_profile_time_none">None</string>
+
+    <string name="music_profile_last_7_days">Last 7 days</string>
+    <string name="music_profile_chart_description">Listening time for each of the last 7 days. %1$s</string>
+    <string name="music_profile_chart_day">%1$s: %2$s</string>
+    <string name="music_profile_best_day">Best day: %1$s, %2$s</string>
+    <string name="music_profile_no_listening_week">No listening in the last 7 days</string>
+
+    <string name="music_profile_top_artists">Top artists</string>
+    <string name="music_profile_top_songs">Top songs</string>
+    <string name="music_profile_plays_one">1 play</string>
+    <string name="music_profile_plays_many">%1$d plays</string>
+    <string name="music_profile_artist_item">%1$s, %2$s</string>
+    <string name="music_profile_song_item">%1$s by %2$s, %3$s</string>
+    <string name="music_profile_blocked_counts">Artists %1$d · Songs %2$d</string>
+    <string name="music_profile_blocked_none">Nothing blocked. Songs you skip early stay out of picks for 14 days.</string>
+    <string name="music_profile_blocked_open">Open Blocked</string>
+</resources>

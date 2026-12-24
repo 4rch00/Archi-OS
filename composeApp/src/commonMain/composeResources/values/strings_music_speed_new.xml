@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_speed_speed">Speed</string>
+    <string name="music_speed_normal">Normal</string>
+    <string name="music_speed_slowed">Slowed</string>
+    <string name="music_speed_slowed_reverb">Slowed + reverb</string>
+    <string name="music_speed_nightcore">Nightcore</string>
+    <string name="music_speed_pitch_stays">Pitch stays where it is</string>
+    <string name="music_speed_pitch_follows">Pitch follows the speed</string>
+    <string name="music_speed_preserve_pitch">Preserve pitch</string>
+    <string name="music_speed_pitch">Pitch</string>
+    <string name="music_speed_semitones">%1$s semitones</string>
+    <string name="music_speed_reverb">Reverb</string>
+    <string name="music_speed_reset">Reset</string>
+    <string name="music_speed_slower">Slower</string>
+    <string name="music_speed_faster">Faster</string>
+</resources>
