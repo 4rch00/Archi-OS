@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import com.nuvio.app.music.MusicAccountRepository
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.yt_tab_channels
 import nuvio.composeapp.generated.resources.yt_tab_gaming
@@ -210,6 +211,13 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     init {
         OneTubeStreamRefresh.register(streamRefreshSource)
         selectTab(YouTubeSettings.lastTab(context))
+        viewModelScope.launch {
+            // Whoever switched the account (this page, its settings or Music), the feeds are the new account's.
+            MusicAccountRepository.activeAccountChanges.collect {
+                resolved.clear()
+                selectTab(_state.value.tab)
+            }
+        }
     }
 
     override fun onCleared() {

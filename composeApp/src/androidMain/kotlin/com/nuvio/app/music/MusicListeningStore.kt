@@ -132,6 +132,13 @@ internal object MusicListeningStore {
     }
 
     private var prefs: SharedPreferences? = null
+    private var filesDir: File? = null
+
+    /** Whose history this is, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
+
+    /** One log per account opened since the app started, so a file never has two writers. */
+    private val eventLogs = HashMap<String, MusicListenEventLog>()
     private var eventLog: MusicListenEventLog? = null
     private var tracks: List<MusicTrackListen> = emptyList()
     private var artists: List<MusicArtistListen> = emptyList()
@@ -161,15 +168,40 @@ internal object MusicListeningStore {
         val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
         // The play-by-play log lives in its own file and is read on a background thread.
-        eventLog = MusicListenEventLog(File(context.applicationContext.filesDir, EVENT_FILE)).also { it.warmUp() }
-        runCatching {
-            val raw = store.getString(KEY_PAYLOAD, null) ?: return@runCatching
-            val payload = json.decodeFromString<MusicListeningPayload>(raw)
-            tracks = payload.tracks
-            artists = payload.artists
-            days = payload.days
-            recalculateStats()
+        filesDir = context.applicationContext.filesDir
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        read(store)
+    }
+
+    /** Reads the current slot's history over what is in memory. */
+    private fun read(store: SharedPreferences) {
+        eventLog = filesDir?.let { dir ->
+            eventLogs.getOrPut(slot) {
+                MusicListenEventLog(File(dir, MusicAccountData.fileName(EVENT_FILE, slot))).also { it.warmUp() }
+            }
         }
+        val payload = runCatching {
+            store.getString(MusicAccountData.name(KEY_PAYLOAD, slot), null)
+                ?.let { json.decodeFromString<MusicListeningPayload>(it) }
+        }.getOrNull()
+        tracks = payload?.tracks.orEmpty()
+        artists = payload?.artists.orEmpty()
+        days = payload?.days.orEmpty()
+        recalculateStats()
+    }
+
+    /** Goes on with [next]'s history. The one here is written out first and stays saved. */
+    @Synchronized
+    fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        flushHeardTime()
+        eventLog?.flushNow()
+        slot = next
+        read(store)
+        _revision.value++
+        _statsRevision.value++
     }
 
     /** Records one real listen of [song]. Safe to call from the player's main thread. */
@@ -315,7 +347,7 @@ internal object MusicListeningStore {
         pendingHeardMs = 0L
         eventLog?.clear()
         recalculateStats()
-        prefs?.edit()?.remove(KEY_PAYLOAD)?.apply()
+        prefs?.edit()?.remove(MusicAccountData.name(KEY_PAYLOAD, slot))?.apply()
         _revision.value++
         _statsRevision.value++
     }
@@ -330,7 +362,7 @@ internal object MusicListeningStore {
         val store = prefs ?: return
         runCatching {
             store.edit()
-                .putString(KEY_PAYLOAD, json.encodeToString(MusicListeningPayload(tracks, artists, days)))
+                .putString(MusicAccountData.name(KEY_PAYLOAD, slot), json.encodeToString(MusicListeningPayload(tracks, artists, days)))
                 .apply()
         }
     }

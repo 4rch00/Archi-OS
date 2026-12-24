@@ -957,7 +957,8 @@ internal object MusicCurator {
         encodeDefaults = false
     }
 
-    private fun cacheFile(context: Context) = File(context.filesDir, CACHE_FILE)
+    private fun cacheFile(context: Context, slot: String = MusicAccountData.slot.value) =
+        File(context.filesDir, MusicAccountData.fileName(CACHE_FILE, slot))
 
     private fun Song.toCache(): StoredSong = StoredSong(
         videoId = videoId,
@@ -1053,16 +1054,16 @@ internal object MusicCurator {
         )
     }.getOrNull()
 
-    fun loadCached(context: Context): MusicCuration? = runCatching {
+    fun loadCached(context: Context, slot: String): MusicCuration? = runCatching {
         // The ViewModel reads the cache before it fingerprints taste, so the signals load here too.
         MusicTasteSignals.init(context)
-        val file = cacheFile(context)
+        val file = cacheFile(context, slot)
         if (!file.isFile) return null
         decodeCache(file.readText())
     }.getOrNull()
 
-    fun save(context: Context, curation: MusicCuration) = runCatching {
-        val file = cacheFile(context)
+    fun save(context: Context, curation: MusicCuration, slot: String) = runCatching {
+        val file = cacheFile(context, slot)
         val temp = File(file.parentFile, "${file.name}.tmp")
         temp.writeText(encodeCache(curation))
         if (!temp.renameTo(file)) {

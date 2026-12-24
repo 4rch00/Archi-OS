@@ -353,14 +353,15 @@ class MusicAccountsLogicTest {
             activeId = "a1"
         )
         val after = MusicAccountsLogic.afterRemoval(registry, "a1", successorId = "a2")
-        assertEquals(listOf("a2"), after.records.map { it.id })
+        // the record stays, so the account finds its playlists when it signs in again
+        assertEquals(listOf("a1", "a2"), after.records.map { it.id })
         assertEquals("a2", after.likesOwner)
         assertEquals("a2", after.activeId)
         assertEquals(3, after.nextSeq)
     }
 
     @Test
-    fun removingTheLastAccountLeavesTheLikesUnclaimedOnTheDevice() {
+    fun removingTheLastAccountKeepsItsLikesForItAlone() {
         val registry = MusicAccountRegistry(
             records = listOf(MusicAccountRecord("a1")),
             nextSeq = 2,
@@ -368,9 +369,35 @@ class MusicAccountsLogicTest {
             activeId = "a1"
         )
         val after = MusicAccountsLogic.afterRemoval(registry, "a1", successorId = null)
-        assertTrue(after.records.isEmpty())
-        assertNull(after.likesOwner)
+        assertEquals("a1", after.likesOwner)
         assertNull(after.activeId)
+        // another account signing in next starts with its own list
+        val plan = MusicAccountsLogic.planLikesSwap(after.likesOwner, "a2")!!
+        assertEquals("a1", plan.saveLiveTo)
+        assertTrue(MusicAccountsLogic.likesAfterSwap(plan, listOf(song("x")), null).isEmpty())
+    }
+
+    @Test
+    fun aRemovedAccountIsItselfAgainWhenItSignsBackIn() {
+        val first = reconcile(MusicAccountRegistry(), engine(selected = true)).registry
+        val removed = MusicAccountsLogic.afterRemoval(first, "a1", successorId = null)
+        val other = reconcile(removed, engine(name = "Lee", email = "lee@example.com", selected = true))
+        assertEquals("a2", other.activeId)
+        val back = reconcile(other.registry, engine(selected = true))
+        assertEquals("a1", back.activeId)
+    }
+
+    @Test
+    fun aSignInWithoutANameYetKeepsItsIdOnceItHasOne() {
+        val first = reconcile(MusicAccountRegistry(), engine(selected = true)).registry
+        val unnamed = MusicEngineAccount(null, null, null, null, null, selected = true)
+        val new = reconcile(first, unnamed)
+        assertEquals("a2", new.activeId)
+        assertEquals("a2", reconcile(new.registry, unnamed).activeId)
+        val named = reconcile(new.registry, engine(name = "Lee", email = "lee@example.com", selected = true))
+        assertEquals("a2", named.activeId)
+        // but an account already known is recognized as itself
+        assertEquals("a1", reconcile(new.registry, engine(selected = true)).activeId)
     }
 
     @Test
@@ -382,7 +409,7 @@ class MusicAccountsLogicTest {
             activeId = "a1"
         )
         val after = MusicAccountsLogic.afterRemoval(registry, "a2", successorId = "a1")
-        assertEquals(listOf("a1"), after.records.map { it.id })
+        assertEquals(listOf("a1", "a2"), after.records.map { it.id })
         assertEquals("a1", after.likesOwner)
         assertEquals("a1", after.activeId)
     }

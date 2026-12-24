@@ -18,7 +18,10 @@ import org.json.JSONObject
  * Liked Songs belong to one YouTube Music account (see [MusicAccountRepository]). The liked
  * entry carries an "acct" tag, a hash that is the same for that Google account on every device,
  * so a list sent by one account is never written into another's. The setting keys themselves
- * stay as they are, so older builds and the other apps keep syncing. Playlists are device-wide.
+ * stay as they are, so older builds and the other apps keep syncing.
+ *
+ * The backup holds one library, the first account's, whichever account is in use here. Other
+ * accounts' playlists and likes stay on this device.
  */
 object MusicLibrarySync {
     const val KEY_LIKED = "music_liked"
@@ -30,9 +33,9 @@ object MusicLibrarySync {
         MusicLibrary.init(context)
         val ownerKey = MusicAccountRepository.syncScope(context).ownerKey
         val liked = JSONArray()
-        MusicLibrary.liked.value.filter { it.syncable() }.forEach { liked.put(encodeSong(it)) }
+        MusicAccountRepository.backupLikes(context).filter { it.syncable() }.forEach { liked.put(encodeSong(it)) }
         val playlists = JSONArray()
-        MusicLibrary.playlists.value.forEach { p ->
+        MusicLibrary.backupPlaylists().forEach { p ->
             val songs = JSONArray()
             p.songs.filter { it.syncable() }.forEach { songs.put(encodeSong(it)) }
             playlists.put(
@@ -71,11 +74,11 @@ object MusicLibrarySync {
         likedEntry?.takeIf { acceptLiked }?.optString("v")?.let { raw ->
             val synced = runCatching { readArray(raw).mapNotNull(::decodeSong) }.getOrNull() ?: return@let
             val ids = synced.mapTo(HashSet()) { it.videoId }
-            val localOnly = MusicLibrary.liked.value.filter { !it.syncable() && it.videoId !in ids }
-            if (MusicLibrary.replaceLiked(synced + localOnly)) changed = true
+            val localOnly = MusicAccountRepository.backupLikes(context).filter { !it.syncable() && it.videoId !in ids }
+            if (MusicAccountRepository.replaceBackupLikes(context, synced + localOnly)) changed = true
         }
         data.optJSONObject(KEY_PLAYLISTS)?.optString("v")?.let { raw ->
-            val current = MusicLibrary.playlists.value.associateBy { it.id }
+            val current = MusicLibrary.backupPlaylists().associateBy { it.id }
             val synced = runCatching {
                 readArray(raw).mapNotNull { o ->
                     val id = o.optString("id").ifBlank { return@mapNotNull null }
@@ -100,7 +103,7 @@ object MusicLibrarySync {
                     )
                 }
             }.getOrNull() ?: return@let
-            if (MusicLibrary.replacePlaylists(synced)) changed = true
+            if (MusicLibrary.replaceBackupPlaylists(synced)) changed = true
         }
         return changed
     }

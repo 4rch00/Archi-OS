@@ -181,7 +181,17 @@ object MusicLibrary {
         encodeDefaults = true
     }
 
+    /** What each YouTube account has its own copy of. Liked Songs too, but [MusicAccountRepository] swaps that list. */
+    private val PER_ACCOUNT = setOf(
+        KEY_RECENTS, KEY_PLAYLISTS, KEY_SYNC_REMOVED, KEY_LIKES_DECLINED, KEY_LIKES_KEPT
+    )
+
     private var prefs: SharedPreferences? = null
+
+    /** Whose songs these are, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
+
+    private fun keyOf(base: String): String = if (base in PER_ACCOUNT) MusicAccountData.name(base, slot) else base
 
     private val _liked = MutableStateFlow<List<StoredSong>>(emptyList())
     val liked: StateFlow<List<StoredSong>> = _liked.asStateFlow()
@@ -197,20 +207,73 @@ object MusicLibrary {
         if (prefs != null) return
         val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
         MusicServicePush.init(context)
         _liked.value = decode(store.getString(KEY_LIKED, null), emptyList<StoredSong>())
-        _recents.value = decode(store.getString(KEY_RECENTS, null), emptyList<StoredSong>())
-        val storedPlaylists = decode(store.getString(KEY_PLAYLISTS, null), emptyList<StoredPlaylist>())
-        // Songs saved before add times existed get the playlist's creation time (0 stays "unknown").
-        val filled = backfillAddedAt(storedPlaylists)
-        _playlists.value = filled
-        if (filled !== storedPlaylists) persist(KEY_PLAYLISTS, filled)
+        val filled = readAccountLists(store)
         // Once: songs of playlists imported before imports fed Liked Songs are added there now (no repeats).
         if (!store.getBoolean(KEY_IMPORTS_LIKED, false)) {
             val importedSongs = filled.filter { it.imported }.flatMap { p -> p.songs.map { it.toSong() } }
             addLikedSongs(importedSongs)
             store.edit().putBoolean(KEY_IMPORTS_LIKED, true).apply()
         }
+    }
+
+    /** Reads the current slot's recently played songs and playlists. Returns the playlists. */
+    private fun readAccountLists(store: SharedPreferences): List<StoredPlaylist> {
+        _recents.value = decode(store.getString(keyOf(KEY_RECENTS), null), emptyList<StoredSong>())
+        val storedPlaylists = decode(store.getString(keyOf(KEY_PLAYLISTS), null), emptyList<StoredPlaylist>())
+        // Songs saved before add times existed get the playlist's creation time (0 stays "unknown").
+        val filled = backfillAddedAt(storedPlaylists)
+        _playlists.value = filled
+        if (filled !== storedPlaylists) persist(KEY_PLAYLISTS, filled)
+        return filled
+    }
+
+    /** Shows [next]'s recently played songs and playlists instead of the ones here, which stay saved. */
+    @Synchronized
+    internal fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        slot = next
+        readAccountLists(store)
+    }
+
+    /** Runs [block] with nothing else able to change the library in between. */
+    @Synchronized
+    internal fun <T> exclusively(block: () -> T): T = block()
+
+    /** Runs [block] only while the songs here are still [expected]'s, so slow work never lands in another account. */
+    @Synchronized
+    internal fun <T> inSlot(expected: String, block: () -> T): T? = if (slot == expected) block() else null
+
+    /** The first account's playlists, whichever account is in use: the ones the device backup carries. */
+    @Synchronized
+    internal fun backupPlaylists(): List<StoredPlaylist> =
+        if (slot == MusicAccountData.PRIMARY_SLOT) _playlists.value
+        else decode(prefs?.getString(KEY_PLAYLISTS, null), emptyList<StoredPlaylist>())
+
+    /** Writes the first account's playlists from the device backup, whichever account is in use. */
+    @Synchronized
+    internal fun replaceBackupPlaylists(playlists: List<StoredPlaylist>): Boolean {
+        if (slot == MusicAccountData.PRIMARY_SLOT) return replacePlaylists(playlists)
+        val current = backupPlaylists()
+        val next = backfillAddedAt(carryAddedAt(current, playlists))
+        if (next == current) return false
+        runCatching { prefs?.edit()?.putString(KEY_PLAYLISTS, json.encodeToString(next))?.apply() }
+        return true
+    }
+
+    /** What the first account removed since the last device backup. */
+    internal fun backupRemovedIds(): Set<String> = prefs?.getStringSet(KEY_SYNC_REMOVED, null)?.toSet().orEmpty()
+
+    @Synchronized
+    internal fun forgetBackupRemoved(ids: Set<String>) {
+        val store = prefs ?: return
+        val current = backupRemovedIds()
+        if (ids.none { it in current }) return
+        store.edit().putStringSet(KEY_SYNC_REMOVED, current - ids).apply()
     }
 
     fun isLiked(videoId: String): Boolean = _liked.value.any { it.videoId == videoId }
@@ -254,6 +317,7 @@ object MusicLibrary {
     }
 
     /** Likes songs an import or a playlist brought in, leaving out the ones taken off on the review page. */
+    @Synchronized
     fun addImportedLikes(songs: List<Song>): Int {
         val declined = idsOf(KEY_LIKES_DECLINED)
         return addLikedSongs(if (declined.isEmpty()) songs else songs.filterNot { it.videoId in declined })
@@ -304,11 +368,11 @@ object MusicLibrary {
         return next
     }
 
-    private fun idsOf(key: String): Set<String> = prefs?.getStringSet(key, null)?.toSet().orEmpty()
+    private fun idsOf(key: String): Set<String> = prefs?.getStringSet(keyOf(key), null)?.toSet().orEmpty()
 
     private fun storeIds(key: String, ids: Set<String>) {
         if (ids == idsOf(key)) return
-        prefs?.edit()?.putStringSet(key, ids)?.apply()
+        prefs?.edit()?.putStringSet(keyOf(key), ids)?.apply()
     }
 
     /**
@@ -317,14 +381,14 @@ object MusicLibrary {
      */
     internal fun mergeLikedSongs(current: List<StoredSong>, songs: List<Song>): List<StoredSong> {
         val existingIds = current.mapTo(HashSet()) { it.videoId }
-        fun keyOf(title: String, artist: String): String? =
+        fun matchKeyOf(title: String, artist: String): String? =
             if (title.isBlank() || artist.isBlank()) null
             else MusicMatchKeys.song(title, artist)
-        val existingKeys = current.mapNotNullTo(HashSet()) { keyOf(it.title, it.artist) }
+        val existingKeys = current.mapNotNullTo(HashSet()) { matchKeyOf(it.title, it.artist) }
         val additions = songs
             .filter { song ->
                 if (song.videoId.isBlank() || !existingIds.add(song.videoId)) return@filter false
-                val key = keyOf(song.title, song.artist) ?: return@filter true
+                val key = matchKeyOf(song.title, song.artist) ?: return@filter true
                 existingKeys.add(key)
             }
             .map { it.toStored() }
@@ -333,6 +397,7 @@ object MusicLibrary {
     }
 
     /** Moves [song] to the front of Recently Played, keeping one entry per video. */
+    @Synchronized
     fun recordPlayed(song: Song) {
         if (song.videoId.isBlank()) return
         MusicYtSync.reportPlay(song)
@@ -360,6 +425,7 @@ object MusicLibrary {
         return next.size - before
     }
 
+    @Synchronized
     fun createPlaylist(
         name: String? = null,
         imported: Boolean = false,
@@ -383,6 +449,7 @@ object MusicLibrary {
         return playlist
     }
 
+    @Synchronized
     fun addToPlaylist(playlistId: String, song: Song): Boolean {
         val current = _playlists.value
         val playlist = current.firstOrNull { it.id == playlistId } ?: return false
@@ -452,6 +519,7 @@ object MusicLibrary {
      * server playlist is an exact entry, so all of them count as matched. The only server import
      * today is Navidrome, hence the default label.
      */
+    @Synchronized
     fun importPlaylist(
         name: String,
         songs: List<Song>,
@@ -479,6 +547,7 @@ object MusicLibrary {
         return playlist
     }
 
+    @Synchronized
     fun removeFromPlaylist(playlistId: String, videoId: String) {
         val current = _playlists.value
         val playlist = current.firstOrNull { it.id == playlistId } ?: return
@@ -508,6 +577,7 @@ object MusicLibrary {
         persist(KEY_PLAYLISTS, _playlists.value)
     }
 
+    @Synchronized
     fun renamePlaylist(playlistId: String, name: String) {
         val current = _playlists.value
         val playlist = current.firstOrNull { it.id == playlistId } ?: return
@@ -558,18 +628,18 @@ object MusicLibrary {
     }
 
     fun syncRemovedIds(): Set<String> =
-        prefs?.getStringSet(KEY_SYNC_REMOVED, null)?.toSet().orEmpty()
+        prefs?.getStringSet(keyOf(KEY_SYNC_REMOVED), null)?.toSet().orEmpty()
 
     fun forgetSyncRemoved(ids: Set<String>) {
         val store = prefs ?: return
         val current = syncRemovedIds()
         if (ids.none { it in current }) return
-        store.edit().putStringSet(KEY_SYNC_REMOVED, current - ids).apply()
+        store.edit().putStringSet(keyOf(KEY_SYNC_REMOVED), current - ids).apply()
     }
 
     private fun noteRemoved(ids: Set<String>) {
         val store = prefs ?: return
-        store.edit().putStringSet(KEY_SYNC_REMOVED, syncRemovedIds() + ids).apply()
+        store.edit().putStringSet(keyOf(KEY_SYNC_REMOVED), syncRemovedIds() + ids).apply()
     }
 
     /** The stored form of [song], for the other stores that keep songs the same way. */
@@ -590,7 +660,7 @@ object MusicLibrary {
     )
 
     private inline fun <reified T> persist(key: String, value: T) {
-        prefs?.edit()?.putString(key, json.encodeToString(value))?.apply()
+        prefs?.edit()?.putString(keyOf(key), json.encodeToString(value))?.apply()
     }
 
     private inline fun <reified T> decode(raw: String?, fallback: T): T {

@@ -166,7 +166,10 @@ internal object MusicAccountsLogic {
             var bestScore = 0
             records.forEachIndexed { index, record ->
                 if (record.id in claimed) return@forEachIndexed
-                val score = matchScore(record, account)
+                val score = matchScore(record, account).let {
+                    // a sign-in is listed without a name for its first moments: still the same account once it has one
+                    if (it == 0 && account.selected && record.id == registry.activeId && record.isUnnamed()) 1 else it
+                }
                 if (score > bestScore) {
                     bestScore = score
                     bestIndex = index
@@ -206,6 +209,9 @@ internal object MusicAccountsLogic {
             activeId = active
         )
     }
+
+    private fun MusicAccountRecord.isUnnamed(): Boolean =
+        name.clean() == null && email.clean() == null && pageId.clean() == null && channel.clean() == null
 
     private fun MusicAccountRecord.refreshedFrom(engine: MusicEngineAccount) = copy(
         name = engine.name.clean() ?: name,
@@ -344,17 +350,15 @@ internal object MusicAccountsLogic {
     /**
      * Who owns the liked list after [removedId] is removed, and what happens to it. When another
      * account takes over, the list is replaced by that account's own; when it was the last one,
-     * the list stays on the device unclaimed so signing back in does not lose the hearts.
+     * the list stays its own, so signing back in finds it and a different account does not get it.
+     * The record is kept either way: it is what leads a returning account to its playlists.
      */
     fun afterRemoval(registry: MusicAccountRegistry, removedId: String, successorId: String?): MusicAccountRegistry {
-        val remaining = registry.records.filterNot { it.id == removedId }
         val owner = when {
             registry.likesOwner != removedId -> registry.likesOwner
-            successorId != null -> successorId
-            else -> null
+            else -> successorId ?: removedId
         }
         return registry.copy(
-            records = remaining,
             likesOwner = owner,
             activeId = when {
                 registry.activeId != removedId -> registry.activeId

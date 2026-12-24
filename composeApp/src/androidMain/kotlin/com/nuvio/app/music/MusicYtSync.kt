@@ -20,7 +20,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
 
 internal enum class YtSyncStage { LIKES, PLAYLISTS, ALBUMS, ARTISTS, HISTORY, UPLOAD }
 
@@ -69,7 +68,8 @@ internal object MusicYtSync {
     private const val ALBUM_PREFIX = "OLAK5uy"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
-    private val launched = AtomicBoolean(false)
+    /** The accounts already synced since the app started. */
+    private val launched: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val reported = ConcurrentHashMap<String, Long>()
 
     private val _status = MutableStateFlow(YtSyncStatus())
@@ -79,6 +79,12 @@ internal object MusicYtSync {
 
     private class Run(val context: Context, val accountId: String?, var state: YtSyncState) {
         var result = YtSyncResult()
+
+        /** Where this account's songs are kept, see [MusicAccountData]. */
+        val slot = MusicAccountData.slot.value
+
+        /** Changes the library, unless another account is in use by now. */
+        fun <T> write(block: () -> T): T = MusicLibrary.inSlot(slot, block) ?: error("The account changed during the sync")
     }
 
     fun init(context: Context) {
@@ -94,8 +100,10 @@ internal object MusicYtSync {
     fun syncOnLaunch(context: Context) {
         MusicYtSyncSettings.init(context)
         if (!MusicYtSyncSettings.onLaunch.value) return
-        if (!launched.compareAndSet(false, true)) return
-        scope.launch { run(context, Mode.ALL) }
+        scope.launch {
+            val accountId = MusicAccountRepository.activeAccountId() ?: return@launch
+            if (launched.add(accountId)) run(context, Mode.ALL, wait = true)
+        }
     }
 
     fun pullHistory(context: Context) {
@@ -120,8 +128,9 @@ internal object MusicYtSync {
         }
     }
 
-    private suspend fun run(context: Context, mode: Mode) {
-        if (!mutex.tryLock()) return
+    private suspend fun run(context: Context, mode: Mode, wait: Boolean = false) {
+        // after an account change the last account's run may still be stopping
+        if (wait) mutex.lock() else if (!mutex.tryLock()) return
         try {
             val app = context.applicationContext
             MusicYtSyncSettings.init(app)
@@ -189,11 +198,13 @@ internal object MusicYtSync {
         var added = 0
         var dropped = 0
         withContext(Dispatchers.Main) {
-            if (toAdd.isNotEmpty()) added = MusicLibrary.addLikedSongs(toAdd)
-            if (removedOnRemote.isNotEmpty()) {
-                val current = MusicLibrary.liked.value
-                val next = current.filterNot { it.videoId in removedOnRemote }
-                if (next.size != current.size && MusicLibrary.replaceLiked(next)) dropped = current.size - next.size
+            run.write {
+                if (toAdd.isNotEmpty()) added = MusicLibrary.addLikedSongs(toAdd)
+                if (removedOnRemote.isNotEmpty()) {
+                    val current = MusicLibrary.liked.value
+                    val next = current.filterNot { it.videoId in removedOnRemote }
+                    if (next.size != current.size && MusicLibrary.replaceLiked(next)) dropped = current.size - next.size
+                }
             }
         }
         run.result = run.result.copy(likesAdded = run.result.likesAdded + added, likesRemoved = run.result.likesRemoved + dropped)
@@ -207,7 +218,7 @@ internal object MusicYtSync {
         progress(YtSyncStage.HISTORY)
         val songs = MusicAccountRepository.history().getOrThrow()
         checkAccount(run)
-        val added = withContext(Dispatchers.Main) { MusicLibrary.mergeHistory(songs) }
+        val added = withContext(Dispatchers.Main) { run.write { MusicLibrary.mergeHistory(songs) } }
         run.result = run.result.copy(historyAdded = run.result.historyAdded + added)
     }
 
@@ -216,6 +227,7 @@ internal object MusicYtSync {
     /** An album was saved or taken out here: the account is told when "Saved albums" is on. */
     fun albumChanged(album: SavedAlbum, saved: Boolean) {
         if (!MusicYtSyncSettings.savedAlbums.value) return
+        val slot = MusicAccountData.slot.value
         scope.launch {
             if (!MusicAccountRepository.isSignedIn()) return@launch
             val id = album.playlistId ?: YtMusicRepository.albumPlaylistId(album.browseId).getOrNull() ?: return@launch
@@ -223,7 +235,8 @@ internal object MusicYtSync {
             if (saved && album.playlistId == null) {
                 // remembered, so a later sync does not look it up again
                 MusicSaved.replaceAlbums(
-                    MusicSaved.albums.value.map { if (it.browseId == album.browseId && it.playlistId == null) it.copy(playlistId = id) else it }
+                    MusicSaved.albums.value.map { if (it.browseId == album.browseId && it.playlistId == null) it.copy(playlistId = id) else it },
+                    slot
                 )
             }
         }
@@ -253,6 +266,7 @@ internal object MusicYtSync {
         val gone = if (state.albumsKnown && remoteIds.isNotEmpty()) state.albumsRemote.toSet() - remoteSet else emptySet()
         val takenOff = if (gone.size <= maxOf(10, state.albumsRemote.size / 4)) gone else emptySet()
         var result = run.result
+        checkAccount(run)
         var local = MusicSaved.albums.value
         if (takenOff.isNotEmpty()) {
             val next = local.filterNot { it.playlistId in takenOff }
@@ -293,7 +307,7 @@ internal object MusicYtSync {
             }
             delay(300)
         }
-        MusicSaved.replaceAlbums(out)
+        MusicSaved.replaceAlbums(out, run.slot)
         run.result = result
         // an empty answer is more likely a failed load than an account with no albums: it never replaces the snapshot
         if (remoteIds.isNotEmpty() || sent.isNotEmpty()) {
@@ -309,6 +323,7 @@ internal object MusicYtSync {
     private suspend fun syncArtists(run: Run) {
         progress(YtSyncStage.ARTISTS)
         val subscribed = MusicAccountRepository.subscribedChannels().getOrThrow().mapTo(HashSet()) { it.first }
+        checkAccount(run)
         val local = MusicSaved.artists.value
         val before = run.state.artistsSubscribed.toSet()
         var unfollow = if (subscribed.isEmpty()) {
@@ -331,7 +346,7 @@ internal object MusicYtSync {
             }
             delay(300)
         }
-        MusicSaved.replaceArtists(kept)
+        MusicSaved.replaceArtists(kept, run.slot)
         run.result = run.result.copy(
             artistsRemoved = run.result.artistsRemoved + unfollow.size,
             artistsSent = run.result.artistsSent + sent,
@@ -350,6 +365,7 @@ internal object MusicYtSync {
         val remoteList = MusicAccountRepository.playlists().getOrThrow().filter { !it.id.startsWith(ALBUM_PREFIX) }
         val remoteById = remoteList.associateBy { it.id }
         val knownRemote = remoteList.mapTo(HashSet()) { it.id }
+        checkAccount(run)
         val localNow = MusicLibrary.playlists.value
         val localById = localNow.associateBy { it.id }
         var result = run.result
@@ -383,7 +399,7 @@ internal object MusicYtSync {
                     // gone from the list: make sure by opening it, since a list that loaded short looks the same
                     val reallyGone = MusicAccountRepository.playlistSongs(link.remoteId).isFailure
                     if (reallyGone && safe && deletedLocal < MAX_DELETES) {
-                        withContext(Dispatchers.Main) { MusicLibrary.deletePlaylist(link.localId) }
+                        withContext(Dispatchers.Main) { run.write { MusicLibrary.deletePlaylist(link.localId) } }
                         deletedLocal++
                         result = result.copy(playlistsDeleted = result.playlistsDeleted + 1)
                     } else {
@@ -484,7 +500,7 @@ internal object MusicYtSync {
         }
         if (updatedLocal.isNotEmpty()) {
             withContext(Dispatchers.Main) {
-                MusicLibrary.replacePlaylists(MusicLibrary.playlists.value.map { updatedLocal[it.id] ?: it })
+                run.write { MusicLibrary.replacePlaylists(MusicLibrary.playlists.value.map { updatedLocal[it.id] ?: it }) }
             }
         }
         run.state = run.state.copy(playlists = run.state.playlists.map { newLinks[it.localId] ?: it })
@@ -517,7 +533,7 @@ internal object MusicYtSync {
         }
         if (made.isNotEmpty()) {
             withContext(Dispatchers.Main) {
-                MusicLibrary.replacePlaylists(made.reversed() + MusicLibrary.playlists.value)
+                run.write { MusicLibrary.replacePlaylists(made.reversed() + MusicLibrary.playlists.value) }
             }
             run.state = run.state.copy(playlists = run.state.playlists + links)
             run.result = run.result.copy(playlistsCopiedHere = run.result.playlistsCopiedHere + made.size)

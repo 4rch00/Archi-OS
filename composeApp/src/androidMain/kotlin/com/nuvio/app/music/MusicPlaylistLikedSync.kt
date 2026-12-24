@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Serializable
 private data class PlaylistFeedState(
@@ -31,7 +32,7 @@ internal object MusicPlaylistLikedSync {
     private const val PREFS_NAME = "nuvio_music_playlist_feed"
     private const val BATCH_SIZE = 3
     private const val BATCH_REST_MS = 1_200L
-    private val running = AtomicBoolean(false)
+    private val running = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     private val skippedIds = setOf("WL", "VLWL", "LM", "VLLM", "SE", "VLSE")
@@ -52,8 +53,11 @@ internal object MusicPlaylistLikedSync {
 
     suspend fun run(context: Context, accountId: String?, playlists: List<MusicAccountPlaylist>) {
         if (!MusicSettings.playlistsFeedLiked.value) return
-        if (!running.compareAndSet(false, true)) return
-        try {
+        // a run for the account that was in use before ends at its next batch, and this one waits for it
+        running.withLock {
+            // the songs go to the account these playlists are from, or nowhere
+            if (MusicAccountRepository.activeAccountId() != accountId) return
+            val slot = MusicAccountData.slot.value
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             var state = runCatching {
                 json.decodeFromString<PlaylistFeedState>(prefs.getString(key(accountId), null) ?: "")
@@ -73,12 +77,15 @@ internal object MusicPlaylistLikedSync {
                         }
                     }.awaitAll()
                 }
+                if (MusicAccountRepository.activeAccountId() != accountId) return
                 for ((playlist, songs) in loaded) {
                     // a playlist that did not load is simply tried again next time
                     if (songs == null) continue
                     val fresh = songs.filter { it.videoId.isNotBlank() && it.videoId !in state.seen }
                     if (fresh.isNotEmpty()) {
-                        withContext(Dispatchers.Main) { MusicLibrary.addImportedLikes(fresh) }
+                        withContext(Dispatchers.Main) {
+                            MusicLibrary.inSlot(slot) { MusicLibrary.addImportedLikes(fresh) }
+                        } ?: return
                     }
                     state = state.copy(
                         done = state.done + (playlist.id to (playlist.count ?: songs.size)),
@@ -88,8 +95,6 @@ internal object MusicPlaylistLikedSync {
                 runCatching { prefs.edit().putString(key(accountId), json.encodeToString(state)).apply() }
                 delay(BATCH_REST_MS)
             }
-        } finally {
-            running.set(false)
         }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
+import com.nuvio.app.music.MusicAccountData
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,11 +39,23 @@ object YouTubeProgress {
     /** Bumped when local progress or the saved video details change. */
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
+    /** Each YouTube account has its own progress, kept the same way as its songs. */
+    private fun accountName(context: Context, base: String): String {
+        MusicAccountData.init(context)
+        return MusicAccountData.name(base)
+    }
+
+    /** Another account is in use: the bars and Continue Watching are read again. */
+    internal fun accountChanged() {
+        lastReported.clear()
+        changed(force = true)
+    }
+
     private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(accountName(context, PREFS), Context.MODE_PRIVATE)
 
     private fun metaPrefs(context: Context) =
-        context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(accountName(context, META_PREFS), Context.MODE_PRIVATE)
 
     private fun changed(force: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()

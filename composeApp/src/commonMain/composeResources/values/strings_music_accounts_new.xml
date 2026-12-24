@@ -12,8 +12,8 @@
     <string name="music_accounts_rename_original">Use original name</string>
     <string name="music_accounts_rename_save">Save</string>
     <string name="music_accounts_remove_title">Remove %1$s?</string>
-    <string name="music_accounts_remove_body">This signs %1$s out of YouTube Music on this device and clears the home, library and likes saved for it here. Your other accounts, playlists and downloads are not touched.</string>
-    <string name="music_accounts_remove_body_last">This signs %1$s out of YouTube Music on this device. Your playlists, downloads and likes stay here.</string>
+    <string name="music_accounts_remove_body">This signs %1$s out of YouTube Music on this device and clears the home, library and likes saved for it here. Its playlists and history come back if you sign in to it again. Your other accounts and downloads are not touched.</string>
+    <string name="music_accounts_remove_body_last">This signs %1$s out of YouTube Music on this device. Its playlists and likes come back when you sign in to it again. Downloads stay here.</string>
     <string name="music_accounts_remove_confirm">Remove</string>
     <string name="music_accounts_empty">No account yet. Add one to see your own library.</string>
     <string name="music_accounts_switch_failed">Couldn't switch accounts. Try again.</string>

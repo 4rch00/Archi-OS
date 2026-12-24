@@ -102,6 +102,8 @@ object MusicSpotifyWebSync {
         MusicImportTracker.begin(IMPORT_ID, name = "", source = SOURCE_LABEL)
         val tally = PlaylistTally()
         val misses = ArrayList<UnmatchedSong>()
+        MusicAccountData.init(app)
+        val slot = MusicAccountData.slot.value
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val cookie = MusicSpotifyWebSession.cookie(app)
             if (cookie.isBlank()) {
@@ -135,7 +137,7 @@ object MusicSpotifyWebSync {
                 val client = SpotifyWebClient.connect(cookie, requireSignedIn = true).getOrThrow()
                 val account = client.account().getOrThrow()
                 val accountKey = account.name.ifBlank { "spotify" }
-                val store = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val store = app.getSharedPreferences(MusicAccountData.name(PREFS, slot), Context.MODE_PRIVATE)
                 val playlistMap = loadStringMap(store.getString(KEY_PLAYLIST_MAP, null))
                 val trackMap = loadTrackMap(store.getString(KEY_TRACK_MAP, null))
                 val playlistCounts = loadIntMap(store.getString(KEY_PLAYLIST_COUNTS, null))
@@ -396,7 +398,7 @@ object MusicSpotifyWebSync {
                         }
                         if (isLiked && likedBatch.isNotEmpty()) {
                             likedAdded += withContext(Dispatchers.Main) {
-                                MusicLibrary.addImportedLikes(likedBatch)
+                                MusicLibrary.inSlot(slot) { MusicLibrary.addImportedLikes(likedBatch) } ?: 0
                             }
                             likedBatch.clear()
                         }
@@ -443,7 +445,7 @@ object MusicSpotifyWebSync {
                     }
                     if (isLiked && likedBatch.isNotEmpty()) {
                         likedAdded += withContext(Dispatchers.Main) {
-                            MusicLibrary.addImportedLikes(likedBatch)
+                            MusicLibrary.inSlot(slot) { MusicLibrary.addImportedLikes(likedBatch) } ?: 0
                         }
                     }
 
@@ -587,6 +589,11 @@ object MusicSpotifyWebSync {
 
     fun reset() {
         _state.value = SpotifyWebSyncState()
+    }
+
+    /** The result on the page was for the last account's library. A running sync has been told to stop. */
+    internal fun accountChanged() {
+        if (!_state.value.busy) reset()
     }
 
     private fun trackKey(track: SpotifyTrack): String =

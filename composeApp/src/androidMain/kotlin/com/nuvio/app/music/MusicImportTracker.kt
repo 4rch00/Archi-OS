@@ -79,6 +79,11 @@ object MusicImportTracker {
     }
 }
 
+/** Stops every running import: they were filling the library of the account that was in use. */
+internal fun MusicImportTracker.cancelAll() {
+    running.value.forEach { cancel(it.id) }
+}
+
 /** [done] of [total] as a 0 to 1 fraction, clamped, and 0 while [total] is not known. */
 internal fun importFraction(done: Int, total: Int): Float =
     if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)

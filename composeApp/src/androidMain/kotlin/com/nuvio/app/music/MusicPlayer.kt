@@ -1346,10 +1346,13 @@ object MusicPlayer {
 
     fun startRadio(seed: Song, fallbackToLibrary: Boolean = false) {
         if (seed.videoId.isBlank() || MusicAddonRegistry.isAddonTrack(seed.videoId)) return
+        val slot = MusicAccountData.slot.value
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 YtMusicRepository.radio(seed.videoId)
             }
+            // asked for by an account that is no longer in use
+            if (MusicAccountData.slot.value != slot) return@launch
             // When autoplay finds no radio, keep going with the listener's own songs by the same artists.
             fun library(): List<Song> = if (fallbackToLibrary) {
                 MusicCurator.libraryAutoplayFallback(seed, setOf(seed.videoId))
@@ -1581,7 +1584,7 @@ object MusicPlayer {
                 } else {
                     incoming.play()
                     startFadeIn()
-                    MusicLibrary.recordPlayed(song)
+                    notePlayed(song)
                 }
                 _state.update {
                     it.copy(
@@ -1606,7 +1609,7 @@ object MusicPlayer {
                 if (paused) loadPaused(p) else {
                     p.play()
                     if (reloading) p.volume = levelVolume(1f) else startFadeIn()
-                    if (!reloading) MusicLibrary.recordPlayed(song)
+                    if (!reloading) notePlayed(song)
                 }
                 _state.update { it.copy(isBuffering = false, playbackSource = sourceLabel(song)) }
                 prefetchNext()
@@ -1626,7 +1629,7 @@ object MusicPlayer {
                 if (paused) loadPaused(p) else {
                     p.play()
                     if (reloading) p.volume = levelVolume(1f) else startFadeIn()
-                    if (!reloading) MusicLibrary.recordPlayed(song)
+                    if (!reloading) notePlayed(song)
                 }
                 _state.update { it.copy(isBuffering = false, playbackSource = sourceLabel(song)) }
                 prefetchNext()
@@ -1647,7 +1650,7 @@ object MusicPlayer {
                     if (paused) loadPaused(p) else {
                         p.play()
                         if (reloading) p.volume = levelVolume(1f) else startFadeIn()
-                        if (!reloading) MusicLibrary.recordPlayed(song)
+                        if (!reloading) notePlayed(song)
                     }
                     _state.update { it.copy(isBuffering = false, playbackSource = sourceLabel(song, stream)) }
                     prefetchNext()
@@ -1667,7 +1670,7 @@ object MusicPlayer {
                         if (paused) loadPaused(p) else {
                             p.play()
                             if (reloading) p.volume = levelVolume(1f) else startFadeIn()
-                            if (!reloading) MusicLibrary.recordPlayed(song)
+                            if (!reloading) notePlayed(song)
                         }
                         _state.update { it.copy(isBuffering = false, playbackSource = sourceLabel(song)) }
                     } else if (original != null && original.videoId != song.videoId) {
@@ -2040,7 +2043,7 @@ object MusicPlayer {
         }
         updateSignalPath(incoming.currentTracks)
         resetListenTracking(song)
-        MusicLibrary.recordPlayed(song)
+        notePlayed(song)
         persistQueue()
         topUpQueue()
         // A crossmix blend starts the incoming song at its planned bar, and at the speed that lays
@@ -3243,9 +3246,47 @@ object MusicPlayer {
         persistQueue()
     }
 
+    /** Whose queue is loaded (see [MusicAccountData]); null while one account's queue makes way for another's. */
+    private var queueSlot: String? = null
+
     private fun persistQueue() {
         val app = appContext ?: return
-        runCatching { MusicQueueStore.save(app, _state.value) }
+        val slot = queueSlot ?: return
+        runCatching { MusicQueueStore.save(app, _state.value, slot) }
+    }
+
+    /**
+     * Another YouTube account is in use: the music stops, its queue is kept for the account it belongs to, and the new
+     * account's own queue comes back paused.
+     */
+    internal fun followAccount() {
+        scope.launch {
+            val app = appContext ?: return@launch
+            if (queueSlot == MusicAccountData.slot.value) return@launch
+            persistQueue()
+            queueSlot = null
+            topUpJob?.cancel()
+            autoplayIds.clear()
+            // the song did not end by choice, so it is not judged as skipped
+            listenSong = null
+            listenVideoId = null
+            listenPlayedMs = 0L
+            stop()
+            originalQueue = emptyList()
+            resumeVideoId = null
+            resumePositionMs = 0L
+            videoPreparedFor = null
+            restoreQueue(app)
+            restoreShuffleAndRepeat()
+            MusicWidgetUpdater.updateAll(app)
+        }
+    }
+
+    /** True while the loaded queue belongs to the account in use, so what is heard counts for that account. */
+    private fun queueIsCurrent(): Boolean = queueSlot == MusicAccountData.slot.value
+
+    private fun notePlayed(song: Song) {
+        if (queueIsCurrent()) MusicLibrary.recordPlayed(song)
     }
 
     /**
@@ -3253,6 +3294,8 @@ object MusicPlayer {
      * saved track at the saved position; opening the app does not make noise on its own.
      */
     private fun restoreQueue(app: Context) {
+        MusicAccountData.init(app)
+        queueSlot = MusicAccountData.slot.value
         if (_state.value.queue.isNotEmpty()) return
         val restored = MusicQueueStore.restore(app) ?: return
         // A queue saved before the filter was turned on would otherwise come back with the very
@@ -3446,6 +3489,7 @@ object MusicPlayer {
     private fun trackListening() {
         val p = player ?: return
         val song = _state.value.song ?: return
+        if (!queueIsCurrent()) return
         if (!p.isPlaying) {
             lastListenTickMs = 0L
             return

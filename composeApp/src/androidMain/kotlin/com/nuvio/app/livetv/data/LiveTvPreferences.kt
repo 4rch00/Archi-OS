@@ -640,12 +640,12 @@ class LiveTvPreferences(
             // Liked songs and Music playlists removed here (Music library sync).
             run {
                 MusicLibrary.init(appContext)
-                MusicLibrary.syncRemovedIds()
+                MusicLibrary.backupRemovedIds()
             }
 
     suspend fun forgetRemovedSources(ids: Set<String>) {
         if (ids.isEmpty()) return
-        MusicLibrary.forgetSyncRemoved(ids)
+        MusicLibrary.forgetBackupRemoved(ids)
         deviceStore.edit { it[Keys.removedSources] = (it[Keys.removedSources] ?: emptySet()) - ids }
     }
 
