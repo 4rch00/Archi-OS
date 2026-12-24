@@ -405,6 +405,7 @@ internal fun mainFloatingNavigationItems(
     defaultIconColorOverride: Color? = null,
     onMoreClick: () -> Unit = {},
     onCurioClick: (() -> Unit)? = null,
+    curioOpen: Boolean = false,
 ): List<FloatingNavigationItem> {
     val sections = rememberSectionVisibility()
     val enabledTabs = rememberNavEnabledTabs(showLiveTv)
@@ -416,7 +417,7 @@ internal fun mainFloatingNavigationItems(
     return buildList {
     add(
         FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Home,
+            selected = highlightedTab == AppScreenTab.Home && !curioOpen,
             onClick = { onTabSelected(AppScreenTab.Home) },
             icon = Icons.Filled.Home,
             label = stringResource(Res.string.compose_nav_home),
@@ -470,7 +471,7 @@ internal fun mainFloatingNavigationItems(
     }
     if (pinnedCurio && onCurioClick != null) add(
         FloatingNavigationItem(
-            selected = false,
+            selected = curioOpen,
             onClick = onCurioClick,
             icon = Icons.Rounded.AutoAwesome,
             label = stringResource(Res.string.settings_curio_title),
@@ -478,7 +479,7 @@ internal fun mainFloatingNavigationItems(
     )
     if ((overflowTabs.isNotEmpty() || onCurioClick != null) && !hideNavMore) add(
         FloatingNavigationItem(
-            selected = highlightedTab in overflowTabs,
+            selected = highlightedTab in overflowTabs || (curioOpen && !pinnedCurio),
             onClick = onMoreClick,
             icon = Icons.Filled.MoreHoriz,
             label = stringResource(Res.string.compose_nav_more),
@@ -806,6 +807,7 @@ internal fun MainClassicNavigationBar(
     onAddProfileRequested: () -> Unit,
     modifier: Modifier = Modifier,
     onCurioClick: (() -> Unit)? = null,
+    curioOpen: Boolean = false,
 ) {
     val enabledTabs = rememberNavEnabledTabs(showLiveTv)
     val pinned by ThemeSettingsRepository.navPinnedTabs.collectAsStateWithLifecycle()
@@ -816,7 +818,7 @@ internal fun MainClassicNavigationBar(
     var moreOpen by remember { mutableStateOf(false) }
     NuvioClassicNavigationBar(modifier) {
         NavItem(
-            selected = highlightedTab == AppScreenTab.Home,
+            selected = highlightedTab == AppScreenTab.Home && !curioOpen,
             onClick = { onTabSelected(AppScreenTab.Home) },
             icon = Icons.Filled.Home,
             contentDescription = stringResource(Res.string.compose_nav_home),
@@ -858,13 +860,13 @@ internal fun MainClassicNavigationBar(
             )
         }
         if (pinnedCurio && onCurioClick != null) NavItem(
-            selected = false,
+            selected = curioOpen,
             onClick = onCurioClick,
             icon = Icons.Rounded.AutoAwesome,
             contentDescription = stringResource(Res.string.settings_curio_title),
         )
         if ((overflowTabs.isNotEmpty() || onCurioClick != null) && !hideNavMore) NavItem(
-            selected = highlightedTab in overflowTabs,
+            selected = highlightedTab in overflowTabs || (curioOpen && !pinnedCurio),
             onClick = { moreOpen = true },
             icon = Icons.Filled.MoreHoriz,
             contentDescription = stringResource(Res.string.compose_nav_more),
@@ -962,6 +964,7 @@ internal fun BoxScope.SettingsRouteNavigationBar(
             ) {
                 MainClassicNavigationBar(
                     onCurioClick = onCurioClick,
+                    curioOpen = curioOpen,
                     highlightedTab = highlightedTab,
                     showLiveTv = showLiveTv,
                     onTabSelected = onTabSelected,
@@ -1003,6 +1006,7 @@ internal fun BoxScope.SettingsRouteNavigationBar(
                     defaultIconColorOverride = defaultIconColorOverride,
                     onMoreClick = { moreOpen = true },
                     onCurioClick = onCurioClick,
+                    curioOpen = curioOpen,
                 ),
                 modifier = Modifier.align(if (onTop) Alignment.TopCenter else Alignment.BottomCenter),
                 scrollState = if (style == NavBarStyle.COMPACT) {

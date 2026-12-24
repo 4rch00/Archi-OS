@@ -32,10 +32,65 @@ internal object CurioEngine {
         moodPools: Map<CurioMood, List<MetaPreview>> = emptyMap(),
         capped: Boolean = true,
     ): Map<CurioMood, CurioDeck> {
-        if (catalog.isEmpty() || history.isEmpty()) return emptyMap()
+        val prepared = prepareRanking(
+            catalog = catalog,
+            history = history,
+            watchedKeys = watchedKeys,
+            inProgressKeys = inProgressKeys,
+            reactions = reactions,
+            dismissed = dismissed,
+            genre = genre,
+            filter = filter,
+            episodesWatched = episodesWatched,
+            recommendations = recommendations,
+            moodPools = moodPools,
+        ) ?: return emptyMap()
+
+        val shelves = buildMoodDecks(
+            candidates = prepared.candidates,
+            moodPools = prepared.pools,
+            seeds = prepared.seeds,
+            reactions = reactions,
+            dismissed = dismissed,
+            rotationSeed = rotationSeed,
+            nowYear = nowYear,
+            dislikedGenres = prepared.dislikedGenres,
+        )
+        // Anime has no moods: its shelf is one flat list of suggestions.
+        return shelves.mapValues { (_, deck) ->
+            when {
+                filter == CurioFilter.Anime -> deck.flatAnimeShelf()
+                capped -> deck.capTotal()
+                else -> deck
+            }
+        }
+    }
+
+    /** What every ranking starts from: the candidates, each mood's own pool, the seeds with their genres, disliked genres. */
+    private class CurioPrepared(
+        val candidates: List<CurioCandidate>,
+        val pools: Map<CurioMood, List<CurioCandidate>>,
+        val seeds: List<CurioSeed>,
+        val dislikedGenres: Map<String, Int>,
+    )
+
+    private fun prepareRanking(
+        catalog: List<MetaPreview>,
+        history: List<CurioHistoryEntry>,
+        watchedKeys: Set<String>,
+        inProgressKeys: Set<String>,
+        reactions: CurioReactions,
+        dismissed: Set<String>,
+        genre: String?,
+        filter: CurioFilter?,
+        episodesWatched: Map<String, Int>,
+        recommendations: Map<String, List<MetaPreview>>,
+        moodPools: Map<CurioMood, List<MetaPreview>>,
+    ): CurioPrepared? {
+        if (catalog.isEmpty() || history.isEmpty()) return null
 
         val seeds = CurioSeeds.build(history, reactions, dismissed, episodesWatched = episodesWatched)
-        if (seeds.isEmpty()) return emptyMap()
+        if (seeds.isEmpty()) return null
 
         // Genres live in the catalog, not the history, so a seed learns them from the same candidates it is ranked against.
         val byKey = HashMap<String, MetaPreview>()
@@ -48,7 +103,7 @@ internal object CurioEngine {
             if (match == null) seed
             else seed.copy(genres = match.genres.mapTo(linkedSetOf(), ::normalize))
         }.filter { it.genres.isNotEmpty() }
-        if (seedsWithGenres.isEmpty()) return emptyMap()
+        if (seedsWithGenres.isEmpty()) return null
 
         // Recommendations come first, so a title both recommended and in the catalog keeps the watched title as its reason.
         val recommended = recommendations.flatMap { (seedName, items) ->
@@ -66,7 +121,7 @@ internal object CurioEngine {
             CurioCandidate(item = item, kind = kind)
         }
         val candidates = (recommended + fromCatalog).distinctBy { curioKeyFor(it.kind, it.item.id) }
-        if (candidates.isEmpty()) return emptyMap()
+        if (candidates.isEmpty()) return null
 
         // Each mood's own titles, minus what was watched, filtered the same way as the pool.
         val pools = moodPools.mapValues { (mood, items) ->
@@ -81,23 +136,69 @@ internal object CurioEngine {
             if (mood == CurioMood.Family) filtered else filtered.filterNot { it.isKidsTitle() }
         }
 
-        val shelves = buildMoodDecks(
+        return CurioPrepared(
             candidates = filterByCurioFilter(filterByGenre(candidates, genre), filter).filterNot { it.isKidsTitle() },
-            moodPools = pools,
+            pools = pools,
             seeds = seedsWithGenres,
-            reactions = reactions,
-            dismissed = dismissed,
-            rotationSeed = rotationSeed,
-            nowYear = nowYear,
             dislikedGenres = reactions.dislikedGenres(dismissed.mapNotNull { key -> byKey[key]?.genres?.map(::normalize) }),
         )
-        // Anime has no moods: its shelf is one flat list of suggestions.
-        return shelves.mapValues { (_, deck) ->
-            when {
-                filter == CurioFilter.Anime -> deck.flatAnimeShelf()
-                capped -> deck.capTotal()
-                else -> deck
+    }
+
+    /**
+     * Every title the dice can roll: each mood's full ranking, joined, so a title carries every mood that ranks it and
+     * its best place in any of them. Documentaries are left out; anime comes only from [filter] being Anime.
+     */
+    fun buildDicePool(
+        catalog: List<MetaPreview>,
+        history: List<CurioHistoryEntry>,
+        watchedKeys: Set<String> = emptySet(),
+        inProgressKeys: Set<String> = emptySet(),
+        reactions: CurioReactions = CurioReactions(),
+        dismissed: Set<String> = emptySet(),
+        rotationSeed: Int = 0,
+        nowYear: Int? = null,
+        filter: CurioFilter? = null,
+        episodesWatched: Map<String, Int> = emptyMap(),
+        recommendations: Map<String, List<MetaPreview>> = emptyMap(),
+        moodPools: Map<CurioMood, List<MetaPreview>> = emptyMap(),
+    ): List<CurioDiceEntry> {
+        val prepared = prepareRanking(
+            catalog = catalog,
+            history = history,
+            watchedKeys = watchedKeys,
+            inProgressKeys = inProgressKeys,
+            reactions = reactions,
+            dismissed = dismissed,
+            genre = null,
+            filter = filter,
+            episodesWatched = episodesWatched,
+            recommendations = recommendations,
+            moodPools = moodPools,
+        ) ?: return emptyList()
+        val moodsByKey = LinkedHashMap<String, MutableSet<CurioMood>>()
+        val bestRank = HashMap<String, Int>()
+        val picks = LinkedHashMap<String, CurioPick>()
+        CurioKind.entries.forEach { kind ->
+            val ranked = rankedForKind(
+                kind, prepared.candidates, prepared.seeds, CurioMood.entries, reactions, dismissed,
+                rotationSeed, nowYear, CURIO_DICE_DEPTH, prepared.dislikedGenres, prepared.pools,
+            )
+            ranked.forEach { (mood, list) ->
+                list.forEachIndexed { index, pick ->
+                    val key = pickKey(pick)
+                    picks.putIfAbsent(key, pick)
+                    moodsByKey.getOrPut(key) { linkedSetOf() } += mood
+                    bestRank[key] = minOf(bestRank[key] ?: Int.MAX_VALUE, index)
+                }
             }
+        }
+        return picks.map { (key, pick) ->
+            CurioDiceEntry(
+                pick = pick,
+                moods = moodsByKey[key].orEmpty(),
+                rank = bestRank[key] ?: Int.MAX_VALUE,
+                anime = filter == CurioFilter.Anime,
+            )
         }
     }
 
@@ -430,7 +531,7 @@ internal fun buildMoodDecks(
     }
 }
 
-private fun shelvesForKind(
+internal fun rankedForKind(
     kind: CurioKind,
     candidates: List<CurioCandidate>,
     seeds: List<CurioSeed>,
@@ -485,8 +586,25 @@ private fun shelvesForKind(
         }
         picks
     }
-    return allocateCurioShelves(ranked, shelfSize)
+    return ranked
 }
+
+private fun shelvesForKind(
+    kind: CurioKind,
+    candidates: List<CurioCandidate>,
+    seeds: List<CurioSeed>,
+    moods: List<CurioMood>,
+    reactions: CurioReactions,
+    dismissed: Set<String>,
+    rotationSeed: Int,
+    nowYear: Int?,
+    shelfSize: Int,
+    dislikedGenres: Map<String, Int>,
+    moodPools: Map<CurioMood, List<CurioCandidate>>,
+): Map<CurioMood, List<CurioPick>> = allocateCurioShelves(
+    rankedForKind(kind, candidates, seeds, moods, reactions, dismissed, rotationSeed, nowYear, shelfSize, dislikedGenres, moodPools),
+    shelfSize,
+)
 
 /** Fills each mood's shelf in turns, so no title is taken by two moods. */
 internal fun allocateCurioShelves(
@@ -793,6 +911,8 @@ internal const val CURIO_QUICK_MAX_MINUTES = 100
 /** Titles on each mood's shelf, per kind: fifteen films, fifteen series. */
 internal const val CURIO_SHELF_SIZE = 15
 internal const val CURIO_ANIME_SHELF_SIZE = 20
+/** How deep each mood is ranked for the dice, per kind. A shelf shows 15; the dice rolls from far more. */
+internal const val CURIO_DICE_DEPTH = 40
 /** How many suggestions a mood shows in total, films and series together. */
 internal const val CURIO_MOOD_SHELF_TOTAL = 12
 /** Feel-good and cozy turn away anything rated below this, when it has a rating at all. */

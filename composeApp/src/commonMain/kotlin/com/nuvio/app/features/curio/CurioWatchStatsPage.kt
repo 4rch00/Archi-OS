@@ -1,28 +1,33 @@
 package com.nuvio.app.features.curio
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,10 +43,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.home.MetaPreview
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.curio_level_title_1
@@ -56,31 +73,26 @@ import nuvio.composeapp.generated.resources.curio_level_title_9
 import nuvio.composeapp.generated.resources.curio_stats_balance_movies
 import nuvio.composeapp.generated.resources.curio_stats_balance_series
 import nuvio.composeapp.generated.resources.curio_stats_balance_title
-import nuvio.composeapp.generated.resources.curio_stats_current
-import nuvio.composeapp.generated.resources.curio_stats_duration_dh
-import nuvio.composeapp.generated.resources.curio_stats_duration_hm
-import nuvio.composeapp.generated.resources.curio_stats_duration_m
 import nuvio.composeapp.generated.resources.curio_stats_empty
-import nuvio.composeapp.generated.resources.curio_stats_episodes
-import nuvio.composeapp.generated.resources.curio_stats_ladder_title
-import nuvio.composeapp.generated.resources.curio_stats_level_line
+import nuvio.composeapp.generated.resources.curio_stats_episodes_label
+import nuvio.composeapp.generated.resources.curio_stats_films_hours
+import nuvio.composeapp.generated.resources.curio_stats_genre_titles
+import nuvio.composeapp.generated.resources.curio_stats_health_title
+import nuvio.composeapp.generated.resources.curio_stats_hours_unit
+import nuvio.composeapp.generated.resources.curio_stats_level_word
 import nuvio.composeapp.generated.resources.curio_stats_loading
-import nuvio.composeapp.generated.resources.curio_stats_locked
-import nuvio.composeapp.generated.resources.curio_stats_lv
-import nuvio.composeapp.generated.resources.curio_stats_others
 import nuvio.composeapp.generated.resources.curio_stats_page_title
-import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.settings.ProfileInsightsBody
-import nuvio.composeapp.generated.resources.curio_stats_profile_fallback
-import nuvio.composeapp.generated.resources.curio_stats_profile_title
-import nuvio.composeapp.generated.resources.profile_insights_stat_completed
-import nuvio.composeapp.generated.resources.profile_insights_stat_continue
-import nuvio.composeapp.generated.resources.profile_insights_stat_library
-import nuvio.composeapp.generated.resources.profile_insights_stat_upcoming
+import nuvio.composeapp.generated.resources.curio_stats_genres_known
+import nuvio.composeapp.generated.resources.curio_stats_rated_liked
+import nuvio.composeapp.generated.resources.curio_stats_rated_loved
+import nuvio.composeapp.generated.resources.curio_stats_rated_not_for_me
+import nuvio.composeapp.generated.resources.curio_stats_ratings_title
+import nuvio.composeapp.generated.resources.curio_stats_roll_like
 import nuvio.composeapp.generated.resources.curio_stats_taste_none
 import nuvio.composeapp.generated.resources.curio_stats_taste_sub
 import nuvio.composeapp.generated.resources.curio_stats_taste_title
-import nuvio.composeapp.generated.resources.curio_stats_titles
+import nuvio.composeapp.generated.resources.curio_stats_titles_count
+import nuvio.composeapp.generated.resources.curio_stats_titles_watched_label
 import nuvio.composeapp.generated.resources.curio_stats_watch_time
 import nuvio.composeapp.generated.resources.curio_stats_xp_next
 import nuvio.composeapp.generated.resources.curio_stats_xp_progress
@@ -89,8 +101,6 @@ import nuvio.composeapp.generated.resources.curio_trait_binge_ready
 import nuvio.composeapp.generated.resources.curio_trait_film_fan
 import nuvio.composeapp.generated.resources.curio_trait_series_devotee
 import nuvio.composeapp.generated.resources.curio_trait_wide_taste
-import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
-import com.nuvio.app.core.ui.nuvio
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -107,29 +117,26 @@ private val LevelTitleRes: List<StringResource> = listOf(
     Res.string.curio_level_title_9,
 )
 
-/** Donut slices, biggest genre first. */
-private val SliceColors = listOf(
-    Color(0xFFFF6B8A),
-    Color(0xFFFFA040),
-    Color(0xFFFFD54F),
-    Color(0xFF4DC3B8),
-    Color(0xFF42A5F5),
-    Color(0xFF9C6BFF),
-    Color(0xFFE070F0),
+/** The purple ramp the taste bars use, biggest genre lightest. */
+private val GenreRamp = listOf(
+    Color(0xFFCDBCFF),
+    Color(0xFFB49CFF),
+    Color(0xFF9A7CF6),
+    Color(0xFF8466E8),
+    Color(0xFF6F50D8),
+    Color(0xFF5B3FD0),
+    Color(0xFF4A31B0),
 )
-private val OthersColor = Color(0xFF8E8E9A)
-private val MovieColor = Color(0xFFFF6B8A)
-private val SeriesColor = Color(0xFF4DC3B8)
-private val XpStart = Color(0xFFFF6B8A)
-private val XpEnd = Color(0xFF9C6BFF)
-private val DefaultAvatarColor = Color(0xFF1E88E5)
-
-private val CardShape = RoundedCornerShape(16.dp)
-private val PillShape = RoundedCornerShape(14.dp)
+private val RingStart = Color(0xFFCDBCFF)
+private val RingEnd = Color(0xFF7A5CF0)
+private val InkDark = Color(0xFF111111)
+private val Ink2 = Color.White.copy(alpha = 0.72f)
+private val Ink3 = Color.White.copy(alpha = 0.5f)
+private val CardShape = RoundedCornerShape(30.dp)
 
 /**
- * The Watch stats page, opened from the Curio header. Stacked for a phone: the profile and its level, the Taste DNA,
- * the movie and series balance, and the title ladder.
+ * The Watch stats page, as the mockup draws it: a slow aurora behind glass cards. Your level and what it has earned,
+ * how long you have watched, films against series, your taste (tap a genre to roll one like it), and your ratings.
  */
 @Composable
 internal fun CurioWatchStatsPage(
@@ -137,54 +144,89 @@ internal fun CurioWatchStatsPage(
     loading: Boolean,
     profileName: String?,
     avatarColorHex: String?,
+    loved: Int = 0,
+    liked: Int = 0,
+    notForMe: Int = 0,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
+    onRollGenre: ((String) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.nuvio.colors.background)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, bottom = LocalNuvioBottomNavigationOverlayPadding.current),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+    val backdrop = rememberNuvioBackdrop()
+    val pageColor = MaterialTheme.nuvio.colors.background
+    Box(Modifier.fillMaxSize()) {
+        // The aurora: four soft orbs the glass picks up as the cards scroll over them.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .nuvioBackdropSource(backdrop)
+                .background(pageColor)
+                .drawBehind {
+                    fun orb(color: Color, x: Float, y: Float, radius: Float) {
+                        val center = Offset(size.width * x, size.height * y)
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), center = center, radius = radius),
+                            radius = radius,
+                            center = center,
+                        )
+                    }
+                    orb(Color(0xFF5B3FD0), -0.05f, 0.12f, size.width * 0.75f)
+                    orb(Color(0xFF2E6FD0), 1.05f, 0.36f, size.width * 0.68f)
+                    orb(Color(0xFF8B3FB8), -0.02f, 0.64f, size.width * 0.75f)
+                    orb(Color(0xFF5B3FD0), 1.0f, 0.9f, size.width * 0.68f)
+                },
+        )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 14.dp, end = 14.dp, bottom = LocalNuvioBottomNavigationOverlayPadding.current + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                Modifier.padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CurioGlassCircle(
+                    backdrop = backdrop,
+                    onClick = onClose,
                     contentDescription = stringResource(Res.string.action_back),
-                    tint = MaterialTheme.nuvio.colors.textPrimary,
+                    size = 44.dp,
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+                Text(
+                    text = stringResource(Res.string.curio_stats_page_title),
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = curioButtonFontFamily()),
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            Text(
-                text = stringResource(Res.string.curio_stats_page_title),
-                color = MaterialTheme.nuvio.colors.textPrimary,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-
-        // The profile's own watch stats, ported verbatim: same engine, same sections,
-        // same numbers as Settings → Profile (collections open from the hero chips).
-        // Curio's XP bar and level title ride inside that hero as its footer, and the
-        // level ladder closes the page.
-        val curioStats = stats
-        ProfileInsightsBody(
-            isTablet = false,
-            onSwitchProfile = null,
-            onEditProfile = null,
-            onPosterClick = onPosterClick,
-            onBack = null,
-            heroFooter = {
-                if (curioStats != null && !loading) {
-                    XpStrip(curioStats)
+            when {
+                loading -> CenteredMessage(stringResource(Res.string.curio_stats_loading))
+                stats == null || (stats.totalWatchedMs <= 0L && stats.titlesWatched == 0) ->
+                    CenteredMessage(stringResource(Res.string.curio_stats_empty))
+                else -> {
+                    LevelCard(stats, backdrop)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        GlassCard(backdrop, Modifier.weight(1f)) {
+                            CardLabel(stringResource(Res.string.curio_stats_watch_time))
+                            BigNumber(value = hoursOf(stats.totalWatchedMs), unit = stringResource(Res.string.curio_stats_hours_unit))
+                            SubLine(stringResource(Res.string.curio_stats_titles_count, stats.titlesWatched))
+                        }
+                        GlassCard(backdrop, Modifier.weight(1f)) {
+                            CardLabel(stringResource(Res.string.curio_stats_episodes_label))
+                            BigNumber(value = stats.episodesWatched.toString(), unit = null)
+                            SubLine(stringResource(Res.string.curio_stats_films_hours, hoursOf(stats.movieWatchedMs)))
+                        }
+                    }
+                    BalanceCard(stats, backdrop)
+                    TasteCard(stats, backdrop, onRollGenre)
+                    RatingsCard(loved, liked, notForMe, backdrop)
+                    HealthCard(stats, backdrop)
                 }
-            },
-        )
-        if (curioStats != null && !loading) {
-            Spacer(Modifier.height(12.dp))
-            LevelLadder(level = curioStats.level, currentIndex = curioLevelTitleIndex(curioStats.level))
-            Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }
@@ -192,182 +234,317 @@ internal fun CurioWatchStatsPage(
 @Composable
 private fun CenteredMessage(text: String) {
     Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = Ink2, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    }
+}
+
+/** A glass card with the page's big corner. */
+@Composable
+private fun GlassCard(backdrop: NuvioBackdrop, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier
+            .curioGlass(backdrop, CardShape, blur = 20.dp)
+            .padding(18.dp),
+        content = { content() },
+    )
+}
+
+@Composable
+private fun CardLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        color = Ink3,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.1.sp,
+        modifier = Modifier.padding(bottom = 12.dp),
+    )
+}
+
+@Composable
+private fun BigNumber(value: String, unit: String?) {
+    Row(verticalAlignment = Alignment.Bottom) {
         Text(
-            text = text,
-            color = MaterialTheme.nuvio.colors.textSecondary,
-            style = MaterialTheme.typography.titleMedium,
+            text = value,
+            color = Color.White,
+            style = MaterialTheme.typography.headlineLarge.copy(fontFamily = curioButtonFontFamily()),
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
         )
+        if (unit != null) {
+            Text(
+                text = unit,
+                color = Ink2,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 3.dp, bottom = 4.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun HeroCard(stats: CurioWatchStats, profileName: String?, avatarColorHex: String?) {
-    val name = profileName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.curio_stats_profile_fallback)
+private fun SubLine(text: String) {
+    Text(text, color = Ink2, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp), maxLines = 2)
+}
+
+// ── Level ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The level ring, what the level is called, the XP, and every title the levels unlock. */
+@Composable
+private fun LevelCard(stats: CurioWatchStats, backdrop: NuvioBackdrop) {
     val titleIndex = curioLevelTitleIndex(stats.level)
-    StatCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ProfileAvatar(name = name, colorHex = avatarColorHex)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    GlassCard(backdrop, Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            LevelRing(stats.level, stats.levelProgress, Modifier.size(128.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    text = name,
-                    color = MaterialTheme.nuvio.colors.textPrimary,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = stringResource(LevelTitleRes[titleIndex]),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = curioButtonFontFamily()),
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = stringResource(
-                        Res.string.curio_stats_level_line,
-                        stats.level,
-                        stringResource(LevelTitleRes[titleIndex]),
+                        Res.string.curio_stats_xp_progress,
+                        formatCount(stats.xp - stats.levelFloorXp),
+                        formatCount(stats.nextLevelXp - stats.levelFloorXp),
                     ),
-                    color = XpEnd,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    color = Ink2,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    text = stringResource(
+                        Res.string.curio_stats_xp_next,
+                        formatCount(stats.nextLevelXp - stats.xp),
+                        stats.level + 1,
+                    ),
+                    color = Ink2,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CURIO_LEVEL_TITLE_STARTS.forEachIndexed { index, _ ->
+                val current = index == titleIndex
+                val done = index < titleIndex
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (current) Color.White else Color.White.copy(alpha = 0.07f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = when {
+                            done -> Icons.Rounded.Check
+                            current -> Icons.Rounded.AutoAwesome
+                            else -> Icons.Rounded.Lock
+                        },
+                        contentDescription = null,
+                        tint = if (current) InkDark else if (done) Ink2 else Ink3,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(LevelTitleRes[index]),
+                        color = if (current) InkDark else if (done) Ink2 else Ink3,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The ring that fills as the level does, with the level number inside. */
+@Composable
+private fun LevelRing(level: Int, progress: Float, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 11.dp.toPx()
+            val inset = stroke / 2f
+            val arc = Size(size.width - stroke, size.height - stroke)
+            drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = arc, style = Stroke(stroke))
+            rotate(-90f) {
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(RingStart, RingEnd, RingStart)),
+                    startAngle = 0f,
+                    sweepAngle = 360f * progress.coerceIn(0.01f, 1f),
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arc,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = stringResource(Res.string.curio_stats_level_word).uppercase(),
+                color = Ink3,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+            )
+            Text(
+                text = level.toString(),
+                color = Color.White,
+                style = MaterialTheme.typography.displaySmall.copy(fontFamily = curioButtonFontFamily()),
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+    }
+}
+
+// ── Films and series ───────────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun BalanceCard(stats: CurioWatchStats, backdrop: NuvioBackdrop) {
+    val moviePercent = percentOf(stats.movieShare)
+    val seriesPercent = percentOf(stats.seriesShare)
+    GlassCard(backdrop, Modifier.fillMaxWidth()) {
+        CardLabel(stringResource(Res.string.curio_stats_balance_title))
+        Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (stats.movieShare > 0f) {
+                Box(
+                    Modifier
+                        .weight(stats.movieShare)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFCDBCFF), Color(0xFF9A7CF6)))),
+                )
+            }
+            if (stats.seriesShare > 0f) {
+                Box(
+                    Modifier
+                        .weight(stats.seriesShare)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF6F50D8), Color(0xFF4A31B0)))),
                 )
             }
         }
         Spacer(Modifier.height(10.dp))
-        XpBar(fraction = stats.levelProgress)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(
-                Res.string.curio_stats_xp_progress,
-                formatCount(stats.xp - stats.levelFloorXp),
-                formatCount(stats.nextLevelXp - stats.levelFloorXp),
-            ) + "  ·  " + stringResource(
-                Res.string.curio_stats_xp_next,
-                formatCount(stats.nextLevelXp - stats.xp),
-                stats.level + 1,
-            ),
-            color = MaterialTheme.nuvio.colors.textSecondary,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricPill(
-                value = watchTimeLabel(stats.totalWatchedMs),
-                label = stringResource(Res.string.curio_stats_watch_time),
-                modifier = Modifier.weight(1f),
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                "$moviePercent% ${stringResource(Res.string.curio_stats_balance_movies).lowercase()} · ${hoursOf(stats.movieWatchedMs)} h",
+                color = Ink2,
+                style = MaterialTheme.typography.labelMedium,
             )
-            MetricPill(
-                value = stats.titlesWatched.toString(),
-                label = stringResource(Res.string.curio_stats_titles),
-                modifier = Modifier.weight(1f),
-            )
-            MetricPill(
-                value = stats.episodesWatched.toString(),
-                label = stringResource(Res.string.curio_stats_episodes),
-                modifier = Modifier.weight(1f),
+            Text(
+                "$seriesPercent% ${stringResource(Res.string.curio_stats_balance_series).lowercase()} · ${hoursOf(stats.seriesWatchedMs)} h",
+                color = Ink2,
+                style = MaterialTheme.typography.labelMedium,
             )
         }
     }
 }
 
-@Composable
-private fun ProfileAvatar(name: String, colorHex: String?) {
-    val accent = remember(colorHex) { parseAvatarColor(colorHex) }
-    Box(
-        Modifier
-            .size(64.dp)
-            .clip(CircleShape)
-            .background(accent.copy(alpha = 0.35f))
-            .border(2.dp, Color.White.copy(alpha = 0.28f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = name.take(1).uppercase(),
-            color = Color.White,
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-        )
-    }
-}
+// ── Taste ──────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The genres watched most, as bars. Tapping one opens it, with what it adds up to and a way to roll one like it. */
 @Composable
-private fun MetricPill(value: String, label: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    Column(
-        modifier
-            .clip(PillShape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), PillShape)
-            .clickable(enabled = onClick != null) { onClick?.invoke() }
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = label,
-            color = MaterialTheme.nuvio.colors.textSecondary,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun XpBar(fraction: Float) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(10.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(Color.White.copy(alpha = 0.12f)),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .fillMaxSize()
-                .background(Brush.horizontalGradient(listOf(XpStart, XpEnd))),
-        )
-    }
-}
-
-/** The Taste DNA: a donut of the genres watched most, the colours beside it, and the traits this viewing earns. */
-@Composable
-private fun TasteCard(stats: CurioWatchStats) {
+private fun TasteCard(stats: CurioWatchStats, backdrop: NuvioBackdrop, onRollGenre: ((String) -> Unit)?) {
+    var selected by remember { mutableStateOf(0) }
     val traits = curioTraitsOf(stats)
-    StatCard(Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.curio_stats_taste_title),
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-        )
-        Text(
-            text = stringResource(Res.string.curio_stats_taste_sub, stats.titlesWithGenres),
-            color = MaterialTheme.nuvio.colors.textSecondary,
-            style = MaterialTheme.typography.labelMedium,
-        )
-        Spacer(Modifier.height(12.dp))
+    GlassCard(backdrop, Modifier.fillMaxWidth()) {
+        CardLabel(stringResource(Res.string.curio_stats_taste_title))
         if (stats.genres.isEmpty()) {
-            Text(
-                text = stringResource(Res.string.curio_stats_taste_none),
-                color = MaterialTheme.nuvio.colors.textSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else {
+            Text(stringResource(Res.string.curio_stats_taste_none), color = Ink2, style = MaterialTheme.typography.bodyMedium)
+            return@GlassCard
+        }
+        Text(
+            stringResource(Res.string.curio_stats_taste_sub, stats.titlesWithGenres),
+            color = Ink2,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        val top = stats.genres.first().share.coerceAtLeast(0.001f)
+        stats.genres.forEachIndexed { index, genre ->
+            val on = index == selected
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (on) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable(role = Role.Button) { selected = index }
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                GenreDonut(stats)
-                GenreLegend(stats, Modifier.weight(1f))
+                Text(
+                    text = genreLabel(genre.genre),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(84.dp),
+                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color.White.copy(alpha = 0.1f)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth((genre.share / top).coerceIn(0.02f, 1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(GenreRamp[index % GenreRamp.size]),
+                    )
+                }
+                Text(
+                    text = "${percentOf(genre.share)}%",
+                    color = Ink2,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(38.dp),
+                )
             }
         }
+        val chosen = stats.genres.getOrNull(selected) ?: stats.genres.first()
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(0.75.dp).background(Color.White.copy(alpha = 0.12f)))
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "${genreLabel(chosen.genre)} · " + stringResource(Res.string.curio_stats_genre_titles, chosen.titles),
+            color = Color.White,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
         if (traits.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 traits.forEach { trait -> TraitChip(trait) }
+            }
+        }
+        if (onRollGenre != null) {
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .curioPress(Role.Button) { onRollGenre(chosen.genre) }
+                    .curioGlass(backdrop, CircleShape, tint = Color.White.copy(alpha = 0.18f), blur = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Casino, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(Res.string.curio_stats_roll_like, genreLabel(chosen.genre)),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -384,276 +561,84 @@ private fun TraitChip(trait: CurioTrait) {
             CurioTrait.WideTaste -> Res.string.curio_trait_wide_taste
         },
     )
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(XpEnd.copy(alpha = 0.18f))
-            .border(1.dp, XpEnd.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = label,
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-        )
-    }
-}
-
-/** The donut: one arc per genre, then a grey arc for the rest, with the biggest genre in the middle. */
-@Composable
-private fun GenreDonut(stats: CurioWatchStats) {
-    val top = stats.genres.firstOrNull()
-    val topName = top?.let { genreLabel(it.genre) }
-    Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val strokePx = 24.dp.toPx()
-            val inset = strokePx / 2f
-            val arcSize = Size(size.width - strokePx, size.height - strokePx)
-            var start = -90f
-            stats.genres.forEachIndexed { index, genre ->
-                val sweep = genre.share * 360f
-                if (sweep > 0f) {
-                    drawArc(
-                        color = SliceColors[index % SliceColors.size],
-                        startAngle = start,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = arcSize,
-                        style = Stroke(width = strokePx),
-                    )
-                }
-                start += sweep
-            }
-            val others = stats.othersShare * 360f
-            if (others > 0f) {
-                drawArc(
-                    color = OthersColor,
-                    startAngle = start,
-                    sweepAngle = others,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = strokePx),
-                )
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "${percentOf(top?.share)}%",
-                color = MaterialTheme.nuvio.colors.textPrimary,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            )
-            if (topName != null) {
-                Text(
-                    text = topName,
-                    color = MaterialTheme.nuvio.colors.textSecondary,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GenreLegend(stats: CurioWatchStats, modifier: Modifier) {
-    val othersName = stringResource(Res.string.curio_stats_others)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        stats.genres.forEachIndexed { index, genre ->
-            LegendRow(
-                color = SliceColors[index % SliceColors.size],
-                name = genreLabel(genre.genre),
-                percent = percentOf(genre.share),
-            )
-        }
-        LegendRow(color = OthersColor, name = othersName, percent = percentOf(stats.othersShare))
-    }
-}
-
-@Composable
-private fun LegendRow(color: Color, name: String, percent: Int) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = name,
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = "$percent%",
-            color = MaterialTheme.nuvio.colors.textSecondary,
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
-
-/** Films against series, as one bar with the two shares and their percentages under it. */
-@Composable
-private fun BalanceCard(stats: CurioWatchStats) {
-    val moviePercent = percentOf(stats.movieShare)
-    val seriesPercent = percentOf(stats.seriesShare)
-    val moviesLabel = stringResource(Res.string.curio_stats_balance_movies)
-    val seriesLabel = stringResource(Res.string.curio_stats_balance_series)
-    StatCard(Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.curio_stats_balance_title),
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(12.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.White.copy(alpha = 0.12f)),
-        ) {
-            if (stats.movieShare > 0f) {
-                Box(Modifier.weight(stats.movieShare).fillMaxSize().background(MovieColor))
-            }
-            if (stats.seriesShare > 0f) {
-                Box(Modifier.weight(stats.seriesShare).fillMaxSize().background(SeriesColor))
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = "$moviesLabel $moviePercent%", color = MovieColor, style = MaterialTheme.typography.labelLarge)
-            Text(text = "$seriesLabel $seriesPercent%", color = SeriesColor, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-/** Level title + XP bar, drawn inside the profile hero footer on this page. */
-@Composable
-private fun XpStrip(stats: CurioWatchStats) {
-    val titleIndex = curioLevelTitleIndex(stats.level)
-    Column(
-        Modifier.fillMaxWidth().padding(top = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(
-                Res.string.curio_stats_level_line,
-                stats.level,
-                stringResource(LevelTitleRes[titleIndex]),
-            ),
-            color = XpEnd,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(8.dp))
-        XpBar(fraction = stats.levelProgress)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(
-                Res.string.curio_stats_xp_progress,
-                formatCount(stats.xp - stats.levelFloorXp),
-                formatCount(stats.nextLevelXp - stats.levelFloorXp),
-            ) + "  ·  " + stringResource(
-                Res.string.curio_stats_xp_next,
-                formatCount(stats.nextLevelXp - stats.xp),
-                stats.level + 1,
-            ),
-            color = Color.White.copy(alpha = 0.85f),
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/** Every level and the title it unlocks. The reached ones are lit, the one held now is marked, the rest are dim. */
-@Composable
-private fun LevelLadder(level: Int, currentIndex: Int) {
-    StatCard(Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(Res.string.curio_stats_ladder_title),
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        )
-        Spacer(Modifier.height(8.dp))
-        CURIO_LEVEL_TITLE_STARTS.forEachIndexed { index, start ->
-            val reached = level >= start
-            val isCurrent = index == currentIndex
-            val tint = when {
-                isCurrent -> XpEnd
-                reached -> MaterialTheme.nuvio.colors.textPrimary
-                else -> MaterialTheme.nuvio.colors.textSecondary.copy(alpha = 0.5f)
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(Res.string.curio_stats_lv, start),
-                    color = tint,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.width(64.dp),
-                )
-                Text(
-                    text = stringResource(LevelTitleRes[index]),
-                    color = tint,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = when {
-                        isCurrent -> stringResource(Res.string.curio_stats_current)
-                        reached -> ""
-                        else -> stringResource(Res.string.curio_stats_locked)
-                    },
-                    color = tint,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
-    }
-}
-
-/** A translucent card with a hairline edge, the shape every block on the page shares. */
-@Composable
-private fun StatCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
-        modifier
-            .clip(CardShape)
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), CardShape)
-            .padding(14.dp),
-        content = { content() },
+    Text(
+        text = label,
+        color = Color.White,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.1f))
+            .padding(horizontal = 11.dp, vertical = 6.dp),
     )
 }
 
+// ── Ratings and health ─────────────────────────────────────────────────────────────────────────────────
+
 @Composable
-private fun watchTimeLabel(ms: Long): String {
-    val totalMinutes = ms / 60_000L
-    val days = totalMinutes / (60L * 24L)
-    val hours = (totalMinutes / 60L) % 24L
-    val minutes = totalMinutes % 60L
-    return when {
-        days > 0L -> stringResource(Res.string.curio_stats_duration_dh, days, hours)
-        hours > 0L -> stringResource(Res.string.curio_stats_duration_hm, hours, minutes)
-        else -> stringResource(Res.string.curio_stats_duration_m, minutes)
+private fun RatingsCard(loved: Int, liked: Int, notForMe: Int, backdrop: NuvioBackdrop) {
+    GlassCard(backdrop, Modifier.fillMaxWidth()) {
+        CardLabel(stringResource(Res.string.curio_stats_ratings_title))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RatingTile(CurioReaction.Loved, loved, stringResource(Res.string.curio_stats_rated_loved), Modifier.weight(1f))
+            RatingTile(CurioReaction.Liked, liked, stringResource(Res.string.curio_stats_rated_liked), Modifier.weight(1f))
+            RatingTile(CurioReaction.Hidden, notForMe, stringResource(Res.string.curio_stats_rated_not_for_me), Modifier.weight(1f))
+        }
     }
+}
+
+@Composable
+private fun RatingTile(reaction: CurioReaction, count: Int, label: String, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White.copy(alpha = 0.07f))
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        CurioRatingIcon(reaction, tint = Color.White)
+        Text(
+            text = count.toString(),
+            color = Color.White,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = curioButtonFontFamily()),
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(text = label, color = Ink2, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/** How much of what you have watched Curio can read the genres of, which is what its picks are built from. */
+@Composable
+private fun HealthCard(stats: CurioWatchStats, backdrop: NuvioBackdrop) {
+    GlassCard(backdrop, Modifier.fillMaxWidth()) {
+        CardLabel(stringResource(Res.string.curio_stats_health_title))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(Res.string.curio_stats_titles_watched_label), color = Ink2, style = MaterialTheme.typography.bodyMedium)
+            Text(stats.titlesWatched.toString(), color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(0.75.dp).background(Color.White.copy(alpha = 0.1f)))
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(Res.string.curio_stats_genres_known), color = Ink2, style = MaterialTheme.typography.bodyMedium)
+            Text(stats.titlesWithGenres.toString(), color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+// ── Pieces ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Hours, as the card shows them: one decimal under ten, whole above. */
+private fun hoursOf(ms: Long): String {
+    val hours = ms.coerceAtLeast(0L) / 3_600_000.0
+    return if (hours >= 10.0) hours.roundToInt().toString() else ((hours * 10).roundToInt() / 10.0).toString()
 }
 
 /** Genre names as Curio shows them: each word capitalised. */
 private fun genreLabel(genre: String): String =
     genre.split(' ').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
-
-private fun parseAvatarColor(hex: String?): Color {
-    if (hex.isNullOrBlank()) return DefaultAvatarColor
-    val clean = hex.removePrefix("#")
-    val value = clean.toLongOrNull(16) ?: return DefaultAvatarColor
-    return if (clean.length == 6) Color((0xFF000000 or value).toInt()) else DefaultAvatarColor
-}
 
 private fun percentOf(share: Float?): Int = ((share ?: 0f) * 100f).roundToInt()
 
