@@ -36,6 +36,7 @@ import com.nuvio.app.music.engine.data.model.artworkAt
 import com.nuvio.app.music.engine.data.model.durationMillis
 import com.nuvio.app.music.engine.data.model.isSameTrackAs
 import com.nuvio.app.music.engine.data.YtMusicRepository
+import com.nuvio.app.music.engine.data.sources.TrackMatcher
 import com.nuvio.app.features.player.PlayerPlaybackNetworking
 import com.nuvio.app.music.audio.MusicBitPerfectUsb
 import kotlinx.coroutines.CoroutineScope
@@ -811,9 +812,8 @@ object MusicPlayer {
         NpSkip.direction = -1
         consecutiveFailures = 0
         val p = player
-        if (p != null && p.currentPosition > 3_000L) {
-            p.seekTo(0)
-            persistQueue()
+        if (backStartsOver()) {
+            startOver()
             return
         }
         val current = _state.value
@@ -824,6 +824,26 @@ object MusicPlayer {
         } else {
             p?.seekTo(0)
         }
+    }
+
+    /** Whether going back now starts the playing song over instead: it does once the song is past its opening seconds. */
+    fun backStartsOver(): Boolean = (player?.currentPosition ?: 0L) > 3_000L
+
+    fun startOver() {
+        player?.seekTo(0)
+        persistQueue()
+    }
+
+    /** Goes to the song before this one, for a swipe that has already brought its cover in. */
+    fun previousSong() {
+        if (_state.value.index <= 0) {
+            previous()
+            return
+        }
+        NpSkip.direction = -1
+        consecutiveFailures = 0
+        if (fadeOutThen { goBack() }) return
+        goBack()
     }
 
     private fun goBack() {
@@ -1404,8 +1424,7 @@ object MusicPlayer {
         if (song.localUri != null ||
             song.videoId.startsWith("local:") ||
             song.videoId.startsWith("webdav:") ||
-            song.videoId.startsWith("navidrome:") ||
-            MusicAddonRegistry.isAddonTrack(song.videoId)
+            song.videoId.startsWith("navidrome:")
         ) {
             return
         }
@@ -1816,6 +1835,8 @@ object MusicPlayer {
             runCatching { if (song.isVideo) YtMusicRepository.resolveAudio(song) else YtMusicRepository.resolveVideo(song) }.getOrNull()
         } ?: return null
         if (other.videoId == song.videoId || other.videoId.isBlank()) return null
+        // a video that runs far longer or shorter than the song is fine to watch, not to hear in its place
+        if (!song.isVideo && !TrackMatcher.closeInLength(song, other)) return null
         val stream = runCatching { MusicStreamResolver.resolve(other.videoId) }.getOrNull() ?: return null
         Log.i("MusicPlayer", "no stream for ${song.videoId}; playing the copy ${other.videoId}")
         return Result.success(stream.copy(videoId = song.videoId))

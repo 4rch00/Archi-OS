@@ -595,9 +595,14 @@ internal fun NowPlayingPlayerPage(
                             hasPrevious = previousSong != null,
                             hasNext = nextSong != null,
                             songId = { MusicPlayer.state.value.song?.videoId },
+                            backStartsOver = MusicPlayer::backStartsOver,
+                            onStartOver = {
+                                skipHaptics.play(MusicHapticCue.SKIP)
+                                MusicPlayer.startOver()
+                            },
                             onSkip = { forward ->
                                 skipHaptics.play(MusicHapticCue.SKIP)
-                                if (forward) MusicPlayer.next() else MusicPlayer.previous()
+                                if (forward) MusicPlayer.next() else MusicPlayer.previousSong()
                             }
                         )
                     }

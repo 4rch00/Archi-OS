@@ -459,6 +459,23 @@ object YtMusicRepository {
     }
 
     /**
+     * YouTube Music's own copy of a song that came from somewhere else (an addon), or null when no result is surely the
+     * same recording.
+     */
+    suspend fun songOnYouTube(song: Song): Song? {
+        val target = TrackMatcher.targetOf(song)
+        for (query in TrackMatcher.queries(target)) {
+            val candidates = search(query, SearchFilter.SONGS)
+                .getOrNull()
+                ?.filterIsInstance<SearchResult.Track>()
+                ?.map { it.song }
+                .orEmpty()
+            TrackMatcher.best(candidates, target)?.let { return it }
+        }
+        return null
+    }
+
+    /**
      * The inverse of [resolveAudio]: finds the video/music-video version of an
      * audio-only track, used when switching back from audio to video.
      * Resolves an audio-only track to its video version.
@@ -480,7 +497,8 @@ object YtMusicRepository {
             if (type != TrackMatcher.AUDIO_ONLY_UPLOAD) return asked
             asked.copy(isVideo = false, artist = InnertubeParser.stripHandles(asked.artist) ?: asked.artist)
         }
-        officialVersion(song, wantAudio = false)?.let { video ->
+        val paired = if (':' in song.videoId) pairedThroughCopy(song) else officialVersion(song, wantAudio = false)
+        paired?.let { video ->
             videoVersionCache[song.videoId] = video
             return video
         }
@@ -489,10 +507,11 @@ object YtMusicRepository {
         var anyAnswered = false
         // a match whose label could not be read is not shown, but it is not "no video" either
         var unchecked = false
-        suspend fun official(matches: List<Song>): Song? = matches.take(MAX_VIDEO_CHECKS).firstOrNull { match ->
+        suspend fun official(matches: List<Song>, labeledOnly: Boolean = false): Song? = matches.take(MAX_VIDEO_CHECKS).firstOrNull { match ->
             uploadType(match.videoId).fold(
                 onSuccess = { type ->
-                    TrackMatcher.isOfficialVideo(type, match, song).also { ok ->
+                    val ok = if (labeledOnly) TrackMatcher.isLabeledOfficial(type, match, song) else TrackMatcher.isOfficialVideo(type, match, song)
+                    ok.also { ok ->
                         if (!ok) Log.d(TAG, "video switch: '${match.title}' by '${match.artist}' is not official ($type)")
                     }
                 },
@@ -530,6 +549,13 @@ object YtMusicRepository {
         // A second look across everything the searches returned, with the looser rules for a video.
         official(TrackMatcher.looserVideos(seen.values.toList(), target))?.let { match ->
             Log.d(TAG, "video switch: looser match '${song.title}' -> '${match.title}' by '${match.artist}'")
+            videoVersionCache[song.videoId] = match
+            return match
+        }
+        // Last, the ones whose length ruled them out: a short film such as "Thriller" runs twice as long as its song.
+        // Only YouTube's own official label counts here.
+        official(TrackMatcher.anyLengthVideos(seen.values.toList(), target), labeledOnly = true)?.let { match ->
+            Log.d(TAG, "video switch: other length '${song.title}' -> '${match.title}' ${match.durationText}")
             videoVersionCache[song.videoId] = match
             return match
         }
@@ -595,6 +621,24 @@ object YtMusicRepository {
                 "segments=${pair.timeMap?.segments?.size ?: 0}",
         )
         return pair.song
+    }
+
+    /**
+     * [officialVersion] for a song from somewhere else (an addon), whose id YouTube does not know: its copy on YouTube is
+     * found by title and artist, and that copy's video is the song's. The time map goes with it when both copies are the
+     * same length; a different edit would be led to the wrong moments.
+     */
+    private suspend fun pairedThroughCopy(song: Song): Song? {
+        if (Innertube.cookie == null) return null
+        val copy = songOnYouTube(song) ?: return null
+        val video = officialVersion(copy, wantAudio = false) ?: return null
+        val map = versionTimeMaps[copy.videoId to video.videoId]
+        if (map != null && TrackMatcher.sameLength(song, copy)) {
+            versionTimeMaps[song.videoId to video.videoId] = map
+            versionTimeMaps[video.videoId to song.videoId] = map.inverted()
+        }
+        Log.d(TAG, "version pair: '${song.title}' goes through ${copy.videoId}, timed=${versionTimeMap(song.videoId, video.videoId) != null}")
+        return video
     }
 
     /** Signed-in profile for the settings header. Null when signed out. */

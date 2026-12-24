@@ -118,6 +118,47 @@ class MusicVideoMatchTest {
     }
 
     @Test
+    fun aShortFilmIsFoundForItsSongWhenItsLabeledOfficial() {
+        val asked = song("addon:x:1", "Thriller", "Michael Jackson", "5:59", video = false)
+        val thriller = TrackMatcher.targetOf(asked)
+        // what YouTube Music's video search answers
+        val rows = listOf(
+            song("sOnqjkJTMaA", "Thriller", "Michael Jackson", "13:42"),
+            song("4V90AmXnguw", "Thriller", "Michael Jackson", "3:22"),
+            song("xgMb_WDypEg", "Michael Jackson - Thriller (Lyrics)", "LyricLandia", "5:58"),
+            song("oRdxUFDoQe0", "Beat It", "Michael Jackson", "4:59"),
+            song("live", "Thriller (Live)", "Michael Jackson", "9:00"),
+            song("album", "Thriller", "Michael Jackson", "42:19"),
+        )
+        // the short cut does not take the film's place
+        assertTrue(TrackMatcher.videos(rows, thriller).isEmpty())
+        assertTrue(TrackMatcher.looserVideos(rows, thriller).isEmpty())
+        val found = TrackMatcher.anyLengthVideos(rows, thriller)
+        assertEquals(listOf("sOnqjkJTMaA", "4V90AmXnguw"), found.map { it.videoId })
+        assertTrue(TrackMatcher.isLabeledOfficial("MUSIC_VIDEO_TYPE_OMV", found.first(), asked))
+        assertFalse(TrackMatcher.isLabeledOfficial("MUSIC_VIDEO_TYPE_UGC", found.first(), asked))
+        // watched, but never played as the song's sound
+        assertFalse(TrackMatcher.closeInLength(asked, found.first()))
+    }
+
+    @Test
+    fun onlyTheSameEditTakesAnotherCopysTiming() {
+        val addon = song("addon:x:1", "Thriller", "Michael Jackson", "5:59", video = false)
+        assertTrue(TrackMatcher.sameLength(addon, addon.copy(videoId = "a", durationText = "5:58")))
+        assertFalse(TrackMatcher.sameLength(addon, addon.copy(videoId = "b", durationText = "5:13")))
+        assertFalse(TrackMatcher.sameLength(addon, addon.copy(videoId = "c", durationText = null)))
+    }
+
+    @Test
+    fun anOfficialAudioUploadIsNotAVideo() {
+        val asked = song("a1", "Baby Be Mine", "Michael Jackson", "4:20", video = false)
+        val still = song("O3tnOVideSo", "Baby Be Mine (Audio)", "Michael Jackson", "4:23")
+        assertFalse(TrackMatcher.isOfficialVideo("MUSIC_VIDEO_TYPE_OMV", still, asked))
+        assertFalse(TrackMatcher.isOfficialVideo("MUSIC_VIDEO_TYPE_OMV", still.copy(title = "P.Y.T. (Official Audio)"), asked))
+        assertTrue(TrackMatcher.isOfficialVideo("MUSIC_VIDEO_TYPE_OMV", still.copy(title = "Bad (Official Video)"), asked))
+    }
+
+    @Test
     fun aVideoFarLongerThanTheSongIsRuledOut() {
         assertNull(
             TrackMatcher.bestVideoFor(

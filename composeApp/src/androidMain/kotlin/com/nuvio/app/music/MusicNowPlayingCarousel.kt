@@ -45,6 +45,13 @@ private const val LeaveShare = 0.35f
 /** The picture is fully faded in once the song coming in has come this far. */
 private const val FadeInBy = 0.75f
 
+/**
+ * Whether a finished swipe asked to go back: [pulled] is how far the finger went and [speed] how fast it left, both in
+ * songs, negative toward the one before.
+ */
+internal fun npPulledBack(pulled: Float, speed: Float): Boolean =
+    pulled < -Commit || (pulled < -0.04f && speed < -FlickSpeed)
+
 private fun smooth(from: Float, to: Float, x: Float): Float {
     val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
@@ -57,6 +64,9 @@ private fun smooth(from: Float, to: Float, x: Float): Float {
  * and the row runs the rest of the way and the song changes, otherwise it eases back. The picture and the title read
  * their place from this one row so they move together. [position] is in songs: 0 at rest, +1 a whole song toward the
  * next one.
+ *
+ * Once a song is past its opening seconds, a swipe back starts it over, as the button does: the playing picture gives a
+ * little and settles where it was, and the one before stays out of sight. The next swipe back goes to it.
  *
  * Every song keeps its own layer for as long as it is near the playing one, so when the song changes the picture that
  * was coming in simply becomes the playing one: nothing is swapped, nothing is drawn twice, nothing flashes.
@@ -79,6 +89,13 @@ internal class NpCarousel(
     /** The queue place the row rests on while a swipe is settling: [position] counts from here, not from the playing song. */
     private var base by mutableIntStateOf(0)
 
+    /** True while a swipe back would start the song over, so the picture of the song before is not shown. */
+    var startingOver by mutableStateOf(false)
+        private set
+
+    /** How far the finger went in this swipe, in songs, whatever the row gave. */
+    private var pulled = 0f
+
     private var touching = false
     private var lastIndex = -1
     private var job: Job? = null
@@ -98,7 +115,9 @@ internal class NpCarousel(
     }
 
     fun glide() {
-        if (committing || touching || position == 0f) return
+        if (committing || touching) return
+        startingOver = false
+        if (position == 0f) return
         job?.cancel()
         job = scope.launch {
             animate(position, 0f, animationSpec = spring(dampingRatio = 1f, stiffness = 200f)) { value, _ ->
@@ -107,17 +126,21 @@ internal class NpCarousel(
         }
     }
 
-    fun hold() {
+    fun hold(backStartsOver: Boolean = false) {
         job?.cancel()
         job = null
         if (committing) position -= (indexNow() - base).toFloat()
         committing = false
         touching = true
+        startingOver = backStartsOver
+        pulled = 0f
     }
 
     fun drag(deltaPx: Float, hasPrevious: Boolean, hasNext: Boolean) {
         val songs = -deltaPx / spacingPx.coerceAtLeast(1f)
-        val atEnd = (songs > 0f && position >= 0f && !hasNext) || (songs < 0f && position <= 0f && !hasPrevious)
+        pulled += songs
+        val backStops = !hasPrevious || startingOver
+        val atEnd = (songs > 0f && position >= 0f && !hasNext) || (songs < 0f && position <= 0f && backStops)
         position = (position + songs * if (atEnd) EdgeGive else 1f).coerceIn(-1f, 1f)
     }
 
@@ -126,12 +149,15 @@ internal class NpCarousel(
         hasPrevious: Boolean,
         hasNext: Boolean,
         songId: () -> String?,
+        onStartOver: () -> Unit = {},
         onSkip: (forward: Boolean) -> Unit,
     ) {
         touching = false
         val speed = -velocityPx / spacingPx.coerceAtLeast(1f)
         val forward = position > Commit || (position > 0.04f && speed > FlickSpeed)
-        val backward = position < -Commit || (position < -0.04f && speed < -FlickSpeed)
+        val backward = !startingOver && npPulledBack(position, speed)
+        val startOver = startingOver && npPulledBack(pulled, speed)
+        if (startOver) onStartOver()
         val target = when {
             forward && hasNext -> 1f
             backward && hasPrevious -> -1f
@@ -139,10 +165,13 @@ internal class NpCarousel(
         }
         job?.cancel()
         job = scope.launch {
-            animate(position, target, initialVelocity = speed, animationSpec = spring(dampingRatio = 1f, stiffness = 420f)) { value, _ ->
+            animate(position, target, initialVelocity = if (startOver) 0f else speed, animationSpec = spring(dampingRatio = 1f, stiffness = 420f)) { value, _ ->
                 position = value
             }
-            if (target == 0f) return@launch
+            if (target == 0f) {
+                startingOver = false
+                return@launch
+            }
             val from = songId()
             base = indexNow()
             committing = true
@@ -179,6 +208,7 @@ internal fun Modifier.npCarouselSlot(carousel: NpCarousel, step: Int, index: Int
         val offset = rel - carousel.position
         val away = abs(offset).coerceIn(0f, 1f)
         when {
+            rel < 0 && carousel.startingOver -> alpha = 0f
             text -> {
                 translationX = offset * carousel.spacingPx * 0.5f
                 alpha = 1f - smooth(0f, 0.6f, away)
@@ -203,19 +233,23 @@ internal fun Modifier.npCarouselDrag(
     hasPrevious: Boolean,
     hasNext: Boolean,
     songId: () -> String?,
+    backStartsOver: () -> Boolean,
+    onStartOver: () -> Unit,
     onSkip: (forward: Boolean) -> Unit,
 ): Modifier {
     val previous by rememberUpdatedState(hasPrevious)
     val next by rememberUpdatedState(hasNext)
     val id by rememberUpdatedState(songId)
     val skip by rememberUpdatedState(onSkip)
+    val startsOver by rememberUpdatedState(backStartsOver)
+    val startOver by rememberUpdatedState(onStartOver)
     val state = rememberDraggableState { delta -> carousel.drag(delta, previous, next) }
     return this.draggable(
         state = state,
         orientation = Orientation.Horizontal,
         enabled = enabled,
-        onDragStarted = { carousel.hold() },
-        onDragStopped = { velocity -> carousel.release(velocity, previous, next, id, skip) }
+        onDragStarted = { carousel.hold(startsOver()) },
+        onDragStopped = { velocity -> carousel.release(velocity, previous, next, id, startOver, skip) }
     )
 }
 
