@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_custom_head_preview">Preview</string>
+    <string name="music_custom_head_presets">Presets</string>
+    <string name="music_custom_head_accent">Accent</string>
+    <string name="music_custom_head_shape">Shape</string>
+    <string name="music_custom_head_type">Type</string>
+    <string name="music_custom_head_motion">Motion</string>
+    <string name="music_custom_head_player">Player</string>
+
+    <string name="music_custom_preview_a11y">Preview of the current look</string>
+    <string name="music_custom_preview_title">Midnight Drive</string>
+    <string name="music_custom_preview_artist">Nova Lane</string>
+    <string name="music_custom_preview_play">Play</string>
+
+    <string name="music_custom_preset_classic">Classic</string>
+    <string name="music_custom_preset_neon">Neon</string>
+    <string name="music_custom_preset_paper">Paper</string>
+    <string name="music_custom_preset_save">Save current</string>
+    <string name="music_custom_preset_delete">Delete preset %1$s</string>
+    <string name="music_custom_save_hint">Name this look</string>
+    <string name="music_custom_save_action">Save</string>
+    <string name="music_custom_save_cancel">Cancel</string>
+    <string name="music_custom_reset">Reset to defaults</string>
+
+    <string name="music_custom_accent_title">Accent colour</string>
+    <string name="music_custom_accent_detail">The colour for buttons and switches, or the song's own colour.</string>
+    <string name="music_custom_accent_song">Song colour</string>
+    <string name="music_custom_accent_swatch">Accent colour %1$d</string>
+
+    <string name="music_custom_cover_title">Cover rounding</string>
+    <string name="music_custom_cover_detail">How round the album covers are.</string>
+    <string name="music_custom_cover_square">Square</string>
+    <string name="music_custom_cover_round">Round</string>
+    <string name="music_custom_corner_title">Corner scale</string>
+    <string name="music_custom_corner_detail">The size of the corners on cards and buttons.</string>
+    <string name="music_custom_corner_sharper">Sharper</string>
+    <string name="music_custom_corner_softer">Softer</string>
+
+    <string name="music_custom_font_title">Font</string>
+    <string name="music_custom_font_detail">The typeface for titles, lyrics and labels.</string>
+    <string name="music_custom_font_default">Default</string>
+    <string name="music_custom_font_system">System</string>
+    <string name="music_custom_font_serif">Serif</string>
+    <string name="music_custom_font_mono">Mono</string>
+    <string name="music_custom_font_imported">Imported font</string>
+    <string name="music_custom_font_import">Import a font file</string>
+    <string name="music_custom_font_added">Font added</string>
+    <string name="music_custom_font_failed">That file could not be used as a font</string>
+</resources>

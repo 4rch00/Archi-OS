@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_np_mixing">Mixing…</string>
+    <string name="music_np_quick_menu">More actions</string>
+    <string name="music_np_sleep_off">Off</string>
+    <string name="music_np_sleep_left">%1$s left</string>
+</resources>

@@ -2,35 +2,45 @@ package com.nuvio.app.music
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.nuvio.app.music.engine.data.YtMusicRepository
-import com.nuvio.app.music.engine.data.model.SearchFilter
-import com.nuvio.app.music.engine.data.model.SearchResult
 import com.nuvio.app.music.engine.data.model.Song
-import com.nuvio.app.music.engine.data.sources.TrackMatcher
 import com.nuvio.app.music.spotifyweb.SpotifySource
 import com.nuvio.app.music.spotifyweb.SpotifyTrack
 import com.nuvio.app.music.spotifyweb.SpotifyWebClient
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.json.JSONObject
 
+data class SpotifyWebSyncState(
+    val busy: Boolean = false,
+    val progress: MusicText? = null,
+    val result: MusicText? = null,
+    val error: MusicText? = null,
+    /** Songs the last sync could not match, which the listener can settle one by one. */
+    val unmatched: List<UnmatchedSong> = emptyList(),
+)
+
 /**
- * Android implementation of the Spotify library sync.
+ * Copies the linked Spotify account's playlists and Liked Songs into the local Music library,
+ * using the desktop-style `sp_dc` web-player client. Matching is the same YouTube Music search
+ * the public playlist import uses; re-syncing reuses the local playlists made last time.
  */
-actual object MusicSpotifyWebSync {
+object MusicSpotifyWebSync {
     private const val PREFS = "nuvio_music_spotify_web_sync"
     private const val KEY_PLAYLIST_MAP = "playlist_map"
     private const val KEY_TRACK_MAP = "track_map"
@@ -38,44 +48,42 @@ actual object MusicSpotifyWebSync {
     private const val KEY_MISS_CACHE = "miss_cache"
     private const val KEY_LAST_SYNC = "last_sync"
     private const val SOURCE_PREFIX = "web:"
+    private const val SOURCE_LABEL = "Spotify"
+    /** The id this sync has in [MusicImportTracker]. */
+    private const val IMPORT_ID = "spotify-account"
     private const val LIKED_LOCAL_ID = "__spotify_liked__"
-    // Searches are anonymous, so start with two in flight and a short gap; a rate-limit answer
-    // drops the rest of the run back to one search at a time.
-    private const val MATCH_CONCURRENCY = 2
-    private const val MATCH_PAUSE_MS = 300L
+    /** The list of missed songs held for the picker stops here; the counts on the imported playlists do not. */
+    private const val MAX_MISSES_KEPT = 500
     private const val SPOTIFY_FETCH_CONCURRENCY = 3
     /** Do not hold a whole large library in memory before matching starts. */
     private const val SPOTIFY_PREFETCH_LIMIT = 12
-    private const val MAX_PACE_MS = 2_000L
-    private const val SEARCH_TIMEOUT_MS = 8_000L
-    private const val RATE_LIMIT_WAIT_MS = 20_000L
     /** A track that YouTube Music had no result for is not searched again for this long. */
     private const val MISS_TTL_MS = 7L * 24 * 60 * 60 * 1000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(SpotifyWebSyncState())
-    actual val state: StateFlow<SpotifyWebSyncState> = _state.asStateFlow()
+    val state: StateFlow<SpotifyWebSyncState> = _state.asStateFlow()
 
-    /** Adaptive gap between search chunks; raised when YouTube pushes back. */
-    @Volatile
-    private var paceMs = MATCH_PAUSE_MS
-
-    /** Searches in flight for the next chunk. Drops back to one on a rate limit. */
-    @Volatile
-    private var matchConcurrency = MATCH_CONCURRENCY
-    private var minPaceMs = MATCH_PAUSE_MS
-
-    private data class PendingTrack(
+    private class PendingTrack(
         val trackKey: String,
-        val query: String,
-        val target: TrackMatcher.Target,
+        val wanted: MusicImportMatcher.Wanted,
     )
 
-    /** A search either found a song, definitively had none, or failed in a way worth retrying. */
-    private data class SongMatch(
-        val song: Song?,
-        val definitive: Boolean,
-    )
+    /**
+     * How matching has gone for the playlist being synced, kept outside the sync body so a cancelled
+     * or failed run can still record what it reached.
+     */
+    private class PlaylistTally {
+        var localId: String? = null
+        var matched = 0
+        var missed = 0
+
+        fun reset(id: String? = null) {
+            localId = id
+            matched = 0
+            missed = 0
+        }
+    }
 
     private data class SyncTotals(
         val playlists: Int,
@@ -84,15 +92,18 @@ actual object MusicSpotifyWebSync {
         val liked: Int
     )
 
-    actual fun sync() {
+    fun sync(context: Context) {
         if (_state.value.busy) return
-        val app = MusicPrefs.applicationContext() ?: return
+        val app = context.applicationContext
         _state.value = SpotifyWebSyncState(
             busy = true,
             progress = MusicText.Localized(Res.string.music_spotify_reading_library),
         )
-        scope.launch {
-            val cookie = MusicSpotifyWebSession.cookie()
+        MusicImportTracker.begin(IMPORT_ID, name = "", source = SOURCE_LABEL)
+        val tally = PlaylistTally()
+        val misses = ArrayList<UnmatchedSong>()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            val cookie = MusicSpotifyWebSession.cookie(app)
             if (cookie.isBlank()) {
                 _state.value = SpotifyWebSyncState(
                     error = MusicText.Localized(Res.string.music_spotify_link_first),
@@ -100,10 +111,9 @@ actual object MusicSpotifyWebSync {
                 return@launch
             }
             val result = runCatching {
-                MusicLibrary.init()
-                matchConcurrency = MATCH_CONCURRENCY
-                minPaceMs = MATCH_PAUSE_MS
-                paceMs = minPaceMs
+                MusicLibrary.init(app)
+                // the same search steps and pacing as the other account imports
+                val pacer = MusicServiceSync.Pacer()
                 // Liked Songs are the shared "already have it" set for the whole run. A track
                 // in it is not added again to a Spotify playlist, and a match to a different
                 // upload of the same recording is still treated as the same liked song.
@@ -133,6 +143,8 @@ actual object MusicSpotifyWebSync {
                 missCache.entries.removeAll { System.currentTimeMillis() - it.value > MISS_TTL_MS }
                 val localIndex = buildLocalIndex()
                 val queryHits = ConcurrentHashMap<String, Song>()
+                // what earlier imports found, from any service, and what the listener picked by hand
+                val importMatches = MusicImportMatches.get(app)
                 var playlistsSynced = 0
                 var tracksSeen = 0
                 var tracksAdded = 0
@@ -180,6 +192,9 @@ actual object MusicSpotifyWebSync {
                     } else {
                         entry.name.ifBlank { "Spotify playlist" }
                     }
+                    currentCoroutineContext().ensureActive()
+                    tally.reset()
+                    MusicImportTracker.progress(IMPORT_ID, 0, 0, name)
                     _state.value = _state.value.copy(
                         progress = MusicText.Localized(
                             Res.string.music_spotify_progress_item,
@@ -217,6 +232,13 @@ actual object MusicSpotifyWebSync {
                         playlistCounts[sourceKey] == spotifyCount
                     ) {
                         playlistsSynced++
+                        // Made before imports were tracked: it belongs on the Imported page too.
+                        // Its stored counts, if any, are kept.
+                        mappedLocal?.let { localId ->
+                            withContext(Dispatchers.Main) {
+                                MusicLibrary.markImported(localId, SOURCE_LABEL, matched = null, notFound = null)
+                            }
+                        }
                         return@forEachIndexed
                     }
 
@@ -233,10 +255,12 @@ actual object MusicSpotifyWebSync {
                         ensureLocalPlaylist(name, sourceKey, playlistMap)
                     }
                     if (!isLiked) {
+                        tally.reset(localId)
                         store.edit()
                             .putString(KEY_PLAYLIST_MAP, JSONObject(playlistMap).toString())
                             .apply()
                     }
+                    MusicImportTracker.progress(IMPORT_ID, 0, playlist.tracks.size, name)
 
                     val existing = if (isLiked) {
                         likedIds
@@ -260,19 +284,25 @@ actual object MusicSpotifyWebSync {
                     playlist.tracks.forEach { track ->
                         tracksSeen++
                         if (track.local || track.name.isBlank()) {
+                            tally.missed++
                             handled++
                             return@forEach
                         }
                         val key = trackKey(track)
                         val knownVideoId = known[key]
                         if (knownVideoId != null && knownVideoId in existing) {
+                            tally.matched++
                             handled++
                             return@forEach
                         }
                         val indexKey = localIndexKey(track.name, track.artistLine)
-                        val localSong = localIndex[indexKey]
+                        val trackSeconds = MusicImportMatches.secondsOf(track.durationMs)
+                        val localSong = importMatches.pinned(track.name, track.artistLine)
+                            ?: localIndex[indexKey]
+                            ?: importMatches.remembered(track.name, track.artistLine, trackSeconds)
                         if (localSong != null) {
                             known[key] = localSong.videoId
+                            tally.matched++
                             if (isAlreadyLiked(localSong)) {
                                 handled++
                                 return@forEach
@@ -291,33 +321,37 @@ actual object MusicSpotifyWebSync {
                             handled++
                             return@forEach
                         }
-                        val query = listOf(track.name, track.artistLine)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" ")
                         val missedAt = missCache[key]
                         if (missedAt != null && System.currentTimeMillis() - missedAt <= MISS_TTL_MS) {
+                            tally.missed++
+                            noteMissed(misses, track.name, track.artistLine, if (isLiked) null else name, if (isLiked) null else localId)
                             handled++
                             return@forEach
                         }
-                        val target = Song(
-                            videoId = "",
-                            title = track.name,
-                            artist = track.artistLine,
-                            thumbnailUrl = null,
-                            durationText = durationTextOf(track.durationMs),
-                            albumName = null,
-                        ).let(TrackMatcher::targetOf)
-                        val searchQuery = TrackMatcher.queries(target).firstOrNull()
-                            ?.takeIf { it.isNotBlank() }
-                            ?: query
-                        pending += PendingTrack(key, searchQuery, target)
+                        pending += PendingTrack(
+                            key,
+                            MusicImportMatcher.Wanted(
+                                title = track.name,
+                                artist = track.artistLine,
+                                album = null,
+                                durationSec = track.durationMs.takeIf { it > 0L }?.let { it / 1000.0 },
+                                isrc = null,
+                            )
+                        )
                     }
 
+                    MusicImportTracker.progress(
+                        IMPORT_ID,
+                        handled.coerceAtMost(playlist.tracks.size),
+                        playlist.tracks.size
+                    )
                     var cursor = 0
+                    try {
                     while (cursor < pending.size) {
+                        currentCoroutineContext().ensureActive()
                         val chunk = pending.subList(
                             cursor,
-                            (cursor + matchConcurrency).coerceAtMost(pending.size)
+                            (cursor + pacer.concurrency).coerceAtMost(pending.size)
                         )
                         cursor += chunk.size
                         val found = coroutineScope {
@@ -325,9 +359,9 @@ actual object MusicSpotifyWebSync {
                                 async {
                                     val cached = queryHits[item.trackKey]
                                     if (cached != null) {
-                                        item to SongMatch(cached, definitive = true)
+                                        item to MusicServiceSync.Match(cached, definitive = true)
                                     } else {
-                                        item to searchSong(item.query, item.target)
+                                        item to MusicServiceSync.searchSong(item.wanted, pacer)
                                     }
                                 }
                             }.awaitAll()
@@ -335,8 +369,10 @@ actual object MusicSpotifyWebSync {
                         found.forEach { (item, match) ->
                             val song = match.song
                             if (song != null) {
+                                tally.matched++
                                 missCache.remove(item.trackKey)
                                 queryHits[item.trackKey] = song
+                                importMatches.remember(item.wanted.title, item.wanted.artist, item.wanted.durationSec, song)
                                 known[item.trackKey] = song.videoId
                                 if (isAlreadyLiked(song)) return@forEach
                                 if (existing.add(song.videoId)) {
@@ -350,15 +386,30 @@ actual object MusicSpotifyWebSync {
                                     }
                                     addedHere++
                                 }
-                            } else if (match.definitive) {
-                                missCache[item.trackKey] = System.currentTimeMillis()
+                            } else {
+                                tally.missed++
+                                noteMissed(misses, item.wanted.title, item.wanted.artist, if (isLiked) null else name, if (isLiked) null else localId)
+                                if (match.definitive) {
+                                    missCache[item.trackKey] = System.currentTimeMillis()
+                                }
                             }
                         }
                         if (isLiked && likedBatch.isNotEmpty()) {
                             likedAdded += withContext(Dispatchers.Main) {
-                                MusicLibrary.addLikedSongs(likedBatch)
+                                MusicLibrary.addImportedLikes(likedBatch)
                             }
                             likedBatch.clear()
+                        }
+                        // a long run of songs that could not be searched at all means YouTube is refusing everything
+                        var refused = false
+                        found.forEach { (_, match) -> if (pacer.noteSearched(match.searched)) refused = true }
+                        if (pacer.exhausted) refused = true
+                        if (refused) {
+                            throw MusicTextException(
+                                MusicText.Localized(
+                                    if (pacer.strikes > 0) Res.string.music_spotify_rate_limited else Res.string.music_spotify_failed
+                                )
+                            )
                         }
                         handled += chunk.size
                         if (handled / 25 != (handled - chunk.size) / 25) {
@@ -368,26 +419,46 @@ actual object MusicSpotifyWebSync {
                                 .putString(KEY_MISS_CACHE, JSONObject(missCache).toString())
                                 .apply()
                         }
+                        MusicImportTracker.progress(
+                            IMPORT_ID,
+                            handled.coerceAtMost(playlist.tracks.size),
+                            playlist.tracks.size
+                        )
                         _state.value = _state.value.copy(
                             progress = MusicText.Localized(
                                 Res.string.music_spotify_progress_tracks,
                                 listOf(name, handled.coerceAtMost(playlist.tracks.size), playlist.tracks.size),
                             )
                         )
-                        // Back off smoothly when YouTube pushes back, and recover slowly
-                        // once it is answering normally again.
-                        paceMs = (paceMs * 0.9).toLong().coerceAtLeast(minPaceMs)
-                        delay(paceMs)
+                    }
+                    } finally {
+                        // a run that stops part way keeps what it matched, so the next run starts where this one stopped
+                        withContext(NonCancellable) {
+                            importMatches.flush()
+                            store.edit()
+                                .putString(KEY_TRACK_MAP, JSONObject(trackMap).toString())
+                                .putString(KEY_MISS_CACHE, JSONObject(missCache).toString())
+                                .apply()
+                        }
                     }
                     if (isLiked && likedBatch.isNotEmpty()) {
                         likedAdded += withContext(Dispatchers.Main) {
-                            MusicLibrary.addLikedSongs(likedBatch)
+                            MusicLibrary.addImportedLikes(likedBatch)
                         }
                     }
 
                     if (!isLiked) {
                         tracksAdded += addedHere
                         playlistsSynced++
+                        withContext(Dispatchers.Main) {
+                            MusicLibrary.markImported(
+                                localId,
+                                SOURCE_LABEL,
+                                matched = tally.matched,
+                                notFound = tally.missed
+                            )
+                        }
+                        tally.reset()
                     }
                     if (!isLiked && spotifyCount != null && spotifyCount > 0) {
                         playlistCounts[sourceKey] = spotifyCount
@@ -414,86 +485,75 @@ actual object MusicSpotifyWebSync {
                 )
             }
 
+            // A run that stopped part way (cancelled, or ended by an error) keeps the songs already
+            // added in their playlist. Record how far it got, so the Imported page tells the truth.
+            if (result.isFailure) {
+                tally.localId?.let { localId ->
+                    withContext(NonCancellable + Dispatchers.Main) {
+                        MusicLibrary.markImported(
+                            localId,
+                            SOURCE_LABEL,
+                            matched = tally.matched,
+                            notFound = tally.missed,
+                            stopped = true
+                        )
+                    }
+                }
+            }
             result.fold(
                 onSuccess = { totals ->
+                    MusicImportHistory.record(app, SOURCE_LABEL, ImportOutcome.DONE)
                     _state.value = SpotifyWebSyncState(
                         busy = false,
                         result = MusicText.Localized(
                             Res.string.music_spotify_result,
                             listOf(totals.liked, totals.added, totals.playlists),
                         ),
+                        unmatched = misses.toList(),
                     )
                 },
                 onFailure = { error ->
-                    _state.value = SpotifyWebSyncState(
-                        busy = false,
-                        error = error.musicText(Res.string.music_spotify_failed),
+                    MusicImportHistory.record(
+                        app,
+                        SOURCE_LABEL,
+                        if (error is CancellationException) ImportOutcome.STOPPED else ImportOutcome.FAILED
                     )
+                    _state.value = if (error is CancellationException) {
+                        SpotifyWebSyncState(
+                            busy = false,
+                            result = MusicText.Localized(Res.string.music_imported_cancelled_kept),
+                            unmatched = misses.toList(),
+                        )
+                    } else {
+                        SpotifyWebSyncState(
+                            busy = false,
+                            error = error.musicText(Res.string.music_spotify_failed),
+                            unmatched = misses.toList(),
+                        )
+                    }
                 }
             )
         }
+        job.invokeOnCompletion { MusicImportTracker.end(IMPORT_ID) }
+        MusicImportTracker.attach(IMPORT_ID, job)
+        job.start()
     }
 
-    private suspend fun searchSong(
-        query: String,
-        target: TrackMatcher.Target,
-    ): SongMatch {
-        repeat(2) { attempt ->
-            val result = runCatching {
-                withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
-                    YtMusicRepository.search(query, SearchFilter.SONGS)
-                }
-            }.getOrNull() ?: return SongMatch(song = null, definitive = false)
-            val rows = result.getOrNull()
-            if (rows != null) {
-                val candidates = rows.asSequence()
-                    .mapNotNull { item ->
-                        when (item) {
-                            is SearchResult.TopTrack -> item.song
-                            is SearchResult.Track -> item.song
-                            else -> null
-                        }
-                    }
-                    .filter { it.videoId.isNotBlank() }
-                    .toList()
-                // Prefer the recording the matcher is confident about; fall back to the
-                // first catalogue track rather than leaving a playable track out.
-                val song = TrackMatcher.best(candidates, target)
-                    ?: candidates.firstOrNull { !it.isVideo }
-                    ?: candidates.firstOrNull()
-                return SongMatch(song = song, definitive = true)
-            }
-            val error = result.exceptionOrNull()
-            if (isRateLimit(error)) {
-                // Slow the whole run down rather than hammering the same endpoint.
-                matchConcurrency = 1
-                paceMs = (paceMs * 2).coerceAtMost(MAX_PACE_MS)
-                if (attempt == 0) {
-                    _state.value = _state.value.copy(
-                        progress = MusicText.Localized(
-                            Res.string.music_spotify_busy_waiting,
-                            listOf((RATE_LIMIT_WAIT_MS / 1000).toInt()),
-                        )
-                    )
-                    delay(RATE_LIMIT_WAIT_MS)
-                    return@repeat
-                }
-                throw MusicTextException(MusicText.Localized(Res.string.music_spotify_rate_limited))
-            }
-            // A timeout or a transient network error is not a definitive "not on YouTube
-            // Music", so do not put it in the miss cache.
-            return SongMatch(song = null, definitive = false)
-        }
-        return SongMatch(song = null, definitive = false)
+    /**
+     * Stops the running account sync. The job is cancelled and ends within one search chunk. Songs
+     * already added stay in their playlist, which is marked as stopped early; nothing is removed.
+     * Returns false when no sync was running.
+     */
+    fun cancel(): Boolean = MusicImportTracker.cancel(IMPORT_ID)
+
+    private fun noteMissed(misses: MutableList<UnmatchedSong>, title: String, artist: String, playlist: String?, playlistId: String?) {
+        if (misses.size < MAX_MISSES_KEPT) misses += UnmatchedSong(title, artist, playlist, playlistId)
     }
 
-    private fun isRateLimit(error: Throwable?): Boolean {
-        val message = error?.message.orEmpty()
-        val lower = message.lowercase()
-        return message.contains("403") || message.contains("429") ||
-            lower.contains("automated queries") || lower.contains("unusual traffic") ||
-            lower.contains("too many requests") || lower.contains("rate limit") ||
-            message.contains("<html", ignoreCase = true)
+    /** The listener chose [song] for a track the sync could not match: pinned, and added where it was missed from. */
+    suspend fun resolveMissed(context: Context, miss: UnmatchedSong, song: Song) {
+        MusicServiceSync.applyPick(context, miss, song)
+        _state.value = _state.value.copy(unmatched = _state.value.unmatched - miss)
     }
 
     /** Tracks already in this device's library, so they are added without a search. */
@@ -525,18 +585,12 @@ actual object MusicSpotifyWebSync {
         return playlist.id
     }
 
-    actual fun reset() {
+    fun reset() {
         _state.value = SpotifyWebSyncState()
     }
 
     private fun trackKey(track: SpotifyTrack): String =
         "${track.name.lowercase().trim()}|${track.artistLine.lowercase().trim()}|${track.durationMs}"
-
-    private fun durationTextOf(durationMs: Long): String? {
-        if (durationMs <= 0L) return null
-        val seconds = (durationMs / 1000L).toInt()
-        return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
-    }
 
     internal fun localIndexKey(title: String, artist: String): String =
         MusicMatchKeys.song(title, artist)

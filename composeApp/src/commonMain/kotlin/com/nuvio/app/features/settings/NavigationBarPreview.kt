@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.AppScreenTab
 import com.nuvio.app.TabletFloatingTopBar
+import com.nuvio.app.core.ui.NewStyleNavigationBar
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.nuvio
@@ -70,10 +72,10 @@ internal fun NavigationBarPreview(
     }
     var selectedIndex by remember { mutableIntStateOf(0) }
     val items = listOf(
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_home), selectedIndex == 0, { selectedIndex = 0 }, icon = Icons.Default.Home),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_search), selectedIndex == 1, { selectedIndex = 1 }, drawable = Res.drawable.sidebar_search),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_library), selectedIndex == 2, { selectedIndex = 2 }, drawable = Res.drawable.sidebar_library),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_profile), selectedIndex == 3, { selectedIndex = 3 }, icon = Icons.Default.Person),
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_home), selectedIndex == 0, { selectedIndex = 0 }, icon = Icons.Default.Home, id = "home"),
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_search), selectedIndex == 1, { selectedIndex = 1 }, drawable = Res.drawable.sidebar_search, id = "search"),
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_library), selectedIndex == 2, { selectedIndex = 2 }, drawable = Res.drawable.sidebar_library, id = "library"),
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_profile), selectedIndex == 3, { selectedIndex = 3 }, icon = Icons.Default.Person, id = "profile"),
     )
     Column(Modifier.padding(horizontal = 16.dp)) {
         Box(
@@ -131,6 +133,29 @@ internal fun NavigationBarPreview(
                         }
                     }
                 }
+            } else if (style.isNewBar) {
+                // The Orb and Auto-hide bars, drawn by the real bar: tap the circle to open it, tap a tab to pick it.
+                var orbOpen by remember(style) { mutableStateOf(style == NavBarStyle.AUTO_HIDE) }
+                NewStyleNavigationBar(
+                    orb = style == NavBarStyle.ORB,
+                    open = orbOpen,
+                    onOpenChange = { orbOpen = it },
+                    items = items,
+                    pinned = listOf("library"),
+                    unpinned = emptyList(),
+                    onPinnedChange = {},
+                    editRequest = 0,
+                    scrollState = barScrollState,
+                    backdrop = previewBackdrop,
+                    glassStyle = glassStyle,
+                    glowEnabled = glowEnabled,
+                    liquidGlassBarEffects = floatingBarEffects,
+                    liquidGlassSelectionEffects = selectionLensEffects,
+                    defaultIconColorOverride = defaultIconColorOverride,
+                    miniPlayerVisible = false,
+                    showHint = false,
+                    previewBottomPadding = 12.dp,
+                )
             } else {
                 FloatingNavigationBar(
                     items = items,

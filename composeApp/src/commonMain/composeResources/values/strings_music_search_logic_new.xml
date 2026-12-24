@@ -1,0 +1,24 @@
+<resources>
+    <string name="music_search_recent">Recent</string>
+    <string name="music_search_recent_clear">Clear</string>
+    <string name="music_search_recent_clear_description">Clear recent searches</string>
+    <string name="music_search_recent_remove">Remove %1$s from recent searches</string>
+    <string name="music_search_recent_query_kind">Search</string>
+    <string name="music_search_results_from">Results from</string>
+    <string name="music_search_source_menu_description">Results from %1$s. Choose where to search.</string>
+    <string name="music_search_source_everywhere">Everywhere</string>
+    <string name="music_search_source_online">Online</string>
+    <string name="music_search_source_library">My library</string>
+    <string name="music_search_source_phone">This phone</string>
+    <string name="music_search_source_navidrome">Navidrome</string>
+    <string name="music_search_source_addons">Addons</string>
+    <string name="music_search_source_songs_only">%1$s only has songs. Switch to Everywhere or Online for albums, artists and playlists.</string>
+    <string name="music_search_source_webdav">WebDAV</string>
+    <string name="music_search_source_navidrome_limits">%1$s only searches songs, albums and artists. Switch to Everywhere or Online for playlists.</string>
+    <string name="music_search_webdav_indexing">Indexing your WebDAV server. Its results may be incomplete until that finishes.</string>
+    <string name="music_webdav_index_not_built">Not indexed for search yet</string>
+    <string name="music_webdav_index_building">Indexing for search: %1$d songs found so far</string>
+    <string name="music_webdav_index_ready">Search index: %1$d songs, updated %2$s</string>
+    <string name="music_webdav_index_failed">Couldn't index this server for search. Tap Refresh to try again.</string>
+    <string name="music_webdav_index_limits">Only the first 5 folder levels and 20,000 songs are indexed.</string>
+</resources>

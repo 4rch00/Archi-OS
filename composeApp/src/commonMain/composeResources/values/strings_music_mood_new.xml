@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_mood_focus">Focus</string>
+    <string name="music_mood_energy">Energy</string>
+    <string name="music_mood_chill">Chill</string>
+    <string name="music_mood_throwback">Throwback</string>
+
+    <!-- What Search is asked for when a mood is tapped. -->
+    <string name="music_mood_query_focus">focus music</string>
+    <string name="music_mood_query_energy">energy workout</string>
+    <string name="music_mood_query_chill">chill</string>
+    <string name="music_mood_query_throwback">throwback hits</string>
+
+    <string name="music_mood_row_description">Moods</string>
+    <string name="music_home_liked_empty">No songs yet</string>
+</resources>

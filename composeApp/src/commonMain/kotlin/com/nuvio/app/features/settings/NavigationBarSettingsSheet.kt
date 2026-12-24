@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import nuvio.composeapp.generated.resources.nav_new_edit_bar
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -156,6 +158,22 @@ internal fun NavigationBarSettingsSheet(
                                 if (style == selectedStyle) {
                                     Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
                                 }
+                            },
+                        )
+                    }
+                }
+            }
+            item {
+                // The Floating button and Auto-hide bars are edited in place; this is the same editor without a hold gesture.
+                AnimatedVisibility(selectedStyle.isNewBar) {
+                    Column {
+                        NuvioBottomSheetDivider()
+                        NuvioBottomSheetActionRow(
+                            title = stringResource(Res.string.nav_new_edit_bar),
+                            icon = Icons.Default.Edit,
+                            onClick = {
+                                ThemeSettingsRepository.requestNavBarEdit()
+                                dismiss()
                             },
                         )
                     }

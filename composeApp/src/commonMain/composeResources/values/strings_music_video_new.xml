@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music video player: overlay menu -->
+    <string name="music_video_menu_open">Open menu</string>
+    <string name="music_video_menu_quality">Quality</string>
+    <string name="music_video_menu_speed">Speed</string>
+    <string name="music_video_menu_repeat_off">Off</string>
+    <string name="music_video_menu_repeat_all">All</string>
+    <string name="music_video_menu_repeat_one">One</string>
+</resources>

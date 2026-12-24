@@ -147,6 +147,22 @@ internal object WebPoTokenProvider {
         return PoTokenResult(videoId, visitorData, playerPot, streamingPot)
     }
 
+    /**
+     * A token for any [identifier] (a visitor id or a video id), or null when the web view can't give one.
+     * Blocking. The generator is set up first if it isn't, since its first token has to be the session one.
+     */
+    fun mint(identifier: String): String? {
+        if (identifier.isEmpty() || !isPotSupported()) return null
+        return try {
+            getPoToken("")
+            val generator = webPoTokenGenerator ?: return null
+            generator.generatePoToken(identifier)
+        } catch (e: Throwable) {
+            Log.e(TAG, "Could not mint a poToken", e)
+            null
+        }
+    }
+
     fun isPotExpired() = System.currentTimeMillis() > expirationMs
 
     fun isPotSupported() = webViewSupported && !webViewBadImpl

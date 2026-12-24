@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The pinned title and the labels over sections on the new Music Home. -->
+    <string name="music_homex_title_home">Home</string>
+    <string name="music_homex_label_for_you">For you</string>
+    <string name="music_homex_label_more_like">More like</string>
+    <string name="music_homex_label_new_from">New from %1$s</string>
+    <string name="music_homex_label_your_mix">Your mix</string>
+    <string name="music_homex_open_artist">Open %1$s</string>
+    <string name="music_homex_slide_position">Slide %1$d of %2$d</string>
+    <string name="music_homex_menu_like">Like</string>
+    <string name="music_homex_menu_unlike">Remove from liked</string>
+
+    <!-- Customize Home: the new rows. -->
+    <string name="music_homex_row_hero">Featured slides</string>
+    <string name="music_homex_sub_hero">The rotating banner at the top of Home</string>
+    <string name="music_homex_row_most_played">Most played</string>
+    <string name="music_homex_sub_most_played">Your top songs, ranked</string>
+    <string name="music_homex_row_history">History</string>
+    <string name="music_homex_sub_history">Songs you played lately, newest first</string>
+    <string name="music_homex_row_more_like">More like your artists</string>
+    <string name="music_homex_sub_more_like">Songs near the artists you play most</string>
+    <string name="music_homex_row_live_shows">Live shows</string>
+    <string name="music_homex_sub_live_shows">Live performances from your music videos</string>
+    <string name="music_homex_row_new_artists">New from your artists</string>
+    <string name="music_homex_sub_new_artists">Latest releases from artists you play</string>
+    <string name="music_homex_row_artist_list">Fans also like</string>
+    <string name="music_homex_sub_artist_list">Artists and songs close to what you play</string>
+
+    <!-- Customize Home: which slides the banner can show. -->
+    <string name="music_homex_hero_kinds_title">Slides to include</string>
+    <string name="music_homex_kind_on_repeat">On repeat</string>
+    <string name="music_homex_kind_jump_back_in">Jump back in</string>
+    <string name="music_homex_kind_new_release">New release</string>
+    <string name="music_homex_kind_your_mix">Your mix</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_videomode_back">Back to the player</string>
+    <string name="music_videomode_menu">Video options</string>
+    <string name="music_videomode_fit">Show the whole picture</string>
+    <string name="music_videomode_fit_detail">Fit it inside the screen instead of filling it</string>
+    <string name="music_videomode_quality">Picture</string>
+    <string name="music_videomode_quality_auto">Auto</string>
+    <string name="music_videomode_quality_in_use">In use</string>
+</resources>

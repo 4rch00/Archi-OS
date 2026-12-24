@@ -1,6 +1,6 @@
 <resources>
     <string name="compose_settings_page_discord_rpc">Discord</string>
-    <string name="settings_integrations_discord_description">Show what you're watching on your Discord profile.</string>
+    <string name="settings_integrations_discord_description">Show what you're watching or listening to on your Discord profile.</string>
     <string name="discord_rpc_section_account">Discord account</string>
     <string name="discord_rpc_login_description">Log in to your Discord account to show what you're watching in Nuvio as Rich Presence.</string>
     <string name="discord_rpc_login_button">Log in with Discord</string>
@@ -13,11 +13,11 @@
     <string name="discord_rpc_tos_notice">Like Kizzy, this signs in with your Discord account token to set Rich Presence. Using your account this way may go against Discord's Terms of Service.</string>
     <string name="discord_rpc_status_presence_active">Presence is active</string>
     <string name="discord_rpc_status_connecting">Connecting to Discord…</string>
-    <string name="discord_rpc_status_waiting">Presence appears while you're watching</string>
+    <string name="discord_rpc_status_waiting">Presence appears while you're watching or listening</string>
     <string name="discord_rpc_status_failed">Couldn't connect to Discord</string>
     <string name="discord_rpc_section_presence">Rich Presence</string>
     <string name="discord_rpc_enable_title">Discord Rich Presence</string>
-    <string name="discord_rpc_enable_description">Show the movie or episode you're watching on your Discord profile.</string>
+    <string name="discord_rpc_enable_description">Show the movie, episode or song you're playing on your Discord profile.</string>
     <string name="discord_rpc_private_viewing_notice">Presence is never shown while Private viewing is on.</string>
     <string name="discord_rpc_activity_type_title">Activity type</string>
     <string name="discord_rpc_activity_type_description">How Discord labels the activity on your profile.</string>

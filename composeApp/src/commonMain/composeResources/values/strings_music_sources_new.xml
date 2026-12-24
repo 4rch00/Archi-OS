@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared -->
+    <string name="music_src_details">Details</string>
+    <string name="music_src_try_again">Try again</string>
+    <string name="music_src_show_password">Show password</string>
+    <string name="music_src_hide_password">Hide password</string>
+    <string name="music_src_loading">Loading your sources…</string>
+    <string name="music_src_loading_short">Loading…</string>
+    <string name="music_src_connected_to">Connected to %1$s</string>
+    <string name="music_src_server_settings">Server settings</string>
+    <string name="music_src_server_address">Server address</string>
+    <string name="music_src_remove_server">Remove this server</string>
+    <string name="music_src_server_remove_body">Nuvio forgets this server and stops showing its music. Your files on the server are not touched.</string>
+    <string name="music_src_this_profile">this profile</string>
+
+    <!-- Music sources: list -->
+    <string name="music_src_sources_subtitle">Where songs come from besides YouTube Music.</string>
+    <string name="music_src_output_ok">Your current output can play lossless audio.</string>
+    <string name="music_src_output_no">Your current output can't play lossless audio.</string>
+    <string name="music_src_head_yours">Your sources</string>
+    <string name="music_src_head_playback">Playback</string>
+    <string name="music_src_empty_body">Search still works through YouTube Music. Add a source and its songs show up first in search.</string>
+    <string name="music_src_add_row_detail">Paste the address from its own page</string>
+    <string name="music_src_order_note">Nuvio checks your sources from the top down, in the order you added them.</string>
+    <string name="music_src_row_on">On</string>
+    <string name="music_src_row_off">Off</string>
+    <string name="music_src_row_waiting">On · waiting for a lossless output</string>
+    <string name="music_src_row_on_quality">On · %1$s</string>
+    <string name="music_src_use_named">Use %1$s</string>
+    <string name="music_src_prefer_title">Use sources first</string>
+    <string name="music_src_prefer_on">Nuvio looks in your sources for a song before it plays it from YouTube Music.</string>
+    <string name="music_src_prefer_off">YouTube Music plays first. Your sources only add to search.</string>
+    <string name="music_src_prefer_how">Nuvio looks for the same title, artist and length in your sources. If nothing matches with confidence, the song plays from YouTube Music as usual.</string>
+    <string name="music_src_added">Added %1$s.</string>
+    <string name="music_src_removed">Removed %1$s.</string>
+
+    <!-- Music sources: add sheet -->
+    <string name="music_src_add_title">Add a source</string>
+    <string name="music_src_add_sub">Paste the address from the source's own page.</string>
+    <string name="music_src_address_label">Source address</string>
+    <string name="music_src_test_and_add">Test and add</string>
+    <string name="music_src_paste_first">Paste the source's address first.</string>
+    <string name="music_src_add_failed_title">Couldn't add that source</string>
+    <string name="music_src_add_failed_body">Check that the address is right and the source is online, then try again.</string>
+    <string name="music_src_add_technical">The address must answer /manifest.json, /search?q= and /stream/{id} with JSON. No code from a source runs on this device.</string>
+
+    <!-- Music sources: one source -->
+    <string name="music_src_status_off_title">This source is off</string>
+    <string name="music_src_status_off_body">Search and playback skip it until you turn it on.</string>
+    <string name="music_src_status_wait_kicker">Waiting</string>
+    <string name="music_src_status_wait_title">Not used right now</string>
+    <string name="music_src_status_wait_body">This source needs an HDMI, USB or wired output for lossless audio. It is skipped until you connect one.</string>
+    <string name="music_src_status_on_title">On</string>
+    <string name="music_src_status_on_lossless">Used whenever your output can play lossless audio.</string>
+    <string name="music_src_status_on_body">Its songs show up in search and can play instead of YouTube Music.</string>
+    <string name="music_src_use_title">Use this source</string>
+    <string name="music_src_use_on">In search and playback</string>
+    <string name="music_src_use_off">Skipped everywhere</string>
+    <string name="music_src_head_quality">Quality</string>
+    <string name="music_src_head_test">Test</string>
+    <string name="music_src_test_button">Test this source</string>
+    <string name="music_src_test_ok_title">It answered</string>
+    <string name="music_src_test_ok_body">%1$s is online.</string>
+    <string name="music_src_test_ok_body_version">%1$s is online (version %2$s).</string>
+    <string name="music_src_test_failed_title">It didn't answer</string>
+    <string name="music_src_test_failed_body">Check that the source is online and the address is right, then try again.</string>
+    <string name="music_src_detail_text">Address: %1$s\nSource ID: %2$s</string>
+    <string name="music_src_remove_button">Remove this source</string>
+    <string name="music_src_remove_title">Remove %1$s?</string>
+    <string name="music_src_remove_body">You can add it back any time with its address.</string>
+
+    <!-- Integrations -->
+    <string name="music_src_integ_subtitle">Accounts and servers that bring more music to Nuvio.</string>
+    <string name="music_src_head_own_music">Your own music</string>
+    <string name="music_src_head_spotify">Spotify</string>
+    <string name="music_src_head_lastfm">Last.fm</string>
+    <string name="music_src_head_gemini">Gemini</string>
+    <string name="music_src_navidrome_title">Navidrome</string>
+    <string name="music_src_navidrome_blank">Play music from your own Navidrome or Subsonic server.</string>
+    <string name="music_src_webdav_title">WebDAV</string>
+    <string name="music_src_webdav_blank">Play music from a folder on your own server.</string>
+    <string name="music_src_sources_blank">Add sources to search more catalogs.</string>
+    <string name="music_src_sources_all_off">%1$d added, all turned off</string>
+    <string name="music_src_sources_some_on">%1$d of %2$d on</string>
+    <string name="music_src_spotify_last_sync">Last sync</string>
+    <string name="music_src_spotify_sync_failed">Couldn't sync your Spotify library</string>
+    <string name="music_src_import_summary">Paste the link to a public playlist.</string>
+    <string name="music_src_import_helper">Songs are matched in the music catalog, so a few may be missing.</string>
+    <string name="music_src_import_failed">Couldn't import that playlist</string>
+    <string name="music_src_lastfm_title">Last.fm</string>
+    <string name="music_src_lastfm_blank">Log in to keep a record of what you play.</string>
+    <string name="music_src_lastfm_privacy">Your password goes to Last.fm once and isn't saved. Only a sign-in key stays on this phone.</string>
+    <string name="music_src_lastfm_toggle_title">Record what I play</string>
+    <string name="music_src_lastfm_toggle_on">Signed in as %1$s. Each song you finish is sent to Last.fm.</string>
+    <string name="music_src_lastfm_toggle_off">Signed in as %1$s. Nothing is being sent.</string>
+    <string name="music_src_lastfm_signed_in">Signed in as %1$s. Recording is on.</string>
+    <string name="music_src_lastfm_failed_title">Couldn't log in to Last.fm</string>
+    <string name="music_src_lastfm_failed_body">Check your username and password, then try again.</string>
+    <string name="music_src_lastfm_unavailable_title">Last.fm isn't available</string>
+    <string name="music_src_lastfm_unavailable_body">This version of Nuvio was built without Last.fm, so there is nothing to set up here.</string>
+    <string name="music_src_gemini_title">Gemini</string>
+    <string name="music_src_gemini_blank">Add your own key to get song ideas.</string>
+    <string name="music_src_gemini_toggle_title">Use Gemini for ideas</string>
+    <string name="music_src_gemini_failed_title">Couldn't get suggestions</string>
+    <string name="music_src_share_top_artists_detail">The artists you play most</string>
+    <string name="music_src_share_liked_detail">Songs you liked</string>
+    <string name="music_src_share_recents_detail">What you played lately</string>
+    <string name="music_src_share_playlists_detail">Names of your playlists</string>
+    <string name="music_src_model_title">Gemini model</string>
+    <string name="music_src_model_sub">Pick which model makes the suggestions.</string>
+    <string name="music_src_model_loading">Loading models…</string>
+    <string name="music_src_model_none_title">No models to show yet</string>
+    <string name="music_src_model_none_body">Save your key, then refresh the list.</string>
+
+    <!-- Navidrome -->
+    <string name="music_src_navidrome_setup_sub">Connect your own music server.</string>
+    <string name="music_src_navidrome_form_sub">Use the address you open Navidrome with in a browser.</string>
+    <string name="music_src_server_address_helper">Starts with http:// or https://</string>
+    <string name="music_src_navidrome_security">Only a sign-in token made from your password is saved, never the password itself.</string>
+    <string name="music_src_connect_failed_title">Couldn't connect to your server</string>
+    <string name="music_src_connect_failed_body">Check the address, username and password, then try again.</string>
+    <string name="music_src_navidrome_remove_title">Remove Navidrome?</string>
+    <string name="music_src_tab_with_count">%1$s · %2$d</string>
+    <string name="music_src_library_loading">Loading your library…</string>
+    <string name="music_src_library_failed_title">Couldn't load your library</string>
+    <string name="music_src_library_failed_body">Check that your server is on and reachable, then try again.</string>
+    <string name="music_src_no_albums_title">No albums yet</string>
+    <string name="music_src_no_albums_body">Albums show up here once your server has scanned its music.</string>
+    <string name="music_src_no_playlists_title">No playlists yet</string>
+    <string name="music_src_no_playlists_body">Playlists you make on your server show up here.</string>
+    <string name="music_src_one_song">1 song</string>
+    <string name="music_src_n_songs">%1$d songs</string>
+    <string name="music_src_songs_loading">Loading songs…</string>
+    <string name="music_src_songs_failed_title">Couldn't load these songs</string>
+    <string name="music_src_songs_empty_title">No songs here yet</string>
+    <string name="music_src_saved_to_library">Saved “%1$s” to your Library.</string>
+
+    <!-- WebDAV -->
+    <string name="music_src_webdav_setup_sub">Play music from your own server.</string>
+    <string name="music_src_webdav_form_sub">Songs play straight from your server. Nothing is uploaded.</string>
+    <string name="music_src_webdav_address_helper">The folder with your music. Starts with http:// or https://</string>
+    <string name="music_src_webdav_bad_address">The address must start with http:// or https://.</string>
+    <string name="music_src_webdav_remove_title">Remove WebDAV?</string>
+    <string name="music_src_index_failed_title">Couldn't index this server for search</string>
+    <string name="music_src_index_failed_body">Search won't find songs from this server until this works. Check the connection, then try again.</string>
+    <string name="music_src_up_one_folder">Up one folder</string>
+    <string name="music_src_folder_counts">%1$d folders · %2$d songs</string>
+    <string name="music_src_folder_loading">Opening folder…</string>
+    <string name="music_src_folder_failed_title">Couldn't open this folder</string>
+    <string name="music_src_folder_failed_body">Check that your server is on and you are connected, then try again.</string>
+    <string name="music_src_folder_empty_title">No music in this folder</string>
+
+    <!-- Party -->
+    <string name="music_src_party_intro">Guests scan one code, find a song on their phone and add it to this queue. No app or account needed.</string>
+    <string name="music_src_party_step1">Point a phone camera at the code.</string>
+    <string name="music_src_party_step2">Find a song, artist or album.</string>
+    <string name="music_src_party_step3">It lands in the shared queue.</string>
+    <string name="music_src_party_start_failed_title">Couldn't start the party</string>
+    <string name="music_src_party_start_failed_body">Connect this device to Wi-Fi, then try again.</string>
+    <string name="music_src_party_invite_title">Invite guests</string>
+    <string name="music_src_party_qr_sub">Guests scan this code with their phone camera.</string>
+    <string name="music_src_party_show_qr">Show code</string>
+    <string name="music_src_party_locked_body">Guests can look but can't add songs. Songs added by guests: %1$d</string>
+    <string name="music_src_party_open_body">Songs added by guests: %1$d</string>
+    <string name="music_src_party_lock_title">Lock additions</string>
+    <string name="music_src_party_lock_detail">Guests can't add songs while this is on.</string>
+    <string name="music_src_party_approval_title">Ask me first</string>
+    <string name="music_src_party_approval_detail">You approve each song before it joins the queue.</string>
+    <string name="music_src_party_queue_hint">Tap to play · bin to remove</string>
+    <string name="music_src_party_queue_empty_title">Nothing queued</string>
+    <string name="music_src_party_chip_live">Live</string>
+    <string name="music_src_party_chip_locked">Locked</string>
+    <string name="music_src_party_waiting">Waiting</string>
+    <string name="music_src_party_paused">Paused</string>
+    <string name="music_src_party_added_by">Added by %1$s</string>
+    <string name="music_src_party_added_by_short">added by %1$s</string>
+    <string name="music_src_party_end_title">End the party?</string>
+    <string name="music_src_party_end_body">Guests can't add songs anymore. What is already playing stays on.</string>
+
+    <!-- Account -->
+    <string name="music_src_account_title">YouTube Music</string>
+    <string name="music_src_account_head_accounts">Accounts</string>
+    <string name="music_src_account_head_nuvio">Nuvio One</string>
+    <string name="music_src_account_signed_linked">%1$s · Linked to Nuvio One (%2$s)</string>
+    <string name="music_src_account_linked_as">Linked to Nuvio One as %1$s</string>
+    <string name="music_src_account_linked_title">Linked to Nuvio One</string>
+    <string name="music_src_account_linked_body">Linked as %1$s, on the profile %2$s.</string>
+    <string name="music_src_account_linked_signin_note">Linked to Nuvio One as %1$s. Sign in on this device to use it.</string>
+    <string name="music_src_account_links_profile">It links the account to your Nuvio One profile, %1$s.</string>
+    <string name="music_src_account_failed_title">Couldn't sign in</string>
+    <string name="music_src_account_failed_body">Check your connection, then try again.</string>
+    <string name="music_src_account_how_it_works">You type a short code on YouTube's own page. Nuvio never sees your Google password.</string>
+</resources>

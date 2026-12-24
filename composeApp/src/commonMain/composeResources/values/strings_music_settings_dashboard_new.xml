@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music settings dashboard: the Module store card, the Customization card and the lyrics card title. -->
+    <string name="music_settings_dash_store_detail">Find looks, sources and lyrics modules</string>
+    <string name="music_settings_dash_browse">Browse</string>
+    <string name="music_settings_dash_customization_title">Customization</string>
+    <string name="music_settings_dash_customization_summary">Accent, corners, font and motion</string>
+    <string name="music_settings_dash_lyrics_title">Now playing and lyrics</string>
+</resources>

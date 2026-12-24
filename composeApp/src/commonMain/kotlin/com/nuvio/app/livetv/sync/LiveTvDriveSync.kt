@@ -16,7 +16,7 @@ import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvRepository
 import com.nuvio.app.livetv.model.LiveTvLoadReport
 import com.nuvio.app.livetv.platform.LiveTvPlatform
-import com.nuvio.app.music.MusicLibrarySync
+import com.nuvio.app.music.MusicSyncBridge
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlin.concurrent.Volatile
@@ -470,7 +470,7 @@ class LiveTvDriveSync(
             // reading the guide again, on every sync, often twice at start-up).
             val keys = (before.keys.asSequence() + after.keys.asSequence()).toSet()
                 .filter { k ->
-                    k !in MusicLibrarySync.KEYS &&
+                    k !in MusicSyncBridge.keys &&
                         before[k]?.toString() != after[k]?.toString()
                 }
             if (keys.isEmpty() && changed.isEmpty()) {

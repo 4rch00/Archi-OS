@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_modules_title">Modules</string>
+    <string name="music_modules_sub_none">None installed</string>
+    <string name="music_modules_sub_count">%1$d on of %2$d</string>
+    <string name="music_modules_kw">modules looks themes skins add-ons extensions store catalog mochy github zip</string>
+
+    <string name="music_modules_back_title">Back to the original interface</string>
+    <string name="music_modules_back_detail">Turns every module off at once. Nothing is removed.</string>
+    <string name="music_modules_back_none">You're on the original interface.</string>
+    <string name="music_modules_back_done">Every module is off.</string>
+
+    <string name="music_modules_head_installed">Installed</string>
+    <string name="music_modules_empty">No modules yet. Add one from a link, GitHub, a file or a catalog.</string>
+    <string name="music_modules_add">Add module</string>
+    <string name="music_modules_check_updates">Check for updates</string>
+    <string name="music_modules_checking">Checking…</string>
+    <string name="music_modules_update">Update</string>
+    <string name="music_modules_updating">Updating…</string>
+    <string name="music_modules_needs_newer">Needs a newer version of Nuvio</string>
+    <string name="music_modules_needs_newer_detail">This version of Nuvio can't use this module yet, so it stays off.</string>
+    <string name="music_modules_newer_parts">Parts this version doesn't read yet: %1$s</string>
+    <string name="music_modules_switch_a11y">%1$s, on or off</string>
+    <string name="music_modules_update_a11y">Update %1$s</string>
+    <string name="music_modules_details_a11y">Details for %1$s</string>
+
+    <string name="music_modules_detail_by">By %1$s</string>
+    <string name="music_modules_detail_version">Version %1$s</string>
+    <string name="music_modules_detail_from">From %1$s</string>
+    <string name="music_modules_detail_added">Added %1$s</string>
+    <string name="music_modules_detail_kinds">What it changes</string>
+    <string name="music_modules_detail_needs">What it needs</string>
+    <string name="music_modules_detail_needs_none">Nothing beyond its own files.</string>
+    <string name="music_modules_detail_not_granted">Not granted in this version: %1$s</string>
+    <string name="music_modules_detail_update_waiting">A newer copy is ready: %1$s</string>
+    <string name="music_modules_remove">Remove</string>
+    <string name="music_modules_remove_confirm">Remove %1$s? Its files are deleted from this device.</string>
+    <string name="music_modules_removed">Removed.</string>
+    <string name="music_modules_move_up">Move up</string>
+    <string name="music_modules_move_down">Move down</string>
+    <string name="music_modules_close">Close</string>
+    <string name="music_modules_cancel">Cancel</string>
+
+    <string name="music_modules_add_title">Add a module</string>
+    <string name="music_modules_add_sub">Modules start switched off. Turn one on when you want it.</string>
+    <string name="music_modules_src_link">From a link</string>
+    <string name="music_modules_src_link_detail">An https link to a module zip</string>
+    <string name="music_modules_src_github">From GitHub</string>
+    <string name="music_modules_src_github_detail">A project link or owner/repo. The newest release's module zip is used.</string>
+    <string name="music_modules_src_file">From a file</string>
+    <string name="music_modules_src_file_detail">A module zip on this device</string>
+    <string name="music_modules_src_catalog">From a catalog</string>
+    <string name="music_modules_src_catalog_detail">Browse the module lists Nuvio reads</string>
+    <string name="music_modules_link_hint">https://example.com/module.zip</string>
+    <string name="music_modules_github_hint">owner/repo or github.com/owner/repo</string>
+    <string name="music_modules_install">Add</string>
+    <string name="music_modules_installing">Adding…</string>
+    <string name="music_modules_added">Added %1$s. It's off until you switch it on.</string>
+    <string name="music_modules_updated">Updated %1$s.</string>
+
+    <string name="music_modules_catalog_title">Catalogs</string>
+    <string name="music_modules_catalog_built_in">Built in</string>
+    <string name="music_modules_catalog_add">Add catalog</string>
+    <string name="music_modules_catalog_hint">https://example.com/catalog.json</string>
+    <string name="music_modules_catalog_remove_a11y">Remove %1$s</string>
+    <string name="music_modules_catalog_refresh">Refresh</string>
+    <string name="music_modules_catalog_empty">This catalog has no modules right now.</string>
+    <string name="music_modules_catalog_offline">Showing the last saved copy.</string>
+    <string name="music_modules_catalog_none_on">Switch on a catalog to browse it.</string>
+    <string name="music_modules_catalog_works">Works now</string>
+    <string name="music_modules_catalog_added_already">Added</string>
+    <string name="music_modules_catalog_added">Catalog added.</string>
+    <string name="music_modules_essentials">Essentials</string>
+
+    <string name="music_modules_cat_looks">Looks</string>
+    <string name="music_modules_cat_sources">Sources</string>
+    <string name="music_modules_cat_packs">Packs</string>
+    <string name="music_modules_cat_integrations">Integrations</string>
+    <string name="music_modules_cat_audio_fx">Audio effects</string>
+    <string name="music_modules_cat_minigames">Games</string>
+    <string name="music_modules_cat_lyrics">Lyrics</string>
+    <string name="music_modules_cat_info">Song info</string>
+    <string name="music_modules_cat_tools">Tools</string>
+
+    <string name="music_modules_err_not_a_link">That isn't a link. Paste the full address, starting with https://.</string>
+    <string name="music_modules_err_not_https">Only secure links (https://) can be used.</string>
+    <string name="music_modules_err_unreachable">Couldn't reach it. Check your connection and the link, then try again.</string>
+    <string name="music_modules_err_no_release">That project has no published release.</string>
+    <string name="music_modules_err_no_module_in_release">The newest release has no module zip.</string>
+    <string name="music_modules_err_download_too_big">That file is too big to be a module.</string>
+    <string name="music_modules_err_not_a_zip">That file isn't a zip.</string>
+    <string name="music_modules_err_zip_too_big">The zip unpacks to too much data, so it was refused.</string>
+    <string name="music_modules_err_unsafe_zip">The zip has file paths that could reach outside its folder, so it was refused.</string>
+    <string name="music_modules_err_no_manifest">The zip has no manifest.json.</string>
+    <string name="music_modules_err_bad_manifest">The manifest.json can't be read.</string>
+    <string name="music_modules_err_manifest_too_big">The manifest.json is too big.</string>
+    <string name="music_modules_err_not_a_module">The manifest doesn't say what the module adds.</string>
+    <string name="music_modules_err_missing_files">The manifest lists files the zip doesn't have.</string>
+    <string name="music_modules_err_runs_code">This module brings its own code, which Nuvio never runs.</string>
+    <string name="music_modules_err_touches_protected">This module asks for accounts, sign-in, backup or the Modules screen, which modules can never touch.</string>
+    <string name="music_modules_err_id_mismatch">The new copy is a different module, so the old one was kept.</string>
+    <string name="music_modules_err_not_installed">That module isn't installed anymore.</string>
+    <string name="music_modules_err_changed_file">The file doesn't match the one the list expects, so it was refused.</string>
+    <string name="music_modules_err_data_saver">Data saver is holding downloads on mobile data. Try again on Wi-Fi.</string>
+    <string name="music_modules_err_storage">Couldn't save the module on this device.</string>
+    <string name="music_modules_err_bad_catalog">That address isn't a module catalog.</string>
+    <string name="music_modules_err_no_update_source">This module was added from a file, so it can't be updated here. Add the new file instead.</string>
+    <string name="music_modules_community_title">Find modules in the Mochy community</string>
+    <string name="music_modules_community_detail">Opens their community in your browser. Find a module there, copy its link or GitHub page, then paste it in Add module. Nothing here signs in to Discord.</string>
+</resources>

@@ -1,5 +1,8 @@
 package com.nuvio.app.youtube.account
 
+import com.nuvio.app.music.MusicSyncBridge
+import com.nuvio.app.music.engine.data.innertubeCurrentLanguage
+import com.nuvio.app.music.engine.data.innertubeCurrentRegion
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.youtube.innertube.a
@@ -447,8 +450,8 @@ internal object YouTubeAuthClient {
         pageId: String? = null,
         data: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
-        val language = com.nuvio.app.music.engine.data.innertube.Innertube.currentLanguage
-        val region = com.nuvio.app.music.engine.data.innertube.Innertube.currentRegion
+        val language = innertubeCurrentLanguage()
+        val region = innertubeCurrentRegion()
         val payload = buildJsonObject {
             put("context", buildJsonObject {
                 put("client", buildJsonObject {

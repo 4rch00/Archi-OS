@@ -26,8 +26,7 @@ import com.nuvio.app.livetv.platform.remove
 import com.nuvio.app.livetv.platform.set
 import com.nuvio.app.livetv.platform.stringKey
 import com.nuvio.app.livetv.platform.stringSetKey
-import com.nuvio.app.music.MusicLibrary
-import com.nuvio.app.music.MusicLibrarySync
+import com.nuvio.app.music.MusicSyncBridge
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.musicRandomId
 import kotlinx.coroutines.CoroutineScope
@@ -922,14 +921,11 @@ class LiveTvPreferences(
     suspend fun removedSourceIds(): Set<String> =
         (deviceStore.data.first()[Keys.removedSources] ?: emptySet()) +
             // Liked songs and Music playlists removed here (Music library sync).
-            run {
-                MusicLibrary.init()
-                MusicLibrary.syncRemovedIds()
-            }
+            MusicSyncBridge.removedSourceIds()
 
     suspend fun forgetRemovedSources(ids: Set<String>) {
         if (ids.isEmpty()) return
-        MusicLibrary.forgetSyncRemoved(ids)
+        MusicSyncBridge.forgetRemovedSources(ids)
         deviceStore.edit { it[Keys.removedSources] = (it[Keys.removedSources] ?: emptySet()) - ids }
     }
 
@@ -1780,8 +1776,7 @@ class LiveTvPreferences(
     val changes: Flow<Unit> = merge(
         store.data.map { },
         // The Music library travels in the same setup (MusicLibrarySync).
-        MusicLibrary.liked.drop(1).map { },
-        MusicLibrary.playlists.drop(1).map { }
+        MusicSyncBridge.changes
     )
 
     /** Base names of every key this build knows (synced or not), minus the never-synced ones. */
@@ -1876,9 +1871,8 @@ class LiveTvPreferences(
         // profile 1 can never claim or delete profile 2's keys or custom-channel file.
         SyncManifest.entry(knownSyncKeys(p, carriedCustomProfileIds), SyncManifest.PLAYLIST_FIELDS)?.let { out[SyncManifest.KEY] = it }
         // Liked Songs and Music playlists (shared with the other apps too).
-        runCatching { MusicLibrarySync.export() }
-            .getOrNull()
-            ?.forEach { (k, v) -> out[k] = v }
+        MusicSyncBridge.exportForSync()
+            .forEach { (k, v) -> out[k] = v }
         return JsonObject(out)
     }
 
@@ -1895,7 +1889,7 @@ class LiveTvPreferences(
                 else -> false
             }
         }
-        return hasSources || MusicLibrarySync.hasMusic(root)
+        return hasSources || MusicSyncBridge.hasMusic(root)
     }
 
     /** Replaces this TV's Live TV setup with [data] from [exportForSyncJson], keeping per-TV state. */
@@ -1911,7 +1905,7 @@ class LiveTvPreferences(
             // keys it never had. No manifest = delete nothing.
             p.keys.filter { name ->
                 name !in SYNC_EXCLUDED &&
-                    name !in MusicLibrarySync.KEYS &&
+                    name !in MusicSyncBridge.keys &&
                     name != SyncManifest.KEY &&
                     manifest != null &&
                     // Exact match: a profile 1 "custom_channels" / "playlists" claim does not
@@ -1924,7 +1918,7 @@ class LiveTvPreferences(
             data.keys.forEach { name ->
                 if (name in SYNC_EXCLUDED || name == SyncManifest.KEY) return@forEach
                 // The Music library is written to its own store below, not to Live TV's.
-                if (name in MusicLibrarySync.KEYS) return@forEach
+                if (name in MusicSyncBridge.keys) return@forEach
                 // Custom 24/7 definitions live in their own files, applied below — never in this store.
                 if (name.replace(PROFILE_SUFFIX, "") == Keys.customChannels.name) return@forEach
                 val e = data[name] as? JsonObject ?: return@forEach
@@ -2011,7 +2005,7 @@ class LiveTvPreferences(
         }
         if (customChanged) _customChannelChanges.tryEmit(Unit)
         // Liked Songs and Music playlists: their own store, no Live TV reload for them.
-        runCatching { MusicLibrarySync.import(data) }
+        runCatching { MusicSyncBridge.importFromSync(data) }
         return changed
     }
 

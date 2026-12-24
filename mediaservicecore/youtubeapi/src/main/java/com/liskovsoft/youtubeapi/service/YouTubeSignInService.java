@@ -39,6 +39,16 @@ public class YouTubeSignInService implements SignInService {
         });
     }
 
+    /** See {@link YouTubeAccountManager#exportAccounts()}. */
+    public String exportAccounts() {
+        return mAccountManager.exportAccounts();
+    }
+
+    /** See {@link YouTubeAccountManager#importAccounts(String)}. */
+    public void importAccounts(String data) {
+        mAccountManager.importAccounts(data);
+    }
+
     public static YouTubeSignInService instance() {
         if (sInstance == null) {
             sInstance = new YouTubeSignInService();
@@ -96,6 +106,12 @@ public class YouTubeSignInService implements SignInService {
     public void invalidateCache() {
         mCachedAuthorizationHeader = null;
         mCacheUpdateTime = 0;
+    }
+
+    @Override
+    public void refreshAccounts() {
+        updateAuthHeadersIfNeeded();
+        mAccountManager.syncStorage(true);
     }
 
     // Fix empty content when quickly switch accounts???

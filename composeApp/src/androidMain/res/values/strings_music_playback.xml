@@ -1,0 +1,9 @@
+<resources>
+    <string name="music_playback_like_action">Like</string>
+    <string name="music_playback_unlike_action">Unlike</string>
+    <string name="music_playback_errors_channel_name">Playback problems</string>
+    <string name="music_playback_errors_channel_description">Shown when a music track can\'t be played</string>
+    <string name="music_playback_failed_title">Couldn\'t play %1$s</string>
+    <string name="music_playback_failed_artist">by %1$s</string>
+    <string name="music_playback_failed_tap">Tap to open Nuvio</string>
+</resources>

@@ -28,3 +28,9 @@ internal actual fun createMusicHttpClientEngine(): HttpClientEngine =
     OkHttp.create { preconfigured = Http.client }
 
 internal actual val musicIoDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+internal actual fun innertubeCurrentLanguage(): String =
+    com.nuvio.app.music.engine.data.innertube.Innertube.currentLanguage
+
+internal actual fun innertubeCurrentRegion(): String =
+    com.nuvio.app.music.engine.data.innertube.Innertube.currentRegion

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_hero_view">View %1$s</string>
+    <string name="music_hero_about_song">About song</string>
+    <string name="music_hero_stream_info">Stream info</string>
+    <string name="music_hero_done">Done</string>
+    <string name="music_hero_source">from %1$s</string>
+</resources>

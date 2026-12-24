@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_stream_info_title">Stream info</string>
+    <string name="music_stream_info_subtitle">Signal path for the song playing now</string>
+    <string name="music_stream_info_close">Close</string>
+    <string name="music_stream_info_nothing_playing">Nothing is playing</string>
+    <string name="music_stream_info_not_reported">Not reported</string>
+    <string name="music_stream_info_yes">Yes</string>
+    <string name="music_stream_info_no">No</string>
+    <string name="music_stream_info_on">On</string>
+    <string name="music_stream_info_off">Off</string>
+
+    <string name="music_stream_info_section_source">Source</string>
+    <string name="music_stream_info_section_stream">Stream</string>
+    <string name="music_stream_info_section_processing">Processing</string>
+    <string name="music_stream_info_section_output">Output</string>
+    <string name="music_stream_info_section_levels">Levels</string>
+    <string name="music_stream_info_section_try">Try another source</string>
+
+    <string name="music_stream_info_provider">Provider</string>
+    <string name="music_stream_info_this_device">This device</string>
+    <string name="music_stream_info_host">Stream host</string>
+    <string name="music_stream_info_host_local">This app (local loopback)</string>
+    <string name="music_stream_info_container">Container</string>
+    <string name="music_stream_info_codec">Codec</string>
+    <string name="music_stream_info_container_mp4">MP4 / M4A</string>
+    <string name="music_stream_info_container_webm">WebM</string>
+    <string name="music_stream_info_container_flac">FLAC</string>
+    <string name="music_stream_info_container_wav">WAV</string>
+    <string name="music_stream_info_container_mp3">MP3</string>
+    <string name="music_stream_info_container_ogg">Ogg</string>
+    <string name="music_stream_info_container_dash">DASH (segmented)</string>
+    <string name="music_stream_info_container_hls">HLS (segmented)</string>
+    <string name="music_stream_info_lossless">Lossless</string>
+    <string name="music_stream_info_bitrate">Bitrate</string>
+    <string name="music_stream_info_bitrate_value">%1$d kbps</string>
+    <string name="music_stream_info_sample_rate">Sample rate</string>
+    <string name="music_stream_info_sample_rate_value">%1$s kHz</string>
+    <string name="music_stream_info_bit_depth">Bit depth</string>
+    <string name="music_stream_info_bit_depth_value">%1$d-bit</string>
+    <string name="music_stream_info_channels">Channels</string>
+    <string name="music_stream_info_channels_mono">Mono</string>
+    <string name="music_stream_info_channels_stereo">Stereo</string>
+    <string name="music_stream_info_channels_count">%1$d channels</string>
+
+    <string name="music_stream_info_quality_cap">Quality cap</string>
+    <string name="music_stream_info_quality_cap_value">%1$d kbps</string>
+    <string name="music_stream_info_quality_cap_none">None (source quality)</string>
+    <string name="music_stream_info_replay_gain">ReplayGain</string>
+    <string name="music_stream_info_replay_gain_none">Not applied</string>
+    <string name="music_stream_info_equalizer">Equalizer</string>
+    <string name="music_stream_info_equalizer_on">%1$s</string>
+    <string name="music_stream_info_equalizer_unavailable">%1$s (not available on this device)</string>
+    <string name="music_stream_info_equalizer_bypassed">Bypassed for USB exclusive output</string>
+    <string name="music_stream_info_crossfade">Crossfade</string>
+    <string name="music_stream_info_crossfade_value">%1$d s</string>
+    <string name="music_stream_info_skip_silence">Skip silence</string>
+    <string name="music_stream_info_speed">Playback speed</string>
+    <string name="music_stream_info_speed_value">%1$sx</string>
+    <string name="music_stream_info_system_volume">System volume</string>
+    <string name="music_stream_info_system_volume_value">%1$d%</string>
+
+    <string name="music_stream_info_bit_perfect">Bit-perfect</string>
+    <string name="music_stream_info_usb_exclusive">USB exclusive output</string>
+    <string name="music_stream_info_usb_dac">USB DAC</string>
+    <string name="music_stream_info_device">Device</string>
+    <string name="music_stream_info_output_type">Type</string>
+    <string name="music_stream_info_device_rate">Device sample rate</string>
+    <string name="music_stream_info_buffer">Output buffer</string>
+    <string name="music_stream_info_buffer_value">%1$d ms</string>
+    <string name="music_stream_info_lossless_capable">Output can carry lossless audio</string>
+    <string name="music_stream_info_type_hdmi">HDMI</string>
+    <string name="music_stream_info_type_usb">USB</string>
+    <string name="music_stream_info_type_wired">Wired</string>
+    <string name="music_stream_info_type_dock">Dock</string>
+    <string name="music_stream_info_type_bluetooth">Bluetooth</string>
+    <string name="music_stream_info_type_built_in">Built-in speaker</string>
+    <string name="music_stream_info_type_other">Other</string>
+    <string name="music_stream_info_no_output">No output reported</string>
+
+    <string name="music_stream_info_try_detail">Plays this song from another provider. Playback restarts from the same point.</string>
+    <string name="music_stream_info_try_current">Playing now</string>
+    <string name="music_stream_info_try_action">Use this source</string>
+
+    <string name="music_stream_info_level_left">Left</string>
+    <string name="music_stream_info_level_right">Right</string>
+</resources>

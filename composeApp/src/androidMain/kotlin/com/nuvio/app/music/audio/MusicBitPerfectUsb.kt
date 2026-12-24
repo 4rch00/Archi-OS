@@ -14,9 +14,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Owns the optional direct-to-USB path used by Music's Media3 audio sink. */
-actual object MusicBitPerfectUsb {
-    private val _state = MutableStateFlow(MusicBitPerfectUsbState())
-    actual val state: StateFlow<MusicBitPerfectUsbState> = _state.asStateFlow()
+object MusicBitPerfectUsb {
+    data class State(
+        val enabled: Boolean = false,
+        val active: Boolean = false,
+        val bitPerfect: Boolean = false,
+        val deviceName: String? = null,
+        val message: String? = null,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
 
     @Volatile private var context: Context? = null
     @Volatile private var output: ExclusiveUsbOutput? = null
@@ -52,7 +60,7 @@ actual object MusicBitPerfectUsb {
         val device = findAudioDevice(app)
         val granted = device?.let { UsbAudioDevice.getInstance(app).hasPermission(it) } == true
         output?.setWanted(enabled && granted)
-        _state.value = MusicBitPerfectUsbState(
+        _state.value = State(
             enabled = enabled,
             active = output?.isActive() == true,
             deviceName = device?.productName,
@@ -71,13 +79,13 @@ actual object MusicBitPerfectUsb {
         if (!enabled) {
             if (output?.isActive() == true) markDirectReleased()
             output?.setWanted(false)
-            _state.value = MusicBitPerfectUsbState(enabled = false)
+            _state.value = State(enabled = false)
             return onResult(true, null)
         }
 
         val device = findAudioDevice(app)
         if (device == null) {
-            _state.value = MusicBitPerfectUsbState(enabled = false, message = "No USB audio DAC is connected.")
+            _state.value = State(enabled = false, message = "No USB audio DAC is connected.")
             return onResult(false, "Connect a USB audio DAC, then try again.")
         }
 
@@ -87,7 +95,7 @@ actual object MusicBitPerfectUsb {
             return onResult(true, null)
         }
 
-        _state.value = MusicBitPerfectUsbState(
+        _state.value = State(
             enabled = false,
             deviceName = device.productName,
             message = "Waiting for USB permission.",
@@ -97,7 +105,7 @@ actual object MusicBitPerfectUsb {
                 enableAfterPermission(device)
                 onResult(true, null)
             } else {
-                _state.value = MusicBitPerfectUsbState(
+                _state.value = State(
                     enabled = false,
                     deviceName = device.productName,
                     message = "USB permission was not granted.",
@@ -142,12 +150,12 @@ actual object MusicBitPerfectUsb {
         context = null
         sourceLossless = false
         directReleasedAtMs = 0L
-        _state.value = MusicBitPerfectUsbState()
+        _state.value = State()
     }
 
     private fun enableAfterPermission(device: UsbDevice) {
         output?.setWanted(true)
-        _state.value = MusicBitPerfectUsbState(
+        _state.value = State(
             enabled = true,
             active = output?.isActive() == true,
             deviceName = device.productName,

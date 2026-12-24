@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_home_customize_button">Customize Home</string>
+    <string name="music_home_customize_title">Customize Home</string>
+    <string name="music_home_customize_caption">Drag the handle to reorder. Switch a section off to hide it. Changes show on Home straight away.</string>
+    <string name="music_home_customize_reset">Reset to default</string>
+    <string name="music_home_customize_back">Back</string>
+    <string name="music_home_customize_drag">Drag to reorder</string>
+    <string name="music_home_customize_move_up">Move up</string>
+    <string name="music_home_customize_move_down">Move down</string>
+    <string name="music_home_customize_service_sub">From your music service</string>
+
+    <string name="music_home_sub_recents">Songs you just heard</string>
+    <string name="music_home_sub_playlists">Playlists from your library</string>
+    <string name="music_home_sub_gemini_tracks">Picked for you from what you play and like</string>
+    <string name="music_home_sub_gemini_albums">Albums picked for you</string>
+    <string name="music_home_sub_quick_picks">Songs picked for you, shuffled daily</string>
+    <string name="music_home_sub_daily_mixes">Mixes built around what you play most</string>
+    <string name="music_home_sub_music_videos">Videos for songs you like</string>
+    <string name="music_home_sub_on_repeat">Songs you keep coming back to</string>
+    <string name="music_home_sub_because">Picked because you listened to something similar</string>
+    <string name="music_home_sub_forgotten">Favorites you have not played in a while</string>
+
+    <string name="music_add_sheet_title">Add music</string>
+    <string name="music_add_sheet_sub">Bring songs and playlists into your library.</string>
+    <string name="music_add_sheet_import">Import a playlist</string>
+    <string name="music_add_sheet_import_sub">From a music service or a file</string>
+    <string name="music_add_sheet_folder">Add a folder from this phone</string>
+    <string name="music_add_sheet_folder_sub">Songs stay where they are</string>
+    <string name="music_add_sheet_link">Paste a link</string>
+    <string name="music_add_sheet_link_sub">A song, album or playlist</string>
+    <string name="music_add_sheet_new">New playlist</string>
+    <string name="music_add_sheet_new_sub">Start empty</string>
+</resources>

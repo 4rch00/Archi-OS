@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_detail_more">More options</string>
+    <string name="music_detail_more_title">More</string>
+    <string name="music_detail_shuffle">Shuffle</string>
+    <string name="music_detail_shuffle_detail">Play these songs in a random order</string>
+    <string name="music_detail_radio">Radio</string>
+    <string name="music_detail_radio_detail">Keep playing songs that sound like these</string>
+    <string name="music_detail_radio_song_detail">Keep playing songs that sound like this one</string>
+    <string name="music_detail_queue">Add to queue</string>
+    <string name="music_detail_queue_detail">Play after what is already queued</string>
+    <string name="music_detail_add_playlist">Add to playlist</string>
+    <string name="music_detail_add_playlist_detail">Save every song in one of your playlists</string>
+    <string name="music_detail_add_playlist_song_detail">Save this song in one of your playlists</string>
+    <string name="music_detail_download_all">Download all</string>
+    <string name="music_detail_download_all_detail">Keep %1$d songs on this device</string>
+    <string name="music_detail_downloaded">Downloaded</string>
+    <string name="music_detail_downloaded_detail">Every song is saved on this device</string>
+    <string name="music_detail_download_song">Download</string>
+    <string name="music_detail_download_song_detail">Keep this song on this device</string>
+    <string name="music_detail_search_playlist">Search this playlist</string>
+    <string name="music_detail_search_playlist_detail">Find a song by title, artist or album</string>
+    <string name="music_detail_search_hint">Search this playlist</string>
+    <string name="music_detail_search_clear">Clear search</string>
+    <string name="music_detail_search_close">Close search</string>
+    <string name="music_detail_no_matches">No songs match “%1$s”</string>
+    <string name="music_detail_matches">%1$d of %2$d songs</string>
+    <string name="music_detail_go_artist">Go to artist</string>
+    <string name="music_detail_go_artist_detail">Open %1$s</string>
+    <string name="music_detail_open_artist">Open artist %1$s</string>
+
+    <string name="music_detail_sort">Sort songs</string>
+    <string name="music_detail_sort_default">Playlist order</string>
+    <string name="music_detail_sort_title">Title, A to Z</string>
+    <string name="music_detail_sort_artist">Artist, A to Z</string>
+    <string name="music_detail_sort_longest">Longest first</string>
+    <string name="music_detail_sort_date_added">Date added</string>
+
+    <string name="music_detail_song_one">1 song</string>
+    <string name="music_detail_song_many">%1$d songs</string>
+    <string name="music_detail_duration_min">%1$d min</string>
+    <string name="music_detail_duration_hm">%1$dh %2$dm</string>
+
+    <string name="music_detail_notice_queue">Added to the queue</string>
+    <string name="music_detail_notice_queue_already">Already in the queue</string>
+    <string name="music_detail_notice_radio">Starting a radio</string>
+    <string name="music_detail_notice_playlist">Added to %1$s</string>
+    <string name="music_detail_notice_playlist_already">Already in %1$s</string>
+    <string name="music_detail_notice_download">Downloading %1$d songs</string>
+    <string name="music_detail_notice_download_song">Downloading this song</string>
+    <string name="music_detail_notice_downloaded">Already downloaded</string>
+
+    <string name="music_detail_picker_subtitle">Choose a playlist</string>
+    <string name="music_detail_picker_new">New playlist</string>
+    <string name="music_detail_picker_new_detail">Start one with these songs</string>
+    <string name="music_detail_picker_count">%1$d songs</string>
+
+    <string name="music_row_more">More options for %1$s</string>
+    <string name="music_section_open">Open %1$s</string>
+    <string name="music_local_rename">Rename playlist</string>
+    <string name="music_local_rename_detail">Change the name of this playlist</string>
+    <string name="music_local_rename_hint">Playlist name</string>
+    <string name="music_local_notice_renamed">Renamed to %1$s</string>
+
+    <string name="music_local_delete_detail">Remove this playlist from your library</string>
+    <string name="music_local_delete_title">Delete %1$s?</string>
+    <string name="music_local_delete_body">The playlist is removed from your library. This cannot be undone. Downloaded songs stay on this device.</string>
+
+    <string name="music_local_remove">Remove from playlist</string>
+    <string name="music_local_remove_detail">Take this song out of the playlist</string>
+    <string name="music_local_notice_removed">Removed from %1$s</string>
+
+    <string name="music_local_move_up">Move up</string>
+    <string name="music_local_move_up_detail">Play it one place earlier in the playlist</string>
+    <string name="music_local_move_down">Move down</string>
+    <string name="music_local_move_down_detail">Play it one place later in the playlist</string>
+    <string name="music_local_notice_moved">Moved to place %1$d</string>
+</resources>

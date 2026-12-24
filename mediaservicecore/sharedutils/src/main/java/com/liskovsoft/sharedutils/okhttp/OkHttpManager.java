@@ -147,10 +147,23 @@ public class OkHttpManager {
         }
     }
 
+    /**
+     * Socket factory for this engine's connections (the app sets the VPN bypass for YouTube). Clients
+     * built after the call use it; the current client is rebuilt on its next use.
+     */
+    public static void setSocketFactory(@Nullable javax.net.SocketFactory factory) {
+        sSocketFactory = factory;
+        if (sInstance != null) sInstance.mClient = null;
+    }
+
+    private static volatile javax.net.SocketFactory sSocketFactory;
+
     public OkHttpClient getClient() {
         if (mClient == null) {
             OkHttpCommons.enableProfiler = mEnableProfiler;
-            mClient = OkHttpCommons.setupBuilder(new OkHttpClient.Builder()).build();
+            OkHttpClient.Builder builder = OkHttpCommons.setupBuilder(new OkHttpClient.Builder());
+            if (sSocketFactory != null) builder.socketFactory(sSocketFactory);
+            mClient = builder.build();
         }
 
         return mClient;

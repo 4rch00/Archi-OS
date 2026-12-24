@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_homex_row_recommended">Recommended for you</string>
+    <string name="music_homex_sub_recommended">Songs picked for you from your feed and what you play</string>
+</resources>

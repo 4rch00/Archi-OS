@@ -1,0 +1,9 @@
+<resources>
+    <string name="music_settings_crossmix">Crossmix</string>
+    <string name="music_settings_crossmix_detail">Beat-matches the end of each song into the next, starting on a bar line. Needs next-song preloading. A song that can't be analysed falls back to the crossfade.</string>
+    <string name="music_settings_crossmix_style">Crossmix length</string>
+    <string name="music_settings_crossmix_style_detail">Auto picks the blend length from how calm the two songs are.</string>
+    <string name="music_crossmix_style_auto">Auto</string>
+    <string name="music_crossmix_style_short">Short</string>
+    <string name="music_crossmix_style_long">Long</string>
+</resources>

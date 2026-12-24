@@ -20,6 +20,26 @@ import java.io.File
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
+/** Result of an export attempt, so the UI can show something specific. */
+enum class MusicExportResult {
+    Exported,
+    /** The track only offers DASH/HLS, so there is no single file to save. */
+    NotExportable,
+    Failed,
+}
+
+/** File format for an export. */
+enum class MusicExportFormat(val label: String, val extension: String) {
+    /** Straight copy of the stream: no re-encode, best quality, fastest. */
+    M4a("M4A (original quality)", "m4a"),
+
+    /** Re-encoded to MP3 for players that don't accept AAC/Opus. */
+    Mp3("MP3 (compatible)", "mp3"),
+}
+
+/** What an export is doing now. [fraction] is null while the work cannot be measured yet. */
+internal data class MusicExportUpdate(val phase: String, val fraction: Float?)
+
 /**
  * Writes a finished download out to shared storage as a normal audio file.
  *
@@ -32,7 +52,7 @@ import java.util.concurrent.TimeUnit
  * visible to file managers and other players. Older releases fall back to a plain file under
  * Music/Nuvio.
  */
-internal actual object MusicExporter {
+internal object MusicExporter {
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -45,18 +65,14 @@ internal actual object MusicExporter {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Starts an export that keeps running if the screen goes away. */
-    actual fun exportInBackground(
+    fun exportInBackground(
+        context: Context,
         song: Song,
         format: MusicExportFormat,
-        onUpdate: (MusicExportUpdate) -> Unit,
+        onUpdate: (MusicExportUpdate) -> Unit = {},
         onFinished: (MusicExportResult) -> Unit,
     ) {
-        val context = MusicPrefs.applicationContext()
         val main = android.os.Handler(android.os.Looper.getMainLooper())
-        if (context == null) {
-            main.post { onFinished(MusicExportResult.Failed) }
-            return
-        }
         scope.launch {
             val result = export(context, song, format) { update ->
                 // Updates arrive on the main thread from the remuxer and on this IO thread from
@@ -70,22 +86,13 @@ internal actual object MusicExporter {
         }
     }
 
-    actual suspend fun export(
-        song: Song,
-        format: MusicExportFormat,
-        onUpdate: (MusicExportUpdate) -> Unit,
-    ): MusicExportResult {
-        val context = MusicPrefs.applicationContext() ?: return MusicExportResult.Failed
-        return export(context, song, format, onUpdate)
-    }
-
-    private suspend fun export(
+    suspend fun export(
         context: Context,
         song: Song,
         format: MusicExportFormat = MusicExportFormat.M4a,
         onUpdate: (MusicExportUpdate) -> Unit = {},
     ): MusicExportResult = withContext(Dispatchers.IO) {
-        runExportAttempt(context, format, song.videoId) {
+        ExportAttempt.run(context, format, song.videoId) {
             onUpdate(MusicExportUpdate("Reading the download", null))
             val download = MusicDownloads.completedRequest(song.videoId)
             // A YouTube download stores the DASH manifest, so its audio only exists as cache
@@ -94,7 +101,7 @@ internal actual object MusicExporter {
             if (download != null && !download.isMediaFile()) {
                 ExportAttempt.note("remuxing cached download ${download.mimeType}")
                 remuxFromCache(context, song, format, download, onUpdate)
-                return@runExportAttempt
+                return@run
             }
             val stream = if (download != null) {
                 val key = download.customCacheKey ?: download.uri.toString()
@@ -201,28 +208,42 @@ internal actual object MusicExporter {
     /** Thrown when the track exposes no fetchable single-file audio format. */
     private object NoStream : Exception("no single-file audio format")
 
-    private suspend fun runExportAttempt(
-        context: Context,
-        format: MusicExportFormat,
-        videoId: String,
-        block: suspend () -> Unit,
-    ): MusicExportResult {
-        ExportAttempt.begin(format, videoId, System.currentTimeMillis())
-        return try {
-            block()
-            ExportAttempt.markExported()
-            MusicExportResult.Exported
-        } catch (error: Throwable) {
-            val reason = "${format.extension}: ${error::class.simpleName}: ${error.message}"
-            ExportAttempt.markFailed(reason, error.stackTraceToString().take(4000))
-            if (error === NoStream) MusicExportResult.NotExportable else MusicExportResult.Failed
-        } finally {
-            runCatching {
-                val file = File(
-                    context.getExternalFilesDir(null) ?: context.filesDir,
-                    "export-debug.txt",
-                )
-                file.writeText(ExportAttempt.debugText())
+    /** Records what an export attempt did, to a file readable over adb. */
+    internal object ExportAttempt {
+        @Volatile
+        var lastReason: String? = null
+            private set
+
+        /** Where the last successful export landed, for the confirmation message. */
+        @Volatile
+        var lastSavedLocation: String? = null
+            internal set
+
+        private val lines = mutableListOf<String>()
+
+        private fun logFile(context: Context): File =
+            File(context.getExternalFilesDir(null) ?: context.filesDir, "export-debug.txt")
+
+        fun note(message: String) {
+            lines += message
+        }
+
+        suspend fun run(context: Context, format: MusicExportFormat, videoId: String, block: suspend () -> Unit): MusicExportResult {
+            lines.clear()
+            lines += "=== export ${format.extension} $videoId ${System.currentTimeMillis()} ==="
+            lastSavedLocation = null
+            return try {
+                block()
+                lines += "OK saved=${ExportAttempt.lastSavedLocation}"
+                lastReason = null
+                MusicExportResult.Exported
+            } catch (error: Throwable) {
+                lastReason = "${format.extension}: ${error::class.simpleName}: ${error.message}"
+                lines += "FAIL $lastReason"
+                lines += error.stackTraceToString().take(4000)
+                if (error === NoStream) MusicExportResult.NotExportable else MusicExportResult.Failed
+            } finally {
+                runCatching { logFile(context).writeText(lines.joinToString("\n")) }
             }
         }
     }

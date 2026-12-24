@@ -102,7 +102,7 @@ internal object MusicWidgetUpdater {
                     Snapshot(
                         videoId = state.song?.videoId,
                         title = state.song?.title.orEmpty(),
-                        artist = state.song?.artist.orEmpty(),
+                        artist = state.song?.artist.orEmpty().withoutChannelHandles(),
                         isPlaying = state.isPlaying,
                         nextTitle = state.upNext.firstOrNull()?.title
                     )
@@ -138,7 +138,7 @@ internal object MusicWidgetUpdater {
             if (ids.isEmpty()) return@launch
             val state = MusicPlayer.state.value
             val restored = if (state.song == null) {
-                withContext(Dispatchers.IO) { MusicQueueStore.restore() }
+                withContext(Dispatchers.IO) { MusicQueueStore.restore(app) }
             } else {
                 null
             }

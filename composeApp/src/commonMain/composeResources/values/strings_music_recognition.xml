@@ -1,0 +1,19 @@
+<resources>
+    <string name="music_recognition_title">Identify a song</string>
+    <string name="music_recognition_explain_heading">Listen for a song nearby</string>
+    <string name="music_recognition_explain_body">Nuvio uses your microphone for about 8 seconds. It turns the sound into a short fingerprint on this device and sends only that fingerprint to a third-party recognition service. The recording is discarded when the request finishes.</string>
+    <string name="music_recognition_allow">Allow microphone</string>
+    <string name="music_recognition_not_now">Not now</string>
+    <string name="music_recognition_listening">Listening…</string>
+    <string name="music_recognition_listening_hint">Hold your phone closer to the music.</string>
+    <string name="music_recognition_cancel">Cancel</string>
+    <string name="music_recognition_search">Search this song</string>
+    <string name="music_recognition_try_again">Try again</string>
+    <string name="music_recognition_error_mic_denied">Microphone access is off. Allow it to identify songs around you.</string>
+    <string name="music_recognition_error_mic_unavailable">The microphone is busy or unavailable. Close other recording apps and try again.</string>
+    <string name="music_recognition_error_no_network">No network connection. Check your connection and try again.</string>
+    <string name="music_recognition_error_no_match">Couldn't find that song. Try again closer to the music, with less background noise.</string>
+    <string name="music_recognition_error_busy">The recognition service is busy right now. Wait a moment and try again.</string>
+    <string name="music_recognition_error_unavailable">The recognition service is unavailable right now. Try again later.</string>
+    <string name="music_recognition_error_failed">Something went wrong while identifying the song. Try again.</string>
+</resources>

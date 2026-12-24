@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_detail_top_songs">Top songs</string>
+    <string name="music_detail_show_all_songs">Show all songs</string>
+    <string name="music_detail_all_songs_title">%1$s · all songs</string>
+</resources>

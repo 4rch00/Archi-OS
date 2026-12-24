@@ -50,6 +50,12 @@ internal expect object ThemeSettingsStorage {
     /** Comma-separated names of the sections pinned to the phone bar, in order. */
     fun loadNavPinnedTabs(): String?
     fun saveNavPinnedTabs(value: String)
+    /** Comma-separated ids of the sections on the Floating button and Auto-hide bars, in order. An empty string is a valid, minimal bar. */
+    fun loadNavNewPins(): String?
+    fun saveNavNewPins(value: String)
+    /** True once the bar's first-use hint has been shown on this device; it never comes back. */
+    fun loadNavHintSeen(): Boolean
+    fun saveNavHintSeen()
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
 }

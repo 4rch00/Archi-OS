@@ -25,3 +25,7 @@ internal expect fun platformNormalizeNfkc(text: String): String
 
 /** The Ktor engine for Innertube requests; each platform shares its own connection stack. */
 internal expect fun createMusicHttpClientEngine(): HttpClientEngine
+
+/** Current InnerTube language/region, used by the shared YouTube account client. */
+internal expect fun innertubeCurrentLanguage(): String
+internal expect fun innertubeCurrentRegion(): String

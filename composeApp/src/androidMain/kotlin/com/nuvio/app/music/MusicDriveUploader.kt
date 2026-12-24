@@ -34,6 +34,23 @@ import java.util.concurrent.TimeUnit
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
+data class MusicDriveSignIn(
+    val userCode: String,
+    val url: String,
+    val qrUrl: String
+)
+
+data class MusicDriveState(
+    val connected: Boolean = false,
+    val email: String? = null,
+    val busy: Boolean = false,
+    val message: String? = null,
+    val signIn: MusicDriveSignIn? = null,
+    val uploaded: Int = 0,
+    val total: Int = 0,
+    val folderUrl: String? = null
+)
+
 /**
  * Copies local music into the user's Google Drive.
  *
@@ -41,7 +58,7 @@ import org.jetbrains.compose.resources.getString
  * the TV shows a code, the user approves on their phone, and the app creates a "Nuvio Music"
  * folder in their own Drive. The `drive.file` scope means the app can only see files it created.
  */
-actual object MusicDriveUploader {
+object MusicDriveUploader {
     private const val TAG = "MusicDrive"
     private const val PREFS = "nuvio_music_drive"
     private const val KEY_REFRESH = "refresh_token"
@@ -61,7 +78,7 @@ actual object MusicDriveUploader {
         .build()
 
     private val _state = MutableStateFlow(MusicDriveState())
-    actual val state: StateFlow<MusicDriveState> = _state.asStateFlow()
+    val state: StateFlow<MusicDriveState> = _state.asStateFlow()
 
     private var appContext: Context? = null
     private var accessToken: String? = null
@@ -69,9 +86,9 @@ actual object MusicDriveUploader {
     private var signInJob: Job? = null
 
     @Synchronized
-    actual fun init() {
+    fun init(context: Context) {
         if (appContext != null) return
-        val app = MusicPrefs.applicationContext() ?: return
+        val app = context.applicationContext
         appContext = app
         val prefs = prefs(app)
         // A new OAuth client invalidates old tokens and can't see old folders/files: reconnect once.
@@ -91,8 +108,8 @@ actual object MusicDriveUploader {
         )
     }
 
-    actual fun connect() {
-        init()
+    fun connect(context: Context) {
+        init(context)
         if (_state.value.busy) return
         signInJob?.cancel()
         signInJob = scope.launch {
@@ -193,13 +210,13 @@ actual object MusicDriveUploader {
         }
     }
 
-    actual fun cancelSignIn() {
+    fun cancelSignIn() {
         signInJob?.cancel()
         signInJob = null
         _state.value = _state.value.copy(busy = false, signIn = null)
     }
 
-    actual fun disconnect() {
+    fun disconnect() {
         signInJob?.cancel()
         signInJob = null
         val app = appContext ?: return
@@ -218,9 +235,13 @@ actual object MusicDriveUploader {
         }
     }
 
-    actual fun uploadAll() {
-        init()
+    fun uploadAll(context: Context) {
+        init(context)
         if (_state.value.busy) return
+        if (!MusicDataSaver.allowsTransfers()) {
+            _state.value = _state.value.copy(message = kotlinx.coroutines.runBlocking { getString(Res.string.music_drive_data_saver) })
+            return
+        }
         if (!_state.value.connected) {
             _state.value = _state.value.copy(message = kotlinx.coroutines.runBlocking { getString(Res.string.music_drive_connect_first) })
             return

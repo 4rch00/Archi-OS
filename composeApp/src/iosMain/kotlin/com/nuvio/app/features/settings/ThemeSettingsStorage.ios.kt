@@ -23,6 +23,8 @@ actual object ThemeSettingsStorage {
     private const val youtubeTabEnabledKey = "youtube_tab_enabled"
     private const val liveTvTabEnabledKey = "live_tv_tab_enabled"
     private const val navPinnedTabsKey = "nav_pinned_tabs"
+    private const val navNewPinsKey = "nav_new_pins"
+    private const val navHintSeenKey = "nav_new_hint_seen"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
         customThemeColorsKey,
@@ -145,6 +147,20 @@ actual object ThemeSettingsStorage {
 
     actual fun saveNavPinnedTabs(value: String) {
         NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of(navPinnedTabsKey))
+    }
+
+    actual fun loadNavNewPins(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(navNewPinsKey))
+
+    actual fun saveNavNewPins(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of(navNewPinsKey))
+    }
+
+    // per device, not per profile: the hint teaches the bar, not a profile
+    actual fun loadNavHintSeen(): Boolean = NSUserDefaults.standardUserDefaults.boolForKey(navHintSeenKey)
+
+    actual fun saveNavHintSeen() {
+        NSUserDefaults.standardUserDefaults.setBool(true, forKey = navHintSeenKey)
     }
 
     actual fun loadYouTubeTabEnabled(): Boolean? {

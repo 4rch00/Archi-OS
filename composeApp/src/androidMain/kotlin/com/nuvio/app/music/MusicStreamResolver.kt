@@ -10,9 +10,18 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData
 import com.nuvio.app.music.LegacyAccountScope
 import com.nuvio.app.music.LegacyAccountScopes
+import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.youtube.OneTubeStreamRefresh
 import com.nuvio.app.youtube.YouTubeMpdServer
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A stream URL for one track, resolved through the YouTube engine this app already ships. */
 data class ResolvedMusicStream(
@@ -29,7 +38,9 @@ data class ResolvedMusicStream(
     val cacheKey: String? = null,
     /** The addon that served this stream, when it came from one; null for YouTube. */
     val sourceName: String? = null,
-    val lookedUpAt: Long = SystemClock.elapsedRealtime()
+    val lookedUpAt: Long = SystemClock.elapsedRealtime(),
+    /** A plain audio link: it has no picture, so a music video must not be handed it. */
+    val audioOnly: Boolean = false,
 ) {
     /** YouTube's stream links stop working after a few hours. */
     val isFresh: Boolean get() = SystemClock.elapsedRealtime() - lookedUpAt < 20 * 60 * 1000L
@@ -71,6 +82,9 @@ object MusicStreamResolver {
         if (initialized) return
         val app = context.applicationContext
         appContext = app
+        MusicTrace.init(app)
+        pickPrefs = app.getSharedPreferences(PICK_PREFS, Context.MODE_PRIVATE)
+        sticky = pickPrefs?.getString(PICK_KEY, null)?.takeIf { it.isNotBlank() }
         // MediaServiceCore reads its prefs through this singleton, so it must exist first.
         GlobalPreferences.instance(app)
         runCatching { com.nuvio.app.youtube.YouTubeContentRegion.apply() }
@@ -78,13 +92,259 @@ object MusicStreamResolver {
             // VLC's adaptive HLS path crashes on YouTube manifests; same guard as the YouTube tab.
             MediaServiceData.instance().setFormatEnabled(MediaServiceData.FORMATS_EXTENDED_HLS, false)
         }
+        MusicMonochrome.init(app)
+        MusicInnertubeXStreams.init(app)
         initialized = true
     }
+
+    /**
+     * A lossless Monochrome stream for [song], or null when the source is off or has nothing. Also null while
+     * Data saver is saving on mobile data: a lossless file is many times the size of the Low tier, and a null
+     * here sends the player on to the normal stream, which the Data saver quality cap holds to Low.
+     */
+    suspend fun resolveLossless(song: com.nuvio.app.music.engine.data.model.Song): ResolvedMusicStream? {
+        if (!MusicMonochrome.enabled) return null
+        if (MusicSettings.dataSaverActive.value) return null
+        cached(song.videoId)?.takeIf { it.sourceName == "Monochrome" }?.let { return it }
+        val stream = MusicMonochrome.resolve(
+            videoId = song.videoId,
+            title = song.title,
+            artist = song.artist,
+            durationMs = com.nuvio.app.music.engine.data.sources.TrackMatcher
+                .secondsOf(song.durationText)?.let { it * 1000L },
+            album = song.albumName,
+        ) ?: return null
+        if (cache.size >= 64) cache.clear()
+        cache[song.videoId] = stream
+        return stream
+    }
+
+    // ---- one song from a source the listener picked ----
+
+    @Volatile
+    private var forced: ForcedProvider? = null
+
+    /**
+     * The source the listener last picked, for any song: the next songs try it first too, and a song it has nothing
+     * for plays from the usual source without losing the choice. It lasts until they pick another.
+     */
+    @Volatile
+    private var sticky: String? = null
+
+    private const val PICK_PREFS = "music_source_pick"
+    private const val PICK_KEY = "picked"
+    private var pickPrefs: android.content.SharedPreferences? = null
+
+    /** The source the listener last picked, kept across songs and across launches; null when none was picked. */
+    val pickedProviderId: String? get() = sticky
+
+    private val _missed = MutableStateFlow<SourceMiss?>(null)
+
+    /** Set when the picked source had nothing for a song, so the screens and the player can say so. */
+    internal val missed: StateFlow<SourceMiss?> = _missed.asStateFlow()
+
+    /** The miss recorded for [videoId], or null. */
+    internal fun missFor(videoId: String): SourceMiss? = _missed.value?.takeIf { it.videoId == videoId }
+
+    /**
+     * How long a source that was not the listener's pick is waited for once the pick has missed. Lossless lookups can
+     * take ten seconds or more, and giving up early plays the lossy copy of a song that a lossless source has.
+     */
+    private const val FALLBACK_WAIT_MS = 15_000L
+
+    private fun isLosslessSource(providerId: String): Boolean =
+        providerId == MusicProviderIds.MONOCHROME ||
+            MusicProviderIds.addonConfigId(providerId)
+                ?.let { id -> MusicAddonRegistry.configs.value.firstOrNull { it.id == id }?.requiresLossless } == true
+
+    /** [song] on [providerId]: the lookup already running or answered, or a new one. Never throws. */
+    private fun lookupFrom(song: Song, providerId: String) =
+        MusicSourceProbe.lookup(song.videoId, providerId) {
+            try {
+                withContext(Dispatchers.IO) { resolveFrom(providerId, song) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                Log.w(TAG, "source $providerId failed for ${song.videoId}: ${failed.javaClass.simpleName}")
+                null
+            }
+        }
+
+    /** Starts looking [song] up on each of [providerIds] but YouTube, for the marks next to the sources. */
+    fun checkSources(song: Song, providerIds: List<String>) {
+        providerIds.filter { it != MusicProviderIds.YOUTUBE }.forEach { lookupFrom(song, it) }
+    }
+
+    private fun dropPick() {
+        sticky = null
+        forced = null
+        _missed.value = null
+        pickPrefs?.edit()?.remove(PICK_KEY)?.apply()
+    }
+
+    private fun addonsForPick(): List<ProviderAddon> =
+        MusicAddonRegistry.configs.value.map { ProviderAddon(it.id, it.displayName, it.enabled, it.requiresLossless) }
+
+    private fun labelOf(providerId: String): String = when {
+        providerId == MusicProviderIds.YOUTUBE -> MusicProviderIds.YOUTUBE_LABEL
+        providerId == MusicProviderIds.MONOCHROME -> MusicProviderIds.MONOCHROME_LABEL
+        else -> addonsForPick().firstOrNull { MusicProviderIds.addon(it.id) == providerId }?.name ?: providerId
+    }
+
+    /** Streams resolved for a forced choice. Kept apart from [cache] so downloads and prefetch never pick them up. */
+    private val forcedStreams = ConcurrentHashMap<String, ResolvedMusicStream>()
+
+    /**
+     * The sources [song] can be played from, for Stream Info's "Try another source". Empty when there is
+     * nothing to switch between: a local, downloaded, WebDAV, Navidrome or addon song, or a song with only
+     * one possible source.
+     */
+    fun providerOptionsFor(song: Song): List<MusicStreamProvider> {
+        val downloaded = MusicDownloads.state.value.entry(song.videoId)?.status == MusicDownloadStatus.COMPLETE
+        return streamProviderOptions(
+            videoId = song.videoId,
+            isVideo = song.isVideo,
+            isLocal = song.localUri != null || downloaded,
+            monochromeOn = MusicMonochrome.enabled,
+            dataSaverActive = MusicSettings.dataSaverActive.value,
+            addons = addonsForPick(),
+        )
+    }
+
+    /**
+     * Plays [videoId] from [providerId] the next time it is resolved, and the songs after it too, until another source is
+     * picked.
+     */
+    fun forceProvider(videoId: String, providerId: String) {
+        forced?.takeIf { it.videoId != videoId }?.let { forcedStreams.remove(it.videoId) }
+        forced = ForcedProvider(videoId, providerId)
+        sticky = providerId
+        _missed.value = null
+        pickPrefs?.edit()?.putString(PICK_KEY, providerId)?.apply()
+        MusicSourceProbe.forget(videoId, providerId)
+        forcedStreams.remove(videoId)
+    }
+
+    /** The provider forced for [videoId], or null when none is. */
+    fun forcedProviderId(videoId: String): String? = forcedProviderFor(forced, videoId)
+
+    /** Drops a forced choice made for a song other than [playingVideoId]; the song moved on. */
+    fun releaseForcedExcept(playingVideoId: String) {
+        val stale = forced?.takeIf { forcedProviderIsStale(it, playingVideoId) } ?: return
+        forced = null
+        forcedStreams.remove(stale.videoId)
+    }
+
+    /**
+     * The stream [song] plays from when a source was forced for it, or null when none was (the caller then
+     * resolves as usual) or the forced source had nothing. A source that fails is dropped, so the song plays
+     * from wherever it would have.
+     */
+    suspend fun resolveForced(song: Song): ResolvedMusicStream? {
+        releaseForcedExcept(song.videoId)
+        val providerId = pickedProviderFor(forced, sticky, song.videoId) ?: return null
+        when (pickState(providerId, MusicMonochrome.enabled, MusicSettings.dataSaverActive.value, addonsForPick())) {
+            PickState.GONE -> {
+                dropPick()
+                return null
+            }
+            PickState.PAUSED -> return null
+            PickState.READY -> Unit
+        }
+        val chain = pickChain(
+            providerId,
+            MusicMonochrome.enabled && !MusicSettings.dataSaverActive.value,
+            addonsForPick(),
+        )
+        // Every source in the chain is asked at once and the answers are read in order, the pick first: a miss
+        // then costs only as long as the slowest answer needed, not all of them added up.
+        val pending = chain.map { id -> id to if (id == MusicProviderIds.YOUTUBE) null else lookupFrom(song, id) }
+        var stream: ResolvedMusicStream? = null
+        var playedFrom: String? = null
+        for ((id, lookup) in pending) {
+            val found = try {
+                when {
+                    lookup == null -> withContext(Dispatchers.IO) { resolveFrom(id, song) }
+                    id == providerId -> lookup.await()
+                    else -> withTimeoutOrNull(FALLBACK_WAIT_MS) { lookup.await() }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                Log.w(TAG, "forced source $id failed for ${song.videoId}: ${failed.javaClass.simpleName}")
+                null
+            }
+            if (found != null) {
+                stream = found
+                playedFrom = id
+                break
+            }
+        }
+        if (stream == null || playedFrom == null) {
+            Log.i(TAG, "forced source $providerId had nothing for ${song.videoId}; using the usual one")
+            forced = null
+            if (providerId != MusicProviderIds.YOUTUBE) {
+                _missed.value = SourceMiss(song.videoId, providerId, labelOf(providerId), isLosslessSource(providerId))
+            }
+            return null
+        }
+        _missed.value = if (playedFrom == providerId) {
+            null
+        } else {
+            Log.i(TAG, "$providerId had nothing for ${song.videoId}; playing from $playedFrom")
+            SourceMiss(song.videoId, providerId, labelOf(providerId), isLosslessSource(providerId), labelOf(playedFrom))
+        }
+        forcedStreams.clear()
+        forcedStreams[song.videoId] = stream
+        return stream
+    }
+
+    private suspend fun resolveFrom(providerId: String, song: Song): ResolvedMusicStream? {
+        val videoId = song.videoId
+        return when {
+            providerId == MusicProviderIds.YOUTUBE -> {
+                // the cache may hold a lossless link from before; ask YouTube anew
+                forget(videoId)
+                resolve(videoId).takeIf { it.sourceName == null }
+            }
+            providerId == MusicProviderIds.MONOCHROME -> {
+                if (!MusicMonochrome.enabled) return null
+                MusicMonochrome.resolve(
+                    videoId = videoId,
+                    title = song.title,
+                    artist = song.artist,
+                    durationMs = com.nuvio.app.music.engine.data.sources.TrackMatcher
+                        .secondsOf(song.durationText)?.let { it * 1000L },
+                    album = song.albumName,
+                    patient = true,
+                )
+            }
+            else -> {
+                val configId = MusicProviderIds.addonConfigId(providerId) ?: return null
+                val stream = MusicAddonRegistry.substitute(song, onlyConfigId = configId) ?: return null
+                ResolvedMusicStream(
+                    videoId = videoId,
+                    url = stream.url,
+                    mimeType = stream.resolvedMimeType(),
+                    sourceName = stream.sourceName,
+                    audioOnly = true,
+                )
+            }
+        }
+    }
+
+    /**
+     * The stream the song is playing from right now, for Stream Info: the forced one when there is one,
+     * otherwise the cached lookup. Null once the link has expired.
+     */
+    fun activeStream(videoId: String): ResolvedMusicStream? =
+        forcedStreams[videoId]?.takeIf { it.isFresh } ?: cached(videoId)
 
     /** A cached, still-valid stream for [videoId], if there is one. */
     fun cached(videoId: String): ResolvedMusicStream? =
         cache[videoId]?.takeIf { stream ->
-            val ttl = if (MusicAddonRegistry.isAddonTrack(videoId)) {
+            // Monochrome links expire fast, like addon links.
+            val ttl = if (MusicAddonRegistry.isAddonTrack(videoId) || stream.sourceName == "Monochrome") {
                 ADDON_STREAM_TTL_MS
             } else {
                 20 * 60 * 1000L
@@ -92,11 +352,23 @@ object MusicStreamResolver {
             SystemClock.elapsedRealtime() - stream.lookedUpAt < ttl
         }
 
-    /** Blocking; call from an IO dispatcher. */
-    suspend fun resolve(videoId: String): ResolvedMusicStream {
-        cached(videoId)?.let { return it }
+    /**
+     * Blocking; call from an IO dispatcher. A music video asks with [withVideo]: it needs the engine's own manifest, which
+     * carries the picture, and never the plain audio link a song is played from.
+     */
+    fun resolve(videoId: String, withVideo: Boolean = false): ResolvedMusicStream {
+        cached(videoId)?.takeIf { !(withVideo && it.audioOnly) }?.let { return it }
         if (MusicAddonRegistry.isAddonTrack(videoId)) return resolveAddon(videoId)
         val context = appContext ?: error("MusicStreamResolver.init() has not been called")
+        // InnertubeX first; a song it can't give a plain link for, or one the player just refused, goes on to the usual lookup
+        if (!withVideo && MusicInnertubeXStreams.enabled && videoId !in forgotten) {
+            val viaInnertubeX = runCatching { runBlocking(Dispatchers.IO) { MusicInnertubeXStreams.resolve(videoId) } }.getOrNull()
+            if (viaInnertubeX != null) {
+                if (cache.size >= 64) cache.clear()
+                cache[videoId] = viaInnertubeX
+                return viaInnertubeX
+            }
+        }
         // Music has its own YouTube sign-in. Make the engine hold Music's profiles before asking
         // for the stream; otherwise it resolves with whichever profile OneTube used last.
         val manager = LegacyAccountScopes.engine(context, LegacyAccountScope.MUSIC)
@@ -141,6 +413,7 @@ object MusicStreamResolver {
                 "dash=${info.containsDashFormats()} hls=${info.containsHlsUrl()}"
         )
         OneTubeStreamRefresh.noteClient(videoId, info.clientInfo?.clientName)
+        MusicTrace.note("classic", "ok $videoId client=${info.clientInfo?.clientName}")
         val resolved = ResolvedMusicStream(videoId, url, headers, mimeType)
         if (cache.size >= 64) cache.clear()
         cache[videoId] = resolved
@@ -163,7 +436,7 @@ object MusicStreamResolver {
      * only offers segmented formats. Export uses this: the download cache holds DASH byte ranges,
      * which cannot be reassembled into a playable file.
      */
-    suspend fun resolveFileStream(videoId: String): ResolvedMusicStream? {
+    fun resolveFileStream(videoId: String): ResolvedMusicStream? {
         if (MusicAddonRegistry.isAddonTrack(videoId)) {
             val stream = MusicAddonRegistry.resolveStream(videoId).getOrNull() ?: return null
             val mimeType = stream.resolvedMimeType()
@@ -188,7 +461,7 @@ object MusicStreamResolver {
             ?.let { mapOf("User-Agent" to it) }
             .orEmpty()
 
-        ExportAttempt.note(
+        MusicExporter.ExportAttempt.note(
             "formats: url=${info.urlFormats?.size ?: 0} " +
                 "adaptive=${info.adaptiveFormats?.size ?: 0} " +
                 "dash=${info.dashManifestUrl != null} hls=${info.hlsManifestUrl != null} " +
@@ -199,7 +472,7 @@ object MusicStreamResolver {
             .orEmpty()
             .firstOrNull { !it.url.isNullOrBlank() }
         if (progressive != null) {
-            ExportAttempt.note("chose urlFormat ${progressive.mimeType} (may carry video)")
+            MusicExporter.ExportAttempt.note("chose urlFormat ${progressive.mimeType} (may carry video)")
             return ResolvedMusicStream(
                 videoId = videoId,
                 url = progressive.url!!,
@@ -213,7 +486,7 @@ object MusicStreamResolver {
         // byte ranges (the DASH profile is isoff-on-demand), so the whole file can be fetched with
         // a plain GET — that is what export needs.
         val adaptive = bestAdaptiveAudio(info.adaptiveFormats.orEmpty())
-        ExportAttempt.note(
+        MusicExporter.ExportAttempt.note(
             "adaptive pick: ${adaptive?.mimeType} bitrate=${adaptive?.bitrate} otf=${adaptive?.isOtf} " +
                 "candidates=" + info.adaptiveFormats.orEmpty()
                     .joinToString { "${it.mimeType}/${it.bitrate}/otf=${it.isOtf}/url=${!it.url.isNullOrBlank()}" }
@@ -243,7 +516,7 @@ object MusicStreamResolver {
      * Asks the addon that produced this row for its stream. The addon owns the URL and we cache
      * it exactly like a YouTube resolution, so repeated plays of the same row are free.
      */
-    private suspend fun resolveAddon(videoId: String): ResolvedMusicStream {
+    private fun resolveAddon(videoId: String): ResolvedMusicStream {
         val stream = MusicAddonRegistry.resolveStream(videoId).getOrThrow()
         val resolved = ResolvedMusicStream(
             videoId = videoId,

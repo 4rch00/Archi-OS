@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_np_full_video">Full screen video</string>
+    <string name="music_np_full_video_detail">Watch the music video full screen</string>
+</resources>

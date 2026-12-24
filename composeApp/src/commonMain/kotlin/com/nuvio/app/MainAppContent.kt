@@ -2211,6 +2211,7 @@ internal fun MainAppContent(
                         onBottomOverlayChanged = { settingsRouteBarOverlay = it },
                         onCurioClick = { navController.navigate(CurioRoute()) },
                         highlightedTab = if (currentRoute is CurioRoute) AppScreenTab.Home else AppScreenTab.Settings,
+                        curioOpen = currentRoute is CurioRoute,
                     )
                 }
             }

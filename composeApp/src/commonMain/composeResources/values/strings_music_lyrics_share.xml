@@ -1,0 +1,15 @@
+<resources>
+    <string name="music_lyrics_share_title">Share lyrics</string>
+    <string name="music_lyrics_share_pick_hint">Tap up to six lines to put on the card.</string>
+    <string name="music_lyrics_share_limit">Six lines is the most a card holds.</string>
+    <string name="music_lyrics_share_count">%1$d of %2$d lines selected</string>
+    <string name="music_lyrics_share_style_heading">Style</string>
+    <string name="music_lyrics_share_style_gradient">Cover gradient</string>
+    <string name="music_lyrics_share_style_blurred">Blurred cover</string>
+    <string name="music_lyrics_share_style_dark">Dark</string>
+    <string name="music_lyrics_share_style_light">Light</string>
+    <string name="music_lyrics_share_action">Share image</string>
+    <string name="music_lyrics_share_chooser">Share lyrics card</string>
+    <string name="music_lyrics_share_failed">Couldn't make the lyrics card. Try again.</string>
+    <string name="music_lyrics_share_empty">No lyrics to share for this song.</string>
+</resources>

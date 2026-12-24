@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Player -->
+    <string name="music_np_queue">Queue</string>
+    <string name="music_np_seek">Song position</string>
+    <string name="music_np_back">Back</string>
+    <string name="music_np_open_lyrics">Open lyrics</string>
+    <string name="music_np_open_artist">Open artist</string>
+
+    <!-- More sheet: shuffle and repeat live here -->
+    <string name="music_np_shuffle_detail_on">On. The queue plays in a mixed order.</string>
+    <string name="music_np_shuffle_detail_off">Off. Tap to mix up the queue.</string>
+    <string name="music_np_repeat_detail_off">Off. Tap to repeat the queue.</string>
+    <string name="music_np_repeat_detail_all">Repeating the queue. Tap to repeat this song.</string>
+    <string name="music_np_repeat_detail_one">Repeating this song. Tap to turn repeat off.</string>
+    <string name="music_np_add_detail">Put this song in a playlist</string>
+
+    <!-- Queue -->
+    <string name="music_np_now_playing">Now playing</string>
+    <string name="music_np_now_detail">%1$s · %2$s of %3$s</string>
+    <string name="music_np_join_blend">Blends in over %1$d s</string>
+    <string name="music_np_join_blend_auto">Blends in on the beat</string>
+    <string name="music_np_join_fade">Fades in over %1$d s</string>
+    <string name="music_np_join_gapless">Plays straight on</string>
+    <string name="music_np_transition_title">Between songs</string>
+    <string name="music_np_transition_subtitle">How one song hands over to the next</string>
+    <string name="music_np_queue_play_now">Play now</string>
+    <string name="music_np_queue_play_now_detail">Skip ahead to this song</string>
+    <string name="music_np_queue_move_up_detail">One place earlier in the queue</string>
+    <string name="music_np_queue_move_down_detail">One place later in the queue</string>
+    <string name="music_np_queue_remove_detail">You can undo this for a few seconds</string>
+    <string name="music_np_queue_removed">Removed from the queue</string>
+    <string name="music_np_queue_more">More for %1$s</string>
+
+    <!-- Lyrics and timing -->
+    <string name="music_np_timing_subtitle">Move the lines earlier or later for this song.</string>
+    <string name="music_np_timing_auto">Auto sync</string>
+    <string name="music_np_timing_note">Auto sync works on downloaded or local songs only.</string>
+    <string name="music_np_translation_failed_key">Translation failed</string>
+    <string name="music_np_translation_failed_title">Couldn't translate these lyrics</string>
+</resources>

@@ -24,17 +24,36 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** A song waiting for the host to approve it. */
+data class PartyPendingRequest(
+    val id: String,
+    val song: Song,
+    val guestId: String,
+    val guestName: String
+)
+
+/** The state the TV and the guest page need to know about the party. */
+data class MusicPartyState(
+    val running: Boolean = false,
+    val url: String? = null,
+    val locked: Boolean = false,
+    val additions: Int = 0,
+    val requireApproval: Boolean = false,
+    val pending: List<PartyPendingRequest> = emptyList(),
+    val error: String? = null
+)
+
 /**
  * Hosts a small LAN web page for Party Mode.
  *
  * The TV owns the YouTube Music session and the queue. Phones only send a video id;
  * everything else is looked up on this device, so guests never need an account or an app.
  */
-actual object MusicPartyManager {
+object MusicPartyManager {
     private const val TAG = "MusicParty"
 
     private val _state = MutableStateFlow(MusicPartyState())
-    actual val state: StateFlow<MusicPartyState> = _state.asStateFlow()
+    val state: StateFlow<MusicPartyState> = _state.asStateFlow()
 
     private var server: MusicPartyServer? = null
     private var appContext: Context? = null
@@ -45,15 +64,15 @@ actual object MusicPartyManager {
     private val partySongs = Collections.synchronizedSet(HashSet<String>())
     private val pending = Collections.synchronizedMap(LinkedHashMap<String, PartyPendingRequest>())
 
-    actual val isLocked: Boolean get() = _state.value.locked
-    actual val needsApproval: Boolean get() = _state.value.requireApproval
+    val isLocked: Boolean get() = _state.value.locked
+    val needsApproval: Boolean get() = _state.value.requireApproval
 
     @Synchronized
-    actual fun start() {
+    fun start(context: Context) {
         if (server != null) return
-        val app = MusicPrefs.applicationContext() ?: return
+        val app = context.applicationContext
         appContext = app
-        MusicPlayer.init()
+        MusicPlayer.init(app)
         val token = java.util.UUID.randomUUID().toString().replace("-", "").take(10)
         val candidate = MusicPartyServer(app, token)
         runCatching {
@@ -63,7 +82,7 @@ actual object MusicPartyManager {
             owners.clear()
             partySongs.clear()
             pending.clear()
-            val ip = DeviceIpAddress.get()
+            val ip = DeviceIpAddress.get(app)
             if (ip.isNullOrBlank()) {
                 _state.value = MusicPartyState(
                     running = true,
@@ -83,7 +102,7 @@ actual object MusicPartyManager {
     }
 
     @Synchronized
-    actual fun stop() {
+    fun stop() {
         runCatching { server?.stop() }
         server = null
         addedBy.clear()
@@ -94,11 +113,11 @@ actual object MusicPartyManager {
         appContext?.let { MusicPartyService.stop(it) }
     }
 
-    actual fun setLocked(locked: Boolean) {
+    fun setLocked(locked: Boolean) {
         _state.value = _state.value.copy(locked = locked)
     }
 
-    actual fun setRequireApproval(required: Boolean) {
+    fun setRequireApproval(required: Boolean) {
         _state.value = _state.value.copy(requireApproval = required)
     }
 
@@ -116,7 +135,7 @@ actual object MusicPartyManager {
     }
 
     /** Called from the TV party screen, on the main thread. */
-    actual fun approvePending(id: String) {
+    fun approvePending(id: String) {
         val request = pending.remove(id) ?: return
         val result = MusicPlayer.enqueue(request.song)
         if (result == QueueAddResult.ADDED || result == QueueAddResult.STARTED) {
@@ -125,7 +144,7 @@ actual object MusicPartyManager {
         _state.value = _state.value.copy(pending = pending.values.toList())
     }
 
-    actual fun rejectPending(id: String) {
+    fun rejectPending(id: String) {
         pending.remove(id)
         _state.value = _state.value.copy(pending = pending.values.toList())
     }
@@ -137,21 +156,21 @@ actual object MusicPartyManager {
         _state.value = _state.value.copy(additions = partySongs.size)
     }
 
-    internal actual fun forgetAddition(videoId: String) {
+    internal fun forgetAddition(videoId: String) {
         partySongs.remove(videoId)
         addedBy.remove(videoId)
         owners.remove(videoId)
         _state.value = _state.value.copy(additions = partySongs.size)
     }
 
-    actual fun clearAdditions() {
+    internal fun clearAdditions() {
         partySongs.clear()
         addedBy.clear()
         owners.clear()
         _state.value = _state.value.copy(additions = 0)
     }
 
-    actual fun addedBy(videoId: String): String? = addedBy[videoId]
+    fun addedBy(videoId: String): String? = addedBy[videoId]
 
     internal fun ownerOf(videoId: String): String? = owners[videoId]
 }

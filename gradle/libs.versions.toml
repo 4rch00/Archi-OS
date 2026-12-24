@@ -31,7 +31,8 @@ kotlinx-serialization = "1.10.0"
 atomicfu = "0.32.1"
 kotlinxDatetime = "0.8.0"
 kmpalette = "4.0.0-beta02"
-ktor = "3.4.1"
+ktor = "3.6.0"
+innertubex = "v0.11.6"
 material3 = "1.13.0-beta01"
 androidx-media3 = "1.8.0"
 mpv-android-lib = "0.2.1"
@@ -87,6 +88,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
 kmpalette-core = { module = "com.materialkolor.palette:core", version.ref = "kmpalette" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+innertubex = { module = "com.github.MetrolistGroup.innertubex:innertubex", version.ref = "innertubex" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "androidx-media3" }

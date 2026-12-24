@@ -6,10 +6,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+data class SpotifyWebSessionState(
+    val connected: Boolean = false,
+    val accountName: String? = null
+)
+
 /**
- * Android implementation of the desktop-style Spotify session storage.
+ * The desktop-style Spotify session: the `sp_dc` cookie captured from a real Spotify sign-in.
+ * It is stored in the same Keystore-backed store as the other Music secrets and is never logged.
  */
-actual object MusicSpotifyWebSession {
+object MusicSpotifyWebSession {
     private const val PREFS_ENCRYPTED = "music_spotify_web_secure"
     private const val PREFS_PLAIN = "music_spotify_web"
     private const val KEY_COOKIE = "sp_dc"
@@ -17,12 +23,7 @@ actual object MusicSpotifyWebSession {
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(SpotifyWebSessionState())
-    actual val state: StateFlow<SpotifyWebSessionState> = _state.asStateFlow()
-
-    actual fun init() {
-        val context = MusicPrefs.applicationContext() ?: return
-        init(context)
-    }
+    val state: StateFlow<SpotifyWebSessionState> = _state.asStateFlow()
 
     @Synchronized
     fun init(context: Context) {
@@ -41,14 +42,9 @@ actual object MusicSpotifyWebSession {
         )
     }
 
-    actual fun cookie(): String {
-        init()
+    fun cookie(context: Context): String {
+        init(context)
         return prefs?.getString(KEY_COOKIE, null).orEmpty()
-    }
-
-    actual fun save(cookie: String, accountName: String?) {
-        val context = MusicPrefs.applicationContext() ?: return
-        save(context, cookie, accountName)
     }
 
     fun save(context: Context, cookie: String, accountName: String?) {
@@ -63,8 +59,7 @@ actual object MusicSpotifyWebSession {
         _state.value = SpotifyWebSessionState(connected = true, accountName = cleanName)
     }
 
-    actual fun clear() {
-        val context = MusicPrefs.applicationContext() ?: return
+    fun clear(context: Context) {
         init(context)
         prefs?.edit()
             ?.remove(KEY_COOKIE)

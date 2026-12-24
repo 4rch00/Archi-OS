@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_quality_badge_lossless">LOSSLESS</string>
+    <string name="music_quality_badge_hi_res">HI-RES</string>
+    <string name="music_quality_badge_high">HIGH</string>
+    <string name="music_quality_badge_standard">STANDARD</string>
+    <string name="music_settings_quality_badge">Show quality badge</string>
+    <string name="music_settings_quality_badge_detail">Shows LOSSLESS, HI-RES, HIGH or STANDARD next to Stream info while a song plays.</string>
+    <string name="music_setp_head_cache">Song cache</string>
+    <string name="music_settings_cache_size">Song cache size</string>
+    <string name="music_settings_cache_size_detail">The cache keeps streamed songs so they play again quickly. A new size applies the next time the app starts. When it is full, the oldest songs go first.</string>
+    <string name="music_settings_cache_size_card">Max size</string>
+    <string name="music_lib_cached">Cached</string>
+    <string name="music_lib_empty_cached">Songs you stream are kept on this device. Once a whole song is cached, it appears here and plays without a connection.</string>
+</resources>

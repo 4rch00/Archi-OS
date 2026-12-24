@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_looks_changing">Look modules are changing: %1$s</string>
+    <string name="music_looks_changing_detail">Your own settings are kept as they were and come straight back when the modules are off.</string>
+    <string name="music_looks_reset">Reset</string>
+
+    <string name="music_looks_field_accent">Accent</string>
+    <string name="music_looks_field_corners">Corners</string>
+    <string name="music_looks_field_blur">Blur</string>
+    <string name="music_looks_field_animation">Animation</string>
+    <string name="music_looks_field_player_style">Player style</string>
+    <string name="music_looks_field_player_spacing">Player spacing</string>
+    <string name="music_looks_field_font">Font</string>
+</resources>

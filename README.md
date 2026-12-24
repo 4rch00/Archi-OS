@@ -135,6 +135,8 @@ Download the APK for your phone from the [Releases](https://github.com/zoga2o3-o
 - **NuvioPlusIPTV-Mobile** by homelessbrian: large-playlist parsing and IPTV performance improvements.
 - **BitChord** by [kushagrasinghx](https://github.com/kushagrasinghx/BitChord) (GPLv3): the Music section and its YouTube Music engine, ported to this app.
 - **LastWave Native** by [Clash-Projects](https://github.com/Clash-Projects/LastWave-Native) (GPL-3.0-only): native USB audio output components adapted for Music playback. The bundled USB Audio driver is MIT-licensed; see `audio/decent-usb-audio-driver/LICENSE`.
+- **Mochy Music** by [realidkroo](https://github.com/realidkroo/Mochy-Music) (GPL-3.0): the Music section's feature set and module system are adapted from Mochy. Mochy is itself built on ViviMusic and Metrolist, which are credited here too.
+- **AutoEq** by [Jaakko Pasanen](https://github.com/jaakkopasanen/AutoEq) and contributors (MIT licence): headphone equalizer presets.
 - **SmartTube / MediaServiceCore** by Yurii Liskov (MIT licence): the YouTube engine.
 - **SponsorBlock** by Ajay Ramachandran and its community.
 - **WireGuard** by Jason A. Donenfeld and contributors: the VPN tunnel and protocol.

@@ -9,7 +9,7 @@ import com.nuvio.app.livetv.data.LiveTvPreferences
 import com.nuvio.app.livetv.data.LiveTvRepository
 import com.nuvio.app.livetv.model.LiveTvLoadReport
 import com.nuvio.app.livetv.platform.LiveTvPlatform
-import com.nuvio.app.music.MusicLibrarySync
+import com.nuvio.app.music.MusicSyncBridge
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import com.nuvio.app.music.engine.data.musicIoDispatcher
 import com.nuvio.app.music.musicRandomId
@@ -502,7 +502,7 @@ class LiveTvCloudSync(
             // sync at start-up is wasted work when the other device's setup matches this one).
             val keys = (before.keys.asSequence() + after.keys.asSequence()).toSet()
                 .filter { k ->
-                    k !in MusicLibrarySync.KEYS &&
+                    k !in MusicSyncBridge.keys &&
                         before[k]?.toString() != after[k]?.toString()
                 }
             if (keys.isEmpty() && changed.isEmpty()) {

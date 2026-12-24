@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.nuvio.app.R
 
@@ -18,8 +19,20 @@ class MusicDownloadService : DownloadService(
     R.string.music_downloads_channel_name,
     R.drawable.ic_music_notification
 ) {
-    override fun getDownloadManager(): DownloadManager =
-        MusicDownloads.downloadManager(this)
+    override fun getDownloadManager(): DownloadManager {
+        val manager = MusicDownloads.downloadManager(this)
+        // Data saver gate: with Data saver on, downloads wait for an unmetered network even if the Wi-Fi only
+        // switch is off, so nothing starts on mobile data and a queued download resumes when Wi-Fi is back. The
+        // download queue sets the same requirement when the setting changes; this makes sure the service never
+        // runs with a looser one.
+        manager.setRequirements(
+            Requirements(
+                if (MusicSettings.wifiOnlyDownloads.value) Requirements.NETWORK_UNMETERED
+                else Requirements.NETWORK
+            )
+        )
+        return manager
+    }
 
     override fun getScheduler(): Scheduler? = null
 

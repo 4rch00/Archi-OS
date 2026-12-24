@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Genres row on the Music Home: its name, its description in Customize Home, and the label over each shelf. -->
+    <string name="music_genres_row_title">Genres</string>
+    <string name="music_genres_sub_row">Shelves for the genres your artists are filed under, and one genre you do not play yet</string>
+    <string name="music_genres_label_because">Because you listen to</string>
+    <string name="music_genres_label_new">New to you</string>
+</resources>

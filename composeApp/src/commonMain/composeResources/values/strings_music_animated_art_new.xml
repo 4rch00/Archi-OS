@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_settings_tilt_art">Tilting artwork</string>
+    <string name="music_settings_tilt_art_detail">The artwork moves as you tilt your phone, so the cover looks like it has depth. On by default for phones that can do it.</string>
+    <string name="music_settings_animated_art">Animated album art</string>
+    <string name="music_settings_animated_art_detail">Play an album's looping animated cover in the player when it has one. Wi-Fi only.</string>
+</resources>

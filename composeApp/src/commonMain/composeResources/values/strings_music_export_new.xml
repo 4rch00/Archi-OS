@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_export_sheet_title">Save a copy</string>
+    <string name="music_export_m4a_detail">Original quality, no re-encoding. Smaller files, and the quickest to save.</string>
+    <string name="music_export_mp3_detail">Plays on any device or car stereo. Re-encoded, so the files are a little larger.</string>
+    <string name="music_export_default_tag">Usual</string>
+    <string name="music_export_remember">Use this next time</string>
+    <string name="music_export_remember_detail">Change it any time in Downloads settings.</string>
+    <string name="music_export_setting_head">Save copies as</string>
+    <string name="music_export_setting_note">The format used when you save a downloaded song to your folder. You can pick another for a single song.</string>
+</resources>
