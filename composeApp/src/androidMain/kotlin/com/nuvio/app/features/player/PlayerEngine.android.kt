@@ -57,6 +57,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.VideoSize
@@ -1318,7 +1319,7 @@ private fun ExoPlayerSurface(
 
                 override fun setPlaybackSpeed(speed: Float) {
                     InAppLogger.info("ExoPlayer/Android", "control speed=$speed")
-                    exoPlayer.setPlaybackSpeed(speed)
+                    exoPlayer.playbackParameters = PlaybackParameters(speed, 1f)
                 }
 
                 override fun setVideoZoom(scale: Float) {
@@ -2137,6 +2138,7 @@ private class NuvioLibmpvView(
         // Give up on a stream that stops answering after 15 seconds, so libmpv reports an error (and the app shows
         // its error message) instead of spinning on a bad channel forever.
         mpv.setOptionString("network-timeout", "15").logIfMpvError("network-timeout")
+        mpv.setOptionString("audio-pitch-correction", "yes")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
         if (yuv420pEnabled) {
             mpv.setOptionString("vf", "format=yuv420p")

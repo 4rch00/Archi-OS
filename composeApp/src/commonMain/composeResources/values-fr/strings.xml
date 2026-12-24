@@ -2462,6 +2462,11 @@
     <string name="compose_player_more_actions">Plus de commandes</string>
     <string name="compose_player_fewer_actions">Moins de commandes</string>
     <string name="compose_player_speed">Vitesse de lecture</string>
+    <string name="player_speed_decrease">Réduire la vitesse de lecture de %1$s</string>
+    <string name="player_speed_increase">Augmenter la vitesse de lecture de %1$s</string>
+    <string name="player_speed_edit">Saisir une vitesse de lecture</string>
+    <string name="player_speed_apply">Appliquer la vitesse de lecture</string>
+    <string name="player_speed_input_range">Saisissez une vitesse entre %1$s et %2$s</string>
     <string name="compose_player_show_elapsed_time">Afficher le temps écoulé</string>
     <string name="compose_player_show_remaining_time">Afficher le temps restant</string>
     <string name="compose_player_brightness">Luminosité</string>

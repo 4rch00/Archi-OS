@@ -198,8 +198,3 @@ internal fun formatPlaybackRemaining(positionMs: Long, durationMs: Long): String
     val remainingMs = (durationMs.coerceAtLeast(0L) - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
     return "−${formatPlaybackTime(remainingMs)}"
 }
-
-internal fun formatPlaybackSpeedLabel(speed: Float): String {
-    val normalized = speed.toString().trimEnd('0').trimEnd('.')
-    return "${normalized}x"
-}

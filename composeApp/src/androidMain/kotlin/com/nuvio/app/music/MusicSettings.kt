@@ -18,6 +18,7 @@ import nuvio.composeapp.generated.resources.music_quality_low_detail
 import nuvio.composeapp.generated.resources.music_quality_medium
 import nuvio.composeapp.generated.resources.music_quality_medium_detail
 import org.jetbrains.compose.resources.StringResource
+import com.nuvio.app.features.player.PlaybackSpeedRange
 
 /** Bitrate ceiling applied to the audio track selected from the stream. */
 enum class MusicAudioQuality(
@@ -135,7 +136,7 @@ object MusicSettings {
         }.getOrDefault(MusicAudioQuality.HIGH)
         _autoplay.value = store.getBoolean(KEY_AUTOPLAY, true)
         _skipSilence.value = store.getBoolean(KEY_SKIP_SILENCE, false)
-        _playbackSpeed.value = store.getFloat(KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
+        _playbackSpeed.value = PlaybackSpeedRange.Music.clamp(store.getFloat(KEY_SPEED, 1.0f))
         _fadeSeconds.value = store.getInt(KEY_FADE, 0).coerceIn(0, 4)
         _equalizerPreset.value = runCatching {
             MusicEqualizerPreset.valueOf(store.getString(KEY_EQUALIZER, null).orEmpty())
@@ -176,7 +177,7 @@ object MusicSettings {
     }
 
     fun setPlaybackSpeed(value: Float) {
-        val safe = value.coerceIn(0.5f, 2.0f)
+        val safe = PlaybackSpeedRange.Music.clamp(value)
         _playbackSpeed.value = safe
         edit { putFloat(KEY_SPEED, safe) }
     }
