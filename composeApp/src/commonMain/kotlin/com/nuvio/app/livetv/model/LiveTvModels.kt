@@ -915,8 +915,25 @@ object LiveTvLoadReport {
     private val fileLock = SynchronizedObject()
     private var fileSessionStarted = false
 
-    private val startedAt = Clock.System.now().toEpochMilliseconds()
+    @Volatile
+    private var startedAt = Clock.System.now().toEpochMilliseconds()
     val lines = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+
+    /**
+     * Starts a Live TV session: the previous run's log is kept aside right away and timings start
+     * from now, so a report never shows an older run's log as the current session.
+     */
+    fun beginSession() {
+        runCatching {
+            synchronized(fileLock) {
+                startedAt = Clock.System.now().toEpochMilliseconds()
+                lines.value = emptyList()
+                fileSessionStarted = false
+                startFileSessionLocked()
+            }
+        }
+    }
+
     fun add(text: String) {
         val t = (Clock.System.now().toEpochMilliseconds() - startedAt) / 100 / 10.0
         val line = "+${t}s  $text"
@@ -924,16 +941,22 @@ object LiveTvLoadReport {
         logToFile(line)
     }
 
+    private fun startFileSessionLocked(firstEntry: ByteArray? = null): Boolean {
+        // Keep the previous run's file so a freeze can still be looked at after a restart.
+        val old = LiveTvFiles.read(LOG_FILE)
+        if (!old.isNullOrBlank()) LiveTvFiles.write(PREVIOUS_LOG_FILE, old)
+        val header = "${buildLine}\n${deviceLine}\nsession started ${Instant.fromEpochMilliseconds(startedAt)}\n".encodeToByteArray()
+        val ok = LiveTvFiles.writeBytes(LOG_FILE, if (firstEntry == null) header else header + firstEntry)
+        if (ok) fileSessionStarted = true
+        return ok
+    }
+
     private fun logToFile(line: String) {
         runCatching {
             synchronized(fileLock) {
                 val entry = "$line\n".encodeToByteArray()
                 if (!fileSessionStarted) {
-                    // Keep the previous run's file so a freeze can still be looked at after a restart.
-                    val old = LiveTvFiles.read(LOG_FILE)
-                    if (!old.isNullOrBlank()) LiveTvFiles.write(PREVIOUS_LOG_FILE, old)
-                    val header = "${buildLine}\n${deviceLine}\nsession started\n".encodeToByteArray()
-                    if (LiveTvFiles.writeBytes(LOG_FILE, header + entry)) fileSessionStarted = true
+                    startFileSessionLocked(entry)
                 } else {
                     LiveTvFiles.appendBytes(LOG_FILE, entry)
                 }
@@ -941,11 +964,21 @@ object LiveTvLoadReport {
         }
     }
 
-    /** The current session's log file (under Documents/livetv); empty when nothing has been written yet. */
-    fun savedLog(): String = runCatching { LiveTvFiles.read(LOG_FILE).orEmpty() }.getOrDefault("")
+    /** The current session's log file (under Documents/livetv); empty before a session starts. */
+    fun savedLog(): String = runCatching {
+        synchronized(fileLock) {
+            if (!fileSessionStarted) "" else LiveTvFiles.read(LOG_FILE).orEmpty()
+        }
+    }.getOrDefault("")
 
     /** The previous session's log, kept when a new session starts. */
-    fun previousLog(): String = runCatching { LiveTvFiles.read(PREVIOUS_LOG_FILE).orEmpty() }.getOrDefault("")
+    fun previousLog(): String = runCatching {
+        synchronized(fileLock) {
+            // Before this session has written anything, the saved file still belongs to the last run.
+            val name = if (fileSessionStarted) PREVIOUS_LOG_FILE else LOG_FILE
+            LiveTvFiles.read(name).orEmpty()
+        }
+    }.getOrDefault("")
 
     /** The device, for the top of the short report. */
     val deviceLine: String

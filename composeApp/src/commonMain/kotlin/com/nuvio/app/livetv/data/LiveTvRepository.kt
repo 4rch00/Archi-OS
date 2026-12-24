@@ -105,6 +105,13 @@ class LiveTvRepository(
 
     private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
+    /** "used/max MB" from the platform's native memory stats (real RSS/footprint on iOS). */
+    private fun memoryLabel(): String {
+        val used = LiveTvPlatform.memoryUsedBytes()
+        val max = LiveTvPlatform.memoryMaxBytes()
+        return "${used / 1048576}/${max / 1048576} MB"
+    }
+
     private val mutex = Mutex()
 
     private val http: HttpClient = HttpClient(createMusicHttpClientEngine()) {
@@ -723,7 +730,7 @@ class LiveTvRepository(
         val freshKeys = fresh.mapTo(HashSet()) { it.key }
         val (from, to) = defaultWindow()
         _programs.value = mergeSeriesPrograms(
-            _programs.value.filterKeys { it !in oldSeriesKeys || it in freshKeys }, from, to
+            mutableProgramsCopy(_programs.value) { it !in oldSeriesKeys || it in freshKeys }, from, to
         )
         saveChannels()
     }
@@ -736,6 +743,8 @@ class LiveTvRepository(
     private val seriesSchedulesLock = SynchronizedObject()
 
     init {
+        // Start a fresh timing/log session now (the repository is built once per app process).
+        LIVE_REPORT.beginSession()
         // Synced/imported 24/7 definitions live in their own files, so watch them explicitly.
         scope.launch {
             runCatching {
@@ -777,20 +786,30 @@ class LiveTvRepository(
      * Series channels' listings, generated from their schedules, merged into [read] for the
      * window: every guide publish path goes through here so the guide and the player agree
      * (mobile's programs are published incrementally, so generated listings are merged and
-     * deduped by start rather than replacing the entry).
+     * deduped by start rather than replacing the entry). [read] is updated in place so callers
+     * that already own a fresh map (a DB range read) don't copy every channel a second time.
      */
     private fun mergeSeriesPrograms(
-        read: Map<String, List<EpgProgram>>,
+        read: MutableMap<String, List<EpgProgram>>,
         fromMs: Long,
         toMs: Long
     ): Map<String, List<EpgProgram>> {
-        val out = HashMap(read)
         _channels.value.forEach { ch ->
             if (!LiveTvSeries.is24Ref(ch.url)) return@forEach
             val generated = seriesProgramsFor(ch, fromMs, toMs) ?: return@forEach
-            val merged = (out[ch.key].orEmpty() + generated).distinctBy { it.startMs }.sortedBy { it.startMs }
-            if (merged.isEmpty()) out.remove(ch.key) else out[ch.key] = merged
+            val merged = (read[ch.key].orEmpty() + generated).distinctBy { it.startMs }.sortedBy { it.startMs }
+            if (merged.isEmpty()) read.remove(ch.key) else read[ch.key] = merged
         }
+        return read
+    }
+
+    /** A mutable copy of [source]'s entries, keeping only keys matching [keep]. */
+    private fun mutableProgramsCopy(
+        source: Map<String, List<EpgProgram>>,
+        keep: (String) -> Boolean = { true }
+    ): MutableMap<String, List<EpgProgram>> {
+        val out = HashMap<String, List<EpgProgram>>(source.size)
+        source.forEach { (key, list) -> if (keep(key)) out[key] = list }
         return out
     }
 
@@ -1091,7 +1110,7 @@ class LiveTvRepository(
     }
 
     /** Stops reading a guide once its channel list has been read (the programmes aren't needed). */
-    private class ChannelListRead(val channels: Map<String, XmltvChannel>) : RuntimeException()
+    private class ChannelListRead(val channels: Map<String, XmltvChannel>) : Error()
 
     private val _epgListsLoading = MutableStateFlow(false)
     /** Assign EPG's channel lists are being read (see [ensureSourceLists]). */
@@ -1122,7 +1141,9 @@ class LiveTvRepository(
             val file = epgFile(t.fileId)
             if (!LiveTvFiles.exists(file)) continue
             val channels: Map<String, XmltvChannel> = try {
-                XmltvParser.parse(readTextMaybeGzip(file), 0L, 0L) { xc -> throw ChannelListRead(LinkedHashMap(xc)) }
+                // Channel lists are only needed until the first programme; stop there (the parser
+                // rethrows ChannelListRead instead of swallowing it) and reuse its map as-is.
+                XmltvParser.parse(readTextMaybeGzip(file), 0L, 0L) { xc -> throw ChannelListRead(xc) }
                 emptyMap()
             } catch (e: ChannelListRead) {
                 e.channels
@@ -1390,9 +1411,9 @@ class LiveTvRepository(
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_loading_channels))
             buildChannels()
             saveChannels()
-            LIVE_REPORT.add("Channels re-read from playlists: ${_channels.value.size} in ${nowMs() - t0} ms")
+            LIVE_REPORT.add("Channels re-read from playlists: ${_channels.value.size} in ${nowMs() - t0} ms (memory ${memoryLabel()})")
         } else {
-            LIVE_REPORT.add("Saved channel list used: ${_channels.value.size} channels in ${nowMs() - t0} ms")
+            LIVE_REPORT.add("Saved channel list used: ${_channels.value.size} channels in ${nowMs() - t0} ms (memory ${memoryLabel()})")
         }
         loadAddonChannels(force = false)
         loadGroupOrder()
@@ -1590,8 +1611,11 @@ class LiveTvRepository(
         runCatching { LiveTvFiles.delete("channels_cache.bin") } // the old zipped format
         if (!LiveTvFiles.exists(savedChannelsFile)) return@withContext false
         val expected = channelsFingerprint()
+        val readStart = nowMs()
         runCatching {
             val raw = LiveTvFiles.readBytes(savedChannelsFile) ?: return@withContext false
+            val rawBytes = raw.size
+            LIVE_REPORT.add("Saved channel list read: ${sizeLabel(rawBytes.toLong())} in ${nowMs() - readStart} ms (memory ${memoryLabel()})")
             val input = LiveTvDataReader(raw)
             val stored = input.readUTF()
             if (stored != expected) {
@@ -1641,6 +1665,9 @@ class LiveTvRepository(
             embeddedEpgUrls.clear()
             embeddedEpgUrls.putAll(epg)
             _channels.value = list
+            LIVE_REPORT.add(
+                "Saved channel list decoded: ${list.size} channels in ${nowMs() - readStart} ms (memory ${memoryLabel()})"
+            )
             true
         }.getOrElse {
             InAppLogger.warn(TAG, "Saved channel list unreadable: ${it.message}")
@@ -1649,6 +1676,7 @@ class LiveTvRepository(
     }
 
     private suspend fun saveChannels() = withContext(musicIoDispatcher) {
+        val saveStart = nowMs()
         val fingerprint = channelsFingerprint()
         runCatching {
             val list = _channels.value
@@ -1688,7 +1716,12 @@ class LiveTvRepository(
                     opt(d.manifestType)
                 }
             }
-            if (!LiveTvFiles.writeBytes(savedChannelsFile, out.toByteArray())) error("write failed")
+            val bytes = out.toByteArray()
+            if (!LiveTvFiles.writeBytes(savedChannelsFile, bytes)) error("write failed")
+            LIVE_REPORT.add(
+                "Channel list saved: ${list.size} channels, ${sizeLabel(bytes.size.toLong())} in ${nowMs() - saveStart} ms " +
+                    "(memory ${memoryLabel()})"
+            )
         }.onFailure { InAppLogger.warn(TAG, "Couldn't save the channel list: ${it.message}") }
     }
 
@@ -1855,7 +1888,14 @@ class LiveTvRepository(
         val to = now + 4 * HOUR
         val fp = guideDb.fingerprint() ?: return@runCatching null
         val keys = priorityKeys()
+        val t0 = nowMs()
         val window = if (keys.isEmpty()) emptyMap() else guideDb.range(from, to, light = true, channels = keys)
+        if (keys.isNotEmpty()) {
+            LIVE_REPORT.add(
+                "First guide read: ${keys.size} priority channels, ${window.size} with listings in ${nowMs() - t0} ms " +
+                    "(memory ${memoryLabel()})"
+            )
+        }
         GuidePreRead(fp, from, to, window)
     }.getOrNull()
 
@@ -1900,7 +1940,7 @@ class LiveTvRepository(
         val now = nowMs()
         val from = pre?.from ?: (now - 60 * 60 * 1000L)
         val to = pre?.to ?: (now + 4 * HOUR)
-        val preWindow = pre?.window.orEmpty().filterKeys { it !in seriesKeys && !it.startsWith(aggregatePrefix) }
+        val preWindow = mutableProgramsCopy(pre?.window.orEmpty()) { it !in seriesKeys && !it.startsWith(aggregatePrefix) }
         _programs.value = mergeSeriesPrograms(preWindow, from, to)
         fullRangeChannels.clear(); _guideGeneration.value++
         val storedAuto = runCatching { guideDb.autoMatches() }.getOrDefault(emptyMap())
@@ -1913,7 +1953,7 @@ class LiveTvRepository(
         // The guides' channel lists (for Assign EPG), saved last time the guides were read, so
         // they're ready without a Full Scan.
         if (_epgSources.value.isEmpty()) scope.launch(musicIoDispatcher) { loadSourceLists(targets) }
-        LIVE_REPORT.add("First channels' listings ready: ${_programs.value.size} channels")
+        LIVE_REPORT.add("First channels' listings ready: ${_programs.value.size} channels (memory ${memoryLabel()})")
         // Everything else (short form, the usual hours), in the background, in one read.
         rangeBusy.value = true
         scope.launch(LiveTvBackground.reads) {
@@ -1922,13 +1962,21 @@ class LiveTvRepository(
             val (fullFrom, fullTo) = defaultWindow()
             val rest = runCatching { guideDb.range(fullFrom, fullTo, light = true) }.getOrNull()
             if (rest != null) rangeMutex.withLock {
-                val merged = HashMap<String, List<EpgProgram>>(rest)
+                // The range read is already a fresh map: merge in place instead of copying all
+                // 40k channels twice (HashMap(rest) plus mergeSeriesPrograms' own copy).
+                val merged = when (rest) {
+                    is HashMap<*, *> -> @Suppress("UNCHECKED_CAST") (rest as HashMap<String, List<EpgProgram>>)
+                    else -> HashMap(rest)
+                }
                 _programs.value.forEach { (k, v) -> if ((merged[k]?.size ?: 0) < v.size) merged[k] = v }
                 _programs.value = mergeSeriesPrograms(merged, fullFrom, fullTo)
                 loadedFrom = minOf(loadedFrom, fullFrom)
                 loadedTo = maxOf(loadedTo, fullTo)
             }
-            LIVE_REPORT.add("All channels' listings ready: ${_programs.value.size} channels in ${nowMs() - t0} ms")
+            LIVE_REPORT.add(
+                "All channels' listings ready: ${_programs.value.size} channels in ${nowMs() - t0} ms " +
+                    "(memory ${memoryLabel()})"
+            )
             // The stored guide has nothing for now or the next hours (it was stored empty, or
             // all of it has run out): it was still taken as up to date, so the guide stayed
             // empty until a playlist or guide changed. Match the guide files again now (and
@@ -2065,18 +2113,19 @@ class LiveTvRepository(
             rangeMutex.withLock {
                 if (loadedFrom >= cutoff) return@withLock
                 val cur = _programs.value
-                var changed = false
-                val next = HashMap<String, List<EpgProgram>>(cur.size)
-                cur.forEach { (key, list) ->
-                    // Lists are in start order: only ones that begin before the cutoff change
-                    // (the others are kept as they are, so their guide rows needn't redraw).
-                    if (list.isNotEmpty() && list[0].stopMs <= cutoff) {
-                        changed = true
-                        val kept = list.filter { it.stopMs > cutoff }
-                        if (kept.isNotEmpty()) next[key] = kept
-                    } else next[key] = list
+                val needsDrop = cur.values.any { list -> list.isNotEmpty() && list[0].stopMs <= cutoff }
+                if (needsDrop) {
+                    val next = HashMap<String, List<EpgProgram>>(cur.size)
+                    cur.forEach { (key, list) ->
+                        // Lists are in start order: only ones that begin before the cutoff change
+                        // (the others are kept as they are, so their guide rows needn't redraw).
+                        if (list.isNotEmpty() && list[0].stopMs <= cutoff) {
+                            val kept = list.filter { it.stopMs > cutoff }
+                            if (kept.isNotEmpty()) next[key] = kept
+                        } else next[key] = list
+                    }
+                    _programs.value = next
                 }
-                if (changed) _programs.value = next
                 loadedFrom = cutoff
             }
         }
@@ -2119,11 +2168,12 @@ class LiveTvRepository(
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val got = runCatching { guideDb.range(from, to, light = lightPrograms, channels = batch) }.getOrNull() ?: return@launch
                 rangeMutex.withLock {
-                    val merged = HashMap(_programs.value)
+                    val current = _programs.value
+                    val updates = ArrayList<Pair<String, List<EpgProgram>>>(batch.size)
                     batch.forEach { ch ->
                         val list = got[ch].orEmpty()
-                        val cur = merged[ch]
-                        merged[ch] = when {
+                        val cur = current[ch]
+                        val next = when {
                             list.isEmpty() -> cur ?: return@forEach
                             cur.isNullOrEmpty() -> list
                             else -> {
@@ -2132,8 +2182,13 @@ class LiveTvRepository(
                                 if (extra.isEmpty()) cur else (cur + extra).sortedBy { it.startMs }
                             }
                         }
+                        if (next !== cur) updates += ch to next
                     }
-                    _programs.value = merged
+                    if (updates.isNotEmpty()) {
+                        val merged = HashMap(current)
+                        updates.forEach { (ch, list) -> merged[ch] = list }
+                        _programs.value = merged
+                    }
                 }
                 fullRangeChannels += batch
             }
@@ -2489,17 +2544,17 @@ class LiveTvRepository(
             val file = playlistFile(pl.id)
             if (!LiveTvFiles.exists(file)) continue
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_reading_channels_from, pl.name) + (if (playlists.size > 1) getString(Res.string.live_tv_ui_status_step, plIndex + 1, playlists.size) else "") + "…")
-            LIVE_REPORT.add("Reading channels from \"${pl.name}\" (${sizeLabel(LiveTvFiles.length(file))})")
+            LIVE_REPORT.add("Reading channels from \"${pl.name}\" (${sizeLabel(LiveTvFiles.length(file))}, memory ${memoryLabel()})")
             val parsed = runCatching {
                 val readStart = nowMs()
                 val text = readTextMaybeGzip(file)
                 LIVE_REPORT.add(
-                    "Playlist \"${pl.name}\": text ready (${text.length} chars) in ${nowMs() - readStart} ms"
+                    "Playlist \"${pl.name}\": text ready (${text.length} chars) in ${nowMs() - readStart} ms (memory ${memoryLabel()})"
                 )
                 val parseStart = nowMs()
                 val playlist = M3uParser.parse(text.lineSequence()) { url -> !isVodEntry(url) }
                 LIVE_REPORT.add(
-                    "Playlist \"${pl.name}\": parsed ${playlist.entries.size} entries in ${nowMs() - parseStart} ms"
+                    "Playlist \"${pl.name}\": parsed ${playlist.entries.size} entries in ${nowMs() - parseStart} ms (memory ${memoryLabel()})"
                 )
                 playlist
             }
@@ -2550,7 +2605,7 @@ class LiveTvRepository(
         val t0 = nowMs()
         LiveTvBackground.guideBuilding.value = true
         try { LiveTvBackground.heavy { buildProgramsInner(settings, targets) } } finally { LiveTvBackground.guideBuilding.value = false }
-        LIVE_REPORT.add("Guide matched and stored: ${_programs.value.size} channels in ${nowMs() - t0} ms")
+        LIVE_REPORT.add("Guide matched and stored: ${_programs.value.size} channels in ${nowMs() - t0} ms (memory ${memoryLabel()})")
     }
 
     private suspend fun buildProgramsInner(settings: LiveTvSettings, targets: List<EpgTarget>) = withContext(musicIoDispatcher) {
@@ -2578,9 +2633,7 @@ class LiveTvRepository(
         run {
             val counts = all.groupingBy { it.sourceId }.eachCount()
             LIVE_REPORT.add("Playlists: " + counts.entries.sortedByDescending { it.value }.joinToString { "${it.key.take(12)} ${it.value}" })
-            val used = LiveTvPlatform.memoryUsedBytes()
-            val max = LiveTvPlatform.memoryMaxBytes()
-            LIVE_REPORT.add("Memory before matching: ${used / 1048576} of ${max / 1048576} MB")
+            LIVE_REPORT.add("Memory before matching: ${memoryLabel()}")
         }
         val now = nowMs()
         val windowStart = now - settings.epgPastHours.coerceAtLeast(1) * HOUR
@@ -2613,7 +2666,6 @@ class LiveTvRepository(
         val best = HashMap<String, Candidate>()
         val pinned = HashMap<String, List<EpgProgram>>()
         val sourceLists = ArrayList<EpgSourceChannels>()
-        val sourceMeta = ArrayList<Triple<EpgTarget, String, List<EpgChannelEntry>>>()
         // The hours shown first, kept as they're read (short form): the rest of each guide goes
         // straight to the database instead of into memory.
         val (winFrom, winTo) = defaultWindow()
@@ -2671,7 +2723,7 @@ class LiveTvRepository(
                         if (LiveTvPlatform.memoryUsedBytes() > max * 0.85) LiveTvPlatform.collectGarbage()
                         val used = LiveTvPlatform.memoryUsedBytes()
                         if (used > max * 0.85) {
-                            LIVE_REPORT.add("Guide \"${target.name}\" skipped: memory nearly full (${used / 1048576} of ${max / 1048576} MB)")
+                            LIVE_REPORT.add("Guide \"${target.name}\" skipped: memory nearly full (${memoryLabel()})")
                             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_too_little_memory, target.name))
                             continue
                         }
@@ -2733,7 +2785,10 @@ class LiveTvRepository(
                 meta = runCatching { writer.finish(stageStamp, entries.map { Triple(it.id, it.names, it.icon) }) }
                     .onFailure { writer.abort(); InAppLogger.warn(TAG, "Couldn't store ${target.name}: ${it.message}") }
                     .getOrNull() ?: run { LIVE_REPORT.add("Guide \"${target.name}\": couldn't be stored"); continue }
-                LIVE_REPORT.add("Guide \"${target.name}\": read and set aside in ${(nowMs() - readStart) / 1000} s (${meta.values.sumOf { it.count }} listings)")
+                LIVE_REPORT.add(
+                    "Guide \"${target.name}\": read and set aside in ${(nowMs() - readStart) / 1000} s " +
+                        "(${meta.values.sumOf { it.count }} listings, memory ${memoryLabel()})"
+                )
             }
             // A reused guide's window copies come from its stored copy.
             if (reuse) runCatching {
@@ -2743,7 +2798,8 @@ class LiveTvRepository(
             setStatus(loading = true, message = getString(Res.string.live_tv_ui_status_matching_guide, target.name, step))
             val label = runCatching { Url(target.url.trim()).host }.getOrNull()?.removePrefix("www.")
                 ?.takeIf { it.isNotBlank() } ?: target.name
-            sourceMeta += Triple(target, label, entries.sortedBy { it.displayName.lowercase() })
+            // Keep this guide's channel list for Assign EPG right away (sorted copy only once).
+            sourceLists += EpgSourceChannels(target.fileId, target.name, label, entries.sortedBy { it.displayName.lowercase() })
             // How far ahead this guide's listings actually go (the file's own last show), so a
             // guide that stops early can be told apart from the app cutting it short.
             run {
@@ -2793,9 +2849,7 @@ class LiveTvRepository(
             // "0 programs matched" can be told apart: ids that don't line up, a guide with no
             // listings for these days, or no channels left to match.
             run {
-                val used = LiveTvPlatform.memoryUsedBytes()
-                val max = LiveTvPlatform.memoryMaxBytes()
-                LIVE_REPORT.add("  memory after reading \"${target.name}\": ${used / 1048576} of ${max / 1048576} MB")
+                LIVE_REPORT.add("  memory after reading \"${target.name}\": ${memoryLabel()}")
             }
             val matchedChannels = (idHits.values.flatten() + nameHits.values.flatten()).mapTo(HashSet()) { it.key }.size
             LIVE_REPORT.add(
@@ -2832,19 +2886,29 @@ class LiveTvRepository(
         val usedBySource = HashMap<String, MutableSet<String>>()
         auto.values.forEach { usedBySource.getOrPut(it.sourceId) { HashSet() } += it.xmltvId }
         overrides.values.forEach { usedBySource.getOrPut(it.sourceId) { HashSet() } += it.xmltvId }
-        sourceMeta.forEach { (target, label, entries) ->
-            sourceLists += EpgSourceChannels(target.fileId, target.name, label, entries, usedBySource[target.fileId].orEmpty())
+        val sourceListsWithUsed = sourceLists.map { s ->
+            s.copy(usedIds = usedBySource[s.sourceId].orEmpty())
         }
         _autoMatches.value = auto
-        _epgSources.value = sourceLists
-        saveSourceLists(targets, sourceLists)
+        _epgSources.value = sourceListsWithUsed
+        saveSourceLists(targets, sourceListsWithUsed)
         // Each channel's logo in the guide it's matched to (or assigned), for playlists that
-        // prefer the guide's logos, and for channels whose playlist has none.
-        val iconsBySource = sourceMeta.associate { (target, _, entries) ->
-            target.fileId to entries.mapNotNull { e -> e.icon?.takeIf { it.isNotBlank() }?.let { e.id to it } }.toMap()
-        }
+        // prefer the guide's logos, and for channels whose playlist has none. Work one source's
+        // channels at a time so all guides' icon maps aren't held together in memory.
         val logos = HashMap<String, String>()
-        (auto + overrides).forEach { (key, a) -> iconsBySource[a.sourceId]?.get(a.xmltvId)?.let { logos[key] = it } }
+        val assignmentsBySource = HashMap<String, MutableList<Pair<String, String>>>()
+        (auto + overrides).forEach { (key, a) ->
+            assignmentsBySource.getOrPut(a.sourceId) { ArrayList() } += key to a.xmltvId
+        }
+        sourceLists.forEach { source ->
+            val assignments = assignmentsBySource[source.sourceId] ?: return@forEach
+            val wanted = assignments.mapTo(HashSet()) { it.second }
+            val iconById = HashMap<String, String>()
+            source.channels.forEach { e ->
+                if (e.id in wanted) e.icon?.takeIf { it.isNotBlank() }?.let { iconById[e.id] = it }
+            }
+            assignments.forEach { (key, xmltvId) -> iconById[xmltvId]?.let { logos[key] = it } }
+        }
         _epgLogos.value = logos
         saveEpgLogos(logos)
         epgDetailsPending = false
@@ -2856,7 +2920,7 @@ class LiveTvRepository(
             val fp = guideFingerprint(settings, targets)
             guideDb.replaceAllFromStage(fp, choice, pinned, auto, guideParts(settings, targets, fp), windowStart, windowEnd)
         }.onFailure { InAppLogger.warn(TAG, "Couldn't store the guide: ${it.message}") }.isSuccess
-        LIVE_REPORT.add("Guide: best guide per channel stored in ${(nowMs() - storeStart) / 1000} s")
+        LIVE_REPORT.add("Guide: best guide per channel stored in ${(nowMs() - storeStart) / 1000} s (memory ${memoryLabel()})")
         // The guides' working copies aren't kept once the guide is built (they'd double the storage).
         runCatching { guideDb.dropStagesExcept(emptyList()) }
         // The hours around now, in memory (short form: details come from the database).
@@ -3219,7 +3283,7 @@ class LiveTvRepository(
         require(url.isNotBlank()) { "No URL set" }
         val downloadStartedAt = nowMs()
         val downloadLabel = reportAs?.let { "Guide \"$it\"" } ?: if (checkPlaylist) "Playlist" else null
-        downloadLabel?.let { LIVE_REPORT.add("$it download: connecting to ${safeHost(url)}") }
+        downloadLabel?.let { LIVE_REPORT.add("$it download: connecting to ${safeHost(url)} (memory ${memoryLabel()})") }
         // A Stalker portal's guide isn't a file on a server: it's asked for and written as XMLTV.
         if (url.startsWith(StalkerLinks.EPG_SCHEME)) {
             return@withContext downloadStalkerGuide(url.removePrefix(StalkerLinks.EPG_SCHEME), target)
@@ -3240,7 +3304,7 @@ class LiveTvRepository(
         }
         downloadLabel?.let {
             val size = response.contentLength()?.takeIf { len -> len > 0 }?.let { len -> sizeLabel(len) } ?: "size unknown"
-            LIVE_REPORT.add("$it download: HTTP ${response.status.value}, $size, headers in ${nowMs() - downloadStartedAt} ms")
+            LIVE_REPORT.add("$it download: HTTP ${response.status.value}, $size, headers in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
         }
         if (response.status.value == 304 && LiveTvFiles.exists(target)) {
             LiveTvFiles.setLastModified(target, nowMs()) // checked again after the usual interval
@@ -3301,7 +3365,7 @@ class LiveTvRepository(
                     showProgress()
                 }
                 downloadLabel?.let {
-                    LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms")
+                    LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
                 }
                 if (read <= 0L) error("Empty response")
                 val head = prefix.copyOf(prefixLen)
@@ -3351,7 +3415,7 @@ class LiveTvRepository(
             showProgress()
         }
         downloadLabel?.let {
-            LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms")
+            LIVE_REPORT.add("$it download: body read ${sizeLabel(read)} in ${nowMs() - downloadStartedAt} ms (memory ${memoryLabel()})")
         }
         val bodyBytes = raw.toByteArray()
         if (checkPlaylist) {

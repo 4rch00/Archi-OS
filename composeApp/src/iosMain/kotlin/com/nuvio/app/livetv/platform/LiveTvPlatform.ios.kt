@@ -21,6 +21,7 @@ import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
@@ -30,6 +31,13 @@ import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
+import platform.darwin.KERN_SUCCESS
+import platform.darwin.TASK_VM_INFO
+import platform.darwin.TASK_VM_INFO_COUNT
+import platform.darwin.mach_msg_type_number_tVar
+import platform.darwin.mach_task_self_
+import platform.darwin.task_info
+import platform.darwin.task_vm_info_data_t
 import platform.posix.SEEK_END
 import platform.posix.fclose
 import platform.posix.fopen
@@ -247,11 +255,32 @@ actual object LiveTvPlatform {
         result
     }.getOrNull()
 
-    actual fun memoryUsedBytes(): Long = 0L
+    actual fun memoryUsedBytes(): Long = runCatching {
+        memScoped {
+            val info = alloc<task_vm_info_data_t>()
+            val count = alloc<mach_msg_type_number_tVar>()
+            count.value = TASK_VM_INFO_COUNT
+            val result = task_info(
+                mach_task_self_,
+                TASK_VM_INFO.toUInt(),
+                info.ptr.reinterpret(),
+                count.ptr,
+            )
+            if (result != KERN_SUCCESS) return@memScoped 0L
+            // phys_footprint is the footprint iOS jetsam watches; fall back to RSS if unset.
+            val footprint = info.phys_footprint.toLong()
+            if (footprint > 0L) footprint else info.resident_size.toLong()
+        }
+    }.getOrDefault(0L)
 
-    actual fun memoryMaxBytes(): Long = 0L
+    actual fun memoryMaxBytes(): Long = runCatching {
+        NSProcessInfo.processInfo.physicalMemory.toLong()
+    }.getOrDefault(0L)
 
-    actual fun collectGarbage() = Unit
+    @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
+    actual fun collectGarbage() {
+        runCatching { kotlin.native.runtime.GC.collect() }
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class)
