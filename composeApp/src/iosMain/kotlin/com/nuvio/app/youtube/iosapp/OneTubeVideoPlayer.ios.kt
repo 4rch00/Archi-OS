@@ -145,6 +145,12 @@ actual fun OneTubeVideoSurface(
             return@LaunchedEffect
         }
         val startupSubtitles = latestSubtitlesJson.value
+        // Apply the preferred audio language before mpv opens the file: HLS master playlists
+        // contain several audio groups and mpv picks the first/default one at load time.
+        val initialAudioLanguages = preferredAudioLanguages.map { it.trim() }.filter { it.isNotEmpty() }
+        if (initialAudioLanguages.isNotEmpty()) {
+            runCatching { bridge.applyAudioLanguagePreferences(initialAudioLanguages) }
+        }
         bridge.loadFileWithAudio(
             videoUrl = videoUrl,
             audioUrl = audioUrl?.takeIf { it.isNotBlank() },

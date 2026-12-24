@@ -1087,16 +1087,23 @@ private fun IosReadyPlayer(
     // The default track's chosen stream is already urls.audioUrl; only a switch picks another URL.
     val activeAudioUrl = selectedAudioTrack?.playableUrl ?: urls.audioUrl
     val hasAudioSelector = hasAudioTrackSelector(audioTracks)
+    // HLS master playlists carry several audio groups; tell MPV which one to open first so the
+    // default/selected language is used from the very first frame instead of the manifest order.
+    val preferredAudioLanguages = remember(activeAudioTrack?.id, activeAudioTrack?.language, activeAudioTrack?.name) {
+        audioLanguagePreferences(activeAudioTrack)
+    }
 
     val latestPlayerState = rememberUpdatedState(playerState)
     val latestAudioTracks = rememberUpdatedState(audioTracks)
-    val latestActiveTrack = rememberUpdatedState(activeAudioTrack)
+    val latestSelectedAudioTrackId = rememberUpdatedState(selectedAudioTrackId)
     val latestOnSelectAudioTrack = rememberUpdatedState(onSelectAudioTrack)
     SideEffect {
         audioTrackController.selectTrack = { trackId ->
             val target = latestAudioTracks.value.firstOrNull { it.id == trackId }
             val targetUrl = target?.playableUrl
-            if (target != null && !targetUrl.isNullOrBlank() && target.id != latestActiveTrack.value?.id) {
+            // Compare with the explicit selection, not the inferred default track: tapping the
+            // default row while on HLS switches to its explicit adaptive audio stream.
+            if (target != null && !targetUrl.isNullOrBlank() && target.id != latestSelectedAudioTrackId.value) {
                 val current = latestPlayerState.value
                 val resumeMs = if (current.isEnded) 0L else current.positionMs.coerceAtLeast(0L)
                 audioResumePositionMs = resumeMs
@@ -1331,6 +1338,7 @@ private fun IosReadyPlayer(
             playWhenReady = playWhenReady,
             controller = controller,
             subtitles = subtitles,
+            preferredAudioLanguages = preferredAudioLanguages,
             clientName = if (hlsUrl != null) "HLS" else urls.clientName,
             onState = { updated ->
                 playerState = updated
@@ -2605,6 +2613,26 @@ private fun IosAudioTrackRow(
 
 private fun hasAudioTrackSelector(tracks: List<YtAudioTrack>): Boolean =
     tracks.size > 1 || (tracks.size == 1 && !tracks[0].isDefault)
+
+/**
+ * MPV language preferences for a track: the full language tag and its primary subtag
+ * (`en-US` -> `["en-US", "en"]`). Blank, unknown and undetermined tags are ignored.
+ */
+internal fun audioLanguagePreferences(track: YtAudioTrack?): List<String> {
+    if (track == null) return emptyList()
+    val raw = track.language?.trim().orEmpty()
+    if (raw.isEmpty()) return emptyList()
+    val lowered = raw.lowercase()
+    if (lowered == "und" || lowered == "unknown" || lowered == "auto") return emptyList()
+    val normalized = raw.replace('_', '-')
+    val primary = normalized.substringBefore('-').trim()
+    val out = LinkedHashSet<String>()
+    out += normalized
+    if (primary.length in 2..3 && primary.all { it.isLetter() } && !primary.equals(normalized, ignoreCase = true)) {
+        out += primary
+    }
+    return out.toList()
+}
 
 /** Short label for the player's audio chip: track name without parenthetical, max 12 chars. */
 private fun audioTrackChipLabel(track: YtAudioTrack?): String {
