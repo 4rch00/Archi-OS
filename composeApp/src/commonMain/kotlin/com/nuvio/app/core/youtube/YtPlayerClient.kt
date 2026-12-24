@@ -1,8 +1,10 @@
 package com.nuvio.app.core.youtube
 
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.music.engine.data.createMusicHttpClientEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -11,6 +13,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
@@ -267,6 +270,14 @@ object YtPlayerClient {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
+    private const val VISITOR_TTL_MS = 30L * 24 * 60 * 60 * 1000
+    private const val VISITOR_FAILURE_BACKOFF_MS = 5L * 60 * 1000
+    private const val VISITOR_CLIENT_PREFIX = "client:"
+    private const val VISITOR_SHARED_KEY = "shared:visitor"
+    private const val VISITOR_API_KEY = "shared:api_key"
+
+    private data class StoredVisitor(val value: String, val fetchedAtMs: Long)
+
     @Volatile
     private var visitorData: String? = null
 
@@ -277,13 +288,128 @@ object YtPlayerClient {
     /**
      * Visitor ids fetched for each client. YouTube issues a visitor id per client; reusing the
      * watch page's visitor for every client raises the bot score, which surfaces as refusals and
-     * missing formats (mirrors the TV app's ClientVisitorService).
+     * missing formats (mirrors the TV app's ClientVisitorService). Ids and the shared fallback
+     * visitor are persisted for 30 days so later launches skip the visitor round trips.
      */
     private val sessionLock = SynchronizedObject()
-    private val clientVisitors = mutableMapOf<String, String>()
+    private val clientVisitorCache = mutableMapOf<String, StoredVisitor>()
+    private val visitorFailureUntil = mutableMapOf<String, Long>()
+    private var sharedVisitorCache: StoredVisitor? = null
+    private var sharedApiKeyCache: StoredVisitor? = null
+    private var sharedVisitorLoaded = false
+    private var sharedApiKeyLoaded = false
 
     /** Clients whose links failed to play this session, so other clients are asked first. */
     private val refusedClients = mutableSetOf<String>()
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+    internal fun isVisitorEntryFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
+        nowMs - fetchedAtMs < VISITOR_TTL_MS
+
+    internal fun encodeVisitorEntry(value: String, fetchedAtMs: Long): String = "$value|$fetchedAtMs"
+
+    internal fun decodeVisitorEntryValue(raw: String?, nowMs: Long): String? {
+        val entry = parseStoredVisitor(raw) ?: return null
+        return entry.value.takeIf { isVisitorEntryFresh(entry.fetchedAtMs, nowMs) }
+    }
+
+    private fun parseStoredVisitor(raw: String?): StoredVisitor? {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        val separator = value.lastIndexOf('|')
+        if (separator <= 0 || separator >= value.length - 1) return null
+        val visitor = value.substring(0, separator)
+        val fetchedAtMs = value.substring(separator + 1).toLongOrNull() ?: return null
+        if (visitor.isBlank()) return null
+        return StoredVisitor(visitor, fetchedAtMs)
+    }
+
+    private fun loadStoredVisitor(key: String): StoredVisitor? {
+        val entry = parseStoredVisitor(runCatching { YtVisitorStore.get(key) }.getOrNull()) ?: return null
+        if (!isVisitorEntryFresh(entry.fetchedAtMs, nowMs())) {
+            runCatching { YtVisitorStore.remove(key) }
+            return null
+        }
+        return entry
+    }
+
+    private fun storeVisitor(key: String, value: String) {
+        if (value.isBlank()) return
+        val entry = StoredVisitor(value, nowMs())
+        runCatching { YtVisitorStore.put(key, encodeVisitorEntry(value, entry.fetchedAtMs)) }
+        synchronized(sessionLock) {
+            when {
+                key == VISITOR_SHARED_KEY -> sharedVisitorCache = entry
+                key == VISITOR_API_KEY -> sharedApiKeyCache = entry
+                key.startsWith(VISITOR_CLIENT_PREFIX) ->
+                    clientVisitorCache[key.removePrefix(VISITOR_CLIENT_PREFIX)] = entry
+            }
+        }
+    }
+
+    private fun cachedClientVisitor(clientName: String): String? {
+        synchronized(sessionLock) {
+            val cached = clientVisitorCache[clientName]
+            if (cached != null) {
+                if (isVisitorEntryFresh(cached.fetchedAtMs, nowMs())) return cached.value
+                clientVisitorCache.remove(clientName)
+            }
+        }
+        val stored = loadStoredVisitor(VISITOR_CLIENT_PREFIX + clientName) ?: return null
+        synchronized(sessionLock) { clientVisitorCache[clientName] = stored }
+        return stored.value
+    }
+
+    private fun sharedVisitor(): String? {
+        synchronized(sessionLock) {
+            if (sharedVisitorLoaded) {
+                val cached = sharedVisitorCache
+                if (cached != null && isVisitorEntryFresh(cached.fetchedAtMs, nowMs())) return cached.value
+                sharedVisitorCache = null
+            }
+        }
+        val stored = loadStoredVisitor(VISITOR_SHARED_KEY)
+        synchronized(sessionLock) {
+            sharedVisitorLoaded = true
+            sharedVisitorCache = stored
+        }
+        return stored?.value
+    }
+
+    private fun sharedApiKey(): String? {
+        synchronized(sessionLock) {
+            if (sharedApiKeyLoaded) {
+                val cached = sharedApiKeyCache
+                if (cached != null && isVisitorEntryFresh(cached.fetchedAtMs, nowMs())) return cached.value
+                sharedApiKeyCache = null
+            }
+        }
+        val stored = loadStoredVisitor(VISITOR_API_KEY)
+        synchronized(sessionLock) {
+            sharedApiKeyLoaded = true
+            sharedApiKeyCache = stored
+        }
+        return stored?.value
+    }
+
+    private fun saveClientVisitor(clientName: String, visitor: String) {
+        if (visitor.isBlank()) return
+        visitorData = visitor
+        storeVisitor(VISITOR_CLIENT_PREFIX + clientName, visitor)
+    }
+
+    private fun saveSharedVisitor(visitor: String) {
+        if (visitor.isBlank()) return
+        visitorData = visitor
+        storeVisitor(VISITOR_SHARED_KEY, visitor)
+    }
+
+    private fun saveSharedApiKey(apiKey: String) {
+        if (apiKey.isBlank()) return
+        watchApiKey = apiKey
+        storeVisitor(VISITOR_API_KEY, apiKey)
+    }
 
     /** Remembers that [clientName]'s links failed to play; other clients are asked first from now on. */
     fun markClientRefused(clientName: String?) {
@@ -308,11 +434,21 @@ object YtPlayerClient {
 
     internal fun resetSessionStateForTest() {
         synchronized(sessionLock) {
-            clientVisitors.clear()
+            clientVisitorCache.clear()
+            visitorFailureUntil.clear()
+            sharedVisitorCache = null
+            sharedApiKeyCache = null
+            sharedVisitorLoaded = false
+            sharedApiKeyLoaded = false
             refusedClients.clear()
         }
         visitorData = null
         watchApiKey = null
+        runCatching {
+            CLIENTS.forEach { YtVisitorStore.remove(VISITOR_CLIENT_PREFIX + it.clientName) }
+            YtVisitorStore.remove(VISITOR_SHARED_KEY)
+            YtVisitorStore.remove(VISITOR_API_KEY)
+        }
     }
 
     /**
@@ -327,15 +463,29 @@ object YtPlayerClient {
         gl: String,
         forceRefresh: Boolean = false,
     ) {
-        if (visitorData != null && !forceRefresh) return
+        if (!forceRefresh && sharedVisitor() != null) return
         visitorMutex.withLock {
-            if (visitorData != null && !forceRefresh) return
-            if (forceRefresh) visitorData = null
-            loadWatchConfig(videoId, hl)
-            if (visitorData != null) return
-            loadServiceWorkerVisitorData()
-            if (visitorData != null) return
+            if (!forceRefresh && sharedVisitor() != null) return
+            if (forceRefresh) {
+                visitorData = null
+                synchronized(sessionLock) {
+                    sharedVisitorCache = null
+                    sharedVisitorLoaded = true
+                }
+                runCatching { YtVisitorStore.remove(VISITOR_SHARED_KEY) }
+            }
             val bootstrap = CLIENTS.firstOrNull { it.clientName == "ANDROID_VR" } ?: CLIENTS.last()
+            // Cheap direct visitor endpoint first; watch HTML and browse bootstrap are fallbacks.
+            val direct = fetchClientVisitor(bootstrap, hl, gl)
+            if (direct != null) {
+                saveSharedVisitor(direct)
+                saveClientVisitor(bootstrap.clientName, direct)
+                return
+            }
+            loadServiceWorkerVisitorData()
+            if (sharedVisitor() != null) return
+            loadWatchConfig(videoId, hl)
+            if (sharedVisitor() != null) return
             try {
                 val body = buildJsonObject {
                     put(
@@ -358,7 +508,10 @@ object YtPlayerClient {
                     val root = json.parseToJsonElement(raw) as? JsonObject
                     val visitor = (root?.get("responseContext") as? JsonObject)
                         .strOrNull("visitorData")?.trim()?.takeIf { it.isNotEmpty() }
-                    if (visitor != null) visitorData = visitor
+                    if (visitor != null) {
+                        saveSharedVisitor(visitor)
+                        saveClientVisitor(bootstrap.clientName, visitor)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -379,9 +532,9 @@ object YtPlayerClient {
             if (response.status.value !in 200..299) return
             val html = response.bodyAsText()
             innertubeApiKeyRegex.find(html)?.groupValues?.getOrNull(1)
-                ?.trim()?.takeIf { it.isNotEmpty() }?.let { watchApiKey = it }
+                ?.trim()?.takeIf { it.isNotEmpty() }?.let { saveSharedApiKey(it) }
             visitorDataRegex.find(html)?.groupValues?.getOrNull(1)
-                ?.trim()?.takeIf { it.isNotEmpty() }?.let { visitorData = it }
+                ?.trim()?.takeIf { it.isNotEmpty() }?.let { saveSharedVisitor(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
@@ -397,7 +550,7 @@ object YtPlayerClient {
             }
             if (response.status.value !in 200..299) return
             val body = response.bodyAsText()
-            visitorDataValueRegex.find(body)?.value?.let { visitorData = it }
+            visitorDataValueRegex.find(body)?.value?.let { saveSharedVisitor(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
@@ -434,12 +587,16 @@ object YtPlayerClient {
         val id = videoId.trim()
         if (id.isEmpty()) return Result.failure(IllegalArgumentException("videoId is blank"))
         val (hl, gl) = localeParts(localeTag)
-        ensureVisitorData(id, hl, gl)
+        val startedAtMs = nowMs()
+        // Use persisted visitor credentials immediately; never block playback on the old watch-page
+        // HTML bootstrap unless every client has failed.
+        sharedVisitor()?.let { visitorData = it }
+        sharedApiKey()?.let { watchApiKey = it }
 
         var firstParsed: YtPlayerResult? = null
         var lastError: Throwable? = null
         // A refused visitor id makes every client answer LOGIN_REQUIRED. Try once with a fresh
-        // watch-page visitor before reporting the playability error to the user.
+        // shared visitor before reporting the playability error to the user.
         for (round in 0..1) {
             if (round > 0) ensureVisitorData(id, hl, gl, forceRefresh = true)
             for (client in orderedClients(preferredClient)) {
@@ -449,19 +606,37 @@ object YtPlayerClient {
                 // client.
                 val attempts = if (client.clientName == "VISIONOS") 2 else 1
                 for (attempt in 0 until attempts) {
+                    val attemptStartedAtMs = nowMs()
                     try {
                         val result = fetchPlayer(client, id, hl, gl)
-                        if (result.isUsable()) return Result.success(result)
+                        if (result.isUsable()) {
+                            InAppLogger.info(
+                                "YouTube/Resolve",
+                                "video=$id client=${result.clientName} totalMs=${nowMs() - startedAtMs} " +
+                                    "attemptMs=${nowMs() - attemptStartedAtMs} round=$round",
+                            )
+                            return Result.success(result)
+                        }
                         if (firstParsed == null) firstParsed = result
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
                         lastError = e
+                        InAppLogger.warn(
+                            "YouTube/Resolve",
+                            "video=$id client=${client.clientName} failed in ${nowMs() - attemptStartedAtMs}ms " +
+                                "round=$round error=${e.message?.take(160).orEmpty()}",
+                        )
                     }
                 }
             }
             if (round == 0 && firstParsed == null && lastError == null) break
         }
+        InAppLogger.warn(
+            "YouTube/Resolve",
+            "video=$id failed totalMs=${nowMs() - startedAtMs} parsed=${firstParsed != null} " +
+                "error=${lastError?.message?.take(160).orEmpty()}",
+        )
         firstParsed?.let { return Result.success(it) }
         return Result.failure(
             lastError ?: IllegalStateException("YouTube player request failed for every client"),
@@ -722,7 +897,7 @@ object YtPlayerClient {
     private suspend fun fetchPlayer(client: ClientConfig, videoId: String, hl: String, gl: String): YtPlayerResult {
         val visitor = clientVisitor(client, hl, gl)
         val body = playerRequestBody(client, videoId, hl, gl, visitor)
-        val apiKey = watchApiKey ?: client.apiKey
+        val apiKey = sharedApiKey() ?: watchApiKey ?: client.apiKey
         val response = http.post("$PLAYER_ENDPOINT?prettyPrint=false&key=$apiKey") {
             header("User-Agent", client.userAgent)
             header("X-YouTube-Client-Name", client.clientNameHeader)
@@ -743,24 +918,32 @@ object YtPlayerClient {
             ?: throw IllegalStateException("YouTube player response was not a JSON object")
         (root["responseContext"] as? JsonObject).strOrNull("visitorData")
             ?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                visitorData = it
-                synchronized(sessionLock) { clientVisitors[client.clientName] = it }
+                saveClientVisitor(client.clientName, it)
             }
         return parsePlayer(root, videoId, client)
     }
 
     /**
-     * Visitor id for [client], fetched from YouTube's visitor endpoint the first time the client
-     * is used this session. Falls back to the shared watch-page visitor when the lookup fails.
+     * Visitor id for [client]: cached/persisted per client first, then the cheap direct
+     * `/visitor_id` endpoint with a short timeout and failure backoff. Falls back to the shared
+     * visitor without doing expensive watch-page work on the normal playback path.
      */
     private suspend fun clientVisitor(client: ClientConfig, hl: String, gl: String): String? {
-        synchronized(sessionLock) { clientVisitors[client.clientName] }
-            ?.takeIf { it.isNotBlank() }?.let { return it }
-        fetchClientVisitor(client, hl, gl)?.let {
-            synchronized(sessionLock) { clientVisitors[client.clientName] = it }
-            return it
+        cachedClientVisitor(client.clientName)?.let { return it }
+        val now = nowMs()
+        val failureUntil = synchronized(sessionLock) { visitorFailureUntil[client.clientName] ?: 0L }
+        if (failureUntil <= now) {
+            val fetched = fetchClientVisitor(client, hl, gl)
+            if (fetched != null) {
+                saveClientVisitor(client.clientName, fetched)
+                synchronized(sessionLock) { visitorFailureUntil.remove(client.clientName) }
+                return fetched
+            }
+            synchronized(sessionLock) {
+                visitorFailureUntil[client.clientName] = now + VISITOR_FAILURE_BACKOFF_MS
+            }
         }
-        return visitorData
+        return sharedVisitor() ?: visitorData
     }
 
     private suspend fun fetchClientVisitor(client: ClientConfig, hl: String, gl: String): String? {
@@ -784,6 +967,11 @@ object YtPlayerClient {
                 )
             }
             val response = http.post("https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false&fields=responseContext.visitorData") {
+                timeout {
+                    requestTimeoutMillis = 4_000
+                    connectTimeoutMillis = 3_000
+                    socketTimeoutMillis = 4_000
+                }
                 header("User-Agent", client.userAgent)
                 header("X-YouTube-Client-Name", client.clientNameHeader)
                 header("X-YouTube-Client-Version", client.clientVersion)
@@ -794,7 +982,7 @@ object YtPlayerClient {
             if (response.status.value !in 200..299) return null
             val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
             (root?.get("responseContext") as? JsonObject)
-                ?.strOrNull("visitorData")?.trim()?.takeIf { it.isNotEmpty() }
+                .strOrNull("visitorData")?.trim()?.takeIf { it.isNotEmpty() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {

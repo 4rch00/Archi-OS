@@ -318,6 +318,8 @@ final class MPVPlayerViewController: UIViewController {
     private var externallyManagedViewSize: CGSize?
     private var pendingSurfaceLayoutWorkItems: [DispatchWorkItem] = []
     private var pendingLoadRequest: PendingLoadRequest?
+    private var activeLoadStartedAt: TimeInterval = 0
+    private var activeLoadQueuedAt: TimeInterval = 0
     private var startupSubtitles: [PluginSubtitle] = []
     /// mpv's sub-add needs a loaded file. An add-on subtitle selected before that (Nuvio restores
     /// the remembered one as soon as add-ons answer, often while the stream still opens) waits here.
@@ -819,6 +821,8 @@ final class MPVPlayerViewController: UIViewController {
         isPlayerLoading = true
         isPlayerEnded = false
         isFileLoaded = false
+        activeLoadStartedAt = ProcessInfo.processInfo.systemUptime
+        activeLoadQueuedAt = request.queuedAtUptime
         applyAudioLanguagePreferences(preferredAudioLanguages)
         startupSubtitles = request.subtitles
         command("loadfile", args: [request.urlString, "replace"])
@@ -1490,7 +1494,13 @@ final class MPVPlayerViewController: UIViewController {
                         self.clearPlaybackError()
                         self.isPlayerLoading = false
                         self.isFileLoaded = true
-                        InAppLogBridge.shared.info(tag: "Player/MPV", message: "file loaded")
+                        let now = ProcessInfo.processInfo.systemUptime
+                        let startMs = self.activeLoadStartedAt > 0 ? Int((now - self.activeLoadStartedAt) * 1000) : -1
+                        let totalMs = self.activeLoadQueuedAt > 0 ? Int((now - self.activeLoadQueuedAt) * 1000) : -1
+                        InAppLogBridge.shared.info(
+                            tag: "Player/MPV",
+                            message: "file loaded startMs=\(startMs) totalMs=\(totalMs)"
+                        )
                         let subtitles = self.startupSubtitles
                         self.startupSubtitles = []
                         subtitles.forEach { self.addSubtitle($0, mode: "auto") }

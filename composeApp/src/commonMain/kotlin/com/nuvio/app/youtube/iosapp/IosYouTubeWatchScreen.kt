@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.youtube.YtAudioTrack
@@ -271,6 +272,7 @@ internal fun IosYouTubeWatchScreen(
         showAudioTracksSheet = false
         val preferredHeight = YouTubeSettings.preferredHeight()
         val maxHeight = if (preferredHeight > 0) preferredHeight else 1080
+        val resolveStartedAtMs = Clock.System.now().toEpochMilliseconds()
         val resolved: IosPlaybackResolution = YtPlayerClient.playbackUrls(
             videoId,
             maxHeight = maxHeight,
@@ -281,9 +283,20 @@ internal fun IosYouTubeWatchScreen(
                 if (selectedId != null && urls.audioTracks.none { it.id == selectedId }) {
                     selectedAudioTrackId = null
                 }
+                InAppLogger.info(
+                    "YouTube/Resolve",
+                    "watch video=$videoId readyMs=${Clock.System.now().toEpochMilliseconds() - resolveStartedAtMs} " +
+                        "client=${urls.clientName.orEmpty()} hls=${!urls.hlsUrl.isNullOrBlank()} " +
+                        "audioTracks=${urls.audioTracks.size}",
+                )
                 IosPlaybackResolution.Ready(urls)
             },
             onFailure = { error ->
+                InAppLogger.warn(
+                    "YouTube/Resolve",
+                    "watch video=$videoId failedMs=${Clock.System.now().toEpochMilliseconds() - resolveStartedAtMs} " +
+                        "error=${error.message?.take(160).orEmpty()}",
+                )
                 IosPlaybackResolution.Failed(
                     error.message?.takeIf { it.isNotBlank() }
                         ?: "Couldn't find a playable stream for this video.",
