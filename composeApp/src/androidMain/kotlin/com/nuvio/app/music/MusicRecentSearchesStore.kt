@@ -99,7 +99,7 @@ internal object MusicRecentSearchesLogic {
  * What the user searched for and opened from search, newest first.
  *
  * Kept in SharedPreferences as one JSON string, like the queue snapshot: it is a short list that is
- * written rarely. The other Music stores are not split by profile, so this one is not either. Call
+ * written rarely. Each YouTube account has its own. Call
  * [init] once before use; until then reads are empty and writes are dropped.
  */
 internal object MusicRecentSearchesStore {
@@ -107,6 +107,9 @@ internal object MusicRecentSearchesStore {
     private const val KEY_ENTRIES = "entries"
 
     private var prefs: SharedPreferences? = null
+
+    /** Whose searches these are, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
 
     private val _entries = MutableStateFlow<List<MusicRecentEntry>>(emptyList())
 
@@ -118,7 +121,18 @@ internal object MusicRecentSearchesStore {
         if (prefs != null) return
         val store = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = store
-        _entries.value = decode(store.getString(KEY_ENTRIES, null))
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        _entries.value = decode(store.getString(MusicAccountData.name(KEY_ENTRIES, slot), null))
+    }
+
+    /** Shows [next]'s searches; the ones here stay saved. */
+    @Synchronized
+    fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        slot = next
+        _entries.value = decode(store.getString(MusicAccountData.name(KEY_ENTRIES, slot), null))
     }
 
     /** Remembers a submitted search. Blank queries are ignored. */
@@ -192,7 +206,7 @@ internal object MusicRecentSearchesStore {
     private fun commit(next: List<MusicRecentEntry>) {
         _entries.value = next
         val store = prefs ?: return
-        store.edit().putString(KEY_ENTRIES, encode(next)).apply()
+        store.edit().putString(MusicAccountData.name(KEY_ENTRIES, slot), encode(next)).apply()
     }
 
     private fun encode(entries: List<MusicRecentEntry>): String =

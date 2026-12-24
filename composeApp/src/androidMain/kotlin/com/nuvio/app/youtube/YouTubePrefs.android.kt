@@ -21,6 +21,12 @@ actual object YouTubePrefs {
     /** The Application context, for other Android-only YouTube helpers. */
     internal fun applicationContext(): Context? = appContext
 
+    actual fun accountName(base: String): String {
+        val ctx = appContext ?: return base
+        com.nuvio.app.music.MusicAccountData.init(ctx)
+        return com.nuvio.app.music.MusicAccountData.name(base)
+    }
+
     private fun prefs(name: String): SharedPreferences? {
         synchronized(opened) {
             opened[name]?.let { return it }

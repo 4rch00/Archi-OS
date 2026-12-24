@@ -12,7 +12,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Serializable
 private data class SavedPlaylistSongs(
@@ -31,7 +32,7 @@ internal object MusicPlaylistSongsCache {
     private const val STALE_AFTER_MS = 6L * 60L * 60L * 1000L
     private const val BATCH = 3
     private const val BATCH_REST_MS = 600L
-    private val running = AtomicBoolean(false)
+    private val running = Mutex()
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -76,8 +77,8 @@ internal object MusicPlaylistSongsCache {
      * so the network and the screen are never flooded. Never-saved playlists go first.
      */
     suspend fun prefetch(context: Context, accountId: String?, playlists: List<MusicAccountPlaylist>) {
-        if (!running.compareAndSet(false, true)) return
-        try {
+        // a run for the account that was in use before ends at its next batch, and this one waits for it
+        running.withLock {
             val now = System.currentTimeMillis()
             val todo = playlists
                 .filter { it.id.isNotBlank() }
@@ -86,6 +87,7 @@ internal object MusicPlaylistSongsCache {
                 .sortedBy { (_, saved) -> if (saved == null) 0 else 1 }
                 .map { it.first }
             for (batch in todo.chunked(BATCH)) {
+                if (MusicAccountRepository.activeAccountId() != accountId) return
                 coroutineScope {
                     batch.map { playlist ->
                         async(Dispatchers.IO) {
@@ -96,8 +98,6 @@ internal object MusicPlaylistSongsCache {
                 }
                 delay(BATCH_REST_MS)
             }
-        } finally {
-            running.set(false)
         }
     }
 }

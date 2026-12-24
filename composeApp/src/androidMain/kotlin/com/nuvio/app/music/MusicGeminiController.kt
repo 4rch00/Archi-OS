@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -58,21 +59,23 @@ internal object MusicGeminiController {
         MusicGeminiSettings.init(app)
         initialized = true
         scope.launch {
+            // the picks are made from one YouTube account's songs, so they change with it too
             ProfileRepository.state
                 .map { ProfileRepository.activeProfileId }
+                .combine(MusicAccountData.slot) { profileId, slot -> profileId to slot }
                 .distinctUntilChanged()
-                .collect { load(app, it) }
+                .collect { (profileId, slot) -> load(app, profileId, slot) }
         }
     }
 
-    private fun load(context: Context, profileId: Int) {
+    private fun load(context: Context, profileId: Int, slot: String) {
         if (profileId <= 0) return
         if (_state.value.profileId != profileId) {
             modelsJob?.cancel()
             modelsJob = null
         }
         val settings = MusicGeminiSettings.load(profileId)
-        val cached = MusicGeminiCache.load(context, profileId)
+        val cached = MusicGeminiCache.load(context, profileId, slot)
         _state.value = MusicGeminiUiState(
             profileId = profileId,
             configured = GeminiKeyStore.read(profileId) != null,
@@ -209,6 +212,7 @@ internal object MusicGeminiController {
             return
         }
         val settings = MusicGeminiSettings.load(profileId)
+        val slot = MusicAccountData.slot.value
         generateJob?.cancel()
         generateJob = scope.launch {
             _state.value = _state.value.copy(generating = true, error = null, notice = null)
@@ -217,7 +221,9 @@ internal object MusicGeminiController {
             }
             result.fold(
                 onSuccess = { picks ->
-                    MusicGeminiCache.save(app, profileId, picks)
+                    // made from an account that is no longer in use, perhaps from both: not kept or shown
+                    if (MusicAccountData.slot.value != slot) return@launch
+                    MusicGeminiCache.save(app, profileId, picks, slot)
                     MusicGeminiSettings.markGenerated(profileId, "")
                     _state.value = _state.value.copy(
                         generating = false,
@@ -236,6 +242,7 @@ internal object MusicGeminiController {
                     )
                 },
                 onFailure = { error ->
+                    if (MusicAccountData.slot.value != slot) return@launch
                     _state.value = _state.value.copy(
                         generating = false,
                         error = error.musicText(Res.string.music_gemini_error_failed),

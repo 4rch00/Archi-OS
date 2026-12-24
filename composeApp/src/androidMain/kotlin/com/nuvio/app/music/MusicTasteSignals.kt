@@ -83,7 +83,7 @@ internal class MusicBlockedTaste(
  *
  * Adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music), GPL-3.0.
  *
- * Like [MusicListeningStore], this is device-local and is not split per profile.
+ * Like [MusicListeningStore], this stays on the device, and each YouTube account has its own.
  */
 internal object MusicTasteSignals {
     const val AVOID_DAYS = 14
@@ -102,6 +102,9 @@ internal object MusicTasteSignals {
     }
 
     private var prefs: SharedPreferences? = null
+
+    /** Whose signals these are, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
     private var skips: List<MusicSkipEvent> = emptyList()
     private var songs: List<MusicDontRecommendSong> = emptyList()
     private var artists: List<MusicDontRecommendArtist> = emptyList()
@@ -115,13 +118,29 @@ internal object MusicTasteSignals {
         if (prefs != null) return
         val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
-        runCatching {
-            val raw = store.getString(KEY_PAYLOAD, null) ?: return@runCatching
-            val payload = json.decodeFromString<MusicTasteSignalsPayload>(raw)
-            skips = payload.skips.takeLast(MAX_SKIPS)
-            songs = payload.songs
-            artists = payload.artists
-        }
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        read(store)
+    }
+
+    private fun read(store: SharedPreferences) {
+        val payload = runCatching {
+            store.getString(MusicAccountData.name(KEY_PAYLOAD, slot), null)
+                ?.let { json.decodeFromString<MusicTasteSignalsPayload>(it) }
+        }.getOrNull()
+        skips = payload?.skips.orEmpty().takeLast(MAX_SKIPS)
+        songs = payload?.songs.orEmpty()
+        artists = payload?.artists.orEmpty()
+    }
+
+    /** Goes on with [next]'s signals; the ones here stay saved. */
+    @Synchronized
+    fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        slot = next
+        read(store)
+        _revision.value++
     }
 
     /**
@@ -211,7 +230,7 @@ internal object MusicTasteSignals {
         skips = emptyList()
         songs = emptyList()
         artists = emptyList()
-        prefs?.edit()?.remove(KEY_PAYLOAD)?.apply()
+        prefs?.edit()?.remove(MusicAccountData.name(KEY_PAYLOAD, slot))?.apply()
         _revision.value++
     }
 
@@ -224,7 +243,7 @@ internal object MusicTasteSignals {
         val store = prefs ?: return
         runCatching {
             store.edit()
-                .putString(KEY_PAYLOAD, json.encodeToString(MusicTasteSignalsPayload(skips, songs, artists)))
+                .putString(MusicAccountData.name(KEY_PAYLOAD, slot), json.encodeToString(MusicTasteSignalsPayload(skips, songs, artists)))
                 .apply()
         }
     }

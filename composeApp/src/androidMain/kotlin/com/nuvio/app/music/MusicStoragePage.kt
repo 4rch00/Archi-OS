@@ -194,6 +194,10 @@ internal object MusicStorageMath {
     fun tempLeftovers(cacheDir: File?): List<File> =
         cacheDir?.listFiles { file -> file.isFile && isTempLeftover(file.name) }?.toList().orEmpty()
 
+    /** True for a saved set of recommendations, whichever account it is for. */
+    fun isCurationFile(name: String): Boolean =
+        name.startsWith("music_curation") && (name.endsWith(".json") || name.endsWith(".json.tmp"))
+
     /** True for a Gemini picks file name; those are tiny and belong with the recommendations. */
     fun isGeminiPicksFile(name: String): Boolean =
         name.startsWith("music_gemini_") && name.endsWith(".json")
@@ -220,10 +224,10 @@ private object MusicStoragePaths {
     fun recommendations(context: Context): List<File> {
         val gemini = context.filesDir.listFiles { file -> MusicStorageMath.isGeminiPicksFile(file.name) }
             ?.toList().orEmpty()
-        return listOf(
-            File(context.filesDir, "music_curation.json"),
-            File(context.filesDir, "music_curation.json.tmp"),
-        ) + gemini
+        // one file per YouTube account
+        val curations = context.filesDir.listFiles { file -> MusicStorageMath.isCurationFile(file.name) }
+            ?.toList().orEmpty()
+        return curations + gemini
     }
 
     fun tempFolders(context: Context) = listOf(

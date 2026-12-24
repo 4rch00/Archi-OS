@@ -19,6 +19,7 @@ import com.nuvio.app.music.engine.data.model.ShelfLayout
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.youtube.YouTubeAccountLink
+import com.nuvio.app.youtube.YouTubeProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,8 +71,8 @@ internal data class MusicSyncScope(val ownerKey: String?, val accountCount: Int)
  * engine's own storage, nothing is copied here) and which one is selected. This object gives each
  * account an id of its own ([MusicAccountsLogic]), remembers a label per account in encrypted
  * preferences, and keys everything that belongs to one account by that id: the home and library
- * caches, the shelf lookup and the on-device liked songs. Local playlists, downloads and recents
- * are device-wide and never touched when the account changes.
+ * caches, the shelf lookup, the on-device liked songs and, through [MusicAccountData], playlists,
+ * recents, listening history, recommendations and the queue. Only downloads are shared.
  */
 object MusicAccountRepository {
     private const val TAG = "MusicAccount"
@@ -202,9 +203,9 @@ object MusicAccountRepository {
 
     /**
      * Signs [accountId] out of this device: the engine drops its saved sign-in, its caches and
-     * the liked songs kept for it go. Other accounts and all device-wide data (local playlists,
-     * downloads, recents) stay. If it was the active one, the most recently used remaining
-     * account becomes active. Returns false if it could not be removed.
+     * the liked songs kept for it go. Its playlists and history stay saved for when it signs in
+     * again, but no other account shows them. Other accounts and downloads are not touched. If it
+     * was the active one, the most recently used remaining account becomes active. Returns false if it could not be removed.
      */
     @Synchronized
     internal fun remove(accountId: String): Boolean {
@@ -252,23 +253,66 @@ object MusicAccountRepository {
     }
 
     /**
-     * What the library sync needs: the key of the account whose liked songs are on this device
-     * (null when nobody has claimed them) and how many accounts there are. Storage only.
+     * What the library sync needs: the key of the account the device backup is for (the first
+     * one; null when there is none yet) and how many accounts there are. Storage only.
      */
     @Synchronized
     internal fun syncScope(context: Context): MusicSyncScope {
         ensureStore(context)
-        val owner = registry.likesOwner ?: registry.activeId
+        MusicAccountData.init(context)
+        val owner = MusicAccountData.primaryId() ?: registry.likesOwner ?: registry.activeId
         val key = owner?.let { id -> registry.records.firstOrNull { it.id == id } }
             ?.let(MusicAccountsLogic::shareKey)
         val count = if (_accounts.value.ready) _accounts.value.accounts.size else registry.records.size
         return MusicSyncScope(ownerKey = key, accountCount = count)
     }
 
+    /** True while the first account's liked songs are the ones in [MusicLibrary]. */
+    private fun backupLikesAreLive(): Boolean {
+        val primary = MusicAccountData.primaryId()
+        return primary == null || registry.likesOwner == null || registry.likesOwner == primary
+    }
+
+    /** The first account's liked songs, whichever account is in use: the ones the device backup carries. */
+    @Synchronized
+    internal fun backupLikes(context: Context): List<StoredSong> {
+        ensureStore(context)
+        MusicAccountData.init(context)
+        if (backupLikesAreLive()) return MusicLibrary.liked.value
+        return MusicAccountData.primaryId()?.let { readLikes(context, it) }.orEmpty()
+    }
+
+    /** Writes the first account's liked songs from the device backup. True if they changed. */
+    @Synchronized
+    internal fun replaceBackupLikes(context: Context, songs: List<StoredSong>): Boolean {
+        ensureStore(context)
+        MusicAccountData.init(context)
+        if (backupLikesAreLive()) return MusicLibrary.replaceLiked(songs)
+        val primary = MusicAccountData.primaryId() ?: return false
+        if (songs == readLikes(context, primary)) return false
+        return writeLikes(context, primary, songs)
+    }
+
+    /**
+     * Moves every on-device Music store to [slot], the account now in use. What the last one had
+     * stays saved under its own names. Work still running for it is stopped or turned away.
+     */
+    private fun switchStores(slot: String) {
+        MusicListeningStore.useSlot(slot)
+        MusicTasteSignals.useSlot(slot)
+        MusicSaved.useSlot(slot)
+        MusicRecentSearchesStore.useSlot(slot)
+        MusicSpotifyWebSync.accountChanged()
+        MusicServiceSync.accountChanged()
+        MusicPlayer.followAccount()
+        YouTubeProgress.accountChanged()
+    }
+
     private fun syncLocked(selectId: String?): MusicAccountsState {
         val context = appContext ?: return _accounts.value
         ensureStore(context)
         MusicLibrary.init(context)
+        MusicAccountData.init(context)
         val now = System.currentTimeMillis()
         var pairs = readEngineAccounts()
         var result = MusicAccountsLogic.reconcile(registry, pairs.map { it.second }, now)
@@ -293,8 +337,21 @@ object MusicAccountRepository {
         }
 
         val active = result.activeId
-        var next = result.registry
-        next = swapLikes(context, next, active)
+        val slot = active?.let { id -> MusicAccountData.slotOf(id, result.registry.records.map { it.id }) }
+        val moving = slot != null && slot != MusicAccountData.slot.value
+        if (moving) MusicImportTracker.cancelAll()
+        var moved = false
+        // Likes, playlists and recents change hands together, so nothing can be added in between.
+        val next = MusicLibrary.exclusively {
+            val swapped = swapLikes(context, result.registry, active)
+            if (moving && slot != null && swapped.likesOwner == active) {
+                MusicAccountData.use(slot)
+                MusicLibrary.useSlot(slot)
+                moved = true
+            }
+            swapped
+        }
+        if (moved && slot != null) switchStores(slot)
         if (next != registry) {
             registry = next
             persistRegistry()
@@ -368,7 +425,7 @@ object MusicAccountRepository {
     /**
      * The on-device liked list belongs to one account. When another account becomes active, the
      * list is saved under its owner and the new account's own list is loaded, so hearts never
-     * cross between accounts. Playlists, downloads and recents are not part of this.
+     * cross between accounts. The other stores move in [switchStores].
      */
     private fun swapLikes(context: Context, reg: MusicAccountRegistry, active: String?): MusicAccountRegistry {
         val plan = MusicAccountsLogic.planLikesSwap(reg.likesOwner, active) ?: return reg
@@ -419,7 +476,8 @@ object MusicAccountRepository {
 
     /** The account's Liked Music and playlists. */
     fun library(): Result<Library> = runCatching {
-        val groups = loadGroups(activeAccountId())
+        val owner = activeAccountId()
+        val groups = loadGroups(owner)
         val likedGroup = groups.firstOrNull { it.isLikedGroup() }
         // The first Music row only carries the first page of liked songs. Read the rest too,
         // otherwise likes added on another device never appear after the first connection.
@@ -427,6 +485,7 @@ object MusicAccountRepository {
             .mapNotNull { it.toSong() }
         // A playlist-list failure shouldn't hide the liked songs that did load.
         val playlists = runCatching { loadPlaylists() }.getOrDefault(emptyList())
+        check(activeAccountId() == owner) { "The account changed while loading. Try again." }
         Library(liked = liked, playlists = playlists)
     }
 
@@ -604,7 +663,7 @@ object MusicAccountRepository {
         val groups = batches.flatten()
         // Another account may have been chosen while this was loading; its rows are not ours to
         // keep or show.
-        check(_accounts.value.activeId == owner) { "The account changed while loading. Try again." }
+        check(activeAccountId() == owner) { "The account changed while loading. Try again." }
         groupCaches[cacheKey] = CachedGroups(groups, now)
         return groups
     }

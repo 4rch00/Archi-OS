@@ -135,6 +135,7 @@ class MusicViewModel(
     private companion object {
         const val TAG = "MusicVM"
         const val RELOAD_DEDUPE_MS = 2_500L
+        const val HOME_RETRY_MS = 1_200L
     }
 
     private val _state = MutableStateFlow(MusicUiState())
@@ -158,8 +159,6 @@ class MusicViewModel(
     private var lastReloadAccount: String? = null
     private var lastReloadAt = 0L
 
-    /** Set when the account changed: the cached picks belong to the other account and must not flash. */
-    private var skipCachedCuration = false
     private var curationAgain = false
 
     /** The online rows of the current search, kept apart from rows other sources add. */
@@ -181,7 +180,6 @@ class MusicViewModel(
             // Every way the active account can change (the switcher, the Account page, the
             // YouTube section, a finished sign-in) ends up here.
             MusicAccountRepository.activeAccountChanges.collect {
-                skipCachedCuration = true
                 reloadForAccount()
             }
         }
@@ -238,29 +236,29 @@ class MusicViewModel(
      * build does not restart it: it is looked at once the build is done, so a long import cannot keep Home waiting.
      */
     private fun loadCuration() {
-        val fresh = skipCachedCuration
-        skipCachedCuration = false
-        if (!fresh && curationJob?.isActive == true) {
+        if (curationJob?.isActive == true) {
             curationAgain = true
             return
         }
         curationJob?.cancel()
         curationAgain = false
         curationJob = viewModelScope.launch {
-            refreshCuration(fresh)
+            refreshCuration()
             while (curationAgain) {
                 curationAgain = false
-                refreshCuration(fresh = false)
+                refreshCuration()
             }
         }
     }
 
-    /** With [fresh] (another account is active) the saved set is neither shown nor kept. */
-    private suspend fun refreshCuration(fresh: Boolean) {
+    /** The picks of the account in use. A set built while the account changed is dropped, it may hold both's songs. */
+    private suspend fun refreshCuration() {
+        val slot = MusicAccountData.slot.value
         // The saved curation is a file read and a parse, so it is done off the main thread: on it, every like
         // or unlike froze the screen for a moment when this ran.
-        val cached = withContext(Dispatchers.IO) { MusicCurator.loadCached(context) }
-        if (!fresh && cached != null) {
+        val cached = withContext(Dispatchers.IO) { MusicCurator.loadCached(context, slot) }
+        if (MusicAccountData.slot.value != slot) return
+        if (cached != null) {
             _state.update { it.copy(home = it.home.copy(curation = cached.withoutKids())) }
         }
         val liked = MusicLibrary.liked.value
@@ -269,7 +267,7 @@ class MusicViewModel(
         val fingerprint = withContext(Dispatchers.Default) {
             MusicCurator.fingerprint(liked, recents, playlists)
         }
-        if (!fresh && cached != null && !MusicCurator.isStale(cached, fingerprint)) {
+        if (cached != null && !MusicCurator.isStale(cached, fingerprint)) {
             _state.update { it.copy(home = it.home.copy(curationLoading = false)) }
             return
         }
@@ -277,8 +275,9 @@ class MusicViewModel(
         val built = withContext(Dispatchers.IO) {
             runCatching { MusicCurator.build(liked, recents, playlists) }.getOrNull()
         }
+        if (MusicAccountData.slot.value != slot) return
         if (built != null && (!built.isEmpty || cached == null)) {
-            withContext(Dispatchers.IO) { MusicCurator.save(context, built) }
+            withContext(Dispatchers.IO) { MusicCurator.save(context, built, slot) }
             _state.update {
                 it.copy(home = it.home.copy(curation = built.withoutKids(), curationLoading = false))
             }
@@ -321,10 +320,15 @@ class MusicViewModel(
             _state.update { it.copy(home = it.home.copy(loading = true, error = null)) }
             val signedIn = MusicLoadTimer.time("isSignedIn") { MusicAccountRepository.isSignedIn() }
             val homeStart = android.os.SystemClock.elapsedRealtime()
+            suspend fun accountHome(): List<HomeShelf>? = withContext(Dispatchers.IO) {
+                MusicAccountRepository.home().getOrNull()?.takeIf { it.isNotEmpty() }
+            }
+            // right after an account change the first request can fail while the new sign-in settles
             val personal = if (signedIn) {
-                withContext(Dispatchers.IO) {
-                    runCatching { MusicAccountRepository.home() }.getOrNull()
-                }?.getOrNull()?.takeIf { it.isNotEmpty() }
+                accountHome() ?: run {
+                    delay(HOME_RETRY_MS)
+                    accountHome()
+                }
             } else {
                 null
             }
@@ -413,8 +417,7 @@ class MusicViewModel(
      * Reloads everything that depends on the account after a sign-in, sign-out or account
      * switch: Home, the library (likes and playlists), the picks and mixes built from the
      * account's likes. What the previous account showed is cleared first, so two accounts'
-     * libraries never appear together. Local playlists, downloads and recents are device-wide
-     * and stay.
+     * libraries never appear together. Only downloads are the same for every account.
      */
     fun reloadForAccount() {
         reloadJob?.cancel()
@@ -427,22 +430,31 @@ class MusicViewModel(
             lastReloadAccount = accounts.activeId
             lastReloadAt = now
             MusicAccountRepository.invalidate()
+            // nothing still loading for the last account may land on the new one's pages
+            homeJob?.cancel()
+            homeMoreJob?.cancel()
+            accountJob?.cancel()
+            curationJob?.cancel()
+            curationAgain = false
+            closeDetail()
             _state.update {
                 it.copy(
                     home = it.home.copy(
                         loading = true,
                         shelves = emptyList(),
+                        loadingMore = false,
                         continuation = null,
                         error = null,
                         account = false,
                         curation = MusicCuration(),
-                        curationLoading = false
+                        curationLoading = true
                     ),
                     accountLibrary = MusicAccountLibraryState(signedIn = accounts.activeId != null)
                 )
             }
             loadHome()
             loadAccountLibrary()
+            loadCuration()
         }
     }
 

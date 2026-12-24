@@ -185,9 +185,9 @@ internal data class ProviderAddon(
 
 /**
  * The sources a song can be switched between, in the order they are tried by default: YouTube, then the
- * lossless source, then the listener's addons. A song that did not come from YouTube (a local file, a
- * WebDAV or Navidrome track, a song from an addon) has no alternatives and gets an empty list, and so does a
- * song with only one possible source, since there is nothing to switch to.
+ * lossless source, then the listener's addons. A song from an addon gets the same list: the other sources find it by
+ * its title and artist. The listener's own files (local, WebDAV, Navidrome) have no alternatives and get an empty
+ * list, and so does a song with only one possible source, since there is nothing to switch to.
  */
 internal fun streamProviderOptions(
     videoId: String,
@@ -200,8 +200,7 @@ internal fun streamProviderOptions(
     val fromElsewhere = isLocal ||
         videoId.startsWith("local:") ||
         videoId.startsWith("webdav:") ||
-        videoId.startsWith("navidrome:") ||
-        videoId.startsWith(MusicAddonRegistry.TRACK_PREFIX)
+        videoId.startsWith("navidrome:")
     if (fromElsewhere) return emptyList()
     val options = buildList {
         add(MusicStreamProvider(MusicProviderIds.YOUTUBE, MusicProviderIds.YOUTUBE_LABEL))

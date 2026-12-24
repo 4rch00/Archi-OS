@@ -8,6 +8,12 @@ package com.nuvio.app.youtube
  * data saved by earlier builds stays readable.
  */
 internal expect object YouTubePrefs {
+    /**
+     * Name of the preference store for the active YouTube account: [base] for the first account,
+     * and a per-account name for every other one.
+     */
+    fun accountName(base: String): String
+
     fun getString(name: String, key: String): String?
     fun putString(name: String, key: String, value: String)
     fun getStringSet(name: String, key: String): Set<String>?

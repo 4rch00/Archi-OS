@@ -26,9 +26,10 @@ internal object MusicQueueStore {
     private const val PREFS = "nuvio_music_queue"
     private const val KEY_SNAPSHOT = "snapshot"
 
-    fun save(context: Context, state: MusicPlayer.State) {
+    /** Keeps the queue for [slot], the account it was playing for. */
+    fun save(context: Context, state: MusicPlayer.State, slot: String) {
         if (state.queue.isEmpty() || state.index !in state.queue.indices) {
-            clear(context)
+            clear(context, slot)
             return
         }
         val json = JSONObject().apply {
@@ -46,13 +47,14 @@ internal object MusicQueueStore {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_SNAPSHOT, json.toString())
+            .putString(MusicAccountData.name(KEY_SNAPSHOT, slot), json.toString())
             .apply()
     }
 
     fun restore(context: Context): RestoredMusicQueue? = runCatching {
+        MusicAccountData.init(context)
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_SNAPSHOT, null)
+            .getString(MusicAccountData.name(KEY_SNAPSHOT), null)
             ?: return null
         val json = JSONObject(raw)
         val songsJson = json.optJSONArray("songs") ?: return null
@@ -77,10 +79,10 @@ internal object MusicQueueStore {
         )
     }.getOrNull()
 
-    fun clear(context: Context) {
+    fun clear(context: Context, slot: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .remove(KEY_SNAPSHOT)
+            .remove(MusicAccountData.name(KEY_SNAPSHOT, slot))
             .apply()
     }
 

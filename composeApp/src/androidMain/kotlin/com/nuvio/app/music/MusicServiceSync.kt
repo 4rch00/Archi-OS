@@ -33,7 +33,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReferenceArray
 
 /** A song of the service that no YouTube Music track was found for. */
-data class UnmatchedSong(val title: String, val artist: String, val playlist: String?, val playlistId: String? = null)
+data class UnmatchedSong(val title: String, val artist: String, val playlist: String?, val playlistId: String? = null,
+    /** Whose library it was missed from, see [MusicAccountData]. */
+    internal val slot: String = MusicAccountData.slot.value,
+)
 
 data class ServiceSyncState(
     val busy: Boolean = false,
@@ -96,7 +99,12 @@ internal object MusicServiceSync {
     }
 
     private fun importId(service: MusicService) = "${service.id}-account"
-    internal fun prefsName(service: MusicService) = "nuvio_music_${service.id}_sync"
+    internal fun prefsName(service: MusicService) = MusicAccountData.name("nuvio_music_${service.id}_sync")
+
+    /** The results on the page were for the last account's library. A running import has been told to stop. */
+    internal fun accountChanged() {
+        _states.value.filterValues { !it.busy }.keys.forEach { id -> _states.update { it + (id to ServiceSyncState()) } }
+    }
 
     private class Pending(val trackKey: String, val wanted: MusicImportMatcher.Wanted, val track: ServiceTrack)
     /** [searched] is false when no search for the song got an answer, so nothing is known about it either way. */
@@ -207,6 +215,7 @@ internal object MusicServiceSync {
         MusicImportMatches.get(app).pin(miss.title, miss.artist, null, song)
         withContext(Dispatchers.Main) {
             MusicLibrary.init(app)
+            if (miss.slot != MusicAccountData.slot.value) return@withContext
             val playlistId = miss.playlistId
             if (playlistId == null) {
                 MusicLibrary.addLikedSongs(listOf(song))
@@ -251,6 +260,8 @@ internal object MusicServiceSync {
         val id = importId(service)
         MusicImportTracker.begin(id, name = "", source = service.label)
         val tally = Tally()
+        MusicAccountData.init(app)
+        val slot = MusicAccountData.slot.value
         val job = scope.launch(start = CoroutineStart.LAZY) {
             MusicServiceSession.init(app)
             val bearer = MusicServiceSession.bearer(app, service)
@@ -403,7 +414,7 @@ internal object MusicServiceSync {
                         pending += Pending(key, MusicImportMatcher.wantedOf(track), track)
                     }
                     if (readyNow.isNotEmpty()) {
-                        val n = addSongs(entry.liked, localId, readyNow) ?: 0
+                        val n = addSongs(slot, entry.liked, localId, readyNow) ?: 0
                         if (entry.liked) likedAdded += n else added += n
                         readyNow.clear()
                     }
@@ -433,7 +444,7 @@ internal object MusicServiceSync {
                         addPointer = p
                         lastAdd = now
                         if (batch.isNotEmpty()) {
-                            val n = addSongs(entry.liked, localId, batch) ?: 0
+                            val n = addSongs(slot, entry.liked, localId, batch) ?: 0
                             if (entry.liked) likedAdded += n else added += n
                         }
                     }
@@ -576,9 +587,12 @@ internal object MusicServiceSync {
     }
 
     /** Puts [songs] in Liked Songs or in a local playlist, in one write. Returns how many were new. */
-    private suspend fun addSongs(liked: Boolean, localId: String, songs: List<Song>): Int? =
+    private suspend fun addSongs(slot: String, liked: Boolean, localId: String, songs: List<Song>): Int? =
         withContext(Dispatchers.Main) {
-            if (liked) MusicLibrary.addImportedLikes(songs) else MusicLibrary.addSongsToPlaylist(localId, songs)
+            // stopping for an account change still hands over the last songs found: not to the new account
+            MusicLibrary.inSlot(slot) {
+                if (liked) MusicLibrary.addImportedLikes(songs) else MusicLibrary.addSongsToPlaylist(localId, songs)
+            }
         }
 
     private fun identityOf(title: String, artist: String): String? =

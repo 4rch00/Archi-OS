@@ -22,13 +22,13 @@ internal actual object MusicSyncBridge {
         val ctx = context() ?: return emptySet()
         return runCatching {
             MusicLibrary.init(ctx)
-            MusicLibrary.syncRemovedIds()
+            MusicLibrary.backupRemovedIds()
         }.getOrDefault(emptySet())
     }
 
     actual suspend fun forgetRemovedSources(ids: Set<String>) {
         if (ids.isEmpty()) return
-        runCatching { MusicLibrary.forgetSyncRemoved(ids) }
+        runCatching { MusicLibrary.forgetBackupRemoved(ids) }
     }
 
     actual suspend fun exportForSync(): Map<String, JsonObject> {

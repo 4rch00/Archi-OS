@@ -45,6 +45,9 @@ internal object MusicSaved {
 
     private var store: SharedPreferences? = null
 
+    /** Whose albums and artists these are, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
+
     private val _albums = MutableStateFlow<List<SavedAlbum>>(emptyList())
     val albums: StateFlow<List<SavedAlbum>> = _albums.asStateFlow()
 
@@ -56,9 +59,24 @@ internal object MusicSaved {
         if (store != null) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         store = prefs
-        _albums.value = runCatching { json.decodeFromString<List<SavedAlbum>>(prefs.getString(KEY_ALBUMS, null).orEmpty()) }
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        read(prefs)
+    }
+
+    /** Shows [next]'s albums and artists; the ones here stay saved. */
+    @Synchronized
+    fun useSlot(next: String) {
+        val prefs = store ?: return
+        if (next == slot) return
+        slot = next
+        read(prefs)
+    }
+
+    private fun read(prefs: SharedPreferences) {
+        _albums.value = runCatching { json.decodeFromString<List<SavedAlbum>>(prefs.getString(MusicAccountData.name(KEY_ALBUMS, slot), null).orEmpty()) }
             .getOrDefault(emptyList())
-        _artists.value = runCatching { json.decodeFromString<List<SavedArtist>>(prefs.getString(KEY_ARTISTS, null).orEmpty()) }
+        _artists.value = runCatching { json.decodeFromString<List<SavedArtist>>(prefs.getString(MusicAccountData.name(KEY_ARTISTS, slot), null).orEmpty()) }
             .getOrDefault(emptyList())
     }
 
@@ -100,22 +118,24 @@ internal object MusicSaved {
 
     /** Changes made by the sync itself: they are not sent back to the account. */
     @Synchronized
-    internal fun replaceAlbums(next: List<SavedAlbum>) {
+    internal fun replaceAlbums(next: List<SavedAlbum>, expected: String = slot) {
+        if (slot != expected) return
         if (next != _albums.value) writeAlbums(next)
     }
 
     @Synchronized
-    internal fun replaceArtists(next: List<SavedArtist>) {
+    internal fun replaceArtists(next: List<SavedArtist>, expected: String = slot) {
+        if (slot != expected) return
         if (next != _artists.value) writeArtists(next)
     }
 
     private fun writeAlbums(next: List<SavedAlbum>) {
         _albums.value = next
-        runCatching { store?.edit()?.putString(KEY_ALBUMS, json.encodeToString(next))?.apply() }
+        runCatching { store?.edit()?.putString(MusicAccountData.name(KEY_ALBUMS, slot), json.encodeToString(next))?.apply() }
     }
 
     private fun writeArtists(next: List<SavedArtist>) {
         _artists.value = next
-        runCatching { store?.edit()?.putString(KEY_ARTISTS, json.encodeToString(next))?.apply() }
+        runCatching { store?.edit()?.putString(MusicAccountData.name(KEY_ARTISTS, slot), json.encodeToString(next))?.apply() }
     }
 }

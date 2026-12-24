@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** One account or channel profile you can switch to. */
 data class YtAccount(
+    /** Its place in the engine's list: the engine's own ids are all the same number. */
     val id: Int,
     val name: String,
     val detail: String?,

@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import com.nuvio.app.music.MusicAccountRepository
+
 enum class YtKind { VIDEO, CHANNEL, PLAYLIST }
 
 /** One card. Kept separate from MediaServiceCore's types so the UI never touches them. */
@@ -185,6 +187,13 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     init {
         OneTubeStreamRefresh.register(streamRefreshSource)
         selectTab(YouTubeSettings.lastTab())
+        viewModelScope.launch {
+            // Whoever switched the account (this page, its settings or Music), the feeds are the new account's.
+            MusicAccountRepository.activeAccountChanges.collect {
+                resolved.clear()
+                selectTab(_state.value.tab)
+            }
+        }
     }
 
     override fun onCleared() {

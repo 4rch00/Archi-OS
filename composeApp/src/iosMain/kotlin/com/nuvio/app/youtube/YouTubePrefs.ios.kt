@@ -17,6 +17,8 @@ actual object YouTubePrefs {
     private fun fullKey(name: String, key: String): String =
         "$SCOPE$name.g${generation(name)}.$key"
 
+    actual fun accountName(base: String): String = base
+
     actual fun getString(name: String, key: String): String? =
         defaults().stringForKey(fullKey(name, key))
 

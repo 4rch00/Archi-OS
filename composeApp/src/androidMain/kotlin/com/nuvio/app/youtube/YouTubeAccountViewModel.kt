@@ -7,6 +7,7 @@ import com.liskovsoft.mediaserviceinterfaces.oauth.Account
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import com.nuvio.app.core.sync.ProfileSettingsSync
+import com.nuvio.app.music.MusicAccountRepository
 import io.reactivex.disposables.Disposable
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.CoroutineScope
@@ -58,9 +59,14 @@ class YouTubeAccountViewModel (private val context: Context) : ViewModel() {
             }
             val list = runCatching { signInService.accounts.orEmpty() }.getOrDefault(emptyList())
             rawAccounts = list
-            val items = list.map {
+            // Songs, picks and watch progress belong to one account: they move with it, also when Music is never opened.
+            runCatching {
+                MusicAccountRepository.init(context)
+                MusicAccountRepository.reconcile()
+            }.onFailure { Log.w(TAG, "couldn't bring the account's data in line", it) }
+            val items = list.mapIndexed { index, it ->
                 YtAccount(
-                    id = it.id,
+                    id = index,
                     name = label(it),
                     // Only worth showing the email when the name is something else.
                     detail = it.email?.takeIf { e -> e.isNotBlank() && e != label(it) },
@@ -164,7 +170,7 @@ class YouTubeAccountViewModel (private val context: Context) : ViewModel() {
     /** Switches to another account or profile. [onDone] runs once it has taken effect. */
     fun selectAccount(id: Int, onDone: () -> Unit = {}) {
         Schedulers.io().scheduleDirect {
-            val account = rawAccounts.firstOrNull { it.id == id }
+            val account = rawAccounts.getOrNull(id)
             runCatching { account?.let(signInService::selectAccount) }
                 .onFailure { Log.e(TAG, "couldn't switch account", it) }
             // The feeds and stream lookups belong to the account that was in use.

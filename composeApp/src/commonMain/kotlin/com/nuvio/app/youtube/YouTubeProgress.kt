@@ -51,6 +51,16 @@ object YouTubeProgress {
 
     private fun monoMs(): Long = processStart.elapsedNow().inWholeMilliseconds
 
+    /** Each YouTube account has its own progress, kept the same way as its songs. */
+    private val progressPrefsName: String get() = YouTubePrefs.accountName(PREFS)
+    private val metaPrefsName: String get() = YouTubePrefs.accountName(META_PREFS)
+
+    /** Another account is in use: the bars and Continue Watching are read again. */
+    internal fun accountChanged() {
+        lastReported.clear()
+        changed(force = true)
+    }
+
     private fun changed(force: Boolean = false) {
         val now = monoMs()
         if (!force && now - lastChangeAt < 5_000L) return
@@ -79,8 +89,8 @@ object YouTubeProgress {
             put("title", name)
             put("poster", poster.orEmpty())
         }.toString()
-        YouTubePrefs.putString(META_PREFS, META_PREFIX + id, meta)
-        YouTubePrefs.putLong(META_PREFS, AT_PREFIX + id, Clock.System.now().toEpochMilliseconds())
+        YouTubePrefs.putString(metaPrefsName, META_PREFIX + id, meta)
+        YouTubePrefs.putLong(metaPrefsName, AT_PREFIX + id, Clock.System.now().toEpochMilliseconds())
         changed(force = true)
     }
 
@@ -91,8 +101,8 @@ object YouTubeProgress {
         val videoId = contentId?.removePrefix(ID_PREFIX)?.takeIf { it.isNotBlank() } ?: return
         if (positionMs < 1000) return
         runCatching {
-            YouTubePrefs.putString(PREFS, videoId, "$positionMs,$durationMs")
-            YouTubePrefs.putLong(META_PREFS, AT_PREFIX + videoId, Clock.System.now().toEpochMilliseconds())
+            YouTubePrefs.putString(progressPrefsName, videoId, "$positionMs,$durationMs")
+            YouTubePrefs.putLong(metaPrefsName, AT_PREFIX + videoId, Clock.System.now().toEpochMilliseconds())
         }
         changed()
 
@@ -111,7 +121,7 @@ object YouTubeProgress {
     /** Where this device got to in a video, and how long the video is, in milliseconds; null if it hasn't played it. */
     fun localState(videoId: String?): Pair<Long, Long>? {
         if (videoId == null) return null
-        val v = runCatching { YouTubePrefs.getString(PREFS, videoId) }.getOrNull() ?: return null
+        val v = runCatching { YouTubePrefs.getString(progressPrefsName, videoId) }.getOrNull() ?: return null
         val parts = v.split(',')
         val pos = parts.getOrNull(0)?.toLongOrNull() ?: return null
         val dur = parts.getOrNull(1)?.toLongOrNull() ?: return null
@@ -121,7 +131,7 @@ object YouTubeProgress {
     /** How much of the video you've watched, 0 to 100, from this device. */
     fun localPercent(videoId: String?): Int {
         if (videoId == null) return 0
-        val v = runCatching { YouTubePrefs.getString(PREFS, videoId) }.getOrNull() ?: return 0
+        val v = runCatching { YouTubePrefs.getString(progressPrefsName, videoId) }.getOrNull() ?: return 0
         val parts = v.split(',')
         val pos = parts.getOrNull(0)?.toLongOrNull() ?: return 0
         val dur = parts.getOrNull(1)?.toLongOrNull() ?: return 0
@@ -132,17 +142,17 @@ object YouTubeProgress {
     /** Videos started but not finished, newest first, with the details needed for a Home card. */
     fun localEntries(): List<YouTubeContinueEntry> {
         val out = ArrayList<YouTubeContinueEntry>()
-        for (videoId in YouTubePrefs.keys(PREFS)) {
-            val raw = YouTubePrefs.getString(PREFS, videoId) ?: continue
+        for (videoId in YouTubePrefs.keys(progressPrefsName)) {
+            val raw = YouTubePrefs.getString(progressPrefsName, videoId) ?: continue
             val parts = raw.split(',')
             val pos = parts.getOrNull(0)?.toLongOrNull() ?: continue
             val dur = parts.getOrNull(1)?.toLongOrNull() ?: continue
             if (dur <= 0 || pos < 1_000L || pos >= dur - 5_000L) continue
-            val metaRaw = YouTubePrefs.getString(META_PREFS, META_PREFIX + videoId) ?: continue
+            val metaRaw = YouTubePrefs.getString(metaPrefsName, META_PREFIX + videoId) ?: continue
             val obj = runCatching { json.parseToJsonElement(metaRaw) as? JsonObject }.getOrNull() ?: continue
             val title = (obj["title"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() } ?: continue
             val poster = (obj["poster"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
-            val at = YouTubePrefs.getLong(META_PREFS, AT_PREFIX + videoId, 0L)
+            val at = YouTubePrefs.getLong(metaPrefsName, AT_PREFIX + videoId, 0L)
             out += YouTubeContinueEntry(
                 videoId = videoId,
                 title = title,
@@ -157,9 +167,9 @@ object YouTubeProgress {
 
     /** Forget a video's local progress and details. */
     fun clear(videoId: String) {
-        YouTubePrefs.remove(PREFS, videoId)
-        YouTubePrefs.remove(META_PREFS, META_PREFIX + videoId)
-        YouTubePrefs.remove(META_PREFS, AT_PREFIX + videoId)
+        YouTubePrefs.remove(progressPrefsName, videoId)
+        YouTubePrefs.remove(metaPrefsName, META_PREFIX + videoId)
+        YouTubePrefs.remove(metaPrefsName, AT_PREFIX + videoId)
         changed(force = true)
     }
 }

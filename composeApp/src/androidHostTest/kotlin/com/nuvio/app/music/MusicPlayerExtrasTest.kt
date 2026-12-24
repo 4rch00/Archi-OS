@@ -81,6 +81,17 @@ class MusicPlayerExtrasTest {
         assertEquals(0f, turntableDiameterDp(360f, -10f), 0f)
     }
 
+    // ---- swiping back ----
+
+    @Test
+    fun aSwipeBackCountsPastHalfwayOrWhenFlicked() {
+        assertTrue(npPulledBack(pulled = -0.6f, speed = 0f))
+        assertTrue(npPulledBack(pulled = -0.1f, speed = -2f))
+        assertFalse(npPulledBack(pulled = -0.3f, speed = 0f))
+        assertFalse(npPulledBack(pulled = -0.01f, speed = -2f))
+        assertFalse(npPulledBack(pulled = 0.6f, speed = 2f))
+    }
+
     // ---- provider choice ----
 
     private val addons = listOf(
@@ -127,12 +138,19 @@ class MusicPlayerExtrasTest {
     }
 
     @Test
-    fun songsFromElsewhereHaveNoAlternatives() {
+    fun theListenersOwnFilesHaveNoAlternatives() {
         assertTrue(options(isLocal = true).isEmpty())
         assertTrue(options(videoId = "local:12").isEmpty())
         assertTrue(options(videoId = "webdav:abc").isEmpty())
         assertTrue(options(videoId = "navidrome:9").isEmpty())
-        assertTrue(options(videoId = MusicAddonRegistry.TRACK_PREFIX + "a1:xyz").isEmpty())
+    }
+
+    @Test
+    fun anAddonsSongListsTheSameSourcesAsAnyOther() {
+        val list = options(videoId = MusicAddonRegistry.TRACK_PREFIX + "a1:xyz", monochrome = true)
+        assertEquals(listOf("youtube", "monochrome", "addon:a1", "addon:a3"), list.map { it.id })
+        // it starts out marked as playing from its own addon
+        assertEquals("addon:a1", shownProviderId(null, "Alpha", list))
     }
 
     @Test

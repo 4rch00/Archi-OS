@@ -205,25 +205,54 @@ object TrackMatcher {
 
     /** Every candidate [bestVideoFor] would take, best first. */
     fun looserVideos(candidates: List<Song>, target: Target): List<Song> {
-        val wanted = parseTitle(target.title, target.artist)
-        if (wanted.core.isEmpty()) return emptyList()
-        return candidates
+        return sameSongVideos(candidates, target)
             .mapNotNull { candidate ->
-                val got = parseTitle(candidate.title, candidate.artist)
-                if (got.core.isEmpty()) return@mapNotNull null
-                val sameTitle = wanted.core == got.core || romajiOf(wanted.core) == romajiOf(got.core)
-                if (!sameTitle || wanted.versions != got.versions) return@mapNotNull null
-                if (!creditedToAct(candidate, target)) return@mapNotNull null
                 val credit = artistScore(target.artist, candidate.artist)
-                val gap = target.durationSec?.let { expected ->
-                    secondsOf(candidate.durationText)?.let { actual -> abs(expected - actual) }
+                val extra = target.durationSec?.let { expected ->
+                    secondsOf(candidate.durationText)?.let { actual -> actual - expected }
                 } ?: 0
-                if (gap > VIDEO_LOOKUP_DRIFT_SEC) return@mapNotNull null
+                val gap = abs(extra)
+                // a video adds to its song; one that is much shorter is a clip of the real one
+                if (gap > VIDEO_LOOKUP_DRIFT_SEC || extra < -VIDEO_DURATION_LIMIT_SEC) return@mapNotNull null
                 val points = (credit ?: 0) * 1_000 + (if (candidate.isVideo) 200 else 0) - gap
                 candidate to points
             }
             .sortedByDescending { it.second }
             .map { it.first }
+    }
+
+    /**
+     * The candidates that are the song's video in title, version and credit whatever their length, in the order the
+     * search gave them, which puts the best known first. Short films run far past their songs. Past
+     * [VIDEO_LONGEST_SEC] it is an album or a loop. The length is no evidence here, so the upload must also be
+     * [isLabeledOfficial].
+     */
+    fun anyLengthVideos(candidates: List<Song>, target: Target): List<Song> =
+        sameSongVideos(candidates, target).filter { (secondsOf(it.durationText) ?: 0) <= VIDEO_LONGEST_SEC }
+
+    /** The candidates with the song's own title and version markers, on a channel of its act. */
+    private fun sameSongVideos(candidates: List<Song>, target: Target): List<Song> {
+        val wanted = parseTitle(target.title, target.artist)
+        if (wanted.core.isEmpty()) return emptyList()
+        return candidates.filter { candidate ->
+            val got = parseTitle(candidate.title, candidate.artist)
+            val sameTitle = wanted.core == got.core || romajiOf(wanted.core) == romajiOf(got.core)
+            got.core.isNotEmpty() && sameTitle && wanted.versions == got.versions && creditedToAct(candidate, target)
+        }
+    }
+
+    /** Whether [other] is near enough to [song] in length to be heard in its place. Unknown lengths pass. */
+    fun closeInLength(song: Song, other: Song): Boolean {
+        val wanted = secondsOf(song.durationText) ?: return true
+        val got = secondsOf(other.durationText) ?: return true
+        return abs(wanted - got) <= VIDEO_DURATION_LIMIT_SEC
+    }
+
+    /** Whether both state a length and it is the same to within rounding: the same edit of the recording. */
+    fun sameLength(song: Song, other: Song): Boolean {
+        val wanted = secondsOf(song.durationText) ?: return false
+        val got = secondsOf(other.durationText) ?: return false
+        return abs(wanted - got) <= SAME_EDIT_SEC
     }
 
     /** Whether the channel [candidate] is on is one of the song's own artists, however the channel spells the name. */
@@ -238,11 +267,24 @@ object TrackMatcher {
      * official video, an audio-only track, or a listener's upload. A listener's upload still counts when it is on the
      * very channel the song is credited to, since small acts post their videos that way.
      */
-    fun isOfficialVideo(type: String?, candidate: Song, song: Song): Boolean = when (type) {
-        "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC" -> true
-        AUDIO_ONLY_UPLOAD -> false
+    fun isOfficialVideo(type: String?, candidate: Song, song: Song): Boolean = when {
+        saysAudioOnly(candidate, song) -> false
+        type in OFFICIAL_VIDEO_TYPES -> true
+        type == AUDIO_ONLY_UPLOAD -> false
         else -> song.artistId != null && candidate.artistId == song.artistId
     }
+
+    /** Stricter than [isOfficialVideo]: only YouTube's own official label will do. */
+    fun isLabeledOfficial(type: String?, candidate: Song, song: Song): Boolean =
+        type in OFFICIAL_VIDEO_TYPES && !saysAudioOnly(candidate, song)
+
+    private val OFFICIAL_VIDEO_TYPES = setOf("MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC")
+
+    /** "(Official Audio)" in a title: a still picture, even where YouTube files it with the official videos. */
+    private val AUDIO_TAG = Regex("""[(\[](?:official\s+)?audio(?:\s+only)?[)\]]""", RegexOption.IGNORE_CASE)
+
+    private fun saysAudioOnly(candidate: Song, song: Song): Boolean =
+        AUDIO_TAG.containsMatchIn(candidate.title) && !AUDIO_TAG.containsMatchIn(song.title)
 
     /** YouTube Music's label for an upload that is only the song's sound over its cover. */
     const val AUDIO_ONLY_UPLOAD = "MUSIC_VIDEO_TYPE_ATV"
@@ -928,6 +970,12 @@ object TrackMatcher {
 
     /** How far a music video's length may be from its song's before [bestVideoFor] rules it out. */
     private const val VIDEO_LOOKUP_DRIFT_SEC = 180
+
+    /** How far apart two services may state the length of one and the same edit. */
+    private const val SAME_EDIT_SEC = 2
+
+    /** The longest official video that is still one song's: Michael Jackson's "Bad" runs 18 minutes. */
+    private const val VIDEO_LONGEST_SEC = 20 * 60
 
     private const val BRACKET_PASSES = 3
     private const val DASH_PASSES = 3

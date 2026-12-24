@@ -415,6 +415,22 @@ private fun MusicScreenContent() {
         }
     }
 
+    // another YouTube account: close what still shows the last one's songs
+    val accountSlot by MusicAccountData.slot.collectAsState()
+    var shownSlot by remember { mutableStateOf(accountSlot) }
+    LaunchedEffect(accountSlot) {
+        if (accountSlot == shownSlot) return@LaunchedEffect
+        shownSlot = accountSlot
+        openPlaylistId = null
+        showRecents = false
+        showProfile = false
+        showLikesReview = false
+        showNowPlaying = false
+        returnToNowPlaying = false
+        musicVideo = null
+        musicVideoMinimized = false
+    }
+
     fun play(items: List<Song>, index: Int) {
         if (items.isEmpty()) return
         viewModel.play(items, index.coerceIn(0, items.lastIndex))

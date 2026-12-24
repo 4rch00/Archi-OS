@@ -10,6 +10,7 @@ import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData
 import com.nuvio.app.music.LegacyAccountScope
 import com.nuvio.app.music.LegacyAccountScopes
+import com.nuvio.app.music.engine.data.YtMusicRepository
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.youtube.OneTubeStreamRefresh
 import com.nuvio.app.youtube.YouTubeMpdServer
@@ -196,7 +197,7 @@ object MusicStreamResolver {
 
     /**
      * The sources [song] can be played from, for Stream Info's "Try another source". Empty when there is
-     * nothing to switch between: a local, downloaded, WebDAV, Navidrome or addon song, or a song with only
+     * nothing to switch between: a local, downloaded, WebDAV or Navidrome song, or a song with only
      * one possible source.
      */
     fun providerOptionsFor(song: Song): List<MusicStreamProvider> {
@@ -283,7 +284,8 @@ object MusicStreamResolver {
         if (stream == null || playedFrom == null) {
             Log.i(TAG, "forced source $providerId had nothing for ${song.videoId}; using the usual one")
             forced = null
-            if (providerId != MusicProviderIds.YOUTUBE) {
+            // an addon's song that YouTube has no copy of plays from its addon, which is worth saying too
+            if (providerId != MusicProviderIds.YOUTUBE || MusicAddonRegistry.isAddonTrack(song.videoId)) {
                 _missed.value = SourceMiss(song.videoId, providerId, labelOf(providerId), isLosslessSource(providerId))
             }
             return null
@@ -302,6 +304,14 @@ object MusicStreamResolver {
     private suspend fun resolveFrom(providerId: String, song: Song): ResolvedMusicStream? {
         val videoId = song.videoId
         return when {
+            providerId == MusicProviderIds.YOUTUBE && MusicAddonRegistry.isAddonTrack(videoId) -> {
+                // YouTube does not know an addon's id: its copy is found by title and artist and played under the song's
+                // own id, named so the player shows where it really comes from
+                val copy = YtMusicRepository.songOnYouTube(song) ?: return null
+                forget(copy.videoId)
+                resolve(copy.videoId).takeIf { it.sourceName == null }
+                    ?.copy(videoId = videoId, sourceName = MusicProviderIds.YOUTUBE_LABEL)
+            }
             providerId == MusicProviderIds.YOUTUBE -> {
                 // the cache may hold a lossless link from before; ask YouTube anew
                 forget(videoId)
@@ -321,7 +331,13 @@ object MusicStreamResolver {
             }
             else -> {
                 val configId = MusicProviderIds.addonConfigId(providerId) ?: return null
-                val stream = MusicAddonRegistry.substitute(song, onlyConfigId = configId) ?: return null
+                // the addon the song came from is asked for that very track, not searched for one like it
+                val own = MusicAddonRegistry.parseTrackKey(videoId)?.first == configId
+                val stream = if (own) {
+                    MusicAddonRegistry.resolveStream(videoId, ignoreOutputCheck = true).getOrNull()
+                } else {
+                    MusicAddonRegistry.substitute(song, onlyConfigId = configId)
+                } ?: return null
                 ResolvedMusicStream(
                     videoId = videoId,
                     url = stream.url,
