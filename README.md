@@ -4,7 +4,7 @@
 
 <p align="center">A personal media app for Windows: movies and series, Live TV, sports and music in one place.</p>
 
-Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop). It is not affiliated with or endorsed by Nuvio One or Nuvio. Please report problems with this fork [here](https://github.com/4rch00/Nuvio-One-Desktop/issues), not to the original projects.
+Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop). It is not affiliated with or endorsed by Nuvio One or Nuvio. Please report problems with this fork [here](https://github.com/4rch00/Archi-OS/issues), not to the original projects.
 
 > **Status:** early test version. Settings and stored data can change between builds.
 
@@ -17,7 +17,7 @@ Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://gith
 
 ## Install (Windows 10/11, x64)
 
-1. Open [Actions](https://github.com/4rch00/Nuvio-One-Desktop/actions/workflows/build-custom-windows.yml) and select the newest successful run. You need to be signed in to GitHub.
+1. Open [Actions](https://github.com/4rch00/Archi-OS/actions/workflows/build-custom-windows.yml) and select the newest successful run. You need to be signed in to GitHub.
 2. Download **Archi-OS-Windows** under "Artifacts" and unzip it.
 3. Run the `.msi` file. The installer is not signed, so Windows may show a warning.
 

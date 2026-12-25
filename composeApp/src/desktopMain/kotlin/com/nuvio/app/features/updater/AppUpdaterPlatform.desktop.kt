@@ -54,7 +54,7 @@ actual object AppUpdaterPlatform {
 
     actual val releaseSource: AppUpdateReleaseSource = AppUpdateReleaseSource(
         owner = "4rch00",
-        repo = "Nuvio-One-Desktop",
+        repo = "Archi-OS",
         channelBranch = null,
         includePrereleases = true,
         userAgent = "NuvioOneDesktop",
