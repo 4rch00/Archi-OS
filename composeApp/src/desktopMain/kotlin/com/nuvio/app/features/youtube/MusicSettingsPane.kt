@@ -451,7 +451,7 @@ private fun DriveCard() {
         }
         state.message?.let { Text(it, fontSize = 12.sp, color = SettingsAccent) }
         state.error?.let { Text(it, fontSize = 12.sp, color = SettingsDanger) }
-        Text("Only uploads your scanned local files; the drive.file scope limits access to files Nuvio creates.", fontSize = 11.sp, color = SettingsDim)
+        Text("Only uploads your scanned local files; the drive.file scope limits access to files Archi OS creates.", fontSize = 11.sp, color = SettingsDim)
     }
 }
 
@@ -483,7 +483,7 @@ private fun AccountCard(scope: kotlinx.coroutines.CoroutineScope) {
             }
         } else {
             Text(
-                "No Music profile pinned. Music uses the same account as the rest of Nuvio.",
+                "No Music profile pinned. Music uses the same account as the rest of Archi OS.",
                 fontSize = 12.sp,
                 color = SettingsDim,
             )

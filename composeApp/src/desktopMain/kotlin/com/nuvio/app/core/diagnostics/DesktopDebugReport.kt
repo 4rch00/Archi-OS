@@ -66,7 +66,7 @@ internal object DesktopDebugReport {
     }
 
     private fun build(id: String): String = buildString {
-        appendLine("Nuvio One Desktop debug report")
+        appendLine("Archi OS debug report")
         appendLine("ID: $id")
         appendLine("Generated: ${timestamp()}")
 

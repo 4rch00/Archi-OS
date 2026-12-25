@@ -863,7 +863,7 @@ private fun SportsRail(
             IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to Nuvio",
+                    contentDescription = "Back to Archi OS",
                     tint = SportsMuted,
                     modifier = Modifier.size(17.dp),
                 )
@@ -959,7 +959,7 @@ private fun SportsTopBar(
         IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back to Nuvio",
+                contentDescription = "Back to Archi OS",
                 tint = SportsMuted,
                 modifier = Modifier.size(17.dp),
             )

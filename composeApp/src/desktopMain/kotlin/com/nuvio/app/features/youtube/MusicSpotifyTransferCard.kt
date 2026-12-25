@@ -77,12 +77,12 @@ internal fun SpotifyTransferCard() {
 
     SettingsCard(
         "Spotify transfer",
-        "Copy playlists and Liked Songs into Nuvio, with match review",
+        "Copy playlists and Liked Songs into Archi OS, with match review",
         Icons.Filled.Sync,
     ) {
         if (cookie.isBlank()) {
             Text(
-                "Sign in once to read Liked Songs and private playlists. A Spotify window opens and Nuvio saves the session automatically. Public playlists work without signing in.",
+                "Sign in once to read Liked Songs and private playlists. A Spotify window opens and Archi OS saves the session automatically. Public playlists work without signing in.",
                 fontSize = 11.5.sp,
                 color = SpotifyDim,
             )

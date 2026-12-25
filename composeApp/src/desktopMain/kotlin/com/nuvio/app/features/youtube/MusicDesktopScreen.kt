@@ -946,7 +946,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                                         MusicLibraryStore.deletePlaylist(localPlaylist.id)
                                         localPlaylistId = null
                                     },
-                                    deleteWarning = "This removes the playlist from Nuvio. The songs stay in your library.",
+                                    deleteWarning = "This removes the playlist from Archi OS. The songs stay in your library.",
                                 )
                                 detail?.playlist == true -> {
                                     val page = detail!!
@@ -1173,14 +1173,14 @@ private fun MusicSidebar(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to Nuvio",
+                    contentDescription = "Back to Archi OS",
                     tint = MusicMuted,
                     modifier = Modifier.size(17.dp),
                 )
             }
             androidx.compose.foundation.Image(
                 painter = org.jetbrains.compose.resources.painterResource(Res.drawable.nuvio_one_logo),
-                contentDescription = "Nuvio One",
+                contentDescription = "Archi OS",
                 modifier = Modifier.size(34.dp),
             )
             Column {
@@ -1426,7 +1426,7 @@ private fun MusicProfileButton() {
             )
             if (MusicAccountScope.pinnedKey != null) {
                 DropdownMenuItem(
-                    text = { Text("Use Nuvio's current profile", fontSize = 12.5.sp) },
+                    text = { Text("Use Archi OS's current profile", fontSize = 12.5.sp) },
                     onClick = {
                         MusicAccountScope.unpin()
                         scope.launch { MusicAccountScope.refreshAccounts() }

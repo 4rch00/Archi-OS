@@ -1619,12 +1619,12 @@ private fun LiveTvBrand(modifier: Modifier = Modifier) {
         painter = org.jetbrains.compose.resources.painterResource(
         nuvio.composeapp.generated.resources.Res.drawable.nuvio_one_logo,
         ),
-        contentDescription = "Nuvio One",
+        contentDescription = "Archi OS",
         modifier = Modifier.size(34.dp),
         )
         Column {
             Text("Live TV", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
-            Text("NUVIO DESKTOP", fontSize = 9.sp, letterSpacing = 1.5.sp, color = IptvDim)
+            Text("ARCHI OS", fontSize = 9.sp, letterSpacing = 1.5.sp, color = IptvDim)
         }
 }}
 @Composable

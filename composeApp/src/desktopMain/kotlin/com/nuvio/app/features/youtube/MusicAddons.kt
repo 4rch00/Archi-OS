@@ -114,7 +114,7 @@ internal class MusicAddonClient(rawBaseUrl: String) {
             val status = connection.responseCode
             require(status in 200..299) {
                 when (status) {
-                    401, 403 -> "This addon needs a sign-in Nuvio does not support."
+                    401, 403 -> "This addon needs a sign-in Archi OS does not support."
                     404 -> "That addon does not have this track."
                     429 -> "This addon is rate limiting requests. Try again shortly."
                     else -> "The addon returned HTTP $status."

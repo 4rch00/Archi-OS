@@ -883,7 +883,7 @@ private fun YouTubeApp(
                         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back to Nuvio",
+                                contentDescription = "Back to Archi OS",
                                 tint = YouTubeTextMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -5168,7 +5168,7 @@ private fun YouTubeSettingsBody(
                             onCheckedChange = { YouTubeSettingsStore.openOnLastTab = it },
                         )
                         Text(
-                            "Nuvio accent colour and density are controlled in the main Settings section.",
+                            "Archi OS accent colour and density are controlled in the main Settings section.",
                             style = MaterialTheme.typography.labelSmall,
                             color = YouTubeTextDim,
                         )

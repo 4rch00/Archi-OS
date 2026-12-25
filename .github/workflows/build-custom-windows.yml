@@ -76,7 +76,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ArchisOS-Windows
+          name: Archi-OS-Windows
           path: composeApp/build/compose/release-msis/*.msi
           if-no-files-found: error
           retention-days: 14

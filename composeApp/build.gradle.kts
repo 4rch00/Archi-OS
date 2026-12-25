@@ -1377,7 +1377,7 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
-            packageName = "ArchisOS"
+            packageName = "Archi OS"
             packageVersion = desktopReleasePackageVersion
             vendor = "4rch00"
             if (isMacHost) {
@@ -1435,7 +1435,7 @@ compose.desktop {
                 upgradeUuid = windowsMsiUpgradeUuid
                 shortcut = true
                 menu = true
-                menuGroup = "ArchisOS"
+                menuGroup = "Archi OS"
             }
             linux {
                 iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-one-icon.png"))
@@ -1507,7 +1507,7 @@ fun publishWindowsMsiOutput(release: Boolean) {
 
     val distributionName = if (release) "main-release" else "main"
     val outputDir = layout.buildDirectory.dir("compose/binaries/$distributionName/msi").get().asFile
-    val finalMsi = outputDir.resolve("ArchisOS-Windows-$windowsPlayerBridgeArch-$desktopReleaseVersionName.msi")
+    val finalMsi = outputDir.resolve("Archi-OS-Windows-$windowsPlayerBridgeArch-$desktopReleaseVersionName.msi")
     val defaultMsi = outputDir.resolve("Nuvio-$desktopReleasePackageVersion.msi")
     // jpackage names the MSI after the package ("Nuvio One-<version>.msi"), which the old
     // name check missed, failing the task although the MSI had been written.

@@ -1,82 +1,48 @@
-> **ArchisOS** is an unofficial, personal fork of [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) by zoga2o3-ops, which is built on [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) by NuvioMedia. It is not affiliated with or endorsed by either project. Modified since December 2026; see the commit history for the changes. Licensed under the GPL-3.0, like the original. Please report problems with this fork here, not to the original projects.
+<p align="center">
+  <img src="docs/brand/archi-os.svg" alt="Archi OS" width="420">
+</p>
 
-<div align="center">
+<p align="center">A personal media app for Windows: movies and series, Live TV, sports and music in one place.</p>
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop). It is not affiliated with or endorsed by Nuvio One or Nuvio. Please report problems with this fork [here](https://github.com/4rch00/Nuvio-One-Desktop/issues), not to the original projects.
 
-  <p>
-    A free, open-source media app for Windows, macOS, and Linux.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+> **Status:** early test version. Settings and stored data can change between builds.
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+## What is different
 
-</div>
+- **Live TV:** Home and Sports follow the "Update channels and guide" setting instead of reloading all playlists after two hours.
+- **Music:** importing a Spotify playlist from its link works again.
+- **Own app:** its own name, look, installer and data folder, so it installs next to Nuvio One.
+- **No Nuvio account:** this build has no access to the Nuvio server. Choose "Continue without account" on the first start.
 
-## ⚠️ Alpha Software - Slow Development - Testers Only
+## Install (Windows 10/11, x64)
 
-Nuvio Desktop is currently in alpha and is intended only for testers. It is under development and is not suitable for daily use.
+1. Open [Actions](https://github.com/4rch00/Nuvio-One-Desktop/actions/workflows/build-custom-windows.yml) and select the newest successful run. You need to be signed in to GitHub.
+2. Download **Archi-OS-Windows** under "Artifacts" and unzip it.
+3. Run the `.msi` file. The installer is not signed, so Windows may show a warning.
 
-Expect breaking changes with every update. Features, settings, stored data, and compatibility may change or stop working without notice. Do not rely on this build as your primary media app, and report any issues you encounter during testing.
+## Build it yourself
 
-## Get Nuvio Desktop
-
-Download the latest build from [GitHub Releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest).
-
-- Windows: MSI installer
-- macOS: DMG installer
-- Linux: DEB, RPM, Flatpak, or AppImage
-
-## Build from source
-
-```bash
-git clone https://github.com/NuvioMedia/NuvioDesktop.git
-cd NuvioDesktop
-```
-
-### Run the app
-
-```bash
-./gradlew :composeApp:run
-```
-
-On Windows PowerShell:
+You need JDK 21, the Visual Studio C++ tools, Git LFS and the WebView2 SDK. Create an empty `local.properties` file, then run:
 
 ```powershell
-.\gradlew.bat :composeApp:run
+.\gradlew.bat :composeApp:packageReleaseMsi "-Pnuvio.webview2.dir=C:\path\to\microsoft.web.webview2\version"
 ```
 
-### Package the app
+[`build-custom-windows.yml`](.github/workflows/build-custom-windows.yml) shows every step.
 
-Build a release package for the current host:
+## Content
 
-```bash
-./gradlew :composeApp:packageReleaseDistributionForCurrentOS
-```
+Archi OS is a player. It does not include, host or provide any media. You are responsible for the sources you add and for having the right to use them.
 
-For platform-specific packaging:
+## Credits
 
-Windows PowerShell:
+Archi OS exists thanks to the work of others:
 
-```powershell
-.\gradlew.bat :composeApp:packageReleaseMsi --rerun-tasks
-```
-
-macOS:
-
-```bash
-./scripts/build-macos-release-dmgs.sh --package-only
-```
-
-Linux:
-
-```bash
-./gradlew :composeApp:packageReleaseDeb
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
+- [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) by zoga2o3-ops, the app this fork is based on
+- [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) by NuvioMedia, the foundation of Nuvio One Desktop
+- [NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of the Live TV and Sports sections in Nuvio One
 
 ## License
 
-[GNU General Public License v3.0](./LICENSE)
+[GNU General Public License v3.0](./LICENSE), like the original projects. Modified since December 2026; the commit history lists every change.

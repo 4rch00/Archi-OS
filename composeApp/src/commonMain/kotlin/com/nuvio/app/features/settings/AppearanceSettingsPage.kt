@@ -109,7 +109,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                         onClick = { showTextSizeSheet = true },
                     )
                 }
-                if (AppIconPlatform.isSupported) {
+                if (AppIconPlatform.isSupported && !isDesktop) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_appearance_app_icon),

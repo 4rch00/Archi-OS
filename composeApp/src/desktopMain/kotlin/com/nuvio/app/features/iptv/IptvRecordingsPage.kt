@@ -247,7 +247,7 @@ internal fun IptvRecordingsPane(
                 } else {
                     item(key = "sched-note") {
                         Text(
-                            "Scheduled recordings only start while Nuvio One is open.",
+                            "Scheduled recordings only start while Archi OS is open.",
                             fontSize = 11.sp,
                             color = IptvDim,
                             modifier = Modifier.padding(horizontal = 4.dp),

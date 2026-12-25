@@ -439,7 +439,7 @@ private fun NativePlayerSurface(
                         media = CastMedia(
                             url = sourceUrl,
                             headers = sourceHeaders,
-                            title = playerControlsState.title.ifBlank { "Nuvio" },
+                            title = playerControlsState.title.ifBlank { "Archi OS" },
                             contentType = CastFormats.contentTypeOf(sourceUrl),
                         ),
                         startMs = startMs,
