@@ -32,15 +32,12 @@ class WhatsNewViewModel @Inject constructor(
     }
 
     private suspend fun load() {
-        val owner = BuildConfig.GITHUB_OWNER
-        val repo = BuildConfig.GITHUB_REPO
-        if (owner.isBlank() || repo.isBlank()) return
         val current = BuildConfig.VERSION_NAME
         if (updatePreferences.whatsNewSeenVersion.first() == current) return
         val release = runCatching {
             // Releases are tagged with the plain version, but a leading "v" is accepted too.
             listOf(current, "v$current").firstNotNullOfOrNull { tag ->
-                gitHubReleaseApi.getReleaseByTag(owner, repo, tag).takeIf { it.isSuccessful }?.body()
+                gitHubReleaseApi.getArchiReleaseByTag(tag).takeIf { it.isSuccessful }?.body()
             }
         }.onFailure { Log.w(TAG, "couldn't load release notes", it) }.getOrNull() ?: return
         val body = release.body.orEmpty().trim()

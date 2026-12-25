@@ -63,11 +63,14 @@ object AddonChannels {
     /** Matches kept from one catalog for one search (copies in other lists still show). */
     private const val SEARCH_MAX_PER_CATALOG = 5
     /**
-     * Background requests (lists, guides) to one add-on server per minute. Add-ons on the internet
-     * limit how often they're asked (PenguPlay: 15 a minute); this stays under that and leaves room
-     * for tuning channels, which never wait. Add-ons on this TV or the home network aren't paced.
+     * Background requests (lists, guides) to one add-on server per minute. PenguPlay allows 15 a
+     * minute; the slow rate stays under that and leaves room for tuning channels, which never wait.
+     * Other servers get the fast rate until they say "too many requests" once. Add-ons on this TV or
+     * the home network aren't paced.
      */
-    private const val BACKGROUND_PER_MINUTE = 12
+    private const val SLOW_PER_MINUTE = 12
+    private const val FAST_PER_MINUTE = 90
+    private const val SLOW_SERVER = "pengu"
     /** Groups read at the same time: quick, without swamping an add-on running on this TV. */
     private const val PARALLEL = 4
     /** How long a channel's links are reused (switching back, reconnecting) before asking again. */
@@ -158,6 +161,7 @@ object AddonChannels {
         val failed = java.util.concurrent.atomic.AtomicInteger()
         val firstError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         val gate = Semaphore(PARALLEL)
+        val fullPage = FullPage()
         // Pages are written to [out] as they arrive (under [writeLock], genres in parallel), and
         // [onProgress] hears the running total: the caller snapshots the file and rebuilds the
         // channel list from it, so a long list appears in the guide instead of all at once at the end.
@@ -185,7 +189,7 @@ object AddonChannels {
                 async {
                     gate.withPermit {
                         val result = runCatching {
-                            readAll(pl, genre, seenTotal, limit = limit) { page -> emit(genre, page) }
+                            readAll(pl, genre, seenTotal, limit = limit, fullPage = fullPage) { page -> emit(genre, page) }
                         }
                         result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; failed.incrementAndGet(); firstError.compareAndSet(null, it) }
                     }
@@ -437,10 +441,20 @@ object AddonChannels {
         return (0 until g.length()).mapNotNull { g.optString(it).trim().ifBlank { null } }.distinct()
     }
 
-    /** Every page of one group (or of the whole list): until a page is empty or brings nothing new. */
+    /**
+     * The fullest page a list has answered with, shared by its groups. A page the server cut off is about
+     * that full, so one with less than half of it is the last, and the empty page after it need not be asked
+     * for. That empty page used to double the requests of a list with many small groups.
+     */
+    internal class FullPage {
+        private val most = java.util.concurrent.atomic.AtomicInteger()
+        fun isLast(size: Int): Boolean = size * 2 < most.getAndUpdate { maxOf(it, size) }
+    }
+
+    /** Every page of one group (or of the whole list): until a page is the last, is empty or brings nothing new. */
     private suspend fun readAll(
         pl: PlaylistSource, genre: String?, seenTotal: MutableSet<String>, date: String? = null,
-        limit: Int? = null, onPage: (List<Meta>) -> Unit = {}
+        limit: Int? = null, fullPage: FullPage = FullPage(), onPage: (List<Meta>) -> Unit = {}
     ): List<Meta> {
         val list = ArrayList<Meta>()
         val seen = HashSet<String>()
@@ -483,7 +497,7 @@ object AddonChannels {
                 pageMetas += meta
             }
             if (pageMetas.isNotEmpty()) onPage(pageMetas)
-            if (metas.length() == 0 || added == 0 || seenTotal.size >= MAX_CHANNELS) break
+            if (metas.length() == 0 || added == 0 || seenTotal.size >= MAX_CHANNELS || fullPage.isLast(metas.length())) break
             skip += metas.length()
         }
         return list
@@ -559,6 +573,7 @@ object AddonChannels {
         val shows = HashMap<String, java.util.TreeMap<Long, Show>>()
         var answered = 0
         var lastError: Throwable? = null
+        val fullPage = FullPage()
         var emptyAhead = 0
         var days = 0
         while (d < toMs && days < MAX_GUIDE_DAYS) {
@@ -610,7 +625,7 @@ object AddonChannels {
                         )
                     }
                 }
-                if (newIds == 0) break
+                if (newIds == 0 || fullPage.isLast(metas.length())) break
                 skip += metas.length()
             }
             if (gotDay) answered++
@@ -786,6 +801,8 @@ object AddonChannels {
     /** Request times per add-on server (last minute), and when a server that said "too many" may be asked again. */
     private val recent = ConcurrentHashMap<String, ArrayDeque<Long>>()
     private val holdUntil = ConcurrentHashMap<String, Long>()
+    /** Servers that said "too many requests": they get the slow rate from then on. */
+    private val slowed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val gates = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
 
     private fun hostOf(url: String): String =
@@ -813,7 +830,7 @@ object AddonChannels {
                 val q = recent.getOrPut(host) { ArrayDeque() }
                 val wait = synchronized(q) {
                     while (q.isNotEmpty() && now - q.first() >= 60_000L) q.removeFirst()
-                    if (q.size < BACKGROUND_PER_MINUTE) { q.addLast(now); 0L } else q.first() + 60_000L - now + 50
+                    if (q.size < (if (SLOW_SERVER in host || host in slowed) SLOW_PER_MINUTE else FAST_PER_MINUTE)) { q.addLast(now); 0L } else q.first() + 60_000L - now + 50
                 }
                 if (wait <= 0) return
                 kotlinx.coroutines.delay(wait)
@@ -838,6 +855,7 @@ object AddonChannels {
             } catch (e: TooManyRequests) {
                 val wait = ((e.retryAfterSec ?: 20L).coerceIn(5L, 60L)) * 1000L
                 holdUntil[host] = System.currentTimeMillis() + wait
+                slowed += host
                 if (!background || ++busyTries > 3) throw e
                 LiveTvLoadReport.add("Add-on at $host: asked too often, waiting ${wait / 1000} s")
             } catch (e: kotlinx.coroutines.CancellationException) {

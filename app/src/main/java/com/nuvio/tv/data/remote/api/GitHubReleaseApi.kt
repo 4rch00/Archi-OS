@@ -9,6 +9,13 @@ import retrofit2.http.Query
 
 interface GitHubReleaseApi {
 
+    /** Archi OS releases, by the repository's number: that stays the same when the repository is renamed. */
+    @GET("repositories/1511286193/releases")
+    suspend fun getArchiReleases(@Query("per_page") perPage: Int = 100): Response<List<GitHubReleaseDto>>
+
+    @GET("repositories/1511286193/releases/tags/{tag}")
+    suspend fun getArchiReleaseByTag(@Path("tag") tag: String): Response<GitHubReleaseDto>
+
     @GET("repos/{owner}/{repo}/releases/latest")
     suspend fun getLatestRelease(
         @Path("owner") owner: String,

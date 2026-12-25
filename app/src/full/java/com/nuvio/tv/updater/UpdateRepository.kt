@@ -31,12 +31,9 @@ class UpdateRepository @Inject constructor(
             return runCatching { latestTestBuild(channel) }
         }
         return runCatching {
-            val owner = BuildConfig.GITHUB_OWNER
-            val repo = BuildConfig.GITHUB_REPO
-
             // Windows, TV and phone share one repository, so the newest release need not hold a TV
             // APK: look through the list on every channel. The selector drops pre-releases on Stable.
-            val response = gitHubReleaseApi.getReleases(owner = owner, repo = repo)
+            val response = gitHubReleaseApi.getArchiReleases()
             if (!response.isSuccessful) error("GitHub API error: ${response.code()}")
             val releases = response.body() ?: error("Empty GitHub release response")
             val releaseWithAsset = ReleaseSelector
