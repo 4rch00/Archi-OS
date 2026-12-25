@@ -1,7 +1,10 @@
 package com.nuvio.tv.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
+import com.nuvio.tv.core.player.VlcEngineManager
+import com.nuvio.tv.core.player.VlcEngineUiState
 import com.nuvio.tv.core.plugin.PluginManager
 import com.nuvio.tv.data.local.DeviceLocalPlayerPreferences
 import com.nuvio.tv.data.local.LibassRenderScale
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -54,8 +58,41 @@ class PlaybackSettingsViewModel @Inject constructor(
     private val pluginManager: PluginManager,
     private val torrentSettings: TorrentSettings,
     private val torrentService: TorrentService,
-    private val usenetSourceSettings: com.nuvio.tv.core.usenet.UsenetSourceSettings
+    private val usenetSourceSettings: com.nuvio.tv.core.usenet.UsenetSourceSettings,
+    private val vlcEngineManager: VlcEngineManager
 ) : ViewModel() {
+
+    val vlcEngineState: StateFlow<VlcEngineUiState> = vlcEngineManager.state
+    private var selectVlcAfterInstall = false
+
+    init {
+        vlcEngineManager.refresh()
+    }
+
+    fun refreshVlcEngineState() {
+        vlcEngineManager.refresh()
+        if (vlcEngineManager.state.value.installed && selectVlcAfterInstall) {
+            selectVlcAfterInstall = false
+            viewModelScope.launch {
+                playerSettingsDataStore.setInternalPlayerEngine(InternalPlayerEngine.VLC_PLAYER)
+            }
+        }
+    }
+
+    fun installVlcEngine(selectAfterInstall: Boolean = true) {
+        if (vlcEngineManager.state.value.installed) {
+            if (selectAfterInstall) {
+                viewModelScope.launch {
+                    setInternalPlayerEngine(InternalPlayerEngine.VLC_PLAYER)
+                }
+            }
+            return
+        }
+        selectVlcAfterInstall = selectVlcAfterInstall || selectAfterInstall
+        viewModelScope.launch {
+            vlcEngineManager.downloadAndInstall()
+        }
+    }
 
     val playerSettings: Flow<PlayerSettings> = playerSettingsDataStore.playerSettings
     val transparentLetterbox: Flow<Boolean> = deviceLocalPlayerPreferences.transparentLetterbox
@@ -103,6 +140,14 @@ class PlaybackSettingsViewModel @Inject constructor(
     }
 
     suspend fun setInternalPlayerEngine(engine: InternalPlayerEngine) {
+        if (engine == InternalPlayerEngine.VLC_PLAYER) {
+            val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                vlcEngineManager.loadForUse()
+            }
+            if (loaded.isFailure) return
+        } else {
+            selectVlcAfterInstall = false
+        }
         playerSettingsDataStore.setInternalPlayerEngine(engine)
     }
 

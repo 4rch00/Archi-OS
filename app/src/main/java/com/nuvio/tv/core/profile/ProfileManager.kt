@@ -15,9 +15,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.io.File
 import javax.inject.Inject
@@ -46,8 +47,10 @@ class ProfileManager @Inject constructor(
         }
         .stateIn(scope, SharingStarted.Eagerly, 1)
 
-    val activeProfileReady: StateFlow<Boolean> = profileDataStore.activeProfileId
-        .map { true }
+    /** True once [activeProfileId] holds the saved profile, not the placeholder it starts with. */
+    val activeProfileReady: StateFlow<Boolean> = combine(profileDataStore.activeProfileId, activeProfileId) { saved, active ->
+        saved == active
+    }.filter { it }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
     val hasEverSelectedProfile: StateFlow<Boolean> = profileDataStore.hasEverSelectedProfile
@@ -166,13 +169,17 @@ class ProfileManager @Inject constructor(
 
         VpnPlaybackProtection.removeUserProfile(profileId)
         factory.clearProfile(profileId)
+        com.nuvio.tv.data.local.HomeSnapshotFiles.clear(context.cacheDir, profileId)
 
         val suffixWithExtension = "_p${profileId}.preferences_pb"
         val dataStoreDir = File(context.filesDir, "datastore")
         if (dataStoreDir.exists()) {
             dataStoreDir.listFiles()?.forEach { file ->
                 // Shadow copies too: a store that fails to parse is restored from its .bak.
-                if (file.name.endsWith(suffixWithExtension) || file.name.endsWith("$suffixWithExtension.bak")) {
+                if (file.name.endsWith(suffixWithExtension) ||
+                    file.name.endsWith("$suffixWithExtension.bak") ||
+                    file.name.endsWith("$suffixWithExtension.bak.tmp") ||
+                    file.name.endsWith("$suffixWithExtension.bak.previous")) {
                     file.delete()
                 }
             }

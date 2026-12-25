@@ -48,6 +48,7 @@ object ApkInstaller {
         background: Boolean,
         withDexMetadata: Boolean = true
     ) {
+        UpdateApkVerifier.verify(context, apkFile).getOrThrow()
         val packageInstaller = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -59,7 +60,11 @@ object ApkInstaller {
             }
         }
         val dexMetadata = if (withDexMetadata) {
-            UpdateDexMetadata.extract(apkFile, Build.VERSION.SDK_INT, File(apkFile.parentFile, "update.dm"))
+            val temp = File(
+                context.cacheDir,
+                "update-dm-${System.nanoTime()}.dm"
+            )
+            UpdateDexMetadata.extract(apkFile, Build.VERSION.SDK_INT, temp)
         } else {
             null
         }
@@ -92,6 +97,7 @@ object ApkInstaller {
      * offers to open it again.
      */
     fun launchSystemInstaller(context: Context, apkFile: File) {
+        UpdateApkVerifier.verify(context, apkFile).getOrThrow()
         UpdateRelaunchReceiver.cancelReopen(context)
         val authority = "${BuildConfig.APPLICATION_ID}.fileprovider"
         val uri = FileProvider.getUriForFile(context, authority, apkFile)

@@ -327,6 +327,8 @@ internal fun PlayerRuntimeController.observeSubtitleSettings() {
             val resolvedInternalPlayerEngine = when {
                 clearKeysNeedExoPlayer -> InternalPlayerEngine.EXOPLAYER
                 currentClearKeys != null && chosenEngine == InternalPlayerEngine.VLC_PLAYER -> InternalPlayerEngine.EXOPLAYER
+                chosenEngine == InternalPlayerEngine.VLC_PLAYER &&
+                    !com.nuvio.tv.core.player.VlcEngineRuntime.isInstalled(context) -> InternalPlayerEngine.EXOPLAYER
                 else -> chosenEngine
             }
             val resolvedAudioAmplificationDb = when {
@@ -600,6 +602,21 @@ internal fun PlayerRuntimeController.loadSavedProgressFor(season: Int?, episode:
             watchProgressRepository.getProgress(progressContentId!!, profileId).firstOrNull()
         }
         val progress = newerServerProgress(local)
+        if (!isCloudLibraryPlayback) {
+            progressContentId?.let { id ->
+                playbackProgressSampleTracker.seedTrustedDuration(
+                    progressMediaKey(
+                        profileId = profileId,
+                        parentContentId = id,
+                        parentContentType = contentType ?: "movie",
+                        videoId = currentVideoId,
+                        season = season ?: currentSeason,
+                        episode = episode ?: currentEpisode
+                    ),
+                    progress?.duration ?: 0L
+                )
+            }
+        }
 
         progress?.let { saved ->
 
@@ -652,6 +669,24 @@ internal suspend fun PlayerRuntimeController.loadSavedProgressSuspend(season: In
         watchProgressRepository.getProgress(progressContentId!!, profileId).firstOrNull()
     }
     val progress = newerServerProgress(local)
+    if (!isCloudLibraryPlayback) {
+        progressContentId?.let { id ->
+            val mediaKey = progressMediaKey(
+                profileId = profileId,
+                parentContentId = id,
+                parentContentType = contentType ?: "movie",
+                videoId = currentVideoId,
+                season = season ?: currentSeason,
+                episode = episode ?: currentEpisode
+            )
+            val seededDuration = progress?.duration ?: 0L
+            // initializePlayer() resets the tracker for the new session; carry the saved
+            // duration across that reset so an early ENDED can still be judged against it.
+            pendingProgressSeedMediaKey = mediaKey
+            pendingProgressSeedDurationMs = seededDuration
+            playbackProgressSampleTracker.seedTrustedDuration(mediaKey, seededDuration)
+        }
+    }
 
     progress?.let { saved ->
         if (saved.isInProgress()) {

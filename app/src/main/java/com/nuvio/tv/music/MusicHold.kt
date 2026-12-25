@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -176,6 +178,7 @@ internal fun MusicChoiceOverlay(
     ) {
         Column(
             Modifier
+                .padding(vertical = 24.dp)
                 .width(420.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(MusicPalette.surface)
@@ -199,7 +202,12 @@ internal fun MusicChoiceOverlay(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 choices.forEachIndexed { index, choice ->
                     MusicChoiceRow(
                         choice = choice,

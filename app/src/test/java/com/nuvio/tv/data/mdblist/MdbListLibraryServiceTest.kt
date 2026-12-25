@@ -70,6 +70,8 @@ class MdbListLibraryServiceTest {
             itemsByList = mapOf(MDBLIST_WATCHLIST_KEY to emptyList()),
             hiddenListKeys = setOf(MDBLIST_TEST_LIST_KEY)
         ))
+        // seedLibrary writes disk only. Observe the loaded profile.
+        h.repository.ensureLoaded()
         val service = h.libraryService(backgroundScope)
         assertEquals(listOf(MDBLIST_WATCHLIST_KEY), service.tabs.first().map { it.key })
         assertEquals(listOf(MdbListLibraryListOption(MDBLIST_TEST_LIST_KEY, "Favourites", false)), service.listOptions.first())
@@ -250,6 +252,8 @@ class MdbListLibraryServiceTest {
             externalLists = listOf(MdbListExternalList(9, "IMDb Top", "imdb")),
             hiddenListKeys = setOf("mdblist:external:9")
         ))
+        // seedLibrary writes disk only. Observe the loaded profile.
+        h.repository.ensureLoaded()
         val service = h.libraryService(backgroundScope)
         assertEquals(listOf(MDBLIST_WATCHLIST_KEY, MDBLIST_TEST_LIST_KEY), service.tabs.first().map { it.key })
         assertEquals(MdbListLibraryListOption("mdblist:external:9", "IMDb Top", false), service.listOptions.first().last())

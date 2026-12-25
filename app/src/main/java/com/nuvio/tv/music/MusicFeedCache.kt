@@ -30,8 +30,10 @@ internal object MusicFeedCache {
         encodeDefaults = true
     }
 
-    fun load(context: Context): CachedMusicFeed? = runCatching {
-        val file = File(context.filesDir, FILE_NAME)
+    private fun file(context: Context, slot: String) = File(context.filesDir, MusicAccountData.fileName(FILE_NAME, slot))
+
+    fun load(context: Context, slot: String): CachedMusicFeed? = runCatching {
+        val file = file(context, slot)
         if (!file.exists()) return null
         json.decodeFromString<CachedMusicFeed>(file.readText())
     }.getOrNull()
@@ -42,10 +44,11 @@ internal object MusicFeedCache {
         explore: List<MoodGenreSection>,
         account: Boolean,
         releases: List<HomeShelf> = emptyList(),
-        charts: List<HomeShelf> = emptyList()
+        charts: List<HomeShelf> = emptyList(),
+        slot: String
     ) {
         runCatching {
-            val file = File(context.filesDir, FILE_NAME)
+            val file = file(context, slot)
             val data = CachedMusicFeed(
                 home = home,
                 explore = explore,
@@ -59,6 +62,6 @@ internal object MusicFeedCache {
     }
 
     fun clear(context: Context) {
-        runCatching { File(context.filesDir, FILE_NAME).delete() }
+        runCatching { file(context, MusicAccountData.slot.value).delete() }
     }
 }

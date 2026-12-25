@@ -14,9 +14,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
@@ -36,7 +38,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
-import com.nuvio.tv.ui.screens.addon.addonManagerFocusRestorer
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -192,7 +193,7 @@ private class RemovalFixture(initial: List<FixtureRow>, var deferred: Boolean) {
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+@OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun AddonRemovalFixture(fixture: RemovalFixture) {
     val currentRows = fixture.rows
@@ -234,7 +235,7 @@ private fun AddonRemovalFixture(fixture: RemovalFixture) {
             onConfirmMove = {},
             onCancelMove = {},
             modifier = Modifier.fillMaxWidth().height(VIEWPORT_DP.dp)
-                .addonManagerFocusRestorer(pendingRequester = null, fallbackRequester = fallback),
+                .focusRestorer(fallback),
             scrollState = scroll,
             rowSpacing = SPACING_DP.dp,
             contentPadding = PaddingValues(0.dp),

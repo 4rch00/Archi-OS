@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -146,7 +147,8 @@ fun ModernHomeContent(
     scrollToTopTrigger: Int = 0,
     onRequestLazyCatalogLoad: (String) -> Unit = {},
     onRowItemFocusedCallback: (String, Int, Boolean) -> Unit = { _, _, _ -> },
-    blockLeftOnFirstExpandedItem: Boolean = false
+    blockLeftOnFirstExpandedItem: Boolean = false,
+    onPrefetchCatalogs: suspend (List<String>) -> Unit = {}
 ) {
     val onRowItemFocusedPassedDown = rememberUpdatedState(onRowItemFocusedCallback)
     val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
@@ -998,8 +1000,31 @@ fun ModernHomeContent(
                 mutableStateOf(Snapshot.withoutReadObservation { isRapidHorizontalNav.value })
             }
 
-            val heroSceneStateLambda = remember {
+            // A highlighted franchise: its next title's picture and its own words, instead of a movie's.
+            val franchiseHeroState = com.nuvio.tv.franchise.FranchiseHomeFocus.hero.collectAsState()
+            val franchiseHeroNow = remember {
                 {
+                    franchiseHeroState.value?.takeIf {
+                        activeRowKey.value == com.nuvio.tv.livetv.home.HomeLiveRow.FRANCHISES.key
+                    }?.let { hero ->
+                        HeroPreview(
+                            title = hero.title, logo = hero.logo, description = hero.line, contentTypeText = null,
+                            yearText = hero.meta, imdbText = null, genres = emptyList<String>().asStable(),
+                            poster = null, backdrop = hero.backdrop, imageUrl = hero.backdrop
+                        )
+                    }
+                }
+            }
+            val heroSceneStateLambda = remember(fullScreenBackdrop) {
+                franchise@{
+                    franchiseHeroNow()?.let { preview ->
+                        return@franchise ModernHeroSceneState(
+                            heroBackdrop = preview.backdrop, preview = preview, enrichmentActive = false,
+                            shouldPlayTrailer = false, trailerFirstFrameRendered = false, trailerUrl = null,
+                            trailerAudioUrl = null, trailerPlaybackKey = null, trailerMuted = true,
+                            fullScreenBackdrop = fullScreenBackdrop
+                        )
+                    }
                     val currentLive = currentLiveHeroSceneStateHolder.value
                     val isScrolling = isScrollInProgressHolder.value
                     val isRapidNav = isRapidHorizontalNavHolder.value
@@ -1169,11 +1194,13 @@ fun ModernHomeContent(
             HeroTitleBlock(
                 previewProvider = {
                     val state = heroSceneStateLambda()
-                    if (isRapidHorizontalNav.value || state.enrichmentActive) null
+                    val franchise = franchiseHeroNow()
+                    if (franchise != null) franchise
+                    else if (isRapidHorizontalNav.value || state.enrichmentActive) null
                     else state.preview
                 },
                 enrichmentActive = {
-                    if (isRapidHorizontalNav.value) false
+                    if (isRapidHorizontalNav.value || franchiseHeroNow() != null) false
                     else heroSceneStateLambda().enrichmentActive
                 },
                 portraitMode = !useLandscapePosters,
@@ -1250,6 +1277,7 @@ fun ModernHomeContent(
                 onContinueWatchingClick = onContinueWatchingClick,
                 onContinueWatchingOptions = onContinueWatchingOptionsLambda,
                 onRequestLazyCatalogLoad = stableOnRequestLazyCatalogLoad,
+                onPrefetchCatalogs = onPrefetchCatalogs,
                 onBackdropInteraction = onBackdropInteractionLambda,
                 onItemFocus = stableOnItemFocus,
                 onPreloadAdjacentItem = stableOnPreloadAdjacentItem,

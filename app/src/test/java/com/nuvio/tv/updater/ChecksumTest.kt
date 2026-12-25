@@ -31,8 +31,20 @@ class ChecksumTest {
 
     @Test
     fun matchesOnlyWhenEqualOrNothingExpected() {
-        assertTrue(Checksum.matches(null, hex))
+        assertFalse(Checksum.matches(null, hex))
         assertTrue(Checksum.matches(hex.uppercase(), hex))
         assertFalse(Checksum.matches("0".repeat(64), hex))
+        assertFalse(Checksum.matches("not-a-sha", hex))
+    }
+
+    @Test
+    fun hashesFileContents() {
+        val file = java.nio.file.Files.createTempFile("checksum-test", ".bin").toFile()
+        try {
+            file.writeBytes(ByteArray(0))
+            assertTrue(Checksum.matches(hex, Checksum.sha256(file)!!))
+        } finally {
+            file.delete()
+        }
     }
 }

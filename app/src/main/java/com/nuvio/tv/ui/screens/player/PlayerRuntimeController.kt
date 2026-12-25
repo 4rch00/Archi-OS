@@ -58,15 +58,18 @@ import com.nuvio.tv.domain.repository.StreamRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.nuvio.tv.core.util.withAppLocale
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -564,6 +567,12 @@ class PlayerRuntimeController(
     internal val saveThresholdMs = 5000L
     internal var hasMarkedCurrentEpisodeCompleted: Boolean = false
     internal var lastKnownDuration: Long = 0L
+    internal var playbackProgressSessionId: Long = 0L
+    internal var pendingProgressSeedMediaKey: String? = null
+    internal var pendingProgressSeedDurationMs: Long = 0L
+    internal val playbackProgressSampleTracker = PlaybackProgressSampleTracker()
+    internal val playbackProgressWriteCoordinator = PlaybackProgressWriteCoordinator()
+    internal val playbackProgressStateLock = Any()
 
     internal var playbackStartedForParentalGuide = false
     internal var hasRenderedFirstFrame = false
@@ -982,18 +991,22 @@ class PlayerRuntimeController(
 
     private fun observeStreamBadgeSettings() {
         scope.launch {
-            streamBadgeSettingsDataStore.settings.collect { settings ->
+            streamBadgeSettingsDataStore.settings.collectLatest { settings ->
+                // Optional badge rules can be expensive to compile on older TVs.
+                val filters = if (settings.showInPlayer) {
+                    withContext(Dispatchers.Default) {
+                        StreamBadgeMatcher.compile(settings.rules.forPlayer(settings.playerBadgeSource))
+                    }
+                } else {
+                    emptyList()
+                }
                 _uiState.update {
                     it.copy(
                         showFileSizeBadges = settings.showFileSizeBadges,
                         showAddonLogo = settings.showAddonLogo,
                         streamBadgePlacement = settings.badgePlacement,
                         showPlayerBadges = settings.showInPlayer,
-                        playerBadgeFilters = if (settings.showInPlayer) {
-                            StreamBadgeMatcher.compile(settings.rules.forPlayer(settings.playerBadgeSource))
-                        } else {
-                            emptyList()
-                        }
+                        playerBadgeFilters = filters
                     )
                 }
             }

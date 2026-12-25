@@ -956,6 +956,21 @@
     <string name="playback_engine_exoplayer_desc">Best compatibility with current Nuvio features.</string>
     <string name="playback_engine_mvplayer_desc">Uses libmpv with Nuvio OSD controls. Experimental.</string>
     <string name="playback_engine_vlc_desc">libVLC for movies, series and add-on streams. OneTube and Live TV use their own players.</string>
+    <string name="playback_engine_vlc_desc_download">Requires the optional VLC engine add-on (about 20 MB).</string>
+    <string name="playback_engine_vlc_not_installed_fallback">VLC engine isn\'t installed. Using ExoPlayer instead.</string>
+    <string name="playback_vlc_engine_title">VLC engine</string>
+    <string name="playback_vlc_engine_download_sub">Optional add-on required for the VLC player (about 20 MB).</string>
+    <string name="playback_vlc_engine_download_value">Download</string>
+    <string name="playback_vlc_engine_downloading_value">Downloading</string>
+    <string name="playback_vlc_engine_installing_value">Installing</string>
+    <string name="playback_vlc_engine_retry_value">Retry</string>
+    <string name="playback_vlc_engine_downloading_progress">Downloading the VLC engine\u2026 %1$d%%</string>
+    <string name="playback_vlc_engine_dialog_subtitle">VLC is an optional player engine. Download the VLC engine add-on to use it.</string>
+    <string name="playback_vlc_engine_dialog_downloading">Downloading the VLC engine\u2026</string>
+    <string name="playback_vlc_engine_dialog_installing">Finish installing the VLC engine in the system installer, then return here.</string>
+    <string name="playback_vlc_engine_dialog_installed">The VLC engine is installed. Select Use VLC to switch to it.</string>
+    <string name="playback_vlc_engine_download_button">Download &amp; install</string>
+    <string name="playback_vlc_engine_use_button">Use VLC</string>
 
     <string name="video_section">Video</string>
     <string name="playback_true_black_letterbox">True black bars</string>
@@ -2391,6 +2406,9 @@
     <string name="curio_level_title_7">Cinephile</string>
     <string name="curio_level_title_8">Curio connoisseur</string>
     <string name="curio_level_title_9">Couch legend</string>
+    <string name="profile_level_title_8">Couch connoisseur</string>
+    <string name="profile_stats_open">Watch stats &amp; level</string>
+    <string name="profile_stats_open_hint">Level, watch time and genres from this profile\'s history</string>
 
     <string name="player_next_episode_prompt_no">No, return to details</string>
     <string name="player_post_play_because">Because you watched %1$s</string>

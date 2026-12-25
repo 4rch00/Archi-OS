@@ -70,4 +70,34 @@ class LiveTvGroupSortTest {
     fun `picking the other playlist sorts that one too`() {
         assertEquals(listOf("Bravo", "Yankee"), titlesFor("two"))
     }
+
+    @Test fun rowOnlyMatchesGuideSelectionIncludingCopiesHiddenAndMissingGroups() {
+        val user = LiveUserState(
+            favorites = listOf("a1", "b1"), recent = listOf("a2", "b2"),
+            hiddenGroups = setOf("Yankee"), channelCopies = mapOf("Zebra" to listOf("b2"))
+        )
+        val settings = LiveTvSettings(sequentialNumbers = true)
+        val snapshot = liveTvChannelVisibility(channels, user, settings)
+        for (group in listOf("Zebra", "missing", "Yankee", "Bravo",
+            com.nuvio.tv.livetv.model.ChannelGroup.ALL,
+            com.nuvio.tv.livetv.model.ChannelGroup.RECENT,
+            com.nuvio.tv.livetv.model.ChannelGroup.FAVORITES)) {
+            val full = buildUi(channels, user, settings, group, "", true, exactGroup = true)
+            val row = buildUi(channels, user, settings, group, "", true,
+                exactGroup = true, rowVisibility = snapshot, rowOnly = true)
+            assertEquals(group, full.channels, row.channels)
+        }
+    }
+
+    @Test fun pagedNumbersAndKeyLookupSurviveEvictionAndDisjointRanges() {
+        val source = List(2500) { channel(it.toString(), "one", "group") }
+        val ranges = GuideGroupPages.RangeList(source, intArrayOf(0, 42, 700, 900), 1800)
+        val list = numberedChannels(ranges)
+        for (i in listOf(0, 63, 64, 699, 700, 1799, 0)) {
+            assertEquals(i + 1, list[i].number)
+            assertEquals((if (i < 700) i + 42 else i + 200).toString(), list[i].key)
+            assertEquals(i, list.positionOfKey(list[i].key))
+        }
+        assertEquals(-1, list.positionOfKey("850"))
+    }
 }

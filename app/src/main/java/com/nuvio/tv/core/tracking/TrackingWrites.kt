@@ -26,7 +26,11 @@ enum class TrackingListStatus(val wireValue: String) {
 
 data class TrackingHistoryItem(
     val media: TrackingMediaReference,
-    val watchedAtEpochMs: Long? = null
+    val watchedAtEpochMs: Long? = null,
+    /** Session id for providers that keep rewatches as sessions beside the canonical history. */
+    val rewatchId: Long? = null,
+    /** Whether this mark records a repeat viewing (Simkl sends is_rewatch / allow_rewatch). */
+    val isRewatch: Boolean = false
 ) {
     /**
      * Whether this mark describes a whole series rather than something that was watched.

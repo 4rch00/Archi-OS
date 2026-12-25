@@ -11,6 +11,9 @@ import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.WatchProgressSource
 import com.nuvio.tv.data.local.WatchProgressPreferences
 import com.nuvio.tv.data.local.WatchedItemsPreferences
+import com.nuvio.tv.data.local.isMalformedProgressSample
+import com.nuvio.tv.data.local.isRemoteSyncableProgress
+import com.nuvio.tv.data.local.resolveNonSyncableProgressWrite
 import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.mediaserver.ServerWatchMark
 import com.nuvio.tv.data.mediaserver.ServerWatched
@@ -323,7 +326,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
             for (candidateId in idCandidates) {
                 val result = withTimeoutOrNull(3500) {
                     metaRepository.getMetaFromPrimaryAddon(type = type, id = candidateId)
-                        .first { it !is NetworkResult.Loading }
+                        .firstOrNull { it !is NetworkResult.Loading }
                 } ?: continue
 
                 val meta = (result as? NetworkResult.Success)?.data ?: continue
@@ -832,50 +835,68 @@ class WatchProgressRepositoryImpl @Inject constructor(
         profileId: Int,
         syncRemote: Boolean
     ) {
+        if (isMalformedProgressSample(progress)) return
         if (progress.contentType.equals("series", ignoreCase = true) ||
             progress.contentType.equals("tv", ignoreCase = true)) {
             traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
         }
         val progressKey = progressKey(progress)
+        // Position-only recovery (unknown duration, no valid explicit percentage) is kept local.
+        // It may reuse a known duration, but must not replace newer local progress or a manual
+        // completion made at the same or a later time. Normal syncable writes follow upstream.
+        var effectiveProgress = progress
+        if (!isRemoteSyncableProgress(effectiveProgress)) {
+            val existing = runCatching {
+                watchProgressPreferences.getAllRawEntries(profileId)[progressKey]
+            }.getOrNull()
+            val resolved = resolveNonSyncableProgressWrite(progress, existing)
+            if (resolved == null) {
+                Log.d(TAG, "Skipping invalid/position-only progress over newer state for $progressKey")
+                return
+            }
+            effectiveProgress = resolved
+        }
+        val canSyncRemoteProgress = isRemoteSyncableProgress(effectiveProgress)
         val shouldPushRemote = syncRemote &&
+            canSyncRemoteProgress &&
             authManager.isAuthenticated &&
             remoteProgressWriteDeduplicator.shouldSend(
                 profileId = profileId,
                 progressKey = progressKey,
-                progress = progress,
+                progress = effectiveProgress,
                 nowMs = SystemClock.elapsedRealtime()
             )
-        if (syncRemote) {
-            mutationStore.queueProgressUpserts(mapOf(progressKey to progress), profileId)
+        if (syncRemote && canSyncRemoteProgress) {
+            mutationStore.queueProgressUpserts(mapOf(progressKey to effectiveProgress), profileId)
         }
-        if (profileManager.activeProfileId.value == profileId) {
-            activeProgressProvider()?.applyOptimisticProgress(progress, quiet = !syncRemote)
+        if (profileManager.activeProfileId.value == profileId && canSyncRemoteProgress) {
+            activeProgressProvider()?.applyOptimisticProgress(effectiveProgress, quiet = !syncRemote)
         }
-        watchProgressPreferences.saveProgress(progress, profileId = profileId)
+        watchProgressPreferences.saveProgress(effectiveProgress, profileId = profileId)
 
         if (shouldPushRemote) {
             syncScope.launch(NonCancellable) {
-                watchProgressSyncService.pushSingleToRemote(progressKey, progress, profileId)
+                watchProgressSyncService.pushSingleToRemote(progressKey, effectiveProgress, profileId)
                     .onFailure { error ->
                         Log.w(TAG, "Failed single progress push; pending mutation retained", error)
                         triggerRemoteSync(profileId)
                     }
             }
-        } else if (syncRemote && authManager.isAuthenticated) {
+        } else if (syncRemote && canSyncRemoteProgress && authManager.isAuthenticated) {
             triggerRemoteSync(profileId)
         }
 
-        if (progress.isCompleted()) {
-            val watchedItem = progress.toWatchedItem()
+        if (effectiveProgress.isCompleted()) {
+            val watchedItem = effectiveProgress.toWatchedItem()
             watchedItemsPreferences.markAsWatched(watchedItem, profileId = profileId)
-            if (syncRemote) {
+            if (syncRemote && canSyncRemoteProgress) {
                 mutationStore.queueWatchedUpserts(listOf(watchedItem), profileId)
             }
-            if (syncRemote && authManager.isAuthenticated) {
+            if (syncRemote && canSyncRemoteProgress && authManager.isAuthenticated) {
                 triggerWatchedItemsSync(listOf(watchedItem), profileId = profileId)
             }
             if (profileManager.activeProfileId.value == profileId) {
-                optimisticContinueWatchingUpdates.tryEmit(progress)
+                optimisticContinueWatchingUpdates.tryEmit(effectiveProgress)
             }
         }
     }
@@ -883,26 +904,30 @@ class WatchProgressRepositoryImpl @Inject constructor(
     override suspend fun saveProgressBatch(progressList: List<WatchProgress>, syncRemote: Boolean) {
         if (progressList.isEmpty()) return
         val profileId = profileManager.activeProfileId.value
-        if (syncRemote) {
+        // Local storage performs the single indexed guard pass atomically under its lock and
+        // returns only accepted/effective entries. Rejected records must never reach the outgoing
+        // mutation queue or optimistic provider state.
+        // Publish only the final accepted state per key, including for watched mutations.
+        val appliedProgress = watchProgressPreferences.saveProgressBatch(progressList, profileId = profileId)
+            .associateBy(::progressKey).values
+        val syncableProgress = appliedProgress.filter(::isRemoteSyncableProgress)
+        if (syncRemote && syncableProgress.isNotEmpty()) {
             mutationStore.queueProgressUpserts(
-                progressList.associateBy(::progressKey),
+                syncableProgress.associateBy(::progressKey),
                 profileId
             )
-        }
-        if (syncRemote) {
             if (profileManager.activeProfileId.value == profileId) {
                 activeProgressProvider()?.let { provider ->
-                    progressList.forEach { progress -> provider.applyOptimisticProgress(progress, quiet = false) }
+                    syncableProgress.forEach { progress -> provider.applyOptimisticProgress(progress, quiet = false) }
                 }
             }
         }
-        watchProgressPreferences.saveProgressBatch(progressList, profileId = profileId)
 
-        if (syncRemote && authManager.isAuthenticated) {
+        if (syncRemote && syncableProgress.isNotEmpty() && authManager.isAuthenticated) {
             triggerRemoteSync(profileId = profileId)
         }
 
-        val completedWatchedItems = progressList
+        val completedWatchedItems = appliedProgress
             .filter { it.isCompleted() }
             .map { progress -> progress.toWatchedItem() }
         if (completedWatchedItems.isNotEmpty()) {
@@ -914,6 +939,18 @@ class WatchProgressRepositoryImpl @Inject constructor(
                 triggerWatchedItemsSync(completedWatchedItems, profileId = profileId)
             }
         }
+    }
+
+    /**
+     * Metadata-only Home enrichment path: updates display fields on existing rows for the
+     * originating [profileId] without touching watch state or triggering sync.
+     */
+    suspend fun updateProgressMetadata(
+        progressList: List<WatchProgress>,
+        profileId: Int = profileManager.activeProfileId.value
+    ) {
+        if (progressList.isEmpty()) return
+        watchProgressPreferences.updateProgressMetadata(progressList, profileId = profileId)
     }
 
     override suspend fun removeProgress(contentId: String, season: Int?, episode: Int?) {

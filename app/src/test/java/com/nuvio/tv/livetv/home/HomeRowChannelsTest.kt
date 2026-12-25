@@ -29,6 +29,13 @@ class HomeRowChannelsTest {
     private fun channel(key: String, group: String = "g", number: Int = 1) =
         LiveChannel(key, "p", "Playlist", key, null, null, null, group, group, number, "https://example.test/$key")
 
+    @Test fun largeCarouselCanPageUnlessMembershipOrOrderingRequiresAllPairs() {
+        val channels = List(35_000) { channel(it.toString()) }
+        org.junit.Assert.assertEquals(200, homeGuideKeys(channels, false, "number").size)
+        org.junit.Assert.assertEquals(35_000, homeGuideKeys(channels, true, "number").size)
+        org.junit.Assert.assertEquals(35_000, homeGuideKeys(channels, false, "ending").size)
+    }
+
     private class Counted(private val data: List<LiveChannel>) : AbstractList<LiveChannel>() {
         val reads = AtomicInteger()
         val thread = AtomicReference<Thread>()
@@ -229,7 +236,12 @@ class HomeRowChannelsTest {
         runCurrent()
         val replacement = channel("a", number = 42).copy(name = "Renamed", logo = "https://example.test/logo")
         f.channels.value = listOf(replacement); runCurrent()
-        assertSame(replacement, f.current().first.single())
+        val currentFirst = f.current().first.single()
+        assertEquals("Renamed", currentFirst.name)
+        assertEquals("https://example.test/logo", currentFirst.logo)
+        // Favorites number from one in their displayed order even before the global setting.
+        assertEquals(1, currentFirst.number)
+        assertSame(replacement, f.channels.value.single())
         f.settings.value = f.settings.value.copy(sequentialNumbers = true); runCurrent()
         assertEquals(1, f.current().first.single().number)
         assertEquals(f.expected(), f.current().first)
@@ -296,5 +308,68 @@ class HomeRowChannelsTest {
             withTimeout(5_000) { row.first() }
             assertNotSame(caller, channels.thread.get())
         } finally { owner.cancel() }
+    }
+
+    @Test
+    fun `a custom group keeps its channels and guide listings on Home`() = runTest {
+        val f = Fixture(this)
+        val groupId = "custom:test"
+        f.user.value = f.user.value.copy(
+            customGroups = listOf(CustomGroup(groupId, "My channels", listOf("c")))
+        )
+        f.settings.value = f.settings.value.copy(
+            homeRowSource = groupId,
+            homeRowHidePlaceholders = true
+        )
+        runCurrent()
+
+        val (selected, settings) = f.current()
+        assertEquals(listOf("c"), selected.map { it.key })
+        val current = EpgProgram(0, 60_000, "Current show")
+        val next = EpgProgram(60_000, 120_000, "Next show")
+        val row = HomeLiveRow(
+            "row", HomeLiveRow.KIND_CHANNELS, groupId,
+            sort = settings.homeRowSort, hidePlaceholders = settings.homeRowHidePlaceholders
+        )
+        val card = buildHomeRowWindow(
+            row, selected, selected.size, mapOf("c" to listOf(current, next)),
+            emptySet(), 90_000, 1, false
+        ).entries.single()
+        assertEquals("c", card.channel.key)
+        assertEquals(current.copy(startMs = 60_000, stopMs = 120_000), card.now)
+        assertEquals(next.copy(startMs = 120_000, stopMs = 180_000), card.next)
+    }
+
+    @Test
+    fun `a custom guide key is used for filtering and listing lookups on Home`() {
+        val spot = "a\ncopy:custom:test"
+        val copy = channel(spot)
+        val original = EpgProgram(0, 60_000, "Original guide")
+        val next = EpgProgram(60_000, 120_000, "Next show")
+        val row = HomeLiveRow(
+            "row", HomeLiveRow.KIND_CHANNELS, "custom:test", hidePlaceholders = true
+        )
+
+        val mapped = buildHomeRowWindow(
+            row, listOf(copy), 1, mapOf("a" to listOf(original, next)),
+            emptySet(), 30_000, 0, false, ChannelPlacement::baseKeyOf
+        )
+        val card = mapped.entries.single()
+        assertEquals(spot, card.channel.key)
+        assertEquals(original, card.now)
+        assertEquals(next, card.next)
+
+        // Indices follow the guide key, so a confirmed empty base key hides its copy.
+        val empty = buildHomeRowWindow(
+            row, listOf(copy), 1, emptyMap(), setOf("a"), 30_000, 0, false,
+            ChannelPlacement::baseKeyOf
+        )
+        assertTrue(empty.entries.isEmpty())
+
+        // This fork's repository mapping is the identity: copies read their own key directly.
+        val direct = buildHomeRowWindow(
+            row, listOf(copy), 1, mapOf(spot to listOf(original)), setOf("a"), 30_000, 0, false
+        )
+        assertEquals(original, direct.entries.single().now)
     }
 }

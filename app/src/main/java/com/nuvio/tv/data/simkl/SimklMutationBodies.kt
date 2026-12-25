@@ -41,8 +41,16 @@ fun buildSimklListMutationBody(
 
 fun buildSimklHistoryMutationBody(
     items: Collection<TrackingHistoryItem>,
+    isRewatch: Boolean = false,
     json: Json = SimklMutationJson
-): String = json.encodeToString(buildHistoryRequest(items, includeWatchedAt = true))
+): String = json.encodeToString(buildHistoryRequest(items, includeWatchedAt = true, isRewatch = isRewatch))
+
+/*
+ * Simkl applies `?allow_rewatch=yes` to the whole request and tries to detect repeats for every
+ * entry. A plain mark sharing that request must be pinned with `is_rewatch: false`, or a film or an
+ * already watched episode can silently become a rewatch session. Plain requests without any rewatch
+ * item keep omitting the field so their wire payload stays unchanged.
+ */
 
 fun buildSimklHistoryRemovalBody(
     items: Collection<TrackingMediaReference>,
@@ -50,7 +58,8 @@ fun buildSimklHistoryRemovalBody(
 ): String = json.encodeToString(
     buildHistoryRequest(
         items = items.map { media -> TrackingHistoryItem(media = media) },
-        includeWatchedAt = false
+        includeWatchedAt = false,
+        isRewatch = false
     )
 )
 
@@ -63,7 +72,7 @@ fun buildSimklScrobbleBody(
         event.media.episode?.season != null
     return json.encodeToString(
         SimklScrobbleRequestDto(
-            progress = event.progressPercent.clampAndRoundProgress(),
+            progress = event.progressPercent.clampAndRoundSimklProgress(),
             movie = media.takeIf { event.media.kind == TrackingMediaKind.MOVIE },
             show = media.takeIf {
                 event.media.kind == TrackingMediaKind.SHOW || usesTvStyleAnimeCoordinates
@@ -82,33 +91,65 @@ fun buildSimklScrobbleBody(
 
 private fun buildHistoryRequest(
     items: Collection<TrackingHistoryItem>,
-    includeWatchedAt: Boolean
+    includeWatchedAt: Boolean,
+    isRewatch: Boolean
 ): SimklHistoryMutationRequestDto {
+    val scopeRewatch = includeWatchedAt && (isRewatch || items.any(TrackingHistoryItem::isRewatch))
     val movies = items.filter { item -> item.media.kind == TrackingMediaKind.MOVIE }
         .map { item ->
+            val repeat = item.isRewatch || isRewatch
             item.media.toHistoryItemDto(
                 watchedAtEpochMs = item.watchedAtEpochMs.takeIf { includeWatchedAt },
-                includeWatchedAt = includeWatchedAt
+                includeWatchedAt = includeWatchedAt,
+                isRewatch = when {
+                    repeat -> true
+                    scopeRewatch -> false
+                    else -> null
+                },
+                rewatchId = item.rewatchId.takeIf { repeat || !includeWatchedAt }
             )
         }
     val shows = items.filter { item -> item.media.kind != TrackingMediaKind.MOVIE }
         .groupBy { item -> item.media.stableKey }
         .values
-        .map { matchingItems -> buildShowHistoryItem(matchingItems, includeWatchedAt) }
+        .map { matchingItems ->
+            buildShowHistoryItem(
+                items = matchingItems,
+                includeWatchedAt = includeWatchedAt,
+                requestRewatch = isRewatch,
+                scopeRewatch = scopeRewatch
+            )
+        }
     return SimklHistoryMutationRequestDto(movies = movies, shows = shows)
 }
 
 private fun buildShowHistoryItem(
     items: List<TrackingHistoryItem>,
-    includeWatchedAt: Boolean
+    includeWatchedAt: Boolean,
+    requestRewatch: Boolean,
+    scopeRewatch: Boolean
 ): SimklHistoryItemDto {
     val first = items.first()
     val parentMutation = items.lastOrNull { item -> item.media.episode == null }
+    val repeat = requestRewatch || items.all(TrackingHistoryItem::isRewatch)
+    // One show entry carries one flag and one optional session id; a mixed show group travels as
+    // plain watches and only names a session when every item agrees on the same non-null id.
+    val rewatchId = items.map(TrackingHistoryItem::rewatchId)
+        .distinct()
+        .singleOrNull()
+        ?.takeIf { repeat || !includeWatchedAt }
+    val showIsRewatch = when {
+        repeat -> true
+        scopeRewatch -> false
+        else -> null
+    }
     if (parentMutation != null) {
         return parentMutation.media.toHistoryItemDto(
             watchedAtEpochMs = parentMutation.watchedAtEpochMs.takeIf { includeWatchedAt },
             includeWatchedAt = includeWatchedAt,
-            status = if (includeWatchedAt) TrackingListStatus.COMPLETED.wireValue else null
+            status = if (includeWatchedAt) TrackingListStatus.COMPLETED.wireValue else null,
+            isRewatch = showIsRewatch,
+            rewatchId = rewatchId
         )
     }
 
@@ -137,7 +178,9 @@ private fun buildShowHistoryItem(
         includeWatchedAt = includeWatchedAt,
         episodes = flatEpisodes,
         seasons = seasons,
-        useTvdbAnimeSeasons = first.media.kind == TrackingMediaKind.ANIME && seasons.isNotEmpty()
+        useTvdbAnimeSeasons = first.media.kind == TrackingMediaKind.ANIME && seasons.isNotEmpty(),
+        isRewatch = showIsRewatch,
+        rewatchId = rewatchId
     )
 }
 
@@ -147,7 +190,9 @@ private fun TrackingMediaReference.toHistoryItemDto(
     status: String? = null,
     episodes: List<SimklEpisodeMutationDto> = emptyList(),
     seasons: List<SimklSeasonMutationDto> = emptyList(),
-    useTvdbAnimeSeasons: Boolean = false
+    useTvdbAnimeSeasons: Boolean = false,
+    isRewatch: Boolean? = null,
+    rewatchId: Long? = null
 ): SimklHistoryItemDto = SimklHistoryItemDto(
     title = title.nonBlankOrNull(),
     year = year,
@@ -156,7 +201,9 @@ private fun TrackingMediaReference.toHistoryItemDto(
     status = status,
     episodes = episodes,
     seasons = seasons,
-    useTvdbAnimeSeasons = useTvdbAnimeSeasons
+    useTvdbAnimeSeasons = useTvdbAnimeSeasons,
+    isRewatch = isRewatch,
+    rewatchId = rewatchId
 )
 
 private fun TrackingMediaReference.toScrobbleMediaDto(): SimklScrobbleMediaDto =
@@ -188,7 +235,7 @@ internal fun TrackingExternalIds.toSimklJsonObjectOrNull(): JsonObject? {
     return value.takeIf { it.isNotEmpty() }
 }
 
-private fun Double.clampAndRoundProgress(): Double =
+internal fun Double.clampAndRoundSimklProgress(): Double =
     round(coerceIn(0.0, 100.0) * 100.0) / 100.0
 
 private fun String?.nonBlankOrNull(): String? = this?.trim()?.takeIf(String::isNotEmpty)
@@ -256,7 +303,9 @@ private data class SimklHistoryItemDto(
     val status: String? = null,
     val episodes: List<SimklEpisodeMutationDto> = emptyList(),
     val seasons: List<SimklSeasonMutationDto> = emptyList(),
-    @SerialName("use_tvdb_anime_seasons") val useTvdbAnimeSeasons: Boolean = false
+    @SerialName("use_tvdb_anime_seasons") val useTvdbAnimeSeasons: Boolean = false,
+    @SerialName("is_rewatch") val isRewatch: Boolean? = null,
+    @SerialName("rewatch_id") val rewatchId: Long? = null
 )
 
 @Serializable

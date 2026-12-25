@@ -6,6 +6,7 @@ import androidx.media3.datasource.HttpDataSource
 import com.music.bitchord.data.model.Song
 import com.nuvio.tv.youtube.OneTubeStreamRefresh
 import io.mockk.mockk
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -15,6 +16,9 @@ import java.io.IOException
 class MusicStreamRecoveryTest {
     @Before
     fun reset() = OneTubeStreamRefresh.resetForTest()
+
+    @After
+    fun cleanup() = OneTubeStreamRefresh.resetForTest()
 
     private fun httpError(code: Int): PlaybackException {
         val http = HttpDataSource.InvalidResponseCodeException(
@@ -47,5 +51,17 @@ class MusicStreamRecoveryTest {
         assertFalse(OneTubeStreamRefresh.isRefused("VISIONOS"))
         MusicStreamRecovery.shouldRetry(song("abc"), httpError(403))
         assertTrue(OneTubeStreamRefresh.isRefused("VISIONOS"))
+    }
+
+    @Test
+    fun `music and OneTube attempt budgets stay independent for the same id`() {
+        val song = song("shared")
+        assertTrue(OneTubeStreamRefresh.takeAttempt("shared"))
+        assertTrue(OneTubeStreamRefresh.takeAttempt("shared"))
+        assertFalse(OneTubeStreamRefresh.takeAttempt("shared"))
+
+        assertTrue(MusicStreamRecovery.shouldRetry(song, httpError(403)))
+        assertTrue(MusicStreamRecovery.shouldRetry(song, httpError(403)))
+        assertFalse(MusicStreamRecovery.shouldRetry(song, httpError(403)))
     }
 }

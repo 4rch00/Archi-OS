@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class IntegrationSection { NAVIDROME, EMBY, WEBDAV, SOURCES, LASTFM, SPOTIFY, GEMINI }
+private enum class IntegrationSection { NAVIDROME, EMBY, WEBDAV, SOURCES, LASTFM, LIBREFM, SPOTIFY, LINKS, GEMINI }
 
 /** Where your music comes from: a side sheet of services, each opening its own settings. */
 @Composable
@@ -94,6 +96,10 @@ internal fun MusicIntegrationsScreen(
     val gemini by geminiViewModel.state.collectAsState()
     val spotifyWeb by MusicSpotifyWebSession.state.collectAsState()
     val webSync by MusicSpotifyWebSync.state.collectAsState()
+    val libreFm by MusicLibreFm.config.collectAsState()
+    val linkImport by MusicLinkImport.state.collectAsState()
+    var playlistLink by remember { mutableStateOf("") }
+    val linkImportFocus = remember { FocusRequester() }
     var spotifyWebMessage by remember { mutableStateOf<String?>(null) }
     val spotifyLoginLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
@@ -147,7 +153,9 @@ internal fun MusicIntegrationsScreen(
                 IntegrationSection.WEBDAV -> stringResource(R.string.music_integrations_webdav)
                 IntegrationSection.SOURCES -> stringResource(R.string.music_integrations_sources)
                 IntegrationSection.LASTFM -> stringResource(R.string.music_integrations_lastfm)
+                IntegrationSection.LIBREFM -> stringResource(R.string.music_librefm)
                 IntegrationSection.SPOTIFY -> stringResource(R.string.music_integrations_spotify)
+                IntegrationSection.LINKS -> stringResource(R.string.music_link_section)
                 IntegrationSection.GEMINI -> stringResource(R.string.music_gemini_picks_title)
                 null -> stringResource(R.string.music_integrations_title)
             },
@@ -212,6 +220,13 @@ internal fun MusicIntegrationsScreen(
                     onClick = { section = IntegrationSection.SPOTIFY }
                 )
                 StageSheetRow(
+                    title = stringResource(R.string.music_link_section),
+                    detail = linkImport.progress ?: stringResource(R.string.music_link_section_detail),
+                    icon = Icons.Default.PlaylistAdd,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.LINKS }
+                )
+                StageSheetRow(
                     title = stringResource(R.string.music_integrations_lastfm),
                     detail = when {
                         lastFm.configured && lastFm.enabled ->
@@ -223,6 +238,19 @@ internal fun MusicIntegrationsScreen(
                     icon = Icons.Default.Favorite,
                     chevron = true,
                     onClick = { section = IntegrationSection.LASTFM }
+                )
+                StageSheetRow(
+                    title = stringResource(R.string.music_librefm),
+                    detail = when {
+                        libreFm.configured && libreFm.enabled ->
+                            stringResource(R.string.music_integrations_scrobbling_as, libreFm.username)
+                        libreFm.configured ->
+                            stringResource(R.string.music_integrations_signed_in_off, libreFm.username)
+                        else -> stringResource(R.string.music_librefm_help)
+                    },
+                    icon = Icons.Default.Favorite,
+                    chevron = true,
+                    onClick = { section = IntegrationSection.LIBREFM }
                 )
                 StageSheetRow(
                     title = stringResource(R.string.music_gemini_picks_title),
@@ -261,6 +289,7 @@ internal fun MusicIntegrationsScreen(
                 IntegrationSection.WEBDAV -> MusicPhoneTarget.WEBDAV.takeIf { !webDav.configured }
                 IntegrationSection.SOURCES -> MusicPhoneTarget.SOURCES
                 IntegrationSection.GEMINI -> MusicPhoneTarget.GEMINI
+                IntegrationSection.LINKS -> MusicPhoneTarget.LINKS
                 else -> null
             }
             if (phoneOffer != null && phoneTarget == null) {
@@ -394,6 +423,7 @@ internal fun MusicIntegrationsScreen(
                     }
                 }
             }
+            if (section == IntegrationSection.LIBREFM) LibreFmCard(libreFm)
             if (section == IntegrationSection.GEMINI) {
                 MusicGeminiCard(
                     state = gemini,
@@ -408,6 +438,44 @@ internal fun MusicIntegrationsScreen(
                     onShareRecents = geminiViewModel::setShareRecents,
                     onSharePlaylists = geminiViewModel::setSharePlaylists,
                 )
+            }
+            if (section == IntegrationSection.LINKS) {
+                IntegrationCard(
+                    icon = Icons.Default.PlaylistAdd,
+                    tint = MusicPalette.accentTeal,
+                    title = stringResource(R.string.music_link_section),
+                    subtitle = stringResource(R.string.music_link_section_help)
+                ) {
+                    IntegrationField(
+                        label = stringResource(R.string.music_integrations_playlist_link),
+                        value = playlistLink,
+                        placeholder = "https://music.apple.com/us/playlist/…",
+                        onValueChange = { playlistLink = it },
+                        downFocus = linkImportFocus
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    IntegrationPill(
+                        icon = if (linkImport.busy) Icons.Default.Close else Icons.Default.PlaylistAdd,
+                        label = stringResource(
+                            if (linkImport.busy) R.string.music_p2_cancel else R.string.music_integrations_import_playlist
+                        ),
+                        modifier = Modifier.focusRequester(linkImportFocus),
+                        primary = true,
+                        onClick = {
+                            if (linkImport.busy) MusicLinkImport.cancel() else MusicLinkImport.start(context, playlistLink)
+                        }
+                    )
+                    listOf(
+                        linkImport.progress to MusicPalette.textSecondary,
+                        linkImport.result to MusicPalette.accentTeal,
+                        linkImport.error to MusicPalette.error
+                    ).forEach { (line, color) ->
+                        if (line != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = line, color = color, fontSize = 22.msp)
+                        }
+                    }
+                }
             }
             if (section == IntegrationSection.SPOTIFY) {
                 IntegrationCard(
@@ -624,3 +692,89 @@ private fun IntegrationPill(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) = StagePill(icon, label, modifier, primary, enabled, onClick)
+
+@Composable
+private fun LibreFmCard(config: LibreFmConfig) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val loginFocus = remember { FocusRequester() }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var signingIn by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    IntegrationCard(
+        icon = Icons.Default.Favorite,
+        tint = MusicPalette.accentTeal,
+        title = stringResource(R.string.music_librefm),
+        subtitle = when {
+            config.configured && config.enabled -> stringResource(R.string.music_integrations_scrobbling_as, config.username)
+            config.configured -> stringResource(R.string.music_integrations_signed_in_off, config.username)
+            config.expired -> stringResource(R.string.music_librefm_expired)
+            else -> stringResource(R.string.music_librefm_help)
+        }
+    ) {
+        if (config.configured) {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                IntegrationPill(
+                    icon = Icons.Default.Favorite,
+                    label = stringResource(
+                        if (config.enabled) R.string.music_integrations_turn_scrobbling_off
+                        else R.string.music_integrations_turn_scrobbling_on
+                    ),
+                    primary = !config.enabled,
+                    onClick = { MusicLibreFm.setEnabled(context, !config.enabled) }
+                )
+                IntegrationPill(
+                    icon = Icons.Default.Favorite,
+                    label = stringResource(R.string.music_account_sign_out),
+                    onClick = { MusicLibreFm.logout(context) }
+                )
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IntegrationField(
+                    label = stringResource(R.string.music_integrations_username),
+                    value = username,
+                    placeholder = stringResource(R.string.music_librefm_username),
+                    onValueChange = { username = it },
+                    modifier = Modifier.weight(1f)
+                )
+                IntegrationField(
+                    label = stringResource(R.string.music_integrations_password),
+                    value = password,
+                    placeholder = stringResource(R.string.music_librefm_password),
+                    onValueChange = { password = it },
+                    password = true,
+                    modifier = Modifier.weight(1f),
+                    downFocus = loginFocus
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.music_librefm_privacy), color = MusicPalette.textMuted, fontSize = 21.msp)
+            Spacer(Modifier.height(12.dp))
+            IntegrationPill(
+                icon = Icons.Default.Favorite,
+                label = stringResource(if (signingIn) R.string.auth_email_signing_in else R.string.music_integrations_log_in),
+                modifier = Modifier.focusRequester(loginFocus),
+                primary = true,
+                enabled = !signingIn,
+                onClick = {
+                    if (!signingIn) {
+                        signingIn = true
+                        error = null
+                        scope.launch {
+                            MusicLibreFm.login(context, username, password)
+                                .onSuccess { password = "" }
+                                .onFailure { error = it.message }
+                            signingIn = false
+                        }
+                    }
+                }
+            )
+        }
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(text = it, color = MusicPalette.error, fontSize = 22.msp)
+        }
+    }
+}

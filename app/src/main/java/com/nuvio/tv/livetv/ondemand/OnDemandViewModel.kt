@@ -24,9 +24,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
@@ -244,7 +244,8 @@ class OnDemandViewModel @Inject constructor(
         val s = prefs.settings.first()
         val all = repository.categories(VodKind.MOVIE) + repository.categories(VodKind.SERIES)
         val hidden = user.vodHiddenCategories + all.filter { c ->
-            ParentalControls.isLocked("vod:${c.uid}", c.name, s, user.lockedGroups)
+            c.playlistId in user.hiddenPlaylists ||
+                ParentalControls.isLocked("vod:${c.uid}", c.name, s, user.lockedGroups)
         }.map { it.uid }
         val merge = s.vodMergeDuplicates
         // Fair between logins: one from each in turn, so the login imported first can't fill
@@ -344,10 +345,8 @@ class OnDemandViewModel @Inject constructor(
         // "Use posters from my addons" off: the provider's image, no lookups at all.
         if (!settings.value.onDemandAddonPosters) return item.icon
         // Remembered from an earlier visit (kept between app starts).
-        repository.cachedPoster(item)?.let { (cached, checked) ->
-            val fresh = System.currentTimeMillis() - checked < WEEK_MS
+        repository.cachedPoster(item)?.let { (cached, _) ->
             if (cached.isNotBlank()) { posters[item.uid] = cached; return cached }
-            if (fresh) return item.icon
         }
         // The provider's TMDB id, when it sends one, says exactly which title it is: same-named
         // films, remakes and titles in another language no longer get another title's poster.
@@ -361,13 +360,15 @@ class OnDemandViewModel @Inject constructor(
             byId = tmdbPosterById(item)
             if (byId != null) hit = null
         }
-        repository.cachePoster(item, hit?.meta?.poster ?: byId, hit?.meta?.name)
+        (hit?.meta?.poster ?: byId)?.takeIf { it.isNotBlank() }?.let {
+            repository.cachePoster(item, it, hit?.meta?.name)
+        }
         hit?.meta?.name?.let { names[item.uid] = it }
         // The same match carries the title's genres: keep them for "By genre".
         hit?.meta?.genres?.takeIf { it.isNotEmpty() }?.let { repository.fillGenres(item, it) }
-        val poster = hit?.meta?.poster ?: byId ?: item.icon
-        if (poster != null) posters[item.uid] = poster
-        return poster
+        val poster = hit?.meta?.poster ?: byId
+        if (!poster.isNullOrBlank()) posters[item.uid] = poster
+        return poster?.takeIf { it.isNotBlank() } ?: item.icon
     }
 
     suspend fun targetFor(item: VodItem): OnDemandTarget {
@@ -457,6 +458,11 @@ class OnDemandViewModel @Inject constructor(
     private val homeEnded = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val homeMatched = BoundedHomeMap<com.nuvio.tv.domain.model.MetaPreview>(512, 1_048_576L, ::metaPreviewWeight)
     private val homeTried = BoundedHomeSet(512)
+    private val smallPosterBudget =
+        com.nuvio.tv.livetv.data.isSmallLiveTvHeap(Runtime.getRuntime().maxMemory()) ||
+            com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier
+    private val posterQueue = PosterWorkQueue(if (smallPosterBudget) 2 else ENRICH_AT_ONCE)
+    private val busyPosterSlot = kotlinx.coroutines.sync.Semaphore(1)
     private var homeGroups: List<Pair<VodCategory, String>> = emptyList()
     private var homeEnrichJob: kotlinx.coroutines.Job? = null
     private val homeRowKinds = ConcurrentHashMap<String, VodKind>()
@@ -512,7 +518,6 @@ class OnDemandViewModel @Inject constructor(
             publishHomeScreenRows()
             val titles = specs.flatMap { homeItems[homeScreenRowKey(it.rowId)].orEmpty() }
             enrichAll(titles)
-            publishHomeScreenRows()
         }
     }
 
@@ -640,7 +645,7 @@ class OnDemandViewModel @Inject constructor(
 
     private suspend fun publishHomeScreenRows() {
         val specs = homeRowSpecs
-        _homeScreenRows.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val builtRows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             specs.mapNotNull { spec ->
                 val items = homeItems[homeScreenRowKey(spec.rowId)].orEmpty()
                 val kind = homeRowKinds[spec.rowId] ?: return@mapNotNull null
@@ -656,6 +661,7 @@ class OnDemandViewModel @Inject constructor(
                 ).let { it.copy(supportsSkip = it.hasMore) }
             }.toMap()
         }
+        if (homeRowSpecs === specs) _homeScreenRows.value = builtRows
     }
     private var homeLoadJob: kotlinx.coroutines.Job? = null
     /** Catalog version the displayed home rows were built from; -1 before the first build. */
@@ -1224,20 +1230,31 @@ class OnDemandViewModel @Inject constructor(
             val redraw = launch {
                 while (true) {
                     kotlinx.coroutines.delay(400)
-                    if (dirty.getAndSet(false)) updateHomeRows()
-                }
-            }
-            val gate = kotlinx.coroutines.sync.Semaphore(ENRICH_AT_ONCE)
-            queue.map { item ->
-                launch {
-                    gate.withPermit {
-                        if (!homeTried.add(item.uid)) return@withPermit
-                        // One title failing doesn't stop the others.
-                        try { enrichOne(item) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
-                        dirty.set(true)
+                    if (dirty.getAndSet(false)) {
+                        try {
+                            updateHomeRows()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            dirty.set(true)
+                            throw e
+                        }
                     }
                 }
-            }.joinAll()
+            }
+            posterQueue.process(queue) { item ->
+                if (item.uid in homeTried) return@process
+                val work = com.nuvio.tv.livetv.data.BackgroundWork
+                work.awaitLiveTune()
+                work.awaitRemoteIdle()
+                val rt = Runtime.getRuntime()
+                val busy = smallPosterBudget && (work.heavyJobs.value > 0 ||
+                    rt.totalMemory() - rt.freeMemory() >= rt.maxMemory() * 0.75)
+                if (busy) {
+                    busyPosterSlot.withPermit {
+                        kotlinx.coroutines.delay(250)
+                        if (tryBackgroundPoster(item)) dirty.set(true)
+                    }
+                } else if (tryBackgroundPoster(item)) dirty.set(true)
+            }
             redraw.cancel()
         }
         if (dirty.get()) updateHomeRows()
@@ -1247,17 +1264,29 @@ class OnDemandViewModel @Inject constructor(
 
     /** Posters already found in earlier visits (saved on the device): shown straight away. */
     private suspend fun primePosters(items: List<VodItem>) {
-        for (item in items) {
-            if (posters[item.uid] != null) continue
-            repository.cachedPoster(item)?.first?.takeIf { it.isNotBlank() }?.let { posters[item.uid] = it }
+        for (batch in items.asSequence().filter { posters[it.uid] == null }.chunked(400)) {
+            val saved = repository.cachedPosters(batch)
+            for ((uid, url) in saved) {
+                if (url.isNotBlank() && posters[uid] == null) posters[uid] = url
+            }
         }
     }
 
-    /** The rows rebuilt off the main thread, then shown. */
+    private val rowRefreshLock = kotlinx.coroutines.sync.Mutex()
+    private val rowRequests = java.util.concurrent.atomic.AtomicLong()
+    private var publishedThrough = 0L
+
+    // A rebuild covers all requests already queued when it starts. Keep changes made during it.
     private suspend fun updateHomeRows() {
-        val rows = buildHomeRows()
-        _home.value = _home.value.copy(rows = rows)
-        if (homeRowSpecs.isNotEmpty()) publishHomeScreenRows()
+        val request = rowRequests.incrementAndGet()
+        rowRefreshLock.withLock {
+            if (request <= publishedThrough) return@withLock
+            val through = rowRequests.get()
+            val rows = buildHomeRows()
+            _home.value = _home.value.copy(rows = rows)
+            if (homeRowSpecs.isNotEmpty()) publishHomeScreenRows()
+            publishedThrough = through
+        }
     }
 
     /**
@@ -1348,7 +1377,21 @@ class OnDemandViewModel @Inject constructor(
         )
     }
 
-    private suspend fun enrichOne(item: VodItem, urgent: Boolean = false) {
+    private suspend fun tryBackgroundPoster(item: VodItem): Boolean {
+        if (!homeTried.add(item.uid)) return false
+        return try {
+            enrichOne(item).also { if (!it) homeTried.remove(item.uid) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            homeTried.remove(item.uid)
+            throw cancelled
+        } catch (_: Exception) {
+            homeTried.remove(item.uid)
+            false
+        }
+    }
+
+    // Empty searches should not trigger a rebuild of every Home row.
+    private suspend fun enrichOne(item: VodItem, urgent: Boolean = false): Boolean {
         // Poster and title lookups (addon searches) wait while Nuvio's player is open.
         if (!urgent) com.nuvio.tv.livetv.data.BackgroundWork.awaitIdle()
         // The provider's TMDB id picks out the right title among same-named ones (see posterFor).
@@ -1360,15 +1403,16 @@ class OnDemandViewModel @Inject constructor(
             tmdbPosterById(item)?.let { p ->
                 posters[item.uid] = p
                 repository.cachePoster(item, p, null)
-                return
+                return true
             }
         }
-        val hit = found ?: return
+        val hit = found ?: return false
         homeHits[item.uid] = hit
         homeMatched[item.uid] = hit.meta
         hit.meta.poster?.let { posters[item.uid] = it; repository.cachePoster(item, it, hit.meta.name) }
         hit.meta.name.takeIf { it.isNotBlank() }?.let { names[item.uid] = it }
         hit.meta.genres.takeIf { it.isNotEmpty() }?.let { repository.fillGenres(item, it) }
+        return true
     }
 
     /** A card was highlighted: its details right away (the hero), if not found yet. */
@@ -1540,7 +1584,6 @@ class OnDemandViewModel @Inject constructor(
         /** The sort you picked, kept while the app is open. */
         @Volatile var lastSort: VodSort = VodSort.DEFAULT
         const val PAGE = 120
-        const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
     }
 
     /** The title picked with Fix match for this one, if any (it always wins). */

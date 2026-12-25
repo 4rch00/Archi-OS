@@ -55,19 +55,25 @@ class SimklMutationService internal constructor(
     suspend fun removeFromList(items: Collection<TrackingMediaReference>): TrackingMutationResult =
         removeFromHistory(items)
 
-    suspend fun addToHistory(items: Collection<TrackingHistoryItem>): TrackingMutationResult {
+    suspend fun addToHistory(
+        items: Collection<TrackingHistoryItem>,
+        allowRewatch: Boolean = false
+    ): TrackingMutationResult {
         val candidates = items.toList().also { historyItems ->
             require(historyItems.all { item -> item.media.hasResolvableIdentity }) {
                 "Simkl mutation requires a media ID or title for every item"
             }
         }
         if (candidates.isEmpty()) return TrackingMutationResult(attemptedCount = 0)
+        val recordRewatch = allowRewatch || candidates.any(TrackingHistoryItem::isRewatch)
         val response = client.execute(
             SimklApiRequest(
                 method = SimklHttpMethod.POST,
                 path = "/sync/history",
-                body = buildSimklHistoryMutationBody(candidates, json),
-                retryPolicy = SimklRetryPolicy.SYNC_WRITE
+                query = if (recordRewatch) mapOf("allow_rewatch" to "yes") else emptyMap(),
+                body = buildSimklHistoryMutationBody(candidates, isRewatch = allowRewatch, json = json),
+                retryPolicy = SimklRetryPolicy.SYNC_WRITE,
+                scrobbleStopConflictIsSuccess = recordRewatch
             )
         )
         val receipt = response.toHistoryMutationReceipt(candidates, json)
@@ -93,7 +99,8 @@ class SimklMutationService internal constructor(
 
     internal suspend fun scrobble(
         action: TrackingScrobbleAction,
-        event: TrackingScrobbleEvent
+        event: TrackingScrobbleEvent,
+        recordRewatch: Boolean = false
     ): SimklScrobbleResult {
         require(event.media.hasResolvableIdentity) { "Simkl scrobble requires a media ID or title" }
         require(event.media.kind == TrackingMediaKind.MOVIE || event.media.episode != null) {
@@ -103,11 +110,19 @@ class SimklMutationService internal constructor(
             TRACKING_SCROBBLE_DIAGNOSTIC_TAG,
             "simkl mutation request action=${action.wireValue} ${event.scrobbleDiagnosticSummary()}"
         )
+        // Simkl only reads allow_rewatch on a stop that reaches its 80% watch threshold. Below it a
+        // stop is a resumable pause and carries no rewatch session, so the flag stays off.
+        val allowRewatchOnStop = recordRewatch &&
+            action == TrackingScrobbleAction.STOP &&
+            event.progressPercent.clampAndRoundSimklProgress() >= SIMKL_REWATCH_MIN_PROGRESS_PERCENT
         val response = try {
             client.execute(
                 SimklApiRequest(
                     method = SimklHttpMethod.POST,
                     path = "/scrobble/${action.wireValue}",
+                    query = if (allowRewatchOnStop) {
+                        mapOf("allow_rewatch" to "yes")
+                    } else emptyMap(),
                     body = buildSimklScrobbleBody(event, json),
                     retryPolicy = SimklRetryPolicy.NEVER,
                     scrobbleStopConflictIsSuccess = action == TrackingScrobbleAction.STOP
@@ -136,4 +151,8 @@ class SimklMutationService internal constructor(
                 "Simkl mutation requires a media ID or title for every item"
             }
         }
+
+    private companion object {
+        const val SIMKL_REWATCH_MIN_PROGRESS_PERCENT = 80.0
+    }
 }

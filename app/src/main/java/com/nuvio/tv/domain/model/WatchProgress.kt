@@ -47,6 +47,12 @@ data class WatchProgress(
         const val SOURCE_REMOTE_HISTORY = "remote_history"
         const val COMPLETED_THRESHOLD = 0.90f
         const val SIMKL_COMPLETED_THRESHOLD = 0.80f
+
+        fun completionThresholdFor(
+            source: String = SOURCE_LOCAL,
+            completionThresholdOverride: Float? = null
+        ): Float = completionThresholdOverride?.takeIf { it.isFinite() && it > 0f && it <= 1f }
+            ?: if (source == SOURCE_SIMKL_PLAYBACK) SIMKL_COMPLETED_THRESHOLD else COMPLETED_THRESHOLD
     }
 
     /**
@@ -54,10 +60,14 @@ data class WatchProgress(
      */
     val progressPercentage: Float
         get() {
-            progressPercent?.let { explicitPercent ->
+            progressPercent?.takeIf { it.isFinite() }?.let { explicitPercent ->
                 return (explicitPercent / 100f).coerceIn(0f, 1f)
             }
-            return if (duration > 0) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+            return if (duration > 0L && position > 0L) {
+                (position.toDouble() / duration.toDouble()).toFloat().coerceIn(0f, 1f)
+            } else {
+                0f
+            }
         }
 
     /**
@@ -72,8 +82,7 @@ data class WatchProgress(
     fun isInProgress(): Boolean = !isCompleted() && (position > 0L || progressPercentage > 0f)
 
     private fun completionThreshold(): Float =
-        completionThresholdOverride?.takeIf { it.isFinite() && it > 0f && it <= 1f }
-            ?: if (source == SOURCE_SIMKL_PLAYBACK) SIMKL_COMPLETED_THRESHOLD else COMPLETED_THRESHOLD
+        completionThresholdFor(source, completionThresholdOverride)
 
     /**
      * Returns the remaining time in milliseconds
@@ -89,7 +98,7 @@ data class WatchProgress(
         if (position > 0) {
             return position.coerceIn(0L, actualDuration)
         }
-        progressPercent?.let { explicitPercent ->
+        progressPercent?.takeIf { it.isFinite() }?.let { explicitPercent ->
             val fraction = (explicitPercent / 100f).coerceIn(0f, 1f)
             return (actualDuration * fraction).toLong()
         }

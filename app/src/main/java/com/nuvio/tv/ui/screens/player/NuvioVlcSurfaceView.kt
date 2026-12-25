@@ -164,6 +164,14 @@ class NuvioVlcSurfaceView @JvmOverloads constructor(
     fun ensureInitialized() {
         if (initialized) return
         initialized = true
+        val engineLoad = com.nuvio.tv.core.player.VlcEngineRuntime.ensureLoaded(context)
+        if (engineLoad.isFailure) {
+            val message = engineLoad.exceptionOrNull()?.message
+                ?: "The VLC engine add-on isn't installed"
+            Log.e(TAG, "VLC engine unavailable: $message", engineLoad.exceptionOrNull())
+            update { it.copy(isBuffering = false, error = message) }
+            return
+        }
         val vlc = obtainLibVlc(context)
         libVlc = vlc
         if (vlc == null) {

@@ -165,6 +165,24 @@ class OnDemandContinueWatchingBuilderTest {
     }
 
     @Test
+    fun providerCardHiddenWhenNewerAddonCopyIsShowing() = runBlocking {
+        VodHomeIds.rememberReal(movie, "tt0133093")
+        try {
+            val onDemand = progress(VodHomeIds.metaId(movie.uid), "movie", lastWatched = 100L)
+            val addon = progress("tt0133093", "movie", lastWatched = 200L)
+            val items = buildOnDemandContinueWatchingItems(
+                progressList = listOf(onDemand, addon),
+                dismissedNextUpKeys = emptySet(),
+                itemForUid = { if (it == movie.uid) movie else null },
+                infoForItem = { null }
+            )
+            assertTrue(items.isEmpty())
+        } finally {
+            VodHomeIds.forgetMatch(movie)
+        }
+    }
+
+    @Test
     fun latestProgressEntryWinsForEachProviderTitle() = runBlocking {
         val items = buildOnDemandContinueWatchingItems(
             progressList = listOf(

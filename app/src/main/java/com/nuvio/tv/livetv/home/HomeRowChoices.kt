@@ -6,7 +6,7 @@ import com.nuvio.tv.livetv.ondemand.OnDemandRepository
 import com.nuvio.tv.livetv.ondemand.VodKind
 import com.nuvio.tv.livetv.parental.ParentalControls
 import com.nuvio.tv.livetv.sports.SportsCatalog
-import com.nuvio.tv.livetv.sports.SportsRepository
+import com.nuvio.tv.livetv.sports.SportsSettingsStore
 import com.nuvio.tv.livetv.ui.RowGroupOption
 import com.nuvio.tv.livetv.ui.buildRowGroupOptions
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +34,7 @@ data class SportsRowChoice(val source: String, val name: String, val icon: Strin
 class HomeRowChoices @Inject constructor(
     private val prefs: LiveTvPreferences,
     private val channelStore: LiveTvChannelStore,
-    private val sports: SportsRepository,
+    private val sportsSettings: SportsSettingsStore,
     private val onDemand: OnDemandRepository
 ) {
     /** Your own groups, then each playlist's groups (with the playlist's name and how many channels). */
@@ -45,7 +45,7 @@ class HomeRowChoices @Inject constructor(
     val favoritesCount: Flow<Int> = prefs.userState.map { it.favorites.size }
 
     /** Each sport, then each league, as the Sports page shows them (your region first). */
-    val sportsChoices: Flow<List<SportsRowChoice>> = sports.settings.map { s ->
+    val sportsChoices: Flow<List<SportsRowChoice>> = sportsSettings.settings.map { s ->
         val leagues = SportsCatalog.ordered(s).filter { SportsCatalog.shown(it, s) }
         val sportList = leagues.map { it.sport }.distinct().map { SportsRowChoice("sport:${it.name}", it.label, it.icon, false) }
         sportList + leagues.map { SportsRowChoice("league:${it.id}", it.name, it.sport.icon, true) }

@@ -280,6 +280,25 @@ object InnertubeParser {
         return out
     }
 
+    /** The browse id of the "Related" tab of a watch response, or null when the track has none. */
+    fun parseRelatedBrowseId(next: JsonObject): String? =
+        next.o("contents").o("singleColumnMusicWatchNextResultsRenderer").o("tabbedRenderer")
+            .o("watchNextTabbedResultsRenderer").a("tabs").orEmpty()
+            .firstNotNullOfOrNull { tab ->
+                tab.o("tabRenderer").o("endpoint").o("browseEndpoint").s("browseId")?.takeIf { it.startsWith("MPTRt") }
+            }
+
+    /** The songs of a "Related" page: its first shelf of plain rows ("You might also like"), without the videos. */
+    fun parseRelatedSongs(response: JsonObject): List<Song> =
+        response.o("contents").o("sectionListRenderer").a("contents").orEmpty()
+            .firstNotNullOfOrNull { section ->
+                section.o("musicCarouselShelfRenderer").a("contents").orEmpty()
+                    .mapNotNull { parseResponsiveListItem(it.o("musicResponsiveListItemRenderer")) }
+                    .filterNot { it.isVideo }
+                    .takeIf { it.isNotEmpty() }
+            }
+            .orEmpty()
+
     private fun carouselShelf(carousel: JsonObject): HomeShelf? {
         val header = carousel.o("header").o("musicCarouselShelfBasicHeaderRenderer")
         val title = header.o("title").runs()
@@ -745,18 +764,19 @@ object InnertubeParser {
             // names link to artist pages. The "All" tab can list only
             // "Song • 4:30" instead, and an album's own rows can carry no
             // credit at all, so retain the linked and page-level fallbacks.
-            artist = creditedArtists
-                ?: credits.artistName?.takeIf { it.isNotBlank() }
-                ?: show
-                ?: artist
-                ?: fallback.artistName
-                ?: "Unknown artist",
+            artist = stripHandles(
+                creditedArtists
+                    ?: credits.artistName?.takeIf { it.isNotBlank() }
+                    ?: show
+                    ?: artist
+                    ?: fallback.artistName
+            ) ?: "Unknown artist",
             thumbnailUrl = thumbnails.best(),
             durationText = duration,
             artistId = credits.artistId ?: fallback.artistId,
             artists = completeArtistCredits(artist.orEmpty(), credits.artists.ifEmpty { fallback.artists }),
             albumId = credits.albumId ?: fallback.albumId,
-            albumName = credits.albumName ?: fallback.albumName,
+            albumName = (credits.albumName ?: fallback.albumName)?.takeUnless { it.trim().startsWith("@") },
             // Only playlist rows carry one; on an album or a search hit this
             // is simply absent, which is what makes "remove from playlist"
             // offer itself exactly where it means something.
@@ -1288,6 +1308,13 @@ object InnertubeParser {
             wrapper.a("counterpart").orEmpty().mapNotNull { it.o("counterpartRenderer").o("playlistPanelVideoRenderer") }
 
     /** A catalogue song (ATV), as opposed to a music video upload. */
+    /** A credit with the channel handles ("@name") taken out, or null when nothing else was credited. */
+    internal fun stripHandles(credit: String?): String? =
+        credit?.split(" • ")
+            ?.map { part -> part.split(", ").filter { it.isNotBlank() && !it.trim().startsWith("@") }.joinToString(", ") }
+            ?.filter { it.isNotBlank() }
+            ?.joinToString(" • ")?.ifBlank { null }
+
     private fun JsonObject.isAudioTrack(): Boolean = musicVideoType() == MUSIC_VIDEO_TYPE_ATV
 
     private fun JsonObject.musicVideoType(): String? =
@@ -1295,6 +1322,12 @@ object InnertubeParser {
             .o("watchEndpointMusicConfig").s("musicVideoType")
 
     private const val MUSIC_VIDEO_TYPE_ATV = "MUSIC_VIDEO_TYPE_ATV"
+
+    /** What YouTube Music labels the upload [videoId], read off a `next` response for it; null when it does not say. */
+    fun parseUploadType(root: JsonElement, videoId: String): String? =
+        collectRenderers(root, "playlistPanelVideoRenderer")
+            .firstOrNull { it.s("videoId") == videoId }
+            ?.musicVideoType()
 
     /**
      * Tracks of a watch queue (`next` response) — the AutoPlay radio mix.
@@ -1690,6 +1723,7 @@ object InnertubeParser {
             videoId = videoId,
             browseId = resolvedBrowseId,
             isVideo = isVideo,
+            playlistId = endpoint.o("watchEndpoint").s("playlistId"),
         )
     }
 
@@ -1705,7 +1739,7 @@ object InnertubeParser {
     fun artistFromSubtitle(subtitle: String): String {
         val parts = subtitle.split(" • ").map(String::trim).filter { it.isNotBlank() }
         return parts.firstOrNull {
-            it.lowercase() !in TYPE_WORDS && !it.matches(TALLY) && !it.matches(DURATION)
+            it.lowercase() !in TYPE_WORDS && !it.matches(TALLY) && !it.matches(DURATION) && !it.startsWith("@")
         } ?: subtitle
     }
 

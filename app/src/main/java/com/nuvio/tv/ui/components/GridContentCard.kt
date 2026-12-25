@@ -229,6 +229,7 @@ fun GridContentCard(
                 } else {
                     AsyncImage(
                         model = imageModel,
+                        onSuccess = com.nuvio.tv.ui.components.homeArtworkListener(hero = false),
                         contentDescription = item.name,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,

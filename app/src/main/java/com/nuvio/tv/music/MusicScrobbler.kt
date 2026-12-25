@@ -39,6 +39,9 @@ data class LastFmConfig(
         get() = BuildConfig.LASTFM_API_KEY.isNotBlank() && BuildConfig.LASTFM_SECRET.isNotBlank()
 }
 
+/** The service answered and said no; [code] is its own error number. */
+internal class ScrobbleRefused(message: String, val code: Int) : IOException(message)
+
 /**
  * Last.fm scrobbling for the Music section.
  *
@@ -91,6 +94,7 @@ object MusicScrobbler {
         if (sessionKey.isBlank() && store.contains(KEY_SESSION)) {
             store.edit().remove(KEY_SESSION).remove(KEY_ENABLED).apply()
         }
+        MusicLibreFm.init(app)
         if (!started) {
             started = true
             observePlayback()
@@ -248,7 +252,12 @@ object MusicScrobbler {
      * Last.fm reports failures inside a 200 response as `{"error":..,"message":..}`, so those are
      * turned into exceptions to keep both login errors and scrobble logs readable.
      */
-    private fun execute(params: Map<String, String>, secret: String): String {
+    internal fun execute(
+        params: Map<String, String>,
+        secret: String,
+        endpoint: String = ENDPOINT,
+        service: String = "Last.fm"
+    ): String {
         val signed = params.toMutableMap()
         signed["api_sig"] = signature(params, secret)
         val form = FormBody.Builder().apply {
@@ -256,7 +265,7 @@ object MusicScrobbler {
             add("format", "json")
         }.build()
         val request = Request.Builder()
-            .url(ENDPOINT)
+            .url(endpoint)
             .post(form)
             .header("User-Agent", "NuvioOne/1.0")
             .build()
@@ -267,11 +276,11 @@ object MusicScrobbler {
             if (body.contains("\"error\"")) {
                 val error = runCatching { JSONObject(body) }.getOrNull()
                 val message = error?.optString("message").orEmpty()
-                    .ifBlank { "Last.fm rejected the request." }
-                throw IOException(message)
+                    .ifBlank { "$service rejected the request." }
+                throw ScrobbleRefused(message, error?.optInt("error") ?: 0)
             }
             if (!response.isSuccessful) {
-                throw IOException("Last.fm returned HTTP ${response.code}.")
+                throw IOException("$service returned HTTP ${response.code}.")
             }
             return body
         }

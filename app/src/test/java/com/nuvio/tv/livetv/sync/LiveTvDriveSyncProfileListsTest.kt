@@ -2,6 +2,7 @@ package com.nuvio.tv.livetv.sync
 
 import android.content.Context
 import com.nuvio.tv.livetv.data.SyncManifest
+import com.nuvio.tv.livetv.data.addonListId
 import io.mockk.every
 import io.mockk.mockk
 import org.json.JSONArray
@@ -187,17 +188,18 @@ class LiveTvDriveSyncProfileListsTest {
 
     @Test
     fun `a key the sender knowingly deleted is not resurrected`() {
-        val base = payload("playlists" to listOf(source("one")), "favorite_stubs" to listOf(source("KAYU")))
-        val local = payload("playlists" to listOf(source("one")), "favorite_stubs" to listOf(source("KAYU")))
+        val entry = JSONObject().put("t", "b").put("v", true)
+        val base = payload("playlists" to listOf(source("one"))).put("show_import_progress", entry)
+        val local = payload("playlists" to listOf(source("one"))).put("show_import_progress", entry)
         val remote = withManifest(
             payload("playlists" to listOf(source("one"))),
-            keys = setOf("playlists", "favorite_stubs"), fields = emptySet()
+            keys = setOf("playlists", "show_import_progress"), fields = emptySet()
         )
 
         val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
 
-        org.junit.Assert.assertFalse(merged.has("favorite_stubs"))
-        org.junit.Assert.assertTrue("favorite_stubs" in SyncManifest.parse(merged)!!.keys)
+        org.junit.Assert.assertFalse(merged.has("show_import_progress"))
+        org.junit.Assert.assertTrue("show_import_progress" in SyncManifest.parse(merged)!!.keys)
     }
 
     @Test
@@ -216,6 +218,42 @@ class LiveTvDriveSyncProfileListsTest {
         val spots = JSONObject(merged.getJSONObject("recording_watched").getString("v"))
         org.junit.Assert.assertEquals("200,1000,20", spots.getString("a"))
         org.junit.Assert.assertEquals("W,30", spots.getString("b"))
+    }
+
+    @Test
+    fun `favorites are kept when the other TV never set them`() {
+        fun favorites(vararg keys: String) = JSONObject()
+            .put("favorites", JSONObject().put("t", "str").put("v", JSONArray(keys.toList()).toString()))
+        val base = payload("playlists" to listOf(source("one"))).put("favorites", favorites("a", "b").getJSONObject("favorites"))
+        val local = payload("playlists" to listOf(source("one"))).put("favorites", favorites("a", "b").getJSONObject("favorites"))
+        val remote = withManifest(
+            payload("playlists" to listOf(source("one"))),
+            keys = setOf("playlists", "favorites", "favorite_stubs"),
+            fields = emptySet()
+        )
+
+        val merged = sync.merge(base, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val kept = JSONArray(merged.getJSONObject("favorites").getString("v"))
+        assertEquals(listOf("a", "b"), (0 until kept.length()).map { kept.getString(it) })
+        val manifest = SyncManifest.parse(merged)!!
+        org.junit.Assert.assertFalse("favorite_stubs" in manifest.keys)
+        org.junit.Assert.assertTrue(merged.has("favorites"))
+    }
+
+    @Test
+    fun `first sync combines favorites from both TVs even when the winner has none`() {
+        fun favorites(vararg keys: String) = JSONObject()
+            .put("favorites", JSONObject().put("t", "str").put("v", JSONArray(keys.toList()).toString()))
+        val local = payload("playlists" to listOf(source("one")))
+            .put("favorites", favorites("mine").getJSONObject("favorites"))
+        val remote = payload("playlists" to listOf(source("one")))
+            .put("favorites", favorites("theirs").getJSONObject("favorites"))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = false, removedHere = emptySet())
+
+        val kept = JSONArray(merged.getJSONObject("favorites").getString("v"))
+        assertEquals(listOf("theirs", "mine"), (0 until kept.length()).map { kept.getString(it) })
     }
 
     @Test
@@ -331,6 +369,107 @@ class LiveTvDriveSyncProfileListsTest {
     }
 
     private fun source(id: String) = JSONObject().put("id", id).put("name", id)
+
+    private fun addonSource(id: String, enabled: Boolean, at: Long, catalog: String = "cat-a") =
+        JSONObject()
+            .put("id", id)
+            .put("name", "Addon")
+            .put("url", "https://addon.example")
+            .put("enabled", enabled)
+            .put("enabledAt", at)
+            .put("sourceType", "addon")
+            .put("addonType", "movie")
+            .put("addonCatalog", catalog)
+            .put("importVod", false)
+            .put("vodSwitchSet", true)
+
+    private fun addonMark(id: String, enabled: Boolean, at: Long) =
+        JSONObject().put("enabled", enabled).put("at", at)
+
+    private fun addonMapEntry(vararg marks: Pair<String, JSONObject>) =
+        JSONObject().put("t", "str").put("v", JSONObject().apply {
+            marks.forEach { (id, mark) -> put(id, mark) }
+        }.toString())
+
+    @Test
+    fun `fresh enabled addon row and map survive an older remote disable`() {
+        val id = "addon_shared"
+        val local = payload("playlists" to listOf(addonSource(id, true, 1_000L)))
+            .put("addon_enabled_by_tv", addonMapEntry(id to addonMark(id, true, 1_000L)))
+        val remote = payload("playlists" to listOf(addonSource(id, false, 500L)))
+            .put("addon_enabled_by_tv", addonMapEntry(id to addonMark(id, false, 500L)))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = true, removedHere = emptySet())
+
+        val row = mergedRow(merged, id)
+        assertEquals(true, row.getBoolean("enabled"))
+        assertEquals(1_000L, row.getLong("enabledAt"))
+        val map = JSONObject(merged.getJSONObject("addon_enabled_by_tv").getString("v"))
+        assertEquals(true, map.getJSONObject(id).getBoolean("enabled"))
+        assertEquals(1_000L, map.getJSONObject(id).getLong("at"))
+    }
+
+    @Test
+    fun `newer intentional disable still beats an older enable`() {
+        val id = "addon_shared"
+        val local = payload("playlists" to listOf(addonSource(id, true, 1_000L)))
+        val remote = payload("playlists" to listOf(addonSource(id, false, 2_000L)))
+
+        val merged = sync.merge(null, local, remote, localWinsWithoutBase = true, removedHere = emptySet())
+
+        val row = mergedRow(merged, id)
+        assertEquals(false, row.getBoolean("enabled"))
+        assertEquals(2_000L, row.getLong("enabledAt"))
+    }
+
+    @Test
+    fun `equal time disable wins deterministically in both merge directions`() {
+        val id = "addon_shared"
+        val on = payload("playlists" to listOf(addonSource(id, true, 1_500L)))
+        val off = payload("playlists" to listOf(addonSource(id, false, 1_500L)))
+
+        val forward = sync.merge(null, on, off, localWinsWithoutBase = true, removedHere = emptySet())
+        val reverse = sync.merge(null, off, on, localWinsWithoutBase = false, removedHere = emptySet())
+
+        assertEquals(false, mergedRow(forward, id).getBoolean("enabled"))
+        assertEquals(false, mergedRow(reverse, id).getBoolean("enabled"))
+    }
+
+    @Test
+    fun `missing timestamps resolve to disabled deterministically in both merge directions`() {
+        val id = "addon_same"
+        val localOn = payload("playlists" to listOf(addonSource(id, true, 0L)))
+        val remoteOff = payload("playlists" to listOf(addonSource(id, false, 0L)))
+
+        val forward = sync.merge(null, localOn, remoteOff, localWinsWithoutBase = true, removedHere = emptySet())
+        val reverse = sync.merge(null, localOn, remoteOff, localWinsWithoutBase = false, removedHere = emptySet())
+        val swapped = sync.merge(null, remoteOff, localOn, localWinsWithoutBase = true, removedHere = emptySet())
+
+        assertEquals(false, mergedRow(forward, id).getBoolean("enabled"))
+        assertEquals(false, mergedRow(reverse, id).getBoolean("enabled"))
+        assertEquals(false, mergedRow(swapped, id).getBoolean("enabled"))
+    }
+
+    @Test
+    fun `duplicate collapse preserves a newer disabled duplicate`() {
+        val url = "https://addon.example"
+        val sharedId = addonListId(url, "cat-a", "movie")
+        val oldEnabled = com.nuvio.tv.livetv.model.PlaylistSource(
+            id = sharedId, name = "Addon", url = url, enabled = true, enabledAt = 500L,
+            sourceType = "addon", addonType = "movie", addonCatalog = "cat-a", importVod = false
+        )
+        val newDisabled = com.nuvio.tv.livetv.model.PlaylistSource(
+            id = "legacy-random", name = "Addon", url = url, enabled = false, enabledAt = 2_000L,
+            sourceType = "addon", addonType = "movie", addonCatalog = "cat-a", importVod = false
+        )
+
+        val collapsed = com.nuvio.tv.livetv.data.AddonListDuplicates.collapse(listOf(oldEnabled, newDisabled))
+
+        assertEquals(1, collapsed.size)
+        assertEquals(sharedId, collapsed.single().id)
+        assertEquals(false, collapsed.single().enabled)
+        assertEquals(2_000L, collapsed.single().enabledAt)
+    }
 
     private fun customDef(id: String, name: String = id) = JSONObject()
         .put("id", id).put("name", name).put("poster", "").put("anchor", 1_000L)

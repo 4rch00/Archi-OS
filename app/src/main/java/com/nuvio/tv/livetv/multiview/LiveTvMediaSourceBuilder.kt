@@ -20,6 +20,8 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.nuvio.tv.core.player.DolbyVisionConversionConfig
+import com.nuvio.tv.core.player.DolbyVisionExtractorsFactory
 import com.nuvio.tv.livetv.data.LiveTvRepository
 import com.nuvio.tv.livetv.model.DrmInfo
 import com.nuvio.tv.livetv.player.LiveCaptions
@@ -44,12 +46,15 @@ private object ProbeLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy(0) 
 }
 
 @OptIn(UnstableApi::class)
-internal fun liveTsExtractors(observeCaptions: Boolean = true): ExtractorsFactory {
+internal fun liveTsExtractors(observeCaptions: Boolean = true, customDts: Boolean = false): ExtractorsFactory {
     val extractors = DefaultExtractorsFactory()
         .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
-            DefaultTsPayloadReaderFactory.FLAG_OVERRIDE_CAPTION_DESCRIPTORS)
+            DefaultTsPayloadReaderFactory.FLAG_OVERRIDE_CAPTION_DESCRIPTORS or
+            (if (customDts) DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS else 0))
         .setTsSubtitleFormats(LiveCaptions.formats)
-    return if (observeCaptions) LiveCaptions.Extractors(extractors) else extractors
+    val base = if (observeCaptions) LiveCaptions.Extractors(extractors) else extractors
+    // Reuse VOD's Matroska DTS-HD detection without enabling video conversion.
+    return if (customDts) DolbyVisionExtractorsFactory(base, DolbyVisionConversionConfig(active = false)) else base
 }
 
 /**
@@ -77,6 +82,7 @@ internal class LiveTvMediaSourceBuilder(
     private val trackProgressiveHttp: ((HttpDataSource.Factory) -> HttpDataSource.Factory)? = null,
     /** "Now playing" (channel name, logo) for the player's MediaSession: Android's media controls, Google Home. */
     private val mediaMetadata: androidx.media3.common.MediaMetadata? = null,
+    private val customDts: Boolean = false,
 ) {
     private fun captionExtractor(factory: DefaultHlsExtractorFactory): HlsExtractorFactory =
         if (observeCaptions) LiveCaptions.Hls(factory) else factory
@@ -134,7 +140,8 @@ internal class LiveTvMediaSourceBuilder(
                 .setExtractorFactory(
                     captionExtractor(
                         androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory(
-                            androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES,
+                            DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                                (if (customDts) DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS else 0),
                             /* exposeCea608WhenMissingDeclarations = */ true
                         )
                     )
@@ -149,7 +156,7 @@ internal class LiveTvMediaSourceBuilder(
             configuration.uri.scheme?.lowercase() in setOf("http", "https")
         val progressiveHttp = if (continuousTransport) ContinuousTsDataSourceFactory(http) else http
         val transport = trackProgressiveHttp?.invoke(progressiveHttp) ?: progressiveHttp
-        val extractors = liveTsExtractors(observeCaptions)
+        val extractors = liveTsExtractors(observeCaptions, customDts)
         if (requireMediaPreparation &&
             Util.inferContentTypeForUriAndMimeType(configuration.uri, configuration.mimeType) == C.CONTENT_TYPE_OTHER
         ) {
@@ -322,8 +329,7 @@ internal class LiveTvMediaSourceBuilder(
         val lower = url.lowercase().substringBefore('?')
         when {
             forcedMime != null -> builder.setMimeType(forcedMime)
-            lower.endsWith(".m3u8") || lower.contains("/hls/") || lower.contains("m3u8") ||
-                com.nuvio.tv.livetv.model.PlaylistSource.asksForHls(url) -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            com.nuvio.tv.livetv.player.LiveStreamFormats.isHls(url) -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
             lower.endsWith(".mpd") -> builder.setMimeType(MimeTypes.APPLICATION_MPD)
             lower.endsWith(".ts") -> builder.setMimeType(MimeTypes.VIDEO_MP2T)
         }

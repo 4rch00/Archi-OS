@@ -53,6 +53,13 @@ internal fun MusicCuration.withoutDisliked(keys: Set<String>): MusicCuration {
         onRepeat = onRepeat.withoutDislikedSongs(keys),
         forgotten = forgotten.withoutDislikedSongs(keys),
         because = because.mapNotNull { it.withoutDisliked(keys) },
+        musicVideos = musicVideos.withoutDislikedSongs(keys),
+        moreLike = moreLike.mapNotNull { row ->
+            row.songs.withoutDislikedSongs(keys).takeIf { it.isNotEmpty() }?.let { row.copy(songs = it) }
+        },
+        genreRows = genreRows.mapNotNull { row ->
+            row.tracks.withoutDislikedSongs(keys).takeIf { it.isNotEmpty() }?.let { row.copy(tracks = it) }
+        },
         discoverWeekly = discoverWeekly?.withoutDisliked(keys)
     )
 }

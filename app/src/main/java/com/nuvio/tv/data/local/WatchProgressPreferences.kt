@@ -33,6 +33,62 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val MAX_SYNCABLE_PROGRESS_MS = 10L * 365L * 24L * 60L * 60L * 1_000L
+
+/**
+ * Whether [progress] carries enough trustworthy evidence to be sent to remote providers.
+ * Position-only progress stays local unless a trusted duration can be reused.
+ */
+internal fun isRemoteSyncableProgress(progress: WatchProgress): Boolean {
+    if (isMalformedProgressSample(progress)) return false
+    return progress.duration > 0L || (progress.progressPercent ?: 0f) > 0f
+}
+
+/**
+ * Invalid samples (negative/out-of-range values, non-finite or negative percentages, or a
+ * position past a known duration without completion) are not position-only recovery data.
+ * Batch saves reject them instead of allowing them to replace local state.
+ */
+internal fun isMalformedProgressSample(progress: WatchProgress): Boolean {
+    val explicitPercent = progress.progressPercent
+    if (explicitPercent != null && (!explicitPercent.isFinite() || explicitPercent < 0f)) return true
+    if (progress.position < 0L || progress.duration < 0L) return true
+    if (progress.position > MAX_SYNCABLE_PROGRESS_MS || progress.duration > MAX_SYNCABLE_PROGRESS_MS) {
+        return true
+    }
+    // A provider can report a percentage without an absolute timeline.
+    if (progress.duration == 0L && progress.position == 0L) return (explicitPercent ?: 0f) <= 0f
+    return progress.duration > 0L && progress.position > progress.duration && !progress.isCompleted()
+}
+
+/**
+ * Shared narrow guard for non-syncable writes. Returns null to reject a write that would
+ * replace a newer local record or an equal-time manual completion. A valid position-only record
+ * may reuse [existing]'s compatible trusted duration. Syncable/provider/server progress is
+ * returned unchanged and never subjected to a blanket timestamp rule.
+ */
+internal fun resolveNonSyncableProgressWrite(
+    progress: WatchProgress,
+    existing: WatchProgress?
+): WatchProgress? {
+    if (isRemoteSyncableProgress(progress)) return progress
+    if (existing != null &&
+        (existing.lastWatched > progress.lastWatched ||
+            (existing.lastWatched == progress.lastWatched &&
+                existing.isCompleted() &&
+                !progress.isCompleted()))
+    ) {
+        return null
+    }
+    if (existing != null && progress.duration <= 0L && progress.position > 0L) {
+        val existingDuration = existing.duration
+        if (existingDuration > 0L && progress.position <= existingDuration) {
+            return progress.copy(duration = existingDuration)
+        }
+    }
+    return progress
+}
+
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
 class WatchProgressPreferences @Inject constructor(
@@ -293,7 +349,51 @@ class WatchProgressPreferences @Inject constructor(
         }
     }
 
+    /**
+     * Saves a batch in one storage transaction and returns the records that were actually applied
+     * (with any reused trusted duration). Stale position-only records, equal-time conflicts with a
+     * manual completion, and malformed samples are rejected before they can be written or queued.
+     * Duplicate keys are processed in list order, so the last accepted entry wins deterministically.
+     */
     suspend fun saveProgressBatch(
+        progressList: List<WatchProgress>,
+        profileId: Int = profileManager.activeProfileId.value
+    ): List<WatchProgress> {
+        if (progressList.isEmpty()) return emptyList()
+        return storageMutex.withLock {
+            ensureStorageLocked(profileId)
+            val current = readBucketsLocked(profileId)
+            val entries = mergeWatchProgressBuckets(current.recent, current.archive)
+            val applied = ArrayList<WatchProgress>(progressList.size)
+            for (incoming in progressList) {
+                val key = createKey(incoming)
+                val existing = entries[key]
+                if (isMalformedProgressSample(incoming)) {
+                    Log.d(TAG, "Skipping malformed batch progress entry for key=$key")
+                    continue
+                }
+                val effective = resolveNonSyncableProgressWrite(incoming, existing)
+                if (effective == null) {
+                    Log.d(TAG, "Skipping stale batch progress entry for key=$key")
+                    continue
+                }
+                upsertProgressEntries(entries, listOf(effective))
+                applied += effective
+            }
+            if (applied.isNotEmpty()) {
+                writeBucketsLocked(profileId, current, splitWatchProgressEntries(entries))
+            }
+            applied
+        }
+    }
+
+    /**
+     * Metadata-only update used by Home enrichment. Under the same storage lock/transaction it
+     * merges only display fields into the latest existing record for [profileId] and exact item
+     * key. Missing rows are never recreated, and position, completion, source, provider fields and
+     * timestamps are never replaced. No network, mutation queue or optimistic state is touched.
+     */
+    suspend fun updateProgressMetadata(
         progressList: List<WatchProgress>,
         profileId: Int = profileManager.activeProfileId.value
     ) {
@@ -302,8 +402,19 @@ class WatchProgressPreferences @Inject constructor(
             ensureStorageLocked(profileId)
             val current = readBucketsLocked(profileId)
             val entries = mergeWatchProgressBuckets(current.recent, current.archive)
-            upsertProgressEntries(entries, progressList)
-            writeBucketsLocked(profileId, current, splitWatchProgressEntries(entries))
+            var changed = false
+            for (incoming in progressList) {
+                val key = createKey(incoming)
+                val existing = entries[key] ?: continue
+                val merged = existing.withDisplayMetadataFrom(incoming)
+                if (merged != existing) {
+                    entries[key] = merged
+                    changed = true
+                }
+            }
+            if (changed) {
+                writeBucketsLocked(profileId, current, splitWatchProgressEntries(entries))
+            }
         }
     }
 
@@ -790,6 +901,29 @@ class WatchProgressPreferences @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun WatchProgress.withDisplayMetadataFrom(incoming: WatchProgress): WatchProgress {
+        val mergedName = incoming.name.takeIf { it.isNotBlank() } ?: name
+        val mergedPoster = incoming.poster ?: poster
+        val mergedBackdrop = incoming.backdrop ?: backdrop
+        val mergedLogo = incoming.logo ?: logo
+        val mergedEpisodeTitle = incoming.episodeTitle ?: episodeTitle
+        if (mergedName == name &&
+            mergedPoster == poster &&
+            mergedBackdrop == backdrop &&
+            mergedLogo == logo &&
+            mergedEpisodeTitle == episodeTitle
+        ) {
+            return this
+        }
+        return copy(
+            name = mergedName,
+            poster = mergedPoster,
+            backdrop = mergedBackdrop,
+            logo = mergedLogo,
+            episodeTitle = mergedEpisodeTitle
+        )
     }
 
     private fun mergeDisplayMetadata(remote: WatchProgress, existing: WatchProgress?): WatchProgress {

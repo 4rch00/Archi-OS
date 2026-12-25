@@ -13,11 +13,18 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val TAG = "TvChannelSync"
 private const val JOB_ID_PERIODIC = 10_010
@@ -44,40 +51,52 @@ class TvChannelRefreshJobService : JobService() {
         fun channelManager(): AndroidTvChannelManager
     }
 
-    private var jobScope: CoroutineScope? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val jobs = mutableMapOf<Int, Job>()
+    private val reconcileMutex = Mutex()
 
     override fun onStartJob(params: JobParameters): Boolean {
-        val entryPoint = EntryPointAccessors.fromApplication(
-            applicationContext, TvChannelJobEntryPoint::class.java
-        )
-        val syncService = entryPoint.channelSyncService()
-        val manager = entryPoint.channelManager()
-
-        if (!manager.isSupported()) {
-            jobFinished(params, false)
-            return false
-        }
-
-        jobScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        jobScope!!.launch {
+        val id = params.jobId
+        jobs.remove(id)?.cancel()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            val owner = currentCoroutineContext()[Job]
             try {
-                // Read from CW enrichment cache and reconcile with current settings.
-                // The cache is on disk so it's available even when the app hasn't been
-                // in the foreground recently.
-                syncService.reconcileFromCache()
-                Log.d(TAG, "Background job: reconciled from CW cache")
+                reconcileMutex.withLock {
+                    withContext(Dispatchers.IO) {
+                        val entryPoint = EntryPointAccessors.fromApplication(
+                            applicationContext, TvChannelJobEntryPoint::class.java
+                        )
+                        if (entryPoint.channelManager().isSupported()) {
+                            entryPoint.channelSyncService().reconcileFromCache()
+                            Log.d(TAG, "Background job: reconciled from CW cache")
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Background job reconcile failed", e)
             } finally {
-                jobFinished(params, false)
+                if (jobs[id] === owner) {
+                    jobs.remove(id)
+                    jobFinished(params, false)
+                }
             }
         }
+        jobs[id] = job
+        job.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        jobScope?.cancel()
+        jobs.remove(params.jobId)?.cancel()
         return true // reschedule on stop
+    }
+
+    override fun onDestroy() {
+        jobs.clear()
+        scope.cancel()
+        super.onDestroy()
     }
 
     companion object {

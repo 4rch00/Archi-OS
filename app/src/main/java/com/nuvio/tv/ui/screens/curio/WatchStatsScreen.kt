@@ -125,6 +125,7 @@ private val FIRST_SCREEN_HEIGHT = 438.dp
 @Composable
 fun WatchStatsScreen(
     onClose: () -> Unit,
+    standalone: Boolean = false,
     viewModel: WatchStatsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -166,7 +167,7 @@ fun WatchStatsScreen(
             Box(Modifier.fillMaxWidth().height(34.dp)) {
                 Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
                     StudioButton(
-                        label = stringResource(R.string.curio_stats_back),
+                        label = stringResource(if (standalone) R.string.action_back else R.string.curio_stats_back),
                         onClick = onClose,
                         tone = StudioTone.Soft,
                         height = 34.dp,
@@ -208,15 +209,21 @@ fun WatchStatsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Row(Modifier.fillMaxWidth().height(FIRST_SCREEN_HEIGHT), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        MePanel(stats, shown, state.profile, ratings, state.range, tileFocus, { rated = it }, Modifier.width(300.dp).fillMaxHeight())
+                        MePanel(stats, shown, state.profile, ratings, state.range, tileFocus, { rated = it }, Modifier.width(300.dp).fillMaxHeight(), showRatings = !standalone, standalone = standalone)
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            LadderPanel(stats, Modifier.fillMaxWidth().height(107.dp))
-                            DnaPanel(shown, onRollLike = { genre -> CurioDicePreset.set(genre); onClose() }, Modifier.fillMaxWidth().weight(1f))
+                            LadderPanel(stats, Modifier.fillMaxWidth().height(107.dp), standalone = standalone)
+                            DnaPanel(
+                                shown,
+                                onRollLike = if (standalone) null else ({ genre -> CurioDicePreset.set(genre); onClose() }),
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                            )
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        YourTasteCard(taste, Modifier.weight(0.6f))
-                        HealthCard(health, Modifier.weight(0.4f))
+                    if (!standalone) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            YourTasteCard(taste, Modifier.weight(0.6f))
+                            HealthCard(health, Modifier.weight(0.4f))
+                        }
                     }
                     Spacer(Modifier.height(20.dp))
                 }
@@ -255,6 +262,8 @@ private fun MePanel(
     tileFocus: Map<RatedKind, FocusRequester>,
     onOpenRated: (RatedKind) -> Unit,
     modifier: Modifier,
+    showRatings: Boolean = true,
+    standalone: Boolean = false,
 ) {
     val name = profile?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.curio_stats_profile_fallback)
     val titleIndex = curioLevelTitleIndex(stats.level)
@@ -275,7 +284,7 @@ private fun MePanel(
             Column {
                 Text(name, color = StudioInk, fontFamily = InterFamily, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.01).em, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = stringResource(R.string.curio_stats_level_line, stats.level, stringResource(LevelTitleRes[titleIndex])),
+                    text = stringResource(R.string.curio_stats_level_line, stats.level, stringResource(levelTitleRes(titleIndex, standalone))),
                     color = StudioAccent, fontFamily = InterFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 )
             }
@@ -330,13 +339,18 @@ private fun MePanel(
             }
         }
         Spacer(Modifier.weight(1f))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RatingTile(ratings.first, stringResource(R.string.curio_stats_rated_loved), Modifier.weight(1f), tileFocus.getValue(RatedKind.Loved), { onOpenRated(RatedKind.Loved) }) { ink -> DoubleThumbUpIcon(tint = ink, size = 11.dp) }
-            RatingTile(ratings.second, stringResource(R.string.curio_stats_rated_liked), Modifier.weight(1f), tileFocus.getValue(RatedKind.Liked), { onOpenRated(RatedKind.Liked) }) { ink -> Icon(Icons.Filled.ThumbUp, null, tint = ink, modifier = Modifier.size(15.dp)) }
-            RatingTile(ratings.third, stringResource(R.string.curio_stats_rated_not), Modifier.weight(1f), tileFocus.getValue(RatedKind.NotForMe), { onOpenRated(RatedKind.NotForMe) }) { ink -> Icon(Icons.Filled.ThumbDown, null, tint = ink, modifier = Modifier.size(15.dp)) }
+        if (showRatings) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RatingTile(ratings.first, stringResource(R.string.curio_stats_rated_loved), Modifier.weight(1f), tileFocus.getValue(RatedKind.Loved), { onOpenRated(RatedKind.Loved) }) { ink -> DoubleThumbUpIcon(tint = ink, size = 11.dp) }
+                RatingTile(ratings.second, stringResource(R.string.curio_stats_rated_liked), Modifier.weight(1f), tileFocus.getValue(RatedKind.Liked), { onOpenRated(RatedKind.Liked) }) { ink -> Icon(Icons.Filled.ThumbUp, null, tint = ink, modifier = Modifier.size(15.dp)) }
+                RatingTile(ratings.third, stringResource(R.string.curio_stats_rated_not), Modifier.weight(1f), tileFocus.getValue(RatedKind.NotForMe), { onOpenRated(RatedKind.NotForMe) }) { ink -> Icon(Icons.Filled.ThumbDown, null, tint = ink, modifier = Modifier.size(15.dp)) }
+            }
         }
     }
 }
+
+private fun levelTitleRes(index: Int, standalone: Boolean): Int =
+    if (standalone && index == 7) R.string.profile_level_title_8 else LevelTitleRes[index.coerceIn(LevelTitleRes.indices)]
 
 @Composable
 private fun Rule() {
@@ -429,12 +443,12 @@ private fun TraitChip(trait: CurioTrait) {
  * are dim. Moving over a node says what it unlocks and how far away it is.
  */
 @Composable
-private fun LadderPanel(stats: CurioWatchStats, modifier: Modifier) {
+private fun LadderPanel(stats: CurioWatchStats, modifier: Modifier, standalone: Boolean = false) {
     val current = curioLevelTitleIndex(stats.level)
     var selected by remember { mutableIntStateOf(current) }
     val last = CURIO_LEVEL_TITLE_STARTS.lastIndex
     Column(modifier.clip(CardShape).background(PanelBackground).border(0.75.dp, Color.White.copy(alpha = 0.1f), CardShape).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        val title = stringResource(LevelTitleRes[selected])
+        val title = stringResource(levelTitleRes(selected, standalone))
         val startLevel = CURIO_LEVEL_TITLE_STARTS[selected]
         // Worked out here, in a composable, because the annotated text below is built in a plain lambda.
         val caption = when {
@@ -513,7 +527,7 @@ private fun LadderNode(now: Boolean, reached: Boolean, onFocused: () -> Unit, mo
  * viewing it is, a few of the titles in it, and a button that rolls one more like it.
  */
 @Composable
-private fun DnaPanel(stats: CurioWatchStats, onRollLike: (String) -> Unit, modifier: Modifier) {
+private fun DnaPanel(stats: CurioWatchStats, onRollLike: ((String) -> Unit)?, modifier: Modifier) {
     var selected by remember { mutableIntStateOf(0) }
     var listFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
     val genres = stats.genres
@@ -593,7 +607,7 @@ private fun GenreRow(genre: CurioGenreShare, color: Color, relative: Float, onFo
 
 /** The panel for the genre under focus: its share, a few of its titles, and Roll one like this. */
 @Composable
-private fun GenreDrill(genre: CurioGenreShare?, onRollLike: (String) -> Unit, modifier: Modifier) {
+private fun GenreDrill(genre: CurioGenreShare?, onRollLike: ((String) -> Unit)?, modifier: Modifier) {
     Column(
         modifier.clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.05f)).border(0.75.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(11.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -656,17 +670,19 @@ private fun GenreDrill(genre: CurioGenreShare?, onRollLike: (String) -> Unit, mo
             )
         }
         Spacer(Modifier.weight(1f))
-        StudioButton(
-            label = stringResource(R.string.curio_stats_roll_like),
-            onClick = { onRollLike(genre.genre) },
-            // Soft, not the white Primary: focus turns a button solid white, so a white one showed no focus at all.
-            tone = StudioTone.Soft,
-            height = 30.dp,
-            horizontalPadding = 13.dp,
-            fontSize = 12.sp,
-            icon = Icons.Filled.Casino,
-            iconSize = 14.dp,
-        )
+        if (onRollLike != null) {
+            StudioButton(
+                label = stringResource(R.string.curio_stats_roll_like),
+                onClick = { onRollLike(genre.genre) },
+                // Soft, not the white Primary: focus turns a button solid white, so a white one showed no focus at all.
+                tone = StudioTone.Soft,
+                height = 30.dp,
+                horizontalPadding = 13.dp,
+                fontSize = 12.sp,
+                icon = Icons.Filled.Casino,
+                iconSize = 14.dp,
+            )
+        }
     }
 }
 

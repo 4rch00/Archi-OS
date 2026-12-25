@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.livetv.ondemand.OnDemandDatabase
+import com.nuvio.tv.livetv.ondemand.VodContinueTwins
 import com.nuvio.tv.livetv.ondemand.VodHomeIds
 import com.nuvio.tv.livetv.ondemand.VodInfo
 import com.nuvio.tv.livetv.ondemand.VodItem
@@ -21,9 +22,11 @@ internal suspend fun buildOnDemandContinueWatchingItems(
     itemForUid: suspend (String) -> VodItem?,
     infoForItem: suspend (VodItem) -> VodInfo?
 ): List<ContinueWatchingItem> {
+    // A newer addon copy hides the provider card, keeping one card across both Home rows.
+    val hiddenTwins = VodContinueTwins.hiddenIds(progressList)
     val onDemandProgress = progressList
         .asSequence()
-        .filter { VodHomeIds.isOnDemandContentId(it.contentId) }
+        .filter { VodHomeIds.isOnDemandContentId(it.contentId) && it.contentId !in hiddenTwins }
         .filter { it.isCompleted() || it.position > 0L || (it.progressPercent ?: 0f) > 0f }
         .sortedByDescending { it.lastWatched }
         .toList()

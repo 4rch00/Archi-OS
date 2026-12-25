@@ -420,6 +420,7 @@ fun ContentCard(
                 } else if (!imageUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = imageModel,
+                        onSuccess = com.nuvio.tv.ui.components.homeArtworkListener(hero = false),
                         contentDescription = item.name,
                         modifier = Modifier.fillMaxSize(),
                         placeholder = backgroundPainter,

@@ -791,9 +791,6 @@
     <string name="iptv_sync_host_choose_help">"Esta TV também tem sua própria configuração. Combinar mantém as playlists e os guias de ambas. Usar a configuração salva substitui o que está nesta TV."</string>
     <string name="iptv_sync_host_combine">"Combinar ambas"</string>
     <string name="iptv_sync_host_use_saved">"Usar a configuração salva"</string>
-    <string name="iptv_settings_live_tv_badge_help">"Mostrar o selo de TV ao Vivo no ícone"</string>
-    <string name="iptv_settings_badge_on">"Ativado: ícone e banner de TV ao Vivo do Nuvio One na cor escolhida"</string>
-    <string name="iptv_settings_badge_off">"Desativado: ícones do Nuvio One na cor escolhida"</string>
     <string name="iptv_settings_playlists_on_this_profile">"Playlists neste perfil"</string>
     <string name="iptv_settings_playlists_on_this_profile_sub">"Escolha quais playlists compartilhadas este perfil exibe. As fontes continuam compartilhadas."</string>
     <string name="iptv_settings_playlists_on_this_profile_hint">"Desative uma playlist para ocultar seus canais e grupos neste perfil. Os outros perfis mantêm suas próprias escolhas."</string>

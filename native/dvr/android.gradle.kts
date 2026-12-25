@@ -12,7 +12,10 @@ val toolchain = File(sdk, "ndk/${extra["dvrNdk"]}/build/cmake/android.toolchain.
 val bin = File(sdk, "cmake/3.22.1/bin")
 val suffix = if (System.getProperty("os.name").startsWith("Windows")) ".exe" else ""
 val source = rootProject.file("native/dvr")
-val builds = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86").map { abi ->
+val includeX86Abis = (rootProject.findProperty("livetvTestAbi") as String?)?.trim() == "x86_64"
+val abiTargets = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+    .filter { includeX86Abis || it == "arm64-v8a" || it == "armeabi-v7a" }
+val builds = abiTargets.map { abi ->
     tasks.register("buildRecordingComskip${abi.replace("-", "_")}") {
         dependsOn(extractMpv)
         val build = layout.buildDirectory.dir("dvr/build/$abi")

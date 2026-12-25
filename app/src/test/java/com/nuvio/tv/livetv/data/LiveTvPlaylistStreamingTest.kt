@@ -6,6 +6,7 @@ import com.nuvio.tv.livetv.model.LiveTvSettings
 import com.nuvio.tv.livetv.model.PlaylistGroupOrder
 import com.nuvio.tv.livetv.model.PlaylistSource
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import java.util.UUID
@@ -40,19 +41,21 @@ class LiveTvPlaylistStreamingTest {
     }
 
     private fun repository(settings: LiveTvSettings = LiveTvSettings()): LiveTvRepository {
+        every { prefs.activeProfileId } returns 1
         coEvery { prefs.currentPlaylists() } answers { playlists }
         coEvery { prefs.currentSettings() } returns settings
         coEvery { prefs.renamedChannelsChecked() } returns true
         coEvery { prefs.channelKeysInUse() } returns emptySet()
         coEvery { prefs.updatePlaylists(any()) } coAnswers {
             playlists = firstArg<(List<PlaylistSource>) -> List<PlaylistSource>>().invoke(playlists)
+            playlists
         }
         return LiveTvRepository(RuntimeEnvironment.getApplication(), prefs, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
     }
 
     private suspend fun build(repo: LiveTvRepository): Unit = suspendCoroutineUninterceptedOrReturn { continuation ->
         LiveTvRepository::class.java.declaredMethods.single { it.name == "buildChannels" }.apply { isAccessible = true }
-            .invoke(repo, "fixture", continuation)
+            .invoke(repo, "fixture", 1, continuation)
     }
 
     private fun markedPlaylist(live: Int = 50, vod: Int = 50): String = buildString {

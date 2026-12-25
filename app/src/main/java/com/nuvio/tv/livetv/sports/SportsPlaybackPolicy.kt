@@ -31,8 +31,17 @@ internal object SportsPlaybackPolicy {
     }
 }
 
+internal fun deferSportsScan(onDemand: Boolean, scheduled: Boolean, pageOpen: Boolean, busy: Boolean) =
+    onDemand || (scheduled && !pageOpen && busy)
+
+internal fun needsQuickPass(
+    quickOnly: Boolean, smallMemory: Boolean, channels: Int, pageOpen: Boolean,
+    hasMatches: Boolean, requested: Boolean
+) = quickOnly || pageOpen || requested || !hasMatches || !smallMemory ||
+    channels < com.nuvio.tv.livetv.data.LiveTvMemoryPolicy.LARGE_PLAYLIST_CHANNELS
+
 /** Unwinds a guide search, releasing its database cursor and the shared heavy-work lock. */
-internal class SportsMatchDeferred : CancellationException("Sports matching deferred during movie playback")
+internal class SportsMatchDeferred : CancellationException("Sports matching deferred during playback")
 
 /** A cancelled or deferred operation must never be published as a successful empty result. */
 internal inline fun <T> sportsCatching(block: () -> T): Result<T> = try {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.tv.livetv.ui.LiveText
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 /*
  * The Sports page's right side when nothing is playing in the video window: the highlighted game
@@ -98,6 +102,7 @@ internal fun NextMatchDayNote(text: String, sub: String) {
 @Composable
 internal fun HubIdlePanel(
     focusedId: State<String?>,
+    listState: LazyListState,
     shown: List<SportsEvent>,
     matches: Map<String, List<ChannelMatch>>,
     settings: SportsSettings,
@@ -107,8 +112,17 @@ internal fun HubIdlePanel(
     viewModel: SportsViewModel,
     modifier: Modifier = Modifier
 ) {
-    val id = focusedId.value
-    val ev = shown.firstOrNull { it.id == id } ?: shown.firstOrNull()
+    var previewId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(focusedId, listState) {
+        // Keep the highlight responsive without rebuilding the scoreboard and standings
+        // for every card passed while the game list is being scrolled.
+        snapshotFlow { focusedId.value }.collectLatest { id ->
+            delay(ROW_PREVIEW_DELAY_MS)
+            snapshotFlow { !listState.isScrollInProgress }.first { it }
+            previewId = id
+        }
+    }
+    val ev = shown.firstOrNull { it.id == previewId } ?: shown.firstOrNull()
     Column(modifier) {
         if (ev == null) {
             Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(16.dp)) {
@@ -131,7 +145,7 @@ internal fun HubIdlePanel(
         Spacer(Modifier.height(6.dp))
         LiveText(
             when {
-                !hasChannels -> "Add a playlist in Live TV settings to watch games here"
+                !hasChannels -> "No playlist yet: add one in Settings › Live TV › Playlists & Guides to watch games here"
                 ms.isEmpty() && ev.state == GameState.POST -> "Finished  ·  OK: results, highlights and replays"
                 ms.isEmpty() -> "Not found on your channels yet  ·  OK: game page"
                 ms.size == 1 -> if (settings.tapOpensGameInfo) "On ${ms[0].channel.name}  ·  Hold OK to watch it here  ·  OK: game stats"

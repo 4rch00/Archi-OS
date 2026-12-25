@@ -20,6 +20,8 @@ object MusicPins {
     private val serializer = ListSerializer(ShelfItem.serializer())
 
     private var prefs: SharedPreferences? = null
+    /** Whose these are, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
     private val _items = MutableStateFlow<List<ShelfItem>>(emptyList())
     val items: StateFlow<List<ShelfItem>> = _items.asStateFlow()
 
@@ -28,9 +30,24 @@ object MusicPins {
         if (prefs != null) return
         val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        read(store)
+    }
+
+    private fun read(store: SharedPreferences) {
         _items.value = runCatching {
-            json.decodeFromString(serializer, store.getString(KEY_ITEMS, null).orEmpty())
+            json.decodeFromString(serializer, store.getString(MusicAccountData.name(KEY_ITEMS, slot), null).orEmpty())
         }.getOrDefault(emptyList())
+    }
+
+    /** Shows [next]'s pins; the ones here stay saved. */
+    @Synchronized
+    internal fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        slot = next
+        read(store)
     }
 
     fun keyOf(item: ShelfItem): String = item.browseId ?: item.videoId ?: item.title
@@ -45,7 +62,7 @@ object MusicPins {
         val pinned = current.none { keyOf(it) == key }
         val next = if (pinned) listOf(item) + current else current.filterNot { keyOf(it) == key }
         _items.value = next
-        prefs?.edit()?.putString(KEY_ITEMS, json.encodeToString(serializer, next))?.apply()
+        prefs?.edit()?.putString(MusicAccountData.name(KEY_ITEMS, slot), json.encodeToString(serializer, next))?.apply()
         return pinned
     }
 }

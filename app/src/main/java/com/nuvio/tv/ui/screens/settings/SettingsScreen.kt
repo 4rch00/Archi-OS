@@ -208,8 +208,11 @@ fun SettingsScreen(
     onNavigateToSportsTeams: () -> Unit = {},
     onNavigateToAddons: () -> Unit = {},
     onNavigateToPlugins: () -> Unit = {},
+    onNavigateToCatalogOrder: () -> Unit = {},
+    onNavigateToCollections: () -> Unit = {},
     onNavigateToAuthQrSignIn: () -> Unit = {},
     onNavigateToManageProfiles: () -> Unit = {},
+    onNavigateToProfileStats: () -> Unit = {},
     onNavigateToSupportersContributors: () -> Unit = {},
     onNavigateToLicensesAttributions: () -> Unit = {},
     onNavigateToWatchParty: () -> Unit = {},
@@ -218,6 +221,7 @@ fun SettingsScreen(
     partyViewModel: PartyViewModel = hiltViewModel()
 ) {
     val isPrimaryProfileActive by profileViewModel.isPrimaryProfileActive.collectAsStateWithLifecycle()
+    val isAddonManagementReadOnly by profileViewModel.isAddonManagementReadOnly.collectAsStateWithLifecycle()
     val isWatchPartyAvailable by partyViewModel.party.available.collectAsStateWithLifecycle()
     val experienceModeState by remember(experienceModeViewModel) {
         experienceModeViewModel.mode.map<ExperienceMode?, ExperienceModeLoadState> {
@@ -734,6 +738,7 @@ fun SettingsScreen(
                             SettingsDetailPane(
                                 selectedCategory = animatedCategory,
                                 isEssentialMode = isEssentialMode,
+                                isAddonManagementReadOnly = isAddonManagementReadOnly,
                                 allowDetailAutofocus = allowDetailAutofocus,
                                 initialPlaybackSection = pendingPlaybackSection,
                                 contentFocusRequesters = contentFocusRequesters,
@@ -753,8 +758,11 @@ fun SettingsScreen(
                                 integrationMdbListFocusRequester = integrationMdbListFocusRequester,
                                 integrationAnimeSkipFocusRequester = integrationAnimeSkipFocusRequester,
                                 onNavigateToManageProfiles = onNavigateToManageProfiles,
+                                onNavigateToProfileStats = onNavigateToProfileStats,
                                 onNavigateToAddons = onNavigateToAddons,
                                 onNavigateToPlugins = onNavigateToPlugins,
+                                onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+                                onNavigateToCollections = onNavigateToCollections,
                                 onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
                                 onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                                 onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
@@ -910,6 +918,7 @@ fun SettingsScreen(
                     SettingsDetailPane(
                         selectedCategory = selectedCategory,
                         isEssentialMode = isEssentialMode,
+                        isAddonManagementReadOnly = isAddonManagementReadOnly,
                         allowDetailAutofocus = allowDetailAutofocus,
                         initialPlaybackSection = pendingPlaybackSection,
                         contentFocusRequesters = contentFocusRequesters,
@@ -929,8 +938,11 @@ fun SettingsScreen(
                         integrationMdbListFocusRequester = integrationMdbListFocusRequester,
                         integrationAnimeSkipFocusRequester = integrationAnimeSkipFocusRequester,
                         onNavigateToManageProfiles = onNavigateToManageProfiles,
+                        onNavigateToProfileStats = onNavigateToProfileStats,
                         onNavigateToAddons = onNavigateToAddons,
                         onNavigateToPlugins = onNavigateToPlugins,
+                        onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+                        onNavigateToCollections = onNavigateToCollections,
                         onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
                         onNavigateToSupportersContributors = onNavigateToSupportersContributors,
                         onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
@@ -956,6 +968,7 @@ fun SettingsScreen(
 private fun SettingsDetailPane(
     selectedCategory: SettingsCategory,
     isEssentialMode: Boolean,
+    isAddonManagementReadOnly: Boolean,
     allowDetailAutofocus: Boolean,
     initialPlaybackSection: PlaybackSection? = null,
     contentFocusRequesters: Map<SettingsCategory, FocusRequester>,
@@ -970,8 +983,11 @@ private fun SettingsDetailPane(
     integrationMdbListFocusRequester: FocusRequester,
     integrationAnimeSkipFocusRequester: FocusRequester,
     onNavigateToManageProfiles: () -> Unit,
+    onNavigateToProfileStats: () -> Unit,
     onNavigateToAddons: () -> Unit,
     onNavigateToPlugins: () -> Unit,
+    onNavigateToCatalogOrder: () -> Unit,
+    onNavigateToCollections: () -> Unit,
     onNavigateToAuthQrSignIn: () -> Unit,
     onNavigateToSupportersContributors: () -> Unit,
     onNavigateToLicensesAttributions: () -> Unit,
@@ -993,7 +1009,8 @@ private fun SettingsDetailPane(
                 contentFocusRequesters[SettingsCategory.PROFILES]
             } else {
                 null
-            }
+            },
+            onOpenStats = onNavigateToProfileStats
         )
         SettingsCategory.WATCH_PARTY -> PartySettingsContent(
             onOpen = onNavigateToWatchParty,
@@ -1084,7 +1101,11 @@ private fun SettingsDetailPane(
         SettingsCategory.CONTENT_DISCOVERY -> ContentDiscoverySettingsContent(
             onNavigateToAddons = onNavigateToAddons,
             onNavigateToPlugins = onNavigateToPlugins,
+            onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+            onNavigateToCollections = onNavigateToCollections,
             showPlugins = AppFeaturePolicy.pluginsEnabled && !isEssentialMode,
+            showCatalogOrder = !isAddonManagementReadOnly && !isEssentialMode,
+            showCollections = !isEssentialMode,
             initialFocusRequester = if (allowDetailAutofocus) {
                 contentFocusRequesters[SettingsCategory.CONTENT_DISCOVERY]
             } else {

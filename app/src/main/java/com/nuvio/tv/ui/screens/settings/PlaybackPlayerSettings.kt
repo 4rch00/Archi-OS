@@ -9,6 +9,7 @@ import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerControlButton
 import com.nuvio.tv.data.local.PlayerSettings
+import com.nuvio.tv.core.player.VlcEngineUiState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,13 +31,15 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioTheme
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PlaybackPlayerSection(
     settings: PlayerSettings,
     releaseDecoderOnBackground: Boolean,
     onUpdate: PlaybackSettingsUpdate,
-    onOpenDialog: (PlaybackDialog) -> Unit
+    onOpenDialog: (PlaybackDialog) -> Unit,
+    vlcEngineState: VlcEngineUiState = VlcEngineUiState(installed = true)
 ) {
     val usesExternalPlayer = settings.playerPreference == PlayerPreference.EXTERNAL
 
@@ -53,6 +56,35 @@ internal fun PlaybackPlayerSection(
         enabled = !usesExternalPlayer,
         onClick = { onOpenDialog(PlaybackDialog.INTERNAL_ENGINE) }
     )
+    if (!usesExternalPlayer && (!vlcEngineState.installed || !vlcEngineState.error.isNullOrBlank())) {
+        val downloading = vlcEngineState.downloading
+        val subtitle = when {
+            downloading -> {
+                val percent = vlcEngineState.progressFraction?.let { (it * 100f).roundToInt() }
+                if (percent != null) {
+                    stringResource(R.string.playback_vlc_engine_downloading_progress, percent)
+                } else {
+                    stringResource(R.string.playback_vlc_engine_downloading_value)
+                }
+            }
+            vlcEngineState.awaitingInstall -> stringResource(R.string.playback_vlc_engine_dialog_installing)
+            !vlcEngineState.error.isNullOrBlank() -> vlcEngineState.error
+            else -> stringResource(R.string.playback_vlc_engine_download_sub)
+        }
+        val value = when {
+            downloading -> stringResource(R.string.playback_vlc_engine_downloading_value)
+            vlcEngineState.awaitingInstall -> stringResource(R.string.playback_vlc_engine_installing_value)
+            !vlcEngineState.error.isNullOrBlank() -> stringResource(R.string.playback_vlc_engine_retry_value)
+            else -> stringResource(R.string.playback_vlc_engine_download_value)
+        }
+        SettingsActionRow(
+            title = stringResource(R.string.playback_vlc_engine_title),
+            subtitle = subtitle,
+            value = value,
+            enabled = !downloading,
+            onClick = { onOpenDialog(PlaybackDialog.VLC_ENGINE) }
+        )
+    }
     // Excludes falling back to the next source: both react to the same failure. Only the switch
     // that is off is locked, so both stay reachable if both ended up on.
     val blockedBySourceFallback = settings.streamAutoPlayFallbackActive && !settings.autoSwitchInternalPlayerOnError
@@ -296,7 +328,8 @@ internal fun PlayerPreferenceDialog(
 internal fun InternalPlayerEngineDialog(
     currentEngine: InternalPlayerEngine,
     onEngineSelected: (InternalPlayerEngine) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    vlcInstalled: Boolean = true
 ) {
     val options = listOf(
         SettingsPickerOption(
@@ -312,7 +345,13 @@ internal fun InternalPlayerEngineDialog(
         SettingsPickerOption(
             InternalPlayerEngine.VLC_PLAYER,
             stringResource(R.string.playback_engine_vlc),
-            stringResource(R.string.playback_engine_vlc_desc)
+            stringResource(
+                if (vlcInstalled) {
+                    R.string.playback_engine_vlc_desc
+                } else {
+                    R.string.playback_engine_vlc_desc_download
+                }
+            )
         ),
         SettingsPickerOption(
             InternalPlayerEngine.AUTO,
@@ -330,6 +369,60 @@ internal fun InternalPlayerEngineDialog(
         width = 420.dp,
         maxHeight = 420.dp
     )
+}
+
+@Composable
+internal fun VlcEngineDialog(
+    state: VlcEngineUiState,
+    onDownload: () -> Unit,
+    onUseVlc: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val subtitle = when {
+        !state.error.isNullOrBlank() -> state.error
+        state.installed -> stringResource(R.string.playback_vlc_engine_dialog_installed)
+        state.downloading -> {
+            val percent = state.progressFraction?.let { (it * 100f).roundToInt() }
+            if (percent != null) {
+                stringResource(R.string.playback_vlc_engine_downloading_progress, percent)
+            } else {
+                stringResource(R.string.playback_vlc_engine_dialog_downloading)
+            }
+        }
+        state.awaitingInstall -> stringResource(R.string.playback_vlc_engine_dialog_installing)
+        else -> stringResource(R.string.playback_vlc_engine_dialog_subtitle)
+    }
+    NuvioDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.playback_vlc_engine_title),
+        subtitle = subtitle,
+        width = 520.dp,
+        suppressFirstKeyUp = false
+    ) {
+        SettingsDialogActionRow {
+            SettingsDialogActionButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss
+            )
+            when {
+                state.installed -> SettingsDialogActionButton(
+                    text = stringResource(R.string.playback_vlc_engine_use_button),
+                    primary = true,
+                    onClick = onUseVlc
+                )
+                state.downloading -> Unit
+                else -> SettingsDialogActionButton(
+                    text = if (!state.error.isNullOrBlank()) {
+                        stringResource(R.string.playback_vlc_engine_retry_value)
+                    } else {
+                        stringResource(R.string.playback_vlc_engine_download_button)
+                    },
+                    primary = true,
+                    onClick = onDownload
+                )
+            }
+        }
+    }
 }
 
 @Composable

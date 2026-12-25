@@ -21,8 +21,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
 import com.nuvio.tv.R
+import com.nuvio.tv.core.player.VlcEngineUiState
 import com.nuvio.tv.core.torrent.TorrentCacheClearResult
 import com.nuvio.tv.core.torrent.TorrentSettingsData
 import com.nuvio.tv.core.torrent.TorrentState
@@ -52,6 +55,7 @@ internal fun PlaybackSettingsContent(
     initialSection: PlaybackSection? = null
 ) {
     val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = PlayerSettings())
+    val vlcEngineState by viewModel.vlcEngineState.collectAsStateWithLifecycle()
     val transparentLetterbox by viewModel.transparentLetterbox.collectAsStateWithLifecycle(initialValue = false)
     val releaseDecoderOnBackground by viewModel.releaseDecoderOnBackground.collectAsStateWithLifecycle(initialValue = false)
     val torrentSettings by viewModel.torrentSettingsFlow.collectAsStateWithLifecycle(initialValue = TorrentSettingsData())
@@ -83,6 +87,11 @@ internal fun PlaybackSettingsContent(
     var showMemoryUsage by remember { mutableStateOf(false) }
     val onUpdate: PlaybackSettingsUpdate = remember(viewModel, coroutineScope) {
         { block -> coroutineScope.launch { viewModel.block() } }
+    }
+
+    // Pick up the installed add-on after returning from Android's package installer.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshVlcEngineState()
     }
 
     LaunchedEffect(memoryUsageTrigger) {
@@ -123,6 +132,7 @@ internal fun PlaybackSettingsContent(
                             .onFailure { torrentCacheClearFailed = true }
                     }
                 },
+                vlcEngineState = vlcEngineState,
                 initialFocusRequester = initialFocusRequester,
                 initialSection = initialSection
             )
@@ -147,6 +157,11 @@ internal fun PlaybackSettingsContent(
         p2p = p2p,
         installedAddonNames = installedAddonNames,
         enabledPluginNames = enabledPluginNames,
+        vlcEngineState = vlcEngineState,
+        onInstallVlcEngine = { selectAfterInstall ->
+            viewModel.installVlcEngine(selectAfterInstall)
+        },
+        onOpenDialog = { openDialog = it },
         onUpdate = onUpdate,
         onDismiss = { openDialog = null }
     )

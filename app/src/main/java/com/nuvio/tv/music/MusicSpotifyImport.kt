@@ -52,6 +52,8 @@ object MusicSpotifyImport {
         onProgress: suspend (done: Int, total: Int) -> Unit
     ): Result<SpotifyImportResult> = withContext(Dispatchers.IO) {
         runCatching {
+            MusicLibrary.init(context)
+            val slot = MusicLibrary.currentSlot()
             val concurrency = 2
             val paceMs = 300L
             val id = idPattern.find(playlistUrl.trim())?.groupValues?.getOrNull(1)
@@ -99,9 +101,8 @@ object MusicSpotifyImport {
                                 }
                                 .filter { it.videoId.isNotBlank() }
                                 .toList()
-                            val song = TrackMatcher.best(candidates, target)
-                                ?: candidates.firstOrNull { !it.isVideo }
-                                ?: candidates.firstOrNull()
+                            // Left out when none of them is that song, rather than taking a wrong one.
+                            val song = MusicImportMatcher.bestByName(title, artist, candidates)
                             i to song
                         }
                     }.awaitAll()
@@ -115,14 +116,14 @@ object MusicSpotifyImport {
             if (matchedSongs.isEmpty()) {
                 error("None of those tracks could be matched in the music catalogue.")
             }
-            val playlist = withContext(Dispatchers.Main) {
+            val playlist = inMusicAccount(slot) {
                 MusicLibrary.createPlaylist(name)
             }
-            val added = withContext(Dispatchers.Main) {
+            val added = inMusicAccount(slot) {
                 matchedSongs.count { MusicLibrary.addToPlaylist(playlist.id, it) }
             }
             if (added == 0) {
-                withContext(Dispatchers.Main) { MusicLibrary.deletePlaylist(playlist.id) }
+                inMusicAccount(slot) { MusicLibrary.deletePlaylist(playlist.id) }
                 error("The playlist was already imported.")
             }
             SpotifyImportResult(
@@ -189,8 +190,9 @@ object MusicSpotifyImport {
     ): Result<SpotifySyncResult> = withContext(Dispatchers.IO) {
         runCatching {
             MusicLibrary.init(context)
+            val slot = MusicLibrary.currentSlot()
             val app = context.applicationContext
-            val store = app.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
+            val store = app.getSharedPreferences(MusicAccountData.name(SYNC_PREFS, slot), Context.MODE_PRIVATE)
             val playlistMap = loadStringMap(store.getString(KEY_PLAYLIST_MAP, null))
             val trackMap = loadTrackMap(store.getString(KEY_TRACK_MAP, null))
 
@@ -214,10 +216,10 @@ object MusicSpotifyImport {
             var tracksAdded = 0
             targets.forEachIndexed { index, target ->
                 onProgress("${target.name} (${index + 1} of ${targets.size})…")
-                val localId = ensureLocalPlaylist(target, playlistMap)
+                val localId = ensureLocalPlaylist(slot, target, playlistMap)
                 store.edit().putString(KEY_PLAYLIST_MAP, JSONObject(playlistMap).toString()).apply()
 
-                val existing = withContext(Dispatchers.Main) {
+                val existing = inMusicAccount(slot) {
                     MusicLibrary.playlists.value
                         .firstOrNull { it.id == localId }
                         ?.songs
@@ -254,7 +256,7 @@ object MusicSpotifyImport {
 
                     if (song != null) {
                         if (existing.add(song.videoId)) {
-                            withContext(Dispatchers.Main) {
+                            inMusicAccount(slot) {
                                 MusicLibrary.addToPlaylist(localId, song)
                             }
                             addedHere++
@@ -287,12 +289,13 @@ object MusicSpotifyImport {
     }
 
     private suspend fun ensureLocalPlaylist(
+        slot: String,
         target: SyncTarget,
         playlistMap: MutableMap<String, String>
     ): String {
         val mapped = playlistMap[target.spotifyId]
         if (mapped != null && MusicLibrary.playlists.value.any { it.id == mapped }) return mapped
-        val playlist = withContext(Dispatchers.Main) {
+        val playlist = inMusicAccount(slot) {
             MusicLibrary.createPlaylist(target.name)
         }
         playlistMap[target.spotifyId] = playlist.id

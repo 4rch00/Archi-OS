@@ -87,7 +87,12 @@ fun CollectionRowSection(
     entryFocusRequester: FocusRequester? = null,
     rowFocusRequester: FocusRequester = remember { FocusRequester() },
     rowAlignmentKey: String? = null,
-    rowFirstItemKeys: MutableMap<String, String?>? = null
+    rowAlignments: MutableMap<String, HomeRowAlignmentState>? = null,
+    savedScrollIndex: Int = 0,
+    savedScrollOffset: Int = 0,
+    hasSavedScrollState: Boolean = false,
+    savedAnchorKey: String? = null,
+    savedFocusedItemKey: String? = null
 ) {
     val currentOnFolderClick by rememberUpdatedState(onFolderClick)
     val currentOnItemFocused by rememberUpdatedState(onItemFocused)
@@ -101,32 +106,45 @@ fun CollectionRowSection(
     }
 
     var rowHasFocus by remember { mutableStateOf(false) }
-    val firstFolderKey = collection.folders.firstOrNull()?.let { folderFocusKey(0, it) }
-    val localFirstFolderKeys = remember { mutableMapOf<String, String?>() }
-    val alignmentMap = rowFirstItemKeys ?: localFirstFolderKeys
+    val localRowAlignments = remember { mutableMapOf<String, HomeRowAlignmentState>() }
+    val alignmentMap = rowAlignments ?: localRowAlignments
     val alignmentKey = rowAlignmentKey ?: "collection_${collection.id}"
-    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < collection.folders.size &&
-        lastRequestedFocusKey != collection.folders.getOrNull(focusedItemIndex)
-            ?.let { folderFocusKey(focusedItemIndex, it) }
-    LaunchedEffect(alignmentKey, firstFolderKey, rowHasFocus, focusRestorePending, collection.folders.isNotEmpty()) {
-        if (firstFolderKey == null || collection.folders.isEmpty()) return@LaunchedEffect
-        val previous = alignmentMap[alignmentKey]
-        if (previous == null) {
-            alignmentMap[alignmentKey] = firstFolderKey
-            return@LaunchedEffect
+    HomeRowAlignmentEffect(
+        alignmentKey = alignmentKey,
+        listState = listState,
+        savedScrollIndex = 0,
+        savedScrollOffset = 0,
+        currentFirstKey = {
+            collection.folders.firstOrNull()?.let { folderFocusKey(0, it) }
+        },
+        itemCount = { collection.folders.size },
+        hasFocus = { rowHasFocus },
+        focusRestorePending = {
+            focusedItemIndex >= 0 && focusedItemIndex < collection.folders.size &&
+                lastRequestedFocusKey != collection.folders.getOrNull(focusedItemIndex)
+                    ?.let { folderFocusKey(focusedItemIndex, it) }
+        },
+        hasPendingFocusTarget = { false },
+        alignments = alignmentMap,
+        hasSavedScrollState = hasSavedScrollState,
+        savedAnchorKey = savedAnchorKey,
+        savedFocusedItemKey = savedFocusedItemKey,
+        savedFocusedItemIndex = {
+            if (lastFocusedItemIndex >= 0) lastFocusedItemIndex else focusedItemIndex
+        },
+        pendingFocusRestoreIndex = {
+            if (focusedItemIndex in collection.folders.indices &&
+                lastRequestedFocusKey != folderFocusKey(
+                    focusedItemIndex,
+                    collection.folders[focusedItemIndex]
+                )
+            ) {
+                focusedItemIndex
+            } else {
+                -1
+            }
         }
-        if (shouldResetHomeRowToStart(
-                previousAlignedFirstKey = previous,
-                currentFirstKey = firstFolderKey,
-                hasFocus = rowHasFocus,
-                focusRestorePending = focusRestorePending,
-                hasItems = collection.folders.isNotEmpty()
-            )
-        ) {
-            runCatching { listState.scrollToItem(0) }
-            alignmentMap[alignmentKey] = firstFolderKey
-        }
-    }
+    )
 
     // Clean up stale focus requesters when folders change
     LaunchedEffect(collection.folders) {
@@ -250,13 +268,14 @@ fun CollectionRowSection(
                         collection = collection,
                         posterCardStyle = posterCardStyle,
                         onClick = remember(collection.id, folder.id) { { currentOnFolderClick(collection.id, folder.id) } },
-                        onFocused = remember(index, folder.id) {
+                        onFocused = remember(index, folder.id, alignmentKey) {
                             {
                                 if (lastFocusedItemIndex != index) {
                                     lastFocusedItemIndex = index
                                     currentOnItemFocused(index)
                                 }
                                 currentOnFolderFocused(collection, folder)
+                                recordHomeRowUserFocus(alignmentMap, alignmentKey, index)
                             }
                         },
                         modifier = if (isEntryTarget) Modifier.focusRequester(entryFocusRequester!!) else Modifier,
@@ -304,8 +323,12 @@ private fun FolderCard(
 
     val shape = RoundedCornerShape(posterCardStyle.cornerRadius)
     val cardDepthStyle = LocalCardDepthStyle.current
+    val activeImageUrl = collectionFolderCardImageUrl(folder, isFocused)
+    val loadedCover = remember(activeImageUrl) { mutableStateOf<coil3.Image?>(null) }
+    val artworkListener = com.nuvio.tv.ui.components.homeArtworkListener()
     val cardGlow = rememberArtworkBackedCardGlow(
-        imageUrl = folder.coverImageUrl,
+        cover = loadedCover.value,
+        isFocused = isFocused,
         fallbackSeed = "${collection.title}:${folder.title}:${folder.coverEmoji.orEmpty()}",
         enabled = collection.focusGlowEnabled
     )
@@ -344,10 +367,13 @@ private fun FolderCard(
                     style = cardDepthStyle
                 )
         ) {
-            val activeImageUrl = collectionFolderCardImageUrl(folder, isFocused)
             if (!activeImageUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = activeImageUrl,
+                    model = com.nuvio.tv.ui.components.rememberCollectionFolderCover(activeImageUrl),
+                    onSuccess = { success ->
+                        loadedCover.value = success.result.image
+                        artworkListener?.invoke(success)
+                    },
                     contentDescription = if (folder.hideTitle) folder.title else null,
                     modifier = Modifier
                         .fillMaxSize()

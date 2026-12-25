@@ -341,6 +341,9 @@ private fun settingsRows(
                 },
                 toggle("Refresh a tab when you return to it", "If it has gone stale, after an hour.", YouTubeSettings.autoRefreshTabs(context)) {
                     YouTubeSettings.setAutoRefreshTabs(context, it)
+                },
+                toggle("Switch tabs as you move", "Moving the remote onto a tab selects it without pressing OK.", YouTubeSettings.switchTabsOnFocus(context)) {
+                    YouTubeSettings.setSwitchTabsOnFocus(context, it)
                 }
             ) + order.map { tab ->
                 val shown = tab.name !in hiddenTabs
@@ -413,6 +416,9 @@ private fun settingsRows(
             listOf(
                 toggle("Autoplay next video", "When a video ends, play a related video or the next one in the list.", YouTubeSettings.autoplayNext(context)) {
                     YouTubeSettings.setAutoplayNext(context, it)
+                },
+                toggle("Autoplay in row order", "Play the next video to the right in the same row, instead of a related one. Needs Autoplay next video.", YouTubeSettings.autoplayRowOrder(context)) {
+                    YouTubeSettings.setAutoplayRowOrder(context, it)
                 },
                 choice("Default quality", "The size to start at. You can still change it in the player.", YouTubeSettings.qualityLabel(quality)) {
                     val to = next(YouTubeSettings.qualityCycle(context), quality)

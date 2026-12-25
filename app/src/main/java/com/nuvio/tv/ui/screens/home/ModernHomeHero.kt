@@ -182,6 +182,7 @@ internal fun ModernHeroMediaLayer(
         ) { model ->
             AsyncImage(
                 model = model,
+                onSuccess = com.nuvio.tv.ui.components.homeArtworkListener(hero = true),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()

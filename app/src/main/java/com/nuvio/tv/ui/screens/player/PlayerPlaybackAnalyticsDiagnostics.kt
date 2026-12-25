@@ -90,6 +90,9 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
     private var totalBytesLoaded: Long = 0L
     private var lastLoad: PlaybackIssuePlaybackLoadInput? = null
     private var lastLoadError: PlaybackIssuePlaybackLoadErrorInput? = null
+    private var lastLoadErrorTrackTypeValue: Int? = null
+    private var lastLoadErrorAtElapsedMs: Long? = null
+    private var lastLoadErrorDataSpec: androidx.media3.datasource.DataSpec? = null
     private var traceHost: String = "unknown"
     private var traceEngine: String = "unknown"
     private var isStalkerSession = false
@@ -171,6 +174,9 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         totalBytesLoaded = 0L
         lastLoad = null
         lastLoadError = null
+        lastLoadErrorTrackTypeValue = null
+        lastLoadErrorAtElapsedMs = null
+        lastLoadErrorDataSpec = null
         rawEventLines.clear()
         launchStartedAtElapsedMs = null
         initializationStartedAtWallTimeMs = 0L
@@ -613,6 +619,13 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         )
     }
 
+    fun lastLoadErrorTrackType(): Int? = lastLoadErrorTrackTypeValue
+
+    fun lastLoadErrorAtElapsedMs(): Long? = lastLoadErrorAtElapsedMs
+
+    fun lastLoadErrorMatches(dataSpec: androidx.media3.datasource.DataSpec): Boolean =
+        lastLoadErrorDataSpec?.let { it.uri == dataSpec.uri && it.position == dataSpec.position && it.length == dataSpec.length } == true
+
     fun onLoadError(
         eventTime: AnalyticsListener.EventTime,
         loadEventInfo: LoadEventInfo,
@@ -621,6 +634,9 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         wasCanceled: Boolean
     ) {
         loadErrorCount += 1
+        lastLoadErrorTrackTypeValue = mediaLoadData.trackType
+        lastLoadErrorAtElapsedMs = SystemClock.elapsedRealtime()
+        lastLoadErrorDataSpec = loadEventInfo.dataSpec
         val load = loadEventInfo.toPlaybackLoad(mediaLoadData, isStalkerSession)
         lastLoad = load
         lastLoadError = PlaybackIssuePlaybackLoadErrorInput(

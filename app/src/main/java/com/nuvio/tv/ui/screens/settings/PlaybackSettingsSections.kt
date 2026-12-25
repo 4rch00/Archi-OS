@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.nuvio.tv.core.player.VlcEngineUiState
+import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.ui.components.P2pConsentDialog
 
@@ -36,6 +38,7 @@ internal fun PlaybackSettingsSections(
     onOpenDialog: (PlaybackDialog) -> Unit,
     onMemorySettingChanged: () -> Unit,
     onClearTorrentCache: () -> Unit,
+    vlcEngineState: VlcEngineUiState = VlcEngineUiState(installed = true),
     initialFocusRequester: FocusRequester? = null,
     initialSection: PlaybackSection? = null
 ) {
@@ -86,7 +89,8 @@ internal fun PlaybackSettingsSections(
                         onUpdate = onUpdate,
                         onOpenDialog = onOpenDialog,
                         onMemorySettingChanged = onMemorySettingChanged,
-                        onClearTorrentCache = onClearTorrentCache
+                        onClearTorrentCache = onClearTorrentCache,
+                        vlcEngineState = vlcEngineState
                     )
                 }
             }
@@ -105,10 +109,17 @@ private fun PlaybackSectionContent(
     onUpdate: PlaybackSettingsUpdate,
     onOpenDialog: (PlaybackDialog) -> Unit,
     onMemorySettingChanged: () -> Unit,
-    onClearTorrentCache: () -> Unit
+    onClearTorrentCache: () -> Unit,
+    vlcEngineState: VlcEngineUiState
 ) {
     when (section) {
-        PlaybackSection.PLAYER -> PlaybackPlayerSection(playerSettings, releaseDecoderOnBackground, onUpdate, onOpenDialog)
+        PlaybackSection.PLAYER -> PlaybackPlayerSection(
+            settings = playerSettings,
+            releaseDecoderOnBackground = releaseDecoderOnBackground,
+            onUpdate = onUpdate,
+            onOpenDialog = onOpenDialog,
+            vlcEngineState = vlcEngineState
+        )
         PlaybackSection.STREAM_SELECTION -> PlaybackStreamSelectionSection(playerSettings, onUpdate, onOpenDialog)
         PlaybackSection.UP_NEXT -> PlaybackUpNextSection(playerSettings, onUpdate, onOpenDialog)
         PlaybackSection.SKIP_SEGMENTS -> PlaybackSkipSegmentsSection(playerSettings, onUpdate)
@@ -131,7 +142,10 @@ internal fun PlaybackSettingsDialogs(
     installedAddonNames: List<String>,
     enabledPluginNames: List<String>,
     onUpdate: PlaybackSettingsUpdate,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    vlcEngineState: VlcEngineUiState = VlcEngineUiState(installed = true),
+    onInstallVlcEngine: (Boolean) -> Unit = {},
+    onOpenDialog: (PlaybackDialog) -> Unit = {}
 ) {
     when (dialog) {
         null -> Unit
@@ -145,8 +159,22 @@ internal fun PlaybackSettingsDialogs(
         )
         PlaybackDialog.INTERNAL_ENGINE -> InternalPlayerEngineDialog(
             currentEngine = settings.internalPlayerEngine,
+            vlcInstalled = vlcEngineState.installed,
             onEngineSelected = { engine ->
-                onUpdate { setInternalPlayerEngine(engine) }
+                if (engine == InternalPlayerEngine.VLC_PLAYER && !vlcEngineState.installed) {
+                    onOpenDialog(PlaybackDialog.VLC_ENGINE)
+                } else {
+                    onUpdate { setInternalPlayerEngine(engine) }
+                    onDismiss()
+                }
+            },
+            onDismiss = onDismiss
+        )
+        PlaybackDialog.VLC_ENGINE -> VlcEngineDialog(
+            state = vlcEngineState,
+            onDownload = { onInstallVlcEngine(true) },
+            onUseVlc = {
+                onUpdate { setInternalPlayerEngine(InternalPlayerEngine.VLC_PLAYER) }
                 onDismiss()
             },
             onDismiss = onDismiss

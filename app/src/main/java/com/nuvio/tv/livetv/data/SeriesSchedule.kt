@@ -53,6 +53,28 @@ data class SeriesSchedule(
         return null
     }
 
+    /** Baseline now/next only: the current showing and the one after it, without building a day. */
+    fun nowNextAt(timeMs: Long, seriesName: String): List<EpgProgram> {
+        if (episodes.isEmpty() || totalMs <= 0L) return emptyList()
+        val current = at(timeMs) ?: return emptyList()
+        fun program(slot: SeriesSlot): EpgProgram {
+            val ep = slot.episode
+            val title = ep.parentTitle.ifBlank { seriesName }
+            return EpgProgram(
+                startMs = slot.startsMs,
+                stopMs = slot.startsMs + ep.durationMs,
+                title = title,
+                description = ep.title.takeIf { it.isNotBlank() && it != title },
+                episode = episodeLabel(ep.season, ep.episode)
+            )
+        }
+        val first = program(current)
+        val duration = current.episode.durationMs.coerceAtLeast(1L)
+        val nextSlot = at(current.startsMs + duration)
+        if (nextSlot == null || nextSlot.startsMs <= current.startsMs) return listOf(first)
+        return listOf(first, program(nextSlot))
+    }
+
     /** Guide listings for the loop between [fromMs] and [toMs], titled with the channel's show. */
     fun programsInWindow(fromMs: Long, toMs: Long, seriesName: String): List<EpgProgram> {
         if (episodes.isEmpty() || totalMs <= 0L || toMs <= fromMs) return emptyList()

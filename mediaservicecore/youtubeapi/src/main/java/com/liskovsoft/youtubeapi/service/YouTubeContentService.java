@@ -232,7 +232,9 @@ class YouTubeContentService implements ContentService {
     @Override
     public MediaGroup getGroup(MediaItem mediaItem) {
         return mediaItem.getReloadPageKey() != null ?
-                getBrowseService2().getGroup(mediaItem.getReloadPageKey(), mediaItem.getType(), mediaItem.getTitle()) :
+                getBrowseService2().getGroup(mediaItem.getReloadPageKey(),
+                        mediaItem.getType() == MediaItem.TYPE_CHANNEL ? MediaGroup.TYPE_CHANNEL_UPLOADS : mediaItem.getType(),
+                        mediaItem.getTitle()) :
                 getBrowseService2().getChannelAsGrid(mediaItem.getChannelId());
     }
 

@@ -19,7 +19,9 @@ import com.nuvio.tv.ui.util.localizedGenreLabel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import javax.inject.Inject
@@ -39,7 +41,10 @@ class AmbientSlideLoader @Inject constructor(
     private val tmdbSettingsDataStore: TmdbSettingsDataStore,
     private val metaPreviewEnricher: MetaPreviewEnricher
 ) {
-    suspend fun load(selectedKeys: List<String>): List<AmbientSlide> = coroutineScope {
+    suspend fun load(
+        selectedKeys: List<String>,
+        onPreview: suspend (List<AmbientSlide>) -> Unit
+    ): List<AmbientSlide> = withContext(Dispatchers.Default) {
         val addons = addonRepository.getInstalledAddons().first().enabledAddons() +
             serverCatalog.addons.first()
         val catalogs = addons.ambientCatalogs()
@@ -50,13 +55,33 @@ class AmbientSlideLoader @Inject constructor(
             .take(AmbientModeSettings.MAX_CATALOGS)
         val hideUnreleased = layoutPreferenceDataStore.hideUnreleasedContent.first()
 
-        val rows = chosen.map { entry -> async { fetchItems(entry, hideUnreleased) } }.awaitAll()
+        val constrained = com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier
+        // Offer usable catalog art before waiting on other providers or optional TMDB lookups.
+        val previewSent = java.util.concurrent.atomic.AtomicBoolean()
+        suspend fun readRow(entry: AmbientCatalog): List<MetaPreview> {
+            val row = try {
+                fetchItems(entry, hideUnreleased)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val preview = row.mapNotNull { it.toSlide() }
+            if (preview.isNotEmpty() && previewSent.compareAndSet(false, true)) onPreview(preview)
+            return row
+        }
+        val rows = if (constrained) chosen.map { readRow(it) }
+            else chosen.map { entry -> async { readRow(entry) } }.awaitAll()
         val items = rows.interleave().distinctBy { "${it.apiType}:${it.id}" }.take(MAX_SLIDES)
 
         val tmdbSettings = tmdbSettingsDataStore.settings.value
         val useTmdb = tmdbSettings.enabled &&
             (tmdbSettings.useArtwork || tmdbSettings.useBasicInfo || tmdbSettings.useDetails)
-        val enriched = if (useTmdb) metaPreviewEnricher.enrich(items, tmdbSettings) else items
+        val enriched = when {
+            !useTmdb -> items
+            constrained -> items.chunked(2).flatMap { metaPreviewEnricher.enrich(it, tmdbSettings) }
+            else -> metaPreviewEnricher.enrich(items, tmdbSettings)
+        }
 
         enriched.mapNotNull { it.toSlide() }.shuffled()
     }
@@ -72,7 +97,7 @@ class AmbientSlideLoader @Inject constructor(
             skip = 0,
             skipStep = entry.catalog.skipStep(),
             supportsSkip = entry.catalog.supportsExtra("skip")
-        ).first { it !is NetworkResult.Loading }
+        ).firstOrNull { it !is NetworkResult.Loading }
         val row = (result as? NetworkResult.Success)?.data ?: return emptyList()
         val visible = if (hideUnreleased) row.filterReleasedItems(LocalDate.now()) else row
         return visible.items.take(ITEMS_PER_CATALOG)

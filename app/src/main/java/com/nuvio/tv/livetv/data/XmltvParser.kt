@@ -5,6 +5,7 @@ import com.nuvio.tv.domain.model.normalizeLanguageCode
 import com.nuvio.tv.livetv.guide.GuideEventTitles
 import com.nuvio.tv.livetv.model.EpgProgram
 import com.nuvio.tv.livetv.model.SUB_TITLE_MARK
+import kotlinx.coroutines.CancellationException
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
 import java.util.Locale
@@ -58,6 +59,7 @@ object XmltvParser {
          * shows are split up arrives in more than one part. With it, the result has no programs.
          */
         onPrograms: ((String, List<EpgProgram>) -> Unit)? = null,
+        checkpoint: (() -> Unit)? = null,
         selectChannels: (Map<String, XmltvChannel>) -> Set<String>?
     ): XmltvResult {
         val parser = Xml.newPullParser()
@@ -76,6 +78,7 @@ object XmltvParser {
         val unlistedAnswers = HashMap<String, Boolean>()
         var bufId: String? = null
         var buf = ArrayList<EpgProgram>()
+        var tvOpen = false
         fun flush() {
             val id = bufId ?: return
             // A failure while storing (storage full, database error) is not a broken guide file:
@@ -89,10 +92,13 @@ object XmltvParser {
 
         var error: String? = null
         try {
+        var events = 0
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
+            if (checkpoint != null && events++ % 256 == 0) checkpoint()
             if (event == XmlPullParser.START_TAG) {
                 when (parser.name) {
+                    "tv" -> if (parser.depth == 1) tvOpen = true
                     "channel" -> readChannel(parser)?.let { channels[it.id] = it }
                     "programme" -> { // XMLTV's element name: keep this spelling
                         if (!wantedResolved) {
@@ -127,11 +133,17 @@ object XmltvParser {
                         }
                     }
                 }
+            } else if (event == XmlPullParser.END_TAG && tvOpen && parser.depth == 1 && parser.name == "tv") {
+                tvOpen = false
             }
             event = parser.next()
         }
+        // The relaxed parser can report EOF without throwing when a download cuts off mid-document.
+        if (tvOpen) error = "line ${parser.lineNumber}: guide ended before </tv>"
         } catch (e: StoreFailed) {
             throw e.cause ?: e
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // A guide broken partway (bad characters, cut off): keep everything read up to there
             // instead of throwing the whole guide away.
@@ -139,6 +151,7 @@ object XmltvParser {
                 (e.message?.take(140) ?: e.javaClass.simpleName)
             if (!wantedResolved) wanted = null
         }
+        checkpoint?.invoke()
         // The last channel's shows (also when the guide broke partway: what was read is kept).
         try { flush() } catch (e: StoreFailed) { throw e.cause ?: e } catch (_: Exception) { }
         val sorted = programs.mapValues { (_, list) -> orderedPrograms(list) }

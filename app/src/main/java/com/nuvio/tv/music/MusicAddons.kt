@@ -38,7 +38,9 @@ data class MusicAddonConfig(
     /** Manifest `checkValidLossless`: only ask this source when the output can carry lossless. */
     val requiresLossless: Boolean = false,
     /** Manifest `bitchordAuth`: the addon only serves the signed BitChord app. */
-    val requiresBitChordAuth: Boolean = false
+    val requiresBitChordAuth: Boolean = false,
+    /** The id this add-on has on the device it was first added on, when that is not [id] (see [MusicAddonsSync]). */
+    val sharedId: String? = null
 )
 
 data class MusicAddonOption(val value: String, val label: String)
@@ -77,6 +79,9 @@ data class MusicAddonTrack(
     val quality: String?,
     val streamUrl: String?
 )
+
+/** The addon lists the track but has no stream for it. Asking again does not help. */
+internal class MusicAddonTrackMissing : IOException("That addon doesn't hold this track.")
 
 data class MusicAddonStream(
     val url: String,
@@ -159,7 +164,17 @@ internal class MusicAddonClient(
     }
 
     fun stream(trackId: String): Result<MusicAddonStream> = runCatching {
-        parseStream(get(endpoint(listOf("stream", trackId), settingsParams())))
+        val params = settingsParams()
+        fun ask(params: Map<String, String>) = parseStream(get(endpoint(listOf("stream", trackId), params)))
+        try {
+            ask(params)
+        } catch (missing: MusicAddonTrackMissing) {
+            // it may only be missing in the best quality: the next ones are asked for before giving up
+            val options = manifest().getOrNull()?.settings?.firstOrNull { it.key == QUALITY_KEY }?.options.orEmpty().map { it.value }
+            options.drop(options.indexOf(params[QUALITY_KEY]) + 1).take(2)
+                .firstNotNullOfOrNull { lower -> runCatching { ask(params + (QUALITY_KEY to lower)) }.getOrNull() }
+                ?: throw missing
+        }
     }
 
     private fun manifestUrl(): String = "$baseUrl/manifest.json"
@@ -212,7 +227,7 @@ internal class MusicAddonClient(
                 throw IOException(
                     when (response.code) {
                         401, 403 -> "This addon asks for a sign-in Nuvio doesn't support yet."
-                        404 -> "That addon doesn't hold this track."
+                        404 -> throw MusicAddonTrackMissing()
                         429 -> "This addon is rate limiting requests. Try again shortly."
                         else -> "The addon returned HTTP ${response.code}."
                     }
@@ -392,6 +407,7 @@ object MusicAddonRegistry {
     private const val LEGACY_PREFS = "nuvio_music_addons"
     private const val SECURE_PREFS = "nuvio_music_addons_secure"
     private const val PLAIN_PREFS = "nuvio_music_addons_plain"
+    private const val KEY_SYNC_REMOVED = "sync_removed_urls"
     private const val KEY_CONFIGS = "configs"
     private const val MAX_RESULTS_PER_ADDON = 30
     private const val DIRECT_STREAM_TTL_MS = 4 * 60 * 1000L
@@ -401,6 +417,10 @@ object MusicAddonRegistry {
 
     private val _configs = MutableStateFlow<List<MusicAddonConfig>>(emptyList())
     val configs: StateFlow<List<MusicAddonConfig>> = _configs.asStateFlow()
+
+    /** Counts the listener's own changes, not what sync brought in, so sync knows when to save. */
+    private val _edits = MutableStateFlow(0)
+    val edits: StateFlow<Int> = _edits.asStateFlow()
 
     private var context: Context? = null
     private var prefs: SharedPreferences? = null
@@ -436,7 +456,7 @@ object MusicAddonRegistry {
     /** The configured source name behind an addon track key, for the Now Playing tagline. */
     fun sourceName(videoId: String): String? {
         val (configId, _) = parseTrackKey(videoId) ?: return null
-        return _configs.value.firstOrNull { it.id == configId }?.name
+        return _configs.value.firstOrNull { it.id == configId || it.sharedId == configId }?.name
     }
 
     fun trackKey(configId: String, trackId: String): String {
@@ -523,6 +543,8 @@ object MusicAddonRegistry {
         val updated = _configs.value.filterNot { it.id == config.id } + config
         _configs.value = updated
         persist(updated)
+        forgetRemovedUrls(setOf(config.baseUrl))
+        _edits.value++
         config
     }
 
@@ -532,6 +554,7 @@ object MusicAddonRegistry {
         substitutions.clear()
         substitutionMisses.clear()
         persist(updated)
+        _edits.value++
     }
 
     /** Picks the `quality` value this addon receives; it is cleared on the next request cache. */
@@ -550,15 +573,44 @@ object MusicAddonRegistry {
         directStreams.clear()
         substitutions.clear()
         substitutionMisses.clear()
+        _configs.value.firstOrNull { it.id == id }?.let { gone ->
+            prefs?.edit()?.putStringSet(KEY_SYNC_REMOVED, removedUrls() + gone.baseUrl)?.apply()
+        }
         val updated = _configs.value.filterNot { it.id == id }
         _configs.value = updated
         persist(updated)
+        _edits.value++
+    }
+
+    // ---------- Sync (MusicAddonsSync) ----------
+
+    /** Addresses of add-ons removed here that sync has not passed on yet. */
+    internal fun removedUrls(): Set<String> = prefs?.getStringSet(KEY_SYNC_REMOVED, null)?.toSet().orEmpty()
+
+    internal fun forgetRemovedUrls(urls: Set<String>) {
+        val waiting = removedUrls()
+        if (waiting.none { it in urls }) return
+        prefs?.edit()?.putStringSet(KEY_SYNC_REMOVED, waiting - urls)?.apply()
+    }
+
+    /** Takes over the add-ons sync agreed on. True if that changed anything here. */
+    @Synchronized
+    internal fun replaceSynced(next: List<MusicAddonConfig>): Boolean {
+        if (prefs == null || next == _configs.value) return false
+        clients.clear()
+        directStreams.clear()
+        substitutions.clear()
+        substitutionMisses.clear()
+        _configs.value = next
+        persist(next)
+        return true
     }
 
     /** Searches every enabled addon in parallel; a slow or broken one never holds up the rest. */
-    suspend fun search(query: String): List<MusicAddonSearchHit> = withContext(Dispatchers.IO) {
+    suspend fun search(query: String, onlyConfigId: String? = null): List<MusicAddonSearchHit> = withContext(Dispatchers.IO) {
         val enabled = _configs.value.filter {
-            it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
+            (onlyConfigId == null || it.id == onlyConfigId) &&
+                it.enabled && (onlyConfigId != null || !it.requiresLossless || MusicLosslessOutput.capable)
         }
         if (enabled.isEmpty() || query.isBlank()) return@withContext emptyList()
         val hits = coroutineScope {
@@ -600,10 +652,12 @@ object MusicAddonRegistry {
      * artist and duration to line up. Successful and failed lookups are cached briefly so a
      * queue does not repeat the same searches on every play.
      */
-    suspend fun substitute(song: Song): MusicAddonStream? {
-        if (song.isVideo || song.title.isBlank()) return null
+    /** With [onlyConfigId] set the listener picked that addon: only it is asked, and what it answers is not kept. */
+    suspend fun substitute(song: Song, onlyConfigId: String? = null): MusicAddonStream? {
+        if ((song.isVideo && onlyConfigId == null) || song.title.isBlank()) return null
         val now = System.currentTimeMillis()
-        substitutions[song.videoId]?.let { cached ->
+        val remember = onlyConfigId == null
+        if (remember) substitutions[song.videoId]?.let { cached ->
             val source = _configs.value.firstOrNull { it.id == cached.configId }
             val usable = now - cached.savedAt < SUBSTITUTION_TTL_MS &&
                 source != null &&
@@ -612,7 +666,7 @@ object MusicAddonRegistry {
             if (usable) return cached.stream
             substitutions.remove(song.videoId)
         }
-        substitutionMisses[song.videoId]?.let { missedAt ->
+        if (remember) substitutionMisses[song.videoId]?.let { missedAt ->
             if (now - missedAt < SUBSTITUTION_MISS_TTL_MS) return null
             substitutionMisses.remove(song.videoId)
         }
@@ -621,7 +675,8 @@ object MusicAddonRegistry {
         val queries = TrackMatcher.queries(target).take(2)
         if (queries.isEmpty()) return null
         val available = _configs.value.count {
-            it.enabled && (!it.requiresLossless || MusicLosslessOutput.capable)
+            (onlyConfigId == null || it.id == onlyConfigId) &&
+                it.enabled && (onlyConfigId != null || !it.requiresLossless || MusicLosslessOutput.capable)
         }
         if (available == 0) return null
 
@@ -629,7 +684,7 @@ object MusicAddonRegistry {
         for (query in queries) {
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) break
-            val hits = withTimeoutOrNull(remaining) { search(query) }.orEmpty()
+            val hits = withTimeoutOrNull(remaining) { search(query, onlyConfigId) }.orEmpty()
             if (hits.isEmpty()) continue
             val byId = LinkedHashMap<String, Pair<MusicAddonSearchHit, Song>>()
             hits.forEach { hit ->
@@ -645,7 +700,8 @@ object MusicAddonRegistry {
             }.sortedBy { (source, _) -> order[source.config.id] ?: Int.MAX_VALUE }
             for ((source, candidate) in ordered.take(4)) {
                 if (System.currentTimeMillis() >= deadline) break
-                val stream = resolveStream(candidate.videoId).getOrNull() ?: continue
+                val stream = resolveStream(candidate.videoId, ignoreOutputCheck = !remember).getOrNull() ?: continue
+                if (!remember) return stream
                 if (substitutions.size > 256) substitutions.clear()
                 substitutions[song.videoId] = CachedSubstitution(
                     savedAt = System.currentTimeMillis(),
@@ -655,16 +711,23 @@ object MusicAddonRegistry {
                 return stream
             }
         }
+        if (!remember) return null
         if (substitutionMisses.size > 512) substitutionMisses.clear()
         substitutionMisses[song.videoId] = System.currentTimeMillis()
         return null
     }
 
     /** Blocking; called from the stream resolver's IO path. */
-    fun resolveStream(videoId: String): Result<MusicAddonStream> {
+    /** The addon the track [videoId] came from, when it is still set up. */
+    internal fun configOf(videoId: String): MusicAddonConfig? {
+        val (configId, _) = parseTrackKey(videoId) ?: return null
+        return _configs.value.firstOrNull { it.id == configId || it.sharedId == configId }
+    }
+
+    fun resolveStream(videoId: String, ignoreOutputCheck: Boolean = false): Result<MusicAddonStream> {
         val (configId, trackId) = parseTrackKey(videoId)
             ?: return Result.failure(IllegalArgumentException("That isn't an addon track."))
-        val config = _configs.value.firstOrNull { it.id == configId }
+        val config = _configs.value.firstOrNull { it.id == configId || it.sharedId == configId }
             ?: return Result.failure(
                 IllegalStateException("This track came from an addon that is no longer configured.")
             )
@@ -673,7 +736,7 @@ object MusicAddonRegistry {
                 IllegalStateException("${config.name} is turned off in Music sources.")
             )
         }
-        if (config.requiresLossless && !MusicLosslessOutput.capable) {
+        if (config.requiresLossless && !MusicLosslessOutput.capable && !ignoreOutputCheck) {
             return Result.failure(
                 IllegalStateException(
                     "${config.name} needs a lossless-capable output (HDMI, USB or wired)."
@@ -727,7 +790,8 @@ object MusicAddonRegistry {
                             qualities = qualities,
                             quality = item.optString("quality").takeIf { it.isNotBlank() },
                             requiresLossless = item.optBoolean("requiresLossless", false),
-                            requiresBitChordAuth = item.optBoolean("requiresBitChordAuth", false)
+                            requiresBitChordAuth = item.optBoolean("requiresBitChordAuth", false),
+                            sharedId = item.optString("sharedId").takeIf { it.isNotBlank() }
                         )
                     )
                 }
@@ -754,6 +818,7 @@ object MusicAddonRegistry {
                     .put("requiresLossless", config.requiresLossless)
                     .put("requiresBitChordAuth", config.requiresBitChordAuth)
                     .apply { config.quality?.let { put("quality", it) } }
+                    .apply { config.sharedId?.let { put("sharedId", it) } }
             )
         }
         store.edit()

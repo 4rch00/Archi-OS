@@ -27,6 +27,27 @@ class OnDemandImportTest {
 
     @After fun close() { db.close() }
 
+    @Test fun upgradeKeepsExistingItems() {
+        android.database.sqlite.SQLiteDatabase.create(null).use { old ->
+            old.execSQL("CREATE TABLE items (id TEXT)")
+            old.execSQL("INSERT INTO items VALUES ('existing')")
+            db.onUpgrade(old, 14, 15)
+            old.rawQuery("SELECT id, direct_stream FROM items", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("existing", it.getString(0))
+                assertTrue(it.isNull(1))
+            }
+        }
+    }
+
+    @Test fun directLinkRefreshesWithoutChangingItemId() {
+        for (link in listOf(null, "https://cdn.example/1?k=a", "https://cdn.example/1?k=b", null)) {
+            val expected = item("a").copy(directStream = link)
+            db.replace("one", VodKind.MOVIE, categories, sequenceOf(expected))
+            assertEquals(expected, db.item("one", VodKind.MOVIE, "a"))
+        }
+    }
+
     private fun item(id: String, name: String = id, provider: String = "one", kind: VodKind = VodKind.MOVIE) =
         VodItem(provider, kind, id, name, null, "a", "mkv", null, 2026, null, 123)
 
@@ -88,6 +109,26 @@ class OnDemandImportTest {
         db.replace("one", VodKind.MOVIE, categories, sequenceOf(b))
         assertEquals(0 to 1, db.lastChanges)
         assertEquals(b, db.item("one", VodKind.MOVIE, "b"))
+    }
+
+    @Test fun `merge import keeps existing titles and adds playlist-only entries`() {
+        val a = item("a")
+        val b = item("b")
+        db.replace("one", VodKind.MOVIE, categories, sequenceOf(a, b))
+        val playlistOnly = item("c").copy(categoryId = "Playlist group")
+
+        db.replace("one", VodKind.MOVIE, listOf("Playlist group" to "Playlist group"), sequenceOf(a, playlistOnly), removeMissing = false)
+
+        assertEquals(a, db.item("one", VodKind.MOVIE, "a"))
+        assertEquals(b, db.item("one", VodKind.MOVIE, "b"))
+        assertEquals(playlistOnly, db.item("one", VodKind.MOVIE, "c"))
+        assertEquals("Movies", db.categoryName("one", VodKind.MOVIE, "a"))
+        assertEquals("Playlist group", db.categoryName("one", VodKind.MOVIE, "Playlist group"))
+
+        db.replace("one", VodKind.MOVIE, categories, sequenceOf(a))
+        assertEquals(0 to 2, db.lastChanges)
+        assertNull(db.item("one", VodKind.MOVIE, "b"))
+        assertNull(db.item("one", VodKind.MOVIE, "c"))
     }
 
     private fun rowIds(): Map<String, Long> = buildMap {

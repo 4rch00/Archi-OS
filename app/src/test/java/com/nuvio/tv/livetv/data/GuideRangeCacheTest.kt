@@ -9,6 +9,18 @@ import org.junit.Test
 
 class GuideRangeCacheTest {
     private val base = GuideRangeCache.Window(10, 20)
+
+    @Test fun unchangedBaselineAndDifferentlyPinnedAliases() {
+        val cache = GuideRangeCache()
+        val now = shows(10, 11)
+        val read = mapOf("a" to now, "b" to now)
+        assertSame(read, cache.retain(read, base, trimBase = true, basePrograms = read).programs)
+        val wide = shows(10, 11, 31)
+        val result = cache.retain(mapOf("a" to wide, "b" to wide), base, trimBase = true,
+            basePrograms = read, pinnedWindows = mapOf("b" to listOf(GuideRangeCache.Window(30, 32))))
+        assertEquals(now, result.programs["a"])
+        assertSame(wide, result.programs["b"])
+    }
     private fun shows(vararg starts: Long) = starts.map { EpgProgram(it, it + 1, "Show $it") }
 
     @Test fun `visiting many groups evicts extra hours and makes a revisit reload`() {

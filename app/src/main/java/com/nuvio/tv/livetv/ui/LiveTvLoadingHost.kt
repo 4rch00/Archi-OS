@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.nuvio.tv.livetv.data.LiveTvRepository
+import com.nuvio.tv.livetv.data.PlaybackMemory
+import com.nuvio.tv.livetv.data.PlaybackMemory.Destination
 import com.nuvio.tv.livetv.ondemand.OnDemandRepository
 import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -90,12 +92,23 @@ fun LiveTvLoadingHost(navController: NavController) {
     val multiview = route == Screen.LiveTvMultiview.route || route == Screen.SportsMultiview.route
     val playing = route == Screen.LiveTvPlayer.route || route.startsWith("player/") || liveFullscreen || multiview
     val lifecycleOwner = LocalLifecycleOwner.current
+    val destination = when {
+        route.startsWith("player/") -> Destination.PLAYER
+        route == Screen.Home.route -> Destination.HOME
+        route == Screen.LiveTv.route || route == Screen.LiveTvPlayer.route || multiview ||
+            route == Screen.LiveTvSettings.route -> Destination.GUIDE
+        else -> Destination.OTHER
+    }
+    androidx.compose.runtime.LaunchedEffect(destination) {
+        if (destination == Destination.PLAYER) PlaybackMemory.watch(context.applicationContext)
+    }
     DisposableEffect(lifecycleOwner, route) {
         fun updateWorkHold() {
             com.nuvio.tv.livetv.data.BackgroundWork.appResumed.value = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             // Multiview releases its streams on pause, so automatic imports may proceed then.
             val activeMultiview = multiview && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             com.nuvio.tv.livetv.data.BackgroundWork.updatePlaybackRoute(route, activeMultiview)
+            PlaybackMemory.navigate(destination)
             com.nuvio.tv.core.image.PlaybackImageCache.setOnDemandPlaying(route.startsWith("player/"))
         }
         val observer = LifecycleEventObserver { _, _ -> updateWorkHold() }
@@ -109,6 +122,7 @@ fun LiveTvLoadingHost(navController: NavController) {
         onDispose {
             com.nuvio.tv.livetv.data.BackgroundWork.appResumed.value = false
             com.nuvio.tv.livetv.data.BackgroundWork.updatePlaybackRoute("")
+            PlaybackMemory.navigate(Destination.OTHER)
             com.nuvio.tv.core.image.PlaybackImageCache.setOnDemandPlaying(false)
         }
     }
@@ -118,7 +132,7 @@ fun LiveTvLoadingHost(navController: NavController) {
         // Also when the stream list opens: the provider gets a few seconds to close the Live TV
         // connection before the movie asks for one (accounts with one connection otherwise
         // refuse the movie with "too many requests" / HTTP 429).
-        if (route.startsWith("player/") || route.startsWith("stream/") || multiview) entry.liveTvPlayback().releaseNow()
+        if (route.startsWith("player/") || route.startsWith("stream/")) entry.liveTvPlayback().releaseNow()
     }
     // "Start in Full Screen" on: keep the automatic background work away while the last channel
     // starts and plays full screen (otherwise the video stutters on slower boxes).

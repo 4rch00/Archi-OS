@@ -5,6 +5,7 @@ import com.nuvio.tv.core.tracking.TrackingMediaReference
 import com.nuvio.tv.core.tracking.TrackingScrobbleAction
 import com.nuvio.tv.core.tracking.TrackingScrobbleEvent
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -16,6 +17,35 @@ internal enum class SimklScrobbleOutcome {
     SCROBBLE
 }
 
+/** What an `allow_rewatch=yes` call answered about the session it opened. */
+internal enum class SimklRewatchStatus {
+    ACTIVE, COMPLETED, CLOSED, FIRST_WATCH, TOO_SOON, NOT_ELIGIBLE, PRO_REQUIRED, UNKNOWN;
+
+    companion object {
+        fun fromWire(value: String?): SimklRewatchStatus? = when (value?.trim()?.lowercase()) {
+            null, "" -> null
+            "active" -> ACTIVE
+            "completed" -> COMPLETED
+            "closed" -> CLOSED
+            "first_watch" -> FIRST_WATCH
+            "too_soon" -> TOO_SOON
+            "not_eligible" -> NOT_ELIGIBLE
+            "pro_required" -> PRO_REQUIRED
+            else -> UNKNOWN
+        }
+    }
+}
+
+/**
+ * Rejections that mean Simkl did not book a new watch: a repeat inside the 2-day gap, a
+ * plan-to-watch item, or a free account. The canonical history must stay as it was, while any
+ * ordinary playback progress (such as a pause) is still committed independently.
+ */
+internal val SimklRewatchStatus.isRejectedRewatch: Boolean
+    get() = this == SimklRewatchStatus.TOO_SOON ||
+        this == SimklRewatchStatus.NOT_ELIGIBLE ||
+        this == SimklRewatchStatus.PRO_REQUIRED
+
 internal data class SimklScrobbleResult(
     val outcome: SimklScrobbleOutcome,
     val playbackId: Long?,
@@ -23,8 +53,15 @@ internal data class SimklScrobbleResult(
     val mediaType: SimklMediaType,
     val media: SimklMedia,
     val episode: SimklPlaybackEpisode?,
-    val watchedAt: String? = null
+    val watchedAt: String? = null,
+    val rewatchId: Long? = null,
+    val rewatchStatus: SimklRewatchStatus? = null,
+    /** The wire answered `rewatch_status: null`: the watch itself failed to record. */
+    val watchNotRecorded: Boolean = false
 )
+
+internal val SimklScrobbleResult.suppressesCanonicalHistory: Boolean
+    get() = watchNotRecorded || rewatchStatus?.isRejectedRewatch == true
 
 internal fun SimklApiResponse.toSimklScrobbleResult(
     requestedAction: TrackingScrobbleAction,
@@ -49,6 +86,12 @@ internal fun SimklApiResponse.toSimklScrobbleResult(
             ?.toSimklScrobbleOutcome()
             ?: requestedAction.fallbackOutcome(progress)
     }
+    val rawRewatchStatus = payload["rewatch_status"]
+    val rewatchStatus = if (rawRewatchStatus == null || rawRewatchStatus is JsonNull) {
+        null
+    } else {
+        SimklRewatchStatus.fromWire(payload.stringValue("rewatch_status"))
+    }
     return SimklScrobbleResult(
         outcome = outcome,
         playbackId = payload.longValue("id") ?: payload.longValue("sid"),
@@ -57,7 +100,10 @@ internal fun SimklApiResponse.toSimklScrobbleResult(
         media = responseMedia?.mergeMissing(fallbackMedia) ?: fallbackMedia,
         episode = episode,
         watchedAt = payload.stringValue("watched_at")
-            ?.takeIf { value -> parseSimklUtcEpochMs(value) != null }
+            ?.takeIf { value -> parseSimklUtcEpochMs(value) != null },
+        rewatchId = payload.longValue("rewatch_id"),
+        rewatchStatus = rewatchStatus,
+        watchNotRecorded = rawRewatchStatus is JsonNull
     )
 }
 
@@ -140,8 +186,10 @@ private fun String.toSimklScrobbleOutcome(): SimklScrobbleOutcome? = when (lower
 }
 
 private fun JsonObject.stringValue(key: String): String? =
-    runCatching { get(key)?.jsonPrimitive?.content }
+    runCatching { get(key)?.jsonPrimitive }
         .getOrNull()
+        ?.takeIf { primitive -> primitive !is JsonNull }
+        ?.content
         ?.trim()
         ?.takeIf(String::isNotEmpty)
 

@@ -42,23 +42,27 @@ private fun update(context: android.content.Context, viewModel: PlayerViewModel)
     // A download kept on the share is served to the player from this device's own loopback server.
     // Thumbnails would mean reading the whole file across the network again, so they are skipped.
     if (url.startsWith("http://127.0.0.1:")) { SeekThumbs.close(owner); return }
-    val isDeviceFile = url.startsWith("file://", true)
-    if (!isDeviceFile && !url.startsWith("http://", true) && !url.startsWith("https://", true)) {
-        SeekThumbs.unsupported(owner, "No thumbnails for this kind of link")
-        return
-    }
-    val hls = isHls(url, c.currentStreamMimeType)
-    if (!hls && isSegmented(url, c.currentStreamMimeType)) { SeekThumbs.unsupported(owner, SeekThumbs.MSG_STREAMED); return }
     val file = url.substringBefore('?').substringBefore('#').trimEnd('/').substringAfterLast('/')
     val identity = c.currentVideoId ?: c.contentId ?: ""
     val key = "$identity|$file|${timeline.duration / 1000}"
+    // A downloaded movie or episode: read straight from the file on this box or its USB drive.
+    val local = url.startsWith("file:", true) || url.startsWith("content:", true) || url.startsWith("/")
+    if (!local && !url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+        SeekThumbs.unsupported(owner, "No thumbnails for this kind of link")
+        return
+    }
+    val hls = !local && isHls(url, c.currentStreamMimeType)
+    if (!local && !hls && isSegmented(url, c.currentStreamMimeType)) { SeekThumbs.unsupported(owner, SeekThumbs.MSG_STREAMED); return }
     val headers = viewModel.getCurrentHeaders()
     SeekThumbs.open(
         context = context,
         owner = owner,
         // Streamed (HLS) links are read piece by piece, from their smallest version.
-        source = if (hls) SeekThumbs.Source.Hls(url, headers, "hls|$key|${url.hashCode()}")
-            else SeekThumbs.Source.Remote(url, headers, key),
+        source = when {
+            local -> SeekThumbs.Source.Local(url, "local|$key|${url.hashCode()}")
+            hls -> SeekThumbs.Source.Hls(url, headers, "hls|$key|${url.hashCode()}")
+            else -> SeekThumbs.Source.Remote(url, headers, key)
+        },
         durationMs = timeline.duration,
         videoHeight = c.currentVideoHeight ?: 0,
         hdr = state.isHdrVideo,

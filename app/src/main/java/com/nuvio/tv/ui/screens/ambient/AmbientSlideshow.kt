@@ -82,6 +82,7 @@ fun AmbientSlideshow(
     val density = LocalDensity.current
     val screenWidthPx = with(density) { configuration.screenWidthDp.dp.roundToPx() }
     val screenHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
+    val logoSize = with(density) { 460.dp.roundToPx() to 150.dp.roundToPx() }
     val titleOffsetPx = with(density) { 18.dp.toPx() }
     val genresOffsetPx = with(density) { 12.dp.toPx() }
 
@@ -108,13 +109,13 @@ fun AmbientSlideshow(
                     continue
                 }
                 val loaded = (pending ?: async {
-                    loadSlide(context, available[index % available.size], screenWidthPx, screenHeightPx)
+                    loadSlide(context, available[index % available.size], screenWidthPx, screenHeightPx, logoSize)
                 }).await()
                 index += 1
                 val upcoming = latestSlides
                 pending = upcoming.takeIf { it.isNotEmpty() }?.let { list ->
                     val next = list[index % list.size]
-                    async { loadSlide(context, next, screenWidthPx, screenHeightPx) }
+                    async { loadSlide(context, next, screenWidthPx, screenHeightPx, logoSize) }
                 }
                 if (loaded == null) {
                     misses += 1
@@ -234,10 +235,11 @@ private suspend fun loadSlide(
     context: Context,
     slide: AmbientSlide,
     widthPx: Int,
-    heightPx: Int
+    heightPx: Int,
+    logoSize: Pair<Int, Int>
 ): LoadedSlide? = coroutineScope {
     // Decoded at screen size, not Coil's full-size default (issue 67).
-    val logo = slide.logoUrl?.let { url -> async { loadBitmap(context, url, widthPx to heightPx) } }
+    val logo = slide.logoUrl?.let { url -> async { loadBitmap(context, url, logoSize) } }
     val backdrop = loadBitmap(context, slide.backdropUrl, widthPx to heightPx) ?: run {
         logo?.cancel()
         return@coroutineScope null

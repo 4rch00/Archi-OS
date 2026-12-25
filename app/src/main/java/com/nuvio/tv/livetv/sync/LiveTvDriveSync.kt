@@ -51,6 +51,10 @@ data class DriveSyncState(
     val signIn: SignInPrompt? = null
 )
 
+/** Music keys can be carried in the shared sync payload but do not affect Live TV's sources or guide. */
+internal fun shouldReloadLiveTvAfterSync(changedKeys: Collection<String>, changedPlaylists: Collection<String>): Boolean =
+    changedPlaylists.isNotEmpty() || changedKeys.any { !it.startsWith("music_") }
+
 /** [qrUrl] is what the QR code opens: a link with the code filled in if Google gives one. */
 data class SignInPrompt(val userCode: String, val url: String, val qrUrl: String, val expiresAtMs: Long)
 
@@ -330,7 +334,7 @@ class LiveTvDriveSync @Inject constructor(
             remoteCopyStrict(token)?.let { remote ->
                 val remoteData = remote.optJSONObject("data")
                 val base = readBase()
-                if (remoteData != null && remoteData.toString() != base?.toString()) {
+                if (remoteData != null && (remoteData.toString() != base?.toString() || com.nuvio.tv.music.MusicLibrarySync.needsFirstRead(context, remoteData))) {
                     val report = com.nuvio.tv.livetv.data.AddonMergeReport()
                     val merged = merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere, report = report)
                     if (prefs.accountEpoch != epoch) return@runCatching false
@@ -424,7 +428,9 @@ class LiveTvDriveSync @Inject constructor(
             // Nothing new: saved by this TV, or the same as what this TV last synced. (Not judged
             // by the time it was saved: TVs' clocks differ, and a newer copy was skipped.)
             val base = readBase()
-            if (!force && (fromThisTv || remoteData.toString() == base?.toString())) return@runCatching false
+            if (!force && (fromThisTv || remoteData.toString() == base?.toString()) &&
+                !com.nuvio.tv.music.MusicLibrarySync.needsFirstRead(context, remoteData)
+            ) return@runCatching false
             // A saved copy with no playlists or guides (made by an older version after signing
             // out): never let it empty this TV. Treated as no backup at all.
             if (!prefs.syncHasSources(remoteData)) return@runCatching null
@@ -432,7 +438,13 @@ class LiveTvDriveSync @Inject constructor(
             // since the last sync and takes everything else from the other TV.
             val report = com.nuvio.tv.livetv.data.AddonMergeReport()
             val data = if (force) remoteData
-            else merge(base, local = prefs.exportForSync(), remote = remoteData, localWinsWithoutBase = false, removedHere = prefs.removedSourceIds(), report = report)
+            else merge(
+                base, local = prefs.exportForSync(), remote = remoteData,
+                // An unreadable/missing base in an automatic pull must not let an old remote
+                // snapshot replace this TV's favorites and other personal state.
+                localWinsWithoutBase = base == null,
+                removedHere = prefs.removedSourceIds(), report = report
+            )
             if (prefs.accountEpoch != epoch) return@runCatching false
             noteDuplicatesRemoved(report)
             applyLocallyAtEpoch(data, epoch)
@@ -494,6 +506,12 @@ class LiveTvDriveSync @Inject constructor(
                 return
             }
             com.nuvio.tv.livetv.model.LiveTvLoadReport.add("Sync: applied changes from your other TV (${keys.take(6).joinToString()}${if (keys.size > 6) "…" else ""})")
+            if (!shouldReloadLiveTvAfterSync(keys, changed)) {
+                // Music keys can arrive in the shared sync payload from a newer/mobile build. They
+                // do not change Live TV's sources or guide, so do not reread all 40,999 channels.
+                com.nuvio.tv.livetv.model.LiveTvLoadReport.add("Sync: Music-only update; Live TV reload skipped")
+                return
+            }
             // Download any playlists or guides this TV doesn't have yet, playlists whose address
             // or login changed on the other TV, and rebuild the guide.
             repository.reloadAfterSync(changed)
@@ -590,11 +608,23 @@ class LiveTvDriveSync @Inject constructor(
                 }.getOrNull()
                     ?.let { out.put(k, JSONObject(a.toString()).put("v", it)) }
             }
+            com.nuvio.tv.music.MusicLibrarySync.combine(out, local, remote)
             applyTvAddonRules(out, local, remote, report)
             // Your group order: keep whichever side has one; the winning side simply not having
             // set one yet must not reset the other side's order.
             second.keys().forEach { k ->
                 if (!out.has(k) && k.replace(PROFILE_SUFFIX, "") == "group_order") out.put(k, second.get(k))
+            }
+            // Favorites are never deleted by absence: keep whichever side has them and combine
+            // both sides' lists/stubs.
+            for (k in (first.keys().asSequence() + second.keys().asSequence()).filter(::isFavoriteKey).distinct()) {
+                val a = first.optJSONObject(k)
+                val b = second.optJSONObject(k)
+                when {
+                    a == null && b != null -> out.put(k, JSONObject(b.toString()))
+                    a != null && b != null -> out.put(k, mergeFavoriteEntry(k, a, b))
+                    // a alone is already in out.
+                }
             }
             out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
             // This copy is the winning side's settings plus both sides' source lists: a key only
@@ -621,6 +651,12 @@ class LiveTvDriveSync @Inject constructor(
             if (l == null && ownerOutOfScope(k)) {
                 // Another profile's own-Drive key that this sync doesn't carry: keep the copy we
                 // already have instead of treating the export's silence as a deletion.
+                return@forEach
+            }
+            // A TV that never favorited anything has no favorites key. Its absence is not a
+            // deletion, even when its build claims the key in its manifest.
+            if (isFavoriteKey(k) && local.has(k) && !remote.has(k)) {
+                out.put(k, local.get(k))
                 return@forEach
             }
             // A source list missing on the other side (empty copy, older build, cleared TV) is
@@ -680,6 +716,7 @@ class LiveTvDriveSync @Inject constructor(
             }
         }
         out.remove(com.nuvio.tv.livetv.data.SyncManifest.KEY)
+        com.nuvio.tv.music.MusicLibrarySync.combine(out, local, remote)
         applyTvAddonRules(out, local, remote, report)
         // The merged copy may claim a key only when it carries it (harmless), when this device
         // deleted it since the last sync, or when the sender's own build claimed it and its copy
@@ -696,6 +733,8 @@ class LiveTvDriveSync @Inject constructor(
             remoteManifest?.keys.orEmpty().forEach {
                 if (it !in remoteNames && !ownerOutOfScope(it)) claims += it
             }
+            // Absence of favorites never means deletion (see the merge branch above).
+            claims.removeAll { isFavoriteKey(it) && !out.has(it) }
             com.nuvio.tv.livetv.data.SyncManifest.entry(claims, manifestFields)?.let {
                 out.put(com.nuvio.tv.livetv.data.SyncManifest.KEY, it)
             }
@@ -748,6 +787,30 @@ class LiveTvDriveSync @Inject constructor(
     private fun profileOfKey(key: String): Int = PROFILE_SUFFIX.find(key)?.value?.removePrefix("_p")?.toIntOrNull() ?: 1
 
     private fun isSourceListKey(key: String): Boolean = key.replace(PROFILE_SUFFIX, "") in SOURCE_LISTS
+
+    private fun isFavoriteKey(key: String): Boolean =
+        key.replace(PROFILE_SUFFIX, "") in setOf("favorites", "favorite_stubs")
+
+    private fun mergeFavoriteEntry(key: String, first: JSONObject, second: JSONObject): JSONObject {
+        val shell = JSONObject(first.toString())
+        val merged = runCatching {
+            when (key.replace(PROFILE_SUFFIX, "")) {
+                "favorites" -> {
+                    val a = strings(first.optString("v"))
+                    val b = strings(second.optString("v"))
+                    org.json.JSONArray(a + b.filterNot { it in a }).toString()
+                }
+                "favorite_stubs" -> {
+                    val left = JSONObject(first.optString("v").ifBlank { "{}" })
+                    val right = JSONObject(second.optString("v").ifBlank { "{}" })
+                    right.keys().forEach { stubKey -> if (!left.has(stubKey)) left.put(stubKey, right.get(stubKey)) }
+                    left.toString()
+                }
+                else -> null
+            }
+        }.getOrNull() ?: return JSONObject(first.toString())
+        return shell.put("t", "str").put("v", merged)
+    }
 
     /** New tombstones are profile-scoped; old unscoped ids only apply to profile 1. */
     private fun removedForKey(key: String, removed: Set<String>): Set<String> {
@@ -900,6 +963,9 @@ class LiveTvDriveSync @Inject constructor(
                 }
                 shell.put("v", out.toString())
             }
+            // What you follow in Sports: teams, leagues, names and reminders combined one by one (SportsFollowsSync).
+            SportsFollowsSync.KEY -> SportsFollowsSync.merge(b?.optString("v"), l?.optString("v"), r.optString("v"))
+                ?.let { shell.put("v", it) }
             else -> null
         }
     }
@@ -1080,9 +1146,9 @@ class LiveTvDriveSync @Inject constructor(
     private companion object {
         const val TAG = "LiveTvDriveSync"
         /** Settings that are lists of sources, merged source by source. */
-        val SOURCE_LISTS = setOf("playlists", "epg_sources", "custom_channels")
+        val SOURCE_LISTS = setOf("playlists", "epg_sources", "custom_channels", "music_addons", "music_liked", "music_playlists")
         val SET_ITEM_KEYS = setOf("hidden_channels", "hidden_groups", "vod_hidden_categories", "own_order_lists")
-        val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "group_order", "custom_groups", "channel_copies", "recording_watched")
+        val ITEM_KEYS = SET_ITEM_KEYS + setOf("favorites", "group_order", "custom_groups", "channel_copies", "recording_watched", SportsFollowsSync.KEY)
         val PROFILE_SUFFIX = Regex("""_p\d+$""")
         const val MODE_APPDATA = "appdata"
         const val MODE_FILE = "file"

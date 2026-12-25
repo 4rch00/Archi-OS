@@ -43,7 +43,7 @@ object MusicLyricsRepository {
     suspend fun lyrics(song: Song): Lyrics? {
         cache[song.videoId]?.let { return it }
         val title = song.title.forLyricsSearch()
-        val artist = song.artist.artistForLyricsSearch()
+        val artist = song.artist.withoutChannelHandles().artistForLyricsSearch()
         val durationMs = song.durationMillis()
         val album = song.albumName
 

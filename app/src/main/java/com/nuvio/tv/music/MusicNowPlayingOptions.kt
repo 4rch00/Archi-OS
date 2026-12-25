@@ -19,6 +19,7 @@ enum class NowButton(val id: String, @StringRes val labelRes: Int, val group: No
     REPEAT("repeat", R.string.music_p2_repeat, NowButtonGroup.CENTER),
     VIDEO("video", R.string.music_p2_music_video, NowButtonGroup.RIGHT),
     DOWNLOAD("download", R.string.music_p2_download_this_track, NowButtonGroup.RIGHT),
+    SOURCE("source", R.string.music_source_title, NowButtonGroup.RIGHT),
     CANVAS("canvas", R.string.music_p2_canvas_lyrics, NowButtonGroup.RIGHT);
 
     companion object {

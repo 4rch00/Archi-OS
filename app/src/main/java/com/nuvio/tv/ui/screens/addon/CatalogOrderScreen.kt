@@ -366,6 +366,7 @@ private fun CatalogOrderCard(
                         com.nuvio.tv.livetv.home.HomeLiveRow.KIND_CHANNELS -> stringResource(R.string.home_rows_type_live)
                         com.nuvio.tv.livetv.home.HomeLiveRow.KIND_SPORTS -> stringResource(R.string.home_rows_type_sports)
                         com.nuvio.tv.livetv.home.HomeLiveRow.KIND_VOD -> stringResource(R.string.home_rows_type_vod)
+                        com.nuvio.tv.livetv.home.HomeLiveRow.KIND_FRANCHISES -> stringResource(R.string.franchise_row_type)
                         else -> item.typeLabel.toDisplayTypeLabel()
                     }
                     Text(
@@ -376,6 +377,8 @@ private fun CatalogOrderCard(
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
                     val subtitle = if (item.isPinnedToTop) {
                         "${item.addonName} • ${stringResource(R.string.catalog_order_pinned_to_top)}"
+                    } else if (live?.kind == com.nuvio.tv.livetv.home.HomeLiveRow.KIND_FRANCHISES) {
+                        stringResource(R.string.franchise_row_desc)
                     } else if (live != null) {
                         stringResource(
                             when (live.kind) {

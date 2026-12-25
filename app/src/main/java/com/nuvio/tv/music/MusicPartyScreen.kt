@@ -123,7 +123,7 @@ internal fun MusicPartyScreen(onClose: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = request.song.artist,
+                        text = request.song.artist.withoutChannelHandles(),
                         color = StageInk3,
                         fontSize = 23.msp,
                         maxLines = 1,
@@ -217,7 +217,7 @@ internal fun MusicPartyScreen(onClose: () -> Unit) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = song.artist,
+                                text = song.artist.withoutChannelHandles(),
                                 color = StageInk3,
                                 fontSize = 22.msp,
                                 maxLines = 1,

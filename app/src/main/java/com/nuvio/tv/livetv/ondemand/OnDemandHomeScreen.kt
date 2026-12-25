@@ -92,10 +92,12 @@ fun OnDemandHomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by viewModel.home.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
+    val catalogVersion by viewModel.catalogVersion.collectAsStateWithLifecycle()
+    LaunchedEffect(catalogVersion) {
         // Opening a title and pressing Back rebuilds this screen over the same ViewModel.
         // Rebuilding the page would reset every group to its first page and pull the saved
         // position out from under the list, so keep it unless the catalog actually changed.
+        // Also reload after a catalog bump (an import/manual refresh), instead of staying empty.
         if (!viewModel.homeIsCurrent()) viewModel.loadHome()
     }
 

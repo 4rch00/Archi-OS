@@ -178,6 +178,7 @@ class LiveTvCloudSync @Inject constructor(
                 // "Start in Full Screen": the start-up check waits until the channel is playing.
                 kotlinx.coroutines.withTimeoutOrNull(60_000L) { com.nuvio.tv.livetv.data.BackgroundWork.awaitLiveHold() }
                 userId = authState.userId
+                com.nuvio.tv.music.MusicLibrarySync.useNuvioAccount(context, authState.userId)
                 val on = isEnabled(authState.userId)
                 _state.value = _state.value.copy(signedIn = true, email = authState.email, enabled = on)
                 mutex.withLock {
@@ -705,7 +706,7 @@ class LiveTvCloudSync @Inject constructor(
      * any saved setup counts: another device's copy may be the only one that has them.
      */
     private fun usable(data: JSONObject): Boolean =
-        prefs.syncHasSources(data) || (parts.isOff(SyncPart.LOGINS) && data.length() > 0)
+        prefs.syncHasSources(data) || com.nuvio.tv.music.MusicLibrarySync.hasMusic(data) || (parts.isOff(SyncPart.LOGINS) && data.length() > 0)
 
     /** Writes a saved setup into this TV, leaving the parts switched off as they are here. */
     private suspend fun applyShared(data: JSONObject, expectedEpoch: Long) {

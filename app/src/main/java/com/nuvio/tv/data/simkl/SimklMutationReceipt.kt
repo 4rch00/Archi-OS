@@ -46,7 +46,9 @@ internal data class SimklResolvedHistoryMutation(
     val request: TrackingHistoryItem,
     val status: SimklListStatus?,
     val mediaType: SimklMediaType?,
-    val animeType: String?
+    val animeType: String?,
+    val rewatchId: Long? = null,
+    val rewatchStatus: String? = null
 )
 
 internal data class SimklDeletedCounts(
@@ -118,7 +120,9 @@ internal fun SimklApiResponse.toHistoryMutationReceipt(
                 request = candidate,
                 status = status?.status,
                 mediaType = status?.mediaType,
-                animeType = status?.animeType
+                animeType = status?.animeType,
+                rewatchId = status?.rewatchId,
+                rewatchStatus = status?.rewatchStatus
             )
         }
     return SimklMutationReceipt(
@@ -169,7 +173,9 @@ private data class SimklHistoryStatus(
     val target: SimklResponseTarget,
     val status: SimklListStatus?,
     val mediaType: SimklMediaType?,
-    val animeType: String?
+    val animeType: String?,
+    val rewatchId: Long? = null,
+    val rewatchStatus: String? = null
 )
 
 private fun SimklApiResponse.payload(json: Json): JsonObject =
@@ -213,7 +219,9 @@ private fun JsonObject.historyStatuses(): List<SimklHistoryStatus> =
                 target = SimklResponseTarget(request.toResponseMedia()),
                 status = response.stringValue("status")?.toSimklListStatus(),
                 mediaType = response.stringValue("simkl_type")?.toSimklMediaType(),
-                animeType = response.stringValue("anime_type")
+                animeType = response.stringValue("anime_type"),
+                rewatchId = response.stringValue("rewatch_id")?.toLongOrNull(),
+                rewatchStatus = response.stringValue("rewatch_status")
             )
         }
 
@@ -239,7 +247,7 @@ private fun JsonObject.toMutationResolution(
     statusKey: String,
     fallbackKind: TrackingMediaKind? = null
 ): TrackingMutationResolution? {
-    val status = TrackingListStatus.fromWireValue(stringValue(statusKey))
+    val status = stringValue(statusKey)?.toTrackingListStatus()
     val mediaKind = stringValue("simkl_type")?.toTrackingMediaKind()
         ?: stringValue("type")?.toTrackingMediaKind()
         ?: fallbackKind
@@ -267,8 +275,24 @@ private fun JsonObject.stringValue(key: String): String? =
 
 private fun JsonObject.intValue(key: String): Int? = stringValue(key)?.toIntOrNull()
 
-private fun String.toSimklListStatus(): SimklListStatus? =
-    SimklListStatus.entries.firstOrNull { status -> status.apiValue == lowercase() }
+// Show and anime rewatch writes answer with a numeric status (1..5) instead of the usual string.
+private fun String.toSimklListStatus(): SimklListStatus? = when (trim().lowercase()) {
+    "1" -> SimklListStatus.WATCHING
+    "2" -> SimklListStatus.PLAN_TO_WATCH
+    "3" -> SimklListStatus.COMPLETED
+    "4" -> SimklListStatus.DROPPED
+    "5" -> SimklListStatus.ON_HOLD
+    else -> SimklListStatus.entries.firstOrNull { status -> status.apiValue == trim().lowercase() }
+}
+
+private fun String.toTrackingListStatus(): TrackingListStatus? = when (trim().lowercase()) {
+    "1" -> TrackingListStatus.WATCHING
+    "2" -> TrackingListStatus.PLAN_TO_WATCH
+    "3" -> TrackingListStatus.COMPLETED
+    "4" -> TrackingListStatus.DROPPED
+    "5" -> TrackingListStatus.ON_HOLD
+    else -> TrackingListStatus.fromWireValue(trim())
+}
 
 private fun String.toSimklMediaType(): SimklMediaType? = when (lowercase()) {
     "movie", "movies" -> SimklMediaType.MOVIES

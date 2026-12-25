@@ -7,6 +7,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StartupLoadingPolicyTest {
+    @Test fun windowIntroOnlyDefersActiveAnimatedLaunch() {
+        assertTrue(windowIntro(25, false))
+        assertTrue(windowIntro(28, false))
+        assertTrue(windowIntro(34, true))
+        assertFalse(windowIntro(29, false))
+        assertTrue(deferLaunchContent(true, true, true, false))
+        assertFalse(deferLaunchContent(true, true, false, false))
+        assertFalse(deferLaunchContent(true, false, true, false))
+        assertFalse(deferLaunchContent(true, true, true, true))
+        assertFalse(deferLaunchContent(false, true, true, false))
+    }
+
+    @Test fun artworkReadyOnHeroOrTwoCards() {
+        val cards = HomeArtworkReady()
+        val first = Any()
+        cards.loaded(false, first)
+        cards.loaded(false, first)
+        check(!cards.ready.isCompleted)
+        cards.loaded(false, Any())
+        check(cards.ready.isCompleted)
+        cards.loaded(true, Any())
+        check(cards.source == "twoCards")
+        val hero = HomeArtworkReady()
+        hero.loaded(true, Any())
+        check(hero.ready.isCompleted)
+        check(hero.source == "hero")
+    }
+
+    @Test fun artworkDeadlineOnlyDefersDuringActiveHomeIntro() {
+        assertTrue(deferArtworkDeadline(true, true))
+        assertFalse(deferArtworkDeadline(true, false))
+        assertFalse(deferArtworkDeadline(false, true))
+        assertFalse(deferArtworkDeadline(false, false))
+    }
+
+    @Test fun stallsCannotSkipTheBrandSequenceOrReveal() {
+        assertEquals(16_666_667L, splashFrameStep(0L, 16_666_667L))
+        assertEquals(50_000_000L, splashFrameStep(0L, 4_000_000_000L))
+        assertEquals(0L, splashFrameStep(100L, 90L))
+    }
+
     @Test
     fun `profile selection transitions through loading into experience setup`() {
         assertFalse(show(StartupDestination.ProfileSelection))
@@ -72,6 +113,21 @@ class StartupLoadingPolicyTest {
         StartupDestination.entries.forEach { destination ->
             assertFalse(show(destination, complete = true))
         }
+    }
+
+    @Test
+    fun fastStartupWaitsForFullLauncherAnimation() {
+        StartupDestination.entries.forEach { destination ->
+            assertTrue(shouldShowStartupSplash(true, true, destination, launchAnimationPending = true))
+            assertFalse(shouldShowStartupSplash(true, true, destination, launchAnimationPending = false))
+            assertFalse(shouldShowStartupSplash(false, false, destination, launchAnimationPending = true))
+        }
+    }
+
+    @Test
+    fun slowHomeHoldsTheFinishedLogoUntilReady() {
+        assertTrue(shouldShowStartupSplash(true, false, StartupDestination.Home, launchAnimationPending = false))
+        assertFalse(shouldShowStartupSplash(true, true, StartupDestination.Home, launchAnimationPending = false))
     }
 
     private fun show(destination: StartupDestination, complete: Boolean = false): Boolean =

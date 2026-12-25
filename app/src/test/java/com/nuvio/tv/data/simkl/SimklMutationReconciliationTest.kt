@@ -260,6 +260,114 @@ class SimklMutationReconciliationTest {
         assertFalse(receipt.requiresReconciliation)
     }
 
+    @Test
+    fun `history rewatch response accepts numeric status and keeps session metadata`() {
+        val request = TrackingHistoryItem(
+            media = show(TrackingEpisode(season = 1, number = 2)),
+            watchedAtEpochMs = 1_700_000_000_000L,
+            rewatchId = 77L,
+            isRewatch = true
+        )
+        val receipt = response(
+            """
+            {
+              "added": {
+                "movies": 0,
+                "shows": 1,
+                "episodes": 1,
+                "statuses": [
+                  {
+                    "request": {"ids": {"simkl": 2090}, "type": "show"},
+                    "response": {
+                      "status": 3,
+                      "simkl_type": "tv",
+                      "rewatch_id": 77,
+                      "rewatch_status": "completed"
+                    }
+                  }
+                ]
+              },
+              "not_found": {"movies": [], "shows": [], "episodes": []}
+            }
+            """
+        ).toHistoryMutationReceipt(listOf(request), json)
+
+        assertEquals(listOf(TrackingListStatus.COMPLETED), receipt.result.resolvedListStatuses)
+        assertEquals(TrackingMediaKind.SHOW, receipt.result.resolutions.single().mediaKind)
+        val resolved = (receipt.mutation as SimklCommittedMutation.AddToHistory).items.single()
+        assertEquals(77L, resolved.rewatchId)
+        assertEquals("completed", resolved.rewatchStatus)
+
+        val updated = SimklSyncSnapshot().applyMutationReceipt(receipt, 1_700_000_100_000L)
+        val entry = updated.entries.single()
+        assertEquals(SimklListStatus.COMPLETED, entry.status)
+        assertEquals(1, entry.watchedEpisodesCount)
+        assertEquals(1, entry.seasons.single().episodes.size)
+        assertEquals("2023-11-14T22:13:20Z", entry.seasons.single().episodes.single().watchedAt)
+    }
+
+    @Test
+    fun `refused history rewatch keeps prior episode history`() {
+        val request = TrackingHistoryItem(
+            media = show(TrackingEpisode(season = 1, number = 2)),
+            watchedAtEpochMs = 1_700_000_000_000L,
+            rewatchId = 88L,
+            isRewatch = true
+        )
+        val receipt = response(
+            """
+            {
+              "added": {
+                "movies": 0,
+                "shows": 0,
+                "episodes": 0,
+                "statuses": [
+                  {
+                    "request": {"ids": {"simkl": 2090}, "type": "show"},
+                    "response": {
+                      "status": 3,
+                      "simkl_type": "tv",
+                      "rewatch_id": 88,
+                      "rewatch_status": "too_soon"
+                    }
+                  }
+                ]
+              },
+              "not_found": {"movies": [], "shows": [], "episodes": []}
+            }
+            """
+        ).toHistoryMutationReceipt(listOf(request), json)
+        val resolved = (receipt.mutation as SimklCommittedMutation.AddToHistory).items.single()
+        assertEquals(88L, resolved.rewatchId)
+        assertEquals("too_soon", resolved.rewatchStatus)
+
+        val prior = SimklLibraryEntry(
+            mediaType = SimklMediaType.SHOWS,
+            status = SimklListStatus.WATCHING,
+            lastWatchedAt = "2023-01-01T00:00:00Z",
+            watchedEpisodesCount = 1,
+            show = showMedia(),
+            seasons = listOf(
+                SimklSeason(
+                    number = 1,
+                    episodes = listOf(
+                        SimklEpisode(number = 2, watchedAt = "2023-01-01T00:00:00Z")
+                    )
+                )
+            )
+        )
+        val updated = SimklSyncSnapshot(entries = listOf(prior))
+            .applyMutationReceipt(receipt, 1_700_000_100_000L)
+
+        assertEquals(1, updated.entries.size)
+        assertEquals(prior, updated.entries.single())
+        assertEquals("2023-01-01T00:00:00Z", updated.entries.single().lastWatchedAt)
+        assertEquals(
+            "2023-01-01T00:00:00Z",
+            updated.entries.single().seasons.single().episodes.single().watchedAt
+        )
+    }
+
     private fun response(body: String) = SimklApiResponse(
         status = 201,
         body = body,

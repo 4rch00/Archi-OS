@@ -20,19 +20,27 @@ import com.nuvio.tv.ui.screens.player.seekpreview.YouTubeStoryboardCache
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.inject.Inject
@@ -186,6 +194,10 @@ class YouTubeViewModel @Inject constructor(
         const val PREFETCH_DELAY_MS = 600L
         const val MAX_CACHED = 24
         const val MAX_HISTORY = 50
+        /** How long the end of a row waits for its next page before something else plays. */
+        const val ROW_PAGE_WAIT_MS = 8_000L
+        /** How many videos in a row may fail to play before row order gives up. */
+        const val ROW_ORDER_TRIES = 4
         /** How much of a video counts as watched for hiding it. */
         const val WATCHED_PERCENT = 90
         /** A feed older than this is reloaded when the app comes back to OneTube. */
@@ -243,25 +255,42 @@ class YouTubeViewModel @Inject constructor(
 
     // Each tab's last loaded page and when it loaded, so going back to a tab shows it at once.
     // Declared before init: init calls selectTab, which reads this map.
-    private val tabCache = mutableMapOf<YtTab, Pair<YtUiState, Long>>()
+    private data class CachedTab(val state: YtUiState, val group: MediaGroup?, val loadedAt: Long)
+    private val tabCache = mutableMapOf<YtTab, CachedTab>()
+    @Volatile private var feedGeneration = 0
+    private var pendingTabRefresh: Job? = null
 
     // Declared before init, which registers it: new links when YouTube refuses the playing ones.
     private val streamRefreshSource = object : OneTubeStreamRefresh.Source {
-        // The engine keeps the last video's links too; drop both, or the next lookup gets them back.
-        override fun forget(videoId: String) {
+        // Capture the cached metadata before eviction so a recovery lookup keeps the title/poster.
+        override fun forget(videoId: String): YtPlayable? = synchronized(inflight) {
+            inflight.remove(videoId)?.cancel()
             resolved.remove(videoId)
+        }
+
+        override fun cancelPendingLookup(videoId: String) {
+            synchronized(inflight) { inflight.remove(videoId)?.cancel() }
+        }
+
+        // The engine cache is shared by every view model; OneTubeStreamRefresh invalidates it once.
+        override fun invalidateLookupCache() {
             runCatching { service.invalidatePlaybackCache() }
         }
 
-        override suspend fun refresh(videoId: String): YtPlayable? {
-            val old = resolved.remove(videoId)
-            inflight.remove(videoId)?.cancel()
-            runCatching { service.invalidatePlaybackCache() }
-            return withContext(Dispatchers.IO) {
-                runCatching { resolveBlocking(videoId, old?.title.orEmpty(), old?.poster) }
-                    .onFailure { Log.w(TAG, "refresh $videoId failed", it) }
-                    .getOrNull()
-            }?.also { resolved[videoId] = it }
+        override fun rememberRefreshed(videoId: String, playable: YtPlayable) {
+            if (resolved.size >= MAX_CACHED) resolved.clear()
+            resolved[videoId] = playable
+        }
+
+        override suspend fun refresh(videoId: String, known: YtPlayable?): YtPlayable? {
+            return try {
+                resolveBlockingOffPool(videoId, known?.title.orEmpty(), known?.poster)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "refresh $videoId failed (${error.javaClass.simpleName})")
+                null
+            }
         }
     }
 
@@ -319,21 +348,32 @@ class YouTubeViewModel @Inject constructor(
     fun selectTab(tab: YtTab) {
         _error.value = null
         YouTubeContentRegion.apply(context)
-        // Remember the page being left, if it finished loading.
+        pendingTabRefresh?.cancel()
+        pendingTabRefresh = null
+        loadJob?.cancel()
+        feedGeneration++
+        // Remember the tab and its continuation together. A subpage must never replace its tab.
         val leaving = _state.value
-        if (leaving.tab != tab && !leaving.loading && (leaving.rows.isNotEmpty() || leaving.grid.isNotEmpty())) {
-            tabCache[leaving.tab] = leaving to android.os.SystemClock.elapsedRealtime()
+        if (leaving.tab != tab && leaving.subTitle == null && !leaving.loading && !leaving.isEmpty) {
+            tabCache[leaving.tab] = CachedTab(
+                leaving.copy(loadingMore = false),
+                currentGroup,
+                lastFeedLoadedAt
+            )
         }
+        currentGroup = null
         backStack.clear()
         filtersOn = tab != YtTab.HISTORY && tab != YtTab.SHORTS
         channelBlockOn = true
         YouTubeSettings.setLastTab(context, tab)
         val cached = tabCache[tab]?.takeIf {
-            android.os.SystemClock.elapsedRealtime() - it.second < FEED_MAX_AGE_MS
+            android.os.SystemClock.elapsedRealtime() - it.loadedAt < FEED_MAX_AGE_MS
         }
         if (cached != null) {
             // Still fresh: show the page as it was, and skip the network.
-            _state.value = cached.first.copy(signedIn = _state.value.signedIn)
+            currentGroup = cached.group
+            lastFeedLoadedAt = cached.loadedAt
+            _state.value = cached.state.copy(signedIn = _state.value.signedIn)
             return
         }
         _state.update { YtUiState(tab = tab, signedIn = it.signedIn, loading = true) }
@@ -352,8 +392,8 @@ class YouTubeViewModel @Inject constructor(
         }
         load(tab.title) {
             val signed = runCatching { service.signInService.isSigned }.getOrDefault(false)
-            _state.update { it.copy(signedIn = signed) }
-            if (signed) loadChannelAvatars()
+            _state.update { current -> if (current.tab == tab && current.subTitle == null) current.copy(signedIn = signed) else current }
+            if (signed && tab != YtTab.CHANNELS) loadChannelAvatars()
             if (tab.needsSignIn && !signed) return@load Feed.Nothing
             withRetry {
             when (tab) {
@@ -363,9 +403,9 @@ class YouTubeViewModel @Inject constructor(
                 YtTab.GAMING -> rows(content.gamingObserve.blockingFirst())
                 YtTab.NEWS -> rows(content.newsObserve.blockingFirst())
                 YtTab.SPORTS -> rows(content.sportsObserve.blockingFirst())
-                YtTab.SUBSCRIPTIONS -> grid(content.subscriptionsObserve.blockingFirst())
+                YtTab.SUBSCRIPTIONS -> grid(content.getSubscriptions())
                 YtTab.SHORTS -> grid(content.shortsObserve.blockingFirst())
-                YtTab.CHANNELS -> grid(content.subscribedChannelsObserve.blockingFirst())
+                YtTab.CHANNELS -> grid(content.getSubscribedChannels())
                 YtTab.HISTORY -> grid(content.historyObserve.blockingFirst())
                 YtTab.PLAYLISTS -> grid(content.playlistsObserve.blockingFirst())
             }
@@ -395,29 +435,33 @@ class YouTubeViewModel @Inject constructor(
     fun refreshNow() {
         val current = _state.value
         if (current.subTitle != null || backStack.isNotEmpty() || current.loading) return
-        tabCache.remove(current.tab)
-        lastFeedLoadedAt = 0L
-        viewModelScope.launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { service.refreshCacheIfNeeded() }
-            }
-            selectTab(current.tab)
-        }
+        refreshTab(current.tab)
     }
 
     /**
-     * OK on a tab: reloads that tab from YouTube now, dropping this app's saved copy and the engine's cached
-     * responses first, so new uploads and recommendations show without restarting the app.
+     * OK on a tab reloads it. A refresh that finishes after the user navigates away must
+     * never take them back to the old tab.
      */
     fun refreshTab(tab: YtTab) {
         tabCache.remove(tab)
         lastFeedLoadedAt = 0L
-        viewModelScope.launch {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { service.refreshCacheIfNeeded() }
+        val generation = feedGeneration
+        pendingTabRefresh?.cancel()
+        pendingTabRefresh = viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { service.refreshCacheIfNeeded() } }
+            if (generation == feedGeneration && _state.value.tab == tab && _state.value.subTitle == null) {
+                pendingTabRefresh = null
+                selectTab(tab)
             }
-            selectTab(tab)
         }
+    }
+
+    fun reloadAfterAccountChange() {
+        tabCache.clear()
+        previews.clear()
+        previewJob?.cancel()
+        _preview.value = ChannelPreview()
+        selectTab(_state.value.tab)
     }
 
     fun search(query: String) {
@@ -578,6 +622,7 @@ class YouTubeViewModel @Inject constructor(
     /** The videos of the channel highlighted in the Channels list, shown beside it. */
     data class ChannelPreview(
         val title: String = "",
+        val channelKey: String = "",
         val items: List<YtItem> = emptyList(),
         val loading: Boolean = false,
         val canLoadMore: Boolean = false,
@@ -592,8 +637,9 @@ class YouTubeViewModel @Inject constructor(
     /** Shows [channel]'s videos beside the list. Waits a moment, so scrolling past channels doesn't ask for each one. */
     fun previewChannel(channel: YtItem) {
         previewJob?.cancel()
-        previews[channel.title]?.let { _preview.value = it; return }
-        _preview.value = ChannelPreview(title = channel.title, loading = true)
+        val key = channel.uniqueKey()
+        previews[key]?.let { _preview.value = it; return }
+        _preview.value = ChannelPreview(title = channel.title, channelKey = key, loading = true)
         previewJob = viewModelScope.launch {
             delay(350)
             val group = withContext(Dispatchers.IO) {
@@ -601,11 +647,12 @@ class YouTubeViewModel @Inject constructor(
             }
             val result = ChannelPreview(
                 title = channel.title,
+                channelKey = key,
                 items = group?.let(::toItems).orEmpty(),
                 canLoadMore = group?.nextPageKey != null,
                 group = group
             )
-            if (group != null) previews[channel.title] = result
+            if (group != null) previews[key] = result
             _preview.value = result
             fetchDeArrow()
         }
@@ -627,8 +674,9 @@ class YouTubeViewModel @Inject constructor(
                 canLoadMore = next?.nextPageKey != null && more.isNotEmpty(),
                 group = next ?: group
             )
-            previews[cur.title] = merged
-            if (_preview.value.title == cur.title) _preview.value = merged
+            if (_preview.value.channelKey != cur.channelKey) return@launch
+            previews[cur.channelKey] = merged
+            _preview.value = merged
             fetchDeArrow()
         }
     }
@@ -637,11 +685,13 @@ class YouTubeViewModel @Inject constructor(
         val group = currentGroup ?: return
         val s = _state.value
         if (s.loading || s.loadingMore || !s.canLoadMore) return
+        val generation = feedGeneration
         _state.update { it.copy(loadingMore = true) }
         viewModelScope.launch {
             val next = withContext(Dispatchers.IO) {
                 runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
             }
+            if (generation != feedGeneration || currentGroup !== group) return@launch
             val more = next?.let(::toItems).orEmpty()
             currentGroup = next ?: group
             _state.update {
@@ -684,24 +734,29 @@ class YouTubeViewModel @Inject constructor(
         refreshHidden()
         loadJob?.cancel()
         currentGroup = null
+        val generation = ++feedGeneration
         loadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val signed = runCatching { service.signInService.isSigned }.getOrDefault(false)
-                    _state.update { it.copy(signedIn = signed) }
+                    _state.update { if (generation == feedGeneration) it.copy(signedIn = signed) else it }
+                    if (generation != feedGeneration) return@runCatching
                     val tab = _state.value.tab
                     if (_state.value.subTitle == null && tab.needsSignIn && !signed) return@runCatching
                     var got = false
                     var lastError: Throwable? = null
                     for (attempt in 0 until 3) {
+                        if (generation != feedGeneration) return@runCatching
                         try {
                             source().blockingForEach { groups ->
+                                if (generation != feedGeneration) return@blockingForEach
                                 val incoming = toRows(groups)
                                 if (incoming.isEmpty()) return@blockingForEach
                                 val batch = if (label == YtTab.HOME.title) orderedHomeRows(incoming) else incoming
                                 val firstEver = !got
                                 got = true
                                 _state.update { s ->
+                                    if (generation != feedGeneration) return@update s
                                     val rows = if (firstEver) batch else s.rows + batch
                                     s.copy(
                                         loading = false,
@@ -834,6 +889,7 @@ class YouTubeViewModel @Inject constructor(
     private fun load(label: String, fetch: () -> Feed) {
         refreshHidden()
         loadJob?.cancel()
+        feedGeneration++
         currentGroup = null
         loadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { fetch() } }
@@ -1330,8 +1386,8 @@ class YouTubeViewModel @Inject constructor(
         val kind = when {
             i.type == MediaItem.TYPE_CHANNEL -> YtKind.CHANNEL
             i.type == MediaItem.TYPE_PLAYLIST -> YtKind.PLAYLIST
-            // A subscribed channel in the Channels list: no video, opened through its reload key.
-            i.videoId == null && i.reloadPageKey != null -> YtKind.CHANNEL
+            // Older cached channel entries may carry an ID or reload key without a type.
+            i.videoId == null && (i.reloadPageKey != null || i.channelId?.startsWith("UC") == true) -> YtKind.CHANNEL
             else -> YtKind.VIDEO
         }
         if (kind == YtKind.VIDEO && i.videoId == null) return null
@@ -1365,6 +1421,27 @@ class YouTubeViewModel @Inject constructor(
     private val inflight = java.util.concurrent.ConcurrentHashMap<String, Deferred<Result<YtPlayable>>>()
 
     /** Looks up the stream details for [video]; slow (several requests), so call off the main thread. */
+    private suspend fun resolveBlockingOffPool(
+        videoId: String,
+        title: String,
+        thumbnail: String?
+    ): YtPlayable = suspendCancellableCoroutine { continuation ->
+        // Keep the blocking engine lookup off Dispatchers.IO and Rx's shared pool: cancelling it
+        // interrupts only this short-lived thread instead of poisoning a pooled worker.
+        val worker = Thread({
+            try {
+                val fresh = resolveBlocking(videoId, title, thumbnail)
+                if (continuation.isActive) continuation.resume(fresh)
+            } catch (error: Throwable) {
+                if (continuation.isActive) continuation.resumeWithException(error)
+            }
+        }, "OneTubeRefreshLookup").apply {
+            isDaemon = true
+        }
+        continuation.invokeOnCancellation { worker.interrupt() }
+        worker.start()
+    }
+
     private fun resolveBlocking(videoId: String, title: String, thumbnail: String?): YtPlayable {
         // Start from the default client every time. The TV client can spend 20+ seconds on its
         // SABR/PO-token path before we switch; VISIONOS returns plain DASH quickly.
@@ -1483,17 +1560,30 @@ class YouTubeViewModel @Inject constructor(
 
     private fun lookupById(id: String, title: String, thumbnail: String?): Deferred<Result<YtPlayable>> {
         prepareEngine()
-        resolved[id]?.takeIf { it.isFresh }?.let { return CompletableDeferred(Result.success(it)) }
-        return inflight.getOrPut(id) {
-            viewModelScope.async(Dispatchers.IO) {
-                runCatching { resolveBlocking(id, title, thumbnail) }.also { r ->
-                    r.getOrNull()?.let {
-                        if (resolved.size >= MAX_CACHED) resolved.clear()
-                        resolved[id] = it
+        return synchronized(inflight) {
+            resolved[id]?.takeIf { it.isFresh }?.let { return@synchronized CompletableDeferred(Result.success(it)) }
+            inflight[id]?.takeUnless { it.isCancelled }?.let { return@synchronized it }
+            val lookup = viewModelScope.async(Dispatchers.IO, start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                val owner = kotlinx.coroutines.currentCoroutineContext()[Job]
+                val result = runCatching { resolveBlocking(id, title, thumbnail) }
+                synchronized(inflight) {
+                    // Blocking resolution may return after cancellation. Only the registered
+                    // lookup may publish its result for this video.
+                    if (inflight[id] === owner && owner?.isActive == true) {
+                        result.getOrNull()?.let {
+                            if (resolved.size >= MAX_CACHED) resolved.clear()
+                            resolved[id] = it
+                        }
                     }
-                    inflight.remove(id)
                 }
+                result
             }
+            inflight[id] = lookup
+            lookup.invokeOnCompletion {
+                synchronized(inflight) { inflight.remove(id, lookup) }
+            }
+            lookup.start()
+            lookup
         }
     }
 
@@ -1507,8 +1597,7 @@ class YouTubeViewModel @Inject constructor(
      * recover when YouTube rejects the links it has (HTTP 403). Returns null when the retry fails.
      */
     suspend fun refreshPlayable(videoId: String, title: String): YtPlayable? {
-        resolved.remove(videoId)
-        inflight.remove(videoId)
+        streamRefreshSource.forget(videoId)
         return lookupById(videoId, title, null).await().getOrNull()
     }
 
@@ -1609,7 +1698,7 @@ class YouTubeViewModel @Inject constructor(
         val id = item.videoId ?: return
         if (item.kind != YtKind.VIDEO) return
         if (_resolving.value == id || prefetchLookupId == id || resolved[id]?.isFresh == true) return
-        inflight.remove(id)?.cancel()
+        streamRefreshSource.cancelPendingLookup(id)
     }
 
     /** What plays after the video that's on now: the rest of the list it was picked from, then YouTube's pick. */
@@ -1636,9 +1725,58 @@ class YouTubeViewModel @Inject constructor(
         }
     }
 
-    /** The video after [currentVideoId]: on the feeds YouTube's related pick, else the list's next. */
+    private fun nextInQueue(currentVideoId: String): YtItem? =
+        nextInRow(queue, currentVideoId, { it.videoId }, { it.kind == YtKind.VIDEO && !it.isLive })
+
+    /**
+     * The video to the right of [currentVideoId] in the row it was picked from. Past the last card
+     * that was loaded, asks for more of the row first.
+     */
+    private suspend fun nextInPickedRow(currentVideoId: String): YtItem? {
+        nextInQueue(currentVideoId)?.let { return it }
+        val first = queue.firstOrNull()?.videoId ?: return null
+        if (queue.none { it.videoId == currentVideoId }) return null
+        fun List<YtItem>.isPickedRow() = firstOrNull { it.kind == YtKind.VIDEO }?.videoId == first &&
+            any { it.videoId == currentVideoId }
+        fun take(items: List<YtItem>): YtItem? {
+            queue = items.filter { it.kind == YtKind.VIDEO }
+            return nextInQueue(currentVideoId)
+        }
+
+        val state = _state.value
+        val rowIndex = state.rows.indexOfFirst { it.items.isPickedRow() }
+        if (rowIndex >= 0) {
+            val row = state.rows[rowIndex]
+            take(row.items)?.let { return it }
+            if (!row.canLoadMore) return null
+            loadMoreRow(rowIndex)
+            // The page has arrived once the row has moved on to its next group, or has no more.
+            val loaded = withTimeoutOrNull(ROW_PAGE_WAIT_MS) {
+                _state.first { s -> s.rows.none { it.group === row.group && it.canLoadMore } }
+            } ?: return null
+            return loaded.rows.firstOrNull { it.items.isPickedRow() }?.let { take(it.items) }
+        }
+        if (state.grid.isPickedRow()) {
+            take(state.grid)?.let { return it }
+            if (!state.canLoadMore) return null
+            loadMore()
+            val loaded = withTimeoutOrNull(ROW_PAGE_WAIT_MS) {
+                _state.first { s -> s.grid.size > state.grid.size || !s.canLoadMore }
+            } ?: return null
+            return if (loaded.grid.isPickedRow()) take(loaded.grid) else null
+        }
+        return null
+    }
+
+    /**
+     * The video after [currentVideoId]: with row order on, the next card in its row; otherwise on the
+     * feeds YouTube's related pick, else the list's next.
+     */
     private suspend fun pickNext(currentVideoId: String): YtItem? {
         played += currentVideoId
+        if (YouTubeSettings.autoplayRowOrder(context)) {
+            nextInPickedRow(currentVideoId)?.let { return it }
+        }
         val fromList = queue.dropWhile { it.videoId != currentVideoId }.drop(1)
             .firstOrNull { it.kind == YtKind.VIDEO && !it.isLive && it.videoId !in played }
         // On the feeds, follow YouTube's related video (SmartTube's behaviour) rather than whatever
@@ -1659,18 +1797,20 @@ class YouTubeViewModel @Inject constructor(
         OneTubeStartTiming.pressed(currentVideoId, "autoplay")
         viewModelScope.launch {
             // The one the card showed, if it was picked in time.
-            val next = _upNext.value?.takeIf { upNextFor == currentVideoId } ?: pickNext(currentVideoId)
-            if (next == null) {
-                onNone()
-                return@launch
+            var next = _upNext.value?.takeIf { upNextFor == currentVideoId } ?: pickNext(currentVideoId)
+            // In row order, a video that won't play is passed over instead of ending the row.
+            var triesLeft = if (YouTubeSettings.autoplayRowOrder(context)) ROW_ORDER_TRIES else 1
+            while (next != null && triesLeft-- > 0) {
+                val item: YtItem = next
+                val playable = lookup(item).await().getOrNull()
+                if (playable != null) {
+                    rememberPlayed(item)
+                    onReady(playable)
+                    return@launch
+                }
+                next = if (triesLeft > 0) item.videoId?.let { pickNext(it) } else null
             }
-            lookup(next).await().fold(
-                onSuccess = {
-                    rememberPlayed(next)
-                    onReady(it)
-                },
-                onFailure = { onNone() }
-            )
+            onNone()
         }
     }
 
@@ -1757,6 +1897,9 @@ class YouTubeViewModel @Inject constructor(
         // What was on screen with it becomes the list that plays on from here.
         queue = from.filter { it.kind == YtKind.VIDEO }
         played.clear()
+        // The last pick may have come from another row, or from before the setting was changed.
+        upNextFor = null
+        _upNext.value = null
         prefetchJob?.cancel()
         _resolving.value = id
         viewModelScope.launch {

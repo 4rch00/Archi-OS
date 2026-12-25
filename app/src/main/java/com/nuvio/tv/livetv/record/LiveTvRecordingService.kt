@@ -40,8 +40,30 @@ class LiveTvRecordingService : Service() {
         @Volatile private var running = false
 
         @Volatile private var scanNotification = false
+        @Volatile private var wakeLock: PowerManager.WakeLock? = null
+
+        // The alarm requests protection before the first segment arrives. The recorder releases
+        // it after the last local recording and any outstanding network copy have finished.
+        @Volatile private var recordingRequested = false
+
+        internal fun canTerminateOnExit(): Boolean =
+            !recordingRequested && !RecordingNetworkWork.hasPending()
+
+        /** Retry a refused start or missing CPU lock while the activity is still visible. */
+        internal fun onAppLeaving(context: Context) {
+            if (!recordingRequested || (running && !scanNotification && wakeLock?.isHeld == true)) return
+            synchronized(this) {
+                // An idle stop during the handoff must not resurrect the service.
+                if (recordingRequested) start(context)
+            }
+        }
+
+        @Synchronized
         fun start(context: Context, scanning: Boolean = false) {
-            if (running && scanNotification == scanning) return
+            // A commercial scan shares the service but isn't a recording: it must not clear a
+            // recording that is still requested, and on its own must not block a full exit.
+            if (!scanning) recordingRequested = true
+            if (running && scanNotification == scanning && wakeLock?.isHeld == true) return
             val intent = Intent(context, LiveTvRecordingService::class.java).putExtra("commercialScan", scanning)
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
@@ -52,13 +74,14 @@ class LiveTvRecordingService : Service() {
             }
         }
 
+        @Synchronized
         fun stop(context: Context) {
+            recordingRequested = false
             running = false
             runCatching { context.stopService(Intent(context, LiveTvRecordingService::class.java)) }
         }
     }
 
-    private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
     /**
@@ -157,6 +180,7 @@ class LiveTvRecordingService : Service() {
         } catch (e: Exception) {
             // Not allowed right now (Android 12+ from the background): recording still runs while
             // the app is open.
+            running = false
             report("Recording service NOT in the foreground: ${e.javaClass.simpleName}: ${e.message}")
         }
         if (wakeLock == null) {
@@ -169,6 +193,7 @@ class LiveTvRecordingService : Service() {
         // The wake lock times out after 12 h (and a lock can be dropped): take it again on
         // the next start rather than recording the rest of the way unprotected.
         wakeLock?.takeIf { !it.isHeld }?.let { runCatching { it.acquire(12 * 60 * 60 * 1000L) } }
+        if (!scanNotification) report("Recording service: foreground=$running, CPU lock=${wakeLock?.isHeld == true}")
         if (wifiLock == null) {
             wifiLock = runCatching {
                 @Suppress("DEPRECATION")
@@ -184,7 +209,7 @@ class LiveTvRecordingService : Service() {
     }
 
     override fun onDestroy() {
-        report("Recording service stopped")
+        report(if (recordingRequested) "Recording service stopped while recording was still requested" else "Recording service stopped")
         runCatching { application.unregisterActivityLifecycleCallbacks(activityLog) }
         running = false
         runCatching { unregisterReceiver(stateReceiver) }

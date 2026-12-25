@@ -43,14 +43,23 @@ fun AmbientModeHost(
         lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val timeoutMs = settings.timeoutMinutes * 60_000L
 
-    LaunchedEffect(active, timeoutMs) {
+    LaunchedEffect(active, timeoutMs, settings.catalogKeys) {
         if (!active) {
             if (controller.isShowing.value) controller.dismiss()
             return@LaunchedEffect
         }
         controller.lastInteractionAt.collectLatest { interactedAt ->
-            delay(interactedAt + timeoutMs - SystemClock.uptimeMillis())
-            controller.show()
+            val deadline = interactedAt + timeoutMs
+            delay(ambientPreloadDelay(deadline - SystemClock.uptimeMillis()))
+            try {
+                viewModel.preload()
+                delay(deadline - SystemClock.uptimeMillis())
+                if (controller.lastInteractionAt.value == interactedAt) controller.show()
+                // Keep ownership through the show so a dismissal cancels outstanding reads.
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                viewModel.cancelLoad()
+            }
         }
     }
 

@@ -221,11 +221,14 @@ class SportsKnownChannelsTest {
         every { preferences.sportsMineJson } returns followsJson
         val channels = mockk<LiveTvChannelStore>()
         every { channels.displayChannels } returns MutableStateFlow(listOf(channel))
+        val liveRepository = mockk<LiveTvRepository>(relaxed = true)
+        every { liveRepository.programs } returns MutableStateFlow(emptyMap())
         repository = SportsRepository(
-            RuntimeEnvironment.getApplication(), preferences, mockk<LiveTvRepository>(relaxed = true),
+            RuntimeEnvironment.getApplication(), preferences, liveRepository,
             channels, database, mockk<LiveTvPlaybackController>(relaxed = true),
             mockk<SportsAddonSource>(relaxed = true), mockk<InAppYouTubeExtractor>(relaxed = true),
             com.nuvio.tv.livetv.sports.probe.SportsProbeHistory(),
+            SportsSettingsStore(preferences),
         )
         // Do not call start(): only the in-memory projections and quick matcher are exercised.
         withTimeout(10_000) { repository.settings.first { it == settings } }
@@ -270,9 +273,9 @@ class SportsKnownChannelsTest {
 
     private suspend fun runQuickMatch(): Unit = suspendCoroutineUninterceptedOrReturn { continuation ->
         val method = SportsRepository::class.java.getDeclaredMethod(
-            "runMatch", Boolean::class.javaPrimitiveType, Continuation::class.java
+            "runMatch", Boolean::class.javaPrimitiveType, Set::class.java, Continuation::class.java
         ).apply { isAccessible = true }
-        method.invoke(repository, true, continuation)
+        method.invoke(repository, true, null, continuation)
     }
 
     private suspend fun awaitMatches(eventId: String): Map<String, List<ChannelMatch>> = withTimeout(10_000) {

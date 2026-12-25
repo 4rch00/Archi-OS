@@ -10,7 +10,9 @@ import com.nuvio.tv.core.util.isEpisodeReleaseAired
 import com.nuvio.tv.core.util.parseEpisodeReleaseInstant
 import com.nuvio.tv.core.util.selectEpisodeReleaseValue
 import com.nuvio.tv.data.repository.AddonEpisodeAirDate
+import com.nuvio.tv.data.repository.WatchProgressRepositoryImpl
 import com.nuvio.tv.domain.model.ContinueWatchingSortMode
+import com.nuvio.tv.domain.repository.WatchProgressRepository
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.Video
@@ -365,11 +367,17 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     daysCap = daysCap,
                     nowEpochMs = System.currentTimeMillis()
                 )
+                val hiddenVodTwinIds = if (snapshot.onDemandHomeRowActive) {
+                    // Both rows share one newest-copy decision; the On Demand row is built separately.
+                    com.nuvio.tv.livetv.ondemand.VodContinueTwins.collapse(items)
+                    com.nuvio.tv.livetv.ondemand.VodContinueTwins.hiddenIds()
+                } else emptySet()
                 val recentItems = items
                     .asSequence()
                     .filter { progress ->
                         !(snapshot.onDemandHomeRowActive &&
-                            com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(progress.contentId))
+                            com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(progress.contentId)) &&
+                            progress.contentId !in hiddenVodTwinIds
                     }
                     .filter { progress -> cutoffMs == null || progress.lastWatched >= cutoffMs }
                     .sortedByDescending { it.lastWatched }
@@ -380,7 +388,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                     .asSequence()
                     .filter { progress ->
                         !(snapshot.onDemandHomeRowActive &&
-                            com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(progress.contentId))
+                            com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(progress.contentId)) &&
+                            progress.contentId !in hiddenVodTwinIds
                     }
                     .filter { progress -> cutoffMs == null || progress.lastWatched >= cutoffMs }
                     .sortedByDescending { it.lastWatched }
@@ -470,7 +479,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 }
                 val inProgressOnly = buildList {
                     val liveInProgress = deduplicateInProgress(
-                        recentItems.filter { shouldTreatAsInProgressForContinueWatching(it) }
+                        recentItems.filter { shouldTreatAsInProgressForContinueWatching(it) },
+                        collapseVodTwins = !snapshot.onDemandHomeRowActive
                     )
                     if (liveInProgress.isNotEmpty()) {
                         liveInProgress.forEach { progress ->
@@ -1296,8 +1306,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
     }
 }
 
-private fun deduplicateInProgress(items: List<WatchProgress>): List<WatchProgress> {
-    val (series, nonSeries) = items.partition { isSeriesTypeCW(it.contentType) }
+private fun deduplicateInProgress(items: List<WatchProgress>, collapseVodTwins: Boolean = true): List<WatchProgress> {
+    // Live TV fork: a title watched from your provider and from your addons shows once.
+    val deduped = if (collapseVodTwins) com.nuvio.tv.livetv.ondemand.VodContinueTwins.collapse(items) else items
+    val (series, nonSeries) = deduped.partition { isSeriesTypeCW(it.contentType) }
     val latestPerShow = series
         .sortedByDescending { it.lastWatched }
         .distinctBy { it.contentId }
@@ -2991,22 +3003,49 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
         }
         val persistable = localItems.filter { it.hasRenderableMetadata() }
         if (persistable.isEmpty()) return@launch
-        // Only persist metadata for entries still visible in CW. Between the start
-        // of this pipeline cycle and now the user may have removed items — writing
-        // them back would resurrect them on next launch.
-        val visibleContentIds = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems).mapNotNullTo(mutableSetOf()) { item ->
-            when (item) {
-                is ContinueWatchingItem.InProgress -> item.progress.contentId
-                is ContinueWatchingItem.NextUp -> item.info.contentId
-            }
-        }
-        val stillVisible = persistable.filter { it.contentId in visibleContentIds }
-        if (stillVisible.isEmpty()) return@launch
-        runCatching {
-            watchProgressRepository.saveProgressBatch(stillVisible, syncRemote = false)
-        }
+        persistLocalContinueWatchingProgress(
+            repository = watchProgressRepository,
+            localItems = persistable,
+            visibleItems = _uiState.value.continueWatchingItems + _uiState.value.upcomingItems,
+            pipelineProfileId = pipelineProfileId
+        )
     }
 }
+
+/**
+ * Persists Home enrichment metadata only for entries still visible in CW and only onto the
+ * matching key in the originating profile. This is transactional and metadata-only: stale
+ * snapshots cannot roll back progress, completion, source or timestamps, recreate removed rows,
+ * match a sibling episode by contentId, or write to another profile.
+ */
+internal suspend fun persistLocalContinueWatchingProgress(
+    repository: WatchProgressRepository,
+    localItems: List<WatchProgress>,
+    visibleItems: List<ContinueWatchingItem>,
+    pipelineProfileId: Int
+) {
+    val persistable = localItems.filter { it.hasRenderableMetadata() }
+    if (persistable.isEmpty()) return
+    val visibleKeys = visibleItems
+        .mapTo(mutableSetOf()) { item ->
+            when (item) {
+                is ContinueWatchingItem.InProgress -> item.progress.continueWatchingStorageKey()
+                is ContinueWatchingItem.NextUp -> item.info.continueWatchingStorageKey()
+            }
+        }
+    val stillVisible = persistable.filter { it.continueWatchingStorageKey() in visibleKeys }
+    if (stillVisible.isEmpty()) return
+    runCatching {
+        (repository as? WatchProgressRepositoryImpl)
+            ?.updateProgressMetadata(stillVisible, profileId = pipelineProfileId)
+    }
+}
+
+private fun WatchProgress.continueWatchingStorageKey(): String =
+    if (season != null && episode != null) "${contentId}_s${season}e${episode}" else contentId
+
+private fun NextUpInfo.continueWatchingStorageKey(): String =
+    "${contentId}_s${season}e${episode}"
 
 private fun WatchProgress.hasRenderableMetadata(): Boolean {
     return name.isNotBlank() || poster != null || backdrop != null || logo != null || episodeTitle != null
@@ -3030,7 +3069,7 @@ private fun NextUpInfo.toProgressSeed(): WatchProgress {
     )
 }
 
-private fun isSeriesTypeCW(type: String?): Boolean {
+internal fun isSeriesTypeCW(type: String?): Boolean {
     return type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
 }
 
@@ -3542,6 +3581,8 @@ internal fun HomeViewModel.removeContinueWatchingPipeline(
         }
         return
     }
+    // Live TV fork: the same title's other copies (provider / addons) go with it.
+    val ids = listOf(contentId) + com.nuvio.tv.livetv.ondemand.VodContinueTwins.twinsOf(contentId)
     viewModelScope.launch {
         // Optimistic UI: remove the item from the CW list immediately
         // so the user sees instant feedback while the DataStore write propagates.
@@ -3549,20 +3590,20 @@ internal fun HomeViewModel.removeContinueWatchingPipeline(
             state.copy(
                 continueWatchingItems = state.continueWatchingItems.filterNot { item ->
                     when (item) {
-                        is ContinueWatchingItem.InProgress -> item.progress.contentId == contentId
-                        is ContinueWatchingItem.NextUp -> item.info.contentId == contentId
+                        is ContinueWatchingItem.InProgress -> item.progress.contentId in ids
+                        is ContinueWatchingItem.NextUp -> item.info.contentId in ids
                     }
                 },
                 upcomingItems = state.upcomingItems.filterNot { item ->
                     when (item) {
-                        is ContinueWatchingItem.InProgress -> item.progress.contentId == contentId
-                        is ContinueWatchingItem.NextUp -> item.info.contentId == contentId
+                        is ContinueWatchingItem.InProgress -> item.progress.contentId in ids
+                        is ContinueWatchingItem.NextUp -> item.info.contentId in ids
                     }
                 },
                 onDemandContinueWatchingItems = state.onDemandContinueWatchingItems.filterNot { item ->
                     when (item) {
-                        is ContinueWatchingItem.InProgress -> item.progress.contentId == contentId
-                        is ContinueWatchingItem.NextUp -> item.info.contentId == contentId
+                        is ContinueWatchingItem.InProgress -> item.progress.contentId in ids
+                        is ContinueWatchingItem.NextUp -> item.info.contentId in ids
                     }
                 }
             )
@@ -3572,12 +3613,14 @@ internal fun HomeViewModel.removeContinueWatchingPipeline(
         // Removing a half-watched episode must also dismiss its Next Up entry, or the same
         // episode comes straight back as "Next Up" from the remaining history. Recording
         // progress again clears the dismiss (WatchProgressRepositoryImpl), so rewatching is fine.
-        traktSettingsDataStore.addDismissedNextUpKey(nextUpDismissKey(contentId, season, episode))
-        watchProgressRepository.removeProgress(
-            contentId = contentId,
-            season = targetSeason,
-            episode = targetEpisode
-        )
+        ids.forEach { id ->
+            traktSettingsDataStore.addDismissedNextUpKey(nextUpDismissKey(id, season, episode))
+            watchProgressRepository.removeProgress(
+                contentId = id,
+                season = targetSeason,
+                episode = targetEpisode
+            )
+        }
     }
 }
 

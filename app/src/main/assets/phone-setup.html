@@ -124,7 +124,9 @@
 
 <script>
 (() => {
-  const target = new URLSearchParams(location.search).get('target') || 'webdav';
+  const asked = new URLSearchParams(location.search).get('target') || 'webdav';
+  // Every playlist link uses the same form; only the words differ.
+  const target = asked === 'links' ? 'spotify' : asked;
   const form = document.getElementById('form');
   const connect = document.getElementById('connect');
   const status = document.getElementById('status');
@@ -160,6 +162,11 @@
   document.getElementById('title').textContent = titles[target] || 'Link a service';
   document.getElementById('lead').textContent = leads[target] || '';
   document.getElementById('note').textContent = notes[target] || '';
+  if (asked === 'links') {
+    document.getElementById('title').textContent = 'Import a playlist';
+    document.getElementById('lead').textContent = 'Paste a public Apple Music or Tidal playlist link; the TV does the import.';
+    document.getElementById('sp-playlist').placeholder = 'https://music.apple.com/us/playlist/…';
+  }
   if (target === 'spotify') connect.textContent = 'Start import';
 
   let pollTimer = null;

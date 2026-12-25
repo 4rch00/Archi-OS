@@ -7,6 +7,9 @@ import io.reactivex.Observable;
 import java.util.List;
 
 public interface ContentService {
+    /** The title of the Liked Music row in {@link #getMusicObserve()}, in every language. Never shown. */
+    String LIKED_MUSIC_TITLE = "Liked Music";
+
     List<MediaGroup> getSearch(String searchText);
     List<MediaGroup> getSearch(String searchText, int options);
     List<String> getSearchTags(String searchText);

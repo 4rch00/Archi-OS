@@ -28,7 +28,10 @@ import com.nuvio.tv.core.runtime.PluginRuntimeHooks
 import com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService
 import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.network.NoDelaySocketFactory
-import com.nuvio.tv.core.network.imageNetworkFetcherFactory
+import com.nuvio.tv.core.network.imageConnectivityChecker
+import com.nuvio.tv.core.image.CollectionCoverNetworkClient
+import coil3.network.NetworkFetcher
+import coil3.network.okhttp.asNetworkClient
 import com.nuvio.tv.data.local.ImagePerformancePreferences
 import com.nuvio.tv.data.local.SentrySettingsDataStore
 import com.nuvio.tv.data.mediaserver.ServerUserStateProjection
@@ -155,6 +158,14 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             // it and would otherwise block the main thread on its runBlocking construction
             // before the first frame. Overlapping the build hides most of that cost.
             runCatching { startupEntryPoint().supabaseClient() }
+            if (MemoryBudget.isLowRamTier) {
+                // Leave account initialization early. Periodic launcher sync and the
+                // media-server projection can wait for Home, with a service-only fallback.
+                kotlinx.coroutines.runBlocking {
+                    com.nuvio.tv.livetv.startup.AppSettled.awaitDrawn(maxWaitMs = 10_000L)
+                    com.nuvio.tv.livetv.startup.startupWork.awaitReveal(4_000L)
+                }
+            }
             runCatching { startupEntryPoint().androidTvChannelSyncService().start() }
             runCatching { startupEntryPoint().serverUserStateProjection().start() }
             // Curio's engine builds picks once a day and after new ratings or history, so it has to be
@@ -221,6 +232,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         val imageLoaderRef: () -> ImageLoader = { SingletonImageLoader.get(this) }
 
         return ImageLoader.Builder(this)
+            .apply {
+                if (MemoryBudget.isLowRamTier) decoderCoroutineContext(kotlinx.coroutines.Dispatchers.Default.limitedParallelism(2))
+            }
             .components {
                 add(TmdbSizingMapper())
                 add(HardwareBitmapSettingInterceptor { imagePerformancePreferences.hardwareBitmapsEnabled })
@@ -235,12 +249,14 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 }
                 add(SvgDecoder.Factory())
                 add(
-                    imageNetworkFetcherFactory(
-                        callFactory = { imageOkHttpClient },
+                    NetworkFetcher.Factory(
+                        networkClient = { CollectionCoverNetworkClient(imageOkHttpClient.asNetworkClient()) },
+                        connectivityChecker = ::imageConnectivityChecker,
                         cacheStrategy = {
                             StaleWhileRevalidateCacheStrategy(
                                 revalidationClient = { imageOkHttpClient },
                                 imageLoaderProvider = imageLoaderRef,
+                                lowRam = MemoryBudget.isLowRamTier,
                             )
                         },
                     )
@@ -263,7 +279,11 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 // from rapid bitmap eviction during scrolling.
                 // Mid-range devices (≤3GB): use 0.20 for decent image caching.
                 // Normal devices (>3GB): use 0.25 for snappy image loading.
+                // Small-heap boxes keep a smaller cache so a huge channel list/guide still has
+                // room for playback and guide data.
                 val cachePercent = when {
+                    com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier ->
+                        com.nuvio.tv.livetv.data.LiveTvMemoryPolicy.LOW_HEAP_IMAGE_CACHE_PERCENT
                     totalRamMb <= 2048 -> 0.15
                     totalRamMb <= 3072 -> 0.20
                     else -> 0.25
@@ -278,7 +298,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 } else {
                     builder.maxSizePercent(context, cachePercent)
                 }
-                builder.build()
+                builder.build().also(com.nuvio.tv.core.image.PlaybackImageCache::attach)
             }
             .diskCache {
                 DiskCache.Builder()

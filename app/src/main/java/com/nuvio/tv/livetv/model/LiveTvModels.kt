@@ -236,7 +236,7 @@ data class PlaylistSource(
     fun xtreamApiUrl(): String =
         "${xtreamBase()}/player_api.php?username=${enc(xtreamUsername)}&password=${enc(xtreamPassword)}"
 
-    /** Just scheme://host:port, even if a full link (get.php?..., player_api.php, /c/) was pasted. */
+    /** Preserve an editor's API prefix when supplied in a complete endpoint URL. */
     fun xtreamBase(): String = cleanXtreamServer(xtreamServer)
 
     private fun enc(s: String) = java.net.URLEncoder.encode(s.trim(), "UTF-8")
@@ -316,7 +316,17 @@ data class PlaylistSource(
                 val u = java.net.URI(s)
                 val host = u.host ?: return@runCatching s.trimEnd('/')
                 val port = if (u.port > 0) ":${u.port}" else ""
-                "${u.scheme.lowercase()}://$host$port"
+                val path = u.rawPath.orEmpty().trimEnd('/')
+                val prefix = when (path.substringAfterLast('/').lowercase()) {
+                    "get.php", "player_api.php", "xmltv.php" -> path.substringBeforeLast('/', "")
+                    "c" -> ""
+                    else -> when {
+                        Regex("""^/(live|movie|series)/[^/]+/[^/]+/[^/]+$""", RegexOption.IGNORE_CASE).matches(path) -> ""
+                        path.endsWith(".m3u", true) || path.endsWith(".m3u8", true) -> ""
+                        else -> path
+                    }
+                }
+                "${u.scheme.lowercase()}://$host$port$prefix"
             }.getOrDefault(s.trimEnd('/'))
         }
 
@@ -373,7 +383,7 @@ data class LiveChannel(
     val groupId: String,
     val group: String,
     val number: Int,
-    val url: String,
+    private val stream: CharSequence,
     val headers: Map<String, String> = emptyMap(),
     val catchup: CatchupInfo? = null,
     /** Protected (DRM) stream details from the playlist, e.g. MPEG-DASH with a license. */
@@ -393,7 +403,104 @@ data class LiveChannel(
     val guideLanguage: String? = null,
     /** Where an add-on-backed channel's stream comes from. */
     val addon: AddonChannelRef? = null
-)
+) {
+    // Keep String construction and playback API. Ordinary copies (e.g. renumbering)
+    // share the immutable link without materializing a hidden channel's URL.
+    val url: String get() = stream.toString()
+    internal val streamForHostScan: CharSequence get() = stream
+    internal val compactHttpLink: Boolean get() = stream is CompactHttpLink
+
+    constructor(
+        key: String,
+        sourceId: String,
+        sourceName: String,
+        name: String,
+        tvgId: String?,
+        tvgName: String?,
+        logo: String?,
+        groupId: String,
+        group: String,
+        number: Int,
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        catchup: CatchupInfo? = null,
+        drm: DrmInfo? = null,
+        tvgShiftMinutes: Int = 0,
+        autoNumber: Boolean = false,
+        stalkerRef: StalkerStreamRef? = null,
+        logoBackup: String? = null,
+        guideLanguage: String? = null,
+        addon: AddonChannelRef? = null
+    ) : this(
+        key = key,
+        sourceId = sourceId,
+        sourceName = sourceName,
+        name = name,
+        tvgId = tvgId,
+        tvgName = tvgName,
+        logo = logo,
+        groupId = groupId,
+        group = group,
+        number = number,
+        stream = url,
+        headers = headers,
+        catchup = catchup,
+        drm = drm,
+        tvgShiftMinutes = tvgShiftMinutes,
+        autoNumber = autoNumber,
+        stalkerRef = stalkerRef,
+        logoBackup = logoBackup,
+        guideLanguage = guideLanguage,
+        addon = addon
+    )
+
+    fun copy(
+        key: String = this.key,
+        sourceId: String = this.sourceId,
+        sourceName: String = this.sourceName,
+        name: String = this.name,
+        tvgId: String? = this.tvgId,
+        tvgName: String? = this.tvgName,
+        logo: String? = this.logo,
+        groupId: String = this.groupId,
+        group: String = this.group,
+        number: Int = this.number,
+        url: String,
+        headers: Map<String, String> = this.headers,
+        catchup: CatchupInfo? = this.catchup,
+        drm: DrmInfo? = this.drm,
+        tvgShiftMinutes: Int = this.tvgShiftMinutes,
+        autoNumber: Boolean = this.autoNumber,
+        stalkerRef: StalkerStreamRef? = this.stalkerRef,
+        logoBackup: String? = this.logoBackup,
+        guideLanguage: String? = this.guideLanguage,
+        addon: AddonChannelRef? = this.addon
+    ): LiveChannel = LiveChannel(
+        key = key,
+        sourceId = sourceId,
+        sourceName = sourceName,
+        name = name,
+        tvgId = tvgId,
+        tvgName = tvgName,
+        logo = logo,
+        groupId = groupId,
+        group = group,
+        number = number,
+        stream = url,
+        headers = headers,
+        catchup = catchup,
+        drm = drm,
+        tvgShiftMinutes = tvgShiftMinutes,
+        autoNumber = autoNumber,
+        stalkerRef = stalkerRef,
+        logoBackup = logoBackup,
+        guideLanguage = guideLanguage,
+        addon = addon
+    )
+}
+
+internal interface CompactHttpLink : CharSequence
+
 
 /**
  * DRM for a protected stream, as playlists describe it (Kodi / TiviMate "#KODIPROP" lines):
@@ -724,6 +831,8 @@ data class LiveTvSettings(
     val searchOrder: String = "live,ondemand,catalog",
     /** OK on a channel in search plays it behind the results first (OK again: full screen). */
     val searchPreview: Boolean = true,
+    /** How Live TV results look in search: "posters" (the original row), "cards" (wide cards in a grid) or "list". */
+    val searchResultsView: String = "cards",
     /** On Demand posters from your own addons (off = the provider's images only). */
     val onDemandAddonPosters: Boolean = true,
     /** Several playlists: list each playlist's groups under a foldable heading. */
@@ -1182,7 +1291,11 @@ object ChannelNameEditor {
         val counts = HashMap<String, Int>()
         for (n in names) {
             val l = n.trimStart { !it.isLetterOrDigit() }.lowercase()
-            for (w in words) if (l.startsWith("$w ") && l.length > w.length + 1) counts[w] = (counts[w] ?: 0) + 1
+            for (w in words) {
+                if (l.length > w.length + 1 && l[w.length] == ' ' && l.startsWith(w)) {
+                    counts[w] = (counts[w] ?: 0) + 1
+                }
+            }
         }
         return counts.filterValues { it >= 5 }.keys
     }
@@ -1254,6 +1367,8 @@ object LiveTvLoadReport {
     fun add(text: String) {
         val t = (System.currentTimeMillis() - startedAt) / 100 / 10.0
         lines.update { (it + "+${t}s  $text").takeLast(160) }
+        // Also in the system log, so the timings can be read off the box (adb logcat -s LiveTvReport).
+        runCatching { android.util.Log.i("LiveTvReport", "+${t}s  $text") }
     }
 
     /** The device, for the top of the short report. */

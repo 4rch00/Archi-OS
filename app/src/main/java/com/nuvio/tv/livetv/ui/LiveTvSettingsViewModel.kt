@@ -19,7 +19,7 @@ import com.nuvio.tv.livetv.data.SeriesEpisode
 import com.nuvio.tv.livetv.data.toCustomEntry
 import com.nuvio.tv.livetv.data.LiveTvRepository
 import com.nuvio.tv.livetv.data.LiveTvStatus
-import com.nuvio.tv.livetv.data.addonListBase
+import com.nuvio.tv.livetv.data.isSameAddonCatalog
 import com.nuvio.tv.livetv.data.liveCatalogType
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
@@ -357,17 +357,13 @@ class LiveTvSettingsViewModel @Inject constructor(
      */
     fun setAddonCatalogEnabled(addon: Addon, catalog: CatalogDescriptor, enabled: Boolean) {
         viewModelScope.launch {
-            val existing = addonCatalogList(prefs.currentPlaylists(), addon, catalog)
-            if (existing != null) {
-                repository.setPlaylistEnabled(existing.id, enabled)
-            } else if (enabled) {
-                repository.addAddonList(
-                    name = "${addon.displayName} · ${catalog.name}",
-                    addonUrl = addon.baseUrl,
-                    type = liveCatalogType(catalog.rawType),
-                    catalogId = catalog.id
-                )
-            }
+            repository.setAddonCatalogEnabled(
+                name = "${addon.displayName} · ${catalog.name}",
+                addonUrl = addon.baseUrl,
+                type = liveCatalogType(catalog.rawType),
+                catalogId = catalog.id,
+                enabled = enabled
+            )
         }
     }
 
@@ -476,13 +472,8 @@ class LiveTvSettingsViewModel @Inject constructor(
  * The playlist made from one of an add-on's Live TV catalogs, if it has been added. The same
  * match [LiveTvRepository.addAddonList] uses, so the picker's ticks and the guide always agree.
  */
-internal fun addonCatalogList(lists: List<PlaylistSource>, addon: Addon, catalog: CatalogDescriptor): PlaylistSource? {
-    val base = addonListBase(addon.baseUrl)
-    val type = liveCatalogType(catalog.rawType)
-    return lists.firstOrNull {
-        it.isAddon && addonListBase(it.url) == base && liveCatalogType(it.addonType) == type && it.addonCatalog == catalog.id
-    }
-}
+internal fun addonCatalogList(lists: List<PlaylistSource>, addon: Addon, catalog: CatalogDescriptor): PlaylistSource? =
+    lists.firstOrNull { isSameAddonCatalog(it, addon.baseUrl, catalog.rawType, catalog.id) }
 
 /** A group that can be added to Quick Channels: [playlist] is null for your own groups. */
 data class RowGroupOption(val id: String, val name: String, val playlist: String?, val count: Int)

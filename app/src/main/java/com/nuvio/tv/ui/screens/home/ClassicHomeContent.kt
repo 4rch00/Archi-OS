@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import com.nuvio.tv.ui.components.CatalogRowSection
 import com.nuvio.tv.ui.components.CollectionRowSection
 import com.nuvio.tv.ui.components.ContinueWatchingSection
+import com.nuvio.tv.ui.components.HomeRowAlignmentState
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
@@ -112,7 +113,8 @@ fun ClassicHomeContent(
     onSaveFocusState: (Int, Int, String?, Map<String, String>, Map<String, Int>, Map<String, String>, Int, Int) -> Unit,
     onFocusedRowKeyChanged: (String?) -> Unit = {},
     scrollToTopTrigger: Int = 0,
-    onRequestLazyCatalogLoad: (String) -> Unit = {}
+    onRequestLazyCatalogLoad: (String) -> Unit = {},
+    onPrefetchCatalogs: suspend (List<String>) -> Unit = {}
 ) {
     // Live TV fork: where the Live TV row goes (null = hidden).
     val liveTvRowAbove = com.nuvio.tv.livetv.home.rememberLiveTvHomeRowPosition()
@@ -246,7 +248,7 @@ fun ClassicHomeContent(
 
     // Store scroll state for each row to persist position during recycling
     val rowStates = remember { mutableMapOf<String, LazyListState>() }
-    val rowFirstItemKeys = remember { mutableMapOf<String, String?>() }
+    val rowAlignments = remember { mutableMapOf<String, HomeRowAlignmentState>() }
     val rowFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     val rowFocusedItemIndex = remember { mutableMapOf<String, Int>() }
     // Item keys of each row as they were when its focused index was last recorded, so the index
@@ -460,43 +462,13 @@ fun ClassicHomeContent(
         return
     }
 
-    // Lazy catalog loading: trigger load when rows approach visibility
-    val latestOnRequestLazyCatalogLoad = rememberUpdatedState(onRequestLazyCatalogLoad)
-    val latestVisibleHomeRows = rememberUpdatedState(visibleHomeRows)
-    LaunchedEffect(columnListState) {
-        val prefetchAhead = 1
-        snapshotFlow {
-            val info = columnListState.layoutInfo
-            val firstVisible = info.visibleItemsInfo.firstOrNull()?.index ?: -1
-            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            firstVisible to lastVisible
-        }.collectLatest { (firstVisible, lastVisible) ->
-            if (lastVisible < 0) return@collectLatest
-            // Debounce: restarts on every new emission during rapid scroll.
-            // Only fires when visible indices stabilize for 240ms.
-            delay(240)
-            val rows = latestVisibleHomeRows.value
-            // Offset for hero + Live TV + Continue Watching + On Demand + Upcoming sections
-            // that precede homeRows in LazyColumn
-            val heroOffset = if (uiState.heroSectionEnabled && uiState.heroItems.isNotEmpty()) 1 else 0
-            val cwOffset = if (uiState.continueWatchingEnabled && uiState.continueWatchingItems.isNotEmpty()) 1 else 0
-            val liveTvOffset = if (liveTvRowAbove != null) 1 else 0
-            val onDemandOffset = if (uiState.onDemandContinueWatchingItems.isNotEmpty()) 1 else 0
-            val youtubeOffset = if (uiState.youtubeContinueWatchingItems.isNotEmpty()) 1 else 0
-            val upcomingOffset =
-                if (uiState.upcomingRowEnabled && uiState.continueWatchingEnabled && uiState.upcomingItems.isNotEmpty()) 1 else 0
-            val rowsOffset = heroOffset + cwOffset + liveTvOffset + onDemandOffset + youtubeOffset + upcomingOffset
-            for (idx in firstVisible.coerceAtLeast(0)..(lastVisible + prefetchAhead)) {
-                val rowIdx = idx - rowsOffset
-                val row = rows.getOrNull(rowIdx) ?: continue
-                if (row is HomeRow.Catalog && row.row.isLoading &&
-                    row.row.items.firstOrNull()?.id?.startsWith("__placeholder_") == true
-                ) {
-                    val key = row.row.legacyKey()
-                    latestOnRequestLazyCatalogLoad.value(key)
-                }
-            }
-        }
+    // Home rows are the final items, after the optional hero, Live TV and history rows.
+    ObserveHomeCatalogDemand(columnListState, onRequestLazyCatalogLoad, onPrefetchCatalogs) { index ->
+        val offset = columnListState.layoutInfo.totalItemsCount - visibleHomeRows.size
+        val row = (visibleHomeRows.getOrNull(index - offset) as? HomeRow.Catalog)?.row
+        if (row != null && row.isLoading && row.items.firstOrNull()?.id?.startsWith("__placeholder_") == true) {
+            row.legacyKey()
+        } else null
     }
 
     val isVerticalScrollingState = remember(columnListState) {
@@ -753,7 +725,7 @@ fun ClassicHomeContent(
                     posterTitleOverride = classicPosterTitleStyle,
                     listState = cwListState,
                     rowAlignmentKey = "continue_watching",
-                    rowFirstItemKeys = rowFirstItemKeys
+                    rowAlignments = rowAlignments
                 )
             }
 }
@@ -792,7 +764,7 @@ fun ClassicHomeContent(
                     cornerRadius = posterCardStyle.cornerRadius,
                     posterTitleOverride = classicPosterTitleStyle,
                     rowAlignmentKey = "youtube_continue_watching",
-                    rowFirstItemKeys = rowFirstItemKeys
+                    rowAlignments = rowAlignments
                 )
             }
         }
@@ -849,7 +821,7 @@ fun ClassicHomeContent(
                     cornerRadius = posterCardStyle.cornerRadius,
                     posterTitleOverride = classicPosterTitleStyle,
                     rowAlignmentKey = "on_demand_continue_watching",
-                    rowFirstItemKeys = rowFirstItemKeys
+                    rowAlignments = rowAlignments
                 )
             }
         }
@@ -938,7 +910,7 @@ fun ClassicHomeContent(
                     listState = upcomingListState,
                     isUpcomingSection = newUpcomingRow,
                     rowAlignmentKey = "upcoming_section",
-                    rowFirstItemKeys = rowFirstItemKeys
+                    rowAlignments = rowAlignments
                 )
             }
         }
@@ -969,17 +941,6 @@ fun ClassicHomeContent(
                 is HomeRow.Catalog -> {
                     val catalogRow = homeRow.row
                     val catalogKey = catalogRow.stableKey()
-                    // A placeholder row that is being composed is on (or near) the screen:
-                    // request its catalog here too. The scroll-trigger further up misses the
-                    // first layout sometimes, which left rows as gray cards even though their
-                    // catalog had already been requested nowhere else.
-                    if (catalogRow.isLoading &&
-                        catalogRow.items.firstOrNull()?.id?.startsWith("__placeholder_") == true
-                    ) {
-                        androidx.compose.runtime.LaunchedEffect(catalogKey) {
-                            onRequestLazyCatalogLoad(catalogRow.legacyKey())
-                        }
-                    }
                     val currentItemKeys = catalogRow.stableItemKeys()
                     rowFocusedItemIndex[catalogKey]?.let { storedIdx ->
                         previousRowItemKeys[catalogKey]
@@ -1047,7 +1008,11 @@ fun ClassicHomeContent(
                         focusedItemIndex = focusedItemIndex,
                         restorerFocusedIndex = rowFocusedItemIndex[catalogKey] ?: focusedItemIndex,
                         rowAlignmentKey = catalogKey,
-                        rowFirstItemKeys = rowFirstItemKeys,
+                        rowAlignments = rowAlignments,
+                        savedScrollIndex = focusState.catalogRowScrollStates[catalogKey] ?: 0,
+                        hasSavedScrollState = focusState.catalogRowScrollStates.containsKey(catalogKey),
+                        savedAnchorKey = focusState.catalogRowScrollAnchors[catalogKey],
+                        savedFocusedItemKey = focusState.focusedItemKeyByRow[catalogKey],
                         onItemFocused = { itemIndex ->
                             if (!shouldRestoreFocus || itemIndex == focusedItemIndex) {
                                 if (restoringFocus) restoringFocus = false
@@ -1087,7 +1052,11 @@ fun ClassicHomeContent(
                         focusedItemIndex = collectionFocusedItemIndex,
                         rowFocusRequester = rowFocusRequesters.getOrPut(collectionKey) { FocusRequester() },
                         rowAlignmentKey = collectionKey,
-                        rowFirstItemKeys = rowFirstItemKeys,
+                        rowAlignments = rowAlignments,
+                        savedScrollIndex = focusState.catalogRowScrollStates[collectionKey] ?: 0,
+                        hasSavedScrollState = focusState.catalogRowScrollStates.containsKey(collectionKey),
+                        savedAnchorKey = focusState.catalogRowScrollAnchors[collectionKey],
+                        savedFocusedItemKey = focusState.focusedItemKeyByRow[collectionKey],
                         onItemFocused = { itemIndex ->
                             if (restoringFocus) restoringFocus = false
                             currentFocusSnapshot.rowIndex = index

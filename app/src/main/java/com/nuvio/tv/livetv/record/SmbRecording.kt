@@ -439,6 +439,18 @@ internal object SmbClient {
 }
 
 /**
+ * Network copies still under way (mirroring, share exports, share deletions). The app must not
+ * finish its process while one of these is pending or the share copy is cut off part way.
+ */
+internal object RecordingNetworkWork {
+    private val active = java.util.concurrent.atomic.AtomicInteger(0)
+
+    fun begin() { active.incrementAndGet() }
+    fun end() { active.updateAndGet { current -> (current - 1).coerceAtLeast(0) } }
+    fun hasPending(): Boolean = active.get() > 0
+}
+
+/**
  * Mirrors a recording folder to SMB while it is being made. The local folder remains the
  * authoritative copy until [finish] uploads everything; then media pieces are removed locally
  * and served from the share by [LiveTvRecordingServer].
@@ -463,12 +475,23 @@ internal class SmbMirror(
     fun start() {
         if (running) return
         running = true
+        RecordingNetworkWork.begin()
         LiveTvLoadReport.add("SMB mirror started on ${config.share}: ${localDir.name} to ${remoteDir}")
-        thread = kotlin.concurrent.thread(name = "smb-mirror", isDaemon = true) {
-            while (running) {
-                sync(final = false)
-                try { Thread.sleep(2_000L) } catch (_: InterruptedException) { break }
+        try {
+            thread = kotlin.concurrent.thread(name = "smb-mirror", isDaemon = true) {
+                try {
+                    while (running) {
+                        sync(final = false)
+                        try { Thread.sleep(2_000L) } catch (_: InterruptedException) { break }
+                    }
+                } finally {
+                    RecordingNetworkWork.end()
+                }
             }
+        } catch (failure: Throwable) {
+            running = false
+            RecordingNetworkWork.end()
+            throw failure
         }
     }
 
@@ -492,12 +515,17 @@ internal class SmbMirror(
     /** Uploads the last files, then removes media from the local staging folder. */
     fun finish(): Boolean {
         stop()
-        val ok = sync(final = true)
-        LiveTvLoadReport.add(
-            "SMB mirror finished on ${config.share}: " + (if (ok) "everything uploaded" else "NOT everything uploaded (${lastProblem ?: "folder missing"})") +
-                "; ${uploaded.size} files, ${uploadedBytes / 1024 / 1024} MB on the share"
-        )
-        return ok
+        RecordingNetworkWork.begin()
+        try {
+            val ok = sync(final = true)
+            LiveTvLoadReport.add(
+                "SMB mirror finished on ${config.share}: " + (if (ok) "everything uploaded" else "NOT everything uploaded (${lastProblem ?: "folder missing"})") +
+                    "; ${uploaded.size} files, ${uploadedBytes / 1024 / 1024} MB on the share"
+            )
+            return ok
+        } finally {
+            RecordingNetworkWork.end()
+        }
     }
 
     private fun sync(final: Boolean): Boolean = synchronized(syncLock) {

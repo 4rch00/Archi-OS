@@ -176,12 +176,17 @@ class AsrMatchingTest {
         engine.offerSegment(100, segment(100))
         Thread.sleep(300)
         assertEquals(0, recognised.get(), "recognised although no reference is coming")
-        // Every reference finished without a match: expectation withdrawn at once.
-        engine.expectReferences(60_000L)
-        engine.expectReferences(0L)
-        engine.offerSegment(200, segment(200))
-        Thread.sleep(300)
+        // A renewed expectation can legitimately consume queued audio from the
+        // previous case. Isolate immediate cancellation with an empty queue.
         engine.release()
+        val cancelled = AsrSyncEngine(SpeechTimeline(), onLock = {})
+        cancelled.setRecognizer { recognised.incrementAndGet(); emptyList() }
+        cancelled.startSession(SubtitleSpeechTrack.fromCues(script(Random(13), 30)), emptyList())
+        cancelled.expectReferences(60_000L)
+        cancelled.expectReferences(0L)
+        cancelled.offerSegment(200, segment(200))
+        Thread.sleep(300)
+        cancelled.release()
         assertEquals(0, recognised.get())
     }
 

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.livetv.data.LiveTvPreferences
 import com.nuvio.tv.livetv.data.LiveTvRepository
-import com.nuvio.tv.livetv.model.EpgProgram
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.model.LiveTvSettings
 import com.nuvio.tv.livetv.model.LiveUserState
@@ -26,13 +25,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private data class HomeRowViewport(val first: Int, val last: Int)
+
 /**
- * Home's Live TV row: only the row's channels and what's on them now and next. Home used to run
- * the guide's whole screen model for this (every group, every channel, backups by name…) for a
- * row of a few cards.
+ * Home's Live TV row: only the row's channels and what's on them now and next. Rows keep their
+ * membership independent of guide residency; only the visible page and a small lookahead are
+ * turned into cards and requested from the stored guide.
  */
 @HiltViewModel
 class LiveTvHomeRowViewModel @Inject constructor(
@@ -63,39 +65,53 @@ class LiveTvHomeRowViewModel @Inject constructor(
         channelStore.displayChannels, userState, settings, viewModelScope
     )
 
-    /** The row's channel keys, kept so the periodic refresh loads only these channels. */
+    private val viewport = MutableStateFlow<HomeRowViewport?>(null)
     private val rowChannelKeys = MutableStateFlow<List<String>>(emptyList())
+    private val orderedRows = rowChannels.map { (list, settings) ->
+        (if (settings.homeRowSort == "number") list.sortedBy { it.number } else list) to settings
+    }.flowOn(Dispatchers.Default)
 
     val homeRow: StateFlow<List<LiveTvViewModel.HomeRowEntry>> = combine(
-        rowChannels,
-        repository.programs,
-        now
-    ) { (list, s), progs, nowMs ->
-        if (list.isEmpty()) return@combine emptyList()
-        // Guide Time Offset: the row's own shows moved, not the whole guide.
-        val shift = s.epgOffsetMinutes * 60_000L
-        fun moved(p: EpgProgram?) = if (p == null || shift == 0L) p else p.copy(startMs = p.startMs + shift, stopMs = p.stopMs + shift)
-        val at = nowMs - shift
-        var entries = list.map { ch ->
-            val l = progs[ch.key].orEmpty()
-            val cur = l.firstOrNull { at >= it.startMs && at < it.stopMs }
-            val nxt = l.firstOrNull { it.startMs >= (cur?.stopMs ?: at) }
-            LiveTvViewModel.HomeRowEntry(ch, moved(cur), moved(nxt))
-        }
-        // Favorites are the viewer's own picks: a favorite whose guide has nothing listed right
-        // now must not drop out of the row. Only the other sources hide empty channels.
-        if (s.homeRowHidePlaceholders && homeRowGroup(s) != com.nuvio.tv.livetv.model.ChannelGroup.FAVORITES) {
-            entries = entries.filter { e -> e.now != null && !LiveTvRepository.isPlaceholderTitle(e.now.title) }
-        }
-        entries = when (s.homeRowSort) {
-            "number" -> entries.sortedBy { it.channel.number }
-            "ending" -> entries.sortedBy { it.now?.stopMs ?: Long.MAX_VALUE }
-            else -> entries
-        }
-        entries
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        orderedRows, repository.programs, repository.confirmedEmptyGuideKeys, now
+    ) { (list, s), programs, emptyKeys, nowMs ->
+        if (!s.homeRowEnabled || list.isEmpty()) return@combine emptyList()
+        val row = HomeLiveRow("legacy", HomeLiveRow.KIND_CHANNELS, homeRowGroup(s),
+            sort = s.homeRowSort, hidePlaceholders = s.homeRowHidePlaceholders)
+        buildHomeRowWindow(
+            row, list, list.size, programs, emptyKeys, nowMs, s.epgOffsetMinutes, false,
+            repository::guideKeyFor
+        ).entries
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun onRowWindow(firstVisible: Int, lastVisible: Int) {
+        viewport.value = HomeRowViewport(firstVisible, lastVisible)
+    }
+
+    internal fun requestCards(keys: List<String>) = repository.loadChannelsNow(keys)
+
+    fun onRowFocus(index: Int, key: String) {
+        repository.noteGuideFocus(key)
+        onRowWindow(index, index)
+    }
+
+    override fun onCleared() {
+        repository.noteGuideFocus(null)
+        super.onCleared()
+    }
 
     init {
+        viewModelScope.launch(Dispatchers.Default) {
+            repository.needsHomeGuide.distinctUntilChanged().collectLatest { generation ->
+                if (generation == null) return@collectLatest
+                _now.value = System.currentTimeMillis()
+                val keys = rowChannelKeys.value.ifEmpty {
+                    rowChannels.replayCache.lastOrNull()?.let { (list, s) ->
+                        homeGuideKeys(list, s.homeRowHidePlaceholders, s.homeRowSort)
+                    }.orEmpty().take(HOME_ROW_REQUEST_BUDGET)
+                }
+                if (keys.isNotEmpty()) repository.loadChannelsNow(keys)
+            }
+        }
         // Google Drive sync (if connected): pick up a newer setup from another TV.
         driveSync.start()
         profileDrive.start()
@@ -106,21 +122,27 @@ class LiveTvHomeRowViewModel @Inject constructor(
                 // Nothing to keep up to date while a movie or episode plays in Nuvio's player.
                 com.nuvio.tv.livetv.data.BackgroundWork.awaitIdle()
                 _now.value = System.currentTimeMillis()
-                // Only this row's channels: reading every channel here made Home wait behind
-                // the whole guide on a large playlist. The full guide is read when Live TV opens.
+                // Only this row's visible channels (+ lookahead), never the whole row membership.
                 val keys = rowChannelKeys.value
                 if (keys.isNotEmpty()) repository.loadChannelsNow(keys)
                 delay(30_000)
             }
         }
-        // The row's channels: their listings straight away, if they aren't loaded yet.
+        val demand = combine(homeRow, viewport) { ordered, vp ->
+            if (ordered.isEmpty()) return@combine emptyList()
+            val first = (vp?.first ?: 0).coerceIn(0, ordered.lastIndex)
+            val last = (vp?.last ?: (minOf(ordered.size, HOME_ROW_PAGE_SIZE) - 1)).coerceIn(first, ordered.lastIndex)
+            val from = (first - 2).coerceAtLeast(0)
+            val to = (last + HOME_ROW_LOOKAHEAD).coerceAtMost(ordered.lastIndex)
+            ordered.subList(from, minOf(to + 1, from + 96)).map { it.channel.key }
+        }.flowOn(Dispatchers.Default).distinctUntilChanged()
         viewModelScope.launch {
-            rowChannels.map { (list, s) -> list.take(200).map { it.key } }
-                .distinctUntilChanged()
-                .collectLatest { keys ->
-                    rowChannelKeys.value = keys
-                    if (keys.isNotEmpty()) { delay(1_500); repository.loadChannelsNow(keys) }
-                }
+            demand.collectLatest { keys ->
+                rowChannelKeys.value = keys
+                if (keys.isEmpty()) return@collectLatest
+                delay(120)
+                repository.loadChannelsNow(keys)
+            }
         }
     }
 

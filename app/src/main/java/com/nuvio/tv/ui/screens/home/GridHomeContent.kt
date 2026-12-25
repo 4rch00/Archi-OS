@@ -86,6 +86,7 @@ import com.nuvio.tv.ui.components.GridContentCard
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
 import com.nuvio.tv.ui.components.GridContinueWatchingSection
+import com.nuvio.tv.ui.components.HomeRowAlignmentState
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import com.nuvio.tv.ui.components.HeroCarousel
@@ -153,7 +154,7 @@ fun GridHomeContent(
     val upcomingRowFocusRequester = remember { FocusRequester() }
     val cwListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val upcomingListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val rowFirstItemKeys = remember { mutableMapOf<String, String?>() }
+    val rowAlignments = remember { mutableMapOf<String, HomeRowAlignmentState>() }
 
     // Improved Back navigation for CW/Upcoming rows: scroll to first item
     val contentHasFocus = remember { mutableStateOf(false) }
@@ -620,7 +621,7 @@ fun GridHomeContent(
                         posterCardWidth = posterCardStyle.width,
                         posterCardHeight = posterCardStyle.height,
                         rowAlignmentKey = "continue_watching",
-                        rowFirstItemKeys = rowFirstItemKeys
+                        rowAlignments = rowAlignments
                     )
                     }
                 }
@@ -664,7 +665,7 @@ fun GridHomeContent(
                         posterCardWidth = posterCardStyle.width,
                         posterCardHeight = posterCardStyle.height,
                         rowAlignmentKey = "youtube_continue_watching",
-                        rowFirstItemKeys = rowFirstItemKeys
+                        rowAlignments = rowAlignments
                     )
                 }
             }
@@ -726,7 +727,7 @@ fun GridHomeContent(
                         posterCardWidth = posterCardStyle.width,
                         posterCardHeight = posterCardStyle.height,
                         rowAlignmentKey = "on_demand_continue_watching",
-                        rowFirstItemKeys = rowFirstItemKeys
+                        rowAlignments = rowAlignments
                     )
                 }
             }
@@ -803,7 +804,7 @@ fun GridHomeContent(
                         posterCardHeight = posterCardStyle.height,
                         isUpcomingSection = newUpcomingRow,
                         rowAlignmentKey = "upcoming_section",
-                        rowFirstItemKeys = rowFirstItemKeys
+                        rowAlignments = rowAlignments
                     )
                 }
             }
@@ -1205,8 +1206,12 @@ private fun GridCollectionFolderCard(
     val cardShape = RoundedCornerShape(posterCardStyle.cornerRadius)
     val cardDepthStyle = LocalCardDepthStyle.current
     var isFocused by remember { mutableStateOf(false) }
+    val activeImageUrl = collectionFolderCardImageUrl(folder, isFocused)
+    val loadedCover = remember(activeImageUrl) { mutableStateOf<coil3.Image?>(null) }
+    val artworkListener = com.nuvio.tv.ui.components.homeArtworkListener()
     val cardGlow = rememberArtworkBackedCardGlow(
-        imageUrl = folder.coverImageUrl,
+        cover = loadedCover.value,
+        isFocused = isFocused,
         fallbackSeed = "$collectionTitle:${folder.title}:${folder.coverEmoji.orEmpty()}",
         enabled = focusGlowEnabled
     )
@@ -1252,7 +1257,11 @@ private fun GridCollectionFolderCard(
             val activeImageUrl = collectionFolderCardImageUrl(folder, isFocused)
             if (!activeImageUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = activeImageUrl,
+                    model = com.nuvio.tv.ui.components.rememberCollectionFolderCover(activeImageUrl),
+                    onSuccess = { success ->
+                        loadedCover.value = success.result.image
+                        artworkListener?.invoke(success)
+                    },
                     contentDescription = folder.title,
                     modifier = Modifier.fillMaxSize().clip(cardShape),
                     contentScale = ContentScale.FillBounds

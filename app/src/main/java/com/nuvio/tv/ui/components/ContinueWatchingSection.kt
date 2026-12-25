@@ -218,7 +218,12 @@ fun ContinueWatchingSection(
     /** False for a row whose cards have no details page (YouTube videos). */
     showDetailsOption: Boolean = true,
     rowAlignmentKey: String? = null,
-    rowFirstItemKeys: MutableMap<String, String?>? = null
+    rowAlignments: MutableMap<String, HomeRowAlignmentState>? = null,
+    savedScrollIndex: Int = 0,
+    savedScrollOffset: Int = 0,
+    hasSavedScrollState: Boolean = false,
+    savedAnchorKey: String? = null,
+    savedFocusedItemKey: String? = null
 ) {
     if (items.isEmpty()) return
 
@@ -247,34 +252,46 @@ fun ContinueWatchingSection(
         }
     }
 
-    // Same shifted-row fix as catalog rows: a changed first item anchors the scroll state.
-    // Skipped on first composition so it cannot fight focus restore on return. The last aligned
-    // key is kept by the parent when supplied so recycling the row doesn't lose it.
-    val firstItemKey = items.firstOrNull()?.let { continueWatchingItemKey(it) }
-    val localFirstItemKeys = remember { mutableMapOf<String, String?>() }
-    val alignmentMap = rowFirstItemKeys ?: localFirstItemKeys
+    // Same shifted-row fix as catalog rows: reconcile rows meant to stay at the start even when
+    // a refresh leaves their first key unchanged, while rows the user scrolled keep their intent.
+    // The state is kept by the parent when supplied so recycling the row doesn't lose it.
+    val localRowAlignments = remember { mutableMapOf<String, HomeRowAlignmentState>() }
+    val alignmentMap = rowAlignments ?: localRowAlignments
     val alignmentKey = rowAlignmentKey ?: "cw:${title ?: "continue_watching"}"
-    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < items.size &&
-        lastRequestedFocusIndex != focusedItemIndex
-    LaunchedEffect(alignmentKey, firstItemKey, rowHasFocus, focusRestorePending, items.isNotEmpty()) {
-        if (firstItemKey == null || items.isEmpty()) return@LaunchedEffect
-        val previous = alignmentMap[alignmentKey]
-        if (previous == null) {
-            alignmentMap[alignmentKey] = firstItemKey
-            return@LaunchedEffect
+    HomeRowAlignmentEffect(
+        alignmentKey = alignmentKey,
+        listState = listState,
+        savedScrollIndex = savedScrollIndex,
+        savedScrollOffset = savedScrollOffset,
+        currentFirstKey = { items.firstOrNull()?.let { continueWatchingItemKey(it) } },
+        itemCount = { items.size },
+        hasFocus = { rowHasFocus },
+        focusRestorePending = {
+            focusedItemIndex >= 0 && focusedItemIndex < items.size &&
+                lastRequestedFocusIndex != focusedItemIndex
+        },
+        hasPendingFocusTarget = { pendingFocusIndex != null },
+        alignments = alignmentMap,
+        hasSavedScrollState = hasSavedScrollState,
+        savedAnchorKey = savedAnchorKey,
+        savedFocusedItemKey = savedFocusedItemKey,
+        savedFocusedItemIndex = {
+            when {
+                focusedItemIndex >= 0 -> focusedItemIndex
+                lastFocusedIndexState.intValue >= 0 -> lastFocusedIndexState.intValue
+                else -> -1
+            }
+        },
+        pendingFocusRestoreIndex = {
+            if (focusedItemIndex in items.indices &&
+                lastRequestedFocusIndex != focusedItemIndex
+            ) {
+                focusedItemIndex
+            } else {
+                -1
+            }
         }
-        if (shouldResetHomeRowToStart(
-                previousAlignedFirstKey = previous,
-                currentFirstKey = firstItemKey,
-                hasFocus = rowHasFocus,
-                focusRestorePending = focusRestorePending,
-                hasItems = items.isNotEmpty()
-            )
-        ) {
-            runCatching { listState.scrollToItem(0) }
-            alignmentMap[alignmentKey] = firstItemKey
-        }
-    }
+    )
 
     Column(modifier = modifier.then(
         if (entryFocusRequester != null) Modifier.focusRequester(entryFocusRequester) else Modifier
@@ -381,6 +398,7 @@ fun ContinueWatchingSection(
                                 if (lastFocusedIndex != index) {
                                     lastFocusedIndex = index
                                 }
+                                recordHomeRowUserFocus(alignmentMap, alignmentKey, index)
                                 onItemFocused(index)
                             }
                         }
@@ -942,6 +960,7 @@ fun ContinueWatchingCard(
                 } else {
                     AsyncImage(
                         model = imageRequest,
+                        onSuccess = com.nuvio.tv.ui.components.homeArtworkListener(hero = false),
                         contentDescription = null,
                         modifier = Modifier
                             .fillMaxSize()
@@ -1193,6 +1212,7 @@ private fun UpcomingScheduleCardContent(
             } else {
                 AsyncImage(
                     model = imageRequest,
+                    onSuccess = homeArtworkListener(),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -1299,6 +1319,7 @@ private fun WideCardContent(
             } else {
                 AsyncImage(
                     model = imageRequest,
+                    onSuccess = homeArtworkListener(),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()

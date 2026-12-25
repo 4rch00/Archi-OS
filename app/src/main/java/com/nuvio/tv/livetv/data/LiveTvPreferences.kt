@@ -23,6 +23,7 @@ import com.nuvio.tv.livetv.model.LiveUserState
 import com.nuvio.tv.livetv.model.PlaylistSource
 import com.nuvio.tv.livetv.model.Reminder
 import com.nuvio.tv.livetv.model.ZapMode
+import com.nuvio.tv.livetv.sports.SportsSettings
 import com.nuvio.tv.remote.RemoteControlCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -144,6 +145,17 @@ class LiveTvPreferences @Inject constructor(
         ) throw com.nuvio.stalker.StalkerException(com.nuvio.stalker.StalkerError.STALE_SESSION)
         publish()
     }
+
+    /**
+     * Sports used to default to on, so an existing Live TV store with no saved Sports choice must
+     * keep it on. Only a fresh install starts with Sports off. Checked before DataStore is opened.
+     */
+    private val freshInstallAtStartup: Boolean =
+        !context.preferencesDataStoreFile("live_tv").exists()
+    private val newInstallSportsJson: String =
+        SportsSettings(showInSidebar = false).toJson()
+    private val legacyInstallSportsJson: String =
+        SportsSettings(showInSidebar = true).toJson()
 
     private val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
@@ -293,6 +305,7 @@ class LiveTvPreferences @Inject constructor(
         val onDemandPlayDirect = booleanPreferencesKey("on_demand_play_direct")
         val searchOrder = stringPreferencesKey("search_order")
         val searchPreview = booleanPreferencesKey("search_preview")
+        val searchResultsView = stringPreferencesKey("search_results_view")
         val onDemandAddonPosters = booleanPreferencesKey("on_demand_addon_posters")
         val groupPlaylistHeadings = booleanPreferencesKey("group_playlist_headings")
         /** This TV has had Group by Playlist turned on once (per TV, never synced). */
@@ -415,6 +428,8 @@ class LiveTvPreferences @Inject constructor(
     // names with "_p<id>" on the end, the same way Nuvio names its own per-profile files.
 
     val currentProfile: Int get() = profileManager.activeProfileId.value
+    internal val activeProfileIdFlow get() = profileManager.activeProfileId
+    internal val activeProfileReady get() = profileManager.activeProfileReady
 
     private val personalStringKeys: List<Preferences.Key<String>> = listOf(
         Keys.favorites, Keys.favoriteStubs, Keys.recent, Keys.recentGroups, Keys.lastChannel, Keys.previousChannel, Keys.lastGroup,
@@ -630,6 +645,9 @@ class LiveTvPreferences @Inject constructor(
 
     init {
         CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+            runCatching { seedInitialSportsSettings() }
+        }
+        CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             runCatching { turnOnPlaylistGroupsOnce() }
         }
         CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
@@ -674,7 +692,10 @@ class LiveTvPreferences @Inject constructor(
         // file lock below is free.
         _accountEpoch++
         accountFileMutex.withLock {
-            store.edit { it.clear() }
+            store.edit {
+                it.clear()
+                it[Keys.sports] = newInstallSportsJson
+            }
             deviceStore.edit { it.clear() }
             withContext(Dispatchers.IO) {
                 val filesDir = context.filesDir
@@ -739,6 +760,15 @@ class LiveTvPreferences @Inject constructor(
             }
         }
         return ids.toList()
+    }
+
+    /**
+     * Save the initial Sports choice once: on keeps the legacy on default, off for a fresh
+     * install. Explicit saved choices are never touched, including one made during first start.
+     */
+    private suspend fun seedInitialSportsSettings() {
+        val initial = if (freshInstallAtStartup) newInstallSportsJson else legacyInstallSportsJson
+        store.edit { p -> if (p[Keys.sports] == null) p[Keys.sports] = initial }
     }
 
     /**
@@ -990,6 +1020,7 @@ class LiveTvPreferences @Inject constructor(
             onDemandPlayDirect = p[Keys.onDemandPlayDirect] ?: d.onDemandPlayDirect,
             searchOrder = p[Keys.searchOrder] ?: d.searchOrder,
             searchPreview = p[Keys.searchPreview] ?: d.searchPreview,
+            searchResultsView = p[Keys.searchResultsView] ?: d.searchResultsView,
             onDemandAddonPosters = p[Keys.onDemandAddonPosters] ?: d.onDemandAddonPosters,
             groupPlaylistHeadings = p[Keys.groupPlaylistHeadings] ?: d.groupPlaylistHeadings,
             nameRemovals = p[Keys.nameRemovals] ?: d.nameRemovals,
@@ -1162,16 +1193,50 @@ class LiveTvPreferences @Inject constructor(
 
     // ---------- sources ----------
 
-    suspend fun updatePlaylists(transform: (List<PlaylistSource>) -> List<PlaylistSource>) = sourceMutations.withLock {
+    suspend fun updatePlaylists(transform: (List<PlaylistSource>) -> List<PlaylistSource>): List<PlaylistSource> =
+        updatePlaylistsFor(currentProfile, transform = transform)
+
+    /**
+     * Updates the playlists of [profileId] under the source mutation lock. Also used by an
+     * atomic add-on toggle so a profile switch while it runs cannot redirect the write.
+     * Returns the resulting playlist list for [profileId].
+     */
+    suspend fun updatePlaylistsFor(
+        profileId: Int,
+        clearRemoved: Set<String> = emptySet(),
+        clearRemovedAfter: (List<PlaylistSource>) -> Set<String> = { emptySet() },
+        transform: (List<PlaylistSource>) -> List<PlaylistSource>
+    ): List<PlaylistSource> = sourceMutations.withLock {
         var removed = emptySet<String>()
-        val key = own(Keys.playlists, currentProfile)
+        var after = emptyList<PlaylistSource>()
+        val key = own(Keys.playlists, profileId)
         store.edit { p ->
             val before = decodePlaylists(p[key])
-            val after = transform(before)
+            after = transform(before)
             removed = before.map { it.id }.toSet() - after.map { it.id }.toSet()
             p[key] = encodePlaylists(after)
         }
-        noteRemovedSources(removed)
+        noteRemovedSources(removed, profileId)
+        val presentIds = after.mapTo(HashSet()) { it.id }
+        val toClear = (clearRemoved + clearRemovedAfter(after))
+            .filterTo(HashSet()) { it.isNotBlank() && it in presentIds }
+        if (toClear.isNotEmpty()) clearRemovedSourcesLocked(profileId, toClear)
+        after
+    }
+
+    /**
+     * Clears removal notes for sources that are present again. Profile 1 also clears legacy
+     * unscoped ids, which older syncs still treat as profile 1 removals.
+     */
+    private suspend fun clearRemovedSourcesLocked(profileId: Int, ids: Set<String>) {
+        val keys = HashSet<String>()
+        ids.forEach { id ->
+            keys += "$profileId|$id"
+            if (profileId == 1) keys += id
+        }
+        deviceStore.edit { p ->
+            p[Keys.removedSources] = (p[Keys.removedSources] ?: emptySet()) - keys
+        }
     }
 
     /** Every profile's playlists, with the same id once per profile that has it. */
@@ -1257,7 +1322,13 @@ class LiveTvPreferences @Inject constructor(
      * [profileId], only that profile's. A note without a profile belongs to profile 1.
      */
     suspend fun removedSourceIds(profileId: Int? = null): Set<String> {
-        val all = deviceStore.data.first()[Keys.removedSources] ?: emptySet()
+        val all = (deviceStore.data.first()[Keys.removedSources] ?: emptySet()) +
+            if (profileId == null) {
+                runCatching { com.nuvio.tv.music.MusicAddonsSync.removedIds(context) }.getOrDefault(emptySet()) + runCatching {
+                    com.nuvio.tv.music.MusicLibrary.init(context)
+                    com.nuvio.tv.music.MusicLibrary.syncRemovedIds()
+                }.getOrDefault(emptySet())
+            } else emptySet()
         if (profileId == null && profilesWithOwnDriveSync.isEmpty()) return all
         return all.filterTo(HashSet()) { value ->
             val owner = value.substringBefore('|', "").toIntOrNull() ?: 1
@@ -1267,6 +1338,8 @@ class LiveTvPreferences @Inject constructor(
 
     suspend fun forgetRemovedSources(ids: Set<String>) {
         if (ids.isEmpty()) return
+        runCatching { com.nuvio.tv.music.MusicAddonsSync.forgetRemoved(context, ids) }
+        runCatching { com.nuvio.tv.music.MusicLibrary.forgetSyncRemoved(ids) }
         deviceStore.edit { it[Keys.removedSources] = (it[Keys.removedSources] ?: emptySet()) - ids }
     }
 
@@ -1495,6 +1568,7 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.onDemandPlayDirect] = s.onDemandPlayDirect
         p[Keys.searchOrder] = s.searchOrder
         p[Keys.searchPreview] = s.searchPreview
+        p[Keys.searchResultsView] = s.searchResultsView
         p[Keys.onDemandAddonPosters] = s.onDemandAddonPosters
         p[Keys.groupPlaylistHeadings] = s.groupPlaylistHeadings
         p[Keys.nameRemovals] = s.nameRemovals
@@ -1679,7 +1753,9 @@ class LiveTvPreferences @Inject constructor(
     // Kept with Live TV's settings so Google Drive sync carries them to your other TVs too.
 
     /** Sports settings and channel fixes (JSON, read by the Sports page). */
-    val sportsSettingsJson: Flow<String?> = store.data.map { it[Keys.sports] }.distinctUntilChanged()
+    val sportsSettingsJson: Flow<String?> = store.data.map { p ->
+        p[Keys.sports] ?: newInstallSportsJson.takeIf { freshInstallAtStartup }
+    }.distinctUntilChanged()
 
     /** What this profile follows in Sports (JSON). */
     val sportsMineJson: Flow<String?> =
@@ -2323,6 +2399,14 @@ class LiveTvPreferences @Inject constructor(
         }
     }
 
+    /** Takes one channel out of Recently Watched (and forgets the group it was opened from). */
+    suspend fun removeRecent(key: String) {
+        store.edit { p ->
+            p[my(Keys.recent)] = encodeStringList(decodeStringList(p[my(Keys.recent)]).filter { it != key })
+            p[my(Keys.recentGroups)] = encodeStringMap(decodeStringMap(p[my(Keys.recentGroups)]).filterKeys { it != key })
+        }
+    }
+
     /** Remembers the group [key] was opened from, for Recently Watched (only channels still in it are kept). */
     suspend fun setRecentGroup(key: String, groupId: String) {
         store.edit { p ->
@@ -2360,7 +2444,19 @@ class LiveTvPreferences @Inject constructor(
     // ---------- Google Drive sync ----------
 
     /** Fires whenever anything in Live TV's stored data changes. */
-    val changes: Flow<Unit> = store.data.map { }
+    val changes: Flow<Unit> = kotlinx.coroutines.flow.merge(
+        store.data.map { },
+        // The Music add-ons travel in the same setup (MusicAddonsSync).
+        com.nuvio.tv.music.MusicAddonRegistry.edits.drop(1).map { },
+        // So do Liked Songs and the Music playlists (MusicLibrarySync).
+        com.nuvio.tv.music.MusicLibrary.liked.drop(1).map { },
+        com.nuvio.tv.music.MusicLibrary.playlists.drop(1).map { },
+        com.nuvio.tv.music.MusicSaved.albums.drop(1).map { },
+        com.nuvio.tv.music.MusicSaved.artists.drop(1).map { },
+        com.nuvio.tv.music.MusicTasteSignals.revision.drop(1).map { },
+        com.nuvio.tv.music.MusicSettings.disliked.drop(1).map { },
+        com.nuvio.tv.music.MusicLibrarySync.changes.drop(1).map { }
+    )
 
     /**
      * Profiles that keep their own Google Drive backup. The main sync (Drive and account) leaves
@@ -2411,6 +2507,11 @@ class LiveTvPreferences @Inject constructor(
         }
         names += setOf("addon_enabled_by_tv", com.nuvio.vpn.android.VpnBackup.KEY, "profile_seeded")
         names.removeAll(SYNC_EXCLUDED_BASE)
+        // Favorites are lists/maps that always exist on a TV once touched; an absent key means
+        // "never set here", not "cleared here". Claiming them in the manifest made every TV that
+        // never favorited anything delete the other TV's favorites.
+        names.remove(Keys.favorites.name)
+        names.remove(Keys.favoriteStubs.name)
         names.remove(SyncManifest.KEY)
         return names
     }
@@ -2426,6 +2527,8 @@ class LiveTvPreferences @Inject constructor(
         p.asMap().forEach { (key, value) ->
             val name = key.name
             if (name in SYNC_EXCLUDED || name == com.nuvio.vpn.android.VpnBackup.KEY) return@forEach
+            // Older builds kept the phone's music list here as an unknown setting; the Music library has its own store.
+            if (name in com.nuvio.tv.music.MusicLibrarySync.KEYS) return@forEach
             if (TvAddonEnabled.isKey(name)) return@forEach
             if (!inSyncScope(name, profileId)) return@forEach
             val entry = when (value) {
@@ -2486,6 +2589,8 @@ class LiveTvPreferences @Inject constructor(
         SyncManifest.entry(knownSyncKeys(profileId), SyncManifest.PLAYLIST_FIELDS)?.let { out.put(SyncManifest.KEY, it) }
         // A single profile's own backup carries that profile's keys only, never the device's VPN setup.
         if (profileId != null) return out
+        runCatching { com.nuvio.tv.music.MusicAddonsSync.export(context) }.getOrNull()?.let { out.put(com.nuvio.tv.music.MusicAddonsSync.KEY, it) }
+        runCatching { com.nuvio.tv.music.MusicLibrarySync.export(context) }.getOrNull()?.forEach { (k, v) -> out.put(k, v) }
         val vpnKey = stringPreferencesKey(com.nuvio.vpn.android.VpnBackup.KEY)
         val vpn = com.nuvio.vpn.android.VpnBackup.prepareExport(context, p[vpnKey])
         if (p[vpnKey] != null) store.edit { it.remove(vpnKey) }
@@ -2533,9 +2638,13 @@ class LiveTvPreferences @Inject constructor(
             // knew about (its manifest): a snapshot from an older build must not delete
             // keys it never had (e.g. favorite_stubs). No manifest = delete nothing.
             p.asMap().keys.filter {
-                it.name !in SYNC_EXCLUDED && it.name != SyncManifest.KEY && manifest != null &&
+                val baseName = it.name.replace(PROFILE_SUFFIX, "")
+                // A TV that never favorited anything still lists these as known keys; absence
+                // from a snapshot means "never set here", never "delete the other TV's favorites".
+                val protectedAbsence = baseName == Keys.favorites.name || baseName == Keys.favoriteStubs.name
+                it.name !in SYNC_EXCLUDED && it.name != SyncManifest.KEY && it.name != com.nuvio.tv.music.MusicAddonsSync.KEY && it.name !in com.nuvio.tv.music.MusicLibrarySync.KEYS && manifest != null &&
                     // Exact match: a shared "playlists" claim does not cover "playlists_p2".
-                    it.name in manifest.keys &&
+                    it.name in manifest.keys && !protectedAbsence &&
                     !data.has(it.name) && inSyncScope(it.name, profileId)
             }.forEach {
                 @Suppress("UNCHECKED_CAST")
@@ -2543,6 +2652,8 @@ class LiveTvPreferences @Inject constructor(
             }
             data.keys().forEach { name ->
                 if (name in SYNC_EXCLUDED || name == SyncManifest.KEY || name == com.nuvio.vpn.android.VpnBackup.KEY) return@forEach
+                // The Music add-ons are written to their own store below.
+                if (name == com.nuvio.tv.music.MusicAddonsSync.KEY || name in com.nuvio.tv.music.MusicLibrarySync.KEYS) return@forEach
                 // The add-on on/off map is written from this TV's own lists on every save, never stored.
                 if (TvAddonEnabled.isKey(name)) return@forEach
                 // Custom 24/7 definitions live in their own files, applied below — never in this store.
@@ -2581,7 +2692,15 @@ class LiveTvPreferences @Inject constructor(
                                         l.xtreamPassword != base.xtreamPassword || l.sourceType != base.sourceType || l.stalkerConfig != base.stalkerConfig || l.userAgent != base.userAgent || l.streamFormat != base.streamFormat ||
                                         l.seriesId != base.seriesId || l.seriesAnchorMs != base.seriesAnchorMs || l.seriesType != base.seriesType || l.seriesEntries != base.seriesEntries
                                     ) changed += r.id
+                                    val switch = localPlaylists[r.id]?.let { l ->
+                                        TvAddonEnabled.newer(
+                                            TvAddonEnabled.Mark(l.enabled, l.enabledAt),
+                                            TvAddonEnabled.Mark(base.enabled, base.enabledAt)
+                                        )
+                                    }
                                     base.copy(
+                                        enabled = switch?.enabled ?: base.enabled,
+                                        enabledAt = switch?.at ?: base.enabledAt,
                                         lastUpdatedMs = l.lastUpdatedMs, lastError = l.lastError, channelCount = l.channelCount,
                                         serverTimezone = l.serverTimezone, catchupNoHlsSince = l.catchupNoHlsSince,
                                         fallbackUserAgent = l.fallbackUserAgent.ifBlank { base.fallbackUserAgent }
@@ -2639,6 +2758,10 @@ class LiveTvPreferences @Inject constructor(
             }
         }
         if (customChanged) _customChannelChanges.update { it + 1 }
+        if (profileId == null) {
+            runCatching { com.nuvio.tv.music.MusicAddonsSync.import(context, data) }
+            runCatching { com.nuvio.tv.music.MusicLibrarySync.import(context, data) }
+        }
         // A changed portal identity must refresh its catalogue too, even when the source id is unchanged.
         val portalIds = currentPlaylists().filter { it.isStalker }.mapTo(HashSet()) { it.id }
         (changed intersect portalIds).forEach { setOnDemandImportTime(it, 0L) }

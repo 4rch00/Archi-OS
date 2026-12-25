@@ -270,7 +270,7 @@ internal fun StageHero(infoProvider: () -> StageInfo?, modifier: Modifier = Modi
                             StageStatusLine(
                                 videoId = target.videoId,
                                 playingId = playback.song?.videoId,
-                                liked = target.videoId != null && liked.any { it.videoId == target.videoId }
+                                liked = target.videoId?.let { MusicLibrary.isLiked(it, liked) } == true
                             )
                         }
                     }
@@ -287,14 +287,14 @@ internal fun StageHero(infoProvider: () -> StageInfo?, modifier: Modifier = Modi
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .shadow(24.mpx, RoundedCornerShape(22.mpx), clip = false)
+                        .then(if (MusicLowMemoryGraphics) Modifier else Modifier.shadow(24.mpx, RoundedCornerShape(22.mpx), clip = false))
                 ) {
                     MusicArtwork(
                         url = url,
                         modifier = Modifier.fillMaxSize(),
                         cornerRadius = 22.mpx,
                         iconSize = 96.mpx,
-                        artworkPx = 720
+                        artworkPx = if (MusicLowMemoryGraphics) MusicLowArtPx else 720
                     )
                 }
             }
@@ -421,7 +421,7 @@ internal fun StageCard(
             menuHost(
                 StageCardMenuRequest(
                     title = title,
-                    subtitle = subtitle,
+                    subtitle = subtitle.withoutChannelHandles(),
                     shelfItem = menuItem,
                     song = menuSong,
                     onOpen = onClick,
@@ -434,6 +434,7 @@ internal fun StageCard(
     } else {
         null
     }
+    StageSongWarmUp(focused, menuSong)
     val scale by animateFloatAsState(if (focused) 1.07f else 1f, tween(160), label = "stageCardScale")
     val width = if (wide) 520.mpx else 232.mpx
     val corner = if (round) width / 2 else 16.mpx
@@ -491,7 +492,7 @@ internal fun StageCard(
             overflow = if (focused) TextOverflow.Clip else TextOverflow.Ellipsis,
             modifier = Modifier.stageMarquee(focused)
         )
-        val sub = subtitle.withoutMusicServiceBrand()
+        val sub = remember(subtitle) { subtitle.withoutMusicServiceBrand().withoutChannelHandles() }
         if (sub.isNotBlank()) {
             Text(
                 text = sub,
@@ -503,6 +504,16 @@ internal fun StageCard(
                 modifier = Modifier.stageMarquee(focused)
             )
         }
+    }
+}
+
+/** Looks a song's stream up while its row or card is rested on, so pressing OK starts it without that wait. */
+@Composable
+private fun StageSongWarmUp(focused: Boolean, song: com.music.bitchord.data.model.Song?) {
+    if (!focused || song == null) return
+    androidx.compose.runtime.LaunchedEffect(song.videoId) {
+        kotlinx.coroutines.delay(600L)
+        MusicPlayer.warm(song)
     }
 }
 
@@ -518,6 +529,8 @@ internal fun StageTrackRow(
     menuSong: com.music.bitchord.data.model.Song? = null,
     /** A row that is a page rather than a song (an album or artist in search results). */
     menuItem: com.music.bitchord.data.model.ShelfItem? = null,
+    /** Actions of the list this row is in, such as taking the song out of the playlist. */
+    menuExtras: List<MusicChoice> = emptyList(),
     onFocus: () -> Unit = {},
     onClick: () -> Unit
 ) {
@@ -529,17 +542,20 @@ internal fun StageTrackRow(
             menuHost(
                 StageCardMenuRequest(
                     title = title,
-                    subtitle = artist,
+                    subtitle = artist.withoutChannelHandles(),
                     shelfItem = menuItem,
                     song = menuSong,
                     onOpen = onClick,
-                    restoreFocus = { runCatching { self.requestFocus() } }
+                    restoreFocus = { runCatching { self.requestFocus() } },
+                    extras = menuExtras
                 )
             )
         }
     } else {
         null
     }
+    StageSongWarmUp(focused, menuSong)
+    val shownArtist = remember(artist) { artist.withoutChannelHandles() }
     val scale by animateFloatAsState(if (focused) 1.012f else 1f, tween(140), label = "stageTrackScale")
     Row(
         modifier
@@ -580,7 +596,7 @@ internal fun StageTrackRow(
                 modifier = Modifier.stageMarquee(focused)
             )
             Text(
-                text = artist,
+                text = shownArtist,
                 color = if (focused) StageFocusInk.copy(alpha = 0.64f) else StageInk2,
                 fontSize = 24.msp,
                 maxLines = 1,
@@ -879,7 +895,7 @@ internal fun <T> LazyListScope.stageGridItems(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 16.mpx, bottom = 18.mpx),
+                .padding(top = 28.mpx, bottom = 18.mpx),
             horizontalArrangement = Arrangement.spacedBy(30.mpx)
         ) {
             group.forEachIndexed { column, item -> content(line * columns + column, item) }
@@ -888,22 +904,25 @@ internal fun <T> LazyListScope.stageGridItems(
 }
 
 /** Fades the bottom (and a sliver of the top) of a scrolling list, so rows slide under the edge. */
-internal fun Modifier.stageFadeMask(top: Dp = 0.dp, bottom: Dp = 44.mpx): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val t = (top.toPx() / size.height).coerceIn(0f, 0.2f)
-        val b = (bottom.toPx() / size.height).coerceIn(0f, 0.4f)
-        drawRect(
-            Brush.verticalGradient(
-                0f to (if (t > 0f) Color.Transparent else Color.Black),
-                t.coerceAtLeast(0.0001f) to Color.Black,
-                (1f - b) to Color.Black,
-                1f to Color.Transparent
-            ),
-            blendMode = BlendMode.DstIn
-        )
-    }
+internal fun Modifier.stageFadeMask(top: Dp = 0.dp, bottom: Dp = 44.mpx): Modifier {
+    if (MusicLowMemoryGraphics) return this
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val t = (top.toPx() / size.height).coerceIn(0f, 0.2f)
+            val b = (bottom.toPx() / size.height).coerceIn(0f, 0.4f)
+            drawRect(
+                Brush.verticalGradient(
+                    0f to (if (t > 0f) Color.Transparent else Color.Black),
+                    t.coerceAtLeast(0.0001f) to Color.Black,
+                    (1f - b) to Color.Black,
+                    1f to Color.Transparent
+                ),
+                blendMode = BlendMode.DstIn
+            )
+        }
+}
 
 
 /** The soft tile every settings-style row sits on: faint at rest, solid white when focused. */
@@ -1395,7 +1414,7 @@ internal fun Modifier.stageRaised(
         else -> listOf(Color(0x4DFFFFFF), Color(0x0FFFFFFF))
     }
     this
-        .shadow(lift, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+        .then(if (MusicLowMemoryGraphics) Modifier else Modifier.shadow(lift, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black))
         .clip(shape)
         .background(androidx.compose.ui.graphics.Brush.verticalGradient(fill))
         .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(edge), shape)

@@ -14,11 +14,14 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flowOn
@@ -28,26 +31,43 @@ import kotlinx.coroutines.flow.stateIn
 /** A small Sports source/permission adapter shared by the single-player strip and pane screen. */
 @HiltViewModel
 class SportsWatchViewModel @Inject constructor(
-    private val repo: SportsRepository,
+    private val sportsSettings: SportsSettingsStore,
+    private val repoProvider: javax.inject.Provider<SportsRepository>,
     private val channels: LiveTvChannelStore,
     preferences: LiveTvPreferences,
     addons: AddonRepository,
     private val profiles: ProfileManager,
     private val selection: SportsWatchSelection,
 ) : ViewModel() {
-    val settings = repo.settings
+    /** True only while Sports is loaded and turned on; gates every SportsRepository touch. */
+    val showInSidebarActive: StateFlow<Boolean> = sportsSettings.showInSidebar
+
+    private val repo: SportsRepository get() = repoProvider.get()
+
+    private fun activeNow(): Boolean = sportsSettings.showInSidebar.value
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun <T> activeRepoFlow(empty: T, read: (SportsRepository) -> Flow<T>): Flow<T> =
+        showInSidebarActive.flatMapLatest { on -> if (on) read(repoProvider.get()) else flowOf(empty) }
+            .flowOn(Dispatchers.Default)
+
+    val settings = sportsSettings.settings
 
     /** Today's games with their latest scores (the game panel's live table counts the live ones in). */
-    val events: StateFlow<List<SportsEvent>> = repo.events
+    val events: StateFlow<List<SportsEvent>> = activeRepoFlow(emptyList()) { it.events }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The game panel over the video: the game's details, scoring and its league's table. */
-    suspend fun extras(ev: SportsEvent): GameExtras? = if (profileStillCurrent()) repo.gameExtras(ev) else null
-    suspend fun heldExtras(ev: SportsEvent): SportsRepository.HeldExtras? = if (profileStillCurrent()) repo.heldExtras(ev) else null
-    suspend fun scoringPlays(ev: SportsEvent): List<ScoringPlay> = if (profileStillCurrent()) repo.scoringPlays(ev) else emptyList()
-    suspend fun table(leagueId: String, force: Boolean = false): Standings? = if (profileStillCurrent()) repo.standings(leagueId, force) else null
+    suspend fun extras(ev: SportsEvent): GameExtras? = if (activeNow() && profileStillCurrent()) repo.gameExtras(ev) else null
+    suspend fun heldExtras(ev: SportsEvent): SportsRepository.HeldExtras? =
+        if (activeNow() && profileStillCurrent()) repo.heldExtras(ev) else null
+    suspend fun scoringPlays(ev: SportsEvent): List<ScoringPlay> =
+        if (activeNow() && profileStillCurrent()) repo.scoringPlays(ev) else emptyList()
+    suspend fun table(leagueId: String, force: Boolean = false): Standings? =
+        if (activeNow() && profileStillCurrent()) repo.standings(leagueId, force) else null
 
     /** Add-ons that give live game streams, for the gear panel's Backups & game channels page. */
-    suspend fun liveStreamAddonNames(): List<String> = repo.liveStreamAddonNames()
+    suspend fun liveStreamAddonNames(): List<String> = if (activeNow()) repo.liveStreamAddonNames() else emptyList()
     val currentProfile: StateFlow<Int> = profiles.activeProfileId
     private val openingProfile = currentProfile.value
     private val leases = ConcurrentHashMap.newKeySet<SportsViewingLease>()
@@ -84,8 +104,14 @@ class SportsWatchViewModel @Inject constructor(
     ) { user, live, sports, enabled, unlocked -> SportsWatchRules(user, live, sports, enabled, unlocked) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val matchesFlow = activeRepoFlow(emptyMap<String, List<ChannelMatch>>()) { it.matches }
+    private val followsFlow = activeRepoFlow(SportsFollows()) { it.follows }
+    private val knownFlow = activeRepoFlow(emptyList<SportsEvent>()) { it.known }
+    private val loadingFlow = activeRepoFlow(false) { it.loading }
+    private val matchingFlow = activeRepoFlow(false) { it.matching }
+
     private val permissions: StateFlow<PermissionSnapshot?> = combine(
-        channels.displayChannels, repo.matches, rules, currentProfile, profiles.activeProfileReady,
+        channels.displayChannels, matchesFlow, rules, currentProfile, profiles.activeProfileReady,
     ) { playlist, matched, currentRules, profile, profileReady ->
         if (!profileReady || currentRules == null || !SportsWatchPolicy.sameProfile(openingProfile, profile)) null
         else PermissionSnapshot(playlist, matched, currentRules,
@@ -103,11 +129,11 @@ class SportsWatchViewModel @Inject constructor(
     }
 
     /** Scores or channel matching are being worked on right now (Multiview shows "Loading games" meanwhile). */
-    val busy: StateFlow<Boolean> = combine(repo.loading, repo.matching) { a, b -> a || b }
+    val busy: StateFlow<Boolean> = combine(loadingFlow, matchingFlow) { a, b -> a || b }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     internal val games: StateFlow<List<SportsWatchGame>> = combine(
-        repo.events, permissions, clock, currentProfile,
+        events, permissions, clock, currentProfile,
     ) { events, snapshot, now, profile ->
         if (snapshot == null || !SportsWatchPolicy.sameProfile(openingProfile, profile)) emptyList()
         else SportsWatchPolicy.games(events, snapshot.matches, snapshot.allowed, snapshot.rules.sports, now)
@@ -118,7 +144,7 @@ class SportsWatchViewModel @Inject constructor(
         val settings: SportsSettings, val selection: SportsWatchPageSelection?,
     )
 
-    private val pageInputs = combine(repo.events, repo.known, repo.follows, settings, selection.current) {
+    private val pageInputs = combine(events, knownFlow, followsFlow, settings, selection.current) {
         events, known, follows, sports, selected -> PageInputs(events, known, follows, sports, selected)
     }
 
@@ -126,7 +152,7 @@ class SportsWatchViewModel @Inject constructor(
     internal val rows: StateFlow<List<SportsWatchRow>> = combine(
         pageInputs, permissions, clock, currentProfile,
     ) { input, snapshot, now, profile ->
-        if (snapshot == null || !SportsWatchPolicy.sameProfile(openingProfile, profile)) emptyList()
+        if (!activeNow() || snapshot == null || !SportsWatchPolicy.sameProfile(openingProfile, profile)) emptyList()
         else {
             val query = SportsWatchPolicy.pageQuery(input.selection, profile, input.follows)
             val page = SportsPageLists.build(repo, query, input.events, input.known, snapshot.matches,
@@ -136,12 +162,12 @@ class SportsWatchViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Multiview's filter chips, from the games that are on now or about to start. */
-    internal val filters: StateFlow<List<SportsWatchFilter>> = combine(games, repo.follows, settings) { list, follows, sports ->
+    internal val filters: StateFlow<List<SportsWatchFilter>> = combine(games, followsFlow, settings) { list, follows, sports ->
         SportsWatchPolicy.filters(list, follows, sports)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** The chip that matches what the list shows now (the Sports page's filter, or the last chip picked). */
-    internal val filterKey: StateFlow<String?> = combine(selection.current, currentProfile, repo.follows) { selected, profile, follows ->
+    internal val filterKey: StateFlow<String?> = combine(selection.current, currentProfile, followsFlow) { selected, profile, follows ->
         SportsWatchPolicy.filterKey(SportsWatchPolicy.pageQuery(selected, profile, follows))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -152,11 +178,13 @@ class SportsWatchViewModel @Inject constructor(
 
     /** A game highlighted or picked here: its streams from your sports add-ons are looked for (see [SportsRepository.lookForLiveStreams]). */
     fun lookForStreams(eventId: String) {
+        if (!activeNow()) return
         if (profileStillCurrent()) repo.lookForLiveStreams(eventId)
     }
 
     /** Resolve the requested broadcast at the press, or Sports' best allowed source when omitted. */
     fun resolve(eventId: String, channelKey: String? = null): ChannelMatch? {
+        if (!activeNow()) return null
         if (!profileStillCurrent()) return null
         val event = repo.events.value.firstOrNull { it.id == eventId } ?: return null
         val currentSettings = settings.value
@@ -177,7 +205,7 @@ class SportsWatchViewModel @Inject constructor(
     /** Only the open picker owns these live add-on results. They expire when it closes. */
     internal fun liveAddonsForEndedGame(ev: SportsEvent) = flow {
         val current = rules.first { it != null }
-        if (!profileStillCurrent() || current == null || !current.sports.showInSidebar ||
+        if (!activeNow() || !profileStillCurrent() || current == null || !current.sports.showInSidebar ||
             ev.leagueId in current.sports.hiddenLeagues || !SportsWatchPolicy.lookupOvertimeAddons(ev, System.currentTimeMillis())) {
             emit(emptyList())
             return@flow
@@ -212,6 +240,7 @@ class SportsWatchViewModel @Inject constructor(
         snapshot: PermissionSnapshot,
         currentRules: SportsWatchRules,
     ): LiveChannel? {
+        if (!activeNow()) return null
         if (candidate.sourceId == SportsAddonSource.SOURCE_ID) {
             // Synthetic addon channels are absent from the playlist store. Public Sports matches
             // are their authority; removal/replacement must not keep an older URL or headers alive.
@@ -224,9 +253,14 @@ class SportsWatchViewModel @Inject constructor(
         return current?.takeIf { currentRules.permits(it) }
     }
 
-    /** Register only while the watching surface exists; ordinary VM/back-stack retention is idle. */
-    fun acquireViewing(): AutoCloseable {
-        val lease = SportsViewingLease({ repo.start(); repo.setViewing(true) }, { repo.setViewing(false) })
+    /**
+     * Register only while the watching surface exists; ordinary VM/back-stack retention is idle.
+     * [allGames]: it lists every game (Multiview's picker), so they all need channels.
+     */
+    fun acquireViewing(allGames: Boolean = false): AutoCloseable {
+        if (!activeNow()) return AutoCloseable { }
+        val r = repoProvider.get()
+        val lease = SportsViewingLease({ r.start(); r.setViewing(true, allGames) }, { r.setViewing(false, allGames) })
         leases += lease
         return AutoCloseable { lease.close(); leases -= lease }
     }

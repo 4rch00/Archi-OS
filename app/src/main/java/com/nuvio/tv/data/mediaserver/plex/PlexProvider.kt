@@ -94,11 +94,32 @@ class PlexProvider internal constructor(
 
     // Browsing
 
-    override suspend fun libraries(session: ServerSession): List<ServerLibrary> =
-        get(session, SECTIONS_PATH).directories.mapNotNull { section ->
+    override suspend fun libraries(session: ServerSession): List<ServerLibrary> {
+        val sections = get(session, SECTIONS_PATH).directories.mapNotNull { section ->
             val kind = plexKind(section.type) ?: return@mapNotNull null
-            section.key.takeIf { it.isNotBlank() }?.let { ServerLibrary(it, section.title.ifBlank { it }, kind) }
+            val key = section.key.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val name = section.title.ifBlank { key }
+            ServerLibrary(key, name, kind)
         }
+        return coroutineScope {
+            sections.map { library ->
+                async {
+                    buildList {
+                        add(library)
+                        if (library.kind in MEDIA_KINDS && hasCollections(session, library.id)) {
+                            add(
+                                ServerLibrary(
+                                    id = COLLECTIONS_PREFIX + library.id,
+                                    name = "${library.name} Collections",
+                                    kind = ServerMediaKind.COLLECTION
+                                )
+                            )
+                        }
+                    }
+                }
+            }.awaitAll().flatten()
+        }
+    }
 
     override suspend fun libraryPage(
         session: ServerSession,
@@ -106,9 +127,39 @@ class PlexProvider internal constructor(
         start: Int,
         limit: Int
     ): ServerPage<ServerTitle> {
-        val reply = get(session, sectionPath(library), sectionQuery(library) + page(start, limit) + ("sort" to "addedAt:desc"))
         val mapper = mapper(session)
-        return ServerPage(reply.metadata.mapNotNull(mapper::title), reply.totalSize)
+        if (library.kind == ServerMediaKind.COLLECTION) {
+            val sectionId = collectionSectionId(library) ?: throw ServerException(ServerFailure.NOT_FOUND)
+            val reply = get(
+                session,
+                "$SECTIONS_PATH/${pathSegment(sectionId)}/collections",
+                page(start, limit) + ("sort" to "titleSort")
+            )
+            return ServerPage(reply.metadata.mapNotNull(mapper::title), reply.totalSize)
+        }
+        val reply = get(session, sectionPath(library), sectionQuery(library) + page(start, limit) + ("sort" to "addedAt:desc"))
+        return ServerPage(
+            reply.metadata.filter { item -> plexKind(item.type) in MEDIA_KINDS }.mapNotNull(mapper::title),
+            reply.totalSize
+        )
+    }
+
+    override suspend fun collectionPage(
+        session: ServerSession,
+        collectionId: String,
+        start: Int,
+        limit: Int
+    ): ServerPage<ServerTitle> {
+        val reply = get(
+            session,
+            "$METADATA_PATH/${pathSegment(collectionId)}/children",
+            page(start, limit) + ("includeGuids" to "1")
+        )
+        val mapper = mapper(session)
+        return ServerPage(
+            reply.metadata.filter { item -> plexKind(item.type) in MEDIA_KINDS }.mapNotNull(mapper::title),
+            reply.totalSize
+        )
     }
 
     override suspend fun search(
@@ -126,7 +177,11 @@ class PlexProvider internal constructor(
             }.awaitAll().flatten()
         }
         val mapper = mapper(session)
-        return found.mapNotNull(mapper::title).distinctBy { it.preview.id }.take(limit)
+        return found
+            .filter { item -> plexKind(item.type) == kind }
+            .mapNotNull(mapper::title)
+            .distinctBy { it.preview.id }
+            .take(limit)
     }
 
     override suspend fun details(session: ServerSession, itemId: String): ServerItemDetails {
@@ -172,7 +227,10 @@ class PlexProvider internal constructor(
     ): ServerPage<ServerIndexEntry> {
         val reply = get(session, sectionPath(library), sectionQuery(library) + page(start, limit) + ("sort" to "titleSort"))
         val mapper = mapper(session)
-        return ServerPage(reply.metadata.map(mapper::indexEntry), reply.totalSize)
+        return ServerPage(
+            reply.metadata.filter { item -> plexKind(item.type)?.let(library::holds) == true }.map(mapper::indexEntry),
+            reply.totalSize
+        )
     }
 
     /** A title search in [library], by name and year first; the matcher compares the ids of what comes back. */
@@ -189,7 +247,7 @@ class PlexProvider internal constructor(
                     sectionPath(library),
                     sectionQuery(library) + page(0, TITLE_LOOKUP_LIMIT) + mapOf("title" to name, "year" to year)
                 )
-                found += reply.metadata.filter { plexKind(it.type) == library.kind }.map(mapper::indexEntry)
+                found += reply.metadata.filter { item -> plexKind(item.type)?.let(library::holds) == true }.map(mapper::indexEntry)
                 val distinct = found.distinctBy { it.itemId }
                 if (verifiedTitleMatches(distinct, query).isNotEmpty()) return distinct
             }
@@ -434,6 +492,20 @@ class PlexProvider internal constructor(
         leaves.keys.removeIf { it.startsWith(prefix) }
     }
 
+    private suspend fun hasCollections(session: ServerSession, sectionId: String): Boolean = try {
+        get(
+            session,
+            "$SECTIONS_PATH/${pathSegment(sectionId)}/collections",
+            page(0, 1)
+        ).metadata.isNotEmpty()
+    } catch (error: ServerException) {
+        if (error.failure == ServerFailure.AUTH_REQUIRED) throw error
+        false
+    }
+
+    private fun collectionSectionId(library: ServerLibrary): String? =
+        library.id.takeIf { it.startsWith(COLLECTIONS_PREFIX) }?.removePrefix(COLLECTIONS_PREFIX)?.takeIf { it.isNotEmpty() }
+
     private fun sectionPath(library: ServerLibrary) = "$SECTIONS_PATH/${pathSegment(library.id)}/all"
 
     private fun sectionQuery(library: ServerLibrary): Map<String, String?> =
@@ -485,6 +557,8 @@ class PlexProvider internal constructor(
         const val ID = "plex"
         const val IDENTITY_PATH = "/identity"
         const val SECTIONS_PATH = "/library/sections"
+        const val COLLECTIONS_PREFIX = "collections:"
+        val MEDIA_KINDS = setOf(ServerMediaKind.MOVIE, ServerMediaKind.SERIES, ServerMediaKind.MIXED)
         const val METADATA_PATH = "/library/metadata"
         const val PARTS_PATH = "/library/parts"
         const val CONTINUE_WATCHING_PATH = "/hubs/continueWatching/items"

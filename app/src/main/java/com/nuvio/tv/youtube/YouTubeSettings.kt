@@ -31,6 +31,7 @@ object YouTubeSettings {
     private const val KEY_QUALITY = "preferred_height"
     private const val KEY_HIDDEN_TABS = "hidden_tabs"
     private const val KEY_AUTOPLAY = "autoplay_next"
+    private const val KEY_AUTOPLAY_ROW = "autoplay_row_order"
     private const val KEY_HIDE_SHORTS = "hide_shorts"
     private const val KEY_HIDDEN_WORDS = "hidden_keywords"
     private const val KEY_HIDDEN_CHANNELS = "hidden_channels"
@@ -52,6 +53,7 @@ object YouTubeSettings {
     /** OneTube's own seek-bar thumbnail switch, separate from the global player's. */
     private const val KEY_SEEK_PREVIEW = "onetube_seek_preview"
     private const val KEY_AUTO_REFRESH = "auto_refresh_tabs"
+    private const val KEY_SWITCH_TABS_ON_FOCUS = "switch_tabs_on_focus"
     private const val KEY_CONTENT_REGION = "content_region"
     private const val KEY_POSTER_COLUMNS = "poster_columns"
     private const val KEY_SHOW_CLOCK = "show_clock"
@@ -245,6 +247,11 @@ object YouTubeSettings {
     fun rememberLastTab(context: Context) = prefs(context).getBoolean(KEY_REMEMBER_TAB, true)
     fun setRememberLastTab(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_REMEMBER_TAB, on).apply()
 
+    /** Moving the remote onto a tab selects it without pressing OK. */
+    fun switchTabsOnFocus(context: Context) = prefs(context).getBoolean(KEY_SWITCH_TABS_ON_FOCUS, true)
+    fun setSwitchTabsOnFocus(context: Context, on: Boolean) =
+        prefs(context).edit().putBoolean(KEY_SWITCH_TABS_ON_FOCUS, on).apply()
+
     /** The playback speed you last picked on a YouTube video, used to start the next one. */
     fun playbackSpeed(context: Context) = prefs(context).getFloat(KEY_SPEED, 1f)
     fun setPlaybackSpeed(context: Context, speed: Float) = prefs(context).edit().putFloat(KEY_SPEED, speed).apply()
@@ -345,6 +352,13 @@ object YouTubeSettings {
 
     fun setAutoplayNext(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTOPLAY, on).apply()
+    }
+
+    /** What plays next is the video to the right in the same row, rather than a related one. */
+    fun autoplayRowOrder(context: Context) = prefs(context).getBoolean(KEY_AUTOPLAY_ROW, false)
+
+    fun setAutoplayRowOrder(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTOPLAY_ROW, on).apply()
     }
 
     /** Which video format to prefer when YouTube offers the same size in several. */

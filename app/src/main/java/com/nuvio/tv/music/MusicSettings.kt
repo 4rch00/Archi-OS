@@ -29,6 +29,9 @@ object MusicSettings {
     private const val PREFS_NAME = "nuvio_music_settings"
     private const val KEY_QUALITY = "audio_quality"
     private const val KEY_AUTOPLAY = "autoplay"
+    private const val KEY_SKIP_FAILED_SONGS = "skip_failed_songs"
+    private const val KEY_PREFER_SONG_VERSIONS = "prefer_song_versions"
+    private const val KEY_HIDE_KIDS_MUSIC = "hide_kids_music"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_FADE = "fade_seconds"
@@ -68,6 +71,18 @@ object MusicSettings {
 
     private val _autoplay = MutableStateFlow(true)
     val autoplay: StateFlow<Boolean> = _autoplay.asStateFlow()
+
+    private val _skipFailedSongs = MutableStateFlow(true)
+    /** Move on when a song cannot be played, instead of stopping on the error. */
+    val skipFailedSongs: StateFlow<Boolean> = _skipFailedSongs.asStateFlow()
+
+    /** When a music video comes up to play, play the song itself instead. The video stays available in the player. */
+    private val _preferSongVersions = MutableStateFlow(true)
+    val preferSongVersions: StateFlow<Boolean> = _preferSongVersions.asStateFlow()
+
+    /** Keep children's music out of Home, mixes and suggestions. */
+    private val _hideKidsMusic = MutableStateFlow(true)
+    val hideKidsMusic: StateFlow<Boolean> = _hideKidsMusic.asStateFlow()
 
     private val _skipSilence = MutableStateFlow(false)
     val skipSilence: StateFlow<Boolean> = _skipSilence.asStateFlow()
@@ -125,17 +140,28 @@ object MusicSettings {
     private val _downloadFolderUri = MutableStateFlow<String?>(null)
     val downloadFolderUri: StateFlow<String?> = _downloadFolderUri.asStateFlow()
 
+    /** Whose dislikes these are, see [MusicAccountData]. Every other setting belongs to the TV. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
     private val _disliked = MutableStateFlow<Set<String>>(emptySet())
     val disliked: StateFlow<Set<String>> = _disliked.asStateFlow()
 
     fun isDisliked(key: String): Boolean = key in _disliked.value
 
+    /** Writes the synced dislikes while they are still [expected]'s. */
+    @Synchronized
+    internal fun replaceDisliked(expected: String, keys: Set<String>) {
+        if (slot != expected || keys == _disliked.value) return
+        _disliked.value = keys
+        edit { putStringSet(MusicAccountData.name(KEY_DISLIKED, slot), keys) }
+    }
+
+    @Synchronized
     fun setDisliked(key: String, disliked: Boolean) {
         if (key.isBlank()) return
         val next = if (disliked) _disliked.value + key else _disliked.value - key
         if (next == _disliked.value) return
         _disliked.value = next
-        edit { putStringSet(KEY_DISLIKED, next) }
+        edit { putStringSet(MusicAccountData.name(KEY_DISLIKED, slot), next) }
     }
 
     /** One song-and-artist identity across versions: titles lose "(Remastered)"-style tails and
@@ -210,6 +236,22 @@ object MusicSettings {
     private val _tabsHidden = MutableStateFlow<Set<MusicTab>>(emptySet())
     val tabsHidden: StateFlow<Set<MusicTab>> = _tabsHidden.asStateFlow()
 
+    private fun readDisliked(store: SharedPreferences) {
+        // Fold accents on load so keys saved before accent-insensitive matching keep matching.
+        _disliked.value = (store.getStringSet(MusicAccountData.name(KEY_DISLIKED, slot), emptySet()) ?: emptySet())
+            .map { MusicMatchKeys.foldAccents(it) }
+            .toSet()
+    }
+
+    /** Shows [next]'s dislikes; the ones here stay saved. */
+    @Synchronized
+    internal fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        slot = next
+        readDisliked(store)
+    }
+
     @Synchronized
     fun init(context: Context) {
         if (prefs != null) return
@@ -221,6 +263,9 @@ object MusicSettings {
             MusicAudioQuality.valueOf(store.getString(KEY_QUALITY, null).orEmpty())
         }.getOrDefault(MusicAudioQuality.HIGH)
         _autoplay.value = store.getBoolean(KEY_AUTOPLAY, true)
+        _skipFailedSongs.value = store.getBoolean(KEY_SKIP_FAILED_SONGS, true)
+        _preferSongVersions.value = store.getBoolean(KEY_PREFER_SONG_VERSIONS, true)
+        _hideKidsMusic.value = store.getBoolean(KEY_HIDE_KIDS_MUSIC, true)
         _skipSilence.value = store.getBoolean(KEY_SKIP_SILENCE, false)
         _playbackSpeed.value = store.getFloat(KEY_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
         _fadeSeconds.value = store.getInt(KEY_FADE, 0).coerceIn(0, 4)
@@ -242,10 +287,9 @@ object MusicSettings {
             store.getBoolean(KEY_KEEP_PLAYING_WHILE_BROWSING, false)
         )
         _hideExplicit.value = store.getBoolean(KEY_HIDE_EXPLICIT, false)
-        // Fold accents on load so keys saved before accent-insensitive matching keep matching.
-        _disliked.value = (store.getStringSet(KEY_DISLIKED, emptySet()) ?: emptySet())
-            .map { MusicMatchKeys.foldAccents(it) }
-            .toSet()
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        readDisliked(store)
         _fullScreenArt.value = store.getBoolean(KEY_FULLSCREEN_ART, true)
         _downloadFolderUri.value = store.getString(KEY_DOWNLOAD_FOLDER, null)
         _npPlayingFrom.value = store.getBoolean(KEY_NPPLAYINGFROM, true)
@@ -296,6 +340,21 @@ object MusicSettings {
     fun setAudioQuality(value: MusicAudioQuality) {
         _audioQuality.value = value
         edit { putString(KEY_QUALITY, value.name) }
+    }
+
+    fun setPreferSongVersions(value: Boolean) {
+        _preferSongVersions.value = value
+        edit { putBoolean(KEY_PREFER_SONG_VERSIONS, value) }
+    }
+
+    fun setHideKidsMusic(value: Boolean) {
+        _hideKidsMusic.value = value
+        edit { putBoolean(KEY_HIDE_KIDS_MUSIC, value) }
+    }
+
+    fun setSkipFailedSongs(value: Boolean) {
+        _skipFailedSongs.value = value
+        edit { putBoolean(KEY_SKIP_FAILED_SONGS, value) }
     }
 
     fun setAutoplay(value: Boolean) {

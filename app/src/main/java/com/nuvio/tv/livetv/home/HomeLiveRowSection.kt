@@ -29,10 +29,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +62,7 @@ import com.nuvio.tv.livetv.sports.GameState
 import com.nuvio.tv.livetv.sports.Sport
 import com.nuvio.tv.livetv.sports.SportsBadge
 import com.nuvio.tv.livetv.sports.SportsCatalog
+import com.nuvio.tv.livetv.sports.SportsEntryPoint
 import com.nuvio.tv.livetv.sports.SportsWatchGame
 import com.nuvio.tv.livetv.sports.SportsWatchViewModel
 import com.nuvio.tv.livetv.sports.StateBadge
@@ -90,6 +93,8 @@ data class HomeLiveRowStyle(
     val startPadding: Dp,
     val cornerRadius: Dp = 12.dp,
     val cardSpacing: Dp = 12.dp,
+    /** How tall Home's own upright posters are, where that differs from this row's cards. */
+    val posterHeight: Dp? = null,
     val titleStyle: TextStyle? = null,
     val titleBottom: Dp = 10.dp
 ) {
@@ -120,6 +125,9 @@ fun HomeLiveRowSection(
     rowKey: String,
     style: HomeLiveRowStyle,
     modifier: Modifier = Modifier,
+    /** Home wants this row to take the highlight (coming back to it, or the first row at start). */
+    focusPending: () -> Boolean = { false },
+    onRowFocused: () -> Unit = {},
     viewModel: HomeLiveRowsViewModel = hiltViewModel()
 ) {
     val id = HomeLiveRow.idOf(rowKey) ?: return
@@ -138,6 +146,8 @@ fun HomeLiveRowSection(
         HomeLiveRow.KIND_SPORTS -> SportsRow(row, title, style, landscape, width, height, modifier, viewModel)
         // On Demand rows are drawn by Home itself, as poster rows.
         HomeLiveRow.KIND_VOD -> Unit
+        HomeLiveRow.KIND_FRANCHISES ->
+            com.nuvio.tv.franchise.FranchiseHomeRow(title, style, modifier, focusPending, onRowFocused)
         else -> ChannelsRow(row, title, style, landscape, width, height, modifier, viewModel)
     }
 }
@@ -176,7 +186,7 @@ internal fun HomeRowScroll(startPadding: Dp, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RowTitle(title: String, style: HomeLiveRowStyle) {
+internal fun RowTitle(title: String, style: HomeLiveRowStyle) {
     Row(
         modifier = Modifier.padding(start = style.startPadding, end = style.startPadding, bottom = style.titleBottom),
         verticalAlignment = Alignment.CenterVertically
@@ -202,8 +212,9 @@ private fun ChannelsRow(
     modifier: Modifier,
     viewModel: HomeLiveRowsViewModel
 ) {
-    val all by viewModel.channelEntries.collectAsStateWithLifecycle()
-    val entries = all[row.id].orEmpty()
+    val windows by viewModel.rowWindows.collectAsStateWithLifecycle()
+    val window = windows[row.id] ?: return
+    val entries = window.entries
     if (entries.isEmpty()) return
     val now by viewModel.now.collectAsStateWithLifecycle()
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
@@ -213,7 +224,16 @@ private fun ChannelsRow(
     Column(modifier = modifier.focusRestorer().focusGroup().fillMaxWidth()) {
         RowTitle(title, style)
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        HomeGuideWindow(listState, entries, now, viewModel::requestCards)
         val scope = androidx.compose.runtime.rememberCoroutineScope()
+        LaunchedEffect(listState, row.id, window.hasMore, window.totalChannels) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index }.distinct() }
+                .collect { indices ->
+                    if (indices.isNotEmpty()) {
+                        viewModel.onRowWindow(row.id, indices.first(), indices.last())
+                    }
+                }
+        }
         HomeRowScroll(style.startPadding) {
         LazyRow(
             state = listState,
@@ -226,7 +246,8 @@ private fun ChannelsRow(
                 // of the row lets the highlight move along).
                 Box(Modifier.onFocusChanged {
                     if (it.hasFocus) {
-                         scope.launch { runCatching { listState.animateScrollToItem(index) } }
+                        viewModel.onRowFocus(row.id, index, e.channel.key)
+                        scope.launch { runCatching { listState.animateScrollToItem(index) } }
                     }
                 }) {
                 ChannelCard(
@@ -419,6 +440,31 @@ private fun RowLogo(url: String?, name: String, modifier: Modifier) {
 
 @Composable
 private fun SportsRow(
+    row: HomeLiveRow,
+    title: String,
+    style: HomeLiveRowStyle,
+    landscape: Boolean,
+    width: Dp,
+    height: Dp,
+    modifier: Modifier,
+    viewModel: HomeLiveRowsViewModel
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val settingsStore = remember(context) {
+        runCatching {
+            dagger.hilt.android.EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                SportsEntryPoint::class.java
+            ).sportsSettingsStore()
+        }.getOrNull()
+    } ?: return
+    val settingsState by settingsStore.state.collectAsStateWithLifecycle()
+    if (!settingsState.loaded || !settingsState.settings.showInSidebar) return
+    SportsRowContent(row, title, style, landscape, width, height, modifier, viewModel)
+}
+
+@Composable
+private fun SportsRowContent(
     row: HomeLiveRow,
     title: String,
     style: HomeLiveRowStyle,

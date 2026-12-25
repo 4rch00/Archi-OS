@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="franchise_row_title">Franchise Road Maps</string>
+    <string name="franchise_row_type">Road maps</string>
+    <string name="franchise_row_desc">Movies and shows of each franchise, in watch order</string>
+    <string name="franchise_manage">Manage franchises</string>
+    <string name="franchise_manage_line">Choose which franchises show on this row.</string>
+    <string name="franchise_new">New</string>
+    <string name="franchise_caught_up">You’re caught up</string>
+    <string name="franchise_line_continue">Continue: %1$s</string>
+    <string name="franchise_line_next">Up next: %1$s</string>
+    <string name="franchise_line_start">Starts with: %1$s</string>
+    <string name="franchise_n_of_m_watched">%1$d of %2$d watched</string>
+    <plurals name="franchise_titles">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
+    <plurals name="franchise_routes">
+        <item quantity="one">%d route</item>
+        <item quantity="other">%d routes</item>
+    </plurals>
+    <plurals name="franchise_count">
+        <item quantity="one">%d franchise</item>
+        <item quantity="other">%d franchises</item>
+    </plurals>
+
+    <string name="franchise_tag_continue">Continue watching</string>
+    <string name="franchise_tag_next">Up next</string>
+    <string name="franchise_continue_route">Continue Route</string>
+    <string name="franchise_continue_route_episode">Continue Route · %1$s</string>
+    <string name="franchise_details">Details</string>
+    <string name="franchise_episodes_progress">%1$d of %2$d episodes</string>
+    <string name="franchise_characters_met">of %1$d characters met</string>
+    <string name="franchise_chapter">Chapter %1$s</string>
+    <string name="franchise_saga">The saga</string>
+    <string name="franchise_n_watched">%1$d watched</string>
+    <string name="franchise_introducing">Introducing</string>
+    <string name="franchise_ribbon_continue">Continue</string>
+    <string name="franchise_crossover">Crossover</string>
+    <string name="franchise_series">Series</string>
+    <string name="franchise_status_watched">Watched</string>
+    <string name="franchise_status_progress">In progress</string>
+    <string name="franchise_offline_title">Couldn’t check for route updates.</string>
+    <string name="franchise_offline_line">You’re seeing the copy saved %1$s.</string>
+    <string name="franchise_road_ends">The road ends here</string>
+    <string name="franchise_out_now">Out now</string>
+    <string name="franchise_finale_theaters">In theaters %1$s</string>
+    <string name="franchise_finale_streaming">Streaming %1$s</string>
+    <plurals name="franchise_finale_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
+    <string name="franchise_manage_eyebrow">Choose your roads</string>
+    <string name="franchise_manage_title">What are you watching?</string>
+    <string name="franchise_manage_hint">Pick the franchises to show on Home. You can change this any time.</string>
+    <string name="franchise_cancel">Cancel</string>
+    <string name="franchise_done">Done</string>
+    <string name="franchise_cat_superheroes">Superheroes</string>
+    <string name="franchise_cat_scifi">Sci-fi &amp; space</string>
+    <string name="franchise_cat_fantasy">Fantasy &amp; adventure</string>
+    <string name="franchise_cat_horror">Horror</string>
+    <string name="franchise_cat_other">More franchises</string>
+    <string name="franchise_shown">Shown on Home</string>
+    <string name="franchise_hidden">Hidden</string>
+</resources>

@@ -51,6 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -87,11 +89,24 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artistFromChannelName
 import com.music.bitchord.data.model.artworkAt
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import kotlin.math.abs
 import kotlin.math.max
+
+/**
+ * The Stage art/shadows/layers were sized for 2 GB+ boxes. On 1 GB Fire OS 6 devices (and
+ * Android 7 HWUI, which aborts RenderThread on GL layer errors under memory pressure) keep the
+ * Now Playing screen to small software bitmaps and no extra offscreen layers.
+ */
+internal val MusicLowMemoryGraphics: Boolean
+    get() = MemoryBudget.isLowRamTier || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O
+
+/** One shared small artwork rung on low-memory devices, so Now Playing's background and cover reuse it. */
+internal const val MusicLowArtPx = 540
 
 /** Nuvio One's Music palette: an ink canvas with album-derived violet/cyan light. */
 internal object MusicPalette {
@@ -145,19 +160,21 @@ internal fun MusicVinyl(
     modifier: Modifier = Modifier,
     spinning: Boolean = true
 ) {
-    val transition = rememberInfiniteTransition(label = "musicVinyl")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(26000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "musicVinylAngle"
-    )
+    val angleState = if (MusicLowMemoryGraphics) null else {
+        val transition = rememberInfiniteTransition(label = "musicVinyl")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(26000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "musicVinylAngle"
+        )
+    }
     Canvas(
         modifier.graphicsLayer {
-            rotationZ = if (spinning) angle else 0f
+            rotationZ = if (spinning) angleState?.value ?: 0f else 0f
         }
     ) {
         val radius = size.minDimension / 2f
@@ -182,48 +199,30 @@ internal fun MusicVinyl(
 }
 
 /**
- * The cover, full screen, for Now Playing. It drifts very slowly while a song plays and sits
- * under a heavy vignette: dark edges, a darker right side for the lyrics and queue, and a dark
+ * The cover, full screen, for Now Playing. It holds still: moving it would draw the whole screen anew for every
+ * frame, more than many TVs can keep up with. It sits under a heavy vignette: dark edges, a darker right side for the lyrics and queue, and a dark
  * floor under the controls. Falls back to the aurora wash when there is no artwork.
  */
 @Composable
 internal fun MusicFullArtBackground(
     url: String?,
-    animate: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val imageUrl = url?.artworkAt(1200)
+    val lowGraphics = MusicLowMemoryGraphics
+    val imageUrl = url?.artworkAt(if (lowGraphics) MusicLowArtPx else 960)
     if (imageUrl.isNullOrBlank()) {
         MusicAuroraBackground(seed = url, modifier = modifier)
         return
     }
-    val transition = rememberInfiniteTransition(label = "musicFullArt")
-    val driftAnim by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(44000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "musicFullArtDrift"
-    )
-    val drift = if (animate) driftAnim else 0f
     val ink = MusicPalette.background
-    Box(modifier.background(ink)) {
+    // Kept as one finished picture: the cover and its three washes were drawn anew for every frame of the lyrics.
+    Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.background(ink)) {
         AsyncImage(
             model = imageUrl,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alpha = 0.80f,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val s = 1.06f + 0.08f * drift
-                    scaleX = s
-                    scaleY = s
-                    translationX = -size.width * 0.012f * drift
-                    translationY = -size.height * 0.010f * drift
-                }
+            contentScale = if (imageUrl.isBarredVideoFrame()) BarredFrameCrop else ContentScale.Crop,
+            alpha = if (lowGraphics) 1f else 0.80f,
+            modifier = Modifier.fillMaxSize()
         )
         Box(
             Modifier
@@ -276,8 +275,41 @@ internal fun MusicTiltedCover(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(20.dp)
+    val artPx = if (MusicLowMemoryGraphics) MusicLowArtPx else 720
+    if (MusicLowMemoryGraphics) {
+        // No 3D transform, stacked sheets or 24dp shadow layer on 1 GB boxes.
+        Box(modifier.size(size).clip(shape)) {
+            MusicArtwork(
+                url = url,
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 20.dp,
+                iconSize = 72.dp,
+                artworkPx = artPx
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.18f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.18f)
+                            )
+                        )
+                    )
+            )
+        }
+        return
+    }
+    // Kept as one finished picture too, with room around it for the shadow and the sheets behind.
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
     Box(
-        modifier
+        Modifier.requiredSize(size + 112.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        contentAlignment = Alignment.Center
+    ) {
+    Box(
+        Modifier
             .size(size)
             .graphicsLayer {
                 rotationY = 16f
@@ -305,7 +337,7 @@ internal fun MusicTiltedCover(
                 modifier = Modifier.fillMaxSize(),
                 cornerRadius = 20.dp,
                 iconSize = 72.dp,
-                artworkPx = 1200
+                artworkPx = artPx
             )
             Box(
                 Modifier
@@ -322,6 +354,8 @@ internal fun MusicTiltedCover(
                     )
             )
         }
+    }
+    }
     }
 }
 
@@ -358,6 +392,33 @@ internal fun String.withoutMusicServiceBrand(): String = replace(
     .trim()
     .trim('•', '·', '|', '-')
     .trim()
+
+/**
+ * A credit as it is shown: the channel handles ("@name") a video upload brings along are taken out, whether they came
+ * after a comma ("A, @a") or after a bullet ("A • @a"), and so is the " - Topic" YouTube adds to an artist's audio
+ * channel. A credit that is nothing but a handle is shown as it is. An official channel's name ("KateBushMusic") gives way
+ * to the artist's.
+ */
+internal fun String.withoutChannelHandles(): String {
+    val cleaned = split(" • ")
+        .map { part ->
+            val names = part.split(", ").filter { it.isNotBlank() && !it.trim().startsWith("@") }
+            names
+                // a Topic channel already carries the artist's own name, and so does a credit that lists several
+                .map {
+                    val name = it.replace(TopicChannelSuffix, "")
+                    if (name == it && names.size == 1) it.artistFromChannelName() else name
+                }
+                .filter { it.isNotBlank() }
+                .joinToString(", ")
+        }
+        .filter { it.isNotBlank() }
+        .joinToString(" • ")
+    return cleaned.ifBlank { this }
+}
+
+/** YouTube names an artist's auto-generated audio channel "Artist - Topic"; the artist is the part before it. */
+private val TopicChannelSuffix = Regex("""\s+-\s+Topic\s*$""", RegexOption.IGNORE_CASE)
 
 @Composable
 internal fun MusicTag(text: String, color: Color = MusicPalette.textSecondary) {
@@ -426,10 +487,30 @@ internal fun MusicArtwork(
             AsyncImage(
                 model = imageUrl,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = if (imageUrl.isBarredVideoFrame()) BarredFrameCrop else ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
         }
+    }
+}
+
+private val BarredVideoFrame = Regex("""ytimg\.com/vi(?:_webp)?/[^/]+/(?:default|hqdefault|sddefault)\.""", RegexOption.IGNORE_CASE)
+
+/** YouTube's 4:3 stills hold a 16:9 picture with a black bar above and below it. */
+internal fun String.isBarredVideoFrame(): Boolean = BarredVideoFrame.containsMatchIn(this)
+
+/**
+ * Crops a 4:3 still as if only its 16:9 middle were there. A square slot then shows the middle square, which on a song
+ * upload is exactly the cover: the bars above and below and the coloured strips beside it all fall outside.
+ */
+internal object BarredFrameCrop : ContentScale {
+    override fun computeScaleFactor(
+        srcSize: androidx.compose.ui.geometry.Size,
+        dstSize: androidx.compose.ui.geometry.Size
+    ): androidx.compose.ui.layout.ScaleFactor {
+        val pictureHeight = minOf(srcSize.height, srcSize.width * 9f / 16f)
+        val scale = maxOf(dstSize.width / srcSize.width, dstSize.height / pictureHeight)
+        return androidx.compose.ui.layout.ScaleFactor(scale, scale)
     }
 }
 
@@ -514,7 +595,7 @@ internal fun MusicCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        val subtitle = item.subtitle.withoutMusicServiceBrand()
+        val subtitle = item.subtitle.withoutMusicServiceBrand().withoutChannelHandles()
         if (subtitle.isNotBlank()) {
             Spacer(Modifier.height(3.dp))
             Text(

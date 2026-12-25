@@ -7,6 +7,28 @@ import org.junit.Test
 class GuideNowNextTest {
     private fun show(start: Long, stop: Long) = EpgProgram(start, stop, "Show $start")
 
+    @Test fun `moving window drops old keys including empty reads and protects the active channel`() {
+        val base = GuideNowNext(windowed = true)
+        val keys = (0..999).map { it.toString() }
+        base.record(keys, keys.filter { it != "1" }.associateWith { listOf(show(0, 100)) }, 5)
+        assertTrue(base.trim(64, setOf("0")))
+        assertEquals(64, base.programs().size)
+        assertNotNull(base.programs()["0"])
+        assertNull(base.programs()["2"])
+        assertEquals(listOf("1"), base.due(listOf("1", "999"), 6))
+        assertFalse(base.trim(64, emptyList()))
+    }
+
+    @Test fun `cancelling a scrolled away request preserves a newer overlapping request`() {
+        val base = GuideNowNext(windowed = true)
+        val old = base.request(listOf("x", "y"), 5)
+        val new = base.request(listOf("y"), 6)
+        base.cancel(old)
+        base.record(old, mapOf("x" to listOf(show(0, 10))))
+        base.record(new, mapOf("y" to listOf(show(2, 20))))
+        assertEquals(setOf("y"), base.programs().keys)
+    }
+
     @Test fun `clock transition refills now and next without rereading unaffected channels`() {
         val base = GuideNowNext()
         val short = listOf(show(0, 10), show(10, 20))
@@ -60,5 +82,44 @@ class GuideNowNextTest {
         val backward = base.request(listOf("channel"), -5)
         base.record(backward, mapOf("channel" to listOf(show(-10, 0), show(0, 10))))
         assertEquals(listOf(-10L, 0L), base.programs().getValue("channel").map { it.startMs })
+    }
+
+    @Test fun `pending keys are skipped by due and failure releases only its own ownership`() {
+        val base = GuideNowNext()
+        val first = base.request(listOf("a", "b"), 10)
+        assertEquals(listOf("a", "b"), first.keys)
+        assertEquals("pending keys are not due again", listOf("c"), base.due(listOf("a", "b", "c"), 10))
+        val second = base.request(listOf("c"), 10)
+        assertEquals(listOf("c"), second.keys)
+        // Failing the first request cannot drop the newer request's ownership of c.
+        base.fail(first)
+        assertEquals("a/b released, c still pending", listOf("a", "b"), base.due(listOf("a", "b", "c"), 10))
+        val third = base.request(listOf("b"), 11)
+        assertEquals(listOf("b"), third.keys)
+        base.record(first, mapOf("a" to listOf(show(0, 10)), "b" to listOf(show(0, 10))))
+        assertTrue("a late old result must not record after failure", base.programs().isEmpty())
+        base.record(second, mapOf("c" to listOf(show(0, 10))))
+        assertEquals(setOf("c"), base.programs().keys)
+        base.record(third, mapOf("b" to listOf(show(0, 10))))
+        assertEquals(setOf("c", "b"), base.programs().keys)
+    }
+
+    @Test fun `retain and empty keys distinguish pruned records from confirmed empties`() {
+        val base = GuideNowNext()
+        base.record(listOf("kept", "dropped", "empty"), mapOf("kept" to listOf(show(0, 10)), "dropped" to listOf(show(0, 10))), 0)
+        assertEquals(setOf("empty"), base.emptyKeys())
+        assertTrue(base.retainKeys(setOf("kept", "empty")))
+        assertEquals(setOf("kept"), base.programs().keys)
+        assertEquals(setOf("empty"), base.emptyKeys())
+        assertFalse(base.retainKeys(setOf("kept", "empty")))
+    }
+
+    @Test fun `a failed read releases pending ownership for a later retry`() {
+        val base = GuideNowNext()
+        val request = base.request(listOf("missing"), 100)
+        base.fail(request)
+        assertEquals(listOf("missing"), base.due(listOf("missing"), 100))
+        val retry = base.request(listOf("missing"), 100)
+        assertEquals(listOf("missing"), retry.keys)
     }
 }

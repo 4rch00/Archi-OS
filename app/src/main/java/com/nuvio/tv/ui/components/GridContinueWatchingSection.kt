@@ -76,7 +76,12 @@ fun GridContinueWatchingSection(
     /** False for a row whose cards have no details page (YouTube videos). */
     showDetailsOption: Boolean = true,
     rowAlignmentKey: String? = null,
-    rowFirstItemKeys: MutableMap<String, String?>? = null
+    rowAlignments: MutableMap<String, HomeRowAlignmentState>? = null,
+    savedScrollIndex: Int = 0,
+    savedScrollOffset: Int = 0,
+    hasSavedScrollState: Boolean = false,
+    savedAnchorKey: String? = null,
+    savedFocusedItemKey: String? = null
 ) {
     if (items.isEmpty()) return
     val upcomingWidthScale = rememberUpcomingHomeRowScale()
@@ -86,33 +91,46 @@ fun GridContinueWatchingSection(
     var pendingFocusIndex by remember { mutableStateOf<Int?>(null) }
     var rowHasFocus by remember { mutableStateOf(false) }
 
-    // Same shifted-row fix as the other Continue Watching rows: a changed first item anchors
-    // the scroll state, leaving the row shifted left while it is not focused (issue #91).
-    val firstItemKey = items.firstOrNull()?.let { continueWatchingItemKey(it) }
-    val localFirstItemKeys = remember { mutableMapOf<String, String?>() }
-    val alignmentMap = rowFirstItemKeys ?: localFirstItemKeys
+    // Same shifted-row fix as the other Continue Watching rows (issue #91): rows meant to stay
+    // at the start are reconciled even when the first key is unchanged, while user-scrolled rows
+    // keep their explicit intent.
+    val localRowAlignments = remember { mutableMapOf<String, HomeRowAlignmentState>() }
+    val alignmentMap = rowAlignments ?: localRowAlignments
     val alignmentKey = rowAlignmentKey ?: "cw:${title ?: "continue_watching"}"
-    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < items.size &&
-        lastRequestedFocusIndex != focusedItemIndex
-    LaunchedEffect(alignmentKey, firstItemKey, rowHasFocus, focusRestorePending, items.isNotEmpty()) {
-        if (firstItemKey == null || items.isEmpty()) return@LaunchedEffect
-        val previous = alignmentMap[alignmentKey]
-        if (previous == null) {
-            alignmentMap[alignmentKey] = firstItemKey
-            return@LaunchedEffect
+    HomeRowAlignmentEffect(
+        alignmentKey = alignmentKey,
+        listState = listState,
+        savedScrollIndex = savedScrollIndex,
+        savedScrollOffset = savedScrollOffset,
+        currentFirstKey = { items.firstOrNull()?.let { continueWatchingItemKey(it) } },
+        itemCount = { items.size },
+        hasFocus = { rowHasFocus },
+        focusRestorePending = {
+            focusedItemIndex >= 0 && focusedItemIndex < items.size &&
+                lastRequestedFocusIndex != focusedItemIndex
+        },
+        hasPendingFocusTarget = { pendingFocusIndex != null },
+        alignments = alignmentMap,
+        hasSavedScrollState = hasSavedScrollState,
+        savedAnchorKey = savedAnchorKey,
+        savedFocusedItemKey = savedFocusedItemKey,
+        savedFocusedItemIndex = {
+            when {
+                focusedItemIndex >= 0 -> focusedItemIndex
+                lastFocusedIndex.intValue >= 0 -> lastFocusedIndex.intValue
+                else -> -1
+            }
+        },
+        pendingFocusRestoreIndex = {
+            if (focusedItemIndex in items.indices &&
+                lastRequestedFocusIndex != focusedItemIndex
+            ) {
+                focusedItemIndex
+            } else {
+                -1
+            }
         }
-        if (shouldResetHomeRowToStart(
-                previousAlignedFirstKey = previous,
-                currentFirstKey = firstItemKey,
-                hasFocus = rowHasFocus,
-                focusRestorePending = focusRestorePending,
-                hasItems = items.isNotEmpty()
-            )
-        ) {
-            runCatching { listState.scrollToItem(0) }
-            alignmentMap[alignmentKey] = firstItemKey
-        }
-    }
+    )
 
     LaunchedEffect(focusedItemIndex) {
         if (focusedItemIndex >= 0 && focusedItemIndex < items.size) {
@@ -209,6 +227,7 @@ fun GridContinueWatchingSection(
                                 if (lastFocusedIndex.intValue != index) {
                                     lastFocusedIndex.intValue = index
                                 }
+                                recordHomeRowUserFocus(alignmentMap, alignmentKey, index)
                                 onItemFocused(index)
                             }
                         },

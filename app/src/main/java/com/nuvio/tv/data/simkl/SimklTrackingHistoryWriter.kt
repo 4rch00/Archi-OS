@@ -30,6 +30,9 @@ class SimklTrackingHistoryWriter @Inject constructor(
         syncRepository.ensureLoaded()
         val snapshot = syncRepository.state.value.snapshot
         val entryIndex = syncRepository.currentEntryIndex()
+        // The request-level allowRewatch flag is only for callers marking a whole batch as a
+        // rewatch. The writer passes each item's own flag through: the service asks for
+        // allow_rewatch=yes when any item carries it, and the body scopes plain items explicitly.
         return service.addToHistory(
             pushableItems.map { item ->
                 val enriched = snapshot.enrichMediaReference(item.media, entryIndex)

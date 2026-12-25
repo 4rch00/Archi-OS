@@ -161,7 +161,9 @@ val requiredReleaseKeys = listOf(
     // properties (not an environment variable), so a release built without it ships the stub
     // bridge, and DV7 conversion then falls back to HDR10 with nothing to show why.
     "DOVI_NATIVE_ENABLED",
-    "DOVI_EXTRACTOR_HOOK_READY"
+    "DOVI_EXTRACTOR_HOOK_READY",
+    "DOVI_ENABLE_REAL_LINK",
+    "DOVI_LIBDOVI_PREBUILT_ROOT"
 )
 
 fun missingReleaseKeys(): List<String> = requiredReleaseKeys.filter { name ->
@@ -189,6 +191,28 @@ gradle.taskGraph.whenReady {
                     "Shipping without them silently disables those integrations."
             )
         }
+        if (enableDoviNative && doviExtractorHookReady) {
+            if (!doviEnableRealLink) {
+                throw GradleException(
+                    "Refusing to build a release with the Dolby Vision bridge in stub mode.\n" +
+                        "Set DOVI_ENABLE_REAL_LINK=true and DOVI_LIBDOVI_PREBUILT_ROOT=DV7/libdovi " +
+                        "in local.properties (or the environment, which CI uses)."
+                )
+            }
+            val directLib = doviStaticLibPath.takeIf { it.isNotBlank() }?.let { path -> file(path) }
+            val prebuiltRoot = doviPrebuiltRootPath.takeIf { it.isNotBlank() }
+                ?.let { if (File(it).isAbsolute) File(it) else rootProject.file(it) }
+                ?: rootProject.file("DV7/libdovi")
+            val hasPrebuiltLib = listOf("android-armeabi-v7a", "android-arm64").any { abi ->
+                File(prebuiltRoot, "$abi/lib/libdovi.a").isFile
+            }
+            if (directLib?.isFile != true && !hasPrebuiltLib) {
+                throw GradleException(
+                    "Refusing to build a release with the Dolby Vision bridge in stub mode: " +
+                        "no libdovi.a found at ${directLib?.absolutePath ?: prebuiltRoot.absolutePath}."
+                )
+            }
+        }
         logger.lifecycle("Release keys: all ${requiredReleaseKeys.size} present.")
     }
 }
@@ -214,6 +238,9 @@ fun truthy(value: String?): Boolean {
 }
 
 val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+// TV boxes are ARM. Keep the explicit x86_64 test-emulator path working, but skip the unused
+// x86 native builds/libraries everywhere else (faster builds, no accidental x86 payload).
+val x86TestAbiRequested = (findProperty("livetvTestAbi") as String?)?.trim() == "x86_64"
 val useDebugReleaseSigning = env("CI_USE_DEBUG_SIGNING").equals("true", ignoreCase = true)
 val useLocalFfmpegDecoder = truthy(
     providers.gradleProperty("useLocalFfmpegDecoder").orNull
@@ -249,6 +276,11 @@ android {
         // build; -PfastTsRewind=false turns it off.
         buildConfigField("boolean", "FAST_TS_REWIND",
             (providers.gradleProperty("fastTsRewind").orNull?.toBoolean() ?: true).toString())
+        // The platform reader was faster on TV. Use -PplatformChannelCacheDecoder=false for A/B testing.
+        buildConfigField(
+            "boolean", "PLATFORM_CHANNEL_CACHE_DECODER",
+            (providers.gradleProperty("platformChannelCacheDecoder").orNull != "false").toString()
+        )
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")
@@ -436,6 +468,16 @@ android {
         }
     }
 
+    // Keep only the languages the app itself translates plus default English. Dependency
+    // libraries ship translations for many more locales that the app never exposes; leaving
+    // them in bloats resources.arsc without changing any app-supported language.
+    val appResourceLocales = file("src/main/res").listFiles().orEmpty()
+        .filter { it.isDirectory && it.name.startsWith("values-") }
+        .map { it.name.removePrefix("values-") }
+        .filter { it.matches(Regex("[a-z]{2,3}(-r[A-Z]{2})?")) || it.startsWith("b+") }
+        .distinct()
+    defaultConfig.resourceConfigurations.addAll(listOf("en") + appResourceLocales)
+
     splits {
         abi {
             // Test builds default to one APK for convenience. Allow an ABI-specific test APK for
@@ -500,17 +542,29 @@ android {
             keepDebugSymbols += "**/libnuvio_usenet.so"
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
-            // Keep one consistent native set across dependencies.
-            pickFirsts += listOf(
-                "lib/*/libc++_shared.so",
-                "lib/*/libavcodec.so",
-                "lib/*/libavdevice.so",
-                "lib/*/libavfilter.so",
-                "lib/*/libavformat.so",
-                "lib/*/libavutil.so",
-                "lib/*/libswscale.so",
-                "lib/*/libswresample.so"
+            // VLC is an optional add-on engine package (vlc-engine). Keep the small Java wrapper
+            // here for the player surface, but not the 38-44 MB native libraries.
+            excludes += listOf("lib/*/libvlc.so", "lib/*/libvlcjni.so")
+            // Keep one consistent native set across dependencies. A pick-first rule beats an
+            // exclude, so x86 exclusions need per-ARM pick-first rules instead of lib/*/.
+            val sharedNativeLibs = listOf(
+                "libc++_shared.so",
+                "libavcodec.so",
+                "libavdevice.so",
+                "libavfilter.so",
+                "libavformat.so",
+                "libavutil.so",
+                "libswscale.so",
+                "libswresample.so"
             )
+            if (x86TestAbiRequested) {
+                pickFirsts += sharedNativeLibs.map { "lib/*/$it" }
+            } else {
+                excludes += listOf("lib/x86/**", "lib/x86_64/**")
+                sharedNativeLibs.forEach { lib ->
+                    pickFirsts += listOf("lib/armeabi-v7a/$lib", "lib/arm64-v8a/$lib")
+                }
+            }
         }
     }
 
@@ -561,6 +615,44 @@ val livetvTesterKey = if (livetvIsTestBuild) {
     (System.getenv("LIVETV_TESTER_KEY") ?: localProperties.getProperty("LIVETV_TESTER_KEY", "")).trim()
 } else ""
 android.defaultConfig.buildConfigField("String", "NUVIO_CHANNEL", "\"${if (livetvIsTestBuild) "test" else "stable"}\"")
+// Optional VLC engine add-on package (built by :vlc-engine). Test builds use a matching test add-on.
+val vlcEnginePackageName = if (livetvIsTestBuild) "app.onetube.tv.vlc.test" else "app.onetube.tv.vlc"
+android.defaultConfig.buildConfigField("String", "VLC_ENGINE_PACKAGE", "\"$vlcEnginePackageName\"")
+// Companion engine releases live in their own feed, separate from GITHUB_OWNER/GITHUB_REPO.
+// Older app versions query only the main app feed and can mis-select companion APKs as updates.
+val vlcEngineRepo = ((findProperty("livetvEngineRepo") as String?)
+    ?: localProperties.getProperty("livetvEngineRepo", "")).trim().takeIf { it.isNotBlank() }
+val vlcEngineRepoParts = vlcEngineRepo?.split('/')?.takeIf { parts ->
+    parts.size == 2 && parts.all(String::isNotBlank)
+}
+if (vlcEngineRepo != null && vlcEngineRepoParts == null) {
+    error("livetvEngineRepo must be owner/repo, got: $vlcEngineRepo")
+}
+android.defaultConfig.buildConfigField(
+    "String",
+    "VLC_ENGINE_REPO_OWNER",
+    "\"${vlcEngineRepoParts?.get(0).orEmpty()}\""
+)
+android.defaultConfig.buildConfigField(
+    "String",
+    "VLC_ENGINE_REPO_NAME",
+    "\"${vlcEngineRepoParts?.get(1).orEmpty()}\""
+)
+val vlcEngineCertSha256 = ((findProperty("livetvEngineCertSha256") as String?)
+    ?: localProperties.getProperty(
+        "livetvEngineCertSha256",
+        "e2c9a67239c6297fb28a28b72a088ad32cff8aeb94e0157b02d22ee7aeb5cbd8"
+    )).trim().lowercase()
+require(vlcEngineCertSha256.length == 64 && vlcEngineCertSha256.all { it in '0'..'9' || it in 'a'..'f' }) {
+    "livetvEngineCertSha256 must be a SHA-256 certificate fingerprint"
+}
+android.defaultConfig.buildConfigField(
+    "String",
+    "VLC_ENGINE_CERT_SHA256",
+    "\"$vlcEngineCertSha256\""
+)
+android.defaultConfig.buildConfigField("String", "VLC_ENGINE_VERSION_NAME", "\"1.0.0\"")
+android.defaultConfig.buildConfigField("int", "VLC_ENGINE_VERSION_CODE", "1")
 // Empty until our own tester update service exists. Test builds then report no update
 // instead of calling another project's Worker.
 android.defaultConfig.buildConfigField("String", "TEST_UPDATES_URL", "\"\"")

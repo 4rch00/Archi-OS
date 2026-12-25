@@ -3,9 +3,11 @@ package com.nuvio.tv.livetv.data
 import android.app.Application
 import android.content.Context
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.livetv.model.PlaylistSource
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.After
@@ -29,6 +31,7 @@ class LiveTvSyncManifestTest {
     @Before
     fun setUp() {
         tempDir = Files.createTempDirectory("live_tv_sync_manifest_test").toFile()
+        File(tempDir, "datastore").mkdirs()
         val context = mockk<Context>(relaxed = true) {
             every { applicationContext } returns this
             every { filesDir } returns tempDir
@@ -53,7 +56,9 @@ class LiveTvSyncManifestTest {
         val manifest = SyncManifest.parse(backup)
         assertTrue(manifest != null)
         assertTrue("show_import_progress" in manifest!!.keys)
-        assertTrue("favorite_stubs" in manifest.keys)
+        // Absence of favorites never means a deletion, so snapshots do not claim them.
+        assertFalse("favorites" in manifest.keys)
+        assertFalse("favorite_stubs" in manifest.keys)
         assertTrue("seriesEntries" in manifest.playlistFields)
         // Per-TV keys are never claimed as sender-known.
         assertFalse("last_channel" in manifest.keys)
@@ -95,6 +100,21 @@ class LiveTvSyncManifestTest {
     }
 
     @Test
+    fun `a snapshot missing favorites from an older build keeps this TV's favorites`() = runTest {
+        preferences.toggleFavorite("pl1||ESPN")
+        val backup = JSONObject(preferences.exportForSync().toString())
+        backup.remove("favorites")
+        backup.remove("favorite_stubs")
+        // An older build claims every key it knows, including favorites, even when it has none.
+        val manifest = SyncManifest.parse(backup)!!
+        backup.put(SyncManifest.KEY, SyncManifest.entry(manifest.keys + setOf("favorites", "favorite_stubs"), manifest.playlistFields))
+
+        preferences.importFromSync(backup)
+
+        assertEquals(listOf("pl1||ESPN"), preferences.userState.first().favorites)
+    }
+
+    @Test
     fun `a garbled manifest deletes nothing`() = runTest {
         preferences.updateSettings { it.copy(showImportProgress = false) }
         val backup = JSONObject(preferences.exportForSync().toString())
@@ -104,6 +124,36 @@ class LiveTvSyncManifestTest {
         preferences.importFromSync(backup)
 
         assertFalse(preferences.currentSettings().showImportProgress)
+    }
+
+    @Test
+    fun `stale sync snapshot cannot undo a newer local playlist switch`() = runTest {
+        val first = PlaylistSource(
+            id = "p1", name = "List", url = "https://example.test/list.m3u",
+            enabled = false, enabledAt = 1_500L
+        )
+        preferences.updatePlaylists { listOf(first) }
+        val stale = JSONObject(preferences.exportForSync().toString())
+
+        preferences.updatePlaylists { list ->
+            list.map { it.copy(enabled = true, enabledAt = 3_000L) }
+        }
+        preferences.importFromSync(stale)
+        val kept = preferences.currentPlaylists().single { it.id == "p1" }
+        assertTrue(kept.enabled)
+        assertEquals(3_000L, kept.enabledAt)
+
+        preferences.updatePlaylists { list ->
+            list.map { it.copy(enabled = false, enabledAt = 4_000L) }
+        }
+        val incomingNewer = preferences.exportForSync()
+        preferences.updatePlaylists { list ->
+            list.map { it.copy(enabled = true, enabledAt = 3_500L) }
+        }
+        preferences.importFromSync(incomingNewer)
+        val updated = preferences.currentPlaylists().single { it.id == "p1" }
+        assertFalse(updated.enabled)
+        assertEquals(4_000L, updated.enabledAt)
     }
 
     @Test

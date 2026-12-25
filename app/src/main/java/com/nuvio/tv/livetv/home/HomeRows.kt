@@ -8,6 +8,7 @@ import com.nuvio.tv.livetv.model.ChannelGroup
 import com.nuvio.tv.livetv.ondemand.OnDemandRepository
 import com.nuvio.tv.livetv.ondemand.VodKind
 import com.nuvio.tv.livetv.ondemand.VodGroupNames
+import com.nuvio.tv.livetv.sports.SportsSettingsStore
 import com.nuvio.tv.R
 import com.nuvio.tv.core.util.withAppLocale
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import com.nuvio.tv.core.curio.isCurioHomeKey
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -93,6 +95,31 @@ data class HomeLiveRow(
         const val KIND_DOWNLOADS = "downloads"
         /** What you've recorded from Live TV (a recording, or a folder per show). */
         const val KIND_RECORDINGS = "recordings"
+        /** Franchise Road Maps. Every profile has this one row; it can be moved and switched off like any other. */
+        const val KIND_FRANCHISES = "franchises"
+        val FRANCHISES = HomeLiveRow("franchises", KIND_FRANCHISES, "")
+        /** The franchise row's [after] until this profile's Home order has been given a place for it. */
+        const val UNPLACED = "?"
+
+        /**
+         * [order] with the franchise row above Curio's rows (or at the top without them), unless
+         * [saved], the order you arranged yourself, has it somewhere else.
+         */
+        fun placeFranchises(order: List<String>, saved: List<String>): List<String> {
+            val key = FRANCHISES.key
+            val at = order.indexOf(key)
+            if (at < 0) return order
+            val curio = order.indexOfFirst(::isCurioHomeKey)
+            val mine = saved.indexOf(key)
+            if (mine >= 0) {
+                val savedCurio = saved.indexOfFirst(::isCurioHomeKey)
+                val above = if (savedCurio < 0) mine == 0 else mine < savedCurio
+                if (curio < 0 || at < curio || !above) return order
+            }
+            val rest = order - key
+            val to = rest.indexOfFirst(::isCurioHomeKey).coerceAtLeast(0)
+            return rest.subList(0, to) + key + rest.subList(to, rest.size)
+        }
         const val VOD_RECENT_MOVIES = "recent:movie"
         const val VOD_RECENT_SERIES = "recent:series"
         /** The On Demand titles you started and haven't finished, last watched first. */
@@ -105,7 +132,7 @@ data class HomeLiveRow(
         const val MAX_LIMIT = 500
         const val ALL = 0
 
-        private val KINDS = setOf(KIND_CHANNELS, KIND_SPORTS, KIND_VOD, KIND_DOWNLOADS, KIND_RECORDINGS)
+        private val KINDS = setOf(KIND_CHANNELS, KIND_SPORTS, KIND_VOD, KIND_DOWNLOADS, KIND_RECORDINGS, KIND_FRANCHISES)
 
         fun isKey(key: String): Boolean = key.startsWith(KEY_PREFIX)
         fun idOf(key: String): String? = key.takeIf(::isKey)?.removePrefix(KEY_PREFIX)
@@ -184,22 +211,27 @@ class HomeLiveRows @Inject constructor(
     private val prefs: LiveTvPreferences,
     private val channelStore: com.nuvio.tv.livetv.data.LiveTvChannelStore,
     private val layoutPrefs: com.nuvio.tv.data.local.LayoutPreferenceDataStore,
-    private val onDemand: OnDemandRepository
+    private val onDemand: OnDemandRepository,
+    private val sportsSettings: SportsSettingsStore
 ) {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
 
     /** The rows this app can show (a kind from a newer device stays saved, but isn't listed). */
     val rows: Flow<List<HomeLiveRow>> = prefs.homeRowsJson
-        .map { HomeLiveRow.decode(it).filter { r -> r.isKnown } }
+        .map { json ->
+            val saved = HomeLiveRow.decode(json).filter { r -> r.isKnown }
+            if (saved.any { it.kind == HomeLiveRow.KIND_FRANCHISES }) saved else saved + HomeLiveRow.FRANCHISES.copy(after = HomeLiveRow.UNPLACED)
+        }
         .distinctUntilChanged()
 
     /**
      * The rows as Home needs them: while Live TV is hidden from the side menu, only Downloaded
      * and Recordings (what you've saved stays reachable; the rest goes, like the tucked-away
-     * Live TV row).
+     * Live TV row). Sports rows are hidden while Sports is off (or its settings aren't loaded).
      */
-    val shownRows: Flow<List<HomeLiveRow>> = combine(rows, prefs.settings) { r, s ->
-        if (s.showInSidebar) r else r.filter { it.isSavedRow }
+    val shownRows: Flow<List<HomeLiveRow>> = combine(rows, prefs.settings, sportsSettings.showInSidebar) { r, s, sportsOn ->
+        val live = if (s.showInSidebar) r else r.filter { it.isSavedRow || it.kind == HomeLiveRow.KIND_FRANCHISES }
+        if (sportsOn) live else live.filter { it.kind != HomeLiveRow.KIND_SPORTS }
     }.distinctUntilChanged()
 
     // Resolve current provider labels, including rows added by an older client that saved a
@@ -240,6 +272,7 @@ class HomeLiveRows @Inject constructor(
             row.id to row.title.ifBlank {
                 when (row.kind) {
                     HomeLiveRow.KIND_SPORTS -> sportsTitle(ctx, row.source)
+                    HomeLiveRow.KIND_FRANCHISES -> ctx.getString(R.string.franchise_row_title)
                     HomeLiveRow.KIND_DOWNLOADS -> ctx.getString(R.string.home_rows_downloads_title)
                     HomeLiveRow.KIND_RECORDINGS -> ctx.getString(R.string.home_rows_recordings_title)
                     HomeLiveRow.KIND_VOD -> when (row.source) {
@@ -323,6 +356,21 @@ class HomeLiveRows @Inject constructor(
                 .debounce(1_500)
                 .collectLatest { (order, list) ->
                     if (list.isEmpty()) return@collectLatest
+                    if (order.isNotEmpty() && list.any { it.after == HomeLiveRow.UNPLACED }) {
+                        // Once per profile: the franchise row goes above Curio's. From then on it stays where you put it.
+                        val key = HomeLiveRow.FRANCHISES.key
+                        val others = order - key
+                        val next = HomeLiveRow.placeFranchises(others + key, others)
+                        val above = next.subList(0, next.indexOf(key)).lastOrNull { !HomeLiveRow.isKey(it) }.orEmpty()
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            layoutPrefs.setHomeCatalogOrderKeys(next)
+                            edit { rows ->
+                                if (rows.any { it.kind == HomeLiveRow.KIND_FRANCHISES }) rows
+                                else rows + HomeLiveRow.FRANCHISES.copy(after = above)
+                            }
+                        }
+                        return@collectLatest
+                    }
                     val missing = list.filter { it.key !in order }
                     if (missing.isNotEmpty() && order.isNotEmpty()) {
                         val next = order.toMutableList()
@@ -362,7 +410,7 @@ class HomeLiveRows @Inject constructor(
     /** Replaces every row at once (the add-ons phone page sends the whole list back). */
     suspend fun setAll(rows: List<HomeLiveRow>) = edit { old ->
         // Rows of a kind this app doesn't show (from a newer device) weren't on the page: kept.
-        rows.distinctBy { it.id } + old.filterNot { it.isKnown || listed(it.id, rows) }
+        rows.distinctBy { it.id } + old.filterNot { it.isKnown && it.kind != HomeLiveRow.KIND_FRANCHISES || listed(it.id, rows) }
     }
 
     private fun listed(id: String, rows: List<HomeLiveRow>) = rows.any { it.id == id }

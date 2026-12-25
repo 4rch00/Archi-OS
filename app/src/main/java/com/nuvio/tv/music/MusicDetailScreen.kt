@@ -18,6 +18,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.LibraryAddCheck
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,7 +32,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,6 +44,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +73,17 @@ internal fun MusicDetailScreen(
     onToggleFollow: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    // A playlist of the signed-in account can be changed here; an album can be kept in the Library.
+    val accountPlaylistId = state.browseId.takeIf { it.startsWith(ACCOUNT_PLAYLIST) }?.removePrefix(ACCOUNT_PLAYLIST)
+    val savedAlbums by MusicSaved.albums.collectAsState()
+    val canSaveAlbum = state.type == BrowseType.ALBUM && state.browseId.startsWith("MPRE")
+    val albumSaved = canSaveAlbum && savedAlbums.any { it.browseId == state.browseId }
+    val removeSong = stringResource(R.string.music_lib_remove_song)
+    var editing by remember(state.browseId) { mutableStateOf(false) }
+    if (editing && accountPlaylistId != null) {
+        AccountPlaylistEditor(accountPlaylistId, state.title, onDone = { editing = false })
+    }
     val playback by MusicPlayer.stableState.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
     val pins by MusicPins.items.collectAsState()
@@ -112,6 +130,15 @@ internal fun MusicDetailScreen(
             runCatching { playFocus.requestFocus() }
         }
     }
+    // A song taken out had the focus, which would be lost with its row.
+    var knownSize by remember(state.browseId) { mutableStateOf(0) }
+    LaunchedEffect(state.browseId, state.songs.size) {
+        if (accountPlaylistId != null && state.songs.size < knownSize) {
+            listState.scrollToItem(0)
+            runCatching { playFocus.requestFocus() }
+        }
+        knownSize = state.songs.size
+    }
     // The page takes its colour from the cover, like the rest of the Stage pages.
     StageWashEffect(state.browseId) { state.thumbnailUrl ?: state.title }
 
@@ -145,8 +172,13 @@ internal fun MusicDetailScreen(
                 pinned = pinned,
                 canPin = pinTarget != null,
                 canFollow = canFollow && state.type == BrowseType.ARTIST,
-                following = state.subscription?.subscribed == true,
+                following = state.followed,
                 onToggleFollow = onToggleFollow,
+                canSaveAlbum = canSaveAlbum,
+                albumSaved = albumSaved,
+                onSaveAlbum = { MusicSaved.toggle(state.browseId, state.title, state.subtitle, state.thumbnailUrl) },
+                canEdit = accountPlaylistId != null,
+                onEdit = { editing = true },
                 onBack = onBack,
                 onPlay = { onPlay(0) },
                 onShuffle = {
@@ -219,6 +251,11 @@ internal fun MusicDetailScreen(
                         right = song.durationText,
                         playing = playback.song?.videoId == song.videoId,
                         menuSong = song,
+                        menuExtras = if (accountPlaylistId == null) emptyList() else listOf(
+                            MusicChoice(removeSong, Icons.Default.Delete, danger = true) {
+                                MusicAccountPlaylists.removeSong(context, accountPlaylistId, song)
+                            }
+                        ),
                         modifier = Modifier
                             .widthIn(max = 1180.mpx)
                             .then(if (index == 0) Modifier.focusRequester(firstTrackFocus) else Modifier),
@@ -281,6 +318,11 @@ private fun DetailHeader(
     canFollow: Boolean,
     following: Boolean,
     onToggleFollow: () -> Unit,
+    canSaveAlbum: Boolean,
+    albumSaved: Boolean,
+    onSaveAlbum: () -> Unit,
+    canEdit: Boolean,
+    onEdit: () -> Unit,
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -388,6 +430,23 @@ private fun DetailHeader(
                         onClick = onToggleFollow
                     )
                 }
+                if (canSaveAlbum) {
+                    StageButton(
+                        label = stringResource(if (albumSaved) R.string.music_lib_saved else R.string.music_lib_save),
+                        icon = if (albumSaved) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd,
+                        primary = albumSaved,
+                        modifier = down,
+                        onClick = onSaveAlbum
+                    )
+                }
+                if (canEdit) {
+                    StageButton(
+                        label = stringResource(R.string.music_lib_edit),
+                        icon = Icons.Default.Edit,
+                        modifier = down,
+                        onClick = onEdit
+                    )
+                }
                 if (canPin) {
                     StageButton(
                         label = stringResource(if (pinned) R.string.music_menu_unpin else R.string.music_menu_pin),
@@ -414,5 +473,56 @@ private fun DetailHeader(
                 }
             }
         }
+    }
+}
+
+private const val ACCOUNT_PLAYLIST = "account:playlist:"
+
+/** Rename or delete a playlist of the signed-in account. A saved album in that feed can only be taken out. */
+@Composable
+private fun AccountPlaylistEditor(playlistId: String, title: String, onDone: () -> Unit) {
+    val context = LocalContext.current
+    var step by remember { mutableStateOf(0) }
+    val isAlbum = playlistId.startsWith(MusicSaved.ALBUM_PREFIX)
+    val rename = stringResource(R.string.music_lib_rename)
+    val delete = stringResource(if (isAlbum) R.string.music_lib_unsave else R.string.music_lib_delete_action)
+    val save = stringResource(R.string.music_lib_save_name)
+    when (step) {
+        0 -> MusicOverlayDialog(onDismiss = onDone) {
+            MusicChoiceOverlay(
+                title = title,
+                subtitle = stringResource(R.string.music_lib_on_youtube),
+                choices = buildList {
+                    if (!isAlbum) add(MusicChoice(rename, Icons.Default.Edit) { step = 1 })
+                    add(MusicChoice(delete, Icons.Default.Delete, danger = true) {
+                        if (isAlbum) {
+                            MusicAccountPlaylists.delete(context, playlistId)
+                            onDone()
+                        } else {
+                            step = 2
+                        }
+                    })
+                },
+                onDismiss = onDone
+            )
+        }
+        1 -> MusicNameSheet(
+            title = stringResource(R.string.music_lib_rename_title),
+            subtitle = null,
+            initial = title,
+            actions = listOf(save to { name: String ->
+                if (name.isNotBlank() && name != title) MusicAccountPlaylists.rename(context, playlistId, name)
+                onDone()
+            }),
+            onDismiss = onDone
+        )
+        else -> MusicDeletePlaylistDialog(
+            onYouTube = true,
+            onDelete = {
+                MusicAccountPlaylists.delete(context, playlistId)
+                onDone()
+            },
+            onDismiss = onDone
+        )
     }
 }

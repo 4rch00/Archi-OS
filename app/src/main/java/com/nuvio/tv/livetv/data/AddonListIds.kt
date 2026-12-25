@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.data
 
+import com.nuvio.tv.livetv.model.PlaylistSource
 import java.security.MessageDigest
 
 private const val MANIFEST_SUFFIX = "/manifest.json"
@@ -26,6 +27,17 @@ internal fun addonListId(addonUrl: String, catalogId: String, type: String?): St
     val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray(Charsets.UTF_8))
     return "addon_" + digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(32)
 }
+
+/** Whether [source] is the add-on catalog list for this add-on URL/type and catalog id. */
+internal fun isSameAddonCatalog(
+    source: PlaylistSource,
+    addonUrl: String,
+    type: String?,
+    catalogId: String
+): Boolean = source.isAddon &&
+    addonListBase(source.url) == addonListBase(addonUrl) &&
+    liveCatalogType(source.addonType) == liveCatalogType(type) &&
+    source.addonCatalog == catalogId
 
 /**
  * A playlist or guide id as a file name. Ids saved by earlier versions (or synced from another

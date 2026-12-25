@@ -25,6 +25,12 @@ private val Context.updateDataStore: DataStore<Preferences> by preferencesDataSt
     }
 )
 
+data class DownloadedUpdate(
+    val tag: String,
+    val apkPath: String,
+    val sha256: String?
+)
+
 internal fun Context.updateStoreForSetupSync(): DataStore<Preferences>? = updateDataStore
 
 @Singleton
@@ -40,6 +46,7 @@ class UpdatePreferences @Inject constructor(
     private val autoInstallEnabledKey = booleanPreferencesKey("auto_install_enabled")
     private val downloadedTagKey = stringPreferencesKey("downloaded_release_tag")
     private val downloadedApkPathKey = stringPreferencesKey("downloaded_apk_path")
+    private val downloadedSha256Key = stringPreferencesKey("downloaded_apk_sha256")
     private val autoInstalledTagKey = stringPreferencesKey("auto_installed_release_tag")
     private val autoInstallNoticeEnabledKey = booleanPreferencesKey("auto_install_notice_enabled")
     private val optimizeDuringInstallKey = booleanPreferencesKey("optimize_during_install")
@@ -66,11 +73,15 @@ class UpdatePreferences @Inject constructor(
         prefs[autoInstallEnabledKey] ?: false
     }
 
-    /** Release tag and APK path of the update already downloaded, if any, so it survives the app being closed. */
-    val downloadedUpdate: Flow<Pair<String, String>?> = dataStore.data.map { prefs ->
+    /** Release tag, APK path and trusted digest of the update already downloaded, if any. */
+    val downloadedUpdate: Flow<DownloadedUpdate?> = dataStore.data.map { prefs ->
         val tag = prefs[downloadedTagKey]
         val path = prefs[downloadedApkPathKey]
-        if (tag != null && path != null) tag to path else null
+        if (tag != null && path != null) {
+            DownloadedUpdate(tag, path, prefs[downloadedSha256Key])
+        } else {
+            null
+        }
     }
 
     /** Release the idle job last installed without asking, so the next launch can say the app was updated. */
@@ -135,14 +146,16 @@ class UpdatePreferences @Inject constructor(
         }
     }
 
-    suspend fun setDownloadedUpdate(tag: String?, apkPath: String?) {
+    suspend fun setDownloadedUpdate(tag: String?, apkPath: String?, sha256: String? = null) {
         dataStore.edit { prefs ->
             if (tag == null || apkPath == null) {
                 prefs.remove(downloadedTagKey)
                 prefs.remove(downloadedApkPathKey)
+                prefs.remove(downloadedSha256Key)
             } else {
                 prefs[downloadedTagKey] = tag
                 prefs[downloadedApkPathKey] = apkPath
+                if (sha256 == null) prefs.remove(downloadedSha256Key) else prefs[downloadedSha256Key] = sha256
             }
         }
     }

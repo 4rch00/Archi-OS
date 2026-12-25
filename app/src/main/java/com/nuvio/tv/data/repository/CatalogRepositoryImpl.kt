@@ -204,7 +204,11 @@ class CatalogRepositoryImpl @Inject constructor(
             posterPattern, enabledScreens.joinToString(","), posterScreen
         )
         val cached = if (forceRefresh) null else readCatalogCache(cacheKey)
-        val cachedRow = cached?.row
+        // A poster lookup collects only the first answer. Replaying an old empty search
+        // would prevent revalidation and keep renewing the negative cache indefinitely.
+        val cachedRow = cached?.row?.takeUnless {
+            it.items.isEmpty() && !extraArgs["search"].isNullOrBlank()
+        }
         val staleRow = cachedRow
         if (cached != null && staleRow != null && System.currentTimeMillis() - cached.atMs < CATALOG_CACHE_TTL_MS) {
             emit(NetworkResult.Success(staleRow))

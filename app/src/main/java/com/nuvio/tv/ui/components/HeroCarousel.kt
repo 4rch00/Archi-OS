@@ -565,6 +565,7 @@ internal fun HeroCarouselBackdrop(
     ) {
         AsyncImage(
             model = backgroundModel,
+            onSuccess = com.nuvio.tv.ui.components.homeArtworkListener(hero = true),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,

@@ -29,6 +29,8 @@ public class YouTubeAccountManager {
     private static final long ACCOUNTS_LIST_RETRY_DELAY_MS = 1_500;
     private static YouTubeAccountManager sInstance;
     private boolean mStorageSynced;
+    /** The saved accounts have been read into {@link #mAccounts}, or replaced by an import. */
+    private boolean mRestored;
     private final YouTubeSignInService mSignInService;
     private final WeakHashSet<OnAccountChange> mListeners = new WeakHashSet<>();
     /**
@@ -248,14 +250,21 @@ public class YouTubeAccountManager {
 
     /**
      * The accounts as one string that {@link #importAccounts(String)} can load again. Lets the app keep several
-     * separate sets of signed-in accounts and switch the engine between them.
+     * separate sets of signed-in accounts and switch the engine between them.<br/>
+     * With no accounts this is a blank string, not an empty one: {@link Helpers#mergeArray} writes an empty array as a
+     * space. Reads the saved accounts first if that hasn't happened yet, so a call early in a launch is never empty by
+     * accident.
      */
     public synchronized String exportAccounts() {
+        restoreOnce();
+
         return Helpers.mergeArray(mAccounts.toArray());
     }
 
     /** Replaces every account with the set in [data] (from {@link #exportAccounts()}; null or empty means none). */
     public synchronized void importAccounts(String data) {
+        // A restore that is still waiting to run must not put the previous set back over this one.
+        mRestored = true;
         mAccounts.clear();
 
         if (data != null && !data.isEmpty()) {
@@ -266,6 +275,16 @@ public class YouTubeAccountManager {
 
         persistAccounts();
         onAccountChanged();
+    }
+
+    /** The restore runs on its own thread at launch, and any export may need it sooner. Whoever is first does it. */
+    private synchronized void restoreOnce() {
+        if (mRestored || GlobalPreferences.sInstance == null) {
+            return;
+        }
+
+        restoreAccounts();
+        mRestored = true;
     }
 
     private void restoreAccounts() {
@@ -306,7 +325,7 @@ public class YouTubeAccountManager {
     }
 
     public void init() {
-        restoreAccounts();
+        restoreOnce();
     }
 
     public void addOnAccountChange(OnAccountChange listener) {

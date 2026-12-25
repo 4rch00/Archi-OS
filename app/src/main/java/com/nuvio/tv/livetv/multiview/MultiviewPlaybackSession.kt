@@ -12,7 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -20,14 +19,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.AudioCapabilities
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.player.LiveStreamFormats
+import com.nuvio.tv.livetv.player.LiveTvPlaybackController
 import com.nuvio.tv.livetv.stalker.StalkerGateway
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -76,14 +71,15 @@ data class MultiviewState(
 )
 
 /**
- * Screen-owned live playback. Stop and release LiveTvPlaybackController before constructing
- * this session. Call onForeground/onBackground with the screen lifecycle and release on exit.
+ * Screen-owned live playback. An existing live channel can join the session without tuning.
+ * Call onForeground/onBackground with the screen lifecycle and release on exit.
  * A background session retains channel choices only, so returning starts fresh at the live edge.
  */
 @OptIn(UnstableApi::class)
 @MainThread
 class MultiviewPlaybackSession(
     context: Context,
+    private val live: LiveTvPlaybackController,
     initialLayout: MultiviewLayout = MultiviewLayout.TWO,
     private val mayPlayChannel: (LiveChannel) -> Boolean = { true },
     /** The Live TV "Auto-reconnect" setting: a pane whose stream drops reconnects on its own. */
@@ -106,17 +102,52 @@ class MultiviewPlaybackSession(
     /** Channel key -> the channels already tried before switching to it (a run of backups). */
     private val backupTried = HashMap<String, Set<String>>()
     private val playbackDiagnostics = MultiviewPlaybackDiagnostics(LiveTvLoadReport::add)
+    private val focusState = MultiviewFocusState()
+
+    private var opening: LivePane? = null
+
+    // Pin the existing player across route disposal. The normal allowed-channel checks must
+    // still succeed before it is visible or audible. Never hold an unclaimed stream indefinitely.
+    internal fun offerLivePlayer(key: String?) = onMain {
+        if (key != null && live.canShareLivePlayer(key)) {
+            opening = LivePane(live, live.attach(), ::publishState)
+            mainHandler.postDelayed({ discardOpening() }, 2_500L)
+        } else live.releaseNow()
+    }
+
+    private fun discardOpening() {
+        opening?.release()
+        opening = null
+    }
 
     private val core = MultiviewSessionCore(
         initialLayout = initialLayout,
         totalBufferBytes = MultiviewBufferBudget.totalBytes(MemoryBudget.heapMb),
         audioFocus = AndroidMultiviewAudioFocus(appContext),
-        createPlayer = { _, bufferBytes, changed ->
-            AndroidMultiviewPanePlayer(appContext, bufferBytes, changed, autoReconnect, ::switchToBackup, playbackDiagnostics)
+        createPlayer = { paneId, bufferBytes, changed ->
+            AndroidMultiviewPanePlayer(
+                appContext, live, bufferBytes, changed, autoReconnect, ::switchToBackup,
+                playbackDiagnostics, paneId, focusState,
+            )
+        },
+        reusePlayer = { id, channel ->
+            val candidate = opening
+            if (id != 0 || candidate == null) null
+            else if (candidate.matches(channel)) {
+                opening = null
+                candidate
+            } else {
+                discardOpening()
+                null
+            }
         },
         onChanged = ::publishState,
         mayPlayChannel = mayPlayChannel,
         onSetupFailed = ::reportSetupFailure,
+        beforeFocusChange = { _, to ->
+            playbackDiagnostics.sample(transition = true, force = true)
+            focusState.focusedPane = to
+        },
     )
 
     /**
@@ -141,7 +172,7 @@ class MultiviewPlaybackSession(
 
     // Closing this subscription matters: sessions are short lived, unlike the single player.
     private val vpnSubscription = com.nuvio.vpn.android.VpnPlaybackProtection.observeSettings {
-        mainHandler.post { if (!released) core.restartPlayers() }
+        mainHandler.post { if (!released) { discardOpening(); core.restartPlayers() } }
     }
 
     // The VPN stopped carrying traffic and works again: panes that stalled or gave up start over.
@@ -157,12 +188,27 @@ class MultiviewPlaybackSession(
     fun setLayout(layout: MultiviewLayout) = onMain { core.setLayout(layout) }
     fun assignChannel(paneId: Int, channel: LiveChannel) = onMain { core.assignChannel(paneId, channel) }
     fun clearPane(paneId: Int) = onMain { core.clearPane(paneId) }
+    fun makePrimary(paneId: Int): Boolean {
+        checkMainThread()
+        return core.makePrimary(paneId)
+    }
     fun removePane(paneId: Int) = onMain { core.removePane(paneId) }
     fun focusPane(paneId: Int) = onMain { core.focusPane(paneId) }
     fun retryPane(paneId: Int) = onMain { core.retryPane(paneId) }
     fun validateAllowedChannels(allowed: List<LiveChannel>) = onMain { core.validateAllowedChannels(allowed) }
     fun onForeground() = onMain { core.onForeground() }
-    fun onBackground() = onMain { core.onBackground() }
+    fun onBackground() = onMain { discardOpening(); core.onBackground() }
+
+    internal fun returnPane(): Int? = core.returnPane()
+
+    /** Relinquish audio focus and close the other streams before returning the selected one. */
+    internal fun finish(id: Int?) {
+        checkMainThread()
+        val channel = id?.let(core::channelAt)
+        val selected = id?.let(core::takeForSingle) as? VideoPane
+        release()
+        if (selected != null && (channel == null || !selected.continueSingle(live, channel))) selected.release()
+    }
 
     /** Called by a pane whose stream keeps failing: play a backup there; false when there is none. */
     private fun switchToBackup(player: MultiviewPanePlayer, failed: LiveChannel): Boolean {
@@ -182,9 +228,9 @@ class MultiviewPlaybackSession(
         LiveTvLoadReport.add("Multiview: ${failed.name} won't play: switched P${paneId + 1} to ${backup.name} (${backup.group})")
         // Not from inside the failing player's own callback: it is released by the switch.
         mainHandler.post {
-            if (!released && core.playerAt(paneId) === player && core.channelAt(paneId)?.key == failed.key) {
-                core.assignChannel(paneId, backup)
-            }
+            if (released) return@post
+            val currentPane = (0 until core.layout.paneCount).firstOrNull { core.playerAt(it) === player } ?: return@post
+            if (core.channelAt(currentPane)?.key == failed.key) core.assignChannel(currentPane, backup)
         }
         return true
     }
@@ -197,6 +243,7 @@ class MultiviewPlaybackSession(
         vpnRecovery.close()
         heatWatch.close()
         mainHandler.removeCallbacksAndMessages(null)
+        discardOpening()
         core.release()
     }
 
@@ -210,6 +257,9 @@ class MultiviewPlaybackSession(
     }
 
     private fun publishState() {
+        focusState.focusedPane = core.focusedPane
+        focusState.hasAudioFocus = core.hasAudioFocus
+        focusState.isForeground = core.isForeground
         _state.value = MultiviewState(
             layout = core.layout,
             focusedPane = core.focusedPane,
@@ -226,7 +276,7 @@ class MultiviewPlaybackSession(
                     id = id,
                     channelKey = channel?.key,
                     channelName = channel?.name,
-                    player = (core.playerAt(id) as? AndroidMultiviewPanePlayer)?.player,
+                    player = (core.playerAt(id) as? VideoPane)?.player,
                     isBuffering = playback.isBuffering,
                     isPlaying = playback.isPlaying,
                     error = playback.error,
@@ -247,15 +297,94 @@ private const val SMOOTHNESS_REPORT_MS = 60_000L
 
 private fun decodersOpen(): Int = MultiviewDecoderReport.openPlayers.count { it.videoDecoderCounters != null }
 
+/** Main-thread focus view shared with pane diagnostic snapshots. */
+private class MultiviewFocusState {
+    var focusedPane = 0
+    var hasAudioFocus = false
+    var isForeground = false
+}
+
+// Single-player continuity across Multi-view contributed by ghbarker (2026) for Nuvio + IPTV.
+private interface VideoPane : MultiviewPanePlayer {
+    val player: ExoPlayer
+    fun continueSingle(live: LiveTvPlaybackController, selected: LiveChannel): Boolean
+}
+
+private fun Player.canContinue() = playerError == null &&
+    (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
+
+// The single player still owns its original source, including any rolling rewind buffer.
+// Only the presentation and the authority to grant audio move to the grid.
+@OptIn(UnstableApi::class)
+private class LivePane(
+    private val owner: LiveTvPlaybackController,
+    override val player: ExoPlayer,
+    private val changed: () -> Unit,
+) : VideoPane, Player.Listener {
+    private val originalTracks = player.trackSelectionParameters
+    private val originalVolume = player.volume
+    private var audible: Boolean? = null
+
+    init {
+        player.volume = 0f
+        owner.setPaneBudget(MultiviewBufferBudget.bytesPerPane(MultiviewBufferBudget.totalBytes(MemoryBudget.heapMb)))
+        player.setAudioAttributes(player.audioAttributes, false)
+        player.addListener(this)
+    }
+
+    fun matches(channel: LiveChannel) = owner.player === player && owner.canShareLivePlayer(channel.key, channel)
+
+    override val playback get() = MultiviewPanePlayback(
+        isBuffering = player.playbackState == Player.STATE_BUFFERING,
+        isPlaying = player.isPlaying,
+        error = owner.state.value.error,
+    )
+
+    override fun onEvents(player: Player, events: Player.Events) = changed()
+    override fun prepare(channel: LiveChannel) = error("Live stream is already prepared")
+    override fun setPlaying(playing: Boolean) { player.playWhenReady = playing }
+    override fun setAudible(audible: Boolean) {
+        if (this.audible == audible) return
+        this.audible = audible
+        player.volume = 0f
+        player.trackSelectionParameters = originalTracks.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !audible)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .setMaxVideoSize(if (audible) 1280 else 960, if (audible) 720 else 540)
+            .build()
+        if (audible) player.volume = originalVolume
+    }
+
+    override fun continueSingle(live: LiveTvPlaybackController, selected: LiveChannel): Boolean {
+        if (live !== owner || live.player !== player || !owner.resumeSharedChannel(selected)) return false
+        player.removeListener(this)
+        player.trackSelectionParameters = originalTracks
+        player.setAudioAttributes(player.audioAttributes, true)
+        player.volume = originalVolume
+        player.play()
+        owner.detach()
+        return true
+    }
+
+    override fun release() {
+        player.removeListener(this)
+        if (owner.player === player) owner.releaseNow()
+        owner.detach()
+    }
+}
+
 @OptIn(UnstableApi::class)
 private class AndroidMultiviewPanePlayer(
     context: Context,
+    private val live: LiveTvPlaybackController,
     bufferBytes: Int,
     private val onChanged: () -> Unit,
     private val autoReconnect: () -> Boolean,
     private val switchToBackup: (MultiviewPanePlayer, LiveChannel) -> Boolean,
     private val diagnostics: MultiviewPlaybackDiagnostics,
-) : MultiviewPanePlayer {
+    private val paneId: Int,
+    private val focusState: MultiviewFocusState,
+) : VideoPane {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var resolveJob: Job? = null
@@ -278,12 +407,35 @@ private class AndroidMultiviewPanePlayer(
     private var formatGuess = 0
     private var diagnosticUrl: String? = null
     private var diagnosticReader: MultiviewPlaybackDiagnostics.Reader? = null
+    private var response: com.nuvio.tv.livetv.player.DirectTsHandoff? = null
+    private var resolved: LiveChannel? = null
+    private var resolvedMime: String? = null
+    @Volatile private var lastFrameAtMs: Long? = null
+    @Volatile private var lastDecoderName: String? = null
+    private var surfaceKind: String = "?"
+    private var surfaceToken: Any = Any()
+    private val frameMetadataListener = object : androidx.media3.exoplayer.video.VideoFrameMetadataListener {
+        override fun onVideoFrameAboutToBeRendered(
+            presentationTimeUs: Long,
+            releaseTimeNs: Long,
+            format: androidx.media3.common.Format,
+            mediaFormat: android.media.MediaFormat?,
+        ) {
+            if (!released) lastFrameAtMs = SystemClock.elapsedRealtime()
+        }
+    }
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (!released) {
                 diagnosticReader?.stateChanged(player.playbackState, player.playWhenReady, player.isPlaying)
                 onChanged()
             }
+        }
+
+        override fun onSurfaceSizeChanged(width: Int, height: Int) {
+            if (released) return
+            surfaceToken = Any()
+            lastFrameAtMs = null
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -495,6 +647,8 @@ private class AndroidMultiviewPanePlayer(
             initializationDurationMs: Long,
         ) {
             if (released) return
+            lastDecoderName = decoderName
+            lastFrameAtMs = null
             val ch = channel ?: return
             val f = player.videoFormat
             val key = "${ch.key}|$decoderName|${f?.sampleMimeType}|${f?.width}x${f?.height}|${f?.colorInfo}"
@@ -506,42 +660,8 @@ private class AndroidMultiviewPanePlayer(
         }
     }
 
-    private val renderers = object : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(
-            context: Context,
-            enableFloatOutput: Boolean,
-            enableAudioTrackPlaybackParams: Boolean,
-        ): AudioSink = DefaultAudioSink.Builder(context)
-            // Compressed passthrough can ignore volume; decode to PCM so mute remains effective.
-            .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
-            .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            // Offload is already off unless asked for. Don't switch it off here: that call only
-            // exists on Android 10 and up, and on older TVs it stopped every pane from starting.
-            .build()
-    }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        .setEnableDecoderFallback(true)
-        .apply { if (MultiviewVideoWindows.feedFrameByFrame) forceDisableMediaCodecAsynchronousQueueing() }
-
-    val player: ExoPlayer = ExoPlayer.Builder(context, renderers)
-        .setLoadControl(
-            DefaultLoadControl.Builder()
-                // The same amount ahead at all times (lower and upper mark equal), so each pane
-                // fetches its stream at a steady pace instead of in big bursts. With 12-30 s ahead,
-                // four panes kept refilling at full speed together and the box fell behind showing
-                // them (a slide show, worse on a fast connection). 8 s still rides out small hiccups.
-                .setBufferDurationsMs(8_000, 8_000, 1_000, 2_000)
-                .setBackBuffer(0, false)
-                .setTargetBufferBytes(bufferBytes)
-                .setPrioritizeTimeOverSizeThresholds(false)
-                .build(),
-        )
-        .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-            /* handleAudioFocus = */ false,
-        )
-        .build()
+    private val buffer = live.newLiveBuffer()
+    override val player: ExoPlayer = live.buildPanePlayer(buffer, bufferBytes)
         .apply {
             volume = 0f
             playWhenReady = false
@@ -562,6 +682,7 @@ private class AndroidMultiviewPanePlayer(
                 .build()
             addListener(listener)
             addAnalyticsListener(decoderReport)
+            setVideoFrameMetadataListener(frameMetadataListener)
             MultiviewVideoWindows.reportOnce()
             MultiviewDecoderReport.openPlayers += this
         }
@@ -589,6 +710,10 @@ private class AndroidMultiviewPanePlayer(
         diagnosticReader?.close()
         diagnosticReader = diagnostics.register(::diagnosticSnapshot)
         diagnosticUrl = if (channel.stalkerRef == null) channel.url else null
+        lastFrameAtMs = null
+        lastDecoderName = null
+        surfaceKind = if (MultiviewVideoWindows.inVideoWindow(channel.drm != null)) "window" else "texture"
+        surfaceToken = Any()
         reconnectJob?.cancel()
         reconnectJob = null
         reconnectAttempt = 0
@@ -677,19 +802,22 @@ private class AndroidMultiviewPanePlayer(
 
     private fun prepareResolved(channel: LiveChannel, policy: com.nuvio.tv.livetv.stalker.StalkerMediaPolicy? = null, mimeType: String? = null) {
         diagnosticUrl = channel.url
-        player.setMediaSource(
-            LiveTvMediaSourceBuilder(
-                drm = channel.drm,
-                bufferSize = "small",
-                observeCaptions = false,
-                strictDrm = true,
-                requireHttpSources = true,
-                forcedMime = mimeType,
-                stalkerPolicy = policy,
-                continuousTs = channel.sourceId != com.nuvio.tv.livetv.sports.SportsVideos.SOURCE_ID &&
-                    channel.sourceId != com.nuvio.tv.livetv.sports.SportsAddonSource.SOURCE_ID,
-            ).build(channel.url, channel.headers, isLive = true),
-        )
+        resolved = channel
+        resolvedMime = mimeType
+        response = live.paneHandoff(channel, mimeType)
+        val media = LiveTvMediaSourceBuilder(
+            trackProgressiveHttp = response?.let { it::wrap },
+            drm = channel.drm,
+            bufferSize = "small",
+            observeCaptions = false,
+            strictDrm = true,
+            requireHttpSources = true,
+            forcedMime = mimeType,
+            stalkerPolicy = policy,
+            continuousTs = channel.sourceId != com.nuvio.tv.livetv.sports.SportsVideos.SOURCE_ID &&
+                channel.sourceId != com.nuvio.tv.livetv.sports.SportsAddonSource.SOURCE_ID,
+        ).build(channel.url, channel.headers, isLive = true)
+        player.setMediaSource(live.withAudioSync(media, channel.key))
         player.prepare()
     }
 
@@ -714,19 +842,34 @@ private class AndroidMultiviewPanePlayer(
         player.playWhenReady = playing && error == null
     }
 
-    override fun release() {
-        if (released) return
+    override fun continueSingle(live: LiveTvPlaybackController, selected: LiveChannel): Boolean {
+        if (selected != channel || live !== this.live) return false
+        val playing = resolved ?: return false
+        if (released || resolving || reconnecting || error != null || !player.canContinue()) return false
+        unlink()
+        live.continueFromPane(player, selected, playing, mediaPolicy, resolvedMime, buffer, response)
+        mediaPolicy = null
+        return true
+    }
+
+    private fun unlink() {
         released = true
         diagnosticReader?.close()
         diagnosticReader = null
         player.removeAnalyticsListener(decoderReport)
+        player.clearVideoFrameMetadataListener(frameMetadataListener)
         MultiviewDecoderReport.openPlayers -= player
         generation++
         reconnectJob?.cancel()
         scope.cancel()
+        player.removeListener(listener)
+    }
+
+    override fun release() {
+        if (released) return
+        unlink()
         mediaPolicy?.retire()
         mediaPolicy = null
-        player.removeListener(listener)
         player.volume = 0f
         player.playWhenReady = false
         player.stop()
@@ -737,10 +880,27 @@ private class AndroidMultiviewPanePlayer(
     private fun diagnosticSnapshot(): MultiviewPlaybackDiagnostics.Snapshot {
         val counters = player.videoDecoderCounters
         counters?.ensureUpdated()
+        val format = player.videoFormat
+        val surfaceSize = player.surfaceSize
+        val audioSelected = !player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO)
         return MultiviewPlaybackDiagnostics.Snapshot(
             player.playbackState, player.playWhenReady, player.isPlaying, player.totalBufferedDuration,
             counters, counters?.renderedOutputBufferCount, counters?.droppedBufferCount,
             VpnPlaybackDiagnostics.playbackSample(diagnosticUrl.orEmpty()),
+            positionMs = player.currentPosition.takeIf { it != C.TIME_UNSET && it >= 0L },
+            lastFrameAtMs = lastFrameAtMs,
+            decoderName = lastDecoderName,
+            decoderMode = MultiviewVideoWindows.codecQueueingMode,
+            videoWidth = format?.width?.takeIf { it > 0 },
+            videoHeight = format?.height?.takeIf { it > 0 },
+            surfaceKind = surfaceKind,
+            surfaceWidth = surfaceSize.width.takeIf { it > 0 },
+            surfaceHeight = surfaceSize.height.takeIf { it > 0 },
+            surfaceId = surfaceToken,
+            audioSelected = audioSelected,
+            focused = focusState.focusedPane == paneId,
+            hasAudioFocus = focusState.hasAudioFocus,
+            foreground = focusState.isForeground,
         )
     }
 }

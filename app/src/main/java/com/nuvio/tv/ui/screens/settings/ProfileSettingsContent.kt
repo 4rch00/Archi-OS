@@ -25,6 +25,7 @@ import com.nuvio.tv.R
 internal fun ProfileSettingsContent(
     onManageProfiles: () -> Unit,
     initialFocusRequester: FocusRequester? = null,
+    onOpenStats: () -> Unit = {},
     insightsViewModel: ProfileInsightsViewModel = hiltViewModel()
 ) {
     val insights by insightsViewModel.insights.collectAsState()
@@ -49,6 +50,11 @@ internal fun ProfileSettingsContent(
                     } else {
                         Modifier
                     }
+                )
+                SettingsActionRow(
+                    title = stringResource(R.string.profile_stats_open),
+                    subtitle = stringResource(R.string.profile_stats_open_hint),
+                    onClick = onOpenStats
                 )
             }
         }

@@ -13,9 +13,15 @@ internal object BrowseService2Wrapper: BrowseService2() {
         val subscriptions = super.getSubscriptions()
 
         if (subscriptions == null || subscriptions.isEmpty) {
-            val channelIds = ChannelGroupServiceImpl.getSubscribedChannelIds()
+            val remoteIds = runCatching { super.getSubscribedChannels() }.getOrNull()
+                ?.mediaItems.orEmpty().mapNotNull { it?.channelId }
+                .filter { it.startsWith("UC") }
+            val channelIds = remoteIds.ifEmpty {
+                ChannelGroupServiceImpl.getSubscribedChannelIds()?.toList().orEmpty()
+            }.filter { it.startsWith("UC") }.distinct()
+            if (channelIds.isEmpty()) return null
 
-            return channelIds?.let { RssService.getFeed(*it, type = MediaGroup.TYPE_SUBSCRIPTIONS) }
+            return RssService.getFeed(*channelIds.toTypedArray(), type = MediaGroup.TYPE_SUBSCRIPTIONS)
         }
 
         return subscriptions

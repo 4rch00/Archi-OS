@@ -245,6 +245,9 @@ class SportsMediaProbeTest {
             }
             assertEquals(SportsProbeStatus.UNVERIFIED, observed.status)
             assertTrue("Total deadline waited for a fresh media timeout", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 1_500)
+            // The tracking wrapper runs on Media3's loader thread, outside the
+            // cancelled HTTP session. Keep the deadline above independent of teardown.
+            withTimeout(2_000) { while (active.get() != 0) delay(10) }
             assertEquals(0, active.get())
             assertEquals(1, requests.size)
         }

@@ -1,18 +1,21 @@
 package com.nuvio.tv.updater
 
 import android.content.Context
+import android.util.Log
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.updater.model.AppUpdate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** One in-flight update download, wherever it was started (the card or the background job). */
 data class UpdateDownloadProgress(
@@ -46,25 +49,40 @@ class UpdateDownloadStore @Inject constructor(
     val progress: StateFlow<UpdateDownloadProgress?> = _progress.asStateFlow()
 
     fun destinationFor(update: AppUpdate): File {
-        val safeName = update.assetName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val sanitized = update.assetName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = sanitized.takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "update.apk"
         return File(updatesDir, safeName)
     }
 
-    /** Returns the already downloaded APK for this release, or null when it is missing or incomplete. */
+    /** Returns the already downloaded APK for this release, or null when missing, incomplete or tampered. */
     suspend fun downloadedFileFor(update: AppUpdate): File? {
-        val (tag, path) = updatePreferences.downloadedUpdate.first() ?: return null
-        if (tag != update.tag) return null
-        val file = File(path)
+        val pending = updatePreferences.downloadedUpdate.first() ?: return null
+        if (pending.tag != update.tag) return null
+        val file = File(pending.apkPath)
         val expectedSize = update.assetSizeBytes
-        return file.takeIf { it.exists() && (expectedSize == null || it.length() == expectedSize) }
+        if (!file.isFile || (expectedSize != null && file.length() != expectedSize)) return null
+        val expectedSha = update.assetSha256 ?: pending.sha256 ?: return null
+        return verifyFileSha256(file, expectedSha)
     }
 
-    /** Returns the downloaded APK when it is for a version newer than the installed one. */
+    /** Returns the downloaded APK when it is newer than the installed one and still matches its digest. */
     suspend fun pendingInstall(): Pair<String, File>? {
-        val (tag, path) = updatePreferences.downloadedUpdate.first() ?: return null
-        val file = File(path)
-        if (!file.exists() || !VersionUtils.isRemoteNewer(tag, BuildConfig.VERSION_NAME)) return null
-        return tag to file
+        val pending = updatePreferences.downloadedUpdate.first() ?: return null
+        val file = File(pending.apkPath)
+        if (!file.isFile || !VersionUtils.isRemoteNewer(pending.tag, BuildConfig.VERSION_NAME)) return null
+        val verified = verifyFileSha256(file, pending.sha256) ?: return null
+        val packageCheck = UpdateApkVerifier.verify(context, verified)
+        if (packageCheck.isFailure) {
+            Log.w(TAG, "Pending update failed verification: ${packageCheck.exceptionOrNull()?.message}")
+            return null
+        }
+        return pending.tag to verified
+    }
+
+    private suspend fun verifyFileSha256(file: File, expected: String?): File? {
+        val normalized = Checksum.fromDigest(expected) ?: return null
+        val actual = withContext(Dispatchers.IO) { Checksum.sha256(file) } ?: return null
+        return file.takeIf { Checksum.matches(normalized, actual) }
     }
 
     suspend fun download(
@@ -84,7 +102,7 @@ class UpdateDownloadStore @Inject constructor(
                 onProgress(downloaded, total)
             }.onSuccess { file ->
                 updatesDir.listFiles()?.filter { it != file }?.forEach { it.delete() }
-                updatePreferences.setDownloadedUpdate(update.tag, file.absolutePath)
+                updatePreferences.setDownloadedUpdate(update.tag, file.absolutePath, update.assetSha256)
             }
         } finally {
             _progress.value = null
@@ -93,12 +111,101 @@ class UpdateDownloadStore @Inject constructor(
 
     /** Drops the downloaded APK once it is installed, outdated, or no longer wanted. */
     suspend fun clear() {
+        downloadMutex.withLock {
+            clearLocked()
+        }
+    }
+
+    private suspend fun clearLocked() {
         updatesDir.deleteRecursively()
-        updatePreferences.setDownloadedUpdate(null, null)
+        updatePreferences.setDownloadedUpdate(null, null, null)
     }
 
     suspend fun clearIfInstalled() {
-        val (tag, _) = updatePreferences.downloadedUpdate.first() ?: return
-        if (!VersionUtils.isRemoteNewer(tag, BuildConfig.VERSION_NAME)) clear()
+        downloadMutex.withLock {
+            val pending = updatePreferences.downloadedUpdate.first()
+            if (pending == null) {
+                removeStaleFiles(updatesDir, null)
+                return@withLock
+            }
+            when (pendingCleanupAction(pending.tag, BuildConfig.VERSION_NAME)) {
+                PendingCleanupAction.UNRESOLVED -> {
+                    Log.w(TAG, "Keeping pending update: version metadata could not be resolved")
+                    return@withLock
+                }
+                PendingCleanupAction.CLEAR -> {
+                    clearLocked()
+                    return@withLock
+                }
+                PendingCleanupAction.KEEP -> Unit
+            }
+            val active = runCatching {
+                val file = File(pending.apkPath).canonicalFile
+                val dir = updatesDir.canonicalFile
+                file.takeIf { it.path.startsWith(dir.path + File.separator) }
+            }.getOrNull()
+            if (active == null || !active.exists()) {
+                Log.w(TAG, "Keeping update files: pending apk path could not be resolved")
+                return@withLock
+            }
+            removeStaleFiles(updatesDir, active.absolutePath)
+        }
+    }
+
+    /**
+     * Removes APKs left over from an update that has already been installed, an abandoned
+     * download, or a file no longer referenced by [UpdatePreferences]. The active pending APK
+     * (if still newer and present) is kept.
+     */
+    private suspend fun removeStaleFiles(dir: File, activePath: String?) = withContext(Dispatchers.IO) {
+        // A path that was supplied but cannot be resolved means the active file's identity is
+        // unknown. Deleting anything in that state could remove a pending/interrupted install.
+        if (activePath != null && runCatching { File(activePath).canonicalFile }.getOrNull() == null) {
+            return@withContext
+        }
+        val stale = staleUpdateFiles(dir, activePath)
+        var freed = 0L
+        var removed = 0
+        stale.forEach { file ->
+            val size = if (file.isDirectory) {
+                file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            } else {
+                file.length()
+            }
+            if (runCatching { file.deleteRecursively() }.getOrDefault(false)) {
+                freed += size
+                removed++
+            }
+        }
+        if (removed > 0) {
+            Log.i(TAG, "Removed $removed stale update file(s) (${freed / (1024 * 1024)} MB)")
+        }
+    }
+
+    internal enum class PendingCleanupAction { KEEP, CLEAR, UNRESOLVED }
+
+    internal companion object {
+        private const val TAG = "UpdateDownload"
+
+        internal fun pendingCleanupAction(tag: String, installedVersion: String): PendingCleanupAction {
+            val remote = VersionUtils.parse(tag) ?: return PendingCleanupAction.UNRESOLVED
+            val installed = VersionUtils.parse(installedVersion) ?: return PendingCleanupAction.UNRESOLVED
+            return if (remote > installed) PendingCleanupAction.KEEP else PendingCleanupAction.CLEAR
+        }
+
+        internal fun staleUpdateFiles(dir: File, activePath: String?): List<File> {
+            val children = dir.listFiles()?.toList().orEmpty()
+            if (activePath == null) {
+                return children.filter { file ->
+                    runCatching { file.canonicalFile }.getOrNull() != null
+                }
+            }
+            val keep = runCatching { File(activePath).canonicalFile }.getOrNull()
+                ?: return emptyList()
+            return children.filter { file ->
+                val canonical = runCatching { file.canonicalFile }.getOrNull() ?: return@filter false
+                canonical != keep
+            }
+        }
     }
 }

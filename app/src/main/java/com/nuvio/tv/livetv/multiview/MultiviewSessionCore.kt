@@ -6,9 +6,9 @@ import com.nuvio.tv.livetv.model.LiveChannel
  * Keep ONE..FOUR first and in this order: code that wants "the layout with N panes" takes the
  * first entry with that count. The others are alternative arrangements with the same count.
  */
-enum class MultiviewLayout(val paneCount: Int) {
-    ONE(1), TWO(2), THREE(3), FOUR(4),
-    TWO_STACKED(2), THREE_WIDE_TOP(3), THREE_BIG_LEFT(3), FOUR_WIDE_TOP(4)
+enum class MultiviewLayout(val paneCount: Int, val hasLargePrimary: Boolean = false) {
+    ONE(1), TWO(2), THREE(3, true), FOUR(4),
+    TWO_STACKED(2), THREE_WIDE_TOP(3, true), THREE_BIG_LEFT(3, true), FOUR_WIDE_TOP(4, true)
 }
 
 /** Download-ahead targets share one budget, including empty/hidden slots. */
@@ -55,6 +55,10 @@ internal class MultiviewSessionCore(
     private val mayPlayChannel: (LiveChannel) -> Boolean = { true },
     /** A pane that couldn't even be set up: the reason goes to the report instead of being lost. */
     private val onSetupFailed: (Int, LiveChannel, Exception) -> Unit = { _, _, _ -> },
+    /** Called on the main thread immediately before a focus change mutes or rearms panes. */
+    private val beforeFocusChange: (from: Int, to: Int) -> Unit = { _, _ -> },
+    /** An already prepared live player offered for the primary pane. */
+    private val reusePlayer: (Int, LiveChannel) -> MultiviewPanePlayer? = { _, _ -> null },
 ) {
     var layout: MultiviewLayout = initialLayout
         private set
@@ -80,6 +84,8 @@ internal class MultiviewSessionCore(
 
     fun setLayout(value: MultiviewLayout) {
         if (released || layout == value) return
+        val nextFocus = focusedPane.coerceAtMost(value.paneCount - 1)
+        if (nextFocus != focusedPane) beforeFocusChange(focusedPane, nextFocus)
         muteAll()
         if (value.paneCount < layout.paneCount) {
             for (id in value.paneCount until layout.paneCount) {
@@ -89,7 +95,7 @@ internal class MultiviewSessionCore(
             }
         }
         layout = value
-        focusedPane = focusedPane.coerceAtMost(value.paneCount - 1)
+        focusedPane = nextFocus
         reconcileAudioFocus()
         applyPlaybackAndSound()
         onChanged()
@@ -119,11 +125,39 @@ internal class MultiviewSessionCore(
         onChanged()
     }
 
+    /** Move both stream owners together so swapping panes keeps their decoders and buffers. */
+    fun makePrimary(paneId: Int): Boolean {
+        if (released || !layout.hasLargePrimary || paneId !in 1 until layout.paneCount) return false
+        val channel = channels[paneId] ?: return false
+        if (!isChannelAllowed(channel)) return false
+        channels.swapWithPrimary(paneId)
+        players.swapWithPrimary(paneId)
+        setupErrors.swapWithPrimary(paneId)
+        if (focusedPane != 0 || !hasAudioFocus) focusPane(0)
+        else {
+            applyPlaybackAndSound()
+            onChanged()
+        }
+        return true
+    }
+
+    private fun <T> Array<T>.swapWithPrimary(paneId: Int) {
+        val selected = this[paneId]
+        this[paneId] = this[0]
+        this[0] = selected
+    }
+
     /** Remove this slot, retaining every other player's stream, decoder and buffer ownership. */
     fun removePane(paneId: Int) {
         if (released || !isVisible(paneId) || layout.paneCount <= 1) return
-        muteAll()
         val last = layout.paneCount - 1
+        val nextFocus = when {
+            focusedPane > paneId -> focusedPane - 1
+            focusedPane == paneId -> paneId.coerceAtMost(last - 1)
+            else -> focusedPane
+        }
+        if (nextFocus != focusedPane) beforeFocusChange(focusedPane, nextFocus)
+        muteAll()
         releasePane(paneId)
         for (id in paneId until last) {
             channels[id] = channels[id + 1]
@@ -135,11 +169,7 @@ internal class MultiviewSessionCore(
         players[last] = null
         setupErrors[last] = null
         layout = MultiviewLayout.entries.first { it.paneCount == last }
-        focusedPane = when {
-            focusedPane > paneId -> focusedPane - 1
-            focusedPane == paneId -> paneId.coerceAtMost(last - 1)
-            else -> focusedPane
-        }
+        focusedPane = nextFocus
         reconcileAudioFocus()
         applyPlaybackAndSound()
         onChanged()
@@ -149,6 +179,7 @@ internal class MultiviewSessionCore(
     fun focusPane(paneId: Int) {
         if (!isVisible(paneId) || released) return
         if (focusedPane == paneId && hasAudioFocus) return
+        if (focusedPane != paneId) beforeFocusChange(focusedPane, paneId)
         muteAll()
         focusedPane = paneId
         // Selecting a video is an explicit playback intent, including the already selected pane.
@@ -250,6 +281,27 @@ internal class MultiviewSessionCore(
         onChanged()
     }
 
+    /** The audio follows pane focus, independently of the pane being edited in the picker. */
+    fun returnPane(): Int? {
+        val visible = 0 until layout.paneCount
+        fun available(id: Int) = channels[id] != null && playbackAt(id).error == null
+        return focusedPane.takeIf { available(it) }
+            ?: visible.firstOrNull { available(it) && playbackAt(it).isPlaying }
+            ?: visible.firstOrNull { available(it) }
+            ?: visible.firstOrNull { channels[it] != null }
+    }
+
+    /** Remove one owner before release() silences and tears down the remaining panes. */
+    fun takeForSingle(id: Int): MultiviewPanePlayer? {
+        if (released || !isForeground || !isVisible(id)) return null
+        val channel = channels[id] ?: return null
+        if (!isChannelAllowed(channel) || playbackAt(id).error != null) return null
+        val player = players[id] ?: return null
+        players[id] = null
+        channels[id] = null
+        return player
+    }
+
     fun release() {
         if (released) return
         isForeground = false
@@ -278,6 +330,12 @@ internal class MultiviewSessionCore(
         }
         if (players[paneId] != null) return
         try {
+            // An existing broadcast is already prepared. Leave its decoder and buffer alone.
+            reusePlayer(paneId, channel)?.let {
+                players[paneId] = it
+                setupErrors[paneId] = null
+                return
+            }
             val player = createPlayer(
                 paneId, MultiviewBufferBudget.bytesPerPane(totalBufferBytes), onChanged,
             )

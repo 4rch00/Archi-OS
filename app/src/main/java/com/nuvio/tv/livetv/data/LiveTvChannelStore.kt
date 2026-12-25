@@ -31,15 +31,14 @@ class LiveTvChannelStore @Inject constructor(
     // Set up before [displayChannels]: that list starts being worked out on another thread as
     // soon as it is created, and used these while they were still unset (the app closed on
     // opening, now and then: "Null reference used for synchronization").
-    @Volatile private var cleanedFor: Pair<List<LiveChannel>, String>? = null
-    @Volatile private var cleanedCache: Map<String, String> = emptyMap()
+    private class Cleaned(val channels: List<LiveChannel>, val raw: String, val names: Map<String, String>)
+    @Volatile private var cleaned: Cleaned? = null
     // Channel name editor results by original name, for the current list of terms.
     private val memoLock = Any()
     @Volatile private var memoFor: String? = null
     private var memo: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
     private val memoFile by lazy { java.io.File(java.io.File(context.filesDir, "livetv"), "name_editor_cache.txt") }
     private var saveJob: kotlinx.coroutines.Job? = null
-
     /** Channels with the user's renames and renumbering applied. */
     val displayChannels: StateFlow<List<LiveChannel>> = combine(
         repository.channels,
@@ -50,8 +49,30 @@ class LiveTvChannelStore @Inject constructor(
         prefs.playlists.map { list -> list.filter { it.logoSource == "epg" }.mapTo(HashSet()) { it.id } as Set<String> }
             .distinctUntilChanged()
     ) { channels, user, s, epgLogos, preferEpg ->
-        withPickedLogos(withLogos(named(channels, user, s), epgLogos, preferEpg), user.channelLogos)
-    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+        val started = System.nanoTime()
+        val namedChannels = named(channels, user, s)
+        val namesDone = System.nanoTime()
+        val display = withPickedLogos(withLogos(namedChannels, epgLogos, preferEpg), user.channelLogos)
+        val logosDone = System.nanoTime()
+        val elapsed = (logosDone - started) / 1_000_000L
+        if (elapsed >= 500) com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
+            "Channel display preparation: ${display.size} channels in $elapsed ms " +
+                "(namesNumbersGroupsMs=${(namesDone - started) / 1_000_000L}, logosMs=${(logosDone - namesDone) / 1_000_000L})"
+        )
+        display
+    }.flowOn(BackgroundWork.channelIndexing).stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        scope.launch {
+            PlaybackMemory.compact.collect { compact ->
+                if (compact) synchronized(memoLock) {
+                    cleaned = null
+                    memoFor = null
+                    memo = java.util.concurrent.ConcurrentHashMap()
+                }
+            }
+        }
+    }
 
     /**
      * Each playlist's logo choice: "Prefer logos from playlist" keeps the playlist's own (the
@@ -90,9 +111,9 @@ class LiveTvChannelStore @Inject constructor(
             // channel has one, which stays the same when the name changes.
             // Only saved entries whose exact channel no longer exists are carried over, so two
             // channels sharing a tvg-id (ESPN and ESPN HD) never pick up each other's rename.
-            val currentKeys = channels.mapTo(HashSet()) { it.key }
-            val namesById = stableIndex(user.channelNames.filterKeys { it !in currentKeys })
-            val numbersById = stableIndex(user.channelNumbers.filterKeys { it !in currentKeys })
+            val namesById = missingById(channels, user.channelNames)
+            val numbersById = missingById(channels, user.channelNumbers)
+            val hasFallback = namesById.isNotEmpty() || numbersById.isNotEmpty()
             // Group names get the same cleaning when that's switched on. Worked out once per
             // distinct group name; a group you renamed yourself keeps your name.
             val cleanedGroups: Map<String, String> =
@@ -102,7 +123,7 @@ class LiveTvChannelStore @Inject constructor(
                     }
                 } else emptyMap()
             channels.map { c ->
-                val id = stableId(c.key)
+                val id = if (hasFallback) stableId(c.key) else null
                 val name = user.channelNames[c.key] ?: id?.let { namesById[it] }
                     ?: cleaned[c.key] ?: c.name
                 val number = user.channelNumbers[c.key] ?: id?.let { numbersById[it] } ?: c.number
@@ -120,30 +141,40 @@ class LiveTvChannelStore @Inject constructor(
 
     private fun cleanedNames(channels: List<LiveChannel>, raw: String, terms: List<String>): Map<String, String> {
         if (terms.isEmpty()) return emptyMap()
-        val key = cleanedFor
-        if (key != null && key.first === channels && key.second == raw) return cleanedCache
+        cleaned?.let { if (it.channels === channels && it.raw == raw) return it.names }
         // Each name is only worked out once: the results are kept by name (in memory and on
         // disk), so starting the app or a playlist update only cleans names it hasn't seen.
         // Prefixes the playlist puts on with only a space ("USA ESPN"): worked out per playlist.
-        val spaced = channels.groupBy { it.key.substringBefore('|') }.mapValues { (_, list) ->
-            com.nuvio.tv.livetv.model.ChannelNameEditor.spacePrefixes(list.map { it.name }, terms)
+        val spaced = channels.groupBy({ it.key.substringBefore('|') }, { it.name }).mapValues { (_, names) ->
+            com.nuvio.tv.livetv.model.ChannelNameEditor.spacePrefixes(names, terms)
+        }
+        val memoPrefixes = spaced.mapValues { (_, prefixes) ->
+            if (prefixes.isEmpty()) "" else prefixes.sorted().joinToString(",") + "\u0001"
         }
         val memoKey = raw + "|spaced:" + spaced.values.flatten().toSortedSet().joinToString(",")
         val memo = nameMemo(memoKey)
         var added = false
         val out = HashMap<String, String>(channels.size)
         channels.forEach { c ->
-            val sp = spaced[c.key.substringBefore('|')].orEmpty()
-            val memoName = if (sp.isEmpty()) c.name else sp.sorted().joinToString(",") + "\u0001" + c.name
+            val source = c.key.substringBefore('|')
+            val sp = spaced[source].orEmpty()
+            val prefix = memoPrefixes[source].orEmpty()
+            val memoName = if (prefix.isEmpty()) c.name else prefix + c.name
             val n = memo[memoName] ?: com.nuvio.tv.livetv.model.ChannelNameEditor.clean(c.name, terms, sp).also {
                 memo[memoName] = it
                 added = true
             }
             if (n != c.name) out[c.key] = n
         }
-        cleanedCache = out
-        cleanedFor = channels to raw
-        if (added) saveMemo(memoKey, channels)
+        synchronized(memoLock) {
+            if (!PlaybackMemory.compact.value) {
+                cleaned = Cleaned(channels, raw, out)
+                if (added) saveMemo(memoKey, channels)
+            } else if (this.memo === memo) {
+                memoFor = null
+                this.memo = java.util.concurrent.ConcurrentHashMap()
+            }
+        }
         return out
     }
 
@@ -166,8 +197,10 @@ class LiveTvChannelStore @Inject constructor(
                 }
             }
         }
-        memo = fresh
-        memoFor = raw
+        if (!PlaybackMemory.compact.value) {
+            memo = fresh
+            memoFor = raw
+        }
         fresh
     }
 
@@ -206,18 +239,25 @@ class LiveTvChannelStore @Inject constructor(
      */
     private fun withPickedLogos(channels: List<LiveChannel>, picked: Map<String, String>): List<LiveChannel> {
         if (picked.isEmpty()) return channels
-        val current = channels.mapTo(HashSet()) { it.key }
-        val byId = stableIndex(picked.filterKeys { it !in current })
+        val byId = missingById(channels, picked)
         return channels.map { c ->
-            val logo = picked[c.key] ?: stableId(c.key)?.let { byId[it] }
+            val logo = picked[c.key] ?: if (byId.isEmpty()) null else stableId(c.key)?.let { byId[it] }
             if (logo == null || logo == c.logo) c
             else c.copy(logo = logo, logoBackup = c.logo?.takeIf { it.isNotBlank() } ?: c.logoBackup)
         }
     }
 
-    private fun <T> stableIndex(byKey: Map<String, T>): Map<String, T> {
+    // Only missing edits need a fallback. Preserve edit order when two old names
+    // share a guide id, without allocating one hash entry per playlist channel.
+    private fun <T> missingById(channels: List<LiveChannel>, edits: Map<String, T>): Map<String, T> {
+        if (edits.isEmpty()) return emptyMap()
+        val missing = LinkedHashMap(edits)
+        for (channel in channels) {
+            missing.remove(channel.key)
+            if (missing.isEmpty()) return emptyMap()
+        }
         val out = HashMap<String, T>()
-        byKey.forEach { (k, v) -> stableId(k)?.let { out.putIfAbsent(it, v) } }
+        missing.forEach { (k, v) -> stableId(k)?.let { out.putIfAbsent(it, v) } }
         return out
     }
 }

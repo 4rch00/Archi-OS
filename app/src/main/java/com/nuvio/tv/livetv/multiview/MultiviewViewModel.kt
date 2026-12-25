@@ -40,7 +40,7 @@ class MultiviewViewModel @Inject constructor(
     channelStore: LiveTvChannelStore,
     val playback: LiveTvPlaybackController,
     profileManager: ProfileManager,
-    repository: LiveTvRepository,
+    private val repository: LiveTvRepository,
     private val guideDb: EpgDatabase,
     private val preferences: LiveTvPreferences,
     private val hooks: com.nuvio.tv.livetv.player.LiveTvPlayerHooks,
@@ -144,19 +144,19 @@ class MultiviewViewModel @Inject constructor(
     val autoReconnect: StateFlow<Boolean> = preferences.settings.map { it.autoReconnect }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    /** What's on now on each of these channels, read straight from the stored guide (no listings kept). */
+    /** What's on now on each of these channels, read from the stored guide (no listings kept). */
     suspend fun nowOn(keys: Collection<String>): Map<String, EpgProgram> = withContext(Dispatchers.IO) {
         if (keys.isEmpty()) return@withContext emptyMap()
-        val shift = preferences.settings.first().epgOffsetMinutes * 60_000L
+        val settings = preferences.settings.first()
+        val shift = settings.epgOffsetMinutes * 60_000L
         val now = System.currentTimeMillis()
-        val listings = runCatching { guideDb.range(now - shift, now - shift + 60_000L, light = true, channels = keys) }
-            .getOrDefault(emptyMap())
+        val listings = repository.nowNextForChannels(keys)
         buildMap {
             listings.forEach { (key, list) ->
-                list.asSequence()
-                    .map { p -> if (shift == 0L) p else p.copy(startMs = p.startMs + shift, stopMs = p.stopMs + shift) }
-                    .firstOrNull { it.isLive(now) }
-                    ?.let { put(key, it) }
+                val shifted = if (shift == 0L) list else list.map { p ->
+                    p.copy(startMs = p.startMs + shift, stopMs = p.stopMs + shift)
+                }
+                shifted.firstOrNull { it.isLive(now) }?.let { put(key, it) }
             }
         }
     }

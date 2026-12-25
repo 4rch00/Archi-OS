@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +44,7 @@ import com.nuvio.tv.livetv.sports.ChannelLink
 import com.nuvio.tv.livetv.sports.ChannelRegions
 import com.nuvio.tv.livetv.sports.League
 import com.nuvio.tv.livetv.sports.SportsCatalog
+import com.nuvio.tv.livetv.sports.SportsEntryPoint
 import com.nuvio.tv.livetv.sports.SportsScoreDelay
 import com.nuvio.tv.livetv.sports.SportsAutoplay
 import com.nuvio.tv.livetv.sports.SportsAutoplayMode
@@ -53,6 +56,7 @@ import com.nuvio.tv.livetv.ui.LiveText
 import com.nuvio.tv.livetv.ui.MenuItem
 import com.nuvio.tv.livetv.ui.focusedTextColor
 import com.nuvio.tv.ui.theme.NuvioTheme
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
 
 private val REMIND_TIMES = listOf(0, 5, 10, 15, 30, 60)
@@ -62,6 +66,66 @@ private fun remindLabel(m: Int): String = if (m <= 0) "When it starts" else "$m 
 /** Sports, in Nuvio's settings (next to Live TV). */
 @Composable
 fun SportsSettingsContent(
+    onOpenTeams: () -> Unit = {},
+    initialFocusRequester: FocusRequester? = null
+) {
+    val context = LocalContext.current
+    val store = remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsSettingsStore()
+    }
+    val state by store.state.collectAsStateWithLifecycle()
+    if (!state.loaded) {
+        Box(Modifier.fillMaxSize())
+        return
+    }
+    // The Sports page off with Scoring Alerts off too: nothing Sports is running, so this stays
+    // a lightweight settings page (no SportsViewModel / SportsRepository). Scoring Alerts can
+    // still be switched on by itself here; once on, the full page is shown (the alerts keep the
+    // Sports score updates active even while the Sports page itself is off).
+    if (!state.settings.showInSidebar && !state.settings.scoringAlerts) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+        ) {
+            SettingsDetailHeader(
+                title = "Sports",
+                subtitle = "Scores and schedules, and which of your channels show each game"
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+            ) {
+                item(key = "off") {
+                    SettingsGroupCard {
+                        SettingsActionRow(
+                            title = "Sports Is Turned Off",
+                            subtitle = "The Sports page, game reminders and scores on the info bar are off. It's switched on and off in Settings → Menu & Features.",
+                            value = "Turn On",
+                            onClick = { store.updateSettings { it.copy(showInSidebar = true) } },
+                            modifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
+                        )
+                    }
+                }
+                item(key = "alerts") {
+                    SettingsGroupCard(title = "Scoring Alerts") {
+                        SettingsToggleRow(
+                            "Scoring Alerts for My Teams",
+                            "A small card in the corner when one of your teams scores, and the final score when the game ends, wherever you are in the app. Works with the Sports page off; on keeps Sports score updates running",
+                            false,
+                            { store.updateSettings { it.copy(scoringAlerts = true) } }
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+    SportsSettingsContentActive(onOpenTeams, initialFocusRequester, viewModel = hiltViewModel())
+}
+
+@Composable
+private fun SportsSettingsContentActive(
     onOpenTeams: () -> Unit = {},
     initialFocusRequester: FocusRequester? = null,
     viewModel: SportsViewModel = hiltViewModel()

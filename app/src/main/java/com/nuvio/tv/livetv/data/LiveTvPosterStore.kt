@@ -8,6 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal const val VOD_EMPTY_PREFIX = "vod-empty:v1:"
+
 /**
  * Live TV poster lookups, kept on the device: a show's poster (or "none found") is searched for
  * once and remembered across restarts, so the guide doesn't search your addons again every
@@ -16,6 +18,8 @@ import javax.inject.Singleton
 @Singleton
 class LiveTvPosterStore @Inject constructor(@ApplicationContext context: Context) :
     SQLiteOpenHelper(context, "livetv_posters.db", null, 3) {
+
+    private val emptyWrites = java.util.concurrent.atomic.AtomicInteger()
 
     init { setWriteAheadLoggingEnabled(true) }
 
@@ -34,8 +38,12 @@ class LiveTvPosterStore @Inject constructor(@ApplicationContext context: Context
             if (!c.moveToFirst()) return@use null
             val poster = if (c.isNull(0)) "" else c.getString(0)
             val age = System.currentTimeMillis() - c.getLong(1)
-            val maxAge = if (poster.isEmpty()) MISS_MS else FOUND_MS
-            if (age > maxAge) null else poster
+            val maxAge = when {
+                key.startsWith(VOD_EMPTY_PREFIX) -> 6L * 60 * 60 * 1000
+                poster.isEmpty() -> MISS_MS
+                else -> FOUND_MS
+            }
+            if (age !in 0L..maxAge) null else poster
         }
     }.getOrNull()
 
@@ -47,6 +55,14 @@ class LiveTvPosterStore @Inject constructor(@ApplicationContext context: Context
             writableDatabase.insertWithOnConflict("posters", null, ContentValues().apply {
                 put("k", key); put("poster", poster ?: ""); put("checked", System.currentTimeMillis())
             }, SQLiteDatabase.CONFLICT_REPLACE)
+            if (key.startsWith(VOD_EMPTY_PREFIX) && emptyWrites.incrementAndGet() % 128 == 0) {
+                val pattern = VOD_EMPTY_PREFIX + "*"
+                writableDatabase.execSQL(
+                    "DELETE FROM posters WHERE k GLOB ? AND rowid NOT IN " +
+                        "(SELECT rowid FROM posters WHERE k GLOB ? ORDER BY rowid DESC LIMIT 4096)",
+                    arrayOf(pattern, pattern)
+                )
+            }
         }
     }
 

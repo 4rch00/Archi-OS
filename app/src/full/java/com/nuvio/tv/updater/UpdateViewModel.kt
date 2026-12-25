@@ -321,27 +321,40 @@ class UpdateViewModel @Inject constructor(
             return
         }
 
-        if (!ApkInstaller.canRequestPackageInstalls(context)) {
-            _uiState.update { it.copy(showUnknownSourcesDialog = true, showBanner = true) }
-            return
-        }
-
-        _uiState.update { it.copy(showUnknownSourcesDialog = false) }
-        // Without dex metadata a session install gains nothing over the system installer, whose screen stays up
-        // while the app is closed for the install and offers to open it again.
-        val useSystemInstaller = !ApkInstaller.supportsDexMetadata || !_uiState.value.optimizeDuringInstall
-        viewModelScope.launch(Dispatchers.IO) {
-            if (useSystemInstaller) {
-                runCatching { ApkInstaller.launchSystemInstaller(context, apkFile) }
-                    .onFailure { error -> Log.w(TAG, "System installer failed", error) }
+        viewModelScope.launch {
+            val verification = withContext(Dispatchers.IO) {
+                UpdateApkVerifier.verify(context, apkFile)
+            }
+            if (verification.isFailure) {
+                val message = verification.exceptionOrNull()?.message
+                    ?: context.getString(R.string.update_error_download_failed)
+                _uiState.update {
+                    it.copy(errorMessage = message, showUnknownSourcesDialog = false, showBanner = true)
+                }
                 return@launch
             }
-            runCatching { ApkInstaller.install(context, apkFile, background = false) }
-                .onFailure {
-                    Log.w(TAG, "Session install failed, falling back to the system installer", it)
+            if (!ApkInstaller.canRequestPackageInstalls(context)) {
+                _uiState.update { it.copy(showUnknownSourcesDialog = true, showBanner = true) }
+                return@launch
+            }
+
+            _uiState.update { it.copy(showUnknownSourcesDialog = false) }
+            // Without dex metadata a session install gains nothing over the system installer, whose screen stays up
+            // while the app is closed for the install and offers to open it again.
+            val useSystemInstaller = !ApkInstaller.supportsDexMetadata || !_uiState.value.optimizeDuringInstall
+            withContext(Dispatchers.IO) {
+                if (useSystemInstaller) {
                     runCatching { ApkInstaller.launchSystemInstaller(context, apkFile) }
                         .onFailure { error -> Log.w(TAG, "System installer failed", error) }
+                    return@withContext
                 }
+                runCatching { ApkInstaller.install(context, apkFile, background = false) }
+                    .onFailure {
+                        Log.w(TAG, "Session install failed, falling back to the system installer", it)
+                        runCatching { ApkInstaller.launchSystemInstaller(context, apkFile) }
+                            .onFailure { error -> Log.w(TAG, "System installer failed", error) }
+                    }
+            }
         }
     }
 

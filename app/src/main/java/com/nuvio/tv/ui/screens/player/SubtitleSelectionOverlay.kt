@@ -129,6 +129,8 @@ internal fun SubtitleQuickMenu(
     onDisableSubtitles: () -> Unit,
     onManualSync: () -> Unit,
     onSubtitleSettings: () -> Unit,
+    subtitleDelayMs: Int = 0,
+    onSubtitleDelay: () -> Unit = {},
     secondAddonSubtitle: Subtitle? = null,
     secondSubtitleStyle: SecondSubtitleStyle = SecondSubtitleStyle(),
     secondAvailable: Boolean = false,
@@ -210,6 +212,7 @@ internal fun SubtitleQuickMenu(
     val rowRequesters = remember { mutableMapOf<String, FocusRequester>() }
     fun rowRequester(key: String): FocusRequester = rowRequesters.getOrPut(key) { FocusRequester() }
     val manualSyncFocus = remember { FocusRequester() }
+    val delayFocus = remember { FocusRequester() }
     // Dual subtitles: second-track picker replaces the main list while open.
     var secondPickerOpen by remember(visible) { mutableStateOf(false) }
     val secondFocus = remember { FocusRequester() }
@@ -367,6 +370,14 @@ internal fun SubtitleQuickMenu(
                     selected = false,
                     onClick = onManualSync,
                     subtitle = stringResource(R.string.subtitle_quick_manual_sync_hint),
+                    trailingIcon = Icons.Filled.ChevronRight
+                )
+                SubtitleQuickRow(
+                    label = stringResource(R.string.player_subtitle_delay),
+                    subtitle = formatSubtitleDelay(subtitleDelayMs),
+                    modifier = Modifier.focusRequester(delayFocus),
+                    selected = false,
+                    onClick = onSubtitleDelay,
                     trailingIcon = Icons.Filled.ChevronRight
                 )
                 // Always shown so the feature is discoverable; on MPV/VLC it explains itself
@@ -1308,7 +1319,9 @@ private fun SubtitleStyleRail(
         }
     }
     val styleCardModifier = if (isStyleDisabledByLibass) Modifier.alpha(0.35f) else Modifier
-    val styleRailModifier = if (isStyleDisabledByLibass) Modifier.focusProperties { canFocus = false } else Modifier
+    // Keep the rail focusable when libass disables styling: the Delay card still works (it
+    // changes AssHandler.subtitleDelayUs), only the appearance events are ignored.
+    val styleRailModifier = Modifier
     RailColumn(
         width = 260.dp,
         title = stringResource(R.string.subtitle_style_title),
@@ -1323,12 +1336,11 @@ private fun SubtitleStyleRail(
         ) {
             item {
                 Card(
-                    onClick = { dispatchStyleEvent(PlayerEvent.OnShowSubtitleDelayOverlay) },
+                    onClick = { onEvent(PlayerEvent.OnShowSubtitleDelayOverlay) },
                     colors = overlayCardColors(selected = false),
                     shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(styleCardModifier)
                         .focusRequester(requireNotNull(focusRequesters[StyleFocusKey.DelaySet]))
                         .onPreviewKeyEvent { event ->
                             when (event.nativeKeyEvent.keyCode) {

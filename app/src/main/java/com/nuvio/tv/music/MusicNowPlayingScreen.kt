@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import kotlinx.coroutines.delay
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PlaylistPlay
@@ -79,7 +81,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -152,12 +159,16 @@ private enum class NowPlayingTab(@androidx.annotation.StringRes val labelRes: In
 internal fun MusicNowPlayingScreen(
     onClose: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenMusicVideo: (Song, Long) -> Unit,
+    onOpenMusicVideo: (Song) -> Unit,
     onOpenArtist: (Song) -> Unit,
     onOpenAlbum: (Song) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val state by MusicPlayer.state.collectAsState()
+    // Without the clock: the few parts that show it read it themselves, so the page is not built anew five times a second.
+    val state by MusicPlayer.stableState.collectAsState()
+    val sleepMinutesLeft by remember {
+        MusicPlayer.state.map { s -> s.sleepTimerRemainingMs?.let { ((it + 59_999L) / 60_000L).toInt() } }.distinctUntilChanged()
+    }.collectAsState(null)
     val liked by MusicLibrary.liked.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
     val downloads by MusicDownloads.state.collectAsState()
@@ -165,7 +176,7 @@ internal fun MusicNowPlayingScreen(
     val lyricsViewModel: MusicLyricsViewModel = hiltViewModel()
     val lyricsState by lyricsViewModel.state.collectAsState()
     val song = state.song
-    val isLiked = song?.videoId?.let { id -> liked.any { it.videoId == id } } == true
+    val isLiked = song?.videoId?.let { id -> MusicLibrary.isLiked(id, liked) } == true
     val downloadEntry = song?.videoId?.let { downloads.entry(it) }
     val downloadStarting = song?.videoId?.let { downloads.starting.containsKey(it) } == true
     val downloadActive = downloadStarting ||
@@ -183,7 +194,6 @@ internal fun MusicNowPlayingScreen(
         else -> null
     }
     val playFocus = remember { FocusRequester() }
-    val firstPickerFocus = remember { FocusRequester() }
     val artistFocus = remember { FocusRequester() }
     val likeFocus = remember { FocusRequester() }
     val canOpenArtist = song?.artist?.isNotBlank() == true
@@ -211,6 +221,8 @@ internal fun MusicNowPlayingScreen(
     val albumLabel = albumName?.takeIf { it.isNotBlank() }
         ?: albumFallback.takeIf { canOpenAlbum }
     val albumFocus = remember { FocusRequester() }
+    val sourceFocus = remember { FocusRequester() }
+    var showSources by remember { mutableStateOf(false) }
     var albumFocused by remember { mutableStateOf(false) }
     val windowInfo = LocalWindowInfo.current
     val colors = musicAuroraColors(song?.thumbnailUrl ?: song?.title)
@@ -235,6 +247,7 @@ internal fun MusicNowPlayingScreen(
     val dislikedKeys by MusicSettings.disliked.collectAsState()
     val isDisliked = song?.let { MusicSettings.songKey(it) in dislikedKeys } == true
     var showSleepMenu by remember { mutableStateOf(false) }
+    var showStreamInfo by remember { mutableStateOf(false) }
     var queueExpanded by remember { mutableStateOf(false) }
     // The buttons that are on, in the saved order, for each side of the transport controls.
     val leftButtons = buttonOrder.filter {
@@ -246,6 +259,7 @@ internal fun MusicNowPlayingScreen(
             when (it) {
                 NowButton.VIDEO -> state.videoAvailable && state.videoSong != null && song?.localUri == null
                 NowButton.DOWNLOAD -> song != null && song.localUri.isNullOrBlank()
+                NowButton.SOURCE -> song != null
                 else -> true
             }
     }
@@ -259,6 +273,11 @@ internal fun MusicNowPlayingScreen(
         onDispose { MusicPlayer.setFastProgress(false) }
     }
 
+    DisposableEffect(state.isPlaying) {
+        com.nuvio.tv.livetv.data.BackgroundWork.musicOnScreen.value = state.isPlaying
+        onDispose { com.nuvio.tv.livetv.data.BackgroundWork.musicOnScreen.value = false }
+    }
+
     LaunchedEffect(song?.videoId) {
         lyricsExpanded = false
         nowTab = NowPlayingTab.LYRICS
@@ -266,11 +285,15 @@ internal fun MusicNowPlayingScreen(
         MusicPlayer.prepareVideoForCurrentTrack()
     }
 
-    LaunchedEffect(showPlaylistPicker) {
-        if (showPlaylistPicker) {
-            withFrameNanos { }
-            runCatching { firstPickerFocus.requestFocus() }
-        }
+    // The video's links are looked up while the song plays, so its picture is there soon after the button is pressed.
+    // Resting on the button does it straight away.
+    var videoButtonFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(videoButtonFocused, state.videoSong?.videoId, state.isPlaying) {
+        val id = state.videoSong?.videoId ?: return@LaunchedEffect
+        if (!videoButtonFocused && !state.isPlaying) return@LaunchedEffect
+        // the song itself comes first, and one that is skipped at once needs no video
+        delay(if (videoButtonFocused) 300 else 2_000)
+        MusicPlayer.warmVideo(id)
     }
 
     // One handler instead of three enabled/disabled ones: fewer composition slots to keep in
@@ -300,7 +323,6 @@ internal fun MusicNowPlayingScreen(
         if (fullScreenArt && song?.thumbnailUrl != null) {
             MusicFullArtBackground(
                 url = song.thumbnailUrl,
-                animate = state.isPlaying,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
@@ -334,7 +356,7 @@ internal fun MusicNowPlayingScreen(
                     size = 36.dp,
                     iconSize = 18.dp,
                     modifier = Modifier
-                        .shadow(10.dp, CircleShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+                        .then(if (MusicLowMemoryGraphics) Modifier else Modifier.shadow(10.dp, CircleShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black))
                         .focusProperties { down = playFocus },
                     onClick = onClose
                 )
@@ -347,7 +369,7 @@ internal fun MusicNowPlayingScreen(
                     fontWeight = FontWeight.Bold,
                     style = MusicTextShadowSoft
                 )
-                state.sleepTimerRemainingMs?.let { left ->
+                sleepMinutesLeft?.let { left ->
                     Spacer(Modifier.width(12.dp))
                     Icon(
                         Icons.Default.Bedtime,
@@ -357,7 +379,7 @@ internal fun MusicNowPlayingScreen(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = stringResource(R.string.music_np_sleep_left, ((left + 59_999L) / 60_000L).toInt()),
+                        text = stringResource(R.string.music_np_sleep_left, left),
                         color = MusicPalette.accent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -369,9 +391,8 @@ internal fun MusicNowPlayingScreen(
             Spacer(Modifier.height(10.dp))
 
             if (lyricsExpanded) {
-                LyricsPanel(
+                LiveLyricsPanel(
                     state = lyricsState,
-                    positionMs = state.positionMs,
                     expanded = true,
                     sizeLevel = lyricsSize,
                     alignLevel = lyricsAlign,
@@ -423,7 +444,7 @@ internal fun MusicNowPlayingScreen(
                                 modifier = Modifier.size(230.dp),
                                 cornerRadius = 20.dp,
                                 iconSize = 72.dp,
-                                artworkPx = 1200
+                                artworkPx = if (MusicLowMemoryGraphics) MusicLowArtPx else 720
                             )
                         }
                         Spacer(Modifier.height(20.dp))
@@ -458,7 +479,7 @@ internal fun MusicNowPlayingScreen(
                                         if (event.type == KeyEventType.KeyDown &&
                                             event.key == Key.DirectionDown
                                         ) {
-                                            runCatching { belowTitleFocus.requestFocus() }
+                                            runCatching { (if (song != null && showSourcePill) sourceFocus else belowTitleFocus).requestFocus() }
                                             true
                                         } else {
                                             false
@@ -501,7 +522,7 @@ internal fun MusicNowPlayingScreen(
                                             if (event.type == KeyEventType.KeyDown &&
                                                 event.key == Key.DirectionDown
                                             ) {
-                                                runCatching { belowTitleFocus.requestFocus() }
+                                                runCatching { (if (song != null && showSourcePill) sourceFocus else belowTitleFocus).requestFocus() }
                                                 true
                                             } else {
                                                 false
@@ -556,16 +577,21 @@ internal fun MusicNowPlayingScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                InfoPill(
-                                    icon = Icons.Default.Check,
-                                    text = "${source ?: "YouTube"} · ${audioQuality.label} · ${audioQuality.detail}"
+                                SourcePill(
+                                    source = source ?: "YouTube",
+                                    videoId = song.videoId,
+                                    fallback = audioQuality.label,
+                                    modifier = Modifier
+                                        .focusRequester(sourceFocus)
+                                        .focusProperties { down = belowTitleFocus },
+                                    onClick = { showSources = true }
                                 )
-                                state.sleepTimerRemainingMs?.let { left ->
+                                sleepMinutesLeft?.let { left ->
                                     InfoPill(
                                         icon = Icons.Default.Bedtime,
                                         text = stringResource(
                                             R.string.music_np_sleep_left,
-                                            ((left + 59_999L) / 60_000L).toInt()
+                                            left
                                         )
                                     )
                                 }
@@ -583,7 +609,7 @@ internal fun MusicNowPlayingScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "${next.title} · ${next.artist}",
+                                    text = "${next.title} · ${next.artist.withoutChannelHandles()}",
                                     color = Color.White.copy(alpha = 0.70f),
                                     fontSize = 12.sp,
                                     maxLines = 1,
@@ -616,9 +642,8 @@ internal fun MusicNowPlayingScreen(
                                 .weight(1f)
                         ) {
                             when (nowTab) {
-                                NowPlayingTab.LYRICS -> LyricsPanel(
+                                NowPlayingTab.LYRICS -> LiveLyricsPanel(
                                     state = lyricsState,
-                                    positionMs = state.positionMs,
                                     expanded = true,
                                     sizeLevel = lyricsSize,
                                     alignLevel = lyricsAlign,
@@ -645,31 +670,7 @@ internal fun MusicNowPlayingScreen(
 
                 // Bottom: the seek bar across the screen, then the controls in three groups.
                 Spacer(Modifier.height(8.dp))
-                val duration = state.durationMs.coerceAtLeast(1L)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = formatMusicTime(state.positionMs),
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 11.sp
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    NowSeekBar(
-                        progress = (state.positionMs.toFloat() / duration).coerceIn(0f, 1f),
-                        onSeekFraction = { fraction ->
-                            MusicPlayer.seekTo((fraction * duration).toLong())
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = formatMusicTime(state.durationMs),
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 11.sp
-                    )
-                }
+                MusicSeekRow(durationMs = state.durationMs)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     Modifier.fillMaxWidth(),
@@ -767,7 +768,7 @@ internal fun MusicNowPlayingScreen(
                             icon = Icons.Default.SkipPrevious,
                             label = stringResource(R.string.music_p2_previous),
                             onHold = {
-                                MusicPlayer.seekTo((state.positionMs - 30_000L).coerceAtLeast(0L))
+                                MusicPlayer.seekTo((MusicPlayer.livePositionMs() - 30_000L).coerceAtLeast(0L))
                             }
                         ) {
                             MusicPlayer.previous()
@@ -787,7 +788,7 @@ internal fun MusicNowPlayingScreen(
                             label = stringResource(R.string.music_p2_next),
                             onHold = {
                                 val limit = (state.durationMs - 1_000L).coerceAtLeast(0L)
-                                MusicPlayer.seekTo((state.positionMs + 30_000L).coerceAtMost(limit))
+                                MusicPlayer.seekTo((MusicPlayer.livePositionMs() + 30_000L).coerceAtMost(limit))
                             }
                         ) {
                             MusicPlayer.next()
@@ -820,13 +821,11 @@ internal fun MusicNowPlayingScreen(
                                 NowButton.VIDEO -> MusicActionChip(
                                     icon = Icons.Default.Videocam,
                                     label = stringResource(R.string.music_p2_music_video),
+                                    modifier = Modifier.onFocusChanged { videoButtonFocused = it.hasFocus },
                                     showLabel = false,
                                     active = false,
                                     onClick = {
-                                        state.videoSong?.let { video ->
-                                            MusicPlayer.pause()
-                                            onOpenMusicVideo(video, MusicPlayer.videoStartPositionMs())
-                                        }
+                                        state.videoSong?.let(onOpenMusicVideo)
                                     }
                                 )
                                 NowButton.DOWNLOAD -> song?.let { current -> PlayerCircle(
@@ -859,6 +858,13 @@ internal fun MusicNowPlayingScreen(
                                         }
                                     }
                                 ) }
+                                NowButton.SOURCE -> PlayerCircle(
+                                    icon = Icons.Default.Info,
+                                    label = stringResource(R.string.music_source_title),
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    onClick = { showStreamInfo = true }
+                                )
                                 NowButton.CANVAS -> PlayerCircle(
                                     icon = if (lyricsExpanded || queueExpanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                                     label = when {
@@ -903,8 +909,8 @@ internal fun MusicNowPlayingScreen(
             val sleepOptions = listOf<Int?>(null, 15, 30, 45, 60, 90)
             MusicChoiceOverlay(
                 title = stringResource(R.string.music_np_sleep_timer),
-                subtitle = state.sleepTimerRemainingMs?.let {
-                    stringResource(R.string.music_np_sleep_left, ((it + 59_999L) / 60_000L).toInt())
+                subtitle = sleepMinutesLeft?.let {
+                    stringResource(R.string.music_np_sleep_left, it)
                 },
                 choices = sleepOptions.map { minutes ->
                     MusicChoice(
@@ -936,14 +942,14 @@ internal fun MusicNowPlayingScreen(
             val moveUp = stringResource(R.string.music_np_move_up)
             val moveDown = stringResource(R.string.music_np_move_down)
             val remove = stringResource(R.string.music_np_remove_from_queue)
-            val heldLiked = liked.any { it.videoId == held.videoId }
+            val heldLiked = MusicLibrary.isLiked(held.videoId, liked)
             val heldDisliked = MusicSettings.songKey(held) in dislikedKeys
             val like = stringResource(if (heldLiked) R.string.music_p2_liked else R.string.music_p2_like)
             val dislike = stringResource(if (heldDisliked) R.string.music_np_disliked else R.string.music_np_dislike)
             val lastPlace = state.upNext.lastIndex
             MusicChoiceOverlay(
                 title = held.title,
-                subtitle = held.artist,
+                subtitle = held.artist.withoutChannelHandles(),
                 choices = buildList {
                     add(MusicChoice(playNow, Icons.Default.PlayArrow) {
                         MusicPlayer.jumpTo(state.index + 1 + place)
@@ -998,21 +1004,27 @@ internal fun MusicNowPlayingScreen(
             )
         }
 
-        if (showPlaylistPicker) {
-            PlaylistPickerOverlay(
-                playlists = playlists,
-                firstFocus = firstPickerFocus,
-                onDismiss = { showPlaylistPicker = false },
-                onPick = { playlist ->
-                    song?.let { MusicLibrary.addToPlaylist(playlist.id, it) }
-                    showPlaylistPicker = false
+        if (showSources) {
+            val playing = song
+            if (playing == null) showSources = false
+            else MusicSourceSheet(
+                playing,
+                onDetails = {
+                    showSources = false
+                    showStreamInfo = true
                 },
-                onCreate = {
-                    val created = MusicLibrary.createPlaylist()
-                    song?.let { MusicLibrary.addToPlaylist(created.id, it) }
-                    showPlaylistPicker = false
-                }
+                onDismiss = { showSources = false }
             )
+        }
+        if (showStreamInfo) {
+            val playing = song
+            if (playing == null) showStreamInfo = false
+            else MusicStreamInfoSheet(playing, onDismiss = { showStreamInfo = false })
+        }
+        if (showPlaylistPicker) {
+            val target = song
+            if (target == null) showPlaylistPicker = false
+            else MusicAddToPlaylistDialog(target, onDismiss = { showPlaylistPicker = false })
         }
     }
 }
@@ -1042,7 +1054,7 @@ private fun NowVisualizer(playing: Boolean, modifier: Modifier = Modifier) {
     )
     val level by animateFloatAsState(if (playing) 1f else 0.1f, tween(500), label = "nowVisualizerLevel")
     val accent = MusicPalette.accent
-    Canvas(modifier.fillMaxWidth().height(34.dp)) {
+    Canvas(modifier.fillMaxWidth().height(34.dp).graphicsLayer()) {
         val bars = 30
         val gap = 4.dp.toPx()
         val barWidth = (size.width - gap * (bars - 1)) / bars
@@ -1227,6 +1239,41 @@ private fun QueuePanel(
 }
 
 /** A small rounded tag: the audio source and quality, or the sleep timer. */
+/** Where the song plays from and what the player really gets. Pressing it opens the sources to choose between. */
+@Composable
+private fun SourcePill(source: String, videoId: String, fallback: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    // known only once the player has started on the stream
+    val quality by produceState<String?>(null, videoId, source) {
+        value = null
+        while (true) {
+            if (!MusicPlayer.stableState.value.isBuffering) value = streamQualityText(MusicPlayer.audioFormat)
+            delay(1_000L)
+        }
+    }
+    val ink = if (focused) MusicPalette.background else Color.White.copy(alpha = 0.86f)
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) Color.White else Color.White.copy(alpha = 0.10f))
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(
+            text = "$source · ${quality ?: fallback}",
+            color = ink,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.music_source_choose), tint = ink, modifier = Modifier.size(14.dp))
+    }
+}
+
 @Composable
 private fun InfoPill(icon: ImageVector, text: String) {
     Row(
@@ -1300,73 +1347,6 @@ private fun AutoplayRow(enabled: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun NowSeekBar(
-    progress: Float,
-    onSeekFraction: (Float) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var focused by remember { mutableStateOf(false) }
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(24.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.DirectionLeft -> {
-                        onSeekFraction((progress - 0.015f).coerceIn(0f, 1f))
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        onSeekFraction((progress + 0.015f).coerceIn(0f, 1f))
-                        true
-                    }
-                    else -> false
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    if (size.width > 0) {
-                        onSeekFraction((offset.x / size.width).coerceIn(0f, 1f))
-                    }
-                }
-            }
-            .focusable()
-    ) {
-        val centerY = size.height / 2f
-        val clamped = progress.coerceIn(0f, 1f)
-        val knobX = (size.width * clamped).coerceIn(7.dp.toPx(), size.width - 7.dp.toPx())
-        drawLine(
-            color = Color.White.copy(alpha = 0.16f),
-            start = Offset(0f, centerY),
-            end = Offset(size.width, centerY),
-            strokeWidth = 4.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = Color.White.copy(alpha = if (focused) 1f else 0.92f),
-            start = Offset(0f, centerY),
-            end = Offset(knobX, centerY),
-            strokeWidth = 4.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        if (focused) {
-            drawCircle(
-                color = MusicPalette.accent.copy(alpha = 0.28f),
-                radius = 12.dp.toPx(),
-                center = Offset(knobX, centerY)
-            )
-        }
-        drawCircle(
-            color = Color.White,
-            radius = 6.dp.toPx(),
-            center = Offset(knobX, centerY)
-        )
-    }
-}
-
-@Composable
 private fun NowInfoPanel(song: Song?, state: MusicPlayer.State, isLiked: Boolean) {
     val duration = if (state.durationMs > 0L) {
         formatMusicTime(state.durationMs)
@@ -1411,26 +1391,43 @@ private fun NowInfoPanel(song: Song?, state: MusicPlayer.State, isLiked: Boolean
     }
 }
 
-/** The mockup's lyric fade: the top and bottom of the pane dissolve into the background. */
-private fun Modifier.lyricsFadeMask(): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.14f to Color.Black,
-                0.80f to Color.Black,
-                1f to Color.Transparent
-            ),
-            blendMode = BlendMode.DstIn
-        )
-    }
+/**
+ * The mockup's lyric fade: lines near the top and bottom of the pane dissolve. Each line gets its own strength from
+ * where it is, which costs nothing while the list rests. A mask over the whole pane had to be drawn anew, with every
+ * line in it, for each frame of the moving highlight.
+ */
+private fun Modifier.lyricEdgeFade(list: LazyListState, index: Int): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.ModulateAlpha
+    val layout = list.layoutInfo
+    val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+    val height = (layout.viewportEndOffset - layout.viewportStartOffset).toFloat()
+    alpha = if (item == null || height <= 0f) 1f
+    else lyricFadeAt((item.offset + item.size / 2f - layout.viewportStartOffset) / height)
+}
+
+/** How strongly a line shows at [place], from 0 at the top of the pane to 1 at the bottom. */
+internal fun lyricFadeAt(place: Float): Float = minOf(place / 0.14f, (1f - place) / 0.20f).coerceIn(0f, 1f)
+
+/** The lyrics at the song's place. The place is read here, so only the lyrics follow it. */
+@Composable
+private fun LiveLyricsPanel(
+    state: MusicLyricsViewModel.State,
+    expanded: Boolean,
+    sizeLevel: Int,
+    alignLevel: Int,
+    widthLevel: Int,
+    modifier: Modifier = Modifier
+) {
+    val playback = MusicPlayer.state.collectAsState()
+    // read only by what moves with the song: the line's number and its highlight
+    val placeMs = remember(playback) { { playback.value.positionMs } }
+    LyricsPanel(state, placeMs, expanded, sizeLevel, alignLevel, widthLevel, modifier)
+}
 
 @Composable
 private fun LyricsPanel(
     state: MusicLyricsViewModel.State,
-    positionMs: Long,
+    placeMs: () -> Long,
     expanded: Boolean,
     sizeLevel: Int = 1,
     alignLevel: Int = 0,
@@ -1480,10 +1477,8 @@ private fun LyricsPanel(
                 val lyrics = state.lyrics
                 val listState = rememberLazyListState()
                 val timed = lyrics.hasTiming
-                val current = if (timed) {
-                    lyrics.lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
-                } else {
-                    -1
+                val current by remember(lyrics) {
+                    derivedStateOf { if (timed) lyrics.lines.indexOfLast { it.timeMs <= placeMs() }.coerceAtLeast(0) else -1 }
                 }
                 LaunchedEffect(current, lyrics.lines.size, expanded) {
                     if (timed && current >= 0) {
@@ -1513,8 +1508,7 @@ private fun LyricsPanel(
                     modifier = Modifier
                         .fillMaxHeight()
                         .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
-                        .fillMaxWidth()
-                        .then(if (expanded) Modifier.lyricsFadeMask() else Modifier),
+                        .fillMaxWidth(),
                     contentPadding = if (expanded) {
                         PaddingValues(vertical = 100.dp)
                     } else {
@@ -1542,32 +1536,9 @@ private fun LyricsPanel(
                             val nextLineTime = lyrics.lines.getOrNull(index + 1)?.timeMs
                             val baseColor = when {
                                 !timed -> Color.White.copy(alpha = 0.62f)
-                                line.timeMs < positionMs -> Color.White.copy(alpha = if (expanded) 0.42f else 0.20f)
+                                index <= current -> Color.White.copy(alpha = if (expanded) 0.42f else 0.20f)
                                 else -> Color.White.copy(alpha = if (expanded) 0.30f else 0.36f)
                             }
-                            // A left-to-right wipe instead of a whole-line fill. Word timings
-                            // drive it where the provider has them; line-synced lyrics sweep
-                            // across their own slot up to the next stamp.
-                            val sweepTarget = if (isCurrent) {
-                                if (line.isWordSynced) {
-                                    line.revealedChars(positionMs) /
-                                        line.text.length.coerceAtLeast(1)
-                                } else {
-                                    val start = line.timeMs
-                                    val end = line.sungUntilMs ?: nextLineTime ?: (start + 4_000L)
-                                    (positionMs - start).toFloat() /
-                                        (end - start).coerceAtLeast(1L)
-                                }.coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
-                            // The player reports position twice a second; tween between
-                            // those updates so the wipe travels instead of stepping.
-                            val sweep by animateFloatAsState(
-                                targetValue = sweepTarget,
-                                animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-                                label = "lyric-sweep"
-                            )
                             val fontSize = when {
                                 expanded -> 25f
                                 isCurrent -> 22f
@@ -1582,7 +1553,7 @@ private fun LyricsPanel(
                             var textLayout by remember(line.text, fontSize, expanded) {
                                 mutableStateOf<TextLayoutResult?>(null)
                             }
-                            Box(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth().then(if (expanded) Modifier.lyricEdgeFade(listState, if (timed) index else index + 1) else Modifier)) {
                                 Text(
                                     text = line.text,
                                     color = if (isCurrent) {
@@ -1600,39 +1571,69 @@ private fun LyricsPanel(
                                 )
                                 val layout = textLayout
                                 if (isCurrent && layout != null) {
-                                    Canvas(Modifier.matchParentSize()) {
-                                        val totalChars = line.text.length.coerceAtLeast(1)
-                                        val revealed = sweep * totalChars
-                                        for (lineIndex in 0 until layout.lineCount) {
-                                            val start = layout.getLineStart(lineIndex)
-                                            val end = layout.getLineEnd(lineIndex, visibleEnd = true)
-                                            if (end <= start) continue
-                                            val lineFraction = (
-                                                (revealed - start) / (end - start).toFloat()
-                                                ).coerceIn(0f, 1f)
-                                            if (lineFraction <= 0f) continue
-                                            val left = layout.getLineLeft(lineIndex)
-                                            val right = layout.getLineRight(lineIndex)
-                                            clipRect(
-                                                left = left,
-                                                top = layout.getLineTop(lineIndex),
-                                                right = left + (right - left) * lineFraction,
-                                                bottom = layout.getLineBottom(lineIndex)
-                                            ) {
-                                                drawText(
-                                                    layout,
-                                                    color = if (expanded) Color.White else MusicPalette.accentTeal,
-                                                    topLeft = Offset.Zero
-                                                )
-                                            }
-                                        }
-                                    }
+                                    LyricSweep(
+                                        line = line,
+                                        nextLineTime = nextLineTime,
+                                        layout = layout,
+                                        color = if (expanded) Color.White else MusicPalette.accentTeal,
+                                        modifier = Modifier.matchParentSize()
+                                    )
                                 }
                             }
                         }
                     }
                 }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The sung part of the current line: a left-to-right wipe instead of a whole-line fill. Word timings drive it where the
+ * provider has them; line-synced lyrics sweep across their own slot up to the next stamp.
+ */
+@Composable
+private fun LyricSweep(
+    line: com.music.bitchord.data.lyrics.LyricLine,
+    nextLineTime: Long?,
+    layout: TextLayoutResult,
+    color: Color,
+    modifier: Modifier
+) {
+    fun sungAt(now: Long): Float = if (line.isWordSynced) {
+        line.revealedChars(now) / line.text.length.coerceAtLeast(1)
+    } else {
+        val start = line.timeMs
+        val end = line.sungUntilMs ?: nextLineTime ?: (start + 4_000L)
+        (now - start).toFloat() / (end - start).coerceAtLeast(1L)
+    }.coerceIn(0f, 1f)
+    // The player is asked at every frame. Gliding between the places it reports a few times a second made the wipe
+    // stop for a moment each time a report came late.
+    val sweep = remember(line) { mutableFloatStateOf(sungAt(MusicPlayer.livePositionMs())) }
+    LaunchedEffect(line, nextLineTime) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { }
+            val now = MusicPlayer.livePositionMs()
+            // a report a touch behind the last one is not a seek
+            if (now < last && last - now < 300L) continue
+            last = now
+            sweep.floatValue = sungAt(now)
+        }
+    }
+    Canvas(modifier.graphicsLayer()) {
+        val revealed = sweep.floatValue * line.text.length.coerceAtLeast(1)
+        for (row in 0 until layout.lineCount) {
+            val start = layout.getLineStart(row)
+            val end = layout.getLineEnd(row, visibleEnd = true)
+            if (end <= start) continue
+            val part = ((revealed - start) / (end - start).toFloat()).coerceIn(0f, 1f)
+            if (part <= 0f) continue
+            val left = layout.getLineLeft(row)
+            val right = layout.getLineRight(row)
+            clipRect(left = left, top = layout.getLineTop(row), right = left + (right - left) * part, bottom = layout.getLineBottom(row)) {
+                drawText(layout, color = color, topLeft = Offset.Zero)
             }
         }
     }
@@ -1698,107 +1699,6 @@ private fun MusicActionChip(
     }
 }
 
-@Composable
-private fun PlaylistPickerOverlay(
-    playlists: List<StoredPlaylist>,
-    firstFocus: FocusRequester,
-    onDismiss: () -> Unit,
-    onPick: (StoredPlaylist) -> Unit,
-    onCreate: () -> Unit
-) {
-    Box(
-        Modifier.fillMaxSize().background(Color(0xD9000000)).musicIgnoreHeldOk(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            Modifier
-                .width(560.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MusicPalette.surface)
-                .padding(24.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.music_p2_add_to_playlist),
-                color = MusicPalette.text,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(14.dp))
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 380.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                item(key = "new-playlist") {
-                    PickerRow(
-                        icon = Icons.Default.Add,
-                        label = stringResource(R.string.music_action_new_playlist),
-                        modifier = Modifier.focusRequester(firstFocus),
-                        onClick = onCreate
-                    )
-                }
-                itemsIndexed(
-                    items = playlists,
-                    key = { _, playlist -> playlist.id }
-                ) { _, playlist ->
-                    PickerRow(
-                        icon = Icons.Default.PlaylistPlay,
-                        label = playlist.name,
-                        onClick = { onPick(playlist) }
-                    )
-                }
-                item(key = "cancel") {
-                    PickerRow(
-                        icon = Icons.Default.Close,
-                        label = stringResource(R.string.music_p2_cancel),
-                        onClick = onDismiss
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PickerRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) MusicPalette.surfaceFocused else Color.Transparent)
-            .border(
-                2.dp,
-                if (focused) Color.White else Color.Transparent,
-                RoundedCornerShape(10.dp)
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (focused) Color.White else MusicPalette.textSecondary,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = label,
-            color = MusicPalette.text,
-            fontSize = 15.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
 /** The queue's first row: the song that is playing now. Not focusable, like the mockup. */
 @Composable
 private fun NowQueueRow(song: com.music.bitchord.data.model.Song) {
@@ -1828,7 +1728,7 @@ private fun NowQueueRow(song: com.music.bitchord.data.model.Song) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = song.artist,
+                text = song.artist.withoutChannelHandles(),
                 color = Color(0xFFF5F5F5).copy(alpha = 0.72f),
                 fontSize = 12.sp,
                 maxLines = 1,
@@ -1891,7 +1791,7 @@ private fun UpNextRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = song.artist,
+                text = song.artist.withoutChannelHandles(),
                 color = ink2,
                 fontSize = 12.sp,
                 maxLines = 1,

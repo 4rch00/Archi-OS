@@ -40,6 +40,8 @@ class ThemeSettingsViewModelTest {
         every { selectedFont } returns flowOf(AppFont.INTER)
         every { amoledMode } returns flowOf(false)
         every { amoledSurfacesMode } returns flowOf(false)
+        every { legacyTrackMenus } returns flowOf(false)
+        every { settingsUiStyle } returns flowOf(com.nuvio.tv.domain.model.SettingsUiStyle.CLASSIC)
         every { settingsUiStyle } returns flowOf(SettingsUiStyle.CLASSIC)
         coEvery { setCustomTheme(any()) } coAnswers {
             selection.value = ThemeSelection(AppTheme.CUSTOM, firstArg())

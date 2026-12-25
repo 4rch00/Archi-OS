@@ -317,6 +317,22 @@ internal fun PlayerRuntimeController.initializePlayer(
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = if (isStalker) InternalPlayerEngine.EXOPLAYER else resolveAutoInternalPlayerEngine()
             }
+            // VLC's native libraries are an optional add-on package. If it is missing, cannot
+            // load, or was uninstalled, stay on ExoPlayer instead of crashing or exiting.
+            var vlcEngineFallbackNotice: String? = null
+            if (effectiveInternalPlayerEngine == InternalPlayerEngine.VLC_PLAYER) {
+                val load = com.nuvio.tv.core.player.VlcEngineRuntime.ensureLoaded(context)
+                if (load.isFailure) {
+                    Log.w(
+                        PlayerRuntimeController.TAG,
+                        "VLC engine unavailable; falling back to ExoPlayer: ${load.exceptionOrNull()?.message}",
+                        load.exceptionOrNull()
+                    )
+                    effectiveInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
+                    vlcEngineFallbackNotice =
+                        context.getString(R.string.playback_engine_vlc_not_installed_fallback)
+                }
+            }
             // Narrow on purpose: only a saved download, and only one this screen's own route
             // marked as a download. Recordings play through the Live TV player, and ordinary
             // streaming is never a file:// URL, so neither is affected by this.
@@ -368,6 +384,13 @@ internal fun PlayerRuntimeController.initializePlayer(
             _uiState.update {
                 it.copy(
                     internalPlayerEngine = effectiveInternalPlayerEngine,
+                    showPlayerEngineSwitchInfo = if (vlcEngineFallbackNotice != null) {
+                        true
+                    } else {
+                        it.showPlayerEngineSwitchInfo
+                    },
+                    playerEngineSwitchInfoText = vlcEngineFallbackNotice
+                        ?: it.playerEngineSwitchInfoText,
                     frameRateMatchingMode = playerSettings.frameRateMatchingMode,
                     resizeMode = playerSettings.resizeMode,
                     aspectMode = deviceAspectMode,
@@ -378,6 +401,12 @@ internal fun PlayerRuntimeController.initializePlayer(
                             effectiveInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER &&
                             effectiveInternalPlayerEngine != InternalPlayerEngine.VLC_PLAYER
                 )
+            }
+            if (vlcEngineFallbackNotice != null) {
+                scope.launch {
+                    kotlinx.coroutines.delay(3_500L)
+                    _uiState.update { state -> state.copy(showPlayerEngineSwitchInfo = false) }
+                }
             }
 
 
@@ -1506,16 +1535,17 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (playerDuration > lastKnownDuration) { lastKnownDuration = playerDuration }
                         val isBuffering = playbackState == Player.STATE_BUFFERING
                         updatePlaybackTimeline(duration = playerDuration.coerceAtLeast(0L))
-                        // Only mark playbackEnded for real finishes so PlayerScreen does not
-                        // dispatch next-episode navigation for short debrid/error placeholders.
-                        val naturalEnded = playbackState == Player.STATE_ENDED &&
-                            shouldTreatAsNaturalPlaybackCompletion(
-                                hasRenderedFirstFrame = hasRenderedFirstFrame,
-                                hasFatalError = !_uiState.value.error.isNullOrBlank(),
-                                durationMs = playerDuration.coerceAtLeast(0L).let { d ->
-                                    maxOf(d, lastKnownDuration)
-                                }
+                        // Only mark playbackEnded for a credible natural finish so PlayerScreen does
+                        // not dispatch next-episode navigation for placeholders or early ENDED events.
+                        val endDecision = if (playbackState == Player.STATE_ENDED) {
+                            resolveNaturalPlaybackEndDecision(
+                                reportedPositionMs = currentPosition.coerceAtLeast(0L),
+                                reportedDurationMs = playerDuration.coerceAtLeast(0L)
                             )
+                        } else {
+                            null
+                        }
+                        val naturalEnded = endDecision?.accepted == true
                         _uiState.update {
                             it.copy(
                                 isBuffering = if (NuvioExoPlayerPerformanceHelper.shouldSuppressBufferingUi(
@@ -1713,9 +1743,9 @@ internal fun PlayerRuntimeController.initializePlayer(
                                     runCatching { playerSettingsDataStore.setLastPlaybackDiagnostics(endDiagnostics) }
                                 }
                             }
-                            // Marks watched + auto-play next only for real episode finishes;
-                            // short debrid/error placeholders are ignored (see #2819).
-                            handleNaturalPlaybackEnded()
+                            // Marks watched + auto-play next only for credible finishes;
+                            // short placeholders and early ENDED events are ignored (see #2819).
+                            handleNaturalPlaybackEnded(endDecision)
                         }
 
                         refreshStableProgressResetGate()
@@ -2550,7 +2580,28 @@ internal fun PlayerRuntimeController.resetLoadingOverlayForNewStream() {
     endDetectionArmed = false
     mpvEofSeenClear = false
     exoEndOverrunHandled = false
-    hasMarkedCurrentEpisodeCompleted = false
+    synchronized(playbackProgressStateLock) {
+        playbackProgressSessionId += 1L
+        hasMarkedCurrentEpisodeCompleted = false
+    }
+    val progressMediaKey = currentProgressMediaKey()
+    playbackProgressSampleTracker.startSession(progressMediaKey)
+    val savedResumeProgress = pendingResumeProgress
+    val seededDuration = maxOf(
+        pendingProgressSeedDurationMs.takeIf { pendingProgressSeedMediaKey == progressMediaKey } ?: 0L,
+        savedResumeProgress
+            ?.takeIf {
+                it.contentId.equals(contentId, ignoreCase = true) &&
+                    it.season == currentSeason &&
+                    it.episode == currentEpisode
+            }
+            ?.duration ?: 0L
+    )
+    if (progressMediaKey != null && seededDuration > 0L) {
+        playbackProgressSampleTracker.seedTrustedDuration(progressMediaKey, seededDuration)
+    }
+    pendingProgressSeedMediaKey = null
+    pendingProgressSeedDurationMs = 0L
     shouldEnforceAutoplayOnFirstReady = true
     userPausedManually = false
     timeoutRecoveryAttempts = 0

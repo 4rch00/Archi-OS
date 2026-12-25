@@ -807,9 +807,6 @@
     <string name="iptv_sync_host_choose_help">"هذا التلفاز لديه إعداده الخاص أيضًا. 'دمج الاثنين' يحتفظ بقوائم التشغيل والأدلة من كليهما. أما 'استخدام الإعداد المحفوظ' فيستبدل ما هو موجود على هذا التلفاز."</string>
     <string name="iptv_sync_host_combine">"دمج الاثنين"</string>
     <string name="iptv_sync_host_use_saved">"استخدام الإعداد المحفوظ"</string>
-    <string name="iptv_settings_live_tv_badge_help">"إظهار شارة البث المباشر على الأيقونة"</string>
-    <string name="iptv_settings_badge_on">"تشغيل: أيقونة Nuvio One للبث المباشر ولافتته باللون الذي اخترته"</string>
-    <string name="iptv_settings_badge_off">"إيقاف: أيقونات Nuvio One باللون الذي اخترته"</string>
     <string name="iptv_settings_playlists_on_this_profile">"قوائم التشغيل على ملف التعريف هذا"</string>
     <string name="iptv_settings_playlists_on_this_profile_sub">"اختر قوائم التشغيل المشتركة التي يعرضها ملف التعريف هذا. تبقى المصادر مشتركة."</string>
     <string name="iptv_settings_playlists_on_this_profile_hint">"أوقف تشغيل قائمة تشغيل لإخفاء قنواتها ومجموعاتها على ملف التعريف هذا. تحتفظ ملفات التعريف الأخرى بخياراتها."</string>

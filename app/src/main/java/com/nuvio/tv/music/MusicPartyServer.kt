@@ -158,6 +158,13 @@ object MusicPartyManager {
         _state.value = _state.value.copy(additions = partySongs.size)
     }
 
+    /** The player plays the song itself in place of a music video someone added: it is still their song. */
+    internal fun songReplaced(oldId: String, newId: String) {
+        if (partySongs.remove(oldId)) partySongs.add(newId)
+        addedBy.remove(oldId)?.let { addedBy[newId] = it }
+        owners.remove(oldId)?.let { owners[newId] = it }
+    }
+
     internal fun forgetAddition(videoId: String) {
         partySongs.remove(videoId)
         addedBy.remove(videoId)

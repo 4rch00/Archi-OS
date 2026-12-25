@@ -55,6 +55,8 @@
     <string name="music_settings_hint">LEFT / RIGHT TO CHANGE</string>
     <string name="music_settings_audio_quality">Audio quality</string>
     <string name="music_settings_autoplay">Autoplay</string>
+    <string name="music_settings_skip_failed">Skip songs that fail to play</string>
+    <string name="music_settings_skip_failed_detail">Move on to the next song when one cannot be loaded. Playback stops with the error after three in a row.</string>
     <string name="music_settings_keep_playing">Keep music playing</string>
     <string name="music_settings_track_transition">Track transition</string>
     <string name="music_settings_skip_silence">Skip silence</string>
@@ -421,6 +423,17 @@
     <string name="music_home_daily_mixes_sub">"Your favourite artists, blended with music like theirs"</string>
     <string name="music_home_your_playlists">"Your playlists"</string>
     <string name="music_home_because">"Because you listened"</string>
+    <string name="music_home_because_song">"Because you listened to %1$s"</string>
+    <string name="music_home_more_like">"More like your artists"</string>
+    <string name="music_home_more_like_artist">"More like %1$s"</string>
+    <string name="music_home_genres">"Genres for you"</string>
+    <string name="music_home_genre_because">"Because you listen to %1$s"</string>
+    <string name="music_home_genre_new">"New to you: %1$s"</string>
+    <string name="music_home_videos">"Music videos for you"</string>
+    <string name="music_settings_prefer_songs">"Prefer song versions"</string>
+    <string name="music_settings_prefer_songs_detail">"When a music video comes up, play the album version of the song instead. The video stays available in the player."</string>
+    <string name="music_settings_hide_kids">"Hide children's music"</string>
+    <string name="music_settings_hide_kids_detail">"Keep nursery rhymes and kids' channels out of Home, mixes and suggestions."</string>
     <string name="music_home_from_account">"From your account"</string>
     <string name="music_settings_home_rows">"Home rows"</string>
     <string name="music_settings_home_rows_detail">"Left/Right moves a row; OK shows or hides it"</string>

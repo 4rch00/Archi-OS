@@ -398,6 +398,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         lastKnownDuration = playerDuration
                     }
                     val effectiveDuration = if (playerDuration > 0L) playerDuration else lastKnownDuration
+                    observePlayerProgressSample(pos, effectiveDuration)
                     // A movie/series must never stay latched as live because VLC briefly
                     // reported zero length/unseekable while opening the file.
                     if (playerDuration > 0L && view.isSeekableNow() &&
@@ -413,6 +414,15 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     )
                     val ended = view.isEndedNow() && !live
                     if (!ended) vlcEndReachedHandled = false
+                    val endDecision = if (ended) {
+                        resolveNaturalPlaybackEndDecision(
+                            reportedPositionMs = pos,
+                            reportedDurationMs = playerDuration
+                        )
+                    } else {
+                        null
+                    }
+                    val naturalEnded = endDecision?.accepted == true
                     _uiState.update {
                         it.copy(
                             isPlaying = playingNow,
@@ -421,14 +431,14 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                             // show the small spinner instead of the title + "Starting stream".
                             showLoadingOverlay = it.loadingOverlayEnabled &&
                                 buffering && !hasRenderedFirstFrame,
-                            playbackEnded = ended
+                            playbackEnded = naturalEnded
                         )
                     }
                     // VLC reports the finish through its own state rather than a Media3
                     // callback. Run the same completion handler as ExoPlayer/MPV once.
                     if (ended && !vlcEndReachedHandled) {
                         vlcEndReachedHandled = true
-                        handleNaturalPlaybackEnded()
+                        handleNaturalPlaybackEnded(endDecision)
                     }
                     updateActiveSkipInterval(pos)
                 }
@@ -511,16 +521,22 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     // The playerDuration check stays: lastKnownDuration can still hold the previous
                     // stream's value until it resets.
                     val effectiveDuration = maxOf(playerDuration, lastKnownDuration)
+                    observePlayerProgressSample(pos, effectiveDuration)
                     val nearEnd = endDetectionArmed && playerDuration > 0L &&
                         pos >= (effectiveDuration - PlayerNextEpisodeRules.NEAR_END_MS)
                     val eofNow = view.isEofReached()
                     if (!eofNow) mpvEofSeenClear = true
                     val mpvEofReached = mpvEofSeenClear && eofNow
-                    val naturalEnded = !view.isLiveStreamNow() && (nearEnd || mpvEofReached) && shouldTreatAsNaturalPlaybackCompletion(
-                        hasRenderedFirstFrame = firstFrameReady,
-                        hasFatalError = !_uiState.value.error.isNullOrBlank(),
-                        durationMs = effectiveDuration
-                    )
+                    val naturalEndCandidate = !view.isLiveStreamNow() && (nearEnd || mpvEofReached)
+                    val endDecision = if (naturalEndCandidate) {
+                        resolveNaturalPlaybackEndDecision(
+                            reportedPositionMs = pos,
+                            reportedDurationMs = playerDuration
+                        )
+                    } else {
+                        null
+                    }
+                    val naturalEnded = endDecision?.accepted == true
                     // Live TV fork: a recording that has played to its end finishes (and returns to
                     // Recordings) whatever its length; the check above skips anything under about
                     // two minutes as a placeholder clip.
@@ -553,9 +569,9 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                         )
                     }
                     if (naturalEnded && !wasEnded) {
-                        // Short placeholders never set naturalEnded, so they cannot mark
-                        // watched or auto-advance (see #2819).
-                        handleNaturalPlaybackEnded()
+                        // Short placeholders and early/truncated endings never set naturalEnded,
+                        // so they cannot mark watched or auto-advance (see #2819).
+                        handleNaturalPlaybackEnded(endDecision)
                     }
                 }
                 reportServerPlayback()
@@ -570,6 +586,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                 if (playerDuration > lastKnownDuration) {
                     lastKnownDuration = playerDuration
                 }
+                observePlayerProgressSample(pos, maxOf(playerDuration, lastKnownDuration))
                 val displayPosition = pendingPreviewSeekPosition ?: pos
                 publishPlaybackTimeline(
                     currentPosition = displayPosition,
@@ -708,21 +725,28 @@ internal fun PlayerRuntimeController.checkExoPlaybackOverrun(
     // Audio still running past duration means the duration is wrong, not the player.
     if (!exoAudioRendererEnded(player)) return
 
+    val endDecision = resolveNaturalPlaybackEndDecision(
+        reportedPositionMs = positionMs,
+        reportedDurationMs = durationMs,
+        allowOverrun = true
+    )
+    if (!endDecision.accepted) {
+        Log.i(
+            PlayerRuntimeController.TAG,
+            "EXO_END_OVERRUN: ignoring untrusted end positionMs=$positionMs durationMs=$durationMs " +
+                "reason=${endDecision.rejection}"
+        )
+        return
+    }
     exoEndOverrunHandled = true
     Log.i(
         PlayerRuntimeController.TAG,
         "EXO_END_OVERRUN: forcing natural end positionMs=$positionMs durationMs=$durationMs"
     )
-    val naturalEnded = shouldTreatAsNaturalPlaybackCompletion(
-        hasRenderedFirstFrame = hasRenderedFirstFrame,
-        hasFatalError = !_uiState.value.error.isNullOrBlank(),
-        durationMs = maxOf(durationMs, lastKnownDuration)
-    )
-    if (!naturalEnded) return
     // Stop the runaway clock. The completion scrobble below clears the active
     // scrobble, so the pause that follows does not send a Trakt pause.
     _uiState.update { it.copy(playbackEnded = true, isBuffering = false) }
-    handleNaturalPlaybackEnded()
+    handleNaturalPlaybackEnded(endDecision)
     player.pause()
 }
 
@@ -1000,13 +1024,17 @@ internal fun PlayerRuntimeController.saveWatchProgressIfNeeded() {
     }
 }
 
-internal fun PlayerRuntimeController.saveWatchProgress() {
+internal fun PlayerRuntimeController.saveWatchProgress(completedByEndOfMedia: Boolean = false) {
     if (!hasRenderedFirstFrame) return
     if (_playbackTimeline.value.isLive) return
     val currentPosition = currentPlaybackPositionMs() ?: return
     val duration = getEffectiveDuration(currentPosition)
     if (isShortPlaceholderDuration(duration)) return
-    saveWatchProgressInternal(currentPosition, duration)
+    saveWatchProgressInternal(
+        currentPosition,
+        duration,
+        completedByEndOfMedia = completedByEndOfMedia
+    )
 }
 
 internal fun PlayerRuntimeController.getEffectiveDuration(position: Long): Long {
@@ -1030,12 +1058,42 @@ private fun PlayerRuntimeController.isShortPlaceholderStream(): Boolean {
 }
 
 /**
- * Handles a natural end-of-playback event for ExoPlayer / MPV.
- *
- * Short debrid placeholders and fatal-error states must not mark the episode
- * watched or trigger auto-play next.
+ * Resolves the single trustworthy completion decision for an ENDED/EOF event. Terminal player
+ * readings are accepted only when valid against the current session's trusted duration; otherwise
+ * the last valid session sample is used. A rejected terminal reading never pairs a fresh position
+ * with the old duration to manufacture completion.
  */
-internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
+internal fun PlayerRuntimeController.resolveNaturalPlaybackEndDecision(
+    reportedPositionMs: Long = currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L,
+    reportedDurationMs: Long = currentPlaybackDurationMs().let { if (it > 0L) it else 0L },
+    allowOverrun: Boolean = false
+): NaturalPlaybackEndDecision {
+    val mediaKey = currentProgressMediaKey()
+    val terminalSample = playbackProgressSampleTracker.resolveTerminalSample(
+        mediaKey = mediaKey,
+        positionMs = reportedPositionMs,
+        durationMs = reportedDurationMs,
+        allowOverrun = allowOverrun
+    )
+    return decideNaturalPlaybackEnd(
+        hasRenderedFirstFrame = hasRenderedFirstFrame,
+        hasFatalError = !_uiState.value.error.isNullOrBlank(),
+        reportedPositionMs = reportedPositionMs,
+        reportedDurationMs = reportedDurationMs,
+        terminalSample = terminalSample,
+        trustedDurationMs = playbackProgressSampleTracker.trustedDurationMs(mediaKey)
+    )
+}
+
+/**
+ * Handles a natural end-of-playback event for ExoPlayer / MPV / VLC.
+ *
+ * Short debrid placeholders, fatal-error states and early/truncated ENDED events must not mark the
+ * episode watched, remove it from Continue Watching, ask for a rating or trigger auto-play next.
+ */
+internal fun PlayerRuntimeController.handleNaturalPlaybackEnded(
+    decision: NaturalPlaybackEndDecision? = null
+): Boolean {
     if (repeatOneRequested && !_playbackTimeline.value.isLive) {
         // Engines with their own loop (ExoPlayer, mpv) never reach this. VLC and any
         // fallback engine restart the video here instead of finishing it.
@@ -1043,35 +1101,50 @@ internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
         _uiState.update { it.copy(playbackEnded = false, postPlayMode = null) }
         seekPlaybackTo(0L, androidx.media3.exoplayer.SeekParameters.EXACT, exact = true)
         setPlaybackPaused(false)
-        return
+        return false
     }
-    val position = currentPlaybackPositionMs() ?: 0L
-    val duration = getEffectiveDuration(position)
-    val hasFatalError = !_uiState.value.error.isNullOrBlank()
-    if (!shouldTreatAsNaturalPlaybackCompletion(
-            hasRenderedFirstFrame = hasRenderedFirstFrame,
-            hasFatalError = hasFatalError,
-            durationMs = duration
-        )
-    ) {
+    val endDecision = decision ?: resolveNaturalPlaybackEndDecision()
+    if (!endDecision.accepted) {
         Log.i(
             PlayerRuntimeController.TAG,
-            "Ignoring non-natural ENDED: firstFrame=$hasRenderedFirstFrame " +
-                "error=$hasFatalError durationMs=$duration positionMs=$position"
+            "Ignoring non-natural ENDED: reason=${endDecision.rejection} " +
+                "firstFrame=$hasRenderedFirstFrame error=${!_uiState.value.error.isNullOrBlank()} " +
+                "positionMs=${endDecision.positionMs} durationMs=${endDecision.durationMs}"
         )
         // Prevent PlayerScreen from dispatching onPlaybackEnded / next-episode navigation.
         _uiState.update { it.copy(playbackEnded = false) }
         nextEpisodeAutoPlayJob?.cancel()
         nextEpisodeAutoPlayJob = null
-        return
+        // Preserve partial progress for an early/truncated end, without any completion side effect.
+        when (endDecision.rejection) {
+            NaturalPlaybackEndRejection.EARLY_END,
+            NaturalPlaybackEndRejection.MISSING_EVIDENCE -> {
+                if (endDecision.positionMs > 0L) {
+                    saveWatchProgressInternal(
+                        position = endDecision.positionMs,
+                        duration = endDecision.durationMs,
+                        completedByEndOfMedia = false
+                    )
+                }
+            }
+            else -> Unit
+        }
+        return false
     }
 
+    _uiState.update { it.copy(playbackEnded = true) }
+    val position = endDecision.positionMs
+    val duration = endDecision.durationMs
     emitAddonPlayerEvent(AddonPlayerAction.STOP)
     emitCompletionScrobbleStop(progressPercent = 99.5f)
     if (contentType.equals("cloud", ignoreCase = true)) {
         saveCloudLibraryProgress(position, duration, completed = true)
     } else {
-        saveWatchProgress()
+        saveWatchProgressInternal(
+            position = position,
+            duration = duration,
+            completedByEndOfMedia = true
+        )
     }
     // A finished movie can ask for a rating once the user is back on its detail page.
     if (contentType.equals("movie", ignoreCase = true)) {
@@ -1080,6 +1153,7 @@ internal fun PlayerRuntimeController.handleNaturalPlaybackEnded() {
     // Curio asks how it was, once, at the end of a film or the last episode of a season.
     requestCurioRatingPrompt()
     resetPostPlayStateAfterPlaybackEnded()
+    return true
 }
 
 /**
@@ -1116,7 +1190,47 @@ internal fun PlayerRuntimeController.currentWatchProgress(
     lastWatched = lastWatched
 )
 
-internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, duration: Long, syncRemote: Boolean = true) {
+internal fun progressMediaKey(
+    profileId: Int,
+    parentContentId: String,
+    parentContentType: String,
+    videoId: String?,
+    season: Int?,
+    episode: Int?
+): String = "$profileId|$parentContentId|$parentContentType|${videoId.orEmpty()}|${season ?: -1}|${episode ?: -1}"
+
+internal fun PlayerRuntimeController.currentProgressMediaKey(): String? {
+    val parentContentId = contentId?.takeIf { it.isNotEmpty() } ?: return null
+    val parentContentType = contentType?.takeIf { it.isNotEmpty() } ?: return null
+    return progressMediaKey(
+        profileId = profileId,
+        parentContentId = parentContentId,
+        parentContentType = parentContentType,
+        videoId = currentVideoId,
+        season = currentSeason,
+        episode = currentEpisode
+    )
+}
+
+internal fun PlayerRuntimeController.observePlayerProgressSample(positionMs: Long, durationMs: Long) {
+    if (!hasRenderedFirstFrame) return
+    val mediaKey = currentProgressMediaKey() ?: return
+    playbackProgressSampleTracker.observe(
+        mediaKey = mediaKey,
+        positionMs = positionMs,
+        durationMs = durationMs
+    )
+}
+
+internal fun PlayerRuntimeController.saveWatchProgressInternal(
+    position: Long,
+    duration: Long,
+    syncRemote: Boolean = true,
+    completedByEndOfMedia: Boolean = false
+) {
+    if (_playbackTimeline.value.isLive) return
+    // Keep live/error placeholders out of resume history, including external-player returns.
+    if (isShortPlaceholderDuration(duration)) return
     // Live TV fork: a recording keeps its own place (kept out of Continue Watching and history).
     if (com.nuvio.tv.livetv.record.RecordingResume.isRecording(contentType)) {
         if (position >= 1000) com.nuvio.tv.livetv.record.RecordingResume.save(context, contentId, position, duration)
@@ -1134,47 +1248,88 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(position: Long, d
         return
     }
     if (contentType.equals("cloud", ignoreCase = true)) {
-        saveCloudLibraryProgress(position, duration, completed = false)
+        saveCloudLibraryProgress(position, duration, completed = completedByEndOfMedia)
         return
     }
     val parentContentId = contentId?.takeIf { it.isNotEmpty() } ?: return
     val parentContentType = contentType?.takeIf { it.isNotEmpty() } ?: return
+    if (position < 1000 && !completedByEndOfMedia) return
 
-    if (position < 1000) return
+    // Snapshot the profile, item and playback session before any asynchronous work. The coroutine
+    // below must never read controller fields that may have moved on to another item/session.
+    val capturedProfileId = profileId
+    val capturedSessionId = synchronized(playbackProgressStateLock) { playbackProgressSessionId }
+    val capturedVideoId = currentVideoId ?: parentContentId
+    val capturedSeason = currentSeason
+    val capturedEpisode = currentEpisode
+    val capturedEpisodeTitle = currentEpisodeTitle
+    val mediaKey = progressMediaKey(
+        profileId = capturedProfileId,
+        parentContentId = parentContentId,
+        parentContentType = parentContentType,
+        videoId = capturedVideoId,
+        season = capturedSeason,
+        episode = capturedEpisode
+    )
+    val resolution = playbackProgressSampleTracker.observe(
+        mediaKey = mediaKey,
+        positionMs = position,
+        durationMs = duration,
+        allowOverrun = completedByEndOfMedia
+    )
+    // No trustworthy sample yet: never replace the saved entry with a fake fallback percent.
+    // A position-only sample is preserved locally by the repository without inventing completion.
+    val sample = resolution.sample ?: resolution.positionOnly ?: return
+    val progress = WatchProgress(
+        contentId = parentContentId,
+        contentType = parentContentType,
+        name = contentName ?: title,
+        poster = poster,
+        backdrop = backdrop,
+        logo = logo,
+        videoId = capturedVideoId,
+        season = capturedSeason,
+        episode = capturedEpisode,
+        episodeTitle = capturedEpisodeTitle,
+        position = sample.positionMs,
+        duration = sample.durationMs,
+        lastWatched = System.currentTimeMillis()
+    )
+    val requestCompletion = completedByEndOfMedia || progress.isCompleted()
+    val guardKey = "$capturedSessionId|$capturedProfileId|$parentContentId|" +
+        "${capturedSeason ?: -1}|${capturedEpisode ?: -1}|$capturedVideoId"
+    val itemKey = "$capturedProfileId|$parentContentId|${capturedSeason ?: -1}|${capturedEpisode ?: -1}"
 
-    val fallbackPercent = if (duration <= 0L) 5f else null
-
-    val progress = currentWatchProgress(parentContentId, parentContentType, position, duration, System.currentTimeMillis())
-        .copy(progressPercent = fallbackPercent)
-
-    scope.launch(kotlinx.coroutines.NonCancellable) {
+    playbackProgressWriteCoordinator.enqueue(scope, itemKey) {
         try {
             val effectiveContentId = watchProgressRepository.normalizeParentContentId(
                 parentContentId = progress.contentId,
                 videoId = progress.videoId,
-                profileId = profileId
+                profileId = capturedProfileId
             )
             val normalizedProgress = progress.copy(contentId = effectiveContentId)
-            if (normalizedProgress.isCompleted()) {
-                if (!hasMarkedCurrentEpisodeCompleted) {
-                    hasMarkedCurrentEpisodeCompleted = true
+            val alreadyCompleted = playbackProgressWriteCoordinator.isCompletionRecorded(guardKey)
+            if (requestCompletion) {
+                if (!alreadyCompleted) {
                     watchProgressRepository.markAsCompleted(
                         normalizedProgress,
-                        profileId = profileId,
+                        profileId = capturedProfileId,
                         broadcastTrackingHistory = false
                     )
+                    // Record the guard only after the write succeeds, so a failed completion
+                    // cannot suppress later valid progress or a retry for this session.
+                    playbackProgressWriteCoordinator.markCompletionRecorded(guardKey)
+                    synchronized(playbackProgressStateLock) {
+                        if (capturedSessionId == playbackProgressSessionId) {
+                            hasMarkedCurrentEpisodeCompleted = true
+                        }
+                    }
                 }
                 runCatching { tvRecommendationManager.onProgressRemoved(normalizedProgress.contentId) }
-            } else if (!hasMarkedCurrentEpisodeCompleted) {
-                // Only save in-progress when the episode has not already been
-                // marked as completed during this playback session.  After
-                // natural playback completion the player can report stale
-                // position/duration values (e.g. duration=0 → fallbackPercent=5)
-                // which would overwrite the completed entry in the mutation
-                // store and push an incorrect low-progress value to remote.
+            } else if (!alreadyCompleted) {
                 watchProgressRepository.saveProgress(
                     normalizedProgress,
-                    profileId = profileId,
+                    profileId = capturedProfileId,
                     syncRemote = syncRemote
                 )
                 runCatching { tvRecommendationManager.updateSingleWatchNextProgram(normalizedProgress) }

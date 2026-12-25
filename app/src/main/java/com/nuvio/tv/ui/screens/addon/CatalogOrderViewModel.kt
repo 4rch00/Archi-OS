@@ -539,7 +539,8 @@ class CatalogOrderViewModel @Inject constructor(
             val missing = unpinnedDefaultOrderKeys.filterNot { it in savedKeySet || it in curioKeySet }
             unpinnedEffectiveOrder = missingCurio + savedValidUnpinned + missing
         }
-        val effectiveOrder = pinnedKeys + unpinnedEffectiveOrder
+        val effectiveOrder = pinnedKeys +
+            com.nuvio.tv.livetv.home.HomeLiveRow.placeFranchises(unpinnedEffectiveOrder, savedOrderKeys.filter { it in unpinnedKeySet })
         val firstUnpinnedIndex = pinnedKeySet.size
 
         return effectiveOrder.mapIndexedNotNull { index, key ->

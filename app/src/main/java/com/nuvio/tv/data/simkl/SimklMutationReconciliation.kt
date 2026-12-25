@@ -68,22 +68,29 @@ private fun SimklSyncSnapshot.withHistoryMutations(
     mutations.forEachIndexed { idx, mutation ->
         val request = mutation.request
         val mediaType = mutation.mediaType ?: request.media.kind.toSimklMediaType()
+        val rewatchStatus = mutation.rewatchStatus?.let { status -> SimklRewatchStatus.fromWire(status) }
+        val result = SimklScrobbleResult(
+            outcome = SimklScrobbleOutcome.SCROBBLE,
+            playbackId = null,
+            progress = 100.0,
+            mediaType = mediaType,
+            media = request.media.toSimklMedia(),
+            episode = request.media.episode?.let { episode ->
+                SimklPlaybackEpisode(
+                    season = episode.season,
+                    number = episode.number,
+                    title = episode.title
+                )
+            },
+            watchedAt = request.watchedAtEpochMs?.epochMsToUtcIso(),
+            rewatchId = mutation.rewatchId,
+            rewatchStatus = rewatchStatus
+        )
+        // A repeat the account refused did not change canonical history, so it must not rewrite
+        // the local episode or status either.
+        if (result.suppressesCanonicalHistory) return@forEachIndexed
         updated = updated.applyScrobbleResult(
-            result = SimklScrobbleResult(
-                outcome = SimklScrobbleOutcome.SCROBBLE,
-                playbackId = null,
-                progress = 100.0,
-                mediaType = mediaType,
-                media = request.media.toSimklMedia(),
-                episode = request.media.episode?.let { episode ->
-                    SimklPlaybackEpisode(
-                        season = episode.season,
-                        number = episode.number,
-                        title = episode.title
-                    )
-                },
-                watchedAt = request.watchedAtEpochMs?.epochMsToUtcIso()
-            ),
+            result = result,
             committedAtEpochMs = committedAtEpochMs,
             entryIndex = if (idx == 0) entryIndex else null
         )

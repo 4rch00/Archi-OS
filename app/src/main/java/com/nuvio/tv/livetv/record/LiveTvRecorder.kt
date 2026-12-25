@@ -380,13 +380,20 @@ class LiveTvRecorder @Inject constructor(
             // the share copy, then the local folder.
             val mirror = mirrors.remove(id)
             val job = jobs[id]
+            val network = mirror != null || r.smb ||
+                r.dir.startsWith(RecordingStorage.smbStagingDir(context).absolutePath + File.separator)
+            if (network) RecordingNetworkWork.begin()
             scope.launch {
-                mirror?.stopAndWait(120_000L)
-                runCatching { job?.join() }
-                if (!deleteRemote(r)) {
-                    LiveTvNotice.show("\"${r.title}\" is deleted here, but its copy on the network share could not be removed. Delete it from the share.")
+                try {
+                    mirror?.stopAndWait(120_000L)
+                    runCatching { job?.join() }
+                    if (!deleteRemote(r)) {
+                        LiveTvNotice.show("\"${r.title}\" is deleted here, but its copy on the network share could not be removed. Delete it from the share.")
+                    }
+                    runCatching { File(r.dir).deleteRecursively() }
+                } finally {
+                    if (network) RecordingNetworkWork.end()
                 }
-                runCatching { File(r.dir).deleteRecursively() }
             }
         }
         stopServiceIfIdle()
@@ -520,31 +527,37 @@ class LiveTvRecorder @Inject constructor(
             if (announce) LiveTvNotice.show(context.getString(R.string.iptv_rec_combine_no_config))
             return
         }
+        val usesNetwork = toShare || rec.smb
+        if (usesNetwork) RecordingNetworkWork.begin()
         scope.launch {
-            _combine.value = CombineProgress(rec.title, 0L, rec.sizeBytes)
-            // A manual export is a copy for the user; the automatic one replaces the recording's
-            // pieces with the single file, so it has to live in the recording's own folder.
-            val result = RecordingCombine.combine(context, rec, toShare, inPlace = tidyAfter) { done, total ->
-                _combine.value = CombineProgress(rec.title, done, total)
-            }
-            _combine.value = null
-            result.fold(
-                onSuccess = {
-                    if (tidyAfter) tidyJoined(rec, it)
-                    if (announce) LiveTvNotice.show(context.getString(R.string.iptv_rec_combine_done, it.destination))
-                },
-                onFailure = {
-                    if (it is kotlinx.coroutines.CancellationException) throw it
-                    // Left exactly as it was: the segments are still the only copy, so a failed
-                    // join must never have touched them.
-                    if (announce) LiveTvNotice.show(
-                        context.getString(
-                            R.string.iptv_rec_combine_failed,
-                            it.message ?: it.javaClass.simpleName
-                        )
-                    ) else note("Recording \"${rec.title}\": couldn't join into one file (${it.message ?: it.javaClass.simpleName}); the pieces are kept")
+            try {
+                _combine.value = CombineProgress(rec.title, 0L, rec.sizeBytes)
+                // A manual export is a copy for the user; the automatic one replaces the recording's
+                // pieces with the single file, so it has to live in the recording's own folder.
+                val result = RecordingCombine.combine(context, rec, toShare, inPlace = tidyAfter) { done, total ->
+                    _combine.value = CombineProgress(rec.title, done, total)
                 }
-            )
+                _combine.value = null
+                result.fold(
+                    onSuccess = {
+                        if (tidyAfter) tidyJoined(rec, it)
+                        if (announce) LiveTvNotice.show(context.getString(R.string.iptv_rec_combine_done, it.destination))
+                    },
+                    onFailure = {
+                        if (it is kotlinx.coroutines.CancellationException) throw it
+                        // Left exactly as it was: the segments are still the only copy, so a failed
+                        // join must never have touched them.
+                        if (announce) LiveTvNotice.show(
+                            context.getString(
+                                R.string.iptv_rec_combine_failed,
+                                it.message ?: it.javaClass.simpleName
+                            )
+                        ) else note("Recording \"${rec.title}\": couldn't join into one file (${it.message ?: it.javaClass.simpleName}); the pieces are kept")
+                    }
+                )
+            } finally {
+                if (usesNetwork) RecordingNetworkWork.end()
+            }
         }
     }
 
@@ -1124,7 +1137,14 @@ class LiveTvRecorder @Inject constructor(
                 RecordingResume.clear(context, r.id)
                 _recordings.value = _recordings.value.filterNot { it.id == r.id }
                 runCatching { File(r.dir).deleteRecursively() }
-                if (config != null) scope.launch { runCatching { SmbClient.deleteRecursively(config, r.shareDir) } }
+                if (config != null) scope.launch {
+                    RecordingNetworkWork.begin()
+                    try {
+                        runCatching { SmbClient.deleteRecursively(config, r.shareDir) }
+                    } finally {
+                        RecordingNetworkWork.end()
+                    }
+                }
                 if (r.sizeBytes > 0L) {
                     estimatedFree += r.sizeBytes
                 } else {
@@ -1243,7 +1263,13 @@ class LiveTvRecorder @Inject constructor(
         if (!force && now - remoteScanAt < 30_000) return
         remoteScanAt = now
         scope.launch {
-            val scanned = runCatching { readRemoteRecordings(config) }.getOrNull() ?: return@launch
+            val scanned = try {
+                readRemoteRecordings(config)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
             synchronized(this@LiveTvRecorder) {
                 _recordings.value = RecordingCatalog.merge(
                     _recordings.value, scanned,
@@ -1254,74 +1280,18 @@ class LiveTvRecorder @Inject constructor(
         }
     }
 
-    /**
-     * Writes a joined recording's one-entry VOD playlist onto the share, for a recording joined
-     * before that playlist existed. Without it the player follows a playlist naming pieces the
-     * join removed: it plays the file but has no length to seek within.
-     */
-    private fun rewriteRemotePlaylist(config: SmbConfig, remoteDir: String, mediaName: String, durationSec: Double) {
-        val current = SmbClient.readText(config, "$remoteDir/index.m3u8").orEmpty()
-        // Already pointing at the file and marked finished: nothing to do.
-        if (current.contains(mediaName) && current.contains("#EXT-X-ENDLIST")) return
-        runCatching {
-            SmbClient.writeText(config, "$remoteDir/index.m3u8", JoinIndex.vodPlaylistText(mediaName, durationSec))
-        }
-    }
-
     private fun readRemoteRecordings(config: SmbConfig): List<LiveTvRecording> =
-        listOf("", "recordings").flatMap { root ->
-            SmbClient.listDirs(config, root).mapNotNull { dir ->
-                // The path's last segment is the folder name; some servers return odd `name`s
-                // for a subfolder listing.
-                val id = dir.path.trimEnd('/').substringAfterLast('/')
-                if (id.isBlank() || id.startsWith(".") || id == "Exports") return@mapNotNull null
-                val remoteDir = if (root.isEmpty()) id else "$root/$id"
-                val info = SmbClient.readText(config, "$remoteDir/info.json") ?: return@mapNotNull null
+        RecordingRemoteScan.read(
+            RecordingRemoteScan.Source(
+                listFolders = { root -> RecordingRemoteScan.listFolders(config, root) },
+                readInfo = { relative -> RecordingRemoteScan.readInfoText(config, relative) },
+                readOptional = { relative -> SmbClient.readText(config, relative) },
+                writeText = { relative, text -> SmbClient.writeText(config, relative, text) },
                 // A path with no local files: playback reads the playlist and pieces from the share.
-                val localDir = File(context.filesDir, "recordings_remote/$id").absolutePath
-                runCatching { LiveTvRecording.fromJson(JSONObject(info), localDir) }.getOrNull()
-                    // The recording's own id from info.json, not the folder name. The folder is
-                    // named after the show, so using it as the id made the same recording look
-                    // like two: the one made here (rec1796…) and this one (named after the show).
-                    ?.copy(smb = true, dir = localDir, smbDir = remoteDir)
-                    ?.let { rec ->
-                        // A folder on the share that says RECORDING with no end is finished: the
-                        // metadata was uploaded before the recording was closed off. Nothing here
-                        // is making it (this TV would have it in `jobs`), so it would otherwise
-                        // read as "recording now" forever, on every device. Settling waits until
-                        // its scheduled stop has passed (plus a grace for the final upload), so a
-                        // recording in progress elsewhere is never stamped here (see
-                        // RecordingMedia.settledAfterReRead).
-                        val fixed = RecordingMedia.settledAfterReRead(rec, isRecordingHere = jobs.containsKey(rec.id))
-                        if (fixed != null) runCatching {
-                            SmbClient.writeText(config, "$remoteDir/info.json", fixed.toJson().toString())
-                        }
-                        // Point it at the folder it was actually found in: the name comes from the
-                        // folder, not an older id, so its metadata and media are read from there.
-                        val settled = (fixed ?: rec).copy(smbDir = remoteDir)
-                        // A recording joined into one file but still saying it has none: the
-                        // player would ask for the pieces, which the join removed, and sit on
-                        // "Loading". The index on the share says which file is the recording.
-                        if (settled.joinedFile.isNullOrBlank() && !settled.isRecording) {
-                            val index = SmbClient.readText(config, "$remoteDir/${JoinIndex.NAME}")
-                            val one = index?.let { JoinIndex.parse(it.lines()) }
-                                ?.files?.firstOrNull { it.done }?.path
-                                ?: index?.let { JoinIndex.parse(it.lines()) }?.files?.firstOrNull()?.path
-                            if (one != null) {
-                                val pointed = settled.copy(joinedFile = one)
-                                runCatching {
-                                    SmbClient.writeText(config, "$remoteDir/info.json", pointed.toJson().toString())
-                                }
-                                // Joined before the VOD playlist existed: rewrite it on the share
-                                // so the recording seeks. A bare .ts plays but cannot be scrubbed.
-                                rewriteRemotePlaylist(config, remoteDir, one, settled.durationSec)
-                                return@let pointed
-                            }
-                        }
-                        settled
-                    }
-            }
-        }.distinctBy { it.id }
+                localDirFor = { id -> File(context.filesDir, "recordings_remote/$id").absolutePath },
+                isRecordingHere = { id -> jobs.containsKey(id) },
+            )
+        )
 
     fun stopServiceIfIdle() {
         if (jobs.isEmpty() && sessions.isEmpty()) LiveTvRecordingService.stop(context)

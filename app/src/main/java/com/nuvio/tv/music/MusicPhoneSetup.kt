@@ -25,7 +25,8 @@ enum class MusicPhoneTarget(val label: String, val path: String) {
     SPOTIFY("Spotify", "spotify"),
     EMBY("Emby / Jellyfin", "emby"),
     GEMINI("Gemini", "gemini"),
-    SOURCES("Music sources", "sources")
+    SOURCES("Music sources", "sources"),
+    LINKS("Apple Music / Tidal", "links")
 }
 
 data class MusicPhoneSetupState(
@@ -210,16 +211,16 @@ object MusicPhoneSetup {
                     }
                 }
             }
-            MusicPhoneTarget.SPOTIFY -> {
+            MusicPhoneTarget.SPOTIFY, MusicPhoneTarget.LINKS -> {
                 val playlist = fields.optString("playlist").trim()
                 if (playlist.isBlank()) {
-                    Result.failure(IllegalArgumentException("Paste a Spotify playlist link."))
+                    Result.failure(IllegalArgumentException("Paste a playlist link."))
                 } else {
                     _state.update {
                         it.copy(progress = "Reading playlist…", error = null, result = null)
                     }
                     scope.launch {
-                        MusicSpotifyImport.import(
+                        MusicLinkImport.import(
                             app,
                             playlist,
                             onProgress = { done, total ->
@@ -298,7 +299,7 @@ private class PhoneSetupServer(
                 json(
                     JSONObject()
                         .put("ok", true)
-                        .put("status", if (target == MusicPhoneTarget.SPOTIFY) "started" else "connected")
+                        .put("status", if (target == MusicPhoneTarget.SPOTIFY || target == MusicPhoneTarget.LINKS) "started" else "connected")
                         .put("message", message)
                 )
             },

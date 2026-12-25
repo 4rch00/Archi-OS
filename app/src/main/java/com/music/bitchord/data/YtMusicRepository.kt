@@ -25,6 +25,7 @@ import com.music.bitchord.data.model.SongMenu
 import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.VersionTimeMap
 import com.music.bitchord.data.model.WatchTarget
+import com.music.bitchord.data.sources.MusicBrainzVideos
 import com.music.bitchord.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,10 +51,16 @@ object YtMusicRepository {
     private val audioVersionCache = ConcurrentHashMap<String, Song>()
     // Cache for video version lookups from audio tracks (null means no video found).
     private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    // YouTube Music's own label for an upload; "" where it answered without one.
+    private val uploadTypeCache = ConcurrentHashMap<String, String>()
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
     private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
+
+    /** The video the listener picked for a song, by the song's id; it goes before any lookup. */
+    @Volatile
+    var chosenVideo: (String) -> Song? = { null }
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
@@ -472,36 +479,169 @@ object YtMusicRepository {
     }
 
     /**
+     * The song that [upload], a liked video, is the video of. Null when the upload is the song itself or no song surely
+     * matches; a failure when YouTube did not answer, which says nothing about the upload. Unlike [resolveAudio] the
+     * answer is kept for good by the caller, so only the same title, version and act will do.
+     */
+    suspend fun songOfUpload(upload: Song): Result<Song?> = try {
+        val asked = upload.copy(isVideo = true, artist = InnertubeParser.stripHandles(upload.artist) ?: upload.artist)
+        val page = Innertube.next(asked.videoId)
+        val pair = InnertubeParser.parseVersionPair(page, asked.videoId, wantAudio = true)
+        when {
+            InnertubeParser.parseUploadType(page, asked.videoId) == TrackMatcher.AUDIO_ONLY_UPLOAD -> Result.success(null)
+            pair != null -> Result.success(pair.song)
+            else -> Result.success(searchSongOf(asked))
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private suspend fun searchSongOf(upload: Song): Song? {
+        val asked = HashSet<String>()
+        for (target in TrackMatcher.songsNamedBy(upload)) {
+            val query = TrackMatcher.queries(target).firstOrNull() ?: continue
+            if (!asked.add(query)) continue
+            val candidates = search(query, SearchFilter.SONGS).getOrThrow()
+                .filterIsInstance<SearchResult.Track>()
+                .map { it.song }
+            TrackMatcher.bestOfficialAudioForVideo(candidates, target)
+                ?.takeIf { !it.isVideo && it.videoId != upload.videoId }
+                ?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * YouTube Music's own copy of a song that came from somewhere else (an addon), or null when no result is surely the
+     * same recording.
+     */
+    suspend fun songOnYouTube(song: Song): Song? {
+        val target = TrackMatcher.targetOf(song)
+        for (query in TrackMatcher.queries(target)) {
+            val candidates = search(query, SearchFilter.SONGS)
+                .getOrNull()
+                ?.filterIsInstance<SearchResult.Track>()
+                ?.map { it.song }
+                .orEmpty()
+            TrackMatcher.best(candidates, target)?.let { return it }
+        }
+        return null
+    }
+
+    /**
      * The inverse of [resolveAudio]: finds the video/music-video version of an
      * audio-only track, used when switching back from audio to video.
      * Resolves an audio-only track to its video version.
      *
      * This is the inverse of [resolveAudio] - it finds the music video
      * for a catalogue track. Returns null when no video version is found.
+     *
+     * Only an official video is ever returned; a song without one has no video. A track marked as a video is its own
+     * answer, unless YouTube says the upload is only sound over a cover: songs from an imported YouTube playlist are all
+     * marked as videos, and those are looked up like any other song.
      */
-    suspend fun resolveVideo(song: Song): Song? {
-        if (song.isVideo) return null
-        videoVersionCache[song.videoId]?.let { return it }
-        officialVersion(song, wantAudio = false)?.let { video ->
+    suspend fun resolveVideo(asked: Song): Song? {
+        chosenVideo(asked.videoId)?.let { return it }
+        videoVersionCache[asked.videoId]?.let { return it }
+        val song = if (!asked.isVideo) {
+            asked
+        } else {
+            // when YouTube can't be asked, the track's own mark is all there is to go by
+            val type = uploadType(asked.videoId).getOrElse { return asked }
+            if (type != TrackMatcher.AUDIO_ONLY_UPLOAD) return asked
+            asked.copy(isVideo = false, artist = InnertubeParser.stripHandles(asked.artist) ?: asked.artist)
+        }
+        val paired = if (':' in song.videoId) pairedThroughCopy(song) else officialVersion(song, wantAudio = false)
+        paired?.let { video ->
             videoVersionCache[song.videoId] = video
             return video
         }
         val target = TrackMatcher.targetOf(song)
-        for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
-                .getOrNull()
+        val seen = LinkedHashMap<String, Song>()
+        var anyAnswered = false
+        // a match whose label could not be read is not shown, but it is not "no video" either
+        var unchecked = false
+        suspend fun official(matches: List<Song>, labeledOnly: Boolean = false): Song? = matches.take(MAX_VIDEO_CHECKS).firstOrNull { match ->
+            uploadType(match.videoId).fold(
+                onSuccess = { type ->
+                    val ok = if (labeledOnly) TrackMatcher.isLabeledOfficial(type, match, song) else TrackMatcher.isOfficialVideo(type, match, song)
+                    ok.also { ok ->
+                        if (!ok) Log.d(TAG, "video switch: '${match.title}' by '${match.artist}' is not official ($type)")
+                    }
+                },
+                onFailure = {
+                    unchecked = true
+                    false
+                },
+            )
+        }
+        // The usual queries, then one that asks for the video by name: a plain title-and-artist search lists the
+        // audio uploads first, and the video can sit further down than the matcher is shown.
+        val usual = TrackMatcher.queries(target)
+        val queries = (usual + usual.take(1).map { "$it official music video" }).distinct()
+        for (query in queries) {
+            val answer = search(query, SearchFilter.VIDEOS).getOrNull()
+            if (answer != null) anyAnswered = true
+            val candidates = answer
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
+                .filter { it.videoId != song.videoId }
+            candidates.forEach { seen.putIfAbsent(it.videoId, it) }
+            official(TrackMatcher.videos(candidates, target))?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
                 videoVersionCache[song.videoId] = match
                 return match
             }
         }
-        Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        // MusicBrainz links a music video to its song; that is an answer where the search was only a guess.
+        MusicBrainzVideos.find(song)?.let { official(listOf(it)) }?.let { match ->
+            Log.d(TAG, "video switch: MusicBrainz links '${song.title}' to ${match.videoId}")
+            videoVersionCache[song.videoId] = match
+            return match
+        }
+        // A second look across everything the searches returned, with the looser rules for a video.
+        official(TrackMatcher.looserVideos(seen.values.toList(), target))?.let { match ->
+            Log.d(TAG, "video switch: looser match '${song.title}' -> '${match.title}' by '${match.artist}'")
+            videoVersionCache[song.videoId] = match
+            return match
+        }
+        // Last, the ones whose length ruled them out: a short film such as "Thriller" runs twice as long as its song.
+        // Only YouTube's own official label counts here.
+        official(TrackMatcher.anyLengthVideos(seen.values.toList(), target), labeledOnly = true)?.let { match ->
+            Log.d(TAG, "video switch: other length '${song.title}' -> '${match.title}' ${match.durationText}")
+            videoVersionCache[song.videoId] = match
+            return match
+        }
+        Log.w(
+            TAG,
+            "video switch: no video match for '${song.title}' by '${song.artist}' (${song.durationText}); " +
+                "saw " + seen.values.take(6).joinToString { "'${it.title}' by '${it.artist}' ${it.durationText}" },
+        )
+        // No search answered at all: the network failed, which is not the same as there being no video, so
+        // say so and let the caller look again the next time the player opens.
+        if (!anyAnswered || unchecked) error("The video search did not answer.")
         return null
+    }
+
+    /** How many matches of one search are asked about before it is given up on. */
+    private const val MAX_VIDEO_CHECKS = 3
+
+    /** What YouTube Music labels the upload [videoId], or null when it answers without a label. Fails when it can't be asked. */
+    private suspend fun uploadType(videoId: String): Result<String?> {
+        uploadTypeCache[videoId]?.let { return Result.success(it.ifEmpty { null }) }
+        return try {
+            val type = InnertubeParser.parseUploadType(Innertube.next(videoId), videoId)
+            uploadTypeCache[videoId] = type.orEmpty()
+            Result.success(type)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "upload type lookup failed for $videoId: ${e.message}")
+            Result.failure(e)
+        }
     }
 
     /**
@@ -537,6 +677,24 @@ object YtMusicRepository {
                 "segments=${pair.timeMap?.segments?.size ?: 0}",
         )
         return pair.song
+    }
+
+    /**
+     * [officialVersion] for a song from somewhere else (an addon), whose id YouTube does not know: its copy on YouTube is
+     * found by title and artist, and that copy's video is the song's. The time map goes with it when both copies are the
+     * same length; a different edit would be led to the wrong moments.
+     */
+    private suspend fun pairedThroughCopy(song: Song): Song? {
+        if (Innertube.cookie == null) return null
+        val copy = songOnYouTube(song) ?: return null
+        val video = officialVersion(copy, wantAudio = false) ?: return null
+        val map = versionTimeMaps[copy.videoId to video.videoId]
+        if (map != null && TrackMatcher.sameLength(song, copy)) {
+            versionTimeMaps[song.videoId to video.videoId] = map
+            versionTimeMaps[video.videoId to song.videoId] = map.inverted()
+        }
+        Log.d(TAG, "version pair: '${song.title}' goes through ${copy.videoId}, timed=${versionTimeMap(song.videoId, video.videoId) != null}")
+        return video
     }
 
     /** Signed-in profile for the settings header. Null when signed out. */
@@ -654,6 +812,13 @@ object YtMusicRepository {
         call("radio:$videoId:$preferVideo") {
             InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo)
         }
+
+    /** The songs YouTube Music files as related to [videoId]: closer to that one song than its radio is. */
+    suspend fun relatedSongs(videoId: String): Result<List<Song>> = call("related:$videoId") {
+        InnertubeParser.parseRelatedBrowseId(Innertube.next(videoId))
+            ?.let { InnertubeParser.parseRelatedSongs(Innertube.browse(it)) }
+            .orEmpty()
+    }
 
     /**
      * The page of the artist called exactly [name], or null when there is none.
@@ -1013,6 +1178,10 @@ object YtMusicRepository {
      */
     suspend fun releaseLibraryState(browseId: String): Result<LibraryState?> =
         call("library-state:$browseId") { InnertubeParser.parseLibraryState(Innertube.browse(browseId)) }
+
+    /** The `OLAK5uy_…` playlist behind an album's page, or null when the page names none. */
+    suspend fun albumPlaylistId(browseId: String): Result<String?> =
+        call("album-playlist:$browseId") { InnertubeParser.parseAlbumPlaylistId(Innertube.browse(browseId)) }
 
     suspend fun setSaved(playlistId: String, saved: Boolean): Result<Unit> =
         call("library:$playlistId") { Innertube.ratePlaylist(playlistId, saved) }

@@ -390,7 +390,9 @@ class PlayerViewModel @Inject constructor(
      * which are still available since the controller hasn't been cleared yet.
      */
     fun saveExternalPlayerProgress(positionMs: Long, durationMs: Long?) {
-        val effectiveDuration = durationMs ?: controller.playbackTimeline.value.duration
+        val effectiveDuration = durationMs?.takeIf { it > 0L }
+            ?: controller.playbackTimeline.value.duration.takeIf { it > 0L }
+            ?: 0L
         controller.saveWatchProgressInternal(
             position = positionMs,
             duration = effectiveDuration

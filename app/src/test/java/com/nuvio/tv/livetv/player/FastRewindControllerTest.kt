@@ -217,8 +217,8 @@ class FastRewindControllerTest {
     @Test fun `known direct response closes and settles before shared tune without legacy hold`() {
         val next = startFromDirect()
         val build = controller.javaClass.getDeclaredMethod("buildMediaSource", String::class.java, Map::class.java,
-            Boolean::class.javaPrimitiveType).apply { isAccessible = true }
-        build.invoke(controller, channel.url, channel.headers, true)
+            Boolean::class.javaPrimitiveType, List::class.java).apply { isAccessible = true }
+        build.invoke(controller, channel.url, channel.headers, true, emptyList<Any>())
         val owner = field("directResponse").get(controller) as DirectTsHandoff
         val http = mockk<HttpDataSource>(relaxed = true)
         val tracked = owner.wrap(mockk { every { createDataSource() } returns http }).createDataSource()

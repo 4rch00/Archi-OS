@@ -48,6 +48,7 @@ scripts/*
 !scripts/release_notes/*.py
 !scripts/release-metadata.sh
 !scripts/release_beta.py
+!scripts/measure-tv-playback.ps1
 !scripts/tests/
 !scripts/tests/*.py
 /supabase

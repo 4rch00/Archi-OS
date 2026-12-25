@@ -5,6 +5,7 @@ import com.liskovsoft.youtubeapi.browse.v2.gen.*
 import com.liskovsoft.youtubeapi.common.models.gen.*
 import com.liskovsoft.googlecommon.common.helpers.YouTubeHelper
 import com.liskovsoft.mediaserviceinterfaces.data.FeedbackEndpoint
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.youtubeapi.next.v2.gen.*
 import com.liskovsoft.youtubeapi.notifications.gen.*
 
@@ -81,6 +82,7 @@ internal class ShuffleMediaItem(private val navigationEndpointItem: NavigationEn
 }
 
 internal class GuideMediaItem(private val guideItem: GuideItem): BaseMediaItem() {
+    override val typeItem = MediaItem.TYPE_CHANNEL
     override val titleItem by lazy { guideItem.getTitle() }
     override val channelIdItem by lazy { guideItem.getBrowseId() }
     override val cardThumbImageUrl by lazy { guideItem.getThumbnails()?.getOptimalResThumbnailUrl() }
@@ -92,7 +94,7 @@ internal class GuideMediaItem(private val guideItem: GuideItem): BaseMediaItem()
 internal class TabMediaItem(private val tabItem: TabRenderer, private val groupType: Int): BaseMediaItem() {
     override val titleItem by lazy { tabItem.getTitle() }
     override val reloadPageKeyItem by lazy { tabItem.getReloadToken() }
-    //override val channelIdItem by lazy { tabItem.getBrowseId() }
+    override val channelIdItem by lazy { tabItem.getBrowseId()?.takeIf { it.startsWith("UC") } }
     //override val playlistParamsItem by lazy { tabItem.getBrowseParams() }
     override val cardThumbImageUrl by lazy { tabItem.getThumbnails()?.getOptimalResThumbnailUrl() }
     override val backgroundThumbImageUrl by lazy { tabItem.getThumbnails()?.getHighResThumbnailUrl() }

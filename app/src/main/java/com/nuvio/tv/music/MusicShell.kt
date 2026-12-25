@@ -319,7 +319,7 @@ internal fun StageDock(
     val scope = rememberCoroutineScope()
     val likedList by MusicLibrary.liked.collectAsState()
     val dislikedKeys by MusicSettings.disliked.collectAsState()
-    val isLiked = likedList.any { it.videoId == song.videoId }
+    val isLiked = MusicLibrary.isLiked(song.videoId, likedList)
     val isDisliked = MusicSettings.songKey(song) in dislikedKeys
 
     Row(
@@ -334,7 +334,7 @@ internal fun StageDock(
     ) {
         StageDockInfo(
             title = song.title,
-            artist = song.artist,
+            artist = song.artist.withoutChannelHandles(),
             art = song.thumbnailUrl,
             onClick = onOpenNowPlaying,
             onHold = onStopAndClear

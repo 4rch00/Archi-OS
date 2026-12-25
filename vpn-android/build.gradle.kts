@@ -14,10 +14,14 @@ android {
     namespace = "com.nuvio.vpn.android"
     compileSdk = 36
     ndkVersion = "29.0.14206865"
+    val includeX86Abis = (findProperty("livetvTestAbi") as String?)?.trim() == "x86_64"
     defaultConfig {
         minSdk = 24
         externalNativeBuild.cmake.arguments("-DANDROID_STL=c++_static")
         externalNativeBuild.cmake.targets("nuvio-openvpn", "nuvio-openvpn2", "nuvio-openvpn2-engine")
+        if (!includeX86Abis) {
+            externalNativeBuild.cmake.abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a"))
+        }
         consumerProguardFiles("consumer-rules.pro")
     }
     externalNativeBuild { cmake { path = file("openvpn/CMakeLists.txt"); version = "3.22.1" } }
@@ -55,12 +59,13 @@ val vpnGoCache = providers.environmentVariable("GOCACHE")
     .orElse(File(gradle.gradleUserHomeDir, "caches/nuvio-vpn-go/build").path)
 val vpnGoModules = providers.environmentVariable("GOMODCACHE")
     .orElse(File(gradle.gradleUserHomeDir, "caches/nuvio-vpn-go/modules").path)
+val includeX86Abis = (findProperty("livetvTestAbi") as String?)?.trim() == "x86_64"
 val vpnNativeTasks = listOf(
     Triple("arm64-v8a", "arm64", "aarch64-linux-android"),
     Triple("armeabi-v7a", "arm", "armv7a-linux-androideabi"),
     Triple("x86_64", "amd64", "x86_64-linux-android"),
     Triple("x86", "386", "i686-linux-android")
-).map { (abi, goArch, compiler) ->
+).filter { (abi, _, _) -> includeX86Abis || abi == "arm64-v8a" || abi == "armeabi-v7a" }.map { (abi, goArch, compiler) ->
     val nativeOutput = layout.buildDirectory.file("http-tunnel/jniLibs/$abi/libnuvio-http-vpn.so")
     tasks.register<Exec>("compileHttpTunnel${goArch.replaceFirstChar { it.uppercase() }}") {
         val selectedGo = vpnGo

@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.verticalScroll
 import com.nuvio.tv.ui.screens.player.CurioRatingPromptHost
+import com.nuvio.tv.livetv.record.LiveTvRecordingService
 import com.nuvio.tv.livetv.ui.shrinkToFit
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,6 +79,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -180,6 +182,7 @@ import com.nuvio.tv.data.local.ThemeDataStore
 import com.nuvio.tv.data.repository.MemberAccessRepository
 import com.nuvio.tv.data.remote.supabase.AvatarRepository
 import com.nuvio.tv.domain.model.AppFont
+import com.nuvio.tv.domain.model.AppIconOption
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.AuthState
@@ -237,6 +240,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -330,6 +334,7 @@ internal interface MainActivityEntryPoint {
     fun liveTvRecorder(): com.nuvio.tv.livetv.record.LiveTvRecorder
     fun liveTvRecordingScheduler(): com.nuvio.tv.livetv.record.LiveTvRecordingScheduler
     fun sportsRepository(): com.nuvio.tv.livetv.sports.SportsRepository
+    fun sportsSettingsStore(): com.nuvio.tv.livetv.sports.SportsSettingsStore
     fun calendarRepository(): com.nuvio.tv.livetv.calendar.CalendarRepository
     fun trackingProgressRefreshCoordinator(): TrackingProgressRefreshCoordinator
     fun startupSyncService(): StartupSyncService
@@ -340,6 +345,7 @@ internal interface MainActivityEntryPoint {
     fun profileBackgroundRepository(): com.nuvio.tv.data.remote.supabase.ProfileBackgroundRepository
     fun deepLinkHandler(): DeepLinkHandler
     fun trackingAddonConsentController(): TrackingAddonConsentController
+    fun appIconManager(): com.nuvio.tv.launcher.AppIconManager
 }
 
 @AndroidEntryPoint
@@ -363,6 +369,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
     private val liveTvRecorder: com.nuvio.tv.livetv.record.LiveTvRecorder by lazy { mainEntryPoint().liveTvRecorder() }
     private val liveTvRecordingScheduler: com.nuvio.tv.livetv.record.LiveTvRecordingScheduler by lazy { mainEntryPoint().liveTvRecordingScheduler() }
     private val sportsRepository: com.nuvio.tv.livetv.sports.SportsRepository by lazy { mainEntryPoint().sportsRepository() }
+    private val sportsSettingsStore: com.nuvio.tv.livetv.sports.SportsSettingsStore by lazy { mainEntryPoint().sportsSettingsStore() }
     private val calendarRepository: com.nuvio.tv.livetv.calendar.CalendarRepository by lazy { mainEntryPoint().calendarRepository() }
     private val trackingProgressRefreshCoordinator: TrackingProgressRefreshCoordinator by lazy { mainEntryPoint().trackingProgressRefreshCoordinator() }
     private val startupSyncService: StartupSyncService by lazy { mainEntryPoint().startupSyncService() }
@@ -373,6 +380,18 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
     private val profileBackgroundRepository: com.nuvio.tv.data.remote.supabase.ProfileBackgroundRepository by lazy { mainEntryPoint().profileBackgroundRepository() }
     private val deepLinkHandler: DeepLinkHandler by lazy { mainEntryPoint().deepLinkHandler() }
     private val trackingAddonConsentController: TrackingAddonConsentController by lazy { mainEntryPoint().trackingAddonConsentController() }
+    private val appIconManager: com.nuvio.tv.launcher.AppIconManager by lazy { mainEntryPoint().appIconManager() }
+
+    /** Snapshot of the effective launcher color, taken once per launch for the startup splash. */
+    private val launchSplashIconOption: AppIconOption by lazy {
+        runCatching { appIconManager.state.value.selected }.getOrDefault(AppIconOption.ORIGINAL)
+    }
+
+    @Volatile
+    private var uiSoundPreferencesLoaded = false
+    private var startupOverlayBlocksNavigation = false
+    private val startupWorkToken = Any()
+    private var pendingLauncherRows: kotlinx.coroutines.Job? = null
 
     @Inject
     lateinit var themeDataStore: ThemeDataStore
@@ -476,6 +495,23 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             }
         }
         lifecycleScope.launch { runCatching { com.nuvio.tv.livetv.startup.LiveTvPreload.start(this@MainActivity) } }
+        // Resolve and normalize launcher component entries at startup, and snapshot the
+        // effective icon choice once for this launch's Four Corners splash.
+        runCatching { launchSplashIconOption }
+        // Warm the static animation geometry, tinted wordmark and glow masks off the UI thread.
+        runCatching {
+            val option = launchSplashIconOption
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    if (!profileManager.startupSplashEnabled.value ||
+                        com.nuvio.tv.ui.components.splashReducedMotionOn(applicationContext)) return@launch
+                    com.nuvio.tv.ui.components.fourcorners.FourCornersSplashAssets.prewarm(
+                        applicationContext,
+                        option
+                    )
+                }
+            }
+        }
         // Navigation sounds: load the chosen sound once, then keep the player's enabled/volume in
         // step with settings. The key handler only ever reads those two fields.
         runCatching {
@@ -490,6 +526,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         .collect { (on, choice, volumePercent) ->
                             com.nuvio.tv.core.sound.UiSoundPlayer.enabled = on
                             com.nuvio.tv.core.sound.UiSoundPlayer.volume = volumePercent / 100f
+                            uiSoundPreferencesLoaded = true
                             com.nuvio.tv.core.sound.UiSoundPlayer.setSound(
                                 this@MainActivity,
                                 com.nuvio.tv.core.sound.UiSound.fromId(choice),
@@ -507,17 +544,28 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             fullyDrawnReporter.addOnReportDrawnListener {
                 lifecycleScope.launch {
                     delay(2_000L)
-                    runCatching { trailerPlayerPool.acquire() }
+                    // On small heaps the first actual trailer acquires the pool. Do not
+                    // allocate a speculative player while the guide and Home are filling.
+                    if (!com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier &&
+                        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                        runCatching { trailerPlayerPool.acquire() }
+                    }
                 }
             }
         }
         // Live TV fork: "Open the App On" kept where the first screen can read it instantly.
-        // On IO: reaching sportsRepository here must not construct its graph on the main thread.
+        // Wait for the saved Sports setting before deciding, so a Sports-off device never saves
+        // (or briefly picks) a Sports start page from the placeholder default.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                kotlinx.coroutines.flow.combine(liveTvPreferences.settings, sportsRepository.settings) { st, sp -> st to sp.showInSidebar }
+                kotlinx.coroutines.flow.combine(
+                    liveTvPreferences.settings,
+                    sportsSettingsStore.state.map { if (it.loaded) it.settings.showInSidebar else null }
+                ) { st, sportsOn -> st to sportsOn }
                     .collect { (st, sportsOn) ->
-                        com.nuvio.tv.livetv.startup.StartPage.save(this@MainActivity, com.nuvio.tv.livetv.startup.StartPage.routeFor(st, sportsOn))
+                        if (sportsOn != null) {
+                            com.nuvio.tv.livetv.startup.StartPage.save(this@MainActivity, com.nuvio.tv.livetv.startup.StartPage.routeFor(st, sportsOn))
+                        }
                     }
             }
         }
@@ -557,9 +605,38 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         val launchEpisodeTitle = intent?.getStringExtra("episodeTitle")
         captureDeepLinkIntent(intent)
 
+        val protectLaunch = com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier &&
+            (intent?.action == Intent.ACTION_MAIN || intent?.action == null) &&
+            intent?.data == null && launchContentId == null && launchVideoId == null &&
+            profileManager.startupSplashEnabled.value
+        val startupWork = com.nuvio.tv.livetv.startup.startupWork
+        if (protectLaunch) {
+            startupWork.begin(startupWorkToken)
+            lifecycleScope.launch {
+                delay(15_000L)
+                startupWork.finish(startupWorkToken)
+            }
+        }
+
         setContent {
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
             var startupSession by remember { mutableIntStateOf(0) }
+            // One-shot Four Corners timing survives recomposition/configuration changes without replay.
+            var splashAnimationStartNanos by rememberSaveable { mutableLongStateOf(0L) }
+            var splashAudioStarted by rememberSaveable { mutableStateOf(false) }
+            // One brand reveal per launcher start. Direct playback and deep links keep their fast path.
+            var launchAnimationPending by rememberSaveable {
+                mutableStateOf((intent?.action == Intent.ACTION_MAIN || intent?.action == null) &&
+                    intent?.data == null && launchContentId == null && launchVideoId == null &&
+                    profileManager.startupSplashEnabled.value)
+            }
+            val splashExternalPlaybackActive = remember {
+                {
+                    trailerPlayerPool.isTrailerPlaying.value ||
+                        com.nuvio.tv.music.MusicPlayer.state.value.let { it.isPlaying || it.isBuffering } ||
+                        com.nuvio.tv.livetv.player.LiveWatching.active.value != null
+                }
+            }
             // Triggered immediately on profile click (before system confirms selection).
             var splashTriggered by remember { mutableStateOf(false) }
             // Overrides splash background with the currently focused profile
@@ -947,7 +1024,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     com.nuvio.tv.core.player.LocalBackgroundTrailerController provides backgroundTrailerController,
                     LocalSplashBackground provides splashBackground,
                     LocalStartupLoadingState provides startupLoadingState,
-                    LocalStartupSplashEnabled provides startupSplashEnabled
+                    LocalStartupSplashEnabled provides startupSplashEnabled,
+                    com.nuvio.tv.ui.components.LocalIntroPending provides launchAnimationPending
                 ) {
                 val transparentPlayerBackdrop = PlayerWindowBackdrop.isTransparentRequested
                 Surface(
@@ -967,7 +1045,18 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     Box(modifier = Modifier.fillMaxSize()) {
 
                     var startupDestination = StartupDestination.Loading
-                    val surfaceContentReady = hasSeenAuthQrOnFirstLaunch != null &&
+                    val reducedSplashMotion = remember { com.nuvio.tv.ui.components.splashReducedMotionOn(context) }
+                    val windowIntro = remember {
+                        com.nuvio.tv.ui.components.windowIntro(
+                            android.os.Build.VERSION.SDK_INT, com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier
+                        )
+                    }
+                    // Keep the profile/auth state and splash outside this gate. Loading still
+                    // owns the final logo when the navigation tree starts building underneath.
+                    val deferContent = com.nuvio.tv.ui.components.deferLaunchContent(
+                        windowIntro, startupSplashEnabled, launchAnimationPending, reducedSplashMotion
+                    )
+                    val surfaceContentReady = !deferContent && hasSeenAuthQrOnFirstLaunch != null &&
                         authState !is AuthState.Loading
 
                     if (!surfaceContentReady) {
@@ -1348,7 +1437,12 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             runCatching { onDemandRepository }
                             runCatching { liveTvRecorder }
                             runCatching { liveTvRecordingScheduler }
-                            runCatching { sportsRepository }
+                            runCatching {
+                                // Preload the Sports graph on IO only while Sports is really on.
+                                // When it is off, nothing Sports-related is constructed at startup.
+                                val state = sportsSettingsStore.state.first { it.loaded }
+                                if (state.settings.showInSidebar || state.settings.scoringAlerts) sportsRepository
+                            }
                             runCatching { calendarRepository }
                         }
                         badgesReady.value = true
@@ -1391,9 +1485,9 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         navController.previousBackStackEntry?.destination?.route == Screen.LiveTv.route
                     // Live TV fork: the Sports page (on unless switched off in Settings → Menu & Features).
                     val sportsInSidebar = if (badgesReady.value) {
-                        sportsRepository.settings.collectAsState().value.showInSidebar
+                        sportsSettingsStore.showInSidebar.collectAsState().value
                     } else {
-                        true
+                        false
                     }
                     // Live TV fork: the Calendar shows in the menu once a show's bell is rung (or
                     // when switched on in Settings → Menu & Features).
@@ -1687,33 +1781,78 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             startupLoadingState.complete = true
                         }
                     }
+                    LaunchedEffect(startupSplashEnabled, launchAnimationPending, splashAnimationStartNanos) {
+                        if (!startupSplashEnabled) launchAnimationPending = false
+                        if (launchAnimationPending && splashAnimationStartNanos == 0L) {
+                            // A stalled asset load must not lock the user out. No timeout once playing.
+                            kotlinx.coroutines.delay(6000L)
+                            if (splashAnimationStartNanos == 0L) launchAnimationPending = false
+                        }
+                    }
                     val showSplash = shouldShowStartupSplash(
                         enabled = startupSplashEnabled,
                         complete = startupLoadingState.complete,
-                        destination = startupDestination
+                        destination = startupDestination,
+                        launchAnimationPending = launchAnimationPending
                     )
-                    val animatedSplashAlpha by animateFloatAsState(
-                        targetValue = if (showSplash) 1f else 0f,
-                        animationSpec = tween(if (showSplash) 0 else 400),
-                        label = "startupSplashAlpha"
-                    )
-                    val splashAlpha = if (showSplash) 1f else animatedSplashAlpha
-                    LaunchedEffect(splashAlpha, startupDestination) {
-                        if (splashAlpha == 0f && startupDestination != StartupDestination.ProfileSelection) {
+                    val splashOpacity = remember {
+                        androidx.compose.runtime.mutableFloatStateOf(if (showSplash) 1f else 0f)
+                    }
+                    LaunchedEffect(showSplash, reducedSplashMotion) {
+                        if (showSplash || reducedSplashMotion) {
+                            splashOpacity.floatValue = if (showSplash) 1f else 0f
+                            return@LaunchedEffect
+                        }
+                        if (splashOpacity.floatValue == 0f) return@LaunchedEffect
+                        var previous = withFrameNanos { it }
+                        var elapsed = 0L
+                        while (elapsed < 380_000_000L) {
+                            val frame = withFrameNanos { it }
+                            elapsed += com.nuvio.tv.ui.components.splashFrameStep(previous, frame)
+                            previous = frame
+                            splashOpacity.floatValue = 1f - FastOutSlowInEasing.transform(
+                                (elapsed / 380_000_000f).coerceAtMost(1f))
+                        }
+                    }
+                    // Sample opacity in the layer, outside the navigation tree's composition.
+                    val overlayVisible by remember(splashOpacity) { derivedStateOf { splashOpacity.value > 0f } }
+                    val holdForArt = startupLoadingState.awaitingArtwork
+                    SideEffect {
+                        if (protectLaunch && !showSplash && !overlayVisible) startupWork.finish(startupWorkToken)
+                        startupOverlayBlocksNavigation = if (showSplash) launchAnimationPending || holdForArt
+                            else overlayVisible
+                    }
+                    LaunchedEffect(overlayVisible, showSplash, startupDestination) {
+                        if (!showSplash && !overlayVisible && startupDestination != StartupDestination.ProfileSelection) {
                             focusedSplashColor = null
                             focusedSplashBgUrl = null
                             focusedSplashCacheKey = null
                             focusedSplashTheme = null
                         }
                     }
-                    if (splashAlpha > 0f) {
+                    if (showSplash || overlayVisible) {
                         com.nuvio.tv.ui.components.StartupSplashScreen(
                             profileColorHex = splashBackground.profileColorHex,
                             profileBackgroundUrl = splashBackground.backgroundUrl,
                             backgroundCacheKey = splashBackground.backgroundCacheKey,
                             skipGradient = splashBackground.skipGradient,
                             brandWordmarkRes = splashBackground.brandWordmarkRes,
-                            modifier = Modifier.graphicsLayer { alpha = splashAlpha }
+                            iconOption = launchSplashIconOption,
+                            renderInWindow = windowIntro,
+                            animationStartNanos = splashAnimationStartNanos,
+                            onFirstFrame = { nanos ->
+                                if (splashAnimationStartNanos == 0L) splashAnimationStartNanos = nanos
+                            },
+                            onAnimationFinished = { launchAnimationPending = false },
+                            animationActive = showSplash,
+                            playAudio = !splashAudioStarted,
+                            onAudioConsumed = { splashAudioStarted = true },
+                            soundPreferencesLoaded = { uiSoundPreferencesLoaded },
+                            externalPlaybackActive = splashExternalPlaybackActive,
+                            modifier = if (showSplash) Modifier else Modifier.graphicsLayer {
+                                val opacity = splashOpacity.value
+                                alpha = opacity
+                            }
                         )
                     }
                     }
@@ -1782,6 +1921,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
 
     override fun onPause() {
         remoteInputRouter.cancelPending()
+        LiveTvRecordingService.onAppLeaving(applicationContext)
         super.onPause()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = false
     }
@@ -1813,7 +1953,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         if (!confirm || confirmExitPressedOnce) {
             finishAffinity()
             finishAndRemoveTask()
-            if (confirm) {
+            // Full exit can close the UI, but the DVR shares this process.
+            if (confirm && LiveTvRecordingService.canTerminateOnExit()) {
                 // Kill the process to free RAM on low-memory devices.
                 android.os.Process.killProcess(android.os.Process.myPid())
             }
@@ -1833,9 +1974,17 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Don't activate an invisible card while the brand animation plays.
+        if (startupOverlayBlocksNavigation && (isDirectionKey(event.keyCode) ||
+                event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) return true
         // Live TV fork: remember when the remote was last used (the home screen's Live TV row
         // only claims the first highlight while nobody has pressed anything yet).
-        if (event.action == KeyEvent.ACTION_DOWN) com.nuvio.tv.livetv.home.LiveTvHomeFocus.lastKeyAt = android.os.SystemClock.uptimeMillis()
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val now = android.os.SystemClock.uptimeMillis()
+            com.nuvio.tv.livetv.home.LiveTvHomeFocus.lastKeyAt = now
+            com.nuvio.tv.livetv.data.BackgroundWork.noteRemoteInput(now)
+        }
         // Navigation sound on a direction press. Done here rather than per-card: every DPAD move
         // goes through this, so one call covers the rows, grids, dialogs and the sidebar alike.
         // Held-key repeats are filtered inside the player.
@@ -1904,7 +2053,11 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         // Live TV fork: make sure the launcher rows exist once the app has loaded its channels.
         // On a low-RAM TV, let startup sync and the first screen settle before drawing 36 cards.
         val launcherRowsDelay = com.nuvio.tv.livetv.home.LauncherRowsProfile.current.startupDelayMs
-        runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext, afterMs = launcherRowsDelay) }
+        pendingLauncherRows?.cancel()
+        pendingLauncherRows = lifecycleScope.launch {
+            delay(launcherRowsDelay)
+            com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext)
+        }
     }
 
     override fun onStop() {
@@ -1915,16 +2068,20 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             com.nuvio.tv.music.MusicPlayer.pause()
         }
         externalPlaybackTracker.onExternalPlayerCoveredApp()
+        com.nuvio.tv.livetv.startup.startupWork.finish(startupWorkToken)
         super.onStop()
         startupSyncService.stopPeriodicSurfacePulls()
         // App going to background (e.g. user returning to the launcher): reconcile the
         // Continue Watching channel once so Projectivy repaints it with fresh progress.
         androidTvChannelSyncService.onForegroundChanged(false)
-        // Live TV fork: bring the launcher's Live TV rows up to date.
+        // This immediate refresh supersedes a delayed startup refresh on a quick return to Home.
+        pendingLauncherRows?.cancel()
+        pendingLauncherRows = null
         runCatching { com.nuvio.tv.livetv.home.LiveTvLauncherRows.refresh(applicationContext) }
     }
 
     override fun onDestroy() {
+        com.nuvio.tv.livetv.startup.startupWork.finish(startupWorkToken)
         remoteInputRouter.close()
         super.onDestroy()
         PluginRuntimeHooks.onActivityDestroy()

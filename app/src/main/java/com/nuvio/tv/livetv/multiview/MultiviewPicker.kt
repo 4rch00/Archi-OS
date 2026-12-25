@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -178,6 +179,7 @@ internal fun MultiviewChannelPicker(
     onSelect: (MultiviewChannelOption) -> Unit,
     onClear: () -> Unit,
     onRetry: () -> Unit,
+    onMakePrimary: (() -> Unit)?,
     onClose: () -> Unit,
     /** "Keep list open when changing channel": picking something new fills the pane and the panel stays. */
     keepOpen: Boolean = false,
@@ -289,6 +291,7 @@ internal fun MultiviewChannelPicker(
 
     // What's on now, read only for the rows on screen (and a few below), once scrolling pauses.
     val shows = remember { mutableStateMapOf<String, EpgProgram>() }
+    DisposableEffect(Unit) { onDispose { shows.clear() } }
     val windowKeys by remember(tree, results, searching) {
         derivedStateOf {
             if (searching) {
@@ -303,6 +306,8 @@ internal fun MultiviewChannelPicker(
     LaunchedEffect(windowKeys, sportsMode) {
         if (sportsMode) return@LaunchedEffect
         delay(150L)
+        val keep = windowKeys.toSet()
+        shows.keys.retainAll(keep)
         val missing = windowKeys.filter { it !in shows }
         if (missing.isNotEmpty()) shows.putAll(nowOn(missing))
     }
@@ -558,6 +563,7 @@ internal fun MultiviewChannelPicker(
                                 )
                             }
                             if (failed) MultiviewChip("Retry", icon = Icons.Default.Refresh, onClick = onRetry)
+                            if (onMakePrimary != null) MultiviewChip("Make primary", onClick = onMakePrimary)
                         }
                     }
                     if (filtersShown) {

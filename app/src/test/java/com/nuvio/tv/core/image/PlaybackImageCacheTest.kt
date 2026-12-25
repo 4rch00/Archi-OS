@@ -15,6 +15,23 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, manifest = Config.NONE, sdk = [34])
 class PlaybackImageCacheTest {
+    @Test fun `compact session supports late attachment and preserves external limits`() {
+        val budget = PlaybackImageCacheBudget()
+        budget.setOnDemandPlaying(true)
+        budget.trimForPlayback()
+        val first = cache(48)
+        budget.attach(first)
+        assertEquals(8 * MIB, first.maxSize)
+        budget.trimForPlayback()
+        val replacement = cache(4)
+        budget.attach(replacement)
+        assertEquals(48 * MIB, first.maxSize)
+        assertEquals(4 * MIB, replacement.maxSize)
+        replacement.maxSize = 2 * MIB
+        budget.setOnDemandPlaying(false)
+        assertEquals(2 * MIB, replacement.maxSize)
+    }
+
     private fun cache(mebibytes: Long) = MemoryCache.Builder()
         .maxSizeBytes(mebibytes * MIB)
         .weakReferencesEnabled(false)

@@ -15,6 +15,7 @@ import com.nuvio.tv.data.mediaserver.ServerPlaybackTarget
 import com.nuvio.tv.data.mediaserver.ServerPlayerCapabilities
 import com.nuvio.tv.data.mediaserver.ServerSession
 import com.nuvio.tv.data.mediaserver.ServerTitleQuery
+import com.nuvio.tv.data.mediaserver.domainType
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -51,18 +52,96 @@ class PlexProviderTest {
 
     @Test
     fun listsMovieAndShowLibrariesOnly() = runTest {
-        val (plex, http) = provider {
-            ok("""{"MediaContainer":{"Directory":[
-                {"key":"1","title":"Movies","type":"movie"},
-                {"key":"2","title":"TV Shows","type":"show"},
-                {"key":"3","title":"Music","type":"artist"}]}}""")
+        val (plex, http) = provider { request ->
+            when (request.url.encodedPath) {
+                "/library/sections" -> ok("""{"MediaContainer":{"Directory":[
+                    {"key":"1","title":"Movies","type":"movie"},
+                    {"key":"2","title":"TV Shows","type":"show"},
+                    {"key":"3","title":"Music","type":"artist"}]}}""")
+                else -> ok("""{"MediaContainer":{"Metadata":[]}}""")
+            }
         }
 
         val libraries = plex.libraries(session)
 
         assertEquals(listOf(movies, shows), libraries)
-        assertEquals("server-token", http.requests.single().header("X-Plex-Token"))
-        assertEquals("device-1", http.requests.single().header("X-Plex-Client-Identifier"))
+        val sections = http.requests("/library/sections").single()
+        assertEquals("server-token", sections.header("X-Plex-Token"))
+        assertEquals("device-1", sections.header("X-Plex-Client-Identifier"))
+    }
+
+    @Test
+    fun listsAndOpensCollectionsAsTheirOwnLibrary() = runTest {
+        val collection = """{"MediaContainer":{"totalSize":1,"Metadata":[
+            {"ratingKey":"99","type":"collection","title":"Favorites"}]}}"""
+        val (plex, http) = provider { request ->
+            when (request.url.encodedPath) {
+                "/library/sections" -> ok("""{"MediaContainer":{"Directory":[
+                    {"key":"1","title":"Movies","type":"movie"},
+                    {"key":"2","title":"TV Shows","type":"show"}]}}""")
+                "/library/sections/1/collections" -> ok(collection)
+                "/library/sections/2/collections" -> ok("""{"MediaContainer":{"Metadata":[]}}""")
+                "/library/metadata/99/children" -> ok("""{"MediaContainer":{"totalSize":3,"Metadata":[
+                    {"ratingKey":"10","type":"movie","title":"Heat"},
+                    {"ratingKey":"20","type":"show","title":"Severance"},
+                    {"ratingKey":"21","type":"episode","title":"Good News"}]}}""")
+                else -> error("Unexpected ${request.url}")
+            }
+        }
+
+        val collections = ServerLibrary("collections:1", "Movies Collections", ServerMediaKind.COLLECTION)
+        assertEquals(listOf(movies, collections, shows), plex.libraries(session))
+
+        val cards = plex.libraryPage(session, collections, start = 0, limit = 50)
+        val card = cards.items.single()
+        assertEquals("Favorites", card.preview.name)
+        assertEquals(ServerItemRef("c1", "99").encode(), card.preview.id)
+        assertEquals("collection", card.preview.apiType)
+        assertEquals(ServerMediaKind.COLLECTION.domainType(), card.preview.type) // collection cards keep their own raw type
+        assertEquals("titleSort", http.requests("/library/sections/1/collections").last().url.queryParameter("sort"))
+
+        val items = plex.collectionPage(session, "99", start = 0, limit = 50)
+        assertEquals(3, items.totalCount)
+        assertEquals(listOf("Heat", "Severance"), items.items.map { it.preview.name })
+        val request = http.requests("/library/metadata/99/children").single()
+        assertEquals("1", request.url.queryParameter("includeGuids"))
+        assertEquals("50", request.url.queryParameter("X-Plex-Container-Size"))
+    }
+
+    @Test
+    fun mixedLibrariesServeMoviesAndShowsTogether() = runTest {
+        val mixed = ServerLibrary("9", "Everything", ServerMediaKind.MIXED)
+        val (plex, http) = provider { request ->
+            when (request.url.encodedPath) {
+                "/library/sections" -> ok("""{"MediaContainer":{"Directory":[
+                    {"key":"9","title":"Everything","type":"mixed"}]}}""")
+                "/library/sections/9/collections" -> ok("""{"MediaContainer":{"Metadata":[]}}""")
+                "/library/sections/9/all" -> ok("""{"MediaContainer":{"totalSize":4,"Metadata":[
+                    {"ratingKey":"10","type":"movie","title":"Heat"},
+                    {"ratingKey":"20","type":"show","title":"Severance","Guid":[{"id":"tvdb://123"}]},
+                    {"ratingKey":"21","type":"episode","title":"Good News"},
+                    {"ratingKey":"30","type":"movie","title":"Other"}]}}""")
+                else -> error("Unexpected ${request.url}")
+            }
+        }
+
+        assertEquals(listOf(mixed), plex.libraries(session))
+
+        val page = plex.libraryPage(session, mixed, start = 0, limit = 50)
+        assertEquals(listOf("Heat", "Severance", "Other"), page.items.map { it.preview.name })
+        assertNull(http.requests("/library/sections/9/all").last().url.queryParameter("type"))
+
+        val movies = plex.search(session, ServerMediaKind.MOVIE, listOf(mixed), "Heat", limit = 10)
+        assertEquals(listOf("Heat", "Other"), movies.map { it.preview.name })
+        val shows = plex.search(session, ServerMediaKind.SERIES, listOf(mixed), "Severance", limit = 10)
+        assertEquals(listOf("Severance"), shows.map { it.preview.name })
+
+        val lookup = plex.lookupTitle(
+            session,
+            mixed,
+            ServerTitleQuery(TrackingExternalIds(tvdb = "123"), "Severance", 2022)
+        )
+        assertTrue(lookup.orEmpty().any { it.itemId == "20" })
     }
 
     @Test

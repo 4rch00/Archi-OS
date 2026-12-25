@@ -212,14 +212,14 @@ class ContinuousTsMediaSourceTest {
         val controller = LiveTvPlaybackController(context, mockk(relaxed = true))
         try {
             val url = server.url("/live/synthetic.ts").toString()
-            val build = controller.javaClass.getDeclaredMethod("buildMediaSource", String::class.java, Map::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+            val build = controller.javaClass.getDeclaredMethod("buildMediaSource", String::class.java, Map::class.java, Boolean::class.javaPrimitiveType, List::class.java).apply { isAccessible = true }
             for (sourceId in listOf("synthetic-xtream", SportsAddonSource.SOURCE_ID, SportsVideos.SOURCE_ID)) {
                 val channel = LiveChannel("synthetic", sourceId, "Synthetic", "Synthetic", null, null, null, "group", "Group", 1, url)
                 controller.javaClass.getDeclaredField("currentChannel").apply { isAccessible = true }.set(controller, channel)
                 @Suppress("UNCHECKED_CAST") val state = field(controller, "_state") as MutableStateFlow<LivePlaybackState>
                 for (catchup in listOf(false, true)) {
                     state.value = state.value.copy(catchupTitle = if (catchup) "Earlier programme" else null)
-                    val built = build.invoke(controller, url, emptyMap<String, String>(), !catchup)
+                    val built = build.invoke(controller, url, emptyMap<String, String>(), !catchup, emptyList<Any>())
                     // The per-channel audio delay wraps the source; the progressive source is inside it.
                     val source = (if (built is com.nuvio.tv.ui.screens.player.AudioDelayMediaSource)
                         androidx.media3.exoplayer.source.WrappingMediaSource::class.java.getDeclaredField("mediaSource")

@@ -344,7 +344,7 @@ class HomeEnrichmentRetryTest {
         mockk(relaxed = true) {
             coEvery { getMetaFromAllAddons(any(), any(), isNull()) } answers {
                 backgroundCalls.incrementAndGet()
-                flowOf(NetworkResult.Error("background prefetch, not part of this test"))
+                flowOf(NetworkResult.Success(meta()))
             }
         }
 

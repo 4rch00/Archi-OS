@@ -1,10 +1,25 @@
 package com.nuvio.tv.data.mediaserver
 
+import com.nuvio.tv.TestPreferencesStore
+import com.nuvio.tv.core.auth.AuthManager
+import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.WatchProgressSyncService
+import com.nuvio.tv.core.sync.WatchStateMutationStore
+import com.nuvio.tv.core.sync.WatchedItemsSyncService
+import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.core.tracking.TrackingExternalIds
+import com.nuvio.tv.core.tracking.TrackingHistoryWriterRegistry
+import com.nuvio.tv.core.tracking.TrackingProgressProviderRegistry
+import com.nuvio.tv.data.local.LayoutPreferenceDataStore
+import com.nuvio.tv.data.local.ProfileDataStoreFactory
+import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.WatchProgressPreferences
+import com.nuvio.tv.data.local.WatchProgressSource
 import com.nuvio.tv.data.local.WatchedItemsPreferences
+import com.nuvio.tv.data.repository.WatchProgressRepositoryImpl
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.domain.model.WatchedItem
+import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import io.mockk.coVerify
 import io.mockk.every
@@ -105,5 +120,93 @@ class ServerUserStateProjectionTest {
 
         coVerify(exactly = 0) { watchedPreferences.markAsWatchedBatch(any(), any()) }
         coVerify(exactly = 0) { progressRepository.saveProgressBatch(any(), any()) }
+    }
+
+    @Test
+    fun validServerProgressPersistsThroughRealBatchWithoutRemoteWrites() = runBlocking {
+        server.first.setImportWatchState(connection.id, true)
+        val activeProfile = MutableStateFlow(1)
+        val profileManager = mockk<ProfileManager> {
+            every { activeProfileId } returns activeProfile
+        }
+        val stores = mutableMapOf<String, TestPreferencesStore>()
+        val factory = mockk<ProfileDataStoreFactory>()
+        every { factory.get(any(), any()) } answers {
+            val key = "${firstArg<Int>()}:${secondArg<String>()}"
+            stores.getOrPut(key) { TestPreferencesStore() }
+        }
+        val progressPreferences = WatchProgressPreferences(factory, profileManager)
+        val watchedPreferences = mockk<WatchedItemsPreferences>(relaxed = true) {
+            every { getWatchedEpisodesForContent(seriesId, 1) } returns flowOf(emptySet<Pair<Int, Int>>())
+            every { observeAllItems(1) } returns flowOf(emptyList<WatchedItem>())
+        }
+        val mutationStore = mockk<WatchStateMutationStore>(relaxed = true)
+        val syncService = mockk<WatchProgressSyncService>(relaxed = true)
+        val authManager = mockk<AuthManager>(relaxed = true) {
+            every { isAuthenticated } returns true
+        }
+        val traktSettings = mockk<TraktSettingsDataStore>(relaxed = true) {
+            every { watchProgressSource } returns MutableStateFlow(WatchProgressSource.NUVIO_SYNC)
+        }
+        val repository = WatchProgressRepositoryImpl(
+            watchProgressPreferences = progressPreferences,
+            traktSettingsDataStore = traktSettings,
+            layoutPreferenceDataStore = mockk<LayoutPreferenceDataStore>(relaxed = true),
+            watchProgressSyncService = syncService,
+            watchedItemsPreferences = watchedPreferences,
+            watchedItemsSyncService = mockk<WatchedItemsSyncService>(relaxed = true),
+            authManager = authManager,
+            metaRepository = mockk<MetaRepository>(relaxed = true),
+            tmdbService = mockk<TmdbService>(relaxed = true),
+            profileManager = profileManager,
+            trackingProgressProviders = TrackingProgressProviderRegistry(emptySet()),
+            trackingHistoryWriters = TrackingHistoryWriterRegistry(emptySet()),
+            mutationStore = mutationStore,
+            serverWatched = mockk(relaxed = true),
+            addonEventDispatcher = mockk(relaxed = true)
+        )
+        progressPreferences.saveProgress(
+            WatchProgress(
+                contentId = seriesId,
+                contentType = "series",
+                name = "Show",
+                poster = null,
+                backdrop = null,
+                logo = null,
+                videoId = "old",
+                season = 1,
+                episode = 4,
+                episodeTitle = "Episode 4",
+                position = 10_000L,
+                duration = 60_000L,
+                lastWatched = 500L
+            ),
+            profileId = 1
+        )
+        val realProjection = ServerUserStateProjection(
+            catalog = mockk(relaxed = true),
+            repository = server.first,
+            watchProgressRepository = repository,
+            watchProgressPreferences = progressPreferences,
+            watchedItemsPreferences = watchedPreferences,
+            profileManager = profileManager
+        )
+
+        realProjection.apply(
+            ServerItemDetails(
+                meta = meta(seriesId, ServerMediaKind.SERIES, "Show"),
+                externalIds = TrackingExternalIds(),
+                userStates = listOf(state(4, played = false, positionMs = 30_000L, lastPlayed = 1_000L))
+            )
+        )
+
+        val reopened = WatchProgressPreferences(factory, profileManager)
+        val saved = reopened.getAllRawEntries(1).getValue("${seriesId}_s1e4")
+        assertEquals(30_000L, saved.position)
+        assertEquals(60_000L, saved.duration)
+        assertEquals(1_000L, saved.lastWatched)
+        assertEquals(ServerCatalog.baseUrl(connection.id), saved.addonBaseUrl)
+        coVerify(exactly = 0) { mutationStore.queueProgressUpserts(any(), any()) }
+        coVerify(exactly = 0) { syncService.pushSingleToRemote(any(), any(), any()) }
     }
 }

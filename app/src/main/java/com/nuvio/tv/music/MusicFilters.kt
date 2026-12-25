@@ -1,7 +1,10 @@
 package com.nuvio.tv.music
 
+import com.music.bitchord.data.model.artistFromChannelName
+import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.data.sources.TrackMatcher
 
 /**
  * Track/artist helpers shared by the Music curator, the listening history and the
@@ -14,19 +17,57 @@ internal object MusicFilters {
      * True for a video the music curator should never recommend: covers, karaoke,
      * sped-up/nightcore edits, lessons, compilations and the like.
      */
-    fun isVariant(title: String): Boolean =
-        variantWords.any { containsWord(title, it) }
+    fun isVariant(title: String): Boolean = variantRegex.containsMatchIn(title)
+
+    /**
+     * Children's music: nursery rhymes and the big kids' channels. Matched on whole words and phrases in the title
+     * and the artist, so an adult song is not caught by a stray word. The Hide children's music setting turns the
+     * filtering built on this on or off; this check on its own does not read it.
+     */
+    fun isKidsContent(title: String, artist: String = ""): Boolean {
+        return kidsRegex.containsMatchIn("$title $artist")
+    }
+
+    /** [isKidsContent] when the setting is on, never otherwise. */
+    fun hiddenAsKids(title: String, artist: String = ""): Boolean =
+        MusicSettings.hideKidsMusic.value && isKidsContent(title, artist)
+
+    /** Home feed shelves without children's music: those items, and any shelf that is itself about it, are dropped. */
+    fun withoutKids(shelves: List<HomeShelf>): List<HomeShelf> {
+        if (!MusicSettings.hideKidsMusic.value) return shelves
+        return shelves.mapNotNull { shelf ->
+            if (isKidsContent(shelf.title, shelf.subtitle)) return@mapNotNull null
+            val items = shelf.items.filterNot { isKidsContent(it.title, it.subtitle) }
+            when {
+                items.isEmpty() -> null
+                items.size == shelf.items.size -> shelf
+                else -> shelf.copy(items = items)
+            }
+        }
+    }
 
     /** Interviews, reactions, podcasts, tutorials and other non-music uploads. */
-    fun looksLikeTalk(title: String): Boolean =
-        talkWords.any { containsWord(title, it) }
+    fun looksLikeTalk(title: String): Boolean = talkRegex.containsMatchIn(title)
 
-    /** Whole-word match, so "Discovery" is not a cover and "Preview" is not a review. */
-    private fun containsWord(text: String, word: String): Boolean =
-        Regex(
-            "(^|[^\\p{L}\\p{N}])${Regex.escape(word)}([^\\p{L}\\p{N}]|$)",
-            RegexOption.IGNORE_CASE
-        ).containsMatchIn(text)
+    /**
+     * One pattern for a whole list of words, built once: a whole-word match, so "Discovery" is not a cover and
+     * "Preview" is not a review. Building a pattern for every word of every title, on every call, was slow enough
+     * on a Home feed to freeze the screen for seconds.
+     */
+    private fun wordsRegex(words: List<String>): Regex = Regex(
+        "(^|[^\\p{L}\\p{N}])(?:${words.joinToString("|") { Regex.escape(it) }})([^\\p{L}\\p{N}]|$)",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val variantRegex: Regex by lazy { wordsRegex(variantWords) }
+    private val kidsRegex: Regex by lazy { wordsRegex(kidsPhrases) }
+    private val talkRegex: Regex by lazy { wordsRegex(talkWords) }
+
+    // patterns used on every title and artist, built once
+    private val nonWordRuns = Regex("[^\\p{L}\\p{N}]+")
+    private val bracketedParts = Regex("\\([^)]*\\)|\\[[^]]*]")
+    private val whitespaceRuns = Regex("\\s+")
+    private val artistSeparators = Regex("\\s*(?:,|&|\\bfeat\\.?|\\bft\\.?|\\band\\b)\\s*", RegexOption.IGNORE_CASE)
 
     /**
      * True when two results are the same song under different uploads. Artist names
@@ -36,7 +77,11 @@ internal object MusicFilters {
     fun sameSong(left: Song, right: Song): Boolean {
         val a = significantTitleTokens(left.title)
         val b = significantTitleTokens(right.title)
-        if (a.size < 2 || b.size < 2) return songKey(left) == songKey(right)
+        if (a.size < 2 || b.size < 2) {
+            // the same act may be credited with its guest on one of them
+            return songKey(left) == songKey(right) ||
+                (a.isNotEmpty() && a == b && TrackMatcher.sharesArtist(left.artist, right.artist))
+        }
         val shared = a.count { it in b }
         return shared.toDouble() / minOf(a.size, b.size) >= 0.6
     }
@@ -44,7 +89,7 @@ internal object MusicFilters {
     fun songKey(song: Song): String {
         val tokens = significantTitleTokens(song.title)
         val titleKey = if (tokens.isEmpty()) {
-            song.title.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            song.title.lowercase().replace(nonWordRuns, " ").trim()
         } else {
             tokens.sorted().joinToString(" ")
         }
@@ -56,8 +101,8 @@ internal object MusicFilters {
     /** Title words that identify the song, ignoring decorations and stop words. */
     fun significantTitleTokens(title: String): Set<String> =
         title.lowercase()
-            .replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .replace(bracketedParts, " ")
+            .replace(nonWordRuns, " ")
             .split(' ')
             .filter { it.length >= 3 && it !in titleStopWords }
             .toSet()
@@ -66,9 +111,11 @@ internal object MusicFilters {
     fun Song.isYouTubeTrack(): Boolean =
         videoId.isNotBlank() &&
             localUri == null &&
+            localPath == null &&
             !videoId.startsWith("local:") &&
             !videoId.startsWith("webdav:") &&
-            !videoId.startsWith("navidrome:")
+            !videoId.startsWith("navidrome:") &&
+            !videoId.startsWith("addon:")
 
     /**
      * A track the curator may put on a personal shelf. Live/Shorts are not in the
@@ -77,12 +124,13 @@ internal object MusicFilters {
     fun Song.isUsable(): Boolean {
         if (!isYouTubeTrack()) return false
         if (isVariant(title) || looksLikeTalk(title)) return false
+        if (hiddenAsKids(title, artist)) return false
         val duration = durationMillis()
         return duration == 0L || duration in 45_000L..900_000L
     }
 
     fun cleanArtistName(author: String?): String {
-        var value = author.orEmpty().substringBefore(" • ").trim()
+        var value = author.orEmpty().substringBefore(" • ").trim().channelToArtist()
         if (value.isBlank()) return ""
         if (value.endsWith("VEVO", ignoreCase = true) && value.length > 4) {
             value = value.dropLast(4).trim()
@@ -100,9 +148,12 @@ internal object MusicFilters {
         return value.ifBlank { author.orEmpty().substringBefore(" • ").trim() }
     }
 
+    private fun String.channelToArtist(): String =
+        if (',' in this || endsWith("- Topic", ignoreCase = true)) this else artistFromChannelName()
+
     /** Artist matching key: lowercase, channel suffixes removed, punctuation folded. */
     fun normalizeArtistName(author: String?): String {
-        var value = author.orEmpty().substringBefore(" • ").lowercase().trim()
+        var value = author.orEmpty().substringBefore(" • ").trim().channelToArtist().lowercase()
         if (value.isBlank()) return ""
         value = value.removeSuffix(" - topic").removeSuffix(" topic").trim()
         if (value.endsWith("vevo")) value = value.removeSuffix("vevo").trim()
@@ -110,7 +161,7 @@ internal object MusicFilters {
             .removeSuffix(" official audio")
             .removeSuffix(" official video")
             .trim()
-        value = value.replace(Regex("[^\\p{L}\\p{N}]+"), " ").replace(Regex("\\s+"), " ").trim()
+        value = value.replace(nonWordRuns, " ").replace(whitespaceRuns, " ").trim()
         return if (value in ignoredArtists) "" else value
     }
 
@@ -118,7 +169,7 @@ internal object MusicFilters {
     fun splitArtistNames(byline: String?): List<String> {
         val clean = byline?.substringBefore(" • ")?.trim().orEmpty()
         if (clean.isBlank()) return emptyList()
-        return clean.split(Regex("\\s*(?:,|&|\\bfeat\\.?|\\bft\\.?|\\band\\b)\\s*", RegexOption.IGNORE_CASE))
+        return clean.split(artistSeparators)
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .distinct()
@@ -142,6 +193,16 @@ internal object MusicFilters {
         text = text.replace(Regex("[\"'’‘“”`]"), "")
         return text.replace(Regex("\\s+"), " ").trim()
     }
+
+    private val kidsPhrases = listOf(
+        "cocomelon", "little baby bum", "pinkfong", "baby shark", "super simple songs", "blippi", "ms rachel",
+        "mother goose club", "chuchu tv", "bounce patrol", "the wiggles", "sesame street", "disney junior",
+        "paw patrol", "bluey", "peppa pig", "hey bear sensory", "kidz bop", "numberblocks", "baby einstein",
+        "bebefinn", "gracie's corner", "super jojo", "hello kids", "kiddiestv", "kids tv", "nursery rhyme",
+        "nursery rhymes", "kids songs", "kids song", "songs for kids", "for kids", "for children", "children's songs",
+        "childrens songs", "baby songs", "songs for babies", "for toddlers", "toddler songs", "preschool songs",
+        "abc song", "wheels on the bus", "itsy bitsy spider", "old macdonald",
+    )
 
     private val variantWords = listOf(
         "cover", "karaoke", "instrumental", "nightcore", "slowed", "reverb",

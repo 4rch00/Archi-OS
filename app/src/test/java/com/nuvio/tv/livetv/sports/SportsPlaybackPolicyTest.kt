@@ -8,6 +8,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SportsPlaybackPolicyTest {
+    @org.junit.Test fun scheduledScansYieldWithoutBlockingExplicitLiveLookups() {
+        for (scheduled in listOf(true, false)) for (open in listOf(true, false)) {
+            check(deferSportsScan(true, scheduled, open, false))
+            check(!deferSportsScan(false, scheduled, open, false))
+            check(deferSportsScan(false, scheduled, open, true) == (scheduled && !open))
+        }
+    }
+
+    @org.junit.Test fun largeBackgroundRoundCanReuseCardsUntilFullResults() {
+        fun quick(only: Boolean = false, small: Boolean = true, size: Int = 85_394,
+                  open: Boolean = false, cached: Boolean = true, requested: Boolean = false) =
+            needsQuickPass(only, small, size, open, cached, requested)
+        check(!quick())
+        check(quick(only = true))
+        check(quick(small = false))
+        check(quick(size = 49_999))
+        check(quick(open = true))
+        check(quick(cached = false))
+        check(quick(requested = true))
+    }
+
     private val now = 1_800_000_000_000L
     private val quiet = SportsSettings(scoringAlerts = false, remindMyTeams = false)
 

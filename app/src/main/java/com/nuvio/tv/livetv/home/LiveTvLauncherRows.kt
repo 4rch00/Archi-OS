@@ -153,9 +153,10 @@ object LiveTvLauncherRows {
 
         // Sports (when its scores are loaded): live games, and which channels show them.
         val sportsEntry = EntryPointAccessors.fromApplication(context, SportsEntryPoint::class.java)
-        val sports = sportsEntry.sportsRepository()
-        val known = sports.known.value
-        val matches = sports.matches.value
+        val sportsSettings = sportsEntry.sportsSettingsStore()
+        val sports = if (sportsSettings.showInSidebar.value) runCatching { sportsEntry.sportsRepository() }.getOrNull() else null
+        val known = sports?.known?.value.orEmpty()
+        val matches = sports?.matches?.value.orEmpty()
         val liveGames = known.filter { it.state == GameState.LIVE && matches[it.id]?.isNotEmpty() == true }
         val gameOnChannel = HashMap<String, SportsEvent>()
         liveGames.forEach { ev -> matches[ev.id].orEmpty().filter { it.sure }.forEach { m -> gameOnChannel.putIfAbsent(m.channel.key, ev) } }
@@ -419,6 +420,11 @@ object LiveTvLauncherRows {
                 }
             }
             "game" -> {
+                val sportsSettings = sportsEntry.sportsSettingsStore()
+                if (!sportsSettings.showInSidebar.value) {
+                    navController.navigate(Screen.Home.route) { launchSingleTop = true }
+                    return
+                }
                 val sports = sportsEntry.sportsRepository()
                 sports.start()
                 val m = withTimeoutOrNull(15_000) { sports.matches.first { it[arg]?.isNotEmpty() == true } }?.get(arg)?.firstOrNull()

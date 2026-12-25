@@ -5,6 +5,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.LibraryAddCheck
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PushPin
@@ -14,7 +16,10 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +43,9 @@ internal data class StageCardMenuRequest(
     val onOpen: () -> Unit,
     val restoreFocus: () -> Unit,
     val songs: List<Song> = emptyList(),
-    val opensPage: Boolean = false
+    val opensPage: Boolean = false,
+    /** Actions of the list the row is in. */
+    val extras: List<MusicChoice> = emptyList()
 )
 
 /** Provided by the Music screen; cards call it on hold. Null where there is no menu host. */
@@ -47,6 +54,10 @@ internal val LocalStageCardMenu = staticCompositionLocalOf<((StageCardMenuReques
 /** Search, release and artist entries as the card model Pin to Home stores. */
 internal fun BrowseItem.toShelfItem() = ShelfItem(
     title = title, subtitle = subtitle, thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId
+)
+
+internal fun SavedAlbum.toShelfItem() = ShelfItem(
+    title = title, subtitle = artist, thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId
 )
 
 internal fun MusicRelease.toShelfItem() = ShelfItem(
@@ -90,7 +101,17 @@ internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -
     val dislikedKeys by MusicSettings.disliked.collectAsState()
     val scope = rememberCoroutineScope()
     val track = request.trackOrNull()
-    val trackLiked = track?.let { song -> liked.any { it.videoId == song.videoId } } == true
+    var addingToPlaylist by remember { mutableStateOf(false) }
+    if (addingToPlaylist && track != null) {
+        MusicAddToPlaylistDialog(track, onDismiss = onDismiss)
+        return
+    }
+    val savedAlbums by MusicSaved.albums.collectAsState()
+    val album = request.shelfItem?.takeIf { it.browseId?.startsWith("MPRE") == true }
+    val albumSaved = album != null && savedAlbums.any { it.browseId == album.browseId }
+    val saveAlbum = stringResource(if (albumSaved) R.string.music_lib_unsave else R.string.music_lib_save)
+    val addToPlaylist = stringResource(R.string.music_p2_add_to_playlist)
+    val trackLiked = track?.let { song -> MusicLibrary.isLiked(song.videoId, liked) } == true
     val trackDisliked = track?.let { song -> MusicSettings.songKey(song) in dislikedKeys } == true
     val pinTarget = request.shelfItem ?: track?.takeIf { ':' !in it.videoId }?.let {
         ShelfItem(
@@ -133,6 +154,13 @@ internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -
                     MusicPlayer.enqueue(track)
                     onDismiss()
                 })
+                add(MusicChoice(addToPlaylist, Icons.Default.PlaylistAdd) { addingToPlaylist = true })
+                request.extras.forEach { extra ->
+                    add(MusicChoice(extra.label, extra.icon, extra.selected, extra.danger) {
+                        extra.onPick()
+                        onDismiss()
+                    })
+                }
                 add(MusicChoice(radio, Icons.Default.Radio) {
                     MusicPlayer.startRadio(track)
                     onDismiss()
@@ -163,6 +191,16 @@ internal fun StageCardMenuOverlay(request: StageCardMenuRequest, onDismiss: () -
                 }
                 add(MusicChoice(addAll, Icons.Default.PlaylistAdd) {
                     request.songs.forEach { MusicPlayer.enqueue(it) }
+                    onDismiss()
+                })
+            }
+            if (album != null) {
+                add(MusicChoice(
+                    saveAlbum,
+                    if (albumSaved) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd,
+                    selected = albumSaved
+                ) {
+                    MusicSaved.toggle(album.browseId.orEmpty(), album.title, album.subtitle, album.thumbnailUrl)
                     onDismiss()
                 })
             }

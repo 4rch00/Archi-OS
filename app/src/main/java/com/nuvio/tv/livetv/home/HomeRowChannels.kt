@@ -6,6 +6,7 @@ import com.nuvio.tv.livetv.model.LiveTvSettings
 import com.nuvio.tv.livetv.model.LiveUserState
 import com.nuvio.tv.livetv.parental.ParentalControls
 import com.nuvio.tv.livetv.ui.buildUi
+import com.nuvio.tv.livetv.ui.filterOrSame
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,9 +51,9 @@ internal fun homeRowChannelSelections(
         val s = input.settings
         // Add-on channels (Stremio TV catalogs such as the CNCVerse bridge) belong to the Live TV
         // guide, not Nuvio's Home row. Keep them out of Favorites, Recently watched and All here.
-        val homeChannels = input.channels.filter { it.addon == null }
+        val homeChannels = if (s.homeRowEnabled) input.channels.filterOrSame { it.addon == null } else emptyList()
         val list = if (!s.homeRowEnabled || homeChannels.isEmpty()) emptyList()
-            else buildUi(homeChannels, input.user, s, homeRowGroup(s), "", true, exactGroup = true).channels
+            else buildUi(homeChannels, input.user, s, homeRowGroup(s), "", true, exactGroup = true, rowOnly = true).channels
         list to s
     }.flowOn(dispatcher).distinctUntilChanged()
         // Keep one result, rather than a queue of playlist-sized snapshots for a slow collector.
@@ -80,3 +81,25 @@ private fun sameRowSettings(a: LiveTvSettings, b: LiveTvSettings): Boolean =
         a.lockAdultContent == b.lockAdultContent && a.epgOffsetMinutes == b.epgOffsetMinutes &&
         a.homeRowHidePlaceholders == b.homeRowHidePlaceholders && a.homeRowSort == b.homeRowSort &&
         a.homeRowLimit == b.homeRowLimit
+
+/** Membership and ending order require all pairs. Ordinary carousels can page. */
+internal fun homeGuideKeys(channels: List<LiveChannel>, hidePlaceholders: Boolean, sort: String): List<String> =
+    (if (hidePlaceholders || sort == "ending") channels else channels.take(200)).map { it.key }
+
+@androidx.compose.runtime.Composable
+internal fun HomeGuideWindow(
+    state: androidx.compose.foundation.lazy.LazyListState,
+    entries: List<com.nuvio.tv.livetv.ui.LiveTvViewModel.HomeRowEntry>,
+    now: Long,
+    load: (List<String>) -> Unit
+) {
+    if (entries.size <= 200) return
+    // Reading only an eight-card block and margins keeps the effect key small, even
+    // when the user's row is the entire playlist. Also refresh at programme boundaries.
+    val block = androidx.compose.runtime.remember(state) {
+        androidx.compose.runtime.derivedStateOf { state.firstVisibleItemIndex / 8 }
+    }
+    val from = (block.value * 8 - 8).coerceIn(0, entries.size)
+    val keys = entries.subList(from, minOf(from + 32, entries.size)).map { it.channel.key }
+    androidx.compose.runtime.LaunchedEffect(keys, now) { load(keys) }
+}

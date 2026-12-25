@@ -30,14 +30,58 @@ internal fun SimklSyncSnapshot.applyScrobbleResultWithIndex(
                 .reconcileWatchedPlayback(entryIndex),
             entryIndex = entryIndex
         )
-        SimklScrobbleOutcome.SCROBBLE -> withCompletedScrobble(
-            result = result,
-            committedAt = result.watchedAt
-                ?.takeIf { value -> parseSimklUtcEpochMs(value) != null }
-                ?: localCommittedAt,
-            entryIndex = entryIndex
+        SimklScrobbleOutcome.SCROBBLE -> if (result.suppressesCanonicalHistory) {
+            SimklIndexedSnapshotUpdate(
+                snapshot = withUnrecordedScrobbleProgress(result, entryIndex),
+                entryIndex = entryIndex
+            )
+        } else {
+            withCompletedScrobble(
+                result = result,
+                committedAt = result.watchedAt
+                    ?.takeIf { value -> parseSimklUtcEpochMs(value) != null }
+                    ?: localCommittedAt,
+                entryIndex = entryIndex
+            )
+        }
+    }
+}
+
+/**
+ * A rejected rewatch (or a watch Simkl failed to record) must not rewrite the canonical history:
+ * the prior watched dates, plan-to-watch status and episode counts stay untouched and no entry is
+ * added. The playback that just stopped still ends locally, independently of the rewatch answer.
+ */
+private fun SimklSyncSnapshot.withUnrecordedScrobbleProgress(
+    result: SimklScrobbleResult,
+    entryIndex: SimklEntryIndex? = null
+): SimklSyncSnapshot {
+    val targetIds = result.media.toTrackingExternalIds()
+    val remainingPlayback = playback.filterNot { session ->
+        val sessionMedia = session.media ?: return@filterNot false
+        val target = result.episode
+        val candidate = session.episode
+        if (target == null) {
+            if (candidate != null) return@filterNot false
+        } else {
+            if (candidate == null) return@filterNot false
+            val sameEpisode = if (target.tvdbSeason != null && target.tvdbNumber != null &&
+                candidate.tvdbSeason != null && candidate.tvdbNumber != null
+            ) {
+                target.tvdbSeason == candidate.tvdbSeason && target.tvdbNumber == candidate.tvdbNumber
+            } else {
+                target.number != null && target.number == candidate.number && target.season == candidate.season
+            }
+            if (!sameEpisode) return@filterNot false
+        }
+        sessionMedia.matchesTargetWithIds(
+            sessionMedia.toTrackingExternalIds(),
+            result.media,
+            targetIds
         )
     }
+    if (remainingPlayback.size == playback.size) return this
+    return copy(playback = remainingPlayback).reconcileWatchedPlayback(entryIndex)
 }
 
 private fun SimklSyncSnapshot.withPausedScrobble(

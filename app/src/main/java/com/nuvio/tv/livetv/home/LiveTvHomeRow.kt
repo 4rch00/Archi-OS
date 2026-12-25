@@ -72,7 +72,11 @@ data class LiveTvHomeActions(
     /** Open the Live TV guide. */
     val openGuide: () -> Unit = {},
     /** Open a game in the Sports page. */
-    val openGame: (String) -> Unit = {}
+    val openGame: (String) -> Unit = {},
+    /** Open a franchise's road map. */
+    val openFranchise: (String) -> Unit = {},
+    /** Choose which franchises show on Home. */
+    val manageFranchises: () -> Unit = {}
 )
 
 val LocalLiveTvHomeActions = compositionLocalOf { LiveTvHomeActions() }
@@ -256,7 +260,17 @@ private fun LiveTvHomeRowContent(
     val actions = LocalLiveTvHomeActions.current
     val entries by viewModel.homeRow.collectAsStateWithLifecycle()
     val now by viewModel.now.collectAsStateWithLifecycle()
+    HomeGuideWindow(listState, entries, now, viewModel::requestCards)
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.map { it.index }.distinct()
+        }.collect { indices ->
+            if (indices.isNotEmpty() && indices.last() >= 0) {
+                viewModel.onRowWindow(indices.first(), indices.last())
+            }
+        }
+    }
     // The hint by the top row's title shows only while there's a row to open.
     androidx.compose.runtime.DisposableEffect(entries.isNotEmpty()) {
         LiveTvHomeReveal.available.value = entries.isNotEmpty()
@@ -366,6 +380,7 @@ private fun LiveTvHomeRowContent(
                         // in view at the first card.
                         onFocused = {
                             lastFocusedKey = e.channel.key
+                            viewModel.onRowFocus(index, e.channel.key)
                             scope.launch {
                                 val info = listState.layoutInfo
                                 val visible = info.visibleItemsInfo

@@ -29,6 +29,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
@@ -44,6 +50,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -70,6 +78,7 @@ import com.music.bitchord.data.model.Song
 private enum class LibraryFilter(@androidx.annotation.StringRes val labelRes: Int) {
     LIKED(R.string.music_p2_liked_songs),
     PLAYLISTS(R.string.music_section_playlists),
+    ALBUMS(R.string.music_lib_saved_albums),
     ARTISTS(R.string.music_library_followed_artists),
     RECENTS(R.string.music_section_recently_played),
     DOWNLOADS(R.string.music_downloads_title)
@@ -86,7 +95,7 @@ internal fun MusicLibraryScreen(
     playlists: List<StoredPlaylist>,
     accountName: String?,
     accountLiked: List<Song>,
-    accountPlaylists: List<MusicAccountPlaylist>,
+    accountLists: List<MusicAccountPlaylist>,
     accountArtists: List<MusicAccountArtist>,
     accountLoading: Boolean,
     onRefreshAccount: () -> Unit,
@@ -95,6 +104,7 @@ internal fun MusicLibraryScreen(
     onPlayAccountLiked: (Int) -> Unit,
     onOpenAccountPlaylist: (MusicAccountPlaylist) -> Unit,
     onOpenAccountArtist: (MusicAccountArtist) -> Unit,
+    onOpenSavedAlbum: (SavedAlbum) -> Unit,
     onCreatePlaylist: () -> Unit,
     onPlayLiked: (Int) -> Unit,
     onPlayRecents: (Int) -> Unit,
@@ -107,6 +117,17 @@ internal fun MusicLibraryScreen(
     val downloads by MusicDownloads.state.collectAsState()
     val dislikedKeys by MusicSettings.disliked.collectAsState()
     var filter by remember { mutableStateOf(LibraryFilter.LIKED) }
+    var showStats by remember { mutableStateOf(false) }
+    if (showStats) {
+        val known = remember(recents, liked, accountLiked) {
+            knownHomeSongs(recents, liked, accountLiked)
+        }
+        MusicStatsPage(
+            known = known,
+            onPlay = { songs, index -> MusicPlayer.playQueue(songs, index) },
+            onClose = { showStats = false }
+        )
+    }
     val contentState = rememberLazyListState()
     var washSeed by remember { mutableStateOf<String?>(null) }
     StageWashEffect(filter) { washSeed }
@@ -122,6 +143,16 @@ internal fun MusicLibraryScreen(
     }
     val downloadedSongs = remember(completedDownloads) { completedDownloads.map { it.song } }
     val downloadedBytes = remember(completedDownloads) { completedDownloads.sumOf { it.totalBytes } }
+    val savedAlbums by MusicSaved.albums.collectAsState()
+    // The account's albums come in the same feed as its playlists.
+    val (accountAlbumLists, accountPlaylists) = remember(accountLists) {
+        accountLists.partition { it.id.startsWith(MusicSaved.ALBUM_PREFIX) }
+    }
+    val accountAlbums = remember(accountAlbumLists, savedAlbums) {
+        val ids = savedAlbums.mapNotNullTo(HashSet()) { it.playlistId }
+        val titles = savedAlbums.mapTo(HashSet()) { it.title.lowercase() }
+        accountAlbumLists.filterNot { it.id in ids || it.title.lowercase() in titles }
+    }
     val likedCount = liked.size + accountLiked.size
     val playlistCount = playlists.size + accountPlaylists.size
     val signedIn = accountName != null
@@ -152,6 +183,7 @@ internal fun MusicLibraryScreen(
                     count = when (entry) {
                         LibraryFilter.LIKED -> likedCount
                         LibraryFilter.PLAYLISTS -> playlistCount
+                        LibraryFilter.ALBUMS -> savedAlbums.size + accountAlbums.size
                         LibraryFilter.ARTISTS -> accountArtists.size
                         LibraryFilter.RECENTS -> recents.size
                         LibraryFilter.DOWNLOADS -> completedDownloads.size
@@ -165,6 +197,11 @@ internal fun MusicLibraryScreen(
                 label = stringResource(R.string.music_action_new_playlist),
                 icon = Icons.Default.Add,
                 onClick = onCreatePlaylist
+            )
+            StageButton(
+                label = stringResource(R.string.music_stats_button),
+                icon = Icons.Default.BarChart,
+                onClick = { showStats = true }
             )
         }
 
@@ -399,6 +436,37 @@ internal fun MusicLibraryScreen(
                         }
                     }
 
+                    LibraryFilter.ALBUMS -> if (savedAlbums.isEmpty() && accountAlbums.isEmpty()) {
+                        item(key = "albums-empty") {
+                            StageEmpty(
+                                icon = Icons.Default.Album,
+                                title = stringResource(R.string.music_lib_albums_empty_title),
+                                message = stringResource(R.string.music_lib_albums_empty)
+                            )
+                        }
+                    } else {
+                        stageGridItems("albums-saved", savedAlbums) { _, album ->
+                            StageCard(
+                                title = album.title,
+                                subtitle = album.artist,
+                                artUrl = album.thumbnailUrl,
+                                menuItem = album.toShelfItem(),
+                                onFocus = { washSeed = album.thumbnailUrl },
+                                onClick = { onOpenSavedAlbum(album) }
+                            )
+                        }
+                        stageGridItems("albums-account", accountAlbums) { _, album ->
+                            StageCard(
+                                title = album.title,
+                                subtitle = stringResource(R.string.music_p2_album),
+                                artUrl = album.thumbnailUrl,
+                                menuItem = album.toShelfItem(),
+                                onFocus = { washSeed = album.thumbnailUrl },
+                                onClick = { onOpenAccountPlaylist(album) }
+                            )
+                        }
+                    }
+
                     LibraryFilter.ARTISTS -> when {
                         !signedIn -> item(key = "artists-signin") {
                             StageEmpty(
@@ -600,6 +668,31 @@ internal fun MusicLocalPlaylistScreen(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var renaming by remember(playlist.id) { mutableStateOf(false) }
+    var deleting by remember(playlist.id) { mutableStateOf(false) }
+    if (renaming) {
+        val save = stringResource(R.string.music_lib_save_name)
+        MusicNameSheet(
+            title = stringResource(R.string.music_lib_rename_title),
+            subtitle = null,
+            initial = playlist.name,
+            actions = listOf(save to { name: String ->
+                MusicLibrary.renamePlaylist(playlist.id, name)
+                renaming = false
+            }),
+            onDismiss = { renaming = false }
+        )
+    }
+    if (deleting) {
+        MusicDeletePlaylistDialog(
+            onYouTube = false,
+            onDelete = {
+                deleting = false
+                onDelete()
+            },
+            onDismiss = { deleting = false }
+        )
+    }
     val playback by MusicPlayer.stableState.collectAsState()
     val songs = remember(playlist.songs) { playlist.songs.map { it.toSong() } }
     val firstFocus = remember { FocusRequester() }
@@ -607,9 +700,17 @@ internal fun MusicLocalPlaylistScreen(
     var washSeed by remember(playlist.id) { mutableStateOf<String?>(cover ?: playlist.name) }
     StageWashEffect(playlist.id) { washSeed }
 
-    LaunchedEffect(playlist.id) {
-        withFrameNanos { }
-        runCatching { firstFocus.requestFocus() }
+    // Again when a song is taken out, because the row that had the focus is gone.
+    var knownSize by remember(playlist.id) { mutableStateOf(-1) }
+    LaunchedEffect(playlist.id, songs.size) {
+        val first = knownSize < 0
+        val shrunk = songs.size < knownSize
+        knownSize = songs.size
+        if (first || shrunk) {
+            withFrameNanos { }
+            if (shrunk) withFrameNanos { }
+            runCatching { firstFocus.requestFocus() }
+        }
     }
 
     Row(
@@ -669,11 +770,18 @@ internal fun MusicLocalPlaylistScreen(
                     onClick = onBack
                 )
             }
-            StageButton(
-                label = stringResource(R.string.music_p2_delete_playlist),
-                icon = Icons.Default.Delete,
-                onClick = onDelete
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.mpx)) {
+                StageButton(
+                    label = stringResource(R.string.music_lib_rename),
+                    icon = Icons.Default.Edit,
+                    onClick = { renaming = true }
+                )
+                StageButton(
+                    label = stringResource(R.string.action_delete),
+                    icon = Icons.Default.Delete,
+                    onClick = { deleting = true }
+                )
+            }
         }
 
         if (songs.isEmpty()) {
@@ -684,7 +792,19 @@ internal fun MusicLocalPlaylistScreen(
                 modifier = Modifier.weight(1f)
             )
         } else {
+            // A row keeps its key when it moves, so the focus moves with it.
+            val keys = remember(songs) {
+                val seen = HashMap<String, Int>()
+                songs.map { song -> "${song.videoId}#${seen.merge(song.videoId, 1, Int::plus)}" }
+            }
+            val songList = rememberLazyListState()
+            val scope = rememberCoroutineScope()
+            val moveTop = stringResource(R.string.music_lib_move_top)
+            val moveUp = stringResource(R.string.music_np_move_up)
+            val moveDown = stringResource(R.string.music_np_move_down)
+            val removeSong = stringResource(R.string.music_lib_remove_song)
             LazyColumn(
+                state = songList,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -694,8 +814,9 @@ internal fun MusicLocalPlaylistScreen(
             ) {
                 itemsIndexed(
                     items = songs,
-                    key = { index, song -> "${song.videoId}#$index" }
+                    key = { index, _ -> keys[index] }
                 ) { index, song ->
+                    fun moveTo(place: Int) = MusicLibrary.moveInPlaylist(playlist.id, song.videoId, songs[place].videoId)
                     StageTrackRow(
                         title = song.title,
                         artist = song.artist,
@@ -703,6 +824,24 @@ internal fun MusicLocalPlaylistScreen(
                         right = song.durationText,
                         playing = playback.song?.videoId == song.videoId,
                         menuSong = song,
+                        menuExtras = buildList {
+                            if (index > 1) add(MusicChoice(moveTop, Icons.Default.VerticalAlignTop) {
+                                moveTo(0)
+                                // Its row may now be off screen, so the list and the focus go up with it.
+                                scope.launch {
+                                    songList.scrollToItem(0)
+                                    repeat(3) { withFrameNanos { } }
+                                    runCatching { firstFocus.requestFocus() }
+                                }
+                            })
+                            if (index > 0) add(MusicChoice(moveUp, Icons.Default.ArrowUpward) { moveTo(index - 1) })
+                            if (index < songs.lastIndex) {
+                                add(MusicChoice(moveDown, Icons.Default.ArrowDownward) { moveTo(index + 1) })
+                            }
+                            add(MusicChoice(removeSong, Icons.Default.Delete, danger = true) {
+                                MusicLibrary.removeFromPlaylist(playlist.id, song.videoId)
+                            })
+                        },
                         onFocus = { washSeed = song.thumbnailUrl ?: playlist.name },
                         onClick = { onPlay(index) }
                     )

@@ -99,6 +99,7 @@ class HomeViewModel @Inject constructor(
     internal val homeLiveRows: com.nuvio.tv.livetv.home.HomeLiveRows,
     internal val trailerPlayerPool: com.nuvio.tv.core.player.TrailerPlayerPool,
     internal val backgroundTrailerController: com.nuvio.tv.core.player.BackgroundTrailerController,
+    internal val openingCatalogCache: HomeOpeningCatalogCache? = null,
     // Curio ranks the catalogs Home has already loaded; Home publishes them here.
     internal val curioCatalogFeed: com.nuvio.tv.core.curio.CurioCatalogFeed = com.nuvio.tv.core.curio.CurioCatalogFeed(),
     // Curio's mood rows for Home, one per mood switched on in Curio settings.
@@ -204,9 +205,11 @@ class HomeViewModel @Inject constructor(
 
     internal fun addEnrichedPreview(id: String, preview: MetaPreview) {
         _enrichedPreviews.update { current ->
-            val updated = current + (id to preview)
-            if (updated.size <= MAX_ENRICHMENT_CACHE_SIZE) updated
-            else LinkedHashMap(updated).apply { while (size > MAX_ENRICHMENT_CACHE_SIZE) remove(keys.first()) }
+            if (current[id] == preview) return@update current
+            LinkedHashMap(current).apply {
+                put(id, preview)
+                if (size > MAX_ENRICHMENT_CACHE_SIZE) remove(keys.first())
+            }
         }
     }
 
@@ -261,14 +264,37 @@ class HomeViewModel @Inject constructor(
     internal var customCatalogTitles: Map<String, String> = emptyMap()
     internal var currentHeroCatalogKeys: List<String> = emptyList()
     internal var catalogUpdateJob: Job? = null
+    private var firstRowsJob: Job? = null
+    private var buildingFirstRows = false
+    private var firstRowsDirty = false
+    internal var progressWarmup: Job? = null
+    internal val detailWarmups = linkedMapOf<String, Job>()
+    internal val detailRetryAfter = createLruMap<String, Long>(MAX_PREFETCH_CACHE_SIZE)
     internal var catalogSweepJob: Job? = null
+    internal var catalogSweepGeneration: Long = -1L
     internal var failedCatalogRetryJob: Job? = null
-    /** Catalogs whose last load failed; retried once after a delay (see pipeline). */
+    internal var failedCatalogRetryGeneration: Long = -1L
+    /** Monotonic clock for retry deadlines; overridable for virtual-time tests. */
+    internal var failedCatalogRetryClock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    /** Per-key retry state, guarded by [catalogFailureLock]. */
+    internal val failedCatalogStates = HashMap<String, FailedCatalogState>()
+    internal val catalogRetryTokenSequence = java.util.concurrent.atomic.AtomicLong(0L)
+    /** Mirror of [failedCatalogStates] keys kept for existing diagnostics/tests. */
     internal val failedCatalogKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Serializes failure set updates with retry draining. */
+    internal val catalogFailureLock = Any()
     internal var hasRenderedFirstCatalog = false
+    internal var openingCatalogLoad: OpeningCatalogLoad? = null
+    internal var openingCatalogJob: Job? = null
+    internal var openingCatalogWriteJob: Job? = null
     internal val catalogLoadSemaphore = Semaphore(MAX_CATALOG_LOAD_CONCURRENCY)
+    internal data class CatalogLoadOwner(val generation: Long, val token: Long)
+    /** Per-key load ownership; stale jobs may only release their own token. */
+    internal val catalogLoadInFlightOwners = ConcurrentHashMap<String, CatalogLoadOwner>()
+    internal val catalogLoadOwnershipSequence = java.util.concurrent.atomic.AtomicLong(0L)
     /** Catalog keys with a load currently running (duplicate-fetch guard). */
-    internal val catalogLoadInFlightKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val catalogLoadInFlightKeys: MutableSet<String>
+        get() = catalogLoadInFlightOwners.keys
     /** When each catalog was last fetched successfully (background-refresh guard). */
     internal val catalogLastFetchedAtMs = ConcurrentHashMap<String, Long>()
     internal var pendingCatalogLoads = 0
@@ -281,8 +307,8 @@ class HomeViewModel @Inject constructor(
         val truncatedRow: CatalogRow
     )
     internal val truncatedRowCache = mutableMapOf<String, TruncatedRowCacheEntry>()
-    internal val trailerPreviewLoadingIds = mutableSetOf<String>()
-    internal val trailerPreviewNegativeCache = mutableSetOf<String>()
+    internal var loadingTrailerId: String? = null
+    internal val trailerPreviewNegativeCache: MutableSet<String> = Collections.newSetFromMap(createLruMap(MAX_PREFETCH_CACHE_SIZE))
     internal val trailerPreviewUrlsState = mutableStateMapOf<String, String>()
     internal val trailerPreviewAudioUrlsState = mutableStateMapOf<String, String>()
     internal val trailerPreviewYoutubeKeys = mutableMapOf<String, String>()
@@ -309,6 +335,9 @@ class HomeViewModel @Inject constructor(
 
     internal val mdbBatchNegativeIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     internal val mdbBatchInFlightIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    // One budget across simultaneous row arrivals, not a separate limit for each row.
+    internal val ratingsParallelism = if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier) 2 else 4
+    internal val ratingsPermits = kotlinx.coroutines.sync.Semaphore(ratingsParallelism)
     internal var mdbBatchRowFocusJob: Job? = null
     @Volatile internal var mdbBatchHasFired: Boolean = false
     internal val cwMetaCache: MutableMap<String, CwMetaSummary?> = createLruMap(MAX_CW_CACHE_SIZE)
@@ -356,7 +385,9 @@ class HomeViewModel @Inject constructor(
     internal var pendingAdjacentPrefetchItemId: String? = null
     internal val movieWatchedObserverJobs = mutableMapOf<String, Job>()
     internal var movieWatchedBatchJob: Job? = null
-    internal var lastMovieWatchedItemKeys: Set<String> = emptySet()
+    internal val posterRowIndex = HomePosterRowIndex()
+    internal var lastMovieWatchIds: Map<String, String> = emptyMap()
+    internal var lastSeriesWatchIds: Map<String, String> = emptyMap()
     internal var seriesWatchedObserverJob: Job? = null
     internal var libraryTabsObserverJob: Job? = null
     internal var activePosterListPickerInput: LibraryEntryInput? = null
@@ -398,6 +429,32 @@ class HomeViewModel @Inject constructor(
         get() = trailerPreviewAudioUrlsState
 
     init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            com.nuvio.tv.livetv.data.PlaybackMemory.compact.collect { compact ->
+                if (compact) {
+                    synchronized(catalogStateLock) { truncatedRowCache.clear() }
+                    modernCarouselRowBuildCache.apply {
+                        catalogItemCache.clear()
+                        catalogRows.clear()
+                        collectionRows.clear()
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            com.nuvio.tv.livetv.data.MemoryPressure.events.collectLatest {
+                cancelSpeculativeWork()
+                // Keep the active trailer and any pending handoff to Details intact.
+                if (!continueTrailerInDetails) {
+                    val keep = activeTrailerPreviewItemId
+                    trailerPreviewUrlsState.keys.toList().filter { it != keep }.forEach {
+                        trailerPreviewUrlsState.remove(it)
+                        trailerPreviewAudioUrlsState.remove(it)
+                        trailerPreviewYoutubeKeys.remove(it)
+                    }
+                }
+            }
+        }
         // Live TV fork: On Demand's progress lives in the same watch-progress store; make sure
         // its database is open so the Home row can map those entries back to provider items.
         runCatching { onDemandRepository.start() }
@@ -466,9 +523,15 @@ class HomeViewModel @Inject constructor(
             profileManager.activeProfileId.collect { newId ->
                 if (newId != previousProfileId) {
                     previousProfileId = newId
+                    discardOpeningCatalogLoad()
+                    scheduleUpdateCatalogRows()
                     // Cancel old pipeline — prevents racing writes from stale coroutines.
                     cwPipelineJob?.cancel()
                     cwPipelineJob = null
+                    // Invalidate the previous profile's catalog work and state so stale
+                    // loads, sweeps and retries cannot write into the new profile's home.
+                    resetCatalogPipelineStateForProfileSwitch()
+                    reloadCatalogsAfterProfileSwitch(newId)
                     // Clear all in-memory CW caches so data from the previous
                     // profile doesn't leak into the new one.
                     cwMetaCache.clear()
@@ -1005,16 +1068,66 @@ class HomeViewModel @Inject constructor(
     private fun loadMoreCatalogItems(catalogId: String, addonId: String, type: String) =
         loadMoreCatalogItemsPipeline(catalogId, addonId, type)
 
-    internal fun scheduleUpdateCatalogRows() {
+    private fun cancelSpeculativeWork() {
+        progressWarmup?.cancel()
+        progressWarmup = null
+        adjacentItemPrefetchJob?.cancel()
+        adjacentItemPrefetchJob = null
+        pendingAdjacentPrefetchItemId = null
+        val jobs = detailWarmups.values.toList()
+        detailWarmups.clear()
+        jobs.forEach { it.cancel() }
+    }
+
+    internal fun resetRowWork() {
+        tmdbEnrichFocusJob?.cancel()
+        tmdbEnrichFocusJob = null
+        pendingTmdbEnrichItemId = null
+        _enrichingItemId.value = null
+        trailerPreviewJob?.cancel()
+        loadingTrailerId = null
+        firstRowsJob?.cancel()
+        firstRowsJob = null
+        firstRowsDirty = false
+        buildingFirstRows = false
         catalogUpdateJob?.cancel()
+        catalogUpdateJob = null
+        cancelSpeculativeWork()
+        detailRetryAfter.clear()
+        backgroundMetaPrefetchedIds.clear()
+    }
+
+    internal fun scheduleUpdateCatalogRows() {
+        viewModelScope.launch { scheduleRowsOnMain() }
+    }
+
+    private fun scheduleRowsOnMain() {
+        // Keep the first deadline fixed. Arrivals before the snapshot are already included.
+        if (firstRowsJob?.isActive == true) {
+            if (buildingFirstRows) firstRowsDirty = true
+            return
+        }
+        catalogUpdateJob?.cancel()
+        if (!hasRenderedFirstCatalog && hasAnyCatalogRows()) {
+            firstRowsJob = viewModelScope.launch {
+                delay(150L)
+                buildingFirstRows = true
+                try {
+                    updateCatalogRows()
+                } finally {
+                    if (firstRowsJob === coroutineContext[Job]) {
+                        firstRowsJob = null
+                        buildingFirstRows = false
+                        val again = firstRowsDirty
+                        firstRowsDirty = false
+                        if (again && coroutineContext[Job]?.isActive == true) scheduleRowsOnMain()
+                    }
+                }
+            }
+            return
+        }
         catalogUpdateJob = viewModelScope.launch {
             val debounceMs = when {
-                // First render: use a moderate debounce so near-simultaneous
-                // catalog arrivals are batched into a single heavy update pass.
-                !hasRenderedFirstCatalog && hasAnyCatalogRows() -> {
-                    hasRenderedFirstCatalog = true
-                    150L
-                }
                 // During bulk loading, batch aggressively — placeholders are
                 // already visible so the user won't notice the delay. The longer
                 // windows keep a burst of arrivals (scroll-triggered lazy loads)

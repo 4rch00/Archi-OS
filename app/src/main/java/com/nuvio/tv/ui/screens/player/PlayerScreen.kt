@@ -396,7 +396,21 @@ fun PlayerScreen(
     // The last control in the row: Left from Play wraps to it.
     val rightmostControlFocusRequester = remember { FocusRequester() }
     val progressBarFocusRequester = remember { FocusRequester() }
-    val youtubeActionsFocusRequester = remember { FocusRequester() }
+    val oneTubeHidden = remember(showYouTubeButton, context) {
+        if (showYouTubeButton) com.nuvio.tv.youtube.YouTubeSettings.hiddenControls(context) else emptySet()
+    }
+    val firstAction = if (showYouTubeButton) firstOneTubeAction(
+        hidden = oneTubeHidden,
+        hasLike = onYouTubeLike != null,
+        hasDislike = onYouTubeDislike != null,
+        hasSubscribe = onYouTubeSubscribe != null,
+        hasSavePlaylist = onYouTubeSavePlaylist != null,
+        hasComments = onYouTubeComments != null,
+        hasChannel = onYouTubeChannel != null,
+        hasHideChannel = onYouTubeHideChannel != null,
+    ) else null
+    val actionRequester = remember { FocusRequester() }
+    val youtubeActionsFocusRequester = actionRequester.takeIf { firstAction != null }
     val episodesFocusRequester = remember { FocusRequester() }
     val chaptersFocusRequester = remember { FocusRequester() }
     val streamsFocusRequester = remember { FocusRequester() }
@@ -1146,8 +1160,7 @@ fun PlayerScreen(
                                     viewModel.onEvent(PlayerEvent.OnToggleControls)
                                 } else {
                                     try {
-                                        if (showYouTubeButton) youtubeActionsFocusRequester.requestFocus()
-                                        else progressBarFocusRequester.requestFocus()
+                                        (youtubeActionsFocusRequester ?: progressBarFocusRequester).requestFocus()
                                     } catch (_: Exception) {
                                         val skipVisible = skipButtonActuallyVisible
                                         if (skipVisible) {
@@ -1992,6 +2005,8 @@ PlayerControlsOverlay(
                 rightmostControlFocusRequester = rightmostControlFocusRequester,
                 progressBarFocusRequester = progressBarFocusRequester,
                 youtubeActionsFocusRequester = youtubeActionsFocusRequester,
+                firstAction = firstAction,
+                oneTubeHidden = oneTubeHidden,
                 streamInfoFocusRequester = streamInfoFocusRequester,
                 reportCodeVisible = reportCodeVisible,
                 customAspectDiag = customAspectDiag,
@@ -2568,6 +2583,8 @@ PlayerControlsOverlay(
             onDisableSubtitles = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
             onManualSync = { viewModel.onEvent(PlayerEvent.OnShowSubtitleTimingDialog) },
             onSubtitleSettings = { viewModel.onEvent(PlayerEvent.OnOpenSubtitleStylePanel) },
+            subtitleDelayMs = uiState.subtitleDelayMs,
+            onSubtitleDelay = { viewModel.onEvent(PlayerEvent.OnShowSubtitleDelayOverlay) },
             secondAddonSubtitle = uiState.secondAddonSubtitle,
             secondSubtitleStyle = uiState.secondSubtitleStyle,
             secondAvailable = uiState.internalPlayerEngine != InternalPlayerEngine.MVP_PLAYER &&
@@ -3321,7 +3338,9 @@ private fun PlayerControlsOverlay(
     playPauseFocusRequester: FocusRequester,
     rightmostControlFocusRequester: FocusRequester,
     progressBarFocusRequester: FocusRequester,
-    youtubeActionsFocusRequester: FocusRequester,
+    youtubeActionsFocusRequester: FocusRequester?,
+    firstAction: OneTubeControl?,
+    oneTubeHidden: Set<OneTubeControl>,
     streamInfoFocusRequester: FocusRequester,
     progressBarUpFocusRequester: FocusRequester? = null,
     onPlayPause: () -> Unit,
@@ -3421,20 +3440,14 @@ private fun PlayerControlsOverlay(
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
     val isLivePlayback = playbackTimeline.isLive || youtubeLive
     // OneTube control buttons the viewer switched off in OneTube settings.
-    val oneTubeContext = LocalContext.current
-    val oneTubeHidden = remember(showYouTubeButton) {
-        if (showYouTubeButton) com.nuvio.tv.youtube.YouTubeSettings.hiddenControls(oneTubeContext) else emptySet()
-    }
+    fun actionFocus(control: OneTubeControl) = youtubeActionsFocusRequester.takeIf { firstAction == control }
     fun oneTubeShown(control: OneTubeControl) = control !in oneTubeHidden
     val hiddenControls = uiState.hiddenPlayerControls
     LaunchedEffect(PlayerControlButton.MORE in hiddenControls) {
         if (PlayerControlButton.MORE in hiddenControls && uiState.showMoreDialog) onToggleMoreActions()
     }
     val progressUpTarget = when {
-        // YouTube's action row sits above the seek bar; Up should always reach it, including
-        // on live streams where the seek bar itself is not a focus stop. The actions
-        // requester is attached to the Like button, so only aim there when Like is shown.
-        showYouTubeButton && onYouTubeLike != null && oneTubeShown(OneTubeControl.LIKE) -> youtubeActionsFocusRequester
+        youtubeActionsFocusRequester != null -> youtubeActionsFocusRequester
         showYouTubeButton -> progressBarFocusRequester
         isLivePlayback -> progressBarUpFocusRequester ?: playPauseFocusRequester
         else -> progressBarFocusRequester
@@ -3729,7 +3742,7 @@ private fun PlayerControlsOverlay(
             }
 
             // YouTube actions, above the seek bar.
-            if (showYouTubeButton) {
+            if (firstAction != null) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -3741,7 +3754,7 @@ private fun PlayerControlsOverlay(
                                 icon = Icons.Default.ThumbUp,
                                 contentDescription = if (youtubeLiked) "Remove like" else "Like",
                                 onClick = like,
-                                focusRequester = youtubeActionsFocusRequester,
+                                focusRequester = actionFocus(OneTubeControl.LIKE),
                                 downFocusRequester = progressBarFocusRequester,
                                 onFocused = onResetHideTimer,
                                 contentColor = if (youtubeLiked) Color(0xFFFF4D6A) else Color.White
@@ -3750,6 +3763,7 @@ private fun PlayerControlsOverlay(
                         onYouTubeDislike?.takeIf { oneTubeShown(OneTubeControl.DISLIKE) }?.let { dislike ->
                             ControlButton(
                                 icon = Icons.Default.ThumbDown,
+                                focusRequester = actionFocus(OneTubeControl.DISLIKE),
                                 contentDescription = if (youtubeDisliked) "Remove dislike" else "Dislike",
                                 onClick = dislike,
                                 downFocusRequester = progressBarFocusRequester,
@@ -3760,6 +3774,7 @@ private fun PlayerControlsOverlay(
                         onYouTubeSubscribe?.takeIf { oneTubeShown(OneTubeControl.SUBSCRIBE) }?.let { subscribe ->
                             ControlButton(
                                 icon = if (youtubeSubscribed) Icons.Default.NotificationsActive else Icons.Default.PersonAdd,
+                                focusRequester = actionFocus(OneTubeControl.SUBSCRIBE),
                                 contentDescription = if (youtubeSubscribed) "Subscribed" else "Subscribe",
                                 onClick = subscribe, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer
                             )
@@ -3768,6 +3783,7 @@ private fun PlayerControlsOverlay(
                         onYouTubeSavePlaylist?.takeIf { oneTubeShown(OneTubeControl.SAVE_PLAYLIST) }?.let { savePlaylist ->
                             ControlButton(
                                 icon = Icons.Default.PlaylistAdd,
+                                focusRequester = actionFocus(OneTubeControl.SAVE_PLAYLIST),
                                 contentDescription = stringResource(R.string.onetube_save_to_playlist),
                                 onClick = savePlaylist, downFocusRequester = progressBarFocusRequester, onFocused = onResetHideTimer
                             )
@@ -3775,6 +3791,7 @@ private fun PlayerControlsOverlay(
                         onYouTubeComments?.takeIf { oneTubeShown(OneTubeControl.COMMENTS) }?.let { comments ->
                             ControlButton(
                                 icon = Icons.Default.Forum,
+                                focusRequester = actionFocus(OneTubeControl.COMMENTS),
                                 contentDescription = "Comments",
                                 onClick = comments,
                                 downFocusRequester = progressBarFocusRequester,
@@ -3784,6 +3801,7 @@ private fun PlayerControlsOverlay(
                         onYouTubeChannel?.takeIf { oneTubeShown(OneTubeControl.CHANNEL) }?.let { channel ->
                             ControlButton(
                                 icon = Icons.Default.AccountCircle,
+                                focusRequester = actionFocus(OneTubeControl.CHANNEL),
                                 avatarUrl = youtubeChannelImage,
                                 contentDescription = "Open channel",
                                 onClick = channel,
@@ -3797,6 +3815,7 @@ private fun PlayerControlsOverlay(
                             ControlButton(
                                 // Crossed-out eye while hidden; open eye when shown. Press again to toggle.
                                 icon = if (youtubeChannelHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                focusRequester = actionFocus(OneTubeControl.HIDE_CHANNEL),
                                 contentDescription = if (youtubeChannelHidden) "Show this channel" else "Hide this channel",
                                 onClick = hide,
                                 downFocusRequester = progressBarFocusRequester,
@@ -3830,13 +3849,9 @@ private fun PlayerControlsOverlay(
                             viewModel = viewModel,
                             chapters = uiState.chapters,
                             focusRequester = progressBarFocusRequester,
-                            upFocusRequester = if (showYouTubeButton) {
-                                youtubeActionsFocusRequester
-                            } else {
-                                progressBarUpFocusRequester
-                            },
+                            upFocusRequester = youtubeActionsFocusRequester ?: progressBarUpFocusRequester,
                             downFocusRequester = playPauseFocusRequester,
-                            onUpKey = if (showYouTubeButton) null else onHideControls,
+                            onUpKey = if (youtubeActionsFocusRequester != null) null else onHideControls,
                             onFocused = onResetHideTimer,
                             onClick = onPlayPause,
                             forceLive = youtubeLive,
@@ -4569,6 +4584,27 @@ internal val LocalOneTubeControls = androidx.compose.runtime.compositionLocalOf 
 
 /** The lower control row shows its focus labels underneath its buttons; the row above the bar shows them above. */
 internal val LocalOneTubeTipBelow = androidx.compose.runtime.compositionLocalOf { false }
+
+/** Same left-to-right order as the OneTube action row. Channel data can arrive after playback starts. */
+internal fun firstOneTubeAction(
+    hidden: Set<OneTubeControl>,
+    hasLike: Boolean,
+    hasDislike: Boolean,
+    hasSubscribe: Boolean,
+    hasSavePlaylist: Boolean,
+    hasComments: Boolean,
+    hasChannel: Boolean,
+    hasHideChannel: Boolean,
+): OneTubeControl? = when {
+    hasLike && OneTubeControl.LIKE !in hidden -> OneTubeControl.LIKE
+    hasDislike && OneTubeControl.DISLIKE !in hidden -> OneTubeControl.DISLIKE
+    hasSubscribe && OneTubeControl.SUBSCRIBE !in hidden -> OneTubeControl.SUBSCRIBE
+    hasSavePlaylist && OneTubeControl.SAVE_PLAYLIST !in hidden -> OneTubeControl.SAVE_PLAYLIST
+    hasComments && OneTubeControl.COMMENTS !in hidden -> OneTubeControl.COMMENTS
+    hasChannel && OneTubeControl.CHANNEL !in hidden -> OneTubeControl.CHANNEL
+    hasHideChannel && OneTubeControl.HIDE_CHANNEL !in hidden -> OneTubeControl.HIDE_CHANNEL
+    else -> null
+}
 
 @Composable
 private fun ControlButton(

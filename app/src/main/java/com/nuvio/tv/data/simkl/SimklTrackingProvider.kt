@@ -57,9 +57,18 @@ class SimklTrackingScrobbler @Inject constructor(
         )
         val result = mutationService.scrobble(
             action = action,
-            event = enrichedEvent
+            event = enrichedEvent,
+            // Simkl accepts allow_rewatch=yes only behind explicit user intent and a PRO/VIP plan.
+            // This automatic scrobble path has no opt-in, so it must never ask for a rewatch.
+            recordRewatch = false
+        )
+        Log.d(
+            TRACKING_SCROBBLE_DIAGNOSTIC_TAG,
+            "simkl rewatch action=${action.wireValue} status=${result.rewatchStatus} id=${result.rewatchId}"
         )
         if (action != TrackingScrobbleAction.START) {
+            // Reconciliation suppresses only the unaccepted rewatch's history change; ordinary
+            // playback progress (a pause, or ending the stopped playback) is still committed.
             syncRepository.commitScrobble(result)
         }
         Log.d(

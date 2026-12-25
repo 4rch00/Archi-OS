@@ -12,6 +12,7 @@ import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.CatalogRepository
 import io.mockk.mockk
+import io.mockk.every
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -91,7 +92,9 @@ class LiveTvPosterResolverBackoffTest {
             override suspend fun setAddonOrder(urls: List<String>) = Unit
             override suspend fun setAddonEnabled(url: String, enabled: Boolean) = Unit
         }
-        return LiveTvPosterResolver(addons, catalogs, mockk(relaxed = true))
+        val store = mockk<LiveTvPosterStore>(relaxed = true)
+        every { store.get(any()) } returns null
+        return LiveTvPosterResolver(addons, catalogs, store)
     }
 
     private fun addon(id: String) = Addon(id, id, version = "1", description = null, logo = null,

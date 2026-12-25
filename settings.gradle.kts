@@ -29,6 +29,7 @@ include(":vpn-core")
 include(":vpn-android")
 include(":baselineprofile")
 include(":ffmpeg-decoder-downmix")
+include(":vlc-engine")
 
 // SmartTube's YouTube engine (MediaServiceCore, MIT). See mediaservicecore/LICENSE-*.
 include(":mediaservicecore:mediaserviceinterfaces")

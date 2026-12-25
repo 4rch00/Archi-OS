@@ -20,6 +20,8 @@ import kotlin.math.roundToInt
 internal fun plexKind(type: String): ServerMediaKind? = when (type.trim().lowercase()) {
     "movie" -> ServerMediaKind.MOVIE
     "show" -> ServerMediaKind.SERIES
+    "mixed" -> ServerMediaKind.MIXED
+    "collection" -> ServerMediaKind.COLLECTION
     else -> null
 }
 

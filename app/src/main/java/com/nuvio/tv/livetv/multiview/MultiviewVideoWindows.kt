@@ -32,25 +32,33 @@ internal object MultiviewVideoWindows {
         }
     }
 
-    /** True only on boxes known to show several video windows properly. */
-    val useVideoWindows: Boolean by lazy {
+    /**
+     * True on boxes known to show too few video windows (operator boxes, Broadcom chips): extra
+     * panes played there showed a black picture with sound, so nothing new is tried on them.
+     */
+    val fewVideoWindows: Boolean by lazy {
         val maker = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
         val model = "${Build.MODEL} ${Build.DEVICE} ${Build.PRODUCT}".lowercase()
-        val fewWindows = fewWindowMakers.any { it in maker } || fewWindowModels.any { it in model } ||
+        fewWindowMakers.any { it in maker } || fewWindowModels.any { it in model } ||
             chipNamed("broadcom", "brcm")
-        !fewWindows && chipNamed("amlogic")
     }
+
+    /** True only on boxes known to show several video windows properly. */
+    val useVideoWindows: Boolean by lazy { !fewVideoWindows && chipNamed("amlogic") }
 
     /** An Amlogic chip, whatever box it is in. */
     val isAmlogic: Boolean by lazy { chipNamed("amlogic") }
 
     /**
-     * Panes hand the video chip one frame at a time, in step with the player, the way TiviMate
-     * and OwnTV do. With Android's async codec queueing, several panes on some chips (Amlogic,
-     * NVIDIA Shield) starve: extra panes freeze until a focus change reselects their tracks
-     * and forces a new decoder. Synchronous feeding avoids that.
+     * Amlogic boxes: panes hand the video chip one frame at a time, in step with the player,
+     * the way TiviMate and OwnTV do there (Android's newer default lets the chip and the
+     * player run on their own schedules, and Amlogic chips are known to misbehave with it).
+     * Other boxes, including NVIDIA Shield, keep Media3's default queueing mode.
      */
-    val feedFrameByFrame: Boolean get() = true
+    val feedFrameByFrame: Boolean get() = isAmlogic
+
+    /** Bounded diagnostic token for the queueing mode requested when a pane's player is built. */
+    val codecQueueingMode: String get() = if (feedFrameByFrame) "sync_forced" else "default"
 
     /** Whether a pane plays in a video window (otherwise it is drawn with the screen). */
     fun inVideoWindow(protected: Boolean): Boolean = protected || useVideoWindows
@@ -65,7 +73,8 @@ internal object MultiviewVideoWindows {
         LiveTvLoadReport.add(
             (if (useVideoWindows) "Multiview: panes play in the TV's video windows ($box, Amlogic chip)"
             else "Multiview: panes drawn with the screen, the way that works on every box ($box)") +
-                (if (feedFrameByFrame) "; video fed one frame at a time" else "")
+                if (feedFrameByFrame) "; video fed one frame at a time (codec queueing forced synchronous)"
+                else "; codec queueing left at Media3 default"
         )
     }
 }

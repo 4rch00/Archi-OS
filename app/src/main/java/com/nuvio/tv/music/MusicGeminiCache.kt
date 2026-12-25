@@ -6,10 +6,10 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Last verified Gemini rows for one profile, so opening Music does not spend API quota. */
+/** Last verified Gemini rows for one profile and YouTube account, so opening Music does not spend API quota. */
 internal object MusicGeminiCache {
-    fun load(context: Context, profileId: Int): GeminiMusicPicks? = runCatching {
-        val file = file(context, profileId)
+    fun load(context: Context, profileId: Int, slot: String): GeminiMusicPicks? = runCatching {
+        val file = file(context, profileId, slot)
         if (!file.exists()) return@runCatching null
         val root = JSONObject(file.readText())
         val tracks = root.optJSONArray("tracks").toSongs()
@@ -32,7 +32,7 @@ internal object MusicGeminiCache {
         GeminiMusicPicks(tracks = tracks, albums = albums)
     }.getOrNull()
 
-    fun save(context: Context, profileId: Int, picks: GeminiMusicPicks) = runCatching {
+    fun save(context: Context, profileId: Int, slot: String, picks: GeminiMusicPicks) = runCatching {
         val root = JSONObject()
             .put("tracks", picks.tracks.toJson())
             .put(
@@ -49,15 +49,15 @@ internal object MusicGeminiCache {
                     }
                 }
             )
-        file(context, profileId).writeText(root.toString())
+        file(context, profileId, slot).writeText(root.toString())
     }
 
-    fun clear(context: Context, profileId: Int) {
-        runCatching { file(context, profileId).delete() }
+    fun clear(context: Context, profileId: Int, slot: String) {
+        runCatching { file(context, profileId, slot).delete() }
     }
 
-    private fun file(context: Context, profileId: Int): File =
-        File(context.filesDir, "music_gemini_$profileId.json")
+    private fun file(context: Context, profileId: Int, slot: String): File =
+        File(context.filesDir, MusicAccountData.fileName("music_gemini_$profileId.json", slot))
 
     private fun List<Song>.toJson(): JSONArray = JSONArray().apply {
         forEach { song ->

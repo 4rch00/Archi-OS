@@ -8,6 +8,27 @@ import org.junit.Test
 
 class SimklScrobbleReconciliationTest {
     @Test
+    fun `rejected stop preserves sibling episodes and the same number in another season`() {
+        val show = showMedia(simklId = 2090L, imdb = "tt1520211")
+        fun session(season: Int, number: Int) = SimklPlaybackSession(
+            type = "episode", show = show, progress = 30.0,
+            episode = SimklPlaybackEpisode(season = season, number = number)
+        )
+        val stopped = session(1, 2)
+        val siblings = listOf(session(1, 5), session(2, 2))
+        val snapshot = SimklSyncSnapshot(isInitialized = true, playback = siblings + stopped)
+        val updated = snapshot.applyScrobbleResult(
+            SimklScrobbleResult(
+                outcome = SimklScrobbleOutcome.SCROBBLE, playbackId = null, progress = 100.0,
+                mediaType = SimklMediaType.SHOWS, media = show, episode = stopped.episode,
+                rewatchStatus = SimklRewatchStatus.TOO_SOON
+            ),
+            committedAtEpochMs = 1_700_000_000_000L
+        )
+        assertEquals(siblings, updated.playback)
+    }
+
+    @Test
     fun `pause replaces local playback without advancing the sync watermark`() {
         val media = showMedia(simklId = 2090L, imdb = "tt1520211")
         val snapshot = SimklSyncSnapshot(
@@ -172,6 +193,269 @@ class SimklScrobbleReconciliationTest {
         assertEquals("2023-11-14T21:00:00Z", updated.entries.single().lastWatchedAt)
         assertEquals("tt1375666", updated.toSimklWatchedProjection().items.single().contentId)
     }
+
+    @Test
+    fun `rejected rewatch statuses keep prior history and only end the stopped playback`() {
+        val media = movieMedia()
+        val otherMedia = showMedia(2090L, "tt1520211")
+        val priorMovieEntry = SimklLibraryEntry(
+            mediaType = SimklMediaType.MOVIES,
+            status = SimklListStatus.COMPLETED,
+            lastWatchedAt = "2023-01-01T00:00:00Z",
+            movie = media
+        )
+        val priorShowEntry = SimklLibraryEntry(
+            mediaType = SimklMediaType.SHOWS,
+            status = SimklListStatus.WATCHING,
+            show = otherMedia
+        )
+        val snapshot = SimklSyncSnapshot(
+            isInitialized = true,
+            watermark = "v1",
+            entries = listOf(priorMovieEntry, priorShowEntry),
+            playback = listOf(
+                SimklPlaybackSession(
+                    id = 8L,
+                    progress = 30.0,
+                    pausedAt = "2023-11-14T21:00:00Z",
+                    type = "movie",
+                    movie = media
+                ),
+                SimklPlaybackSession(
+                    id = 9L,
+                    progress = 45.0,
+                    pausedAt = "2023-11-14T21:00:00Z",
+                    type = "episode",
+                    episode = SimklPlaybackEpisode(season = 1, number = 2),
+                    show = otherMedia
+                )
+            )
+        )
+
+        for (status in listOf(
+            SimklRewatchStatus.TOO_SOON,
+            SimklRewatchStatus.PRO_REQUIRED,
+            SimklRewatchStatus.NOT_ELIGIBLE
+        )) {
+            val updated = snapshot.applyScrobbleResult(
+                result = SimklScrobbleResult(
+                    outcome = SimklScrobbleOutcome.SCROBBLE,
+                    playbackId = 10L,
+                    progress = 95.0,
+                    mediaType = SimklMediaType.MOVIES,
+                    media = media,
+                    episode = null,
+                    watchedAt = "2023-11-14T22:13:20Z",
+                    rewatchId = 55L,
+                    rewatchStatus = status
+                ),
+                committedAtEpochMs = 1_700_000_000_000L
+            )
+
+            assertEquals("v1", updated.watermark)
+            assertEquals(2, updated.entries.size)
+            assertEquals(priorMovieEntry, updated.entries.first { it.media == media })
+            assertEquals(priorShowEntry, updated.entries.first { it.media == otherMedia })
+            assertEquals("2023-01-01T00:00:00Z", updated.entries.first().lastWatchedAt)
+            assertEquals(1, updated.playback.size)
+            assertEquals(9L, updated.playback.single().id)
+            val watched = updated.toSimklWatchedProjection().items
+            assertEquals(1, watched.size)
+            assertEquals(1_672_531_200_000L, watched.single().watchedAt)
+        }
+    }
+
+    @Test
+    fun `not eligible rewatch leaves a plan to watch movie unwatched`() {
+        val media = movieMedia()
+        val snapshot = SimklSyncSnapshot(
+            entries = listOf(
+                SimklLibraryEntry(
+                    mediaType = SimklMediaType.MOVIES,
+                    status = SimklListStatus.PLAN_TO_WATCH,
+                    movie = media
+                )
+            )
+        )
+
+        val updated = snapshot.applyScrobbleResult(
+            result = SimklScrobbleResult(
+                outcome = SimklScrobbleOutcome.SCROBBLE,
+                playbackId = null,
+                progress = 95.0,
+                mediaType = SimklMediaType.MOVIES,
+                media = media,
+                episode = null,
+                rewatchStatus = SimklRewatchStatus.NOT_ELIGIBLE
+            ),
+            committedAtEpochMs = 1_700_000_000_000L
+        )
+
+        assertEquals(1, updated.entries.size)
+        assertEquals(SimklListStatus.PLAN_TO_WATCH, updated.entries.single().status)
+        assertNull(updated.entries.single().lastWatchedAt)
+        assertTrue(updated.toSimklWatchedProjection().items.isEmpty())
+    }
+
+    @Test
+    fun `watch not recorded status keeps prior history`() {
+        val media = movieMedia()
+        val prior = SimklLibraryEntry(
+            mediaType = SimklMediaType.MOVIES,
+            status = SimklListStatus.COMPLETED,
+            lastWatchedAt = "2023-01-01T00:00:00Z",
+            movie = media
+        )
+        val snapshot = SimklSyncSnapshot(entries = listOf(prior))
+
+        val updated = snapshot.applyScrobbleResult(
+            result = SimklScrobbleResult(
+                outcome = SimklScrobbleOutcome.SCROBBLE,
+                playbackId = null,
+                progress = 95.0,
+                mediaType = SimklMediaType.MOVIES,
+                media = media,
+                episode = null,
+                watchedAt = "2023-11-14T22:13:20Z",
+                rewatchStatus = null,
+                watchNotRecorded = true
+            ),
+            committedAtEpochMs = 1_700_000_000_000L
+        )
+
+        assertEquals(listOf(prior), updated.entries)
+        assertEquals("2023-01-01T00:00:00Z", updated.entries.single().lastWatchedAt)
+        assertEquals(1, updated.toSimklWatchedProjection().items.size)
+    }
+
+    @Test
+    fun `first watch missing and unknown statuses still commit the ordinary watch`() {
+        val media = movieMedia()
+        val statuses = listOf(SimklRewatchStatus.FIRST_WATCH, null, SimklRewatchStatus.UNKNOWN)
+
+        statuses.forEachIndexed { index, status ->
+            val snapshot = SimklSyncSnapshot()
+            val updated = snapshot.applyScrobbleResult(
+                result = SimklScrobbleResult(
+                    outcome = SimklScrobbleOutcome.SCROBBLE,
+                    playbackId = null,
+                    progress = 95.0,
+                    mediaType = SimklMediaType.MOVIES,
+                    media = media,
+                    episode = null,
+                    watchedAt = "2023-11-14T22:13:20Z",
+                    rewatchId = null,
+                    rewatchStatus = status
+                ),
+                committedAtEpochMs = 1_700_000_000_000L + index
+            )
+
+            assertEquals(1, updated.entries.size)
+            assertEquals(SimklListStatus.COMPLETED, updated.entries.single().status)
+            assertEquals("2023-11-14T22:13:20Z", updated.entries.single().lastWatchedAt)
+            assertEquals(1, updated.toSimklWatchedProjection().items.size)
+        }
+    }
+
+    @Test
+    fun `rejected rewatch pause still commits ordinary playback progress`() {
+        val media = showMedia(2090L, "tt1520211")
+        val prior = SimklLibraryEntry(
+            mediaType = SimklMediaType.SHOWS,
+            status = SimklListStatus.COMPLETED,
+            lastWatchedAt = "2023-01-01T00:00:00Z",
+            show = media
+        )
+        val snapshot = SimklSyncSnapshot(entries = listOf(prior))
+
+        val updated = snapshot.applyScrobbleResult(
+            result = SimklScrobbleResult(
+                outcome = SimklScrobbleOutcome.PAUSE,
+                playbackId = 8L,
+                progress = 45.0,
+                mediaType = SimklMediaType.SHOWS,
+                media = media,
+                episode = SimklPlaybackEpisode(season = 1, number = 2),
+                rewatchStatus = SimklRewatchStatus.TOO_SOON
+            ),
+            committedAtEpochMs = 1_700_000_000_000L
+        )
+
+        assertEquals(listOf(prior), updated.entries)
+        assertEquals(1, updated.playback.size)
+        assertEquals(8L, updated.playback.single().id)
+        assertEquals(45.0, updated.playback.single().progress, 0.0)
+    }
+
+    @Test
+    fun `accepted rewatch and duplicate acknowledgments do not duplicate history`() {
+        val media = showMedia(2090L, "tt1520211")
+        val prior = SimklLibraryEntry(
+            mediaType = SimklMediaType.SHOWS,
+            status = SimklListStatus.WATCHING,
+            lastWatchedAt = "2023-01-01T00:00:00Z",
+            watchedEpisodesCount = 1,
+            show = media,
+            seasons = listOf(
+                SimklSeason(
+                    number = 1,
+                    episodes = listOf(
+                        SimklEpisode(number = 2, watchedAt = "2023-01-01T00:00:00Z")
+                    )
+                )
+            )
+        )
+        val snapshot = SimklSyncSnapshot(entries = listOf(prior))
+        val accepted = SimklScrobbleResult(
+            outcome = SimklScrobbleOutcome.SCROBBLE,
+            playbackId = 9L,
+            progress = 95.0,
+            mediaType = SimklMediaType.SHOWS,
+            media = media,
+            episode = SimklPlaybackEpisode(season = 1, number = 2),
+            watchedAt = "2023-11-14T22:13:20Z",
+            rewatchId = 77L,
+            rewatchStatus = SimklRewatchStatus.COMPLETED
+        )
+
+        val once = snapshot.applyScrobbleResult(accepted, 1_700_000_000_000L)
+        val twice = once.applyScrobbleResult(accepted, 1_700_000_000_000L)
+        assertEquals(1, twice.entries.size)
+        assertEquals(1, twice.entries.single().watchedEpisodesCount)
+        assertEquals(1, twice.entries.single().seasons.single().episodes.size)
+        assertEquals(
+            "2023-11-14T22:13:20Z",
+            twice.entries.single().seasons.single().episodes.single().watchedAt
+        )
+        assertEquals(1, twice.toSimklWatchedProjection().items.size)
+
+        // A duplicate stop acknowledgement (409 soft success) has no rewatch fields and must stay
+        // idempotent as well.
+        val movie = movieMedia()
+        val duplicateAck = SimklScrobbleResult(
+            outcome = SimklScrobbleOutcome.SCROBBLE,
+            playbackId = null,
+            progress = 95.0,
+            mediaType = SimklMediaType.MOVIES,
+            media = movie,
+            episode = null,
+            watchedAt = "2023-11-14T22:13:20Z"
+        )
+        val afterFirstAck = SimklSyncSnapshot().applyScrobbleResult(duplicateAck, 1_700_000_000_000L)
+        val afterSecondAck = afterFirstAck.applyScrobbleResult(duplicateAck, 1_700_000_100_000L)
+        assertEquals(1, afterSecondAck.entries.size)
+        assertEquals("2023-11-14T22:13:20Z", afterSecondAck.entries.single().lastWatchedAt)
+        assertTrue(afterSecondAck.toSimklWatchedProjection().items.single().contentId == "tt1375666")
+    }
+
+    private fun movieMedia() = SimklMedia(
+        title = "Inception",
+        year = 2010,
+        ids = mapOf(
+            "simkl" to JsonPrimitive(472214L),
+            "imdb" to JsonPrimitive("tt1375666")
+        )
+    )
 
     private fun showMedia(simklId: Long, imdb: String) = SimklMedia(
         title = "The Walking Dead",

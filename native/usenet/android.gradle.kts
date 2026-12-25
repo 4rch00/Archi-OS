@@ -17,7 +17,14 @@ val suffix = if (windows) ".exe" else ""
 val cmakeBin = File(sdk, "cmake/3.22.1/bin")
 val toolchain = File(ndk, "toolchains/llvm/prebuilt/$host/bin")
 val goBinary = providers.gradleProperty("usenetGo").orElse(providers.environmentVariable("GO_EXECUTABLE")).orElse("go")
-val abis = mapOf("arm64-v8a" to Pair("arm64", "aarch64-linux-android"), "armeabi-v7a" to Pair("arm", "armv7a-linux-androideabi"), "x86_64" to Pair("amd64", "x86_64-linux-android"), "x86" to Pair("386", "i686-linux-android"))
+val includeX86Abis = (rootProject.findProperty("livetvTestAbi") as String?)?.trim() == "x86_64"
+val abiTargets = listOf(
+    "arm64-v8a" to Pair("arm64", "aarch64-linux-android"),
+    "armeabi-v7a" to Pair("arm", "armv7a-linux-androideabi"),
+    "x86_64" to Pair("amd64", "x86_64-linux-android"),
+    "x86" to Pair("386", "i686-linux-android")
+).filter { (abi, _) -> includeX86Abis || abi == "arm64-v8a" || abi == "armeabi-v7a" }
+val abis = abiTargets.toMap()
 val buildFromSource = providers.gradleProperty("buildUsenetFromSource")
     .map { it.equals("true", ignoreCase = true) || it == "1" }
     .orElse(false)

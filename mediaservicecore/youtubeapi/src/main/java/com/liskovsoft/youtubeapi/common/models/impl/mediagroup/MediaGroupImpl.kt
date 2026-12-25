@@ -149,13 +149,11 @@ internal data class GuideMediaGroup(
     override val mediaItemList by lazy {
         val result = mutableListOf<MediaItem>()
 
-        guideResult.getFirstSubs()?.forEach {
-            it?.let { if (it.thumbnail != null) result.add(GuideMediaItem(it)) } // exclude 'special' items
-        }
-
-        guideResult.getCollapsibleSubs()?.forEach {
-            it?.let { if (it.thumbnail != null) result.add(GuideMediaItem(it)) } // exclude 'special' items
-        }
+        (guideResult.getFirstSubs().orEmpty() + guideResult.getCollapsibleSubs().orEmpty())
+            .filterNotNull()
+            .filter { it.getBrowseId()?.startsWith("UC") == true && !it.getTitle().isNullOrBlank() }
+            .distinctBy { it.getBrowseId() }
+            .mapTo(result) { GuideMediaItem(it) }
 
         if (sort == SORT_BY_NAME) result.sortBy { it.title?.lowercase() }
 
@@ -174,13 +172,15 @@ internal data class ChannelListMediaGroup(
     override val mediaItemList by lazy {
         val result = mutableListOf<MediaItem>()
 
-        tabs.forEachIndexed { idx, it ->
-            // Skip All subscriptions tab
-            if (idx == 0 && it.getThumbnails() == null) {
-                return@forEachIndexed
-            }
-
-            result.add(TabMediaItem(it, options.groupType))
+        tabs.forEach { tab ->
+            val id = tab.getBrowseId()
+            if (tab.getTitle().isNullOrBlank()) return@forEach
+            // A channel tab has a channel ID, or an avatar and a channel-specific reload key.
+            // Aggregate/filter tabs can be titled but are not subscribed channels.
+            if (id?.startsWith("UC") != true &&
+                (!id.isNullOrBlank() || tab.getThumbnails() == null || tab.getReloadToken().isNullOrBlank())
+            ) return@forEach
+            result.add(TabMediaItem(tab, MediaItem.TYPE_CHANNEL))
         }
 
         if (sortBy == SORT_BY_NAME) result.sortBy { it.title?.lowercase() }

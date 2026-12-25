@@ -1,7 +1,9 @@
 package com.nuvio.tv.updater
 
+import android.content.Context
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.data.remote.api.GitHubReleaseApi
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.nuvio.tv.updater.model.AppUpdate
 import java.net.URLEncoder
 import javax.inject.Inject
@@ -17,6 +19,7 @@ internal class NoEligibleUpdateException(channel: UpdateChannel) :
 
 @Singleton
 class UpdateRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val gitHubReleaseApi: GitHubReleaseApi,
     private val okHttpClient: OkHttpClient
 ) {
@@ -50,7 +53,7 @@ class UpdateRepository @Inject constructor(
             val releaseWithAsset = ReleaseSelector
                 .eligibleReleases(releases, channel)
                 .firstNotNullOfOrNull { release ->
-                    AbiSelector.chooseBestApkAsset(release.assets)?.let { asset ->
+                    AbiSelector.chooseBestApkAsset(release.assets, context)?.let { asset ->
                         release to asset
                     }
                 }
@@ -61,6 +64,8 @@ class UpdateRepository @Inject constructor(
                 ?: dto.name?.takeIf { it.isNotBlank() }
                 ?: error("Release has no tag/name")
 
+            val assetSha256 = Checksum.fromDigest(asset.digest)
+                ?: error("Update asset has no trusted SHA-256 digest")
             AppUpdate(
                 tag = tag,
                 title = dto.name?.takeIf { it.isNotBlank() } ?: tag,
@@ -69,7 +74,7 @@ class UpdateRepository @Inject constructor(
                 assetName = asset.name,
                 assetUrl = asset.browserDownloadUrl,
                 assetSizeBytes = asset.size,
-                assetSha256 = Checksum.fromDigest(asset.digest)
+                assetSha256 = assetSha256
             )
         }
     }
@@ -96,6 +101,8 @@ class UpdateRepository @Inject constructor(
             val apk = json.getJSONObject("apk")
             val url = apk.optString("url").takeIf { it.startsWith("https://") }
                 ?: error("Test update has no download address")
+            val sha256 = Checksum.fromDigest(apk.optString("sha256"))
+                ?: error("Test update has no trusted SHA-256 digest")
             AppUpdate(
                 tag = versionName,
                 title = versionName,
@@ -106,7 +113,7 @@ class UpdateRepository @Inject constructor(
                 // makes a plain request.
                 assetUrl = url + (if ('?' in url) "&" else "?") + "key=" + URLEncoder.encode(key, "UTF-8"),
                 assetSizeBytes = apk.optLong("size", -1L).takeIf { it > 0 },
-                assetSha256 = Checksum.fromDigest(apk.optString("sha256"))
+                assetSha256 = sha256
             )
         }
     }

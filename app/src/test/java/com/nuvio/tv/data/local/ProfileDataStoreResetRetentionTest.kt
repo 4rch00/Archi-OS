@@ -24,6 +24,7 @@ class ProfileDataStoreResetRetentionTest {
             val context = mockk<Context>(relaxed = true) {
                 every { applicationContext } returns this
                 every { filesDir } returns tempDir
+                every { cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
                 every { noBackupFilesDir } returns File(tempDir, "no_backup").apply { mkdirs() }
             }
             val factory = ProfileDataStoreFactory(context)

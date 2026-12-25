@@ -7,7 +7,6 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Process
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -407,8 +406,7 @@ fun ThemeSettingsContent(
             onDismiss = {
                 viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
                 showAppIconDialog = false
-            },
-            onToggleIptv = { viewModel.setIptvBranding(it) }
+            }
         )
     }
 
@@ -419,7 +417,6 @@ fun ThemeSettingsContent(
                 appIconConfirmation = null
                 if (viewModel.selectAppIcon(option)) {
                     context.findActivity()?.finishAffinity()
-                    Process.killProcess(Process.myPid())
                 }
             },
             onDismiss = { appIconConfirmation = null }

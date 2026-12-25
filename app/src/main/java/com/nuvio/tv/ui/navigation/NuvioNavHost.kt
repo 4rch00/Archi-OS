@@ -59,6 +59,7 @@ import com.nuvio.tv.ui.screens.CatalogSeeAllScreen
 import com.nuvio.tv.ui.screens.ExperienceModeSelectionScreen
 import com.nuvio.tv.ui.screens.LayoutSelectionScreen
 import com.nuvio.tv.ui.screens.detail.MetaDetailsScreen
+import com.nuvio.tv.ui.screens.detail.DetailEntryEpisodeFocus
 import com.nuvio.tv.ui.screens.home.HomeScreen
 import com.nuvio.tv.ui.screens.addon.AddonManagerScreen
 import com.nuvio.tv.ui.screens.addon.CatalogOrderScreen
@@ -612,6 +613,12 @@ private fun PlaybackNavHost(
                             launchSingleTop = true
                             restoreState = true
                         }
+                    },
+                    openFranchise = { id ->
+                        navController.navigate(Screen.FranchiseRoadmap.createRoute(id)) { launchSingleTop = true }
+                    },
+                    manageFranchises = {
+                        navController.navigate(Screen.FranchiseManage.route) { launchSingleTop = true }
                     }
                 )
             ) {
@@ -765,6 +772,21 @@ private fun PlaybackNavHost(
                     type = NavType.StringType
                     nullable = true
                     defaultValue = "false"
+                },
+                navArgument("entryVideoId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("entrySeason") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("entryEpisode") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
                 }
             )
         ) { backStackEntry ->
@@ -789,6 +811,11 @@ private fun PlaybackNavHost(
             val heroBackdropUrl = detailArgs?.getString("heroBackdropUrl")?.takeIf { it.isNotBlank() }
             val playOnLoad = detailArgs?.getString("playOnLoad")?.toBooleanStrictOrNull() == true
             val manualSelection = detailArgs?.getString("manualSelection")?.toBooleanStrictOrNull() == true
+            val entryEpisodeFocus = DetailEntryEpisodeFocus.fromRouteArgs(
+                videoId = detailArgs?.getString("entryVideoId"),
+                season = detailArgs?.getString("entrySeason"),
+                episode = detailArgs?.getString("entryEpisode")
+            )
             val onDemandScope = androidx.compose.runtime.rememberCoroutineScope()
             var onDemandVersions by androidx.compose.runtime.remember {
                 androidx.compose.runtime.mutableStateOf<List<com.nuvio.tv.livetv.ondemand.OnDemandRepository.Version>?>(null)
@@ -803,6 +830,7 @@ private fun PlaybackNavHost(
             }
             DetailChildHost(parentNavController = navController) { childNav ->
             MetaDetailsScreen(
+                entryEpisodeFocus = entryEpisodeFocus,
                 returnFocusSeason = returnFocusSeason,
                 returnFocusEpisode = returnFocusEpisode,
                 heroRestoreToken = heroRestoreToken,
@@ -1101,7 +1129,10 @@ private fun PlaybackNavHost(
                     val streamContentId = streamArgs?.getString("contentId").orEmpty()
                     val season = streamArgs?.getString("season")?.toIntOrNull()
                     val episode = streamArgs?.getString("episode")?.toIntOrNull()
-                    if (streamContentType.equals("series", ignoreCase = true) && streamContentId.isNotBlank() &&
+                    if (navController.previousBackStackEntry?.destination?.route == Screen.FranchiseRoadmap.route) {
+                        // Continue Route opened this: Back returns to the road map, for shows too.
+                        navController.popBackStack()
+                    } else if (streamContentType.equals("series", ignoreCase = true) && streamContentId.isNotBlank() &&
                         !com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(streamContentId)
                     ) {
                         val detailEntry = runCatching { navController.getBackStackEntry(Screen.Detail.route) }.getOrNull()
@@ -1723,6 +1754,8 @@ private fun PlaybackNavHost(
                             detailEntry.savedStateHandle["returnFocusSeason"] = focusSeason
                             detailEntry.savedStateHandle["returnFocusEpisode"] = focusEpisode
                             navController.popBackStack(Screen.Detail.route, inclusive = false)
+                        } else if (navController.popBackStack(Screen.FranchiseRoadmap.route, inclusive = false)) {
+                            // Played from a road map without its details page: back to the road.
                         } else {
                             navController.navigate(
                                 Screen.Detail.createRoute(
@@ -2229,8 +2262,29 @@ private fun PlaybackNavHost(
             )
         }
 
-        forkPageComposable(Screen.LiveTv.route) {
+        fun returnToSports() {
+            // Multi-view leaves Sports right below fullscreen. Saving and restoring that
+            // whole stack would restore Live TV on top of Sports again.
+            if (navController.previousBackStackEntry?.destination?.route == Screen.Sports.route &&
+                navController.popBackStack()) return
+            navController.navigate(Screen.Sports.route) {
+                popUpTo(navController.graph.startDestinationId) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+
+        forkPageComposable(Screen.LiveTv.route) { entry ->
+            val currentEntry by navController.currentBackStackEntryAsState()
             com.nuvio.tv.livetv.ui.LiveTvGuideScreen(
+                isCurrentDestination = currentEntry == entry,
+                // Only these sit on top of the guide and come back to it; anywhere else counts as leaving Live TV.
+                leftLiveTv = {
+                    navController.currentDestination?.route !in setOf(
+                        Screen.LiveTvPlayer.route, Screen.LiveTvSettings.route, Screen.Recordings.route,
+                        Screen.LiveTvMultiview.route, Screen.SportsMultiview.route, Screen.Search.route
+                    )
+                },
                 onOpenFullscreen = {
                     navController.navigate(Screen.LiveTvPlayer.route) { launchSingleTop = true }
                 },
@@ -2258,13 +2312,7 @@ private fun PlaybackNavHost(
                         )
                     ) { launchSingleTop = true }
                 },
-                onReturnToSports = {
-                    navController.navigate(Screen.Sports.route) {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onReturnToSports = ::returnToSports,
                 // A recording played full screen: Back goes to the screen it was picked on.
                 onReturnTo = { route ->
                     if (!navController.popBackStack(route, inclusive = false)) {
@@ -2356,17 +2404,29 @@ private fun PlaybackNavHost(
             }
         }
 
+        composable(Screen.ProfileStats.route) {
+            // General profile watch stats and level, opened from Settings > Profiles.
+            SectionScaleHost(sectionKeyForRoute(Screen.Settings.route)) {
+                com.nuvio.tv.ui.screens.curio.WatchStatsScreen(
+                    onClose = { navController.popBackStack() },
+                    standalone = true,
+                )
+            }
+        }
+
         forkPageComposable(Screen.Calendar.route) {
             // Live TV fork: when your shows' new episodes and your movies come out.
             com.nuvio.tv.livetv.calendar.CalendarScreen(
                 onOpenDetail = { id, type, addonBaseUrl, season, episode ->
+                    val direct = season != null && episode != null
                     navController.navigate(
                         Screen.Detail.createRoute(
                             itemId = id,
                             itemType = type,
                             addonBaseUrl = addonBaseUrl,
-                            returnFocusSeason = season,
-                            returnFocusEpisode = episode
+                            returnFocusSeason = if (!direct) season else null,
+                            returnFocusEpisode = if (!direct) episode else null,
+                            entryEpisodeFocus = if (direct) DetailEntryEpisodeFocus("", season!!, episode!!) else null
                         )
                     )
                 },
@@ -2414,6 +2474,32 @@ private fun PlaybackNavHost(
         }
 
         forkPageComposable(Screen.Sports.route) { sportsEntry ->
+            // While Sports is off (or its saved settings haven't been read yet), don't build the
+            // Sports page at all: its ViewModel would start the Sports data engine. Once its
+            // settings are read and Sports is off, go back Home.
+            val sportsContext = androidx.compose.ui.platform.LocalContext.current
+            val sportsSettingsStore = androidx.compose.runtime.remember(sportsContext) {
+                dagger.hilt.android.EntryPointAccessors.fromApplication(
+                    sportsContext.applicationContext,
+                    com.nuvio.tv.livetv.sports.SportsEntryPoint::class.java
+                ).sportsSettingsStore()
+            }
+            val sportsSettingsState by sportsSettingsStore.state.collectAsStateWithLifecycle()
+            if (!sportsSettingsState.loaded) {
+                Box(modifier = Modifier.fillMaxSize())
+                return@forkPageComposable
+            }
+            if (!sportsSettingsState.settings.showInSidebar) {
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+                Box(modifier = Modifier.fillMaxSize())
+                return@forkPageComposable
+            }
             // A Sports page that isn't the one on screen (left behind by a page switch that got
             // cut short) stays drawn and working out of sight, a second copy alongside the real one,
             // until Sports is picked again. Once it's been off screen longer than a page fade, it's
@@ -2508,9 +2594,22 @@ private fun PlaybackNavHost(
             )
         }
 
+        fun returnFromMultiview(route: String) {
+            if (navController.previousBackStackEntry?.destination?.route == Screen.LiveTv.route &&
+                navController.popBackStack()) return
+            // Keep the originating page below fullscreen and discard the outgoing pane route.
+            // Restoring a saved Live TV stack here could bring a second Multiview back.
+            navController.navigate(Screen.LiveTv.route) {
+                popUpTo(route) { inclusive = true }
+                launchSingleTop = true
+                restoreState = false
+            }
+        }
+
         composable(Screen.LiveTvMultiview.route) {
             com.nuvio.tv.livetv.multiview.MultiviewScreen(
                 onBack = { navController.popBackStack() },
+                onSingle = { returnFromMultiview(Screen.LiveTvMultiview.route) },
                 onOpenGame = { id ->
                     com.nuvio.tv.livetv.sports.SportsLaunch.openEvent(
                         id, com.nuvio.tv.livetv.sports.SportsLaunch.Origin(Screen.LiveTvMultiview.route, "Multiview")
@@ -2521,32 +2620,20 @@ private fun PlaybackNavHost(
         }
 
         composable(Screen.SportsMultiview.route) {
-            // Opened from the Sports hub: Back goes back to the hub. Opened from Live TV: Back
-            // goes to the single screen with the focused channel.
-            val fromSportsHub = androidx.compose.runtime.remember {
-                navController.previousBackStackEntry?.destination?.route == Screen.Sports.route
+            val fromLiveTv = androidx.compose.runtime.remember {
+                navController.previousBackStackEntry?.destination?.route == Screen.LiveTv.route
             }
             com.nuvio.tv.livetv.multiview.MultiviewScreen(
                 onBack = { navController.popBackStack() },
                 startOnSports = true,
-                returnToSingle = !fromSportsHub,
+                reopenSportsStrip = fromLiveTv,
                 onOpenGame = { id ->
                     com.nuvio.tv.livetv.sports.SportsLaunch.openEvent(
                         id, com.nuvio.tv.livetv.sports.SportsLaunch.Origin(Screen.SportsMultiview.route, "Multiview")
                     )
                     navController.navigate(Screen.Sports.route) { launchSingleTop = true }
                 },
-                onSingle = {
-                    // Return directly to the guide. Restoring its saved stack can resurrect a
-                    // previous Multiview child that would release the incoming single player.
-                    if (!navController.popBackStack(Screen.LiveTv.route, inclusive = false)) {
-                        navController.navigate(Screen.LiveTv.route) {
-                            popUpTo(Screen.SportsMultiview.route) { inclusive = true }
-                            launchSingleTop = true
-                            restoreState = false
-                        }
-                    }
-                },
+                onSingle = { returnFromMultiview(Screen.SportsMultiview.route) },
             )
         }
 
@@ -2583,8 +2670,11 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToAddons = { navController.navigate(Screen.AddonManager.route) },
                 onNavigateToPlugins = { navController.navigate(Screen.Plugins.route) },
+                onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
+                onNavigateToCollections = { navController.navigate(Screen.Collections.route) },
                 onNavigateToAuthQrSignIn = { navController.navigate(Screen.AuthQrSignIn.route) },
                 onNavigateToManageProfiles = { navController.navigate(Screen.ManageProfiles.route) },
+                onNavigateToProfileStats = { navController.navigate(Screen.ProfileStats.route) },
                 onNavigateToSupportersContributors = {
                     navController.navigate(Screen.SupportersContributors.route)
                 },
@@ -2672,9 +2762,7 @@ private fun PlaybackNavHost(
         composable(Screen.AddonManager.route) {
             AddonManagerScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,
-                onBackPress = { navController.popBackStack() },
-                onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
-                onNavigateToCollections = { navController.navigate(Screen.Collections.route) }
+                onBackPress = { navController.popBackStack() }
             )
         }
 
@@ -2722,6 +2810,54 @@ private fun PlaybackNavHost(
                 },
                 onBack = { navController.popBackStack() }
             )
+        }
+
+        composable(
+            route = Screen.FranchiseRoadmap.route,
+            arguments = listOf(navArgument("packId") { type = NavType.StringType })
+        ) { entry ->
+            val toastContext = LocalContext.current
+            com.nuvio.tv.franchise.FranchiseRoadmapScreen(
+                packId = entry.arguments?.getString("packId").orEmpty(),
+                onBack = { navController.popBackStack() },
+                onOpenTitle = { stop ->
+                    val season = stop.season
+                    val episode = stop.episode
+                    navController.navigate(
+                        Screen.Detail.createRoute(
+                            itemId = stop.node.contentId,
+                            itemType = stop.node.contentType,
+                            entryEpisodeFocus = if (season != null && episode != null) {
+                                DetailEntryEpisodeFocus(stop.videoId, season, episode)
+                            } else null
+                        )
+                    ) { launchSingleTop = true }
+                },
+                onContinue = { stop ->
+                    val node = stop.node
+                    if (!playbackAvailability.canStream(node.contentType, stop.videoId, node.contentId)) {
+                        Toast.makeText(toastContext, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                    } else navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = stop.videoId,
+                            contentType = node.contentType,
+                            title = node.title,
+                            poster = com.nuvio.tv.franchise.artOf(node, "poster"),
+                            backdrop = com.nuvio.tv.franchise.artOf(node, "background"),
+                            logo = com.nuvio.tv.franchise.artOf(node, "logo"),
+                            season = stop.season,
+                            episode = stop.episode,
+                            year = node.year.toString(),
+                            contentId = node.contentId,
+                            contentName = node.title
+                        )
+                    ) { launchSingleTop = true }
+                }
+            )
+        }
+
+        composable(Screen.FranchiseManage.route) {
+            com.nuvio.tv.franchise.FranchiseManageScreen(onDone = { navController.popBackStack() })
         }
 
         if (AppFeaturePolicy.pluginsEnabled) {

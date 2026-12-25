@@ -41,6 +41,7 @@ import com.nuvio.tv.livetv.calendar.SideMenuPages
 import com.nuvio.tv.domain.model.DiscoverLocation
 import com.nuvio.tv.livetv.model.LiveTvSettings
 import com.nuvio.tv.livetv.record.LiveTvNotice
+import com.nuvio.tv.livetv.sports.SportsEntryPoint
 import com.nuvio.tv.livetv.ui.focusedTextColor
 import com.nuvio.tv.livetv.ui.liveCellColors
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -61,7 +62,9 @@ fun SideMenuSettingsContent(initialFocusRequester: FocusRequester? = null) {
     val musicLabel = stringResource(R.string.music_nav_label)
     val entry = remember { EntryPointAccessors.fromApplication(context.applicationContext, CalendarEntryPoint::class.java) }
     val prefs = remember { entry.liveTvPreferences() }
-    val sports = remember { entry.sportsRepository() }
+    val sports = remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsSettingsStore()
+    }
     val calendar = remember { entry.calendarRepository() }
     val layout = remember { entry.layoutPreferences() }
     val onDemand = remember { entry.onDemandRepository() }

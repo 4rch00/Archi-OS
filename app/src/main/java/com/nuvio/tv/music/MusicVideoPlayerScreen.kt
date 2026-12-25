@@ -5,6 +5,8 @@ import android.content.Context
 import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -67,6 +69,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,7 +77,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -83,62 +85,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.music.bitchord.data.model.Song
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /**
- * The full-screen YouTube music video for the current song. Music playback is paused before this
- * opens; the video brings its own audio. Leaving the screen releases the video player and returns
- * to Now Playing with the song exactly where it was.
+ * The music video of the song that is playing, full screen or in the corner. The song keeps its own sound and never
+ * stops: this only lays the video's picture over it ([MusicVideoSession]), so opening and closing it makes no gap.
+ * The buttons work the song. [video] is null while the next song's video is still being looked up; the cover is
+ * shown until there is a picture.
  */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun MusicVideoPlayerScreen(
-    video: Song,
-    startPositionMs: Long,
+    video: Song?,
     minimized: Boolean = false,
     onMinimize: () -> Unit = {},
     onExpand: () -> Unit = {},
     onMiniFocusExit: () -> Unit = {},
     miniFocusRequester: FocusRequester? = null,
-    onClose: (videoPositionMs: Long) -> Unit,
-    onPosition: (videoPositionMs: Long) -> Unit = {},
-    onSkip: (direction: Int) -> Unit = {},
-    onSelectQueue: (index: Int) -> Unit = {},
-    onEnded: () -> Unit = {},
+    onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val musicState by MusicPlayer.state.collectAsState()
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var positionMs by remember { mutableLongStateOf(startPositionMs.coerceAtLeast(0L)) }
-    var durationMs by remember { mutableLongStateOf(0L) }
-    var ended by remember { mutableStateOf(false) }
-    var advanceHandled by remember(video.videoId) { mutableStateOf(false) }
-    var listenPlayedMs by remember(video.videoId) { mutableLongStateOf(0L) }
-    var listenRecorded by remember(video.videoId) { mutableStateOf(false) }
-    var lastListenTickMs by remember(video.videoId) { mutableLongStateOf(0L) }
+    val musicState by MusicPlayer.stableState.collectAsState()
+    val shown = musicState.song ?: video
+    val isPlaying = musicState.isPlaying
+    val durationMs = musicState.durationMs
     var showQueue by remember { mutableStateOf(false) }
     val playFocus = remember { FocusRequester() }
     val queueFocus = remember { FocusRequester() }
@@ -153,156 +131,50 @@ internal fun MusicVideoPlayerScreen(
     }
     val keepPlayingOnBack by MusicSettings.npVideoKeepOnBack.collectAsState()
 
-    LaunchedEffect(controlsTick, controlsVisible, loading, error, isPlaying, showQueue, minimized) {
+    LaunchedEffect(controlsTick, controlsVisible, isPlaying, showQueue, minimized) {
         if (minimized || showQueue) return@LaunchedEffect
-        if (!controlsVisible || loading || error != null || !isPlaying) return@LaunchedEffect
+        if (!controlsVisible || !isPlaying) return@LaunchedEffect
         delay(3_000L)
         controlsVisible = false
     }
 
     BackHandler(enabled = !minimized && !showQueue) {
-        if (keepPlayingOnBack) onMinimize() else onClose(positionMs)
+        if (keepPlayingOnBack) onMinimize() else onClose()
     }
     BackHandler(enabled = !minimized && showQueue) { showQueue = false }
 
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
-        onDispose {
-            view.keepScreenOn = false
-            player?.release()
-            player = null
-        }
+    val session = remember(video?.videoId) { video?.let { MusicVideoSession(context, it.videoId) } }
+    DisposableEffect(session) { onDispose { session?.release() } }
+    LaunchedEffect(session, session?.attempt) {
+        session?.start()
+        session?.keepSharp()
     }
 
-    DisposableEffect(lifecycleOwner, player) {
+    // The picture rests while the app is out of sight, whatever the music does.
+    var inView by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) player?.pause()
+            if (event == Lifecycle.Event.ON_START) inView = true
+            if (event == Lifecycle.Event.ON_STOP) inView = false
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
-    LaunchedEffect(video.videoId) {
-        loading = true
-        error = null
-        ended = false
-        isPlaying = false
-        durationMs = 0L
-        positionMs = startPositionMs.coerceAtLeast(0L)
-        val previous = player
-        player = null
-        previous?.release()
-        val stream = withContext(Dispatchers.IO) {
-            runCatching { MusicStreamResolver.resolve(video.videoId) }.getOrNull()
-        }
-        if (stream == null) {
-            error = context.getString(R.string.music_video_load_failed)
-            loading = false
-            return@LaunchedEffect
-        }
-        val selector = DefaultTrackSelector(context).apply {
-            setParameters(
-                buildUponParameters()
-                    .setMaxVideoSize(1920, 1080)
-                    .setMaxVideoBitrate(8_000_000)
-                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
-            )
-        }
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setDefaultRequestProperties(stream.headers)
-            .setUserAgent(
-                "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
-                    "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
-            )
-        MusicSettings.init(context)
-        MusicEqualizer.apply()
-        val exo = ExoPlayer.Builder(context)
-            .setRenderersFactory(MusicEqualizerRenderersFactory(context, MusicEqualizer.videoAudioProcessor))
-            .setTrackSelector(selector)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
-            .build()
-            .apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(),
-                    true
-                )
-                setHandleAudioBecomingNoisy(true)
-                addListener(object : Player.Listener {
-                    override fun onIsPlayingChanged(playing: Boolean) {
-                        isPlaying = playing
-                    }
-
-                    override fun onPlaybackStateChanged(state: Int) {
-                        ended = state == Player.STATE_ENDED
-                        if (state == Player.STATE_READY) {
-                            durationMs = duration.coerceAtLeast(0L)
-                            loading = false
-                        }
-                    }
-
-                    override fun onPlayerError(e: PlaybackException) {
-                        error = e.message ?: context.getString(R.string.music_video_play_failed)
-                        loading = false
-                    }
-                })
-            }
-        player = exo
-        exo.setMediaItem(MediaItem.fromUri(stream.url))
-        exo.prepare()
-        if (startPositionMs > 0L) exo.seekTo(startPositionMs)
-        exo.playWhenReady = true
-    }
-
-    LaunchedEffect(player) {
+    LaunchedEffect(session) {
         while (true) {
-            player?.let {
-                val position = it.currentPosition.coerceAtLeast(0L)
-                positionMs = position
-                onPosition(position)
-                durationMs = it.duration.coerceAtLeast(0L)
-                isPlaying = it.isPlaying
-                if (it.isPlaying) {
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (lastListenTickMs > 0L) {
-                        listenPlayedMs += (now - lastListenTickMs).coerceIn(0L, 1_000L)
-                    }
-                    lastListenTickMs = now
-                    if (!listenRecorded) {
-                        val duration = it.duration.takeIf { value -> value > 0L } ?: 0L
-                        val threshold = if (duration > 0L) minOf(30_000L, duration / 2) else 30_000L
-                        if (listenPlayedMs >= threshold) {
-                            listenRecorded = true
-                            MusicListeningStore.record(video)
-                            MusicPlayer.markListened(video.videoId)
-                        }
-                    }
-                } else {
-                    lastListenTickMs = 0L
-                }
-            }
-            delay(250L)
+            session?.sync(MusicPlayer.isPlayingNow, inView)
+            delay(VideoSyncTickMs)
         }
     }
 
-    // A music video that reaches its end follows the queue, like audio playback does.
-    // Repeat one replays the same video; everything else asks MusicScreen for the next item.
-    LaunchedEffect(ended) {
-        if (!ended) {
-            advanceHandled = false
-            return@LaunchedEffect
-        }
-        if (advanceHandled) return@LaunchedEffect
-        advanceHandled = true
-        val singleRepeatAll = musicState.repeatMode == RepeatMode.ALL && musicState.queue.size <= 1
-        if (musicState.repeatMode == RepeatMode.ONE || singleRepeatAll) {
-            player?.seekTo(0L)
-            player?.play()
-        } else {
-            onEnded()
-        }
+    val picture = session?.player?.takeIf { !session.failed }
+    val failed = session?.failed == true
+    val pictureShown = picture != null && session?.hasFrame == true
+    val pictureAlpha by animateFloatAsState(if (pictureShown) 1f else 0f, tween(600), label = "musicVideoFade")
+    val seekBy: (Long) -> Unit = { by ->
+        val target = (MusicPlayer.livePositionMs() + by).coerceAtLeast(0L)
+        val to = if (durationMs > 0L) target.coerceAtMost(durationMs) else target
+        MusicPlayer.seekTo(to)
     }
 
     LaunchedEffect(controlsVisible, showQueue, minimized) {
@@ -325,28 +197,18 @@ internal fun MusicVideoPlayerScreen(
     if (minimized) {
         MiniVideoPlayerSurface(
             modifier = modifier,
-            player = player,
-            title = video.title,
-            artist = video.artist,
-            loading = loading,
-            error = error,
+            player = picture,
+            pictureAlpha = pictureAlpha,
+            artworkUrl = shown?.thumbnailUrl,
+            title = shown?.title.orEmpty(),
+            artist = shown?.artist.orEmpty().withoutChannelHandles(),
+            loading = !pictureShown && !failed,
             isPlaying = isPlaying,
             focusRequester = miniFocusRequester,
             onExitFocus = onMiniFocusExit,
-            onTogglePlay = {
-                player?.let {
-                    when {
-                        it.playbackState == Player.STATE_ENDED -> {
-                            it.seekTo(0L)
-                            it.play()
-                        }
-                        it.isPlaying -> it.pause()
-                        else -> it.play()
-                    }
-                }
-            },
+            onTogglePlay = { MusicPlayer.toggle() },
             onExpand = onExpand,
-            onClose = { onClose(positionMs) }
+            onClose = onClose
         )
     } else {
     Box(
@@ -371,19 +233,53 @@ internal fun MusicVideoPlayerScreen(
                 }
             }
     ) {
-        player?.let { exo ->
+        picture?.let { exo ->
+            // Straight to the screen, at the screen's own resolution, instead of through the page. It can not fade
+            // itself; the cover in front of it does.
             AndroidView(
-                factory = { ctx -> musicVideoPlayerView(ctx, exo) },
+                factory = { ctx -> musicVideoPlayerView(ctx, exo, R.layout.view_music_video_full) },
                 update = { it.player = exo },
                 modifier = Modifier.fillMaxSize()
             )
         }
+        if (pictureAlpha < 1f) {
+            // The cover holds the screen until the picture is there; the song is already playing.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 1f - pictureAlpha }
+                    .background(Color.Black)
+            ) {
+                Column(
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(bottom = 60.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MusicArtwork(url = shown?.thumbnailUrl, modifier = Modifier.size(220.dp), cornerRadius = 16.dp)
+                    Spacer(Modifier.height(16.dp))
+                    if (failed) {
+                        Text(
+                            text = stringResource(R.string.music_video_load_failed),
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 13.sp
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            color = MusicPalette.accent,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
+        }
 
         val lyricsOnVideo by MusicSettings.npVideoLyrics.collectAsState()
-        if (lyricsOnVideo && !loading && error == null) {
-            VideoLyricsOverlay(
-                song = musicState.song ?: video,
-                audioPositionMs = MusicPlayer.audioPositionForVideo(video.videoId, positionMs),
+        val sungSong = musicState.song
+        if (lyricsOnVideo && pictureShown && sungSong != null) {
+            LiveVideoLyrics(
+                song = sungSong,
                 controlsVisible = controlsVisible,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
@@ -448,7 +344,7 @@ internal fun MusicVideoPlayerScreen(
                         // Over the Music page's own top bar; Up must not fall through to its tabs.
                         up = FocusRequester.Cancel
                     },
-                onClick = { onClose(positionMs) }
+                onClick = onClose
             )
             Column(Modifier.weight(1f)) {
                 Text(
@@ -460,7 +356,7 @@ internal fun MusicVideoPlayerScreen(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = video.title,
+                    text = shown?.title.orEmpty(),
                     color = Color.White,
                     fontFamily = MusicDisplay,
                     fontSize = 28.sp,
@@ -470,7 +366,7 @@ internal fun MusicVideoPlayerScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = video.artist,
+                    text = shown?.artist.orEmpty().withoutChannelHandles(),
                     color = Color.White.copy(alpha = 0.62f),
                     fontSize = 12.5.sp,
                     maxLines = 1,
@@ -493,46 +389,6 @@ internal fun MusicVideoPlayerScreen(
         }
         }
 
-        if (loading) {
-            CircularProgressIndicator(
-                color = MusicPalette.accent,
-                strokeWidth = 3.dp,
-                modifier = Modifier.align(Alignment.Center).size(42.dp)
-            )
-        }
-
-        error?.let { message ->
-            Column(
-                Modifier
-                    .align(Alignment.Center)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 36.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(R.string.music_video_unavailable),
-                    color = Color.White,
-                    fontFamily = MusicDisplay,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = message,
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(18.dp))
-                LibraryActionButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    label = stringResource(R.string.music_video_back_song),
-                    onClick = { onClose(positionMs) }
-                )
-            }
-        }
-
         AnimatedVisibility(
             visible = controlsVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -545,39 +401,10 @@ internal fun MusicVideoPlayerScreen(
                 .padding(horizontal = 56.dp, vertical = 30.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val duration = durationMs.coerceAtLeast(1L)
-            // The time at each end of the bar, as on Now Playing.
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = formatMusicTime(positionMs),
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 11.sp
-                )
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color.White.copy(alpha = 0.18f))
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth((positionMs.toFloat() / duration).coerceIn(0f, 1f))
-                            .height(4.dp)
-                            .background(MusicPalette.accent)
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = formatMusicTime(durationMs),
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 11.sp
-                )
-            }
+            MusicSeekRow(
+                durationMs = durationMs,
+                barModifier = Modifier.focusProperties { down = playFocus }
+            )
             Spacer(Modifier.height(14.dp))
             Row(
                 Modifier.fillMaxWidth(),
@@ -593,22 +420,13 @@ internal fun MusicVideoPlayerScreen(
                         icon = Icons.Default.Replay10,
                         label = stringResource(R.string.music_video_back_10),
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        onClick = {
-                            player?.let {
-                                it.seekTo((it.currentPosition - 10_000L).coerceAtLeast(0L))
-                            }
-                        }
+                        onClick = { seekBy(-10_000L) }
                     )
                     VideoCircleButton(
                         icon = Icons.Default.Forward10,
                         label = stringResource(R.string.music_video_forward_10),
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        onClick = {
-                            player?.let {
-                                val max = it.duration.takeIf { d -> d > 0L } ?: Long.MAX_VALUE
-                                it.seekTo((it.currentPosition + 10_000L).coerceAtMost(max))
-                            }
-                        }
+                        onClick = { seekBy(10_000L) }
                     )
                 }
                 // Centre: shuffle, previous, play, next, repeat.
@@ -628,7 +446,7 @@ internal fun MusicVideoPlayerScreen(
                         icon = Icons.Default.SkipPrevious,
                         label = stringResource(R.string.music_video_previous_track),
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        onClick = { onSkip(-1) }
+                        onClick = { MusicPlayer.previous() }
                     )
                     VideoCircleButton(
                         icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -638,24 +456,13 @@ internal fun MusicVideoPlayerScreen(
                             .focusProperties { down = FocusRequester.Cancel },
                         size = 58.dp,
                         iconSize = 28.dp,
-                        onClick = {
-                            player?.let {
-                                when {
-                                    it.playbackState == Player.STATE_ENDED -> {
-                                        it.seekTo(0L)
-                                        it.play()
-                                    }
-                                    it.isPlaying -> it.pause()
-                                    else -> it.play()
-                                }
-                            }
-                        }
+                        onClick = { MusicPlayer.toggle() }
                     )
                     VideoCircleButton(
                         icon = Icons.Default.SkipNext,
                         label = stringResource(R.string.music_video_next_track),
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        onClick = { onSkip(1) }
+                        onClick = { MusicPlayer.next() }
                     )
                     VideoCircleButton(
                         icon = if (musicState.repeatMode == RepeatMode.ONE) {
@@ -691,7 +498,7 @@ internal fun MusicVideoPlayerScreen(
                         icon = Icons.Default.Headphones,
                         label = stringResource(R.string.music_video_switch_audio),
                         modifier = Modifier.focusProperties { down = FocusRequester.Cancel },
-                        onClick = { onClose(positionMs) }
+                        onClick = onClose
                     )
                 }
             }
@@ -760,7 +567,7 @@ internal fun MusicVideoPlayerScreen(
                                     Modifier
                                 },
                                 onClick = {
-                                    onSelectQueue(index)
+                                    MusicPlayer.jumpTo(index)
                                     showQueue = false
                                 }
                             )
@@ -773,20 +580,28 @@ internal fun MusicVideoPlayerScreen(
     }
 }
 
-private fun musicVideoPlayerView(context: Context, player: ExoPlayer): PlayerView =
-    (LayoutInflater.from(context).inflate(R.layout.view_music_video_player, null) as PlayerView).apply {
+private fun musicVideoPlayerView(context: Context, player: ExoPlayer, layout: Int = R.layout.view_music_video_player): PlayerView =
+    (LayoutInflater.from(context).inflate(layout, null) as PlayerView).apply {
         setShutterBackgroundColor(AndroidColor.TRANSPARENT)
+        // the last picture stays while a sharper one takes over
+        setKeepContentOnPlayerReset(true)
         this.player = player
     }
+
+/** The lyrics at the song's place, read here so the rest of the page is left alone. */
+@Composable
+private fun LiveVideoLyrics(song: Song, controlsVisible: Boolean, modifier: Modifier) =
+    VideoLyricsOverlay(song, rememberSongPlaceMs(), controlsVisible, modifier)
 
 @Composable
 private fun MiniVideoPlayerSurface(
     modifier: Modifier,
     player: ExoPlayer?,
+    pictureAlpha: Float,
+    artworkUrl: String?,
     title: String,
     artist: String,
     loading: Boolean,
-    error: String?,
     isPlaying: Boolean,
     focusRequester: FocusRequester?,
     onExitFocus: () -> Unit,
@@ -808,11 +623,18 @@ private fun MiniVideoPlayerSurface(
             .background(Color.Black)
             .onFocusChanged { miniHasFocus = it.hasFocus }
     ) {
+        if (pictureAlpha < 1f) {
+            MusicArtwork(
+                url = artworkUrl,
+                modifier = Modifier.align(Alignment.Center).size(104.dp).graphicsLayer { alpha = 1f - pictureAlpha },
+                cornerRadius = 8.dp
+            )
+        }
         player?.let { exo ->
             AndroidView(
                 factory = { ctx -> musicVideoPlayerView(ctx, exo) },
                 update = { it.player = exo },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pictureAlpha }
             )
         }
 
@@ -849,18 +671,6 @@ private fun MiniVideoPlayerSurface(
                 color = MusicPalette.accent,
                 strokeWidth = 2.dp,
                 modifier = Modifier.align(Alignment.Center).size(22.dp)
-            )
-        }
-
-        error?.let {
-            Text(
-                text = stringResource(R.string.music_video_unavailable),
-                color = Color.White,
-                fontSize = 10.sp,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.72f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
 

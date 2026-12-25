@@ -15,6 +15,7 @@ import com.liskovsoft.youtubeapi.common.models.gen.getItems
 import com.liskovsoft.youtubeapi.common.models.gen.getSubtitle
 import com.liskovsoft.youtubeapi.common.models.gen.getSuggestToken
 import com.liskovsoft.youtubeapi.common.models.gen.getText
+import com.liskovsoft.youtubeapi.common.models.gen.getVideoId
 import com.liskovsoft.youtubeapi.common.models.gen.getTitle
 import com.liskovsoft.youtubeapi.common.models.gen.isLive
 import com.liskovsoft.youtubeapi.common.models.gen.isUpcoming
@@ -288,6 +289,26 @@ internal fun BrowseResultTV.getItems(): List<ItemWrapper?>? = getContent()?.grid
     ?: getContent()?.twoColumnRenderer?.rightColumn?.playlistVideoListRenderer?.contents
     ?: getSubscriptionsTab()?.getItems() // see: getTVListRenderer()?.getItems() for how the actual filter from 'Most relevant' is happening
     ?: getShelves()?.getOrNull(0)?.getItems()
+/** Account subscriptions may have a nav tab and a separate main content grid. */
+internal fun BrowseResultTV.getSubscriptionVideoPage(): Pair<List<ItemWrapper?>?, String?> {
+    val tabs = getTabs().orEmpty()
+    val subscriptions = tabs.firstOrNull { it.getBrowseId() == SUBSCRIPTIONS_BROWSE_ID }
+        ?: tabs.firstOrNull { it.getBrowseId().isNullOrBlank() && it.getThumbnails() == null }
+    val tabItems = subscriptions?.getItems().orEmpty().filter { !it?.getVideoId().isNullOrBlank() }
+    val tabKey = subscriptions?.getContinuationToken() ?: subscriptions?.getReloadToken()
+    if (tabItems.isNotEmpty()) return tabItems to tabKey
+
+    val content = getContent()
+    val grid = content?.gridRenderer
+    val section = content?.sectionListRenderer
+    val playlist = content?.twoColumnRenderer?.rightColumn?.playlistVideoListRenderer
+    val items = (grid?.items.orEmpty() + section?.contents.orEmpty().flatMap { it?.getItems().orEmpty() } +
+        playlist?.contents.orEmpty()).filter { !it?.getVideoId().isNullOrBlank() }
+    val key = grid?.getContinuationToken() ?: section?.getContinuationToken()
+        ?: playlist?.continuations?.getContinuationToken()
+    return if (items.isNotEmpty() || key != null) items to key else tabItems to tabKey
+}
+
 internal fun BrowseResultTV.getShortItems(): List<ItemWrapper?>? = getSubscriptionsTab()?.getShortItems()
 internal fun BrowseResultTV.getContinuationToken(): String? = getSubscriptionsTab()?.getContinuationToken()
     ?: getContent()?.twoColumnRenderer?.rightColumn?.playlistVideoListRenderer?.continuations?.getContinuationToken()

@@ -54,6 +54,9 @@ object YouTubeAccountScopes {
 
     private fun blobKey(holder: String) = "blob_$holder"
 
+    /** Whether a saved or exported set holds any account. The engine exports "none" as a space, not as "". */
+    internal fun hasAccounts(blob: String?): Boolean = !blob.isNullOrBlank()
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -163,7 +166,7 @@ object YouTubeAccountScopes {
         val holder = engineHolder ?: return
         val svc = signIn() ?: return
         val exported = svc.exportAccounts()
-        if (exported.isBlank() && !allowEmpty) {
+        if (!hasAccounts(exported) && !allowEmpty) {
             // A failed token refresh makes the engine report no accounts for a moment. Writing
             // that empty list over the saved copy is what turned a temporary sign-in error into
             // a permanent sign-out for both OneTube and Music.
@@ -204,7 +207,7 @@ object YouTubeAccountScopes {
             }
 
             val savedBlob = prefs(context).getString(blobKey(want), null)
-            if (savedBlob.isNullOrEmpty()) return false
+            if (savedBlob == null || !hasAccounts(savedBlob)) return false
             Log.i(TAG, "recover $want: restoring saved accounts")
             svc.importAccounts(savedBlob)
             selectFirstIfNoneLocked(svc)
@@ -226,7 +229,7 @@ object YouTubeAccountScopes {
 
     /** Puts [blob] into the engine, or clears the engine when there is nothing saved for this set. */
     private fun loadLocked(context: Context, svc: YouTubeSignInService, blob: String?) {
-        if (blob.isNullOrEmpty()) {
+        if (blob == null || !hasAccounts(blob)) {
             // Nothing saved for this profile: it starts signed out, not with the previous profile's accounts.
             runCatching { svc.accounts.orEmpty().filterNotNull() }.getOrDefault(emptyList())
                 .forEach { runCatching { svc.removeAccount(it) } }
@@ -243,7 +246,7 @@ object YouTubeAccountScopes {
         if (!p.getBoolean(INITIALISED, false)) {
             // First run: the accounts already signed in are the original set, so both parts start with a copy of it.
             val current = svc.exportAccounts()
-                .ifEmpty { GlobalPreferences.instance(context.applicationContext).mediaServiceAccountData.orEmpty() }
+                .ifBlank { GlobalPreferences.instance(context.applicationContext).mediaServiceAccountData.orEmpty() }
             ed.putString(blobKey(holderOf(AccountScope.ONETUBE, 1)), current)
                 .putString(blobKey(holderOf(AccountScope.MUSIC, 1)), current)
                 .putString(ACTIVE, holderOf(AccountScope.ONETUBE, 1))
@@ -266,7 +269,7 @@ object YouTubeAccountScopes {
         if (held != want) {
             // Keep what the engine holds (a sign-in, a profile choice, refreshed names) under its owner, then load ours.
             // Early in a launch the engine may not have read its saved accounts yet; never overwrite a copy with that.
-            svc.exportAccounts().takeIf { it.isNotEmpty() }?.let { p.edit().putString(blobKey(held), it).apply() }
+            svc.exportAccounts().takeIf { hasAccounts(it) }?.let { p.edit().putString(blobKey(held), it).apply() }
             val savedBlob = p.getString(blobKey(want), null)
             Log.i(TAG, "switch $want: savedBlob=${savedBlob?.length ?: 0} chars")
             loadLocked(context, svc, savedBlob)
@@ -276,8 +279,8 @@ object YouTubeAccountScopes {
             // read (or after a crash between the import and the saved write). Fall back to the
             // saved copy so a sign-in is never silently lost at launch.
             val savedBlob = p.getString(blobKey(want), null)
-            if (!savedBlob.isNullOrEmpty() && svc.exportAccounts().isEmpty()) {
-                Log.i(TAG, "restore $want from its saved copy: ${savedBlob.length} chars")
+            if (hasAccounts(savedBlob) && !hasAccounts(svc.exportAccounts())) {
+                Log.i(TAG, "restore $want from its saved copy: ${savedBlob?.length ?: 0} chars")
                 loadLocked(context, svc, savedBlob)
             }
         }

@@ -8,6 +8,9 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Optional VLC engine add-on packages (visible on Android 11+). -->
+        <package android:name="app.onetube.tv.vlc" />
+        <package android:name="app.onetube.tv.vlc.test" />
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />

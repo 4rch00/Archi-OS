@@ -923,7 +923,7 @@ private fun SearchTopResult(
     }
     val browse = (row as? SearchResult.Browse)?.item
     val title = song?.title ?: browse?.title ?: return
-    val subtitle = song?.artist ?: browse?.subtitle.orEmpty()
+    val subtitle = (song?.artist ?: browse?.subtitle.orEmpty()).withoutChannelHandles()
     val artwork = song?.thumbnailUrl ?: browse?.thumbnailUrl
     val action: () -> Unit = {
         when (row) {

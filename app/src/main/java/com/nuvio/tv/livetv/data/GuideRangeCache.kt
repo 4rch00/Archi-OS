@@ -30,6 +30,22 @@ internal class GuideRangeCache(
         windows[channel] = known ?: Window(Long.MAX_VALUE, Long.MIN_VALUE)
     }
 
+    /** A schedule or catch-up window may still have an owner behind the player. */
+    fun releaseForPlayback(
+        current: Map<String, List<EpgProgram>>,
+        pinned: Map<String, List<Window>>
+    ): Map<String, List<EpgProgram>> {
+        windows.clear()
+        return buildMap {
+            pinned.forEach { (key, ranges) ->
+                val kept = current[key].orEmpty().filter { p -> ranges.any { it.includes(p) } }
+                if (kept.isNotEmpty()) put(key, kept)
+                // Track cost, without claiming coverage outside the actual pinned intervals.
+                track(key)
+            }
+        }
+    }
+
     fun clear() = windows.clear()
     fun removeAll(channels: Collection<String>) = channels.forEach { windows.remove(it) }
     fun channels(): Set<String> = windows.keys.toSet()
@@ -44,7 +60,9 @@ internal class GuideRangeCache(
         visible: Set<String> = emptySet(),
         viewport: Window? = null,
         basePrograms: Map<String, List<EpgProgram>>? = null,
-        pinnedWindows: Map<String, List<Window>> = emptyMap()
+        pinnedWindows: Map<String, List<Window>> = emptyMap(),
+        maxChannels: Int = this.maxChannels,
+        maxPrograms: Int = this.maxPrograms
     ): Retained {
         val merged = HashMap(read)
         val shared = IdentityHashMap<List<EpgProgram>, IdentityHashMap<List<EpgProgram>, List<EpgProgram>>>()
@@ -53,7 +71,8 @@ internal class GuideRangeCache(
             merged[channel] = if (current.isNullOrEmpty() || current === list) list else shared.getOrPut(current) { IdentityHashMap() }
                 .getOrPut(list) { mergeGuideShows(current, list) }
         }
-        return retain(merged, base, visible, viewport, trimBase = true, basePrograms = basePrograms, pinnedWindows = pinnedWindows)
+        return retain(merged, base, visible, viewport, trimBase = true, basePrograms = basePrograms,
+            pinnedWindows = pinnedWindows, maxChannels = maxChannels, maxPrograms = maxPrograms)
     }
 
     /**
@@ -85,11 +104,17 @@ internal class GuideRangeCache(
             else basePrograms[channel].orEmpty().any { it.startMs == p.startMs }
         fun keep(channel: String, extra: Window?) {
             val list = (next ?: programs)[channel] ?: return
+            // A baseline refresh can touch every channel. Only build alias-sharing
+            // entries for lists that actually need filtering.
+            val baseline = basePrograms?.get(channel)
+            if (list === baseline) return
             val shown = shownWindows(channel)
-            val byWindow = filtered.getOrPut(list) { HashMap() }
-            val kept = byWindow.getOrPut(Triple(extra, shown, basePrograms?.get(channel))) {
-                if (list.all { p -> isBase(channel, p) || extra?.includes(p) == true || shown.any { it.includes(p) } }) list
-                else list.filter { p -> isBase(channel, p) || extra?.includes(p) == true || shown.any { it.includes(p) } }
+            val shared = filtered[list]?.get(Triple(extra, shown, baseline))
+            val kept = shared ?: run {
+                if (list.all { p -> isBase(channel, p) || extra?.includes(p) == true || shown.any { it.includes(p) } }) return
+                val result = list.filter { p -> isBase(channel, p) || extra?.includes(p) == true || shown.any { it.includes(p) } }
+                filtered.getOrPut(list) { HashMap() }[Triple(extra, shown, baseline)] = result
+                result
             }
             if (kept !== list) {
                 val out = next ?: HashMap(programs).also { next = it }

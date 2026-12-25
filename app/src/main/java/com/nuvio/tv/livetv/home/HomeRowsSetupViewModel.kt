@@ -27,6 +27,8 @@ class HomeRowsSetupViewModel @Inject constructor(
 ) : ViewModel() {
 
     val rows: StateFlow<List<HomeLiveRow>> = homeRows.rows
+        // The franchise row has nothing to set up here; Reorder Home Catalogs moves it or turns it off.
+        .map { list -> list.filter { it.kind != HomeLiveRow.KIND_FRANCHISES } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val names: StateFlow<Map<String, String>> = homeRows.names
     /** Rows left off Home for now, having nothing to show (Reorder Home Catalogs says so). */

@@ -498,6 +498,70 @@ class DetailSeasonSelectionTest {
         )
     }
 
+    @Test
+    fun `Next Up prefers the episode ID when providers number it differently`() {
+        val firstSeason = episode("fixture:1:5", 1, 5)
+        val target = episode("fixture:2:5", 2, 5)
+
+        assertEquals(
+            target,
+            DetailEntryEpisodeFocus(target.id, 1, 5).resolveEpisode(listOf(firstSeason, target))
+        )
+    }
+
+    @Test
+    fun `Next Up falls back to matching both season and episode`() {
+        val firstSeason = episode("fixture:1:5", 1, 5)
+        val target = episode("fixture:2:5", 2, 5)
+
+        assertEquals(
+            target,
+            DetailEntryEpisodeFocus("other-provider:2:5", 2, 5).resolveEpisode(listOf(firstSeason, target))
+        )
+    }
+
+    @Test
+    fun `missing Next Up episode leaves Details without an entry focus target`() {
+        val videos = listOf(episode("fixture:1:5", 1, 5), episode("fixture:2:4", 2, 4))
+
+        assertNull(DetailEntryEpisodeFocus("other-provider:2:5", 2, 5).resolveEpisode(videos))
+    }
+
+    @Test
+    fun `Next Up skips an unnumbered ID match and uses the numbered episode`() {
+        val unnumbered = episode("card-id", 1, 5).copy(season = null)
+        val target = episode("details-id", 2, 5)
+        val request = DetailEntryEpisodeFocus(unnumbered.id, 2, 5)
+
+        assertEquals(target, request.resolveEpisode(listOf(unnumbered, target)))
+        assertNull(request.resolveEpisode(listOf(unnumbered)))
+    }
+
+    @Test
+    fun `route args parse an entry focus only when season and episode are present`() {
+        val focus = DetailEntryEpisodeFocus.fromRouteArgs(videoId = "provider:2:5", season = "2", episode = "5")
+        assertEquals(DetailEntryEpisodeFocus("provider:2:5", 2, 5), focus)
+        assertEquals(DetailEntryEpisodeFocus("", 2, 5), DetailEntryEpisodeFocus.fromRouteArgs(null, "2", "5"))
+        assertNull(DetailEntryEpisodeFocus.fromRouteArgs("provider:2:5", null, "5"))
+        assertNull(DetailEntryEpisodeFocus.fromRouteArgs("provider:2:5", "2", ""))
+    }
+
+    @Test
+    fun `watching an episode releases the Next Up season but respects a manual season selection`() {
+        assertEquals(
+            SeasonSelectionMode.FOLLOW_PROGRESS,
+            SeasonSelectionMode.ENTRY_EPISODE.afterEpisodeWatchedChange()
+        )
+        assertEquals(
+            SeasonSelectionMode.MANUAL,
+            SeasonSelectionMode.MANUAL.afterEpisodeWatchedChange()
+        )
+        assertEquals(
+            SeasonSelectionMode.FOLLOW_PROGRESS,
+            SeasonSelectionMode.FOLLOW_PROGRESS.afterEpisodeWatchedChange()
+        )
+    }
+
     private fun step(
         nextSeason: Int?,
         selectedSeason: Int,

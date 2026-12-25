@@ -24,10 +24,11 @@ internal fun liveTvChannelVisibility(
 ): LiveTvChannelVisibility {
     // A hidden playlist group can still supply custom groups, but never the all-channels picker.
     // A playlist this profile doesn't show supplies nothing at all, custom groups included.
-    val kept = user.keptChannelKeys
+    val kept = if (user.groupTagFilters.isEmpty()) emptySet() else user.keptChannelKeys
     val tagMatcher = user.groupTagFilters.takeIf { it.isNotEmpty() }
         ?.let { com.nuvio.tv.livetv.model.LiveTvGroupTags.Matcher(it) }
-    val notHidden = channels.filterOrSame {
+    val notHidden = if (user.hiddenChannels.isEmpty() && user.hiddenPlaylists.isEmpty() && tagMatcher == null)
+        channels else channels.filterOrSame {
         it.key !in user.hiddenChannels && !user.hidesPlaylistOf(it) &&
             (tagMatcher == null || it.key in kept || !tagMatcher.matches(it.group))
     }
@@ -59,7 +60,7 @@ internal fun liveTvChannelVisibility(
 internal inline fun <T> List<T>.filterOrSame(keep: (T) -> Boolean): List<T> {
     val firstOut = indexOfFirst { !keep(it) }
     if (firstOut < 0) return this
-    val out = ArrayList<T>(size - 1)
+    val out = ArrayList<T>(minOf(size - 1, maxOf(firstOut, 256)))
     for (i in 0 until firstOut) out += this[i]
     for (i in firstOut + 1 until size) this[i].let { if (keep(it)) out += it }
     return out
@@ -87,7 +88,8 @@ internal fun allowedLiveTvChannelsFlow(
     channels,
     user.distinctUntilChanged { previous, next ->
         previous.hiddenChannels == next.hiddenChannels && previous.hiddenGroups == next.hiddenGroups &&
-            previous.hiddenPlaylists == next.hiddenPlaylists &&
+            previous.hiddenPlaylists == next.hiddenPlaylists && previous.groupTagFilters == next.groupTagFilters &&
+            (next.groupTagFilters.isEmpty() || previous.keptChannelKeys == next.keptChannelKeys) &&
             previous.lockedGroups == next.lockedGroups && previous.customGroups == next.customGroups
     },
     settings.distinctUntilChanged { previous, next ->
@@ -97,4 +99,39 @@ internal fun allowedLiveTvChannelsFlow(
     unlocked,
 ) { currentChannels, currentUser, currentSettings, _ ->
     allowedLiveTvChannels(currentChannels, currentUser, currentSettings)
+}
+
+// Numbered channels are display copies. Retain just a few pages, even when the
+// user enables sequential numbering on a six-figure All Channels list.
+internal fun numberedChannels(source: List<LiveChannel>): List<LiveChannel> {
+    if (source.size < 1024) return source.mapIndexed { i, c -> c.copy(number = i + 1) }
+    return NumberedChannels(source)
+}
+
+internal class NumberedChannels(val original: List<LiveChannel>) : AbstractList<LiveChannel>(), java.util.RandomAccess {
+    private val source get() = original
+    override val size = original.size
+    private val pages = object : LinkedHashMap<Int, List<LiveChannel>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, List<LiveChannel>>?) = this.size > 4
+    }
+    override fun get(index: Int): LiveChannel {
+        if (index !in source.indices) throw IndexOutOfBoundsException()
+        val start = index and 63.inv()
+        val page = synchronized(pages) {
+            pages.getOrPut(start) {
+                List(minOf(64, source.size - start)) { offset ->
+                    val at = start + offset
+                    val c = source[at]
+                    if (c.number == at + 1) c else c.copy(number = at + 1)
+                }
+            }
+        }
+        return page[index - start]
+    }
+}
+
+
+internal fun List<LiveChannel>.positionOfKey(key: String?): Int {
+    if (key == null) return -1
+    return (if (this is NumberedChannels) original else this).indexOfFirst { it.key == key }
 }

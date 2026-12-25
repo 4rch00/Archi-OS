@@ -14,11 +14,57 @@ import java.util.concurrent.ConcurrentHashMap
 object OneTubeStreamRefresh {
     /** What the OneTube view model does for the player. */
     interface Source {
-        /** Drops the cached links for [videoId], so the next play looks the video up again. */
-        fun forget(videoId: String)
+        /**
+         * Drops this source's cached links for [videoId], returning the playable metadata cached
+         * before eviction so the refresh can keep the title and poster without reusing stale URLs.
+         */
+        fun forget(videoId: String): YtPlayable?
 
-        /** Looks [videoId] up again, after dropping its cached links. Null when nothing playable came back. */
-        suspend fun refresh(videoId: String): YtPlayable?
+        /**
+         * Drops the shared engine lookup cache. [OneTubeStreamRefresh] calls this once after every
+         * registered source dropped its local links, instead of once per source.
+         */
+        fun invalidateLookupCache() {}
+
+        /** Cancels a pending prefetch for [videoId]; used by recovery before resolving anew. */
+        fun cancelPendingLookup(videoId: String) = Unit
+
+        /** Stores a freshly recovered lookup after the caller confirmed its playback session is current. */
+        fun rememberRefreshed(videoId: String, playable: YtPlayable) = Unit
+
+        /** Looks [videoId] up again, carrying [known] metadata captured before the old links were evicted. */
+        suspend fun refresh(videoId: String, known: YtPlayable?): YtPlayable?
+    }
+
+    /** One in-flight recovery window for a playback session. */
+    internal class RecoveryGate {
+        private var generation: Long = 0L
+        private var activeToken: Long = 0L
+
+        @Synchronized
+        fun isActive(): Boolean = activeToken != 0L
+
+        @Synchronized
+        fun begin(): Long? {
+            if (activeToken != 0L) return null
+            generation += 1L
+            activeToken = generation
+            return activeToken
+        }
+
+        @Synchronized
+        fun isCurrent(token: Long): Boolean = token != 0L && activeToken == token
+
+        @Synchronized
+        fun finish(token: Long) {
+            if (activeToken == token) activeToken = 0L
+        }
+
+        @Synchronized
+        fun invalidate() {
+            generation += 1L
+            activeToken = 0L
+        }
     }
 
     /** How many times one video may be refreshed within [ATTEMPT_WINDOW_MS]. */
@@ -52,7 +98,9 @@ object OneTubeStreamRefresh {
     fun isRefused(clientName: String?): Boolean = clientName != null && clientName in refusedClients
 
     fun forget(videoId: String) {
+        val source = sources.lastOrNull() ?: return
         sources.forEach { it.forget(videoId) }
+        source.invalidateLookupCache()
     }
 
     /**
@@ -78,14 +126,54 @@ object OneTubeStreamRefresh {
     }
 
     /**
-     * Marks the client that served [videoId] as refused, then asks for new links. Null when the
-     * OneTube view model is gone or the lookup found nothing playable.
+     * Marks the client that served [videoId] as refused, then asks the newest source for new links.
+     * [fallbackTitle]/[fallbackPoster] are used only when no registered cache carried metadata.
+     * Null when the OneTube view model is gone or the lookup found nothing playable.
      */
-    suspend fun refresh(videoId: String): YtPlayable? {
+    suspend fun refresh(
+        videoId: String,
+        fallbackTitle: String = "",
+        fallbackPoster: String? = null
+    ): YtPlayable? {
         refuseClientOf(videoId)
-        forget(videoId)
-        // The newest view model; every one skips the refused client, so any of them will do.
-        return sources.lastOrNull()?.refresh(videoId)
+        // The newest view model does the lookup; every view model must drop its stale links first.
+        val source = sources.lastOrNull() ?: return null
+        var cached: YtPlayable? = null
+        sources.asReversed().forEach { candidate ->
+            val old = candidate.forget(videoId)
+            candidate.cancelPendingLookup(videoId)
+            if (cached == null && old != null) cached = old
+        }
+        val known = oneTubeKnownMetadata(cached, videoId, fallbackTitle, fallbackPoster)
+        source.invalidateLookupCache()
+        return source.refresh(videoId, known)
+    }
+
+    /** Caches a recovered lookup only after the calling player confirmed its session is still current. */
+    fun rememberRefreshed(videoId: String, playable: YtPlayable) {
+        sources.lastOrNull()?.rememberRefreshed(videoId, playable)
+    }
+
+    internal fun oneTubeKnownMetadata(
+        cached: YtPlayable?,
+        videoId: String,
+        fallbackTitle: String,
+        fallbackPoster: String?
+    ): YtPlayable? {
+        if (cached == null) {
+            if (fallbackTitle.isBlank() && fallbackPoster == null) return null
+            return YtPlayable(
+                url = "",
+                title = fallbackTitle,
+                poster = fallbackPoster,
+                videoId = videoId,
+                lookedUpAt = 0L
+            )
+        }
+        val title = cached.title.takeIf { it.isNotBlank() } ?: fallbackTitle
+        val poster = cached.poster ?: fallbackPoster
+        if (title == cached.title && poster == cached.poster) return cached
+        return cached.copy(title = title, poster = poster)
     }
 
     /** The line added under a OneTube playback error, naming the client, so a screenshot says which one failed. */

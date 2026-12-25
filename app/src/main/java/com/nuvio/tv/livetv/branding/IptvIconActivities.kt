@@ -3,9 +3,9 @@ package com.nuvio.tv.livetv.branding
 import com.nuvio.tv.MainActivity
 
 /*
- * Live TV fork: launcher entries with the "Nuvio One Live TV" icon and banner, one per icon color.
- * Exactly one launcher entry is enabled at a time (see AppIconManager): the original Nuvio
- * icon in the chosen color, or the Nuvio One Live TV version of it.
+ * Live TV fork: historical launcher component names (one per icon color). They remain in the
+ * manifest for in-place upgrades and now point at the same plain Nuvio One icon and banner as
+ * the AppIcon* entries. Exactly one launcher entry is enabled at a time (see AppIconManager).
  */
 class IptvIconDefault : MainActivity()
 class IptvIconArcticBlue : MainActivity()

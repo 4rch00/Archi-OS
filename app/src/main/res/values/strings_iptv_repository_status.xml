@@ -9,6 +9,7 @@
     <string name="iptv_repository_status_adding_playlist">Adding channels from \"%1$s\"…</string>
     <string name="iptv_repository_status_reading_channels_from">Reading channels from \"%1$s\"…</string>
     <string name="iptv_repository_status_reading_channels_from_numbered">Reading channels from \"%1$s\" (%2$d of %3$d)…</string>
+    <string name="iptv_repository_status_guide_too_large">The guide \"%1$s\" is too large for this device. To make it fit, hide groups you don\'t watch in every profile.</string>
     <string name="iptv_repository_status_guide_memory_skipped">Not enough memory for guide \"%1$s\" — skipped</string>
     <string name="iptv_repository_status_reading_guide">Reading guide \"%1$s\"…</string>
     <string name="iptv_repository_status_reading_guide_numbered">Reading guide \"%1$s\" (%2$d of %3$d)…</string>

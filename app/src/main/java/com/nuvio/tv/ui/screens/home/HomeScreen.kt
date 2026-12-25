@@ -316,10 +316,46 @@ fun HomeScreen(
         sharedSplashEnabled = LocalStartupSplashEnabled.current,
         startupComplete = startupLoadingState?.complete != false
     )
-    LaunchedEffect(showStartupLoader, startupLoadingState) {
-        if (!showStartupLoader) {
-            startupLoadingState?.complete = true
+    val sharedSplash = LocalStartupSplashEnabled.current
+    val artwork = remember(startupLoadingState) { com.nuvio.tv.ui.components.HomeArtworkReady() }
+    val waitForArtwork = sharedSplash && startupLoadingState?.complete == false &&
+        hasAnyContent && uiState.error == null && showHomeContentWithAnimation
+    val deferDeadline = com.nuvio.tv.ui.components.deferArtworkDeadline(
+        waitForArtwork, com.nuvio.tv.ui.components.LocalIntroPending.current
+    )
+    LaunchedEffect(showStartupLoader, startupLoadingState, waitForArtwork, deferDeadline) {
+        if (showStartupLoader || startupLoadingState == null || startupLoadingState.complete) return@LaunchedEffect
+        if (waitForArtwork) {
+            // Listeners below are already collecting successes behind the intro.
+            // Only start the bounded wait when the final logo is ready to dissolve.
+            if (deferDeadline) return@LaunchedEffect
+            startupLoadingState.awaitingArtwork = true
+            try {
+                val waitStart = android.os.SystemClock.elapsedRealtime()
+                val withinBudget = kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                    artwork.ready.await()
+                    true
+                } == true
+                artwork.timedOut = !withinBudget && !artwork.ready.isCompleted
+                val imageWait = android.os.SystemClock.elapsedRealtime() - waitStart
+                var frames = 0
+                if (withinBudget && imageWait < 2_000L) {
+                    // One post-artwork frame confirms Compose drew the ready
+                    // artwork before Home replaces the splash. Requiring two
+                    // callbacks inside the remaining image budget made normal
+                    // launches exhaust it at frames=1; keep the 2 s cap.
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L - imageWait) {
+                        androidx.compose.runtime.withFrameNanos { frames++ }
+                    }
+                }
+                Log.i("HomeGate", "artworkReady=" + artwork.ready.isCompleted +
+                    " source=" + artwork.source + " withinBudget=" + withinBudget + " imageWaitMs=" + imageWait +
+                    " frames=" + frames + " waitMs=" + (android.os.SystemClock.elapsedRealtime() - waitStart))
+            } finally {
+                startupLoadingState.awaitingArtwork = false
+            }
         }
+        startupLoadingState.complete = true
     }
 
     Box(
@@ -403,7 +439,9 @@ fun HomeScreen(
                     }
                     AnimatedVisibility(
                         visible = showHomeContentWithAnimation,
-                        enter = if (hasShownInitialHomeContent) {
+                        // The splash already supplies the reveal. Avoid animating an
+                        // invisible Home layer while its first posters are decoding.
+                        enter = if (hasShownInitialHomeContent || (sharedSplash && startupLoadingState?.complete == false)) {
                             EnterTransition.None
                         } else {
                             fadeIn(animationSpec = tween(320)) +
@@ -413,49 +451,53 @@ fun HomeScreen(
                                 )
                         }
                     ) {
-                        when (uiState.homeLayout) {
-                            HomeLayout.CLASSIC -> ClassicHomeRoute(
-                                viewModel = viewModel,
-                                uiState = uiState,
-                                posterCardStyle = posterCardStyle,
-                                onNavigateToDetail = onNavigateToDetailStable,
-                                onContinueWatchingClick = onContinueWatchingClickStable,
-                                onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
-                                onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
-                                showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
-                                onNavigateToCatalogSeeAll = onNavigateToCatalogSeeAllStable,
-                                onNavigateToFolderDetail = onNavigateToFolderDetailStable,
-                                isCatalogItemWatched = isCatalogItemWatched,
-                                onCatalogItemLongPress = onCatalogItemLongPress
-                            )
+                        CompositionLocalProvider(
+                            com.nuvio.tv.ui.components.LocalHomeArtworkReady provides artwork
+                        ) {
+                            when (uiState.homeLayout) {
+                                HomeLayout.CLASSIC -> ClassicHomeRoute(
+                                    viewModel = viewModel,
+                                    uiState = uiState,
+                                    posterCardStyle = posterCardStyle,
+                                    onNavigateToDetail = onNavigateToDetailStable,
+                                    onContinueWatchingClick = onContinueWatchingClickStable,
+                                    onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
+                                    onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
+                                    showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
+                                    onNavigateToCatalogSeeAll = onNavigateToCatalogSeeAllStable,
+                                    onNavigateToFolderDetail = onNavigateToFolderDetailStable,
+                                    isCatalogItemWatched = isCatalogItemWatched,
+                                    onCatalogItemLongPress = onCatalogItemLongPress
+                                )
 
-                            HomeLayout.GRID -> GridHomeRoute(
-                                viewModel = viewModel,
-                                uiState = uiState,
-                                posterCardStyle = posterCardStyle,
-                                onNavigateToDetail = onNavigateToDetailStable,
-                                onContinueWatchingClick = onContinueWatchingClickStable,
-                                onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
-                                onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
-                                showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
-                                onNavigateToCatalogSeeAll = onNavigateToCatalogSeeAllStable,
-                                onNavigateToFolderDetail = onNavigateToFolderDetailStable,
-                                isCatalogItemWatched = isCatalogItemWatched,
-                                onCatalogItemLongPress = onCatalogItemLongPress
-                            )
+                                HomeLayout.GRID -> GridHomeRoute(
+                                    viewModel = viewModel,
+                                    uiState = uiState,
+                                    posterCardStyle = posterCardStyle,
+                                    onNavigateToDetail = onNavigateToDetailStable,
+                                    onContinueWatchingClick = onContinueWatchingClickStable,
+                                    onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
+                                    onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
+                                    showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
+                                    onNavigateToCatalogSeeAll = onNavigateToCatalogSeeAllStable,
+                                    onNavigateToFolderDetail = onNavigateToFolderDetailStable,
+                                    isCatalogItemWatched = isCatalogItemWatched,
+                                    onCatalogItemLongPress = onCatalogItemLongPress
+                                )
 
-                            HomeLayout.MODERN -> ModernHomeRoute(
-                                viewModel = viewModel,
-                                uiState = uiState,
-                                onNavigateToDetail = onNavigateToDetailStable,
-                                onContinueWatchingClick = onContinueWatchingClickStable,
-                                onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
-                                onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
-                                showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
-                                onNavigateToFolderDetail = onNavigateToFolderDetailStable,
-                                isCatalogItemWatched = isCatalogItemWatched,
-                                onCatalogItemLongPress = onCatalogItemLongPress
-                            )
+                                HomeLayout.MODERN -> ModernHomeRoute(
+                                    viewModel = viewModel,
+                                    uiState = uiState,
+                                    onNavigateToDetail = onNavigateToDetailStable,
+                                    onContinueWatchingClick = onContinueWatchingClickStable,
+                                    onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
+                                    onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
+                                    showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
+                                    onNavigateToFolderDetail = onNavigateToFolderDetailStable,
+                                    isCatalogItemWatched = isCatalogItemWatched,
+                                    onCatalogItemLongPress = onCatalogItemLongPress
+                                )
+                            }
                         }
                     }
                 }
@@ -776,6 +818,7 @@ private fun ClassicHomeRoute(
         onFocusedRowKeyChanged = remember(viewModel) {
             { key: String? -> viewModel.setLiveFocusedRowKey(key) }
         },
+        onPrefetchCatalogs = remember(viewModel) { viewModel::prefetchHomeCatalogs },
         onRequestLazyCatalogLoad = remember(viewModel) {
             { catalogKey: String -> viewModel.requestLazyCatalogLoad(catalogKey) }
         }
@@ -930,6 +973,7 @@ private fun ModernHomeRoute(
         onFocusedRowKeyChanged = remember(viewModel) {
             { key: String? -> viewModel.setLiveFocusedRowKey(key) }
         },
+        onPrefetchCatalogs = remember(viewModel) { viewModel::prefetchHomeCatalogs },
         onRequestLazyCatalogLoad = remember(viewModel) {
             { catalogKey: String -> viewModel.requestLazyCatalogLoad(catalogKey) }
         }

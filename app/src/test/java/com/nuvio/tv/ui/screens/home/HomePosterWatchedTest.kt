@@ -75,6 +75,22 @@ class HomePosterWatchedTest {
         every { observeWatchedMovieIds() } returns MutableStateFlow(watchedIds)
     }
 
+    @Test
+    fun statusKeysSurviveMetadataChangesAndDuplicateRowRemoval() {
+        val index = HomePosterRowIndex()
+        val movie = youtubeRow()
+        val duplicate = movie.copy(catalogId = "duplicate")
+        val series = movie.copy(catalogId = "shows", items = listOf(youtubeVideo().copy(rawType = "series")))
+        val first = index.resolve(listOf(movie, duplicate, series))
+        val updated = movie.copy(items = listOf(youtubeVideo().copy(name = "changed title")))
+        org.junit.Assert.assertSame(first, index.resolve(listOf(updated, duplicate, series)))
+        val remaining = index.resolve(listOf(duplicate))
+        assertEquals(mapOf(homeItemStatusKey(VIDEO_ID, "youtube") to VIDEO_ID), remaining.movies)
+        assertEquals(VIDEO_ID, first.series[homeItemStatusKey(VIDEO_ID, "series")])
+        assertEquals(0, remaining.series.size)
+        assertEquals(0, index.resolve(emptyList()).movies.size)
+    }
+
     private fun youtubeVideo() = MetaPreview(
         id = VIDEO_ID,
         type = ContentType.UNKNOWN,

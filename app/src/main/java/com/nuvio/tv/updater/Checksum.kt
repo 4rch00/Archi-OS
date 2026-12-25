@@ -15,7 +15,23 @@ internal object Checksum {
         bytes.forEach { b -> append("%02x".format(b.toInt() and 0xff)) }
     }
 
-    /** True when nothing is expected (older releases) or the file's hash is the expected one. */
-    fun matches(expected: String?, actualHex: String): Boolean =
-        expected == null || expected.equals(actualHex, ignoreCase = true)
+    /** Checks the file's hash without ever accepting a missing or malformed expected digest. */
+    fun matches(expected: String?, actualHex: String): Boolean {
+        val wanted = fromDigest(expected) ?: return false
+        return wanted.equals(actualHex.trim(), ignoreCase = true)
+    }
+
+    /** SHA-256 of [file] as lower-case hex, or null when it can't be read. */
+    fun sha256(file: java.io.File): String? = runCatching {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        toHex(digest.digest())
+    }.getOrNull()
 }

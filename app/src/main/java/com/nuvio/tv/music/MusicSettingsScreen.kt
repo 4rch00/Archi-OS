@@ -71,6 +71,9 @@ internal fun MusicSettingsScreen(onClose: () -> Unit, onOpenIntegrations: () -> 
     val context = LocalContext.current
     val audioQuality by MusicSettings.audioQuality.collectAsState()
     val autoplay by MusicSettings.autoplay.collectAsState()
+    val skipFailedSongs by MusicSettings.skipFailedSongs.collectAsState()
+    val preferSongVersions by MusicSettings.preferSongVersions.collectAsState()
+    val hideKidsMusic by MusicSettings.hideKidsMusic.collectAsState()
     val skipSilence by MusicSettings.skipSilence.collectAsState()
     val playbackSpeed by MusicSettings.playbackSpeed.collectAsState()
     val keepPlayingWhileBrowsing by MusicSettings.keepPlayingWhileBrowsing.collectAsState()
@@ -114,6 +117,8 @@ internal fun MusicSettingsScreen(onClose: () -> Unit, onOpenIntegrations: () -> 
     val integrationsInSettings by MusicSettings.integrationsInSettings.collectAsState()
     val backActionIndex by MusicSettings.backActionIndex.collectAsState()
     val playback by MusicPlayer.state.collectAsState()
+    val sync = rememberMusicSyncStatus()
+    val copyable by MusicLibrarySync.copyOffer.collectAsState()
     val firstFocus = remember { FocusRequester() }
     val windowInfo = LocalWindowInfo.current
 
@@ -188,6 +193,30 @@ internal fun MusicSettingsScreen(onClose: () -> Unit, onOpenIntegrations: () -> 
                         options = listOf("Off", "On"),
                         selectedIndex = if (autoplay) 1 else 0,
                         onSelect = { MusicPlayer.setAutoplay(it == 1) }
+                    )
+                }
+                item(key = "skip-failed") {
+                    SettingsToggle(
+                        title = stringResource(R.string.music_settings_skip_failed),
+                        detail = stringResource(R.string.music_settings_skip_failed_detail),
+                        checked = skipFailedSongs,
+                        onToggle = MusicSettings::setSkipFailedSongs
+                    )
+                }
+                item(key = "prefer-songs") {
+                    SettingsToggle(
+                        title = stringResource(R.string.music_settings_prefer_songs),
+                        detail = stringResource(R.string.music_settings_prefer_songs_detail),
+                        checked = preferSongVersions,
+                        onToggle = MusicSettings::setPreferSongVersions
+                    )
+                }
+                item(key = "hide-kids") {
+                    SettingsToggle(
+                        title = stringResource(R.string.music_settings_hide_kids),
+                        detail = stringResource(R.string.music_settings_hide_kids_detail),
+                        checked = hideKidsMusic,
+                        onToggle = MusicSettings::setHideKidsMusic
                     )
                 }
                 item(key = "keep-playing") {
@@ -544,6 +573,49 @@ internal fun MusicSettingsScreen(onClose: () -> Unit, onOpenIntegrations: () -> 
                     )
                 }
                     }
+                    SettingsCategory.SYNC -> {
+                if (sync?.on == true) {
+                    item(key = "sync-now") {
+                        SettingsActionRow(
+                            title = stringResource(R.string.music_sync_now),
+                            detail = musicSyncSummary(sync),
+                            onClick = { if (!sync.busy) MusicSyncActions.syncNow(context) }
+                        )
+                    }
+                    item(key = "sync-note") {
+                        SettingsText(sync.message?.takeIf { it.isNotBlank() && !sync.busy } ?: stringResource(R.string.music_sync_now_detail))
+                    }
+                } else if (sync?.canTurnOn == true) {
+                    item(key = "sync-on") {
+                        SettingsActionRow(
+                            title = stringResource(R.string.music_sync_turn_on),
+                            detail = stringResource(if (sync.busy) R.string.music_sync_busy else R.string.music_sync_turn_on_detail),
+                            onClick = { if (!sync.busy) MusicSyncActions.turnOn(context) }
+                        )
+                    }
+                } else {
+                    item(key = "sync-sign-in") {
+                        SettingsText(stringResource(R.string.music_sync_signin_title) + "\n" + stringResource(R.string.music_sync_signin_body))
+                    }
+                }
+                if (copyable > 0) {
+                    item(key = "sync-copy") {
+                        SettingsActionRow(
+                            title = stringResource(R.string.music_sync_copy_yes),
+                            detail = stringResource(R.string.music_sync_copy_body, copyable),
+                            onClick = { MusicSyncActions.copySignedOut(context) }
+                        )
+                    }
+                    item(key = "sync-keep-apart") {
+                        SettingsActionRow(
+                            title = stringResource(R.string.music_sync_copy_no),
+                            detail = stringResource(R.string.music_sync_copy_title),
+                            onClick = { MusicSyncActions.keepApart(context) }
+                        )
+                    }
+                }
+                item(key = "sync-about") { SettingsText(stringResource(R.string.music_sync_about)) }
+                    }
                     SettingsCategory.TIMER -> {
                 val timerOptions = listOf<Int?>(null, 15, 30, 45, 60, 90)
                 val remaining = playback.sleepTimerRemainingMs
@@ -576,6 +648,7 @@ private enum class SettingsCategory(val label: String) {
     NOW_PLAYING("Now Playing"),
     TABS("Tabs"),
     INTEGRATIONS("Integrations"),
+    SYNC("Sync"),
     TIMER("Timer")
 }
 
@@ -818,6 +891,18 @@ private fun SettingsOrderRow(
             fontWeight = FontWeight.Bold
         )
     }
+}
+
+/** A line that only tells something. */
+@Composable
+private fun SettingsText(text: String) {
+    Text(
+        text = text,
+        color = StageInk2,
+        fontSize = 24.msp,
+        lineHeight = 34.msp,
+        modifier = Modifier.padding(horizontal = 28.mpx, vertical = 14.mpx)
+    )
 }
 
 @Composable

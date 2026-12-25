@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.nuvio.tv.livetv.ui.LiveText
 import com.nuvio.tv.ui.navigation.Screen
@@ -51,6 +53,7 @@ import kotlinx.coroutines.delay
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface SportsEntryPoint {
+    fun sportsSettingsStore(): SportsSettingsStore
     fun sportsRepository(): SportsRepository
     fun sportsPlayback(): com.nuvio.tv.livetv.player.LiveTvPlaybackController
     fun sportsLivePrefs(): com.nuvio.tv.livetv.data.LiveTvPreferences
@@ -80,11 +83,27 @@ fun SportsHost(navController: NavController) {
     val entry = remember {
         runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java) }.getOrNull()
     } ?: return
+    val store = remember { entry.sportsSettingsStore() }
+    val active by store.active.collectAsStateWithLifecycle()
+    val settings by store.settings.collectAsStateWithLifecycle()
+    // Scoring alerts are independent of the Sports page: a user can hide Sports from the
+    // side menu and still ask for goal cards. Only compose (and resolve the repository) once
+    // the settings are loaded and at least one of the two is on.
+    if (!active) return
+    SportsHostActive(navController, entry, settings)
+}
+
+@Composable
+private fun SportsHostActive(
+    navController: NavController,
+    entry: SportsEntryPoint,
+    settings: SportsSettings
+) {
     val repo = remember { entry.sportsRepository() }
-    LaunchedEffect(Unit) { repo.start() }
+    LaunchedEffect(repo) { repo.start() }
     // Only update while the app is in front (TV boxes keep apps alive in the background for days).
     val owner = LocalLifecycleOwner.current
-    DisposableEffect(owner) {
+    DisposableEffect(owner, repo) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             when (e) {
                 androidx.lifecycle.Lifecycle.Event.ON_START -> repo.setForeground(true)
@@ -95,7 +114,7 @@ fun SportsHost(navController: NavController) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    val settings by repo.settings.collectAsState()
+    val currentSettings by rememberUpdatedState(settings)
     // Scoring alerts are independent of the Sports page: a user can hide Sports from the
     // side menu and still ask for goal cards. Only stop here when neither is wanted.
     if (!settings.showInSidebar && !settings.scoringAlerts) return
@@ -125,7 +144,7 @@ fun SportsHost(navController: NavController) {
         while (true) {
             delay(15_000)
             if (due != null) continue
-            val s = repo.settings.value
+            val s = currentSettings
             // The Sports page being off means game reminders are off too; goal cards are separate.
             if (!s.showInSidebar) continue
             val f = repo.follows.value
@@ -335,10 +354,10 @@ private fun ScoringAlertCard(a: SportsAlert) {
 fun SportsScoreTag(channelKey: String?) {
     if (channelKey == null) return
     val context = LocalContext.current
-    val repo = remember {
-        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsRepository() }.getOrNull()
+    val store = remember {
+        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsSettingsStore() }.getOrNull()
     } ?: return
-    val settings by repo.settings.collectAsState()
+    val settings by store.settings.collectAsStateWithLifecycle()
     val scores by SportsLive.byChannel.collectAsState()
     if (!settings.showInSidebar || !settings.scoreOnInfoBar || settings.hideScores) return
     val ev = scores[channelKey] ?: return
@@ -375,10 +394,10 @@ fun SportsScoreTag(channelKey: String?) {
 fun SportsCornerCard(channelKey: String?, use24h: Boolean, modifier: Modifier = Modifier) {
     if (channelKey == null) return
     val context = LocalContext.current
-    val repo = remember {
-        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsRepository() }.getOrNull()
+    val store = remember {
+        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsSettingsStore() }.getOrNull()
     } ?: return
-    val settings by repo.settings.collectAsState()
+    val settings by store.settings.collectAsStateWithLifecycle()
     val cards by SportsLive.cardByChannel.collectAsState()
     if (!settings.showInSidebar || !settings.scoreOnInfoBar || !settings.cornerCard) return
     val ev = cards[channelKey] ?: return
@@ -415,10 +434,10 @@ fun SportsCornerCard(channelKey: String?, use24h: Boolean, modifier: Modifier = 
 fun rememberLiveGameOn(channelKey: String?): SportsEvent? {
     if (channelKey == null) return null
     val context = LocalContext.current
-    val repo = remember {
-        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsRepository() }.getOrNull()
+    val store = remember {
+        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsSettingsStore() }.getOrNull()
     } ?: return null
-    val settings by repo.settings.collectAsState()
+    val settings by store.settings.collectAsStateWithLifecycle()
     val cards by SportsLive.cardByChannel.collectAsState()
     if (!settings.showInSidebar) return null
     val ev = cards[channelKey] ?: return null
@@ -434,10 +453,10 @@ fun rememberLiveGameOn(channelKey: String?): SportsEvent? {
 @Composable
 fun SportsPosterCard(ev: SportsEvent, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val repo = remember {
-        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsRepository() }.getOrNull()
+    val store = remember {
+        runCatching { EntryPointAccessors.fromApplication(context.applicationContext, SportsEntryPoint::class.java).sportsSettingsStore() }.getOrNull()
     }
-    val hideScores = repo?.settings?.collectAsState()?.value?.hideScores ?: false
+    val hideScores = store?.settings?.collectAsState()?.value?.hideScores ?: false
     val league = SportsCatalog.league(ev.leagueId)
     val sides = if (league != null) ev.ordered(league.sport) else listOfNotNull(ev.away, ev.home)
     if (sides.size != 2) return

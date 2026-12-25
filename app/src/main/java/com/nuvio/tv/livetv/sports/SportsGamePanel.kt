@@ -194,10 +194,9 @@ internal fun LiveGamePanel(
             .padding(end = 24.dp)
             .glass(background)
             .focusRequester(focus)
-            .focusable()
             .onPreviewKeyEvent { e ->
                 val isOk = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
-                // Back closes the panel (the BackHandler above, like the other menus over the video).
+                // The player handles remote Back on preview. Keep BackHandler for system Back.
                 if (e.key == Key.Back || e.key == Key.Escape) return@onPreviewKeyEvent false
                 if (isOk) {
                     if (e.type == KeyEventType.KeyUp && zone == 2) onOpenGamePage()
@@ -221,6 +220,7 @@ internal fun LiveGamePanel(
                 }
                 true
             }
+            .focusable()
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
             PanelHeader(game, sport, hideScores = settings.hideScores)

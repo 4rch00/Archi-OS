@@ -28,12 +28,28 @@ interface LiveTvStartupEntryPoint {
  * the guide is already there when you open it instead of loading only then.
  */
 object LiveTvPreload {
-    @Volatile private var started = false
+    private val started = java.util.concurrent.atomic.AtomicBoolean()
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
-    suspend fun start(context: android.content.Context) {
-        if (started) return
-        started = true
-        clearOldBuffers(context.applicationContext, System.currentTimeMillis())
+    fun start(context: Context) {
+        if (!started.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        val openedAt = System.currentTimeMillis()
+        // Both the Activity and NavHost trigger this. An Activity recreation must not
+        // cancel the only preload or construct the preferences graph on the UI thread.
+        scope.launch {
+            try {
+                preload(app, openedAt)
+            } catch (e: Exception) {
+                started.set(false)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("LiveTvPreload", "Background preload failed", e)
+            }
+        }
+    }
+
+    private suspend fun preload(context: Context, openedAt: Long) {
+        clearOldBuffers(context, openedAt)
         val entry = dagger.hilt.android.EntryPointAccessors.fromApplication(
             context.applicationContext, LiveTvStartupEntryPoint::class.java
         )
@@ -51,6 +67,7 @@ object LiveTvPreload {
             // no need to hold it back 10s — that only moved the jank into the first
             // tab switch or first playback instead.
             AppSettled.awaitDrawn(maxWaitMs = 30_000)
+            startupWork.awaitReveal(3_000L)
             kotlinx.coroutines.delay(2_000)
         }
         val prefs = entry.liveTvPreferences()
@@ -75,6 +92,12 @@ object LiveTvPreload {
 private fun clearOldBuffers(context: android.content.Context, before: Long) {
     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
         runCatching {
+            // Disk cleanup only touches files older than the captured launch time.
+            if (com.nuvio.tv.ui.screens.settings.MemoryBudget.isLowRamTier) {
+                AppSettled.awaitDrawn(10_000L)
+                startupWork.awaitReveal(3_000L)
+                kotlinx.coroutines.delay(1_000L)
+            }
             val roots = listOf(java.io.File(context.cacheDir, "timeshift")) +
                 com.nuvio.tv.livetv.record.RecordingStorage.choices(context).map { it.timeshiftDir }
             roots.distinct().forEach { root ->

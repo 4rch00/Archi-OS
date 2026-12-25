@@ -122,7 +122,12 @@ fun CatalogRowSection(
     upFocusRequester: FocusRequester? = null,
     listState: LazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex),
     rowAlignmentKey: String? = null,
-    rowFirstItemKeys: MutableMap<String, String?>? = null
+    rowAlignments: MutableMap<String, HomeRowAlignmentState>? = null,
+    savedScrollIndex: Int = 0,
+    savedScrollOffset: Int = 0,
+    hasSavedScrollState: Boolean = false,
+    savedAnchorKey: String? = null,
+    savedFocusedItemKey: String? = null
 ) {
     val catalogRowKey = remember(catalogRow) { catalogRow.stableKey() }
     val rowItemIdentities = remember(catalogRow.items) { catalogRow.stableItemKeys() }
@@ -237,36 +242,55 @@ fun CatalogRowSection(
         }
     }
 
-    // A refresh that changes the first item anchors the persisted scroll state to the displaced
-    // item, leaving the row shifted left. Start again at item 0 when the first item changes
-    // (not on first composition, which would fight focus restore) while nothing in the row
-    // has focus and no restore is pending. The last aligned key can live in the parent so
-    // recycling the row doesn't lose it.
-    val currentFirstItemKey = rowItemIdentities.firstOrNull()
-    val localFirstItemKeys = remember { mutableMapOf<String, String?>() }
-    val alignmentMap = rowFirstItemKeys ?: localFirstItemKeys
+    // A refresh that changes the first item can anchor the persisted scroll state to the
+    // displaced item, leaving the row shifted left. Reconcile rows that are meant to stay at
+    // the start; user-scrolled/focused rows keep their explicit intent. The state can live in
+    // the parent so recycling the row doesn't lose it. Non-Home callers (library, search)
+    // don't pass a row alignment key and keep their own scroll behavior.
+    val localRowAlignments = remember { mutableMapOf<String, HomeRowAlignmentState>() }
+    val alignmentMap = rowAlignments ?: localRowAlignments
     val alignmentKey = rowAlignmentKey ?: catalogRowKey
-    val rowHasFocus = rowHasFocusRef.value
-    val focusRestorePending = focusedItemIndex >= 0 && focusedItemIndex < catalogRow.items.size &&
-        lastRequestedFocusItemKey != rowItemFocusKey(focusedItemIndex, catalogRow.items[focusedItemIndex])
-    LaunchedEffect(alignmentKey, currentFirstItemKey, rowHasFocus, focusRestorePending, catalogRow.items.isNotEmpty()) {
-        if (currentFirstItemKey == null || catalogRow.items.isEmpty()) return@LaunchedEffect
-        val previous = alignmentMap[alignmentKey]
-        if (previous == null) {
-            alignmentMap[alignmentKey] = currentFirstItemKey
-            return@LaunchedEffect
-        }
-        if (shouldResetHomeRowToStart(
-                previousAlignedFirstKey = previous,
-                currentFirstKey = currentFirstItemKey,
-                hasFocus = rowHasFocus,
-                focusRestorePending = focusRestorePending,
-                hasItems = catalogRow.items.isNotEmpty()
-            )
-        ) {
-            runCatching { listState.scrollToItem(0) }
-            alignmentMap[alignmentKey] = currentFirstItemKey
-        }
+    if (rowAlignmentKey != null) {
+        HomeRowAlignmentEffect(
+            alignmentKey = alignmentKey,
+            listState = listState,
+            savedScrollIndex = savedScrollIndex,
+            savedScrollOffset = savedScrollOffset,
+            currentFirstKey = { rowItemIdentities.firstOrNull() },
+            itemCount = { catalogRow.items.size },
+            hasFocus = { rowHasFocusRef.value },
+            focusRestorePending = {
+                focusedItemIndex >= 0 && focusedItemIndex < catalogRow.items.size &&
+                    lastRequestedFocusItemKey != rowItemFocusKey(
+                        focusedItemIndex,
+                        catalogRow.items[focusedItemIndex]
+                    )
+            },
+            hasPendingFocusTarget = { false },
+            alignments = alignmentMap,
+            hasSavedScrollState = hasSavedScrollState,
+            savedAnchorKey = savedAnchorKey,
+            savedFocusedItemKey = savedFocusedItemKey,
+            savedFocusedItemIndex = {
+                maxOf(
+                    lastFocusedItemIndex.intValue,
+                    restorerFocusedIndex,
+                    focusedItemIndex
+                )
+            },
+            pendingFocusRestoreIndex = {
+                if (focusedItemIndex in catalogRow.items.indices &&
+                    lastRequestedFocusItemKey != rowItemFocusKey(
+                        focusedItemIndex,
+                        catalogRow.items[focusedItemIndex]
+                    )
+                ) {
+                    focusedItemIndex
+                } else {
+                    -1
+                }
+            }
+        )
     }
 
     // Restore focus from saved state when focusedItemIndex is set.
@@ -456,11 +480,14 @@ fun CatalogRowSection(
                 val onItemLongPressStable = remember(item.id, catalogRow.addonBaseUrl) {
                     { if (!isPlaceholder) latestOnItemLongPress(item, catalogRow.addonBaseUrl) }
                 }
-                val onFocusStable = remember(index) {
+                val onFocusStable = remember(index, rowAlignmentKey, alignmentKey) {
                     { focusedItem: MetaPreview ->
                         latestOnItemFocus(focusedItem)
                         lastFocusedItemIndex.intValue = index
                         latestOnItemFocused(index)
+                        if (rowAlignmentKey != null) {
+                            recordHomeRowUserFocus(alignmentMap, alignmentKey, index)
+                        }
                     }
                 }
 

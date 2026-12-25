@@ -38,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,12 +88,14 @@ import com.nuvio.tv.domain.model.SectionScale
 import com.nuvio.tv.domain.model.SectionScales
 import com.nuvio.tv.ui.scale.LocalSectionScales
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class MusicVideoRequest(val video: Song, val startPositionMs: Long)
+/** The music video on screen: [video] belongs to the song [songId], and is null while that is looked up. */
+private data class MusicVideoRequest(val songId: String?, val video: Song?)
 
-/** A queue item that can open the full-screen video player instead of audio-only. */
+/** A track that can have a music video on YouTube. */
 private fun Song.hasMusicVideo(): Boolean =
     localUri == null &&
         !videoId.startsWith("local:") &&
@@ -116,6 +117,7 @@ fun MusicScreen(
     val state = remember(rawState, dislikedKeys) { rawState.withoutDisliked(dislikedKeys) }
     val playback by MusicPlayer.stableState.collectAsState()
     val liked by MusicLibrary.liked.collectAsState()
+    val followedArtists by MusicSaved.artists.collectAsState()
     val recents by MusicLibrary.recents.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
     val homeRows by MusicHomeRows.config.collectAsState()
@@ -134,7 +136,6 @@ fun MusicScreen(
     var showNowPlaying by remember { mutableStateOf(false) }
     var musicVideo by remember { mutableStateOf<MusicVideoRequest?>(null) }
     var musicVideoMinimized by remember { mutableStateOf(false) }
-    val musicVideoPosition = remember { longArrayOf(0L) }
     var nowPlayingHadSong by remember { mutableStateOf(false) }
     LaunchedEffect(showNowPlaying, playback.song) {
         if (!showNowPlaying) {
@@ -146,7 +147,6 @@ fun MusicScreen(
             showNowPlaying = false
         }
     }
-    val currentMusicVideo by rememberUpdatedState(musicVideo)
     var showSettings by remember { mutableStateOf(false) }
     var showDownloads by remember { mutableStateOf(false) }
     var showParty by remember { mutableStateOf(false) }
@@ -181,6 +181,7 @@ fun MusicScreen(
     var homeResetKey by remember { mutableStateOf(0) }
     var lastAccountKey by remember { mutableStateOf<String?>(null) }
     var openPlaylistId by remember { mutableStateOf<String?>(null) }
+    var namingPlaylist by remember { mutableStateOf(false) }
     val topNavFocus = remember { FocusRequester() }
     // The top-bar button last used to open a sheet or page, so Back returns focus to it.
     val topTargetFocus = remember { StageTopTarget.entries.associateWith { FocusRequester() } }
@@ -189,8 +190,23 @@ fun MusicScreen(
     val dockFocus = remember { FocusRequester() }
     val openNuvioSidebar = LocalOpenSidebar.current
     val sidebarExpanded = LocalSidebarExpanded.current
-    val likedSongs = remember(liked, dislikedKeys) {
-        liked.map { it.toSong() }.withoutDislikedSongs(dislikedKeys)
+    // likes made as music videos are listed as their songs; a downloaded one stays as it was saved
+    val songVersions by MusicLikedVersions.songs.collectAsState()
+    val preferSongs by MusicSettings.preferSongVersions.collectAsState()
+    val savedDownloads by MusicDownloads.state.collectAsState()
+    val downloadedIds = remember(savedDownloads.completed) { savedDownloads.completed.mapTo(HashSet()) { it.song.videoId } }
+    val shownVersions = if (preferSongs) songVersions else emptyMap()
+    val likedSongs = remember(liked, dislikedKeys, shownVersions, downloadedIds) {
+        MusicLikedVersions.shown(liked.map { it.toSong() }, shownVersions, downloadedIds).withoutDislikedSongs(dislikedKeys)
+    }
+    val accountLikedSongs = remember(state.accountLibrary.liked, dislikedKeys, shownVersions, downloadedIds) {
+        MusicLikedVersions.shown(state.accountLibrary.liked, shownVersions, downloadedIds).withoutDislikedSongs(dislikedKeys)
+    }
+    // One Liked list: this library's (the one that syncs), then what only the YouTube account has.
+    val allLikedSongs = remember(likedSongs, accountLikedSongs) {
+        val ids = likedSongs.mapTo(HashSet()) { it.videoId }
+        val keys = likedSongs.mapTo(HashSet()) { MusicMatchKeys.song(it.title, it.artist) }
+        likedSongs + accountLikedSongs.filter { it.videoId !in ids && MusicMatchKeys.song(it.title, it.artist) !in keys }
     }
     val recentSongs = remember(recents, dislikedKeys) {
         recents.map { it.toSong() }.withoutDislikedSongs(dislikedKeys)
@@ -219,19 +235,7 @@ fun MusicScreen(
     // Leaving the Music section stops the audio unless "Keep music playing" is on.
     DisposableEffect(Unit) {
         onDispose {
-            val video = currentMusicVideo
-            if (video != null) {
-                // A minimized video is released with the screen: hand playback back to the song
-                // (continuing when "Keep music playing" is on, paused otherwise).
-                val mapped = MusicPlayer.audioPositionForVideo(video.video.videoId, musicVideoPosition[0])
-                MusicPlayer.jumpTo(
-                    MusicPlayer.state.value.index,
-                    mapped,
-                    play = MusicSettings.keepPlayingWhileBrowsing.value
-                )
-            } else {
-                MusicPlayer.onLeaveMusicScreen()
-            }
+            MusicPlayer.onLeaveMusicScreen()
         }
     }
 
@@ -286,6 +290,10 @@ fun MusicScreen(
         MusicWebDav.init(context)
         accountViewModel.refresh()
     }
+
+    // A playlist opened for one YouTube account is not there for the next.
+    val musicAccount by MusicAccountData.slot.collectAsState()
+    LaunchedEffect(musicAccount) { openPlaylistId = null }
 
     LaunchedEffect(account.checked, account.signedIn, account.accountName, account.accounts) {
         if (!account.checked) return@LaunchedEffect
@@ -351,64 +359,44 @@ fun MusicScreen(
         }
     }
 
-    fun showVideoFor(song: Song, startMs: Long, keepMini: Boolean = false) {
-        // A local track has no YouTube video; leave the video screen and let its audio play.
-        if (!song.hasMusicVideo()) {
-            musicVideo = null
-            musicVideoMinimized = false
-            if (!keepMini) showNowPlaying = true
-            return
-        }
-        scope.launch {
-            val video = if (song.isVideo) song else withContext(Dispatchers.IO) {
-                YtMusicRepository.resolveVideo(song) ?: song
-            }
-            musicVideoMinimized = keepMini
-            musicVideo = MusicVideoRequest(video, startMs)
-        }
-    }
-
-    fun skipVideo(direction: Int, auto: Boolean = false) {
-        val s = MusicPlayer.state.value
-        if (s.queue.isEmpty() || s.index !in s.queue.indices) return
-        val target = when {
-            direction > 0 && s.index < s.queue.lastIndex -> s.index + 1
-            direction < 0 && s.index > 0 -> s.index - 1
-            direction > 0 && s.repeatMode == RepeatMode.ALL -> 0
-            direction < 0 && s.repeatMode == RepeatMode.ALL -> s.queue.lastIndex
-            else -> null
-        }
-        if (target == null) {
-            // End of the queue. Let the audio player do its usual autoplay/stop, then
-            // hand back to Now Playing because there is no next video to show.
-            if (auto && direction > 0) {
-                MusicPlayer.next(auto = true)
-                musicVideo = null
-                if (!musicVideoMinimized) showNowPlaying = true
-                musicVideoMinimized = false
-            }
-            return
-        }
-        val next = s.queue[target]
-        // A local track has no video to open: start its audio and let showVideoFor
-        // hand the screen back to Now Playing.
-        MusicPlayer.jumpTo(target, play = !next.hasMusicVideo())
-        MusicPlayer.state.value.song?.let { showVideoFor(it, 0L, keepMini = musicVideoMinimized) }
-    }
-
-    fun selectVideoQueue(index: Int) {
-        if (index !in MusicPlayer.state.value.queue.indices) return
-        MusicPlayer.jumpTo(index, play = false)
-        MusicPlayer.state.value.song?.let { showVideoFor(it, 0L) }
-    }
-
-    fun closeVideo(videoPositionMs: Long) {
-        val request = musicVideo ?: return
-        val mapped = MusicPlayer.audioPositionForVideo(request.video.videoId, videoPositionMs)
+    /** Takes the picture away; the song plays on. */
+    fun closeVideo(openNowPlaying: Boolean = true) {
+        if (musicVideo == null) return
         musicVideo = null
         musicVideoMinimized = false
-        showNowPlaying = true
-        MusicPlayer.jumpTo(MusicPlayer.state.value.index, mapped, play = true)
+        if (openNowPlaying) showNowPlaying = true
+    }
+
+    // The video follows the song: each new one has its own video looked up while it already plays.
+    // A song without an official video is just heard.
+    // While videos are being watched, the next song's is found and its links are ready before its turn.
+    LaunchedEffect(musicVideo != null, playback.song?.videoId) {
+        if (musicVideo == null || playback.song == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(8_000)
+        MusicPlayer.warmNextVideo()
+    }
+    LaunchedEffect(musicVideo != null, playback.song?.videoId) {
+        if (musicVideo == null) return@LaunchedEffect
+        val song = MusicPlayer.state.value.song
+        if (song == null) {
+            // between two queues there is no song for a moment
+            kotlinx.coroutines.delay(1_500)
+            closeVideo(openNowPlaying = false)
+            return@LaunchedEffect
+        }
+        if (musicVideo?.songId == song.videoId && musicVideo?.video != null) return@LaunchedEffect
+        val fromMini = musicVideoMinimized
+        if (!song.hasMusicVideo()) {
+            closeVideo(openNowPlaying = !fromMini)
+            return@LaunchedEffect
+        }
+        musicVideo = MusicVideoRequest(song.videoId, null)
+        val video = withContext(Dispatchers.IO) {
+            runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+        }
+        ensureActive()
+        if (video == null) closeVideo(openNowPlaying = !musicVideoMinimized)
+        else if (musicVideo != null) musicVideo = MusicVideoRequest(song.videoId, video)
     }
 
     fun selectTab(tab: MusicTab) {
@@ -717,16 +705,9 @@ fun MusicScreen(
                         },
                         onShelfItemClick = ::openShelfItem,
                         onLoadMore = viewModel::loadMoreDetail,
-                        // Signed out, the button asks you to sign in; signed in, it follows on YouTube Music.
-                        canFollow = !account.signedIn || state.detail.subscription != null,
-                        onToggleFollow = {
-                            if (!account.signedIn) {
-                                lastTopTarget = StageTopTarget.ACCOUNT
-                                showAccount = true
-                            } else {
-                                viewModel.toggleFollow()
-                            }
-                        }
+                        // Kept in the Library, and on YouTube Music too when signed in.
+                        canFollow = !state.detail.browseId.startsWith("account:"),
+                        onToggleFollow = viewModel::toggleFollow
                     )
                     state.tab == MusicTab.HOME -> androidx.compose.runtime.key(homeResetKey) { MusicHomeScreen(
                         state = state.home,
@@ -739,7 +720,22 @@ fun MusicScreen(
                         homeRows = homeRows,
                         gemini = visibleGemini,
                         onPlayCurated = { songs, index -> play(songs, index) },
+                        onPlayVideos = { songs, index ->
+                            MusicPlayer.playQueue(songs, index)
+                            musicVideoMinimized = false
+                            // one already open follows the new song by itself
+                            if (musicVideo == null) musicVideo = MusicVideoRequest(null, null)
+                        },
                         onPlayMix = { mix -> play(mix.tracks, 0) },
+                        onOpenRelease = { release ->
+                            viewModel.openDetail(
+                                browseId = release.browseId,
+                                title = release.title,
+                                subtitle = release.artist,
+                                thumbnailUrl = release.thumbnailUrl,
+                                type = BrowseType.ALBUM
+                            )
+                        },
                         onOpenLocalPlaylist = { playlist ->
                             openPlaylistId = playlist.id
                             viewModel.selectTab(MusicTab.LIBRARY)
@@ -821,13 +817,15 @@ fun MusicScreen(
                             }
                         )
                     state.tab == MusicTab.LIBRARY -> MusicLibraryScreen(
-                        liked = likedSongs,
+                        liked = allLikedSongs,
                         recents = recentSongs,
                         playlists = visiblePlaylists,
                         accountName = account.accountName,
-                        accountLiked = state.accountLibrary.liked,
-                        accountPlaylists = state.accountLibrary.playlists,
-                        accountArtists = state.accountLibrary.artists,
+                        accountLiked = emptyList(),
+                        accountLists = state.accountLibrary.playlists,
+                        accountArtists = remember(followedArtists, state.accountLibrary.artists) {
+                            MusicAccountRepository.allFollowed(followedArtists, state.accountLibrary.artists)
+                        },
                         accountLoading = state.accountLibrary.loading,
                         onRefreshAccount = viewModel::refreshAccountLibrary,
                         onSignIn = {
@@ -836,7 +834,7 @@ fun MusicScreen(
                         },
                         onManageAccount = { showAccount = true },
                         onPlayAccountLiked = { index ->
-                            play(state.accountLibrary.liked, index)
+                            play(accountLikedSongs, index)
                         },
                         onOpenAccountPlaylist = { playlist ->
                             viewModel.openDetail(
@@ -856,12 +854,18 @@ fun MusicScreen(
                                 type = BrowseType.ARTIST
                             )
                         },
-                        onCreatePlaylist = {
-                            val created = MusicLibrary.createPlaylist()
-                            openPlaylistId = created.id
+                        onOpenSavedAlbum = { album ->
+                            viewModel.openDetail(
+                                browseId = album.browseId,
+                                title = album.title,
+                                subtitle = album.artist,
+                                thumbnailUrl = album.thumbnailUrl,
+                                type = BrowseType.ALBUM
+                            )
                         },
+                        onCreatePlaylist = { namingPlaylist = true },
                         onPlayLiked = { index ->
-                            play(likedSongs, index)
+                            play(allLikedSongs, index)
                         },
                         onPlayRecents = { index ->
                             play(recentSongs, index)
@@ -893,7 +897,8 @@ fun MusicScreen(
                         },
                         onFilterChange = viewModel::setSearchFilter,
                         onTrackClick = { song ->
-                            val songs = state.search.songs
+                            // the results list one song once for every source that has it; it should play once
+                            val songs = state.search.songs.withoutRepeats(keep = song)
                             val index = songs.indexOfFirst { it.videoId == song.videoId }
                                 .coerceAtLeast(0)
                             play(songs, index)
@@ -974,17 +979,12 @@ fun MusicScreen(
             ) {
                 MusicVideoPlayerScreen(
                     video = request.video,
-                    startPositionMs = request.startPositionMs,
                     minimized = musicVideoMinimized,
                     onMinimize = { musicVideoMinimized = true },
                     onExpand = { musicVideoMinimized = false },
                     onMiniFocusExit = { runCatching { topNavFocus.requestFocus() } },
                     miniFocusRequester = miniPlayerFocus,
-                    onClose = ::closeVideo,
-                    onPosition = { musicVideoPosition[0] = it },
-                    onSkip = { skipVideo(it) },
-                    onSelectQueue = ::selectVideoQueue,
-                    onEnded = { skipVideo(1, auto = true) },
+                    onClose = { closeVideo() },
                     modifier = if (musicVideoMinimized) {
                         Modifier
                             .width(360.dp)
@@ -1010,10 +1010,9 @@ fun MusicScreen(
             MusicNowPlayingScreen(
                 onClose = { showNowPlaying = false },
                 onOpenSettings = { showSettings = true },
-                onOpenMusicVideo = { video, startPositionMs ->
-                    MusicPlayer.pause()
+                onOpenMusicVideo = { video ->
                     musicVideoMinimized = false
-                    musicVideo = MusicVideoRequest(video, startPositionMs)
+                    musicVideo = MusicVideoRequest(MusicPlayer.state.value.song?.videoId, video)
                     showNowPlaying = false
                 },
                 onOpenArtist = { song ->
@@ -1024,6 +1023,20 @@ fun MusicScreen(
                 }
             )
         }
+    }
+
+    if (namingPlaylist) {
+        val create = stringResource(R.string.music_lib_create)
+        MusicNameSheet(
+            title = stringResource(R.string.music_action_new_playlist),
+            subtitle = null,
+            initial = "",
+            actions = listOf(create to { name: String ->
+                namingPlaylist = false
+                openPlaylistId = MusicLibrary.createPlaylist(name.ifBlank { null }).id
+            }),
+            onDismiss = { namingPlaylist = false }
+        )
     }
 
     if (showDownloads) {
@@ -1123,7 +1136,7 @@ private fun MusicTextTheme(
 }
 
 @Composable
-private fun MusicOverlayDialog(
+internal fun MusicOverlayDialog(
     onDismiss: () -> Unit,
     onMenu: (() -> Unit)? = null,
     content: @Composable () -> Unit

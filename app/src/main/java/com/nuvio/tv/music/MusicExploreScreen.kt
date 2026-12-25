@@ -134,7 +134,7 @@ private fun ExploreStage(
         ) { _, section ->
             Column(Modifier.fillMaxWidth().padding(bottom = 20.mpx)) {
                 StageRowLabel(title = section.title.ifBlank { moodsLabel })
-                StageCardsRow(topPadding = 24.mpx, bottomPadding = 26.mpx, bleed = 28.mpx) {
+                StageCardsRow(topPadding = 28.mpx, bottomPadding = 26.mpx, bleed = 44.mpx) {
                     itemsIndexed(
                         items = section.items,
                         key = { index, mood -> "${mood.browseId}#${mood.params}#$index" }
@@ -157,7 +157,7 @@ private fun ExploreStage(
                     title = shelf.title,
                     subtitle = shelf.subtitle.withoutMusicServiceBrand().ifBlank { null }
                 )
-                StageCardsRow(topPadding = 24.mpx, bottomPadding = 26.mpx, bleed = 28.mpx) {
+                StageCardsRow(topPadding = 28.mpx, bottomPadding = 26.mpx, bleed = 44.mpx) {
                     itemsIndexed(
                         items = shelf.items.take(20),
                         key = { index, item -> "${item.videoId ?: item.browseId ?: item.title}#$index" }

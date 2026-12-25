@@ -60,6 +60,7 @@ internal fun YouTubeSettingsContent(
     var volumeOffset by remember { mutableStateOf(YouTubeSettings.volumeOffsetDb(context)) }
     var hiddenTabs by remember { mutableStateOf(YouTubeSettings.hiddenTabs(context)) }
     var autoplay by remember { mutableStateOf(YouTubeSettings.autoplayNext(context)) }
+    var autoplayRowOrder by remember { mutableStateOf(YouTubeSettings.autoplayRowOrder(context)) }
     var autoSubtitles by remember { mutableStateOf(YouTubeSettings.autoSubtitles(context)) }
     var videoPreviews by remember { mutableStateOf(YouTubeSettings.videoPreviews(context)) }
     var homeStage by remember { mutableStateOf(YouTubeSettings.homeStage(context)) }
@@ -251,6 +252,15 @@ internal fun YouTubeSettingsContent(
                 onToggle = {
                     autoplay = !autoplay
                     YouTubeSettings.setAutoplayNext(context, autoplay)
+                }
+            )
+            SettingsToggleRow(
+                title = "Autoplay in row order",
+                subtitle = "Play the next video to the right in the same row, instead of a related one. Needs Autoplay next video.",
+                checked = autoplayRowOrder,
+                onToggle = {
+                    autoplayRowOrder = !autoplayRowOrder
+                    YouTubeSettings.setAutoplayRowOrder(context, autoplayRowOrder)
                 }
             )
             SettingsActionRow(

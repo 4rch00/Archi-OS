@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,7 +52,12 @@ class MusicGeminiViewModel @Inject constructor(
         // A key typed on the phone (the QR link) lands here.
         MusicPhoneSetup.geminiKeySink = { key -> saveKey(key) }
         viewModelScope.launch {
-            profileManager.activeProfileId.collectLatest { profileId -> load(profileId) }
+            MusicAccountData.init(context)
+            profileManager.activeProfileId.combine(MusicAccountData.slot) { profileId, slot -> profileId to slot }
+                .collectLatest { (profileId, slot) ->
+                    generateJob?.cancel()
+                    load(profileId, slot)
+                }
         }
     }
 
@@ -60,10 +66,10 @@ class MusicGeminiViewModel @Inject constructor(
         super.onCleared()
     }
 
-    private fun load(profileId: Int) {
+    private fun load(profileId: Int, slot: String) {
         MusicGeminiSettings.init(context)
         val settings = MusicGeminiSettings.load(profileId)
-        val cached = MusicGeminiCache.load(context, profileId)
+        val cached = MusicGeminiCache.load(context, profileId, slot)
         _state.value = MusicGeminiUiState(
             profileId = profileId,
             configured = keyStore.read(profileId) != null,
@@ -92,7 +98,7 @@ class MusicGeminiViewModel @Inject constructor(
     fun removeKey() {
         val profileId = currentProfileId() ?: return
         keyStore.write(profileId, null)
-        MusicGeminiCache.clear(context, profileId)
+        MusicGeminiCache.clear(context, profileId, MusicAccountData.slot.value)
         _state.value = _state.value.copy(
             configured = false,
             tracks = emptyList(),
@@ -144,15 +150,18 @@ class MusicGeminiViewModel @Inject constructor(
             return
         }
         val settings = MusicGeminiSettings.load(profileId)
+        val slot = MusicAccountData.slot.value
         generateJob?.cancel()
         generateJob = viewModelScope.launch {
             _state.value = _state.value.copy(generating = true, error = null, notice = null)
             val result = withContext(Dispatchers.IO) {
                 MusicGeminiRepository.generate(key, settings)
             }
+            // Another account came into use meanwhile: these were made from the last one's music.
+            if (MusicAccountData.slot.value != slot) return@launch
             result.fold(
                 onSuccess = { picks ->
-                    MusicGeminiCache.save(context, profileId, picks)
+                    MusicGeminiCache.save(context, profileId, slot, picks)
                     MusicGeminiSettings.markGenerated(profileId, "")
                     _state.value = _state.value.copy(
                         generating = false,
@@ -181,7 +190,7 @@ class MusicGeminiViewModel @Inject constructor(
 
     fun clearSuggestions() {
         val profileId = currentProfileId() ?: return
-        MusicGeminiCache.clear(context, profileId)
+        MusicGeminiCache.clear(context, profileId, MusicAccountData.slot.value)
         _state.value = _state.value.copy(tracks = emptyList(), albums = emptyList(), notice = "Suggestions cleared.")
     }
 

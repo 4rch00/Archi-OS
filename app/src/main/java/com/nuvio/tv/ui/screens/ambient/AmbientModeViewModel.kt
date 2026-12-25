@@ -8,20 +8,17 @@ import com.nuvio.tv.domain.model.AmbientModeSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val PRELOAD_DELAY_MS = 20_000L
+// Schedule relative to the last interaction, including when the host resumes mid-countdown.
+internal fun ambientPreloadDelay(remainingMs: Long): Long = (remainingMs - 20_000L).coerceAtLeast(0L)
 private const val REFRESH_INTERVAL_MS = 30L * 60_000L
 
 @HiltViewModel
@@ -41,17 +38,18 @@ class AmbientModeViewModel @Inject constructor(
     private var loadedKeys: List<String>? = null
     private var loadedAt = 0L
 
-    init {
-        viewModelScope.launch {
-            settings
-                .filter { it.enabled }
-                .map { it.catalogKeys }
-                .distinctUntilChanged()
-                .collectLatest { keys ->
-                    delay(PRELOAD_DELAY_MS)
-                    refresh(keys)
-                }
-        }
+    fun preload() {
+        val current = settings.value
+        if (!current.enabled) return
+        if (current.catalogKeys != loadedKeys || _slides.value.isEmpty() ||
+            SystemClock.elapsedRealtime() - loadedAt > REFRESH_INTERVAL_MS) refresh(current.catalogKeys)
+    }
+
+    fun cancelLoad() {
+        loadJob?.cancel()
+        loadJob = null
+        if (loadedKeys == null) _slides.value = emptyList()
+        loadingKeys = null
     }
 
     fun onShown() {
@@ -67,20 +65,29 @@ class AmbientModeViewModel @Inject constructor(
     private fun refresh(keys: List<String>) {
         if (loadJob?.isActive == true && loadingKeys == keys) return
         loadJob?.cancel()
+        if (loadingKeys != keys && loadedKeys != keys) {
+            _slides.value = emptyList()
+            loadedKeys = null
+        }
         loadingKeys = keys
         loadJob = viewModelScope.launch {
             val slides = try {
-                loader.load(keys)
+                loader.load(keys) { preview ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                        if (keys != loadedKeys || _slides.value.isEmpty()) _slides.value = preview
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 emptyList()
             }
-            if (slides.isNotEmpty() || keys != loadedKeys) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (slides.isNotEmpty()) {
                 _slides.value = slides
+                loadedKeys = keys
+                loadedAt = SystemClock.elapsedRealtime()
             }
-            loadedKeys = keys
-            loadedAt = SystemClock.elapsedRealtime()
         }
     }
 }

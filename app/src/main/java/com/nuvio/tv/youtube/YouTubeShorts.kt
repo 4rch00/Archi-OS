@@ -84,7 +84,8 @@ internal fun ShortsViewer(
     onPlay: (YtPlayable) -> Unit,
     needsInitialFocus: Boolean,
     firstFocus: FocusRequester?,
-    scrollToTopTick: Int = 0,
+    feedFocusRequested: Boolean,
+    onFeedFocusHandled: () -> Unit,
     onInitialFocus: () -> Unit
 ) {
     val shorts = remember(items) { items.filter { it.videoId != null } }
@@ -115,10 +116,11 @@ internal fun ShortsViewer(
         }
     }
     // Down from a tab brings the focus into the video.
-    LaunchedEffect(scrollToTopTick) {
-        if (scrollToTopTick > 0) {
+    LaunchedEffect(feedFocusRequested) {
+        if (feedFocusRequested) {
             delay(80)
             runCatching { frameFocus.requestFocus() }
+            onFeedFocusHandled()
         }
     }
     OtWashEffect(item.thumbnail)

@@ -1,5 +1,6 @@
 package com.liskovsoft.youtubeapi.browse.v2
 
+import com.liskovsoft.mediaserviceinterfaces.ContentService
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.youtubeapi.browse.v2.gen.*
@@ -9,6 +10,7 @@ import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper
 import com.liskovsoft.youtubeapi.common.helpers.PostDataHelper
 import com.liskovsoft.youtubeapi.common.models.gen.ItemWrapper
 import com.liskovsoft.youtubeapi.common.models.gen.getPlaylistId
+import com.liskovsoft.youtubeapi.common.models.gen.getVideoId
 import com.liskovsoft.youtubeapi.common.models.impl.mediaitem.ShortsMediaItem
 import com.liskovsoft.youtubeapi.next.v2.gen.getItems
 import com.liskovsoft.youtubeapi.next.v2.gen.getContinuationToken
@@ -74,8 +76,13 @@ internal open class BrowseService2 {
     }
 
     open fun getSubscriptions(): MediaGroup? {
-        return getSubscriptionsTV()
+        val tv = getSubscriptionsTV()
+        if (tv.hasSubscriptionVideos()) return tv
+        return getSubscriptionsWeb()?.takeIf { it.hasSubscriptionVideos() }
     }
+
+    private fun MediaGroup?.hasSubscriptionVideos(): Boolean =
+        this?.mediaItems?.any { !it?.videoId.isNullOrBlank() } == true
 
     private fun getSubscriptionsWeb(): MediaGroup? {
         val browseResult = mBrowseApi.getBrowseResult(BrowseApiHelper.getSubscriptionsQuery(AppClient.WEB))
@@ -89,14 +96,16 @@ internal open class BrowseService2 {
 
         return RetrofitHelper.get(browseResult)?.let {
             // Prepare to move LIVE items to the top. Multiple results should be combined first.
-            val (overrideItems, overrideKey) = continueIfNeededTV(it.getItems(), it.getContinuationToken(), options)
+            val (items, key) = it.getSubscriptionVideoPage()
+            val (overrideItems, overrideKey) = continueIfNeededTV(items, key, options)
 
-            BrowseMediaGroupTV(it, options, overrideItems = overrideItems, overrideKey = overrideKey)
+            BrowseMediaGroupTV(it, options, overrideItems = overrideItems.orEmpty().filter { !it?.getVideoId().isNullOrBlank() },
+                overrideKey = overrideKey)
         }
     }
 
     open fun getSubscribedChannels(): MediaGroup? {
-        return getSubscribedChannelsTV() ?: getSubscribedChannelsWeb()
+        return getSubscribedChannelsTV()?.takeUnless { it.isEmpty } ?: getSubscribedChannelsWeb()
     }
 
     private fun getSubscribedChannelsWeb(): MediaGroup? {
@@ -114,7 +123,7 @@ internal open class BrowseService2 {
     }
 
     open fun getSubscribedChannelsByName(): MediaGroup? {
-        return getSubscribedChannelsTV(sortByName = true) ?: getSubscribedChannelsByNameWeb()
+        return getSubscribedChannelsTV(sortByName = true)?.takeUnless { it.isEmpty } ?: getSubscribedChannelsByNameWeb()
     }
 
     private fun getSubscribedChannelsByNameWeb(): MediaGroup? {
@@ -171,7 +180,10 @@ internal open class BrowseService2 {
     }
 
     fun getLikedMusic(): MediaGroup? {
-        return getLikedMusicTV() ?: getLikedMusicWeb()
+        // The TV reply is a continuation, which has no title. Name it, so it can be told apart from the other rows.
+        return (getLikedMusicTV() ?: getLikedMusicWeb())?.also {
+            (it as? BaseMediaGroup)?.setTitle(ContentService.LIKED_MUSIC_TITLE)
+        }
     }
 
     /** Opens a playlist by its id, for cards that carry no continuation key of their own. */
@@ -185,6 +197,12 @@ internal open class BrowseService2 {
         val tvResult = mBrowseApi.getBrowseResultTV(BrowseApiHelper.getPlaylistQuery(options.clientTV, playlistId))
         return RetrofitHelper.get(tvResult)?.let { BrowseMediaGroupTV(it, options) } ?: webGroup
     }
+
+    /**
+     * News is asked for without the account. YouTube picks the area for the local news row itself, and
+     * with an account it can pick one that isn't where the viewer is; without one it goes by the connection.
+     */
+    private fun usesAccount(groupType: Int): Boolean = groupType != MediaGroup.TYPE_NEWS
 
     fun getNews(): Pair<List<MediaGroup?>?, String?>? {
         return getBrowseRowsTV(BrowseApiHelper::getNewsQuery, MediaGroup.TYPE_NEWS)
@@ -466,7 +484,7 @@ internal open class BrowseService2 {
         val continuationResult =
             mBrowseApi.getContinuationResultTV(BrowseApiHelper.getContinuationQuery(options.clientTV, nextPageKey))
 
-        return RetrofitHelper.get(continuationResult)?.let {
+        return RetrofitHelper.get(continuationResult, usesAccount(groupType))?.let {
             val result = mutableListOf<MediaGroup?>()
             it.getShelves()?.forEach { if (it != null) addOrMerge(result, ShelfSectionMediaGroup(it, options)) }
             Pair(result, it.getContinuationToken())
@@ -516,7 +534,7 @@ internal open class BrowseService2 {
         val continuationResult =
             mBrowseApi.getContinuationResultTV(BrowseApiHelper.getContinuationQuery(options.clientTV, group.nextPageKey))
 
-        return RetrofitHelper.get(continuationResult)?.let {
+        return RetrofitHelper.get(continuationResult, usesAccount(group.type))?.let {
             // Prepare to move LIVE items to the top. Multiple results should be combined first.
             val (overrideItems, overrideKey) = if (continueIfNeeded) continueIfNeededTV(it.getItems(), it.getContinuationToken(), options) else Pair(null, null)
 
@@ -548,7 +566,7 @@ internal open class BrowseService2 {
         val gridOptions = MediaGroupOptions.create(gridType)
         val browseResult = mBrowseApi.getBrowseResultTV(query(rowsOptions.clientTV))
 
-        return RetrofitHelper.get(browseResult)?.let {
+        return RetrofitHelper.get(browseResult, usesAccount(sectionType))?.let {
             val result = mutableListOf<MediaGroup?>()
             it.getShelves()?.forEach { if (it != null) addOrMerge(result, ShelfSectionMediaGroup(it, rowsOptions)) }
 

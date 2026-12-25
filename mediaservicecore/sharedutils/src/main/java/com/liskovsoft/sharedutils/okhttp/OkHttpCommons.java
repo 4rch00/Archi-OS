@@ -335,7 +335,8 @@ final class OkHttpCommons {
 
     private static void addLogger(OkHttpClient.Builder okBuilder) {
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-        logging.setLevel(HttpLoggingInterceptor.Level.BODY);
+        // Nuvio fork: writing every reply out in full held up each lookup in debug builds.
+        logging.setLevel(HttpLoggingInterceptor.Level.NONE);
         okBuilder.addInterceptor(logging);
     }
 

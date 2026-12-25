@@ -19,8 +19,7 @@ data class ScoringPlay(val clock: String, val teamAbbr: String?, val text: Strin
  * The free data sources: ESPN's public scoreboard feed (scores, clocks, logos, team colors and
  * US networks; no key) and sporting-events.org (dates of events ESPN doesn't cover).
  */
-internal class SportsFeeds {
-
+internal class SportsFeeds(
     private val http: OkHttpClient = ForkHttp.builder()
         // Outside the app's VPN (the same bypass OneTube uses; it never throws): ESPN turns many
         // VPN addresses away (HTTP 403), and scores aren't private.
@@ -30,59 +29,66 @@ internal class SportsFeeds {
         .callTimeout(40, TimeUnit.SECONDS)
         .followRedirects(true)
         .retryOnConnectionFailure(true)
-        .build()
+        .build(),
+) {
 
-    /** True while ESPN is refusing this device (see [get]): callers use the shared file instead. */
-    fun espnRefusedRecently(): Boolean = System.currentTimeMillis() < espnRefusedUntil
+    private val scoreboardRefusals = SportsScoreRefusals()
 
-    /** The HTTP code ESPN last refused with, for error messages. */
-    fun espnRefusalCode(): Int = espnRefusedCode
-
-    private fun get(url: String): String {
-        val fromEspn = url.startsWith(ESPN)
-        // Once ESPN refuses (403 or 429), stop asking for a while: every league used to ask again
-        // in every round, and the refusals were shown as a scores error even with scores saved.
-        if (fromEspn && System.currentTimeMillis() < espnRefusedUntil) throw java.io.IOException("ESPN refused requests a moment ago")
+    private fun get(url: String, scoreLeague: League? = null): String {
         val req = Request.Builder().url(url)
             .header("Accept", "application/json")
             // No made-up browser name: ESPN's network turns away requests that claim to be Chrome
             // but don't connect like it (HTTP 403 for every league in some countries).
             .build()
+        val espnLeague = scoreLeague?.id?.takeIf { req.url.host.endsWith(".espn.com") }
+        if (espnLeague != null) {
+            scoreboardRefusals.codeFor(espnLeague, SportsScoreProvider.ESPN, System.currentTimeMillis())?.let { code ->
+                throw java.io.IOException("HTTP $code")
+            }
+        }
         http.newCall(req).execute().use { r ->
-            if (fromEspn && (r.code == 401 || r.code == 403 || r.code == 429 || r.code == 451)) {
-                espnRefusedCode = r.code
-                val now = System.currentTimeMillis()
-                if (espnRefusedAt == 0L) {
-                    espnRefusedAt = now
-                    LiveTvLoadReport.add("ESPN refused this TV (HTTP ${r.code}, ${url.substringAfter("sports/").substringBefore("?")}); direct ESPN calls pause 15 min")
-                }
-                espnRefusedUntil = now + ESPN_REFUSAL_PAUSE_MS
-            }
-            if (fromEspn && r.isSuccessful && espnRefusedAt != 0L) {
-                LiveTvLoadReport.add("ESPN answers again after ${(System.currentTimeMillis() - espnRefusedAt) / 60_000} min")
-                espnRefusedAt = 0L
-            }
+            if (espnLeague != null) scoreboardRefusals.record(espnLeague, r.code, System.currentTimeMillis())
             if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
             return r.body?.string() ?: throw java.io.IOException("empty answer")
         }
     }
 
+    fun scoreboardRefusal(league: League, now: Long): Int? =
+        scoreboardRefusals.codeFor(league.id, SportsScoreProvider.forPath(league.espnPath), now)
+
     // ------------------------------------------------------------------ ESPN
 
     /** Raw scoreboard for [league] over the days [fromDay]..[toDay] ("yyyyMMdd", US Eastern days). */
     fun scoreboardRaw(league: League, fromDay: String, toDay: String): String =
-        if (OtherFeeds.handles(league.espnPath)) OtherFeeds.scoreboard(league.espnPath!!, fromDay, toDay) { get(it) }
-        else get("$ESPN${league.espnPath}/scoreboard?dates=$fromDay-$toDay&limit=1000${league.espnQuery}")
+        if (OtherFeeds.handles(league.espnPath)) otherScoreboard(league) { read ->
+            OtherFeeds.scoreboard(league.espnPath!!, fromDay, toDay, read)
+        }
+        else get("$ESPN${league.espnPath}/scoreboard?dates=$fromDay-$toDay&limit=1000${league.espnQuery}", league)
 
     /** One day only (for leagues whose feed won't take a range of days). */
     fun scoreboardDayRaw(league: League, day: String): String =
-        if (OtherFeeds.handles(league.espnPath)) OtherFeeds.scoreboard(league.espnPath!!, day, day) { get(it) }
-        else get("$ESPN${league.espnPath}/scoreboard?dates=$day&limit=1000${league.espnQuery}")
+        if (OtherFeeds.handles(league.espnPath)) otherScoreboard(league) { read ->
+            OtherFeeds.scoreboard(league.espnPath!!, day, day, read)
+        }
+        else get("$ESPN${league.espnPath}/scoreboard?dates=$day&limit=1000${league.espnQuery}", league)
 
     /** The feed's own pick of days (no date asked for): the last resort. */
     fun scoreboardDefaultRaw(league: League): String =
-        if (OtherFeeds.handles(league.espnPath)) OtherFeeds.scoreboardNow(league.espnPath!!) { get(it) }
-        else get("$ESPN${league.espnPath}/scoreboard?limit=1000${league.espnQuery}")
+        if (OtherFeeds.handles(league.espnPath)) otherScoreboard(league) { read ->
+            OtherFeeds.scoreboardNow(league.espnPath!!, read)
+        }
+        else get("$ESPN${league.espnPath}/scoreboard?limit=1000${league.espnQuery}", league)
+
+    private fun otherScoreboard(league: League, read: ((String) -> String) -> String): String {
+        val raw = read { get(it, league) }
+        // Cricket combines several requests. If there was a refusal and none yielded a game,
+        // keep the saved games and try the shared copy instead of publishing an empty scoreboard.
+        val refusal = scoreboardRefusal(league, System.currentTimeMillis())
+        if (refusal != null && runCatching { JSONObject(raw).optJSONArray("events")?.length() }.getOrNull() == 0) {
+            throw java.io.IOException("HTTP $refusal")
+        }
+        return raw
+    }
 
     fun teamsRaw(league: League): String =
         if (OtherFeeds.handles(league.espnPath)) OtherFeeds.teams(league.espnPath!!) { get(it) }
@@ -295,6 +301,15 @@ internal class SportsFeeds {
     /** One ready-made file: its games, the league's logo, and the fingerprint of what came. */
     class CompactFile(val games: List<SportsEvent>, val logo: String?, val hash: String)
 
+    /** When the shared score files were found missing (see [compactIndex]); 0 when they're there. */
+    @Volatile private var sharedDeadAt = 0L
+
+    /**
+     * The shared score files aren't there for this build (a 404 within the last 6 hours).
+     * Callers can switch to the league's provider without repeating the missing index request.
+     */
+    fun sharedDead(now: Long): Boolean = sharedDeadAt != 0L && now - sharedDeadAt < 6 * 3_600_000L
+
     @Volatile private var compactIndexKept: CompactIndex? = null
     @Volatile private var compactIndexEtag: String? = null
     @Volatile private var compactIndexAt = 0L
@@ -305,6 +320,7 @@ internal class SportsFeeds {
      * little while; null when there is none, or it's old (the caller then reads the old way).
      */
     fun compactIndex(now: Long, maxAgeMs: Long = 60_000L): CompactIndex? {
+        if (sharedDead(now)) return null
         val kept = compactIndexKept
         if (kept != null && now - compactIndexAt < maxAgeMs) return kept
         synchronized(this) {
@@ -318,10 +334,14 @@ internal class SportsFeeds {
                     when {
                         r.code == 304 && again != null -> again
                         !r.isSuccessful -> {
+                            // A build without the app key reads the public nuvio-data files, which no longer
+                            // have the score files (they're served only to keyed builds): don't ask again for a while.
+                            if (r.code == 404) sharedDeadAt = now
                             reportSharedFailure("Ready-made sports index: HTTP ${r.code}")
                             null
                         }
                         else -> {
+                            sharedDeadAt = 0L
                             val parsed = parseCompactIndex(r.body?.string() ?: return@use null)
                             compactIndexEtag = if (parsed != null) r.header("ETag") else null
                             parsed
@@ -371,13 +391,6 @@ internal class SportsFeeds {
 
     companion object {
         private const val ESPN = "https://site.api.espn.com/apis/site/v2/sports/"
-        /** How long direct ESPN requests stay off after ESPN refuses one (403 or 429). */
-        private const val ESPN_REFUSAL_PAUSE_MS = 15 * 60_000L
-        @Volatile private var espnRefusedUntil = 0L
-        /** When the current run of ESPN refusals began (0 when ESPN is answering). */
-        @Volatile private var espnRefusedAt = 0L
-        /** The HTTP code ESPN last refused with (for error messages). */
-        @Volatile private var espnRefusedCode = 403
         /** Last time a failed ready-made index or shared file was reported (at most every 30 min). */
         @Volatile private var sharedFailureLoggedAt = 0L
         const val DATA_URL = "https://raw.githubusercontent.com/zoga2o3-ops/nuvioone-sports-data/data/"
@@ -849,7 +862,7 @@ internal class SportsFeeds {
             return out
         }
 
-        fun parseScoreboard(league: League, raw: String): List<SportsEvent> {
+        fun parseScoreboard(league: League, raw: String, requireEvents: Boolean = false): List<SportsEvent> {
             val root = JSONObject(raw)
             if (!leagueLogos.containsKey(league.id)) runCatching {
                 val logos = root.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("logos")
@@ -865,11 +878,17 @@ internal class SportsFeeds {
                     pick?.let { leagueLogos[league.id] = it }
                 }
             }
-            val events = root.optJSONArray("events") ?: return emptyList()
+            val events = if (requireEvents) root.getJSONArray("events")
+                else root.optJSONArray("events") ?: return emptyList()
             val out = ArrayList<SportsEvent>()
             for (i in 0 until events.length()) {
-                val ev = events.optJSONObject(i) ?: continue
-                runCatching { parseEvent(league, ev) }.getOrNull()?.let { out += it }
+                if (requireEvents) {
+                    // A failed optional refresh must leave today's saved events intact.
+                    out += requireNotNull(parseEvent(league, events.getJSONObject(i)))
+                } else {
+                    val ev = events.optJSONObject(i) ?: continue
+                    runCatching { parseEvent(league, ev) }.getOrNull()?.let { out += it }
+                }
             }
             return out
         }

@@ -33,6 +33,7 @@ import com.music.bitchord.data.model.MoodGenre
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -82,7 +83,7 @@ internal fun rememberStageLabels(): StageLabels {
 
 internal fun Song.toStageInfo(labels: StageLabels, note: String = ""): StageInfo = StageInfo(
     title = title,
-    meta = listOfNotNull(labels.song, artist.takeIf { it.isNotBlank() }, durationText).joinToString(" · "),
+    meta = listOfNotNull(labels.song, artist.withoutChannelHandles().takeIf { it.isNotBlank() }, durationText).joinToString(" · "),
     desc = note,
     art = thumbnailUrl,
     videoId = videoId
@@ -97,7 +98,7 @@ internal fun MusicCuratedMix.toStageInfo(labels: StageLabels): StageInfo = Stage
 
 internal fun ShelfItem.toStageInfo(labels: StageLabels, note: String = ""): StageInfo = StageInfo(
     title = title,
-    meta = subtitle.withoutMusicServiceBrand().ifBlank { if (isVideo) labels.video else "" },
+    meta = subtitle.withoutMusicServiceBrand().withoutChannelHandles().ifBlank { if (isVideo) labels.video else "" },
     desc = note,
     art = thumbnailUrl,
     // Only a plain track can be "playing now"; a card with a browse id opens something bigger.
@@ -116,7 +117,9 @@ internal fun MusicHomeScreen(
     homeRows: MusicHomeRowConfig = MusicHomeRowConfig(),
     gemini: MusicGeminiUiState = MusicGeminiUiState(),
     onPlayCurated: (List<Song>, Int) -> Unit = { _, _ -> },
+    onPlayVideos: (List<Song>, Int) -> Unit = onPlayCurated,
     onPlayMix: (MusicCuratedMix) -> Unit = {},
+    onOpenRelease: (MusicRelease) -> Unit = {},
     onOpenLocalPlaylist: (StoredPlaylist) -> Unit = {},
     onOpenAccountPlaylist: (MusicAccountPlaylist) -> Unit = {},
     moods: List<MoodGenre> = emptyList(),
@@ -148,7 +151,9 @@ internal fun MusicHomeScreen(
             homeRows = homeRows,
             gemini = gemini,
             onPlayCurated = onPlayCurated,
+            onPlayVideos = onPlayVideos,
             onPlayMix = onPlayMix,
+            onOpenRelease = onOpenRelease,
             onOpenLocalPlaylist = onOpenLocalPlaylist,
             onOpenAccountPlaylist = onOpenAccountPlaylist,
             moods = moods,
@@ -172,7 +177,9 @@ private fun MusicHomeFeed(
     homeRows: MusicHomeRowConfig,
     gemini: MusicGeminiUiState,
     onPlayCurated: (List<Song>, Int) -> Unit,
+    onPlayVideos: (List<Song>, Int) -> Unit,
     onPlayMix: (MusicCuratedMix) -> Unit,
+    onOpenRelease: (MusicRelease) -> Unit,
     onOpenLocalPlaylist: (StoredPlaylist) -> Unit,
     onOpenAccountPlaylist: (MusicAccountPlaylist) -> Unit,
     moods: List<MoodGenre>,
@@ -203,9 +210,22 @@ private fun MusicHomeFeed(
             addAll(curation.onRepeat.map { it.videoId })
             curation.because.forEach { addAll(it.tracks.map { track -> track.videoId }) }
             addAll(curation.forgotten.map { it.videoId })
+            curation.moreLike.forEach { addAll(it.songs.map { track -> track.videoId }) }
+            curation.genreRows.forEach { addAll(it.tracks.map { track -> track.videoId }) }
         }
     }
     val jumpBackSongs = recentSongs.filterNot { it.videoId in curatedIds }
+    // The play history: read again when a play is counted.
+    val listens by MusicListeningStore.revision.collectAsState()
+    val disliked by MusicSettings.disliked.collectAsState()
+    val (mostPlayed, history) = remember(listens, disliked, recentSongs, curation) {
+        val known = knownHomeSongs(recentSongs, curation.quickPicks, curation.onRepeat, curation.forgotten)
+        val tracks = MusicListeningStore.allTracks()
+        mostPlayedSongs(tracks, known).filterNot { it.isDisliked(disliked) } to
+            historySongs(tracks, known).filterNot { it.isDisliked(disliked) }
+    }
+    val liveShows = remember(curation) { liveShowSongs(curation.musicVideos) }
+    val releases = remember(curation) { newReleases(curation.releaseRadar) }
 
     // The hero follows focus. Until something is focused it shows the first thing on the page.
     val focus = remember { StageFocusState() }
@@ -288,7 +308,7 @@ private fun MusicHomeFeed(
                                         title = stringResource(R.string.music_explore_charts),
                                         subtitle = stringResource(R.string.music_home_charts_sub)
                                     )
-                                    StageCardsRow(topPadding = 24.mpx, bottomPadding = 26.mpx, bleed = 28.mpx) {
+                                    StageCardsRow(topPadding = 28.mpx, bottomPadding = 26.mpx, bleed = 44.mpx) {
                                         itemsIndexed(
                                             items = shelf.items.take(10),
                                             key = { index, item -> "${item.videoId ?: item.browseId ?: item.title}#$index" }
@@ -331,6 +351,62 @@ private fun MusicHomeFeed(
                                 )
                             }
                         }
+                        MusicHomeRow.MOST_PLAYED -> if (mostPlayed.isNotEmpty()) {
+                            item(key = "history-most") {
+                                StageSongsRow(
+                                    title = stringResource(R.string.music_home_most_played),
+                                    subtitle = null,
+                                    songs = mostPlayed,
+                                    labels = labels,
+                                    onInfo = onInfo,
+                                    onPlay = onPlayCurated
+                                )
+                            }
+                        }
+                        MusicHomeRow.HISTORY -> if (history.isNotEmpty()) {
+                            item(key = "history-latest") {
+                                StageSongsRow(
+                                    title = stringResource(R.string.music_home_history),
+                                    subtitle = stringResource(R.string.music_home_history_sub),
+                                    songs = history,
+                                    labels = labels,
+                                    onInfo = onInfo,
+                                    onPlay = onPlayCurated
+                                )
+                            }
+                        }
+                        MusicHomeRow.LIVE_SHOWS -> if (liveShows.isNotEmpty()) {
+                            item(key = "curated-live") {
+                                StageSongsRow(
+                                    title = stringResource(R.string.music_home_live_shows),
+                                    subtitle = stringResource(R.string.music_home_live_shows_sub),
+                                    songs = liveShows,
+                                    labels = labels,
+                                    onInfo = onInfo,
+                                    onPlay = onPlayVideos
+                                )
+                            }
+                        }
+                        MusicHomeRow.NEW_FROM_ARTISTS -> if (releases.isNotEmpty()) {
+                            item(key = "curated-releases") {
+                                val shelf = HomeShelf(
+                                    title = stringResource(R.string.music_home_new_releases),
+                                    items = releases.map { it.toShelfItem() }
+                                )
+                                StageRow(shelf.title, null) {
+                                    itemsIndexed(shelf.items, key = { _, item -> item.browseId.orEmpty() }) { index, item ->
+                                        StageCard(
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            artUrl = item.thumbnailUrl,
+                                            menuItem = item,
+                                            onFocus = { onInfo(item.toStageInfo(labels, shelf.title)) },
+                                            onClick = { onOpenRelease(releases[index]) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         MusicHomeRow.JUMP_BACK -> if (jumpBackSongs.isNotEmpty()) {
                             item(key = "curated-recents") {
                                 StageSongsRow(
@@ -358,12 +434,51 @@ private fun MusicHomeFeed(
                         MusicHomeRow.BECAUSE -> curation.because.forEachIndexed { index, feed ->
                             item(key = "curated-because-$index") {
                                 StageSongsRow(
-                                    title = feed.title,
+                                    title = stringResource(R.string.music_home_because_song, feed.title),
                                     subtitle = null,
                                     songs = feed.tracks,
                                     labels = labels,
                                     onInfo = onInfo,
                                     onPlay = onPlayCurated
+                                )
+                            }
+                        }
+                        MusicHomeRow.MORE_LIKE -> curation.moreLike.forEachIndexed { index, like ->
+                            item(key = "curated-more-like-$index") {
+                                StageSongsRow(
+                                    title = stringResource(R.string.music_home_more_like_artist, like.artist),
+                                    subtitle = null,
+                                    songs = like.songs,
+                                    labels = labels,
+                                    onInfo = onInfo,
+                                    onPlay = onPlayCurated
+                                )
+                            }
+                        }
+                        MusicHomeRow.GENRES -> curation.genreRows.forEachIndexed { index, genre ->
+                            item(key = "curated-genre-$index") {
+                                StageSongsRow(
+                                    title = stringResource(
+                                        if (genre.isNew) R.string.music_home_genre_new else R.string.music_home_genre_because,
+                                        genre.name
+                                    ),
+                                    subtitle = null,
+                                    songs = genre.tracks,
+                                    labels = labels,
+                                    onInfo = onInfo,
+                                    onPlay = onPlayCurated
+                                )
+                            }
+                        }
+                        MusicHomeRow.MUSIC_VIDEOS -> if (curation.musicVideos.isNotEmpty()) {
+                            item(key = "curated-videos") {
+                                StageSongsRow(
+                                    title = stringResource(R.string.music_home_videos),
+                                    subtitle = null,
+                                    songs = curation.musicVideos,
+                                    labels = labels,
+                                    onInfo = onInfo,
+                                    onPlay = onPlayVideos
                                 )
                             }
                         }
@@ -533,9 +648,9 @@ internal fun StageRow(
 @Composable
 internal fun StageCardsRow(
     modifier: Modifier = Modifier,
-    topPadding: Dp = 16.mpx,
-    bottomPadding: Dp = 18.mpx,
-    bleed: Dp = 20.mpx,
+    topPadding: Dp = 28.mpx,
+    bottomPadding: Dp = 24.mpx,
+    bleed: Dp = 44.mpx,
     centered: Boolean = false,
     content: LazyListScope.() -> Unit
 ) {
@@ -544,10 +659,13 @@ internal fun StageCardsRow(
             .fillMaxWidth()
             .padding(horizontal = StageFrameX - bleed),
         contentPadding = PaddingValues(start = bleed, end = bleed, top = topPadding, bottom = bottomPadding),
+        // Wide video, mix and server cards scale to 1.07, which pushes their focus ring about
+        // 36mpx past the card edge; keep more than that between cards so the next card can't
+        // cover the ring, and keep the same room at the row's ends so the list doesn't clip it.
         horizontalArrangement = if (centered) {
-            Arrangement.spacedBy(30.mpx, Alignment.CenterHorizontally)
+            Arrangement.spacedBy(40.mpx, Alignment.CenterHorizontally)
         } else {
-            Arrangement.spacedBy(30.mpx)
+            Arrangement.spacedBy(40.mpx)
         },
         content = content
     )

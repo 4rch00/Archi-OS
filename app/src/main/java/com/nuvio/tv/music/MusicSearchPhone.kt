@@ -13,13 +13,15 @@ import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 import java.util.UUID
 
-/** The last few searches, newest first, kept on this device. */
+/** The last few searches, newest first, kept on this device for each account. */
 object MusicSearchHistory {
     private const val PREFS = "nuvio_music_search_history"
     private const val KEY = "items"
     private const val LIMIT = 6
 
     private var prefs: SharedPreferences? = null
+    /** Whose these are, see [MusicAccountData]. */
+    private var slot = MusicAccountData.PRIMARY_SLOT
     private val _items = MutableStateFlow<List<String>>(emptyList())
     val items: StateFlow<List<String>> = _items.asStateFlow()
 
@@ -28,7 +30,22 @@ object MusicSearchHistory {
         if (prefs != null) return
         val store = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = store
-        _items.value = store.getString(KEY, "").orEmpty()
+        MusicAccountData.init(context)
+        slot = MusicAccountData.slot.value
+        read(store)
+    }
+
+    /** Shows [next]'s searches; the ones here stay saved. */
+    @Synchronized
+    internal fun useSlot(next: String) {
+        val store = prefs ?: return
+        if (next == slot) return
+        slot = next
+        read(store)
+    }
+
+    private fun read(store: SharedPreferences) {
+        _items.value = store.getString(MusicAccountData.name(KEY, slot), "").orEmpty()
             .split('\n')
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -41,7 +58,7 @@ object MusicSearchHistory {
         if (q.isEmpty()) return
         val next = (listOf(q) + _items.value.filterNot { it.equals(q, ignoreCase = true) }).take(LIMIT)
         _items.value = next
-        prefs?.edit()?.putString(KEY, next.joinToString("\n"))?.apply()
+        prefs?.edit()?.putString(MusicAccountData.name(KEY, slot), next.joinToString("\n"))?.apply()
     }
 }
 

@@ -86,7 +86,8 @@ data class VodItem(
     val providerPlot: String? = null,
     val providerDurationSeconds: Long? = null,
     /** Tidy View's genres ([TidyGenres] bits), null until they're worked out. */
-    val tidyGenres: Int? = null
+    val tidyGenres: Int? = null,
+    val directStream: String? = null
 ) {
     val uid: String get() = "${kind.key}:$playlistId:$id"
 }
@@ -137,7 +138,7 @@ data class VodCategory(
  */
 @Singleton
 class OnDemandDatabase @Inject constructor(@ApplicationContext private val appContext: Context) :
-    SQLiteOpenHelper(appContext, "livetv_on_demand.db", null, 14) {
+    SQLiteOpenHelper(appContext, "livetv_on_demand.db", null, 15) {
 
     private val browseCache = VodBrowseCache()
 
@@ -165,7 +166,7 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
                 name TEXT NOT NULL, norm TEXT NOT NULL, icon TEXT, cat TEXT NOT NULL,
                 ext TEXT, tmdb TEXT, year INTEGER, rating TEXT, added INTEGER NOT NULL DEFAULT 0,
                 genre TEXT, h INTEGER, stalker_ref TEXT, stalker_variant TEXT, provider_plot TEXT, provider_duration INTEGER,
-                fl INTEGER, tg INTEGER, tr INTEGER, ad INTEGER,
+                fl INTEGER, tg INTEGER, tr INTEGER, ad INTEGER, direct_stream TEXT,
                 PRIMARY KEY (pl, kind, id))"""
         )
         createTidyGenreTable(db)
@@ -251,6 +252,7 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
         // Version 14: adult titles marked (ad = 1) so Tidy View keeps them in its Adult folder only.
         // Existing titles are marked by [tagAdultTitles] before Tidy View is next shown.
         if (oldVersion < 14) runCatching { db.execSQL("ALTER TABLE items ADD COLUMN ad INTEGER") }
+        if (oldVersion < 15) db.execSQL("ALTER TABLE items ADD COLUMN direct_stream TEXT")
     }
 
     private fun createTidyGenreTable(db: SQLiteDatabase) {
@@ -612,6 +614,7 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
         if (it.stalkerRef != null) for (s in arrayOf(it.stalkerRef.encode(), it.stalkerSeriesVariant, it.providerPlot, it.providerDurationSeconds?.toString())) {
             h = 31 * h + (s?.hashCode() ?: 7)
         }
+        it.directStream?.let { link -> h = 31 * h + link.hashCode() }
         return if (h == 0L) 1L else h
     }
 
@@ -624,7 +627,13 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
      * few had changed. The first import of a catalog writes with the search indexes off and builds
      * them once at the end, which is much quicker than keeping them up to date title by title.
      */
-    fun replace(playlistId: String, kind: VodKind, categories: List<Pair<String, String>>, items: Sequence<VodItem>): Int {
+    fun replace(
+        playlistId: String,
+        kind: VodKind,
+        categories: List<Pair<String, String>>,
+        items: Sequence<VodItem>,
+        removeMissing: Boolean = true
+    ): Int {
         val db = writableDatabase
         val existing = HashMap<String, ImportedItem>()
         db.rawQuery("SELECT id, h FROM items WHERE pl = ? AND kind = ?", arrayOf(playlistId, kind.key)).use { c ->
@@ -642,15 +651,16 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
                 db.execSQL("DROP INDEX IF EXISTS items_tmdb")
                 db.execSQL("DROP INDEX IF EXISTS items_added")
             }
-            db.delete("categories", "pl = ? AND kind = ?", arrayOf(playlistId, kind.key))
+            if (removeMissing) db.delete("categories", "pl = ? AND kind = ?", arrayOf(playlistId, kind.key))
             categories.forEachIndexed { i, (id, name) ->
                 db.insertWithOnConflict("categories", null, ContentValues().apply {
-                    put("pl", playlistId); put("kind", kind.key); put("id", id); put("name", name); put("position", i)
+                    put("pl", playlistId); put("kind", kind.key); put("id", id); put("name", name)
+                    put("position", i + if (removeMissing) 0 else 100000)
                 }, SQLiteDatabase.CONFLICT_REPLACE)
             }
             val adultCats = categories.filter { (_, name) -> com.nuvio.tv.livetv.parental.ParentalControls.isAdult(name) }.mapTo(HashSet()) { it.first }
             val stmt = db.compileStatement(
-                "INSERT OR REPLACE INTO items (pl, kind, id, name, norm, icon, cat, ext, tmdb, year, rating, added, genre, h, stalker_ref, stalker_variant, provider_plot, provider_duration, ad) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                "INSERT OR REPLACE INTO items (pl, kind, id, name, norm, icon, cat, ext, tmdb, year, rating, added, genre, h, stalker_ref, stalker_variant, provider_plot, provider_duration, ad, direct_stream) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
             )
             items.forEach { it ->
                 count++
@@ -680,6 +690,7 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
                 it.stalkerSeriesVariant?.let { v -> stmt.bindString(16, v) } ?: stmt.bindNull(16)
                 it.providerPlot?.let { v -> stmt.bindString(17, v) } ?: stmt.bindNull(17)
                 it.providerDurationSeconds?.let { v -> stmt.bindLong(18, v) } ?: stmt.bindNull(18)
+                it.directStream?.let { v -> stmt.bindString(20, v) } ?: stmt.bindNull(20)
                 // 2 = looks adult (its name or its group), checked properly by [tagAdultTitles]; null = not checked yet.
                 if (it.categoryId in adultCats || com.nuvio.tv.livetv.parental.ParentalControls.isAdultTitle(it.name, it.genre)) stmt.bindLong(19, 2L) else stmt.bindNull(19)
                 stmt.executeInsert()
@@ -687,8 +698,9 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
                 else previous.fingerprint = h // identical duplicates are written once; changed ones keep the last value
                 written++
             }
-            // Titles the provider no longer lists.
-            if (unseen > 0) {
+            // Titles the provider no longer lists. A merge (playlist entries added on top of
+            // the provider catalog) never removes existing titles.
+            if (removeMissing && unseen > 0) {
                 db.compileStatement("DELETE FROM items WHERE pl = ? AND kind = ? AND id = ?").use { del ->
                     existing.forEach { (id, state) ->
                         if (!state.seen) {
@@ -735,10 +747,16 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
         }
         val dropped = existing - keepPlaylistIds
         if (dropped.isNotEmpty()) mutateBrowseCache {
-            dropped.forEach { pl ->
-                db.delete("items", "pl = ?", arrayOf(pl))
-                db.delete("categories", "pl = ?", arrayOf(pl))
-                db.delete("m3u_episodes", "pl = ?", arrayOf(pl))
+            db.beginTransaction()
+            try {
+                dropped.forEach { pl ->
+                    db.delete("items", "pl = ?", arrayOf(pl))
+                    db.delete("categories", "pl = ?", arrayOf(pl))
+                    db.delete("m3u_episodes", "pl = ?", arrayOf(pl))
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
             }
         }
         return dropped
@@ -1440,6 +1458,7 @@ class OnDemandDatabase @Inject constructor(@ApplicationContext private val appCo
         stalkerRef = getStringOrNull("stalker_ref")?.let(com.nuvio.stalker.StalkerStreamRef::decode),
         stalkerSeriesVariant = getStringOrNull("stalker_variant"),
         providerPlot = getStringOrNull("provider_plot"),
+        directStream = getStringOrNull("direct_stream"),
         providerDurationSeconds = getColumnIndexOrThrow("provider_duration").let { i -> if (isNull(i)) null else getLong(i) },
         tidyGenres = getColumnIndex("tg").takeIf { it >= 0 }?.let { i -> if (isNull(i)) null else getInt(i) }
     )

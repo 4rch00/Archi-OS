@@ -97,14 +97,18 @@ internal object TvAddonEnabled {
     }
 
     /**
-     * Whether the map entry [m] beats a list's own mark [own]: the map wins when its time is strictly
-     * newer. On equal times off wins on every device, whichever side is local: the map wins when its
-     * value is off, or when both are on (same result); the list keeps its own when it is off and the
-     * map is on. An entry with no time (at = 0: the older format, or a list never toggled) never
-     * beats a list, so a list with no timed entry keeps its own.
+     * Whether the map entry [m] beats a list's own mark [own]: a timed map wins when its time is
+     * newer, and on equal timed marks off wins on every device. When both sides have no timestamp
+     * (the older map format or never-toggled legacy rows), off also wins deterministically so the
+     * merged result does not depend on which side was local. A timed list never loses to an
+     * untimed map entry.
      */
-    fun mapWins(m: Mark?, own: Mark): Boolean =
-        m != null && m.at > 0L && (m.at > own.at || (m.at == own.at && (!m.enabled || own.enabled)))
+    fun mapWins(m: Mark?, own: Mark): Boolean = when {
+        m == null -> false
+        m.at > 0L -> m.at > own.at || (m.at == own.at && (!m.enabled || own.enabled))
+        own.at > 0L -> false
+        else -> !m.enabled && own.enabled
+    }
 
     /** Per list id, the newest mark among [maps]. */
     fun newest(vararg maps: Map<String, Mark>): Map<String, Mark> {
@@ -177,12 +181,27 @@ internal object AddonListDuplicates {
      */
     fun collapse(list: List<PlaylistSource>): List<PlaylistSource> {
         val drop = HashSet<String>()
+        val replace = HashMap<String, PlaylistSource>()
         list.filter { key(it) != null }.groupBy { key(it) }.values.forEach { members ->
             if (members.size < 2) return@forEach
             val keep = members.firstOrNull { hasSharedId(it) } ?: members.first()
+            val ordered = listOf(keep) + members.filter { it.id != keep.id }
+            val latest = ordered.maxByOrNull { it.enabledAt } ?: keep
+            val pick = if (latest.enabledAt > 0L) latest
+            else keep.copy(enabled = members.all { it.enabled }, enabledAt = 0L)
+            if (keep.enabled != pick.enabled || keep.enabledAt != pick.enabledAt) {
+                replace[keep.id] = keep.copy(enabled = pick.enabled, enabledAt = pick.enabledAt)
+            }
             members.forEach { if (it.id != keep.id) drop += it.id }
         }
-        return if (drop.isEmpty()) list else list.filterNot { it.id in drop }
+        if (drop.isEmpty() && replace.isEmpty()) return list
+        return list.mapNotNull { source ->
+            when {
+                source.id in drop -> null
+                replace[source.id] != null -> replace[source.id]
+                else -> source
+            }
+        }
     }
 
     /**

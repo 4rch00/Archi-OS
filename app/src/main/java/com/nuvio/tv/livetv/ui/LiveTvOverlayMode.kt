@@ -209,6 +209,7 @@ private fun OverlayModeContent(
         if (futurePrompt == null && recordMenu == null && infoMenu == null) onClose()
     }
 
+    ChannelGuideWindow(viewModel, channels, chIndex, now, settings.epgOffsetMinutes)
     val focusedChannel = channels.getOrNull(chIndex)
     if (level == OverlayLevel.CHANNELS && recordMenu == null && futurePrompt == null) {
         focusedChannel?.let { stationChecks(viewModel, it.key, ui.alternatives(it.key)) }
@@ -223,6 +224,23 @@ private fun OverlayModeContent(
 
     // ---- schedule of one channel, grouped by day
     val dayLabels = rememberGuideDayLabels()
+    // Keep persistent guide demand pointed at the highlighted channel and only the visible
+    // page around it; rapid scrolling coalesces into the latest selection.
+    LaunchedEffect(level, focusedChannel?.key, scheduleChannel?.key, settledChannel?.key) {
+        val focusKey = when (level) {
+            OverlayLevel.CHANNELS -> settledChannel?.key ?: focusedChannel?.key
+            OverlayLevel.SCHEDULE, OverlayLevel.DATES -> scheduleChannel?.key
+            else -> null
+        }
+        viewModel.noteGuideFocus(focusKey)
+    }
+    LaunchedEffect(level, channels, chIndex) {
+        if (level != OverlayLevel.CHANNELS || channels.isEmpty()) return@LaunchedEffect
+        delay(120)
+        val from = (chIndex - 4).coerceAtLeast(0)
+        val to = (chIndex + 10).coerceAtMost(channels.lastIndex)
+        if (from <= to) viewModel.loadChannelsNow(channels.subList(from, to + 1).map { it.key })
+    }
     val schedule: List<ScheduleRow> = remember(scheduleChannel, programs, dayLabels) {
         val ch = scheduleChannel ?: return@remember emptyList()
         val out = ArrayList<ScheduleRow>()
@@ -257,7 +275,12 @@ private fun OverlayModeContent(
             else -> viewModel.releaseScheduleViewport()
         }
     }
-    androidx.compose.runtime.DisposableEffect(viewModel) { onDispose { viewModel.releaseScheduleViewport() } }
+    androidx.compose.runtime.DisposableEffect(viewModel) {
+        onDispose {
+            viewModel.releaseScheduleViewport()
+            viewModel.noteGuideFocus(null)
+        }
+    }
     LaunchedEffect(scheduleChannel, schedule.size) {
         if (schedule.isEmpty()) return@LaunchedEffect
         val live = schedule.indexOfFirst { it is ScheduleRow.Show && now >= it.program.startMs && now < it.program.stopMs }
@@ -1192,6 +1215,7 @@ private fun BackupFlyoutContent(
     var activity by remember { mutableIntStateOf(0) }
     val focus = remember { FocusRequester() }
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (rowAt(index) - 3).coerceAtLeast(0))
+    ChannelGuideWindow(viewModel, channels, index, now, settings.epgOffsetMinutes)
     keepVisible(state, rowAt(index))
     // On opening, and again when the long-press menu closes.
     LaunchedEffect(menuOpen) { if (!menuOpen) { delay(60); runCatching { focus.requestFocus() } } }
@@ -1217,6 +1241,14 @@ private fun BackupFlyoutContent(
         restingIndex = -1
         delay(900)
         restingIndex = index
+    }
+    LaunchedEffect(index, channels) {
+        if (channels.isEmpty()) return@LaunchedEffect
+        delay(80)
+        val from = (index - 4).coerceAtLeast(0)
+        val to = (index + 10).coerceAtMost(channels.lastIndex)
+        if (from <= to) viewModel.loadChannelsNow(channels.subList(from, to + 1).map { it.key })
+        viewModel.noteGuideFocus(channels.getOrNull(index)?.key)
     }
     Column(
         modifier = modifier

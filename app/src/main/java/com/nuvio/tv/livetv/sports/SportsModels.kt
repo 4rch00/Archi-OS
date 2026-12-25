@@ -185,6 +185,10 @@ data class ChannelMatch(
 // ------------------------------------------------------------------ settings and follows
 
 data class SportsSettings(
+    /**
+     * Shown in the side menu and active. This default stays on so installs without a saved Sports
+     * choice keep the old behavior; a fresh install writes an explicit off choice on first start.
+     */
     val showInSidebar: Boolean = true,
     /** "" = from the TV's own country. */
     val region: String = "",

@@ -310,6 +310,8 @@ class StartupSyncService @Inject constructor(
 
         activityPullJob = scope.launch {
             if (delayMs > 0L) delay(delayMs)
+            // Only automatic surface pulls. Explicit sync, pushes and tracker writes bypass this.
+            com.nuvio.tv.livetv.startup.startupWork.awaitReveal(3_000L)
             // One activityPullJob owns this wait, so periodic/navigation requests coalesce.
             // Playback progress saves and pushes use their separate services and keep running.
             BackgroundWork.awaitOnDemandIdle()

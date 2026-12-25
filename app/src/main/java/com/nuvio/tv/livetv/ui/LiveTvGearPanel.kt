@@ -85,6 +85,9 @@ internal fun GearPanel(
     /** This channel's audio sync in ms (+ = sound later) and changing it; null: not offered. */
     audioSyncMs: Int = 0,
     onAudioSync: ((Int) -> Unit)? = null,
+    /** This channel's subtitle delay in ms (+ = subtitles later) and changing it; null: not offered. */
+    subtitleSyncMs: Int = 0,
+    onSubtitleSync: ((Int) -> Unit)? = null,
     /** null = captions off. */
     onPickSubtitle: (com.nuvio.tv.livetv.player.LiveTrackOption?) -> Unit,
     /** null = off. */
@@ -308,6 +311,23 @@ internal fun GearPanel(
                             }) { focused ->
                                 LiveText("Background", size = 13.sp, weight = FontWeight.Medium, color = gearText(focused), modifier = Modifier.weight(1f))
                                 LiveText(backgroundColors.firstOrNull { it.second == appearance.backgroundColor }?.first ?: "Transparent", size = 12.sp, color = gearText(focused, dim = true))
+                            }
+                            if (onSubtitleSync != null) {
+                                SubtitleAdjustmentRow(
+                                    label = "Subtitle sync",
+                                    valueLabel = when {
+                                        subtitleSyncMs > 0 -> "Subtitles ${subtitleSyncMs} ms later"
+                                        subtitleSyncMs < 0 -> "Subtitles ${-subtitleSyncMs} ms earlier"
+                                        else -> "In sync"
+                                    },
+                                    value = subtitleSyncMs,
+                                    range = com.nuvio.tv.livetv.player.ChannelSubtitleSync.MIN_MS..com.nuvio.tv.livetv.player.ChannelSubtitleSync.MAX_MS,
+                                    step = com.nuvio.tv.livetv.player.ChannelSubtitleSync.STEP_MS,
+                                    onChange = onSubtitleSync,
+                                )
+                                if (subtitleSyncMs != 0) {
+                                    choice("Reset subtitle sync", false, false) { onSubtitleSync(0) }
+                                }
                             }
                             if (moreSubtitleOptions.isNotEmpty()) {
                                 GearRow(Modifier.fillMaxWidth(), onClick = { showMore = !showMore }) { focused ->

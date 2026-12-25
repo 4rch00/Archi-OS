@@ -80,4 +80,31 @@ class VodDownloadDriveTest {
         assertNotNull(reconnected.saved(episode))
         assertEquals(1, folder.listFiles()!!.size)
     }
+
+    @Test fun partialSurvivesReopeningAndCannotAppendAtTheWrongOffset() {
+        val context = RuntimeEnvironment.getApplication()
+        val manager = shadowOf(context.getSystemService(Context.STORAGE_SERVICE) as StorageManager)
+        val root = temp.newFolder("usb-partial")
+        val folder = File(root, "My movies").also { assertTrue(it.mkdir()) }
+        val drive = StorageVolumeBuilder("disk2", root, "USB", Process.myUserHandle(), Environment.MEDIA_MOUNTED)
+            .setIsPrimary(false).setIsRemovable(true).setFsUuid("1234-5679").build()
+        manager.addStorageVolume(drive)
+        val target = VodDownloadFolder(DriveFolders.Saved("1234-5679", folder.name).id, "USB / My movies")
+        val movie = SavedVod(VodDownload(UUID.randomUUID().toString(), "Movie"), "movie:fixture:partial", null, null, null, target, "mp4")
+        val files = VodDownloadFiles(context, target.id)
+        val part = files.createPart(movie)
+        try {
+            files.output(part).use { it.write(byteArrayOf(1, 2, 3)) }
+            val reopened = VodDownloadFiles(context, target.id)
+            assertEquals(part, reopened.partial(movie))
+            assertEquals(3L, reopened.resumeOffset(part))
+            assertThrows(VodDownloadError::class.java) { reopened.append(part, 2).close() }
+            reopened.append(part, 3).use { it.write(byteArrayOf(4, 5)) }
+            assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5), File(checkNotNull(part.path)).readBytes())
+            assertNull(reopened.saved(movie))
+        } finally {
+            files.clean(movie, includeSaved = false)
+        }
+        assertNull(files.partial(movie))
+    }
 }

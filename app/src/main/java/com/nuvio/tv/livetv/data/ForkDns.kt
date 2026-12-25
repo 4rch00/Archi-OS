@@ -113,10 +113,11 @@ object ForkDns {
     /** The servers a playlist's channels play from, so playback gets the retry for them too. */
     fun addProviderHosts(channels: List<LiveChannel>) {
         if (providerHosts.size >= MAX_PROVIDER_HOSTS) return
-        val seen = HashSet<String>()
+        var previous: String? = null
         for (c in channels) {
-            val host = hostOf(c.url) ?: continue
-            if (seen.add(host)) addProviderHost(host)
+            val host = providerHost(c.streamForHostScan, previous) ?: continue
+            if (host !== previous) addProviderHost(host)
+            previous = host
             if (providerHosts.size >= MAX_PROVIDER_HOSTS) return
         }
     }
@@ -125,12 +126,31 @@ object ForkDns {
         if (providerHosts.size < MAX_PROVIDER_HOSTS) providerHosts.add(host.lowercase())
     }
 
-    private fun hostOf(url: String): String? {
-        val rest = url.substringAfter("://", "")
-        if (rest.isEmpty()) return null
-        val authority = rest.substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@')
-        val host = if (authority.startsWith("[")) authority.substringBefore(']') + "]" else authority.substringBefore(':')
-        return host.lowercase().takeIf { it.isNotEmpty() }
+    // Read only the authority. A compact link's toString() would decode the whole
+    // stream path and credentials again for every channel during cold start.
+    internal fun providerHost(url: CharSequence, previous: String? = null): String? {
+        val scheme = url.indexOf("://")
+        if (scheme < 0) return null
+        var start = scheme + 3
+        var end = start
+        while (end < url.length) {
+            when (url[end]) {
+                '/', '?', '#' -> break
+                '@' -> start = end + 1
+            }
+            end++
+        }
+        if (start >= end) return null
+        var stop = start
+        if (url[start] == '[') {
+            while (stop < end && url[stop] != ']') stop++
+            if (stop == end) return null
+            stop++
+        } else while (stop < end && url[stop] != ':') stop++
+        if (stop == start) return null
+        if (previous != null && previous.length == stop - start &&
+            url.regionMatches(start, previous, 0, previous.length, ignoreCase = true)) return previous
+        return buildString(stop - start) { for (i in start until stop) append(url[i]) }.lowercase()
     }
 
     private fun lookup(retryFor: (String) -> Boolean): Dns = ForkDnsLookup(

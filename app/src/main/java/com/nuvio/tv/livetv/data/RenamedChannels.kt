@@ -23,22 +23,38 @@ internal object RenamedChannels {
         lost: Collection<String>,
         now: List<LiveChannel>,
         links: Map<String, String>,
-        onlyNew: Boolean
+        onlyNew: Boolean,
+        previous: List<LiveChannel>? = null
     ): Map<String, String> {
         if (lost.isEmpty()) return emptyMap()
         val sources = lost.mapTo(HashSet()) { it.substringBefore('|') }
+        // Index only values a missing key could match. Keep at most two hits to detect ambiguity.
+        val wantedLinks = HashSet<String>()
+        val wantedIds = HashSet<String>()
+        val wantedNames = HashSet<String>()
+        for (old in lost) {
+            links[old]?.let { wantedLinks.add(it) }
+            val rest = old.substringAfter('|', "")
+            wantedIds.add(rest.substringBefore('|').trim().lowercase())
+            wantedNames.add(rest.substringAfter('|', "").replace(DUPLICATE, "").trim().lowercase())
+        }
+        val existing = if (onlyNew && !previous.isNullOrEmpty())
+            previous.asSequence().filter { it.sourceId in sources }.mapTo(HashSet()) { it.key }
+        else links.keys
         val byLink = HashMap<String, MutableList<LiveChannel>>()
         val byTvgId = HashMap<String, MutableList<LiveChannel>>()
         val byTvgName = HashMap<String, MutableList<LiveChannel>>()
-        for (c in now) {
-            if (c.sourceId !in sources || (onlyNew && c.key in links)) continue
-            byLink.getOrPut(c.sourceId + "\n" + c.url) { ArrayList(1) } += c
-            c.tvgId?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-                ?.let { byTvgId.getOrPut(c.sourceId + "\n" + it) { ArrayList(1) } += c }
-            c.tvgName?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-                ?.let { byTvgName.getOrPut(c.sourceId + "\n" + it) { ArrayList(1) } += c }
+        fun record(index: MutableMap<String, MutableList<LiveChannel>>, value: String?, wanted: Set<String>, c: LiveChannel) {
+            if (value.isNullOrEmpty() || value !in wanted) return
+            val hits = index.getOrPut(c.sourceId + "\n" + value) { ArrayList(1) }
+            if (hits.size < 2) hits.add(c)
         }
-        if (byLink.isEmpty()) return emptyMap()
+        for (c in now) {
+            if (c.sourceId !in sources || (onlyNew && c.key in existing)) continue
+            if (wantedLinks.isNotEmpty()) record(byLink, c.url, wantedLinks, c)
+            record(byTvgId, c.tvgId?.trim()?.lowercase(), wantedIds, c)
+            record(byTvgName, c.tvgName?.trim()?.lowercase(), wantedNames, c)
+        }
         val taken = HashSet<String>()
         val out = LinkedHashMap<String, String>()
         for (old in lost) {
