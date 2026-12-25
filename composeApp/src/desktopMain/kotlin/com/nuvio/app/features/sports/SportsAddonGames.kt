@@ -43,7 +43,7 @@ internal object SportsAddonGames {
             catalogs.map { catalog ->
                 async {
                     // One addon that fails must not stop the others.
-                    runCatching { IptvAddonChannels.load(sourceOf(catalog, saved)) }.getOrDefault(emptyList())
+                    runCatching { IptvAddonChannels.load(sourceOf(catalog, saved), canWait = true) }.getOrDefault(emptyList())
                 }
             }.awaitAll().flatten()
         }

@@ -1,8 +1,12 @@
 package com.nuvio.app.features.iptv
 
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class IptvAddonChannelsTest {
     @Test
@@ -108,5 +112,47 @@ class IptvAddonChannelsTest {
     fun `the addon address drops the manifest suffix in any letter case and keeps the query`() {
         assertEquals("https://addon.example", IptvAddonChannels.addonBaseUrl("https://addon.example/Manifest.json"))
         assertEquals("https://addon.example/cfg?x=1", IptvAddonChannels.addonBaseUrl(" https://addon.example/cfg/manifest.json?x=1 "))
+    }
+
+    /** An add-on with 40 genres of [perGenre] channels, answering at most [pageSize] at a time. */
+    private class FakeAddon(private val perGenre: (Int) -> Int, private val pageSize: Int, private val featuredOnly: Boolean = false) {
+        val genres = (1..40).map { "G$it" }
+        val all = genres.flatMapIndexed { g, name ->
+            (1..perGenre(g)).map { IptvAddonChannels.CatalogMeta(id = "$name-$it", name = "$name $it", genres = JsonArray(listOf(JsonPrimitive(name)))) }
+        }
+        var requests = 0
+        val pager = IptvAddonChannels.CatalogPager { genre, skip ->
+            synchronized(this) { requests++ }
+            val from = when {
+                genre.isNotEmpty() -> all.filter { it.id.startsWith("$genre-") }
+                featuredOnly -> all.filter { it.id.endsWith("-1") }
+                else -> all
+            }
+            from.drop(skip).take(pageSize)
+        }
+    }
+
+    @Test
+    fun `a list whose entries name their genres is read at once and completely`() = runBlocking {
+        val addon = FakeAddon({ 500 }, pageSize = 2_000)
+        val read = addon.pager.readWithoutGenres(addon.genres)
+        assertEquals(addon.all.map { it.id }.toSet(), read?.map { it.second.id }?.toSet())
+        assertEquals("G1", read?.first()?.first)
+        assertTrue(addon.requests < 20, "requests: ${addon.requests}")
+    }
+
+    @Test
+    fun `an answer that only shows some channels per genre is not taken for the whole list`() = runBlocking {
+        val addon = FakeAddon({ 500 }, pageSize = 2_000, featuredOnly = true)
+        assertNull(addon.pager.readWithoutGenres(addon.genres))
+    }
+
+    @Test
+    fun `reading by genre skips the empty last pages and misses nothing`() = runBlocking {
+        val addon = FakeAddon({ if (it == 0) 450 else 30 }, pageSize = 200)
+        val ids = addon.genres.flatMap { addon.pager.read(it) }.map { it.id }
+        assertEquals(addon.all.map { it.id }, ids)
+        // 3 pages for the big genre and one for each other; before, every genre cost one more.
+        assertEquals(42, addon.requests)
     }
 }

@@ -11,11 +11,17 @@ import java.time.Instant
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -47,29 +53,66 @@ internal object IptvAddonChannels {
     /** Channels read so far are shown at most this often while a long list is still loading. */
     private const val PARTIAL_INTERVAL_MS = 3_000L
     /**
-     * Background requests (lists and guides) to add-on servers per minute, shared by every list and guide
-     * loading at once. PenguPlay answers at most 15 a minute; the TV app keeps to 12 (AddonChannels).
-     * Tuning a channel never waits here.
+     * Background requests (lists and guides) per minute to one add-on server. PenguPlay answers at most 15
+     * a minute; the TV app keeps to 12 (AddonChannels). Servers without a known limit get more, until one
+     * says "too many" (HTTP 429): from then on it gets the low rate too. Tuning a channel never waits here.
      */
-    private const val BACKGROUND_PER_MINUTE = 12
-    private val paceLock = Mutex()
-    private val paceTimes = ArrayDeque<Long>()
+    private const val SLOW_PER_MINUTE = 12
+    private const val FAST_PER_MINUTE = 90
+    private const val SLOW_SERVER = "pengu"
+    /** Genres of one list read at the same time. */
+    private const val LIST_PARALLELISM = 4
+    /** How long a guide read for one list serves the other lists of the same add-on. */
+    private const val GUIDE_REUSE_MS = 10 * 60_000L
 
-    /** Waits until one more background request fits in the minute's budget, then counts it. */
-    private suspend fun paceAddonRequest() {
+    private class ServerPace(@Volatile var perMinute: Int) {
+        val lock = Mutex()
+        val times = ArrayDeque<Long>()
+    }
+
+    private val paces = ConcurrentHashMap<String, ServerPace>()
+    /** Live TV lists being read now; scans that can wait (Sports) let them go first. */
+    private val listsLoading = AtomicInteger()
+
+    private fun paceFor(url: String): ServerPace {
+        val host = url.substringAfter("://").substringBefore('/').lowercase()
+        return paces.getOrPut(host) { ServerPace(if (SLOW_SERVER in host) SLOW_PER_MINUTE else FAST_PER_MINUTE) }
+    }
+
+    /** Waits until one more background request fits in that server's minute, then counts it. */
+    private suspend fun paceAddonRequest(url: String, canWait: Boolean) {
+        while (canWait && listsLoading.get() > 0) delay(1_000)
+        val pace = paceFor(url)
         while (true) {
-            val waitMs = paceLock.withLock {
+            val waitMs = pace.lock.withLock {
                 val now = System.currentTimeMillis()
-                while (paceTimes.isNotEmpty() && now - paceTimes.first() >= 60_000L) paceTimes.removeFirst()
-                if (paceTimes.size < BACKGROUND_PER_MINUTE) {
-                    paceTimes.addLast(now)
+                while (pace.times.isNotEmpty() && now - pace.times.first() >= 60_000L) pace.times.removeFirst()
+                if (pace.times.size < pace.perMinute) {
+                    pace.times.addLast(now)
                     0L
                 } else {
-                    60_000L - (now - paceTimes.first()) + 50L
+                    60_000L - (now - pace.times.first()) + 50L
                 }
             }
             if (waitMs <= 0L) return
             delay(waitMs)
+        }
+    }
+
+    /** One paced background request. A server that says "too many" is asked again, slower. */
+    private suspend fun fetchPaced(url: String, canWait: Boolean = false): String {
+        var attempt = 0
+        while (true) {
+            paceAddonRequest(url, canWait)
+            try {
+                return fetchAddonResponseText(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (++attempt > 2 || "429" !in e.message.orEmpty()) throw e
+                paceFor(url).perMinute = SLOW_PER_MINUTE
+                delay(15_000L * attempt)
+            }
         }
     }
 
@@ -149,6 +192,21 @@ internal object IptvAddonChannels {
         source: IptvSource,
         onPartial: (List<LiveChannel>) -> Unit = {},
         onFraction: (Float) -> Unit = {},
+        canWait: Boolean = false,
+    ): List<LiveChannel> {
+        if (!canWait) listsLoading.incrementAndGet()
+        try {
+            return readList(source, onPartial, onFraction, canWait)
+        } finally {
+            if (!canWait) listsLoading.decrementAndGet()
+        }
+    }
+
+    private suspend fun readList(
+        source: IptvSource,
+        onPartial: (List<LiveChannel>) -> Unit,
+        onFraction: (Float) -> Unit,
+        canWait: Boolean,
     ): List<LiveChannel> {
         // The installed addons load in the background, and nothing else loads them on the Live TV page
         // at start-up. Start them here and wait until this addon has settled: its manifest is in, it
@@ -198,7 +256,7 @@ internal object IptvAddonChannels {
             ?: error("This Live TV catalog is no longer in the addon.")
         OneTubeDebugLog.line("iptv-addon [${source.name}] catalog=${catalog.id} (${catalog.name}) type=${catalog.type}")
         val type = liveType(catalog.type)
-        val metas = readCatalogPages(addon.manifestUrl, type, catalog, onFraction) { soFar ->
+        val metas = readCatalogPages(addon.manifestUrl, type, catalog, canWait, onFraction) { soFar ->
             onPartial(channelsOf(source, catalog, type, soFar))
         }
         OneTubeDebugLog.line("iptv-addon [${source.name}] metas=${metas.size}")
@@ -248,65 +306,162 @@ internal object IptvAddonChannels {
     }
 
     /**
-     * Every channel of one list, read the way the TV app reads it (AddonChannels.readAll): once per genre the
-     * catalog offers (once without a genre when it offers none), page by page with "skip", and with a "limit"
-     * when the catalog takes one. Without this an add-on answers with its first page only (PenguPlay: 200).
-     * Each channel comes with the genre it was read under ("" when none). A later page that fails keeps the
-     * channels read before it.
+     * Every channel of one list: once per genre the catalog offers (once without a genre when it offers
+     * none), page by page with "skip", and with a "limit" when the catalog takes one. Without this an add-on
+     * answers with its first page only (PenguPlay: 200). Each channel comes with the genre it was read under
+     * ("" when none). A later page that fails keeps the channels read before it.
+     *
+     * Every request counts against the server's limit, so two kinds are saved: the empty page after a page
+     * that was clearly the last ([CatalogPager]), and, where the add-on can, the reading per genre
+     * ([readWithoutGenres]).
      */
     private suspend fun readCatalogPages(
         manifestUrl: String,
         type: String,
         catalog: AddonCatalog,
+        canWait: Boolean,
         onFraction: (Float) -> Unit,
         onPartial: (List<Pair<String, CatalogMeta>>) -> Unit,
     ): List<Pair<String, CatalogMeta>> {
         val limit = if (catalog.extra.any { it.name.equals("limit", true) }) LIST_PAGE_LIMIT else null
-        val genres = catalog.extra.firstOrNull { it.name.equals("genre", true) }?.options
-            ?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
-        OneTubeDebugLog.line("iptv-addon list [${catalog.id}] genres=${genres.size} limit=${limit ?: "none"}")
-        val out = ArrayList<Pair<String, CatalogMeta>>()
+        val genreExtra = catalog.extra.firstOrNull { it.name.equals("genre", true) }
+        val genres = genreExtra?.options?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
+        val startedAt = System.currentTimeMillis()
+        val requests = AtomicInteger()
+        val pager = CatalogPager { genre, skip ->
+            val parts = buildList {
+                if (genre.isNotEmpty()) add("genre=" + URLEncoder.encode(genre, "UTF-8").replace("+", "%20"))
+                if (skip > 0 || limit != null) add("skip=$skip")
+                limit?.let { add("limit=$it") }
+            }
+            val extra = parts.joinToString("&").takeIf { it.isNotEmpty() }
+            requests.incrementAndGet()
+            parseCatalogMetas(fetchPaced(buildAddonResourceUrl(manifestUrl, "catalog", type, catalog.id, extra), canWait))
+        }
+        fun done(how: String, count: Int) = OneTubeDebugLog.line(
+            "iptv-addon list [${catalog.id}] $how: $count channels, genres=${genres.size} limit=${limit ?: "none"} " +
+                "requests=${requests.get()} in ${(System.currentTimeMillis() - startedAt) / 1000}s",
+        )
+
+        if (genres.size > 3 && genreExtra?.isRequired != true) {
+            pager.readWithoutGenres(genres)?.let {
+                done("read at once", it.size)
+                return it
+            }
+        }
+
         val wanted = genres.ifEmpty { listOf("") }
+        val read = arrayOfNulls<List<CatalogMeta>>(wanted.size)
+        val lock = Any()
         var shownAtMs = 0L
-        for ((index, genre) in wanted.withIndex()) {
-            if (out.size >= MAX_LIST_CHANNELS) break
-            onFraction(index.toFloat() / wanted.size)
-            val seen = HashSet<String>()
-            var skip = 0
-            for (page in 0 until MAX_LIST_PAGES) {
-                val parts = buildList {
-                    if (genre.isNotEmpty()) add("genre=" + URLEncoder.encode(genre, "UTF-8").replace("+", "%20"))
-                    if (skip > 0 || limit != null) add("skip=$skip")
-                    limit?.let { add("limit=$it") }
+        fun soFar(): List<Pair<String, CatalogMeta>> = synchronized(lock) {
+            read.flatMapIndexed { index, metas -> metas.orEmpty().map { wanted[index] to it } }.take(MAX_LIST_CHANNELS)
+        }
+        val gate = Semaphore(LIST_PARALLELISM)
+        coroutineScope {
+            wanted.forEachIndexed { index, genre ->
+                launch {
+                    gate.withPermit {
+                        if (synchronized(lock) { read.sumOf { it?.size ?: 0 } } >= MAX_LIST_CHANNELS) return@withPermit
+                        pager.read(genre) { metas ->
+                            val show = synchronized(lock) {
+                                read[index] = metas
+                                val now = System.currentTimeMillis()
+                                (now - shownAtMs >= PARTIAL_INTERVAL_MS).also { if (it) shownAtMs = now }
+                            }
+                            if (show) onPartial(soFar())
+                        }
+                        onFraction(synchronized(lock) { read.count { it != null } }.toFloat() / wanted.size)
+                    }
                 }
-                val extra = parts.joinToString("&").takeIf { it.isNotEmpty() }
-                val url = buildAddonResourceUrl(manifestUrl, "catalog", type, catalog.id, extra)
-                paceAddonRequest()
+            }
+        }
+        return soFar().also { done("read by genre", it.size) }
+    }
+
+    /** Reads the pages of one catalog. [fetch] gets a genre ("" for none) and how many entries to skip. */
+    internal class CatalogPager(private val fetch: suspend (genre: String, skip: Int) -> List<CatalogMeta>) {
+        /**
+         * The fullest page seen. A page the server cut off is about that full, so one with less than half
+         * of it is the last. Not "any less": some add-ons drop a few entries of a page after cutting it.
+         */
+        private val fullPage = AtomicInteger()
+
+        /** Every entry of one genre. [onPage] gets all entries so far, also for a genre without any. */
+        suspend fun read(
+            genre: String,
+            maxPages: Int = MAX_LIST_PAGES,
+            onPage: (List<CatalogMeta>) -> Unit = {},
+        ): List<CatalogMeta> {
+            val out = LinkedHashMap<String, CatalogMeta>()
+            var skip = 0
+            for (page in 0 until maxPages) {
                 val metas = try {
-                    parseCatalogMetas(fetchAddonResponseText(url))
+                    fetch(genre, skip)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     if (page == 0) throw e
-                    OneTubeDebugLog.line("iptv-addon list [${catalog.id}] genre='$genre' page ${page + 1} failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(160)}; kept the channels before it")
+                    OneTubeDebugLog.line("iptv-addon genre='$genre' page ${page + 1} failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(160)}; kept the channels before it")
                     break
                 }
-                var added = 0
-                for (meta in metas) {
-                    if (!seen.add(meta.id)) continue
-                    out += genre to meta
-                    added++
-                }
-                val nowMs = System.currentTimeMillis()
-                if (added > 0 && nowMs - shownAtMs >= PARTIAL_INTERVAL_MS) {
-                    shownAtMs = nowMs
-                    onPartial(out)
-                }
-                if (metas.isEmpty() || added == 0 || out.size >= MAX_LIST_CHANNELS) break
+                val before = out.size
+                metas.forEach { out.putIfAbsent(it.id, it) }
+                onPage(out.values.toList())
+                val full = fullPage.getAndUpdate { maxOf(it, metas.size) }
+                if (metas.size * 2 < full || out.size == before || out.size >= MAX_LIST_CHANNELS) break
                 skip += metas.size
             }
+            return out.values.toList()
         }
-        return out
+
+        /**
+         * The whole list in one go, for add-ons whose entries name their own genres. Null when the answer
+         * is not provably the whole list, so it is read by genre instead: every genre on offer must
+         * appear, and two genres read on their own must hold nothing that is missing here.
+         */
+        suspend fun readWithoutGenres(genres: List<String>): List<Pair<String, CatalogMeta>>? {
+            // Not worth more requests than half of what reading by genre costs at least.
+            val maxPages = (genres.size / 2).coerceAtLeast(2)
+            val byName = genres.associateBy { it.lowercase() }
+            val order = genres.withIndex().associate { it.value to it.index }
+            try {
+                val first = fetch("", 0)
+                if (first.isEmpty() || first.none { it.genreNames().any { g -> g.lowercase() in byName } }) return null
+                var pages = 1
+                val all = LinkedHashMap<String, CatalogMeta>()
+                first.forEach { all.putIfAbsent(it.id, it) }
+                var full = first.size
+                var last = first
+                while (true) {
+                    if (last.size * 2 < full) break
+                    if (pages >= maxPages) return null
+                    last = fetch("", all.size)
+                    pages++
+                    full = maxOf(full, last.size)
+                    val before = all.size
+                    last.forEach { all.putIfAbsent(it.id, it) }
+                    if (all.size == before) break
+                }
+                val grouped = all.values.map { meta ->
+                    // The genre it would have been read under first.
+                    val genre = meta.genreNames().mapNotNull { byName[it.lowercase()] }.minByOrNull { order.getValue(it) }
+                    (genre ?: return null) to meta
+                }
+                if (grouped.mapTo(HashSet()) { it.first }.size < genres.size) return null
+                for (genre in listOf(genres.first(), genres.last())) {
+                    if (fetch(genre, 0).any { it.id !in all }) return null
+                }
+                return grouped.sortedBy { order.getValue(it.first) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return null
+            }
+        }
+
+        private fun CatalogMeta.genreNames(): List<String> =
+            genres.orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty) }
     }
 
     /** The first genre an item lists itself under (the TV app's "genres" of a meta), if any. */
@@ -356,8 +511,12 @@ internal object IptvAddonChannels {
         // The TV's window: from yesterday (or the past-hours setting, when shorter) up to the future-days setting.
         val fromMs = maxOf(now - settings.epgPastHours * 3_600_000L, now - dayMs)
         val toMs = now + settings.epgFutureDays * dayMs
+        // Every list of one add-on has the same guide: read it once, not once per list.
+        val guideKey = "${addonBaseUrl(addon.manifestUrl)}|${guideCatalog.id}|${settings.epgPastHours}|${settings.epgFutureDays}"
+        lastGuide?.takeIf { it.key == guideKey && now - it.readAtMs < GUIDE_REUSE_MS }?.let { return it.programsFor(channels) }
         val byId = HashMap<String, MutableList<EpgProgram>>()
         val byName = HashMap<String, MutableList<EpgProgram>>()
+        var fullPage = 0
         val limit = if (guideCatalog.extra.any { it.name.equals("limit", true) }) GUIDE_PAGE_LIMIT else null
         var pages = 0
         var days = 0
@@ -369,16 +528,17 @@ internal object IptvAddonChannels {
             val guideIds = HashSet<String>()
             var skip = 0
             for (page in 0 until MAX_GUIDE_PAGES) {
-                paceAddonRequest()
                 val extra = buildString {
                     append("date=").append(day)
                     if (skip > 0 || limit != null) append("&skip=").append(skip)
                     limit?.let { append("&limit=").append(it) }
                 }
                 val text = try {
-                    fetchAddonResponseText(
+                    fetchPaced(
                         buildAddonResourceUrl(addon.manifestUrl, "catalog", liveType(guideCatalog.type), guideCatalog.id, extra),
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     OneTubeDebugLog.line("iptv-addon guide [${source.name}] $day page ${page + 1} failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(160)}")
                     break
@@ -393,6 +553,9 @@ internal object IptvAddonChannels {
                     byId.getOrPut(gc.id) { ArrayList() } += gc.programs
                     byName.getOrPut(nameKey(gc.name)) { ArrayList() } += gc.programs
                 }
+                // Far from a full page: that was the day's last one (see CatalogPager).
+                if (guideChannels.size * 2 < fullPage) break
+                fullPage = maxOf(fullPage, guideChannels.size)
                 skip += guideChannels.size
             }
             val added = byId.values.sumOf { it.size } - before
@@ -405,12 +568,25 @@ internal object IptvAddonChannels {
             d += dayMs
             days++
         }
-        val result = channels.mapNotNull { channel ->
+        val guide = AddonGuide(guideKey, now, byId, byName)
+        if (byId.isNotEmpty()) lastGuide = guide
+        val result = guide.programsFor(channels)
+        OneTubeDebugLog.line("iptv-addon guide [${source.name}] days=$days pages=$pages in ${(System.currentTimeMillis() - now) / 1000}s, programmes for ${result.size} of ${channels.size} channels")
+        return result
+    }
+
+    @Volatile private var lastGuide: AddonGuide? = null
+
+    private class AddonGuide(
+        val key: String,
+        val readAtMs: Long,
+        private val byId: Map<String, List<EpgProgram>>,
+        private val byName: Map<String, List<EpgProgram>>,
+    ) {
+        fun programsFor(channels: List<LiveChannel>): Map<String, List<EpgProgram>> = channels.mapNotNull { channel ->
             val found = channel.addonItemId?.let(byId::get) ?: byName[nameKey(channel.name)] ?: return@mapNotNull null
             channel.key to found.sortedBy { it.startMs }
         }.toMap()
-        OneTubeDebugLog.line("iptv-addon guide [${source.name}] days=$days pages=$pages programmes for ${result.size} of ${channels.size} channels")
-        return result
     }
 
     /** One channel of a guide list page, with its programmes. */

@@ -27,6 +27,13 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 
+/** What is still good from the last load when only some sources changed: add-on lists, which are slow to read. */
+internal class IptvReuse(
+    /** Source id -> its channels. */
+    val channels: Map<String, List<LiveChannel>> = emptyMap(),
+    val programs: Map<String, List<EpgProgram>> = emptyMap(),
+)
+
 internal object IptvLoader {
     private const val MAX_REDIRECTS = 8
 
@@ -66,6 +73,7 @@ internal object IptvLoader {
         onProgress: (IptvLoadProgress) -> Unit = {},
         onPlaylistsReady: (IptvGuide) -> Unit = {},
         onAllPlaylistsRead: suspend (IptvGuide) -> Unit = {},
+        reuse: IptvReuse = IptvReuse(),
         guideFromMs: Long = System.currentTimeMillis() - 7L * 86_400_000,
         guideUntilMs: Long = System.currentTimeMillis() + 7L * 86_400_000,
     ): IptvGuide = withContext(Dispatchers.IO) {
@@ -208,7 +216,8 @@ internal object IptvLoader {
             orderedSources.mapIndexed { index, source ->
                 async(Dispatchers.IO) {
                     sourceGate.withPermit {
-                        val result = loadSource(
+                        val known = reuse.channels[source.id]
+                        val result = if (known != null) SourceResult(known, emptyList(), emptyList(), emptyList()) else loadSource(
                             source,
                             index,
                             onPartial = { channels ->
@@ -281,7 +290,12 @@ internal object IptvLoader {
             // Add-on channels can carry their own programmes (PenguPlay's guide list, by the day).
             val addonGuide = HashMap<String, List<EpgProgram>>()
             orderedSources.filter { it.kind == "addon" }.forEach { s ->
-                addonGuide += IptvAddonChannels.loadGuide(s, channels.filter { it.sourceId == s.id })
+                val own = channels.filter { it.sourceId == s.id }
+                if (s.id in reuse.channels) {
+                    own.forEach { c -> reuse.programs[c.key]?.let { addonGuide[c.key] = it } }
+                } else {
+                    addonGuide += IptvAddonChannels.loadGuide(s, own)
+                }
             }
             val programs = channels.associate { channel ->
                 val manual = assignments[channel.key]

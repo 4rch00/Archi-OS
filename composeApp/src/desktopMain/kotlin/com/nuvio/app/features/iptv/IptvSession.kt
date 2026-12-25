@@ -37,6 +37,28 @@ internal object IptvSession {
     private var guideWindowKey: String? = null
     /** Bumped when the sources change; a load that started before that reloads when it ends. */
     @Volatile private var sourcesVersion = 0
+    /** What the shown guide was loaded from, once it is complete: source id -> what that source reads. */
+    private var loadedFrom: Map<String, String> = emptyMap()
+    /** The last complete load, kept over a change of sources so unchanged add-on lists are not read again. */
+    private var carried: Carried? = null
+
+    private class Carried(val guide: IptvGuide, val from: Map<String, String>, val loadedAt: Long, val windowKey: String?)
+
+    private fun keysOf(sources: List<IptvSource>) = sources.associate { it.id to IptvLoader.sameSourceKey(it) }
+
+    private fun reusable(sources: List<IptvSource>, window: GuideWindow): IptvReuse {
+        val old = carried ?: return IptvReuse()
+        if (old.windowKey != window.key) return IptvReuse()
+        val maxAge = settingsMaxAgeMs()
+        if (System.currentTimeMillis() - old.loadedAt > maxAge) return IptvReuse()
+        val same = sources.filter { it.kind == "addon" && old.from[it.id] == IptvLoader.sameSourceKey(it) }
+        val names = same.associate { it.id to it.name }
+        val channels = old.guide.channels.filter { it.sourceId in names }
+            .map { if (it.sourceName == names[it.sourceId]) it else it.copy(sourceName = names.getValue(it.sourceId)) }
+            .groupBy { it.sourceId }
+        return IptvReuse(channels, old.guide.programs)
+    }
+
     /** The load in progress, so a change of sources can stop it. */
     private var loadJob: Job? = null
 
@@ -78,6 +100,7 @@ internal object IptvSession {
                 guide = cached.guide
                 lastLoadedAt = cached.savedAtMs
                 guideWindowKey = window.key
+                loadedFrom = if (cached.complete) keysOf(sources) else emptyMap()
                 loadCount += 1
             }
             if (cached == null || !cached.complete || isStale(maxAgeMs)) {
@@ -129,6 +152,7 @@ internal object IptvSession {
                         if (sourcesVersion != startedAt) IptvGuideCache.clear()
                     }
                 },
+                reuse = reusable(sources, window),
                 guideFromMs = window.fromMs,
                 guideUntilMs = window.untilMs,
             )
@@ -147,6 +171,8 @@ internal object IptvSession {
                 if (loaded.channels.isNotEmpty()) {
                     lastLoadedAt = loadedAt
                     guideWindowKey = window.key
+                    loadedFrom = keysOf(sources)
+                    carried = null
                     loadCount += 1
                     IptvGuideCache.save(sources, window.key, loaded, loadedAt)
                 } else {
@@ -209,6 +235,9 @@ internal object IptvSession {
     /** Sources changed: drop the in-memory and on-disk cache. */
     fun invalidate() {
         sourcesVersion++
+        // A change during a load keeps what was carried before it.
+        if (loadedFrom.isNotEmpty() && hasData) carried = Carried(guide, loadedFrom, lastLoadedAt, guideWindowKey)
+        loadedFrom = emptyMap()
         // The load in progress is for the old sources: stop it, so the new sources load at once.
         loadJob?.cancel()
         loadJob = null
