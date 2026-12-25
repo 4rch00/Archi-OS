@@ -63,6 +63,11 @@ class IptvGuideCacheTest {
             assertNotNull(loaded)
             assertEquals(1234L, loaded.savedAtMs)
             assertEquals(guide, loaded.guide)
+            assertTrue(loaded.complete)
+
+            // Channels saved before their guide was ready are marked, so the guide still gets loaded.
+            assertTrue(IptvGuideCache.save(listOf(source), "24:1", guide, savedAtMs = 1234L, complete = false))
+            assertEquals(false, IptvGuideCache.load(listOf(source), "24:1")?.complete)
 
             assertNull(IptvGuideCache.load(listOf(source), "48:2"))
             assertNull(IptvGuideCache.load(listOf(source.copy(url = "http://example.com/other.m3u")), "24:1"))

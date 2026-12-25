@@ -90,3 +90,14 @@ jobs:
           path: composeApp/build/compose/release-msis/*.msi
           if-no-files-found: error
           retention-days: 14
+
+      # After the upload, so a failing test never costs the installer.
+      - name: Test the Live TV list
+        shell: pwsh
+        run: |
+          & .\gradlew.bat :composeApp:desktopTest `
+            "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
+            --tests "*IptvGuideCacheTest" --tests "*IptvSessionTest" `
+            --tests "*IptvLoaderTest" --tests "*IptvAddonChannelsTest" `
+            --no-configuration-cache --no-daemon
+          exit $LASTEXITCODE

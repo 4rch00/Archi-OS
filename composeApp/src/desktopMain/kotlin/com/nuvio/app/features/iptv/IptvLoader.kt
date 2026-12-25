@@ -65,6 +65,7 @@ internal object IptvLoader {
         sources: List<IptvSource>,
         onProgress: (IptvLoadProgress) -> Unit = {},
         onPlaylistsReady: (IptvGuide) -> Unit = {},
+        onAllPlaylistsRead: suspend (IptvGuide) -> Unit = {},
         guideFromMs: Long = System.currentTimeMillis() - 7L * 86_400_000,
         guideUntilMs: Long = System.currentTimeMillis() + 7L * 86_400_000,
     ): IptvGuide = withContext(Dispatchers.IO) {
@@ -113,8 +114,8 @@ internal object IptvLoader {
 
         // Publish everything usable so far: finished sources plus the quick
         // Xtream previews of sources still downloading their full playlist.
-        fun publish() {
-            val guide = synchronized(lock) {
+        fun channelsSoFar(): IptvGuide =
+            synchronized(lock) {
                 val ch = ArrayList<LiveChannel>()
                 val mv = ArrayList<VodItem>()
                 val errs = ArrayList<String>()
@@ -135,8 +136,8 @@ internal object IptvLoader {
                     movies = mv.sortedWith(compareBy(VodItem::sourceName, VodItem::group, VodItem::name)),
                 )
             }
-            onPlaylistsReady(guide)
-        }
+
+        fun publish() = onPlaylistsReady(channelsSoFar())
 
         reportPlaylists(if (orderedSources.isEmpty()) "No sources" else "${orderedSources.first().name} · 1 of $sourceCount")
 
@@ -207,7 +208,16 @@ internal object IptvLoader {
             orderedSources.mapIndexed { index, source ->
                 async(Dispatchers.IO) {
                     sourceGate.withPermit {
-                        val result = loadSource(source, index) { within ->
+                        val result = loadSource(
+                            source,
+                            index,
+                            onPartial = { channels ->
+                                // An add-on list is read page by page at a slow pace: show what is there.
+                                synchronized(lock) { previews[index] = channels }
+                                publish()
+                                reportPlaylists("${source.name} · ${index + 1} of $sourceCount")
+                            },
+                        ) { within ->
                             synchronized(lock) { fractions[index] = within }
                             reportPlaylists("${source.name} · ${index + 1} of $sourceCount")
                         }
@@ -222,6 +232,7 @@ internal object IptvLoader {
                     }
                 }
             }.awaitAll()
+            onAllPlaylistsRead(channelsSoFar())
 
             // Assemble the final guide.
             val channels = ArrayList<LiveChannel>()
@@ -340,10 +351,14 @@ internal object IptvLoader {
     }
 
     /** Reads an addon catalog as channels. Streams are looked up when a channel is opened. Never throws. */
-    private suspend fun loadAddonSource(source: IptvSource, onFraction: (Float) -> Unit): SourceResult {
+    private suspend fun loadAddonSource(
+        source: IptvSource,
+        onPartial: (List<LiveChannel>) -> Unit,
+        onFraction: (Float) -> Unit,
+    ): SourceResult {
         onFraction(0f)
         return try {
-            val channels = IptvAddonChannels.load(source)
+            val channels = IptvAddonChannels.load(source, onPartial, onFraction)
             onFraction(1f)
             SourceResult(
                 channels,
@@ -361,9 +376,10 @@ internal object IptvLoader {
     private suspend fun loadSource(
         source: IptvSource,
         sourceIndex: Int,
+        onPartial: (List<LiveChannel>) -> Unit,
         onFraction: (Float) -> Unit,
     ): SourceResult {
-        if (source.kind == "addon") return loadAddonSource(source, onFraction)
+        if (source.kind == "addon") return loadAddonSource(source, onPartial, onFraction)
         val playlistUrl = try {
             if (source.kind == "xtream") xtreamUrl(source, "get.php", "type=m3u_plus&output=ts") else source.url
         } catch (e: Exception) {

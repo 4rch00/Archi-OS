@@ -17,6 +17,8 @@ import kotlinx.serialization.json.Json
 internal data class CachedIptvGuide(
     val guide: IptvGuide,
     val savedAtMs: Long,
+    /** False when only the channels were ready: they can be shown, but the guide still has to load. */
+    val complete: Boolean = true,
 )
 
 /**
@@ -50,7 +52,7 @@ internal object IptvGuideCache {
             if (cached.version != CacheVersion) return@runCatching null
             if (cached.windowKey != windowKey) return@runCatching null
             if (cached.sourceFingerprint != fingerprint(sources)) return@runCatching null
-            CachedIptvGuide(cached.guide, cached.savedAtMs)
+            CachedIptvGuide(cached.guide, cached.savedAtMs, cached.complete)
         }.getOrNull()
     }
 
@@ -59,6 +61,7 @@ internal object IptvGuideCache {
         windowKey: String,
         guide: IptvGuide,
         savedAtMs: Long = System.currentTimeMillis(),
+        complete: Boolean = true,
     ): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val file = path()
@@ -72,6 +75,7 @@ internal object IptvGuideCache {
                     windowKey = windowKey,
                     savedAtMs = savedAtMs,
                     guide = guide,
+                    complete = complete,
                 ),
             )
             GZIPOutputStream(Files.newOutputStream(temp)).bufferedWriter(Charsets.UTF_8).use {
@@ -114,5 +118,7 @@ internal object IptvGuideCache {
         val windowKey: String = "",
         val savedAtMs: Long,
         val guide: IptvGuide,
+        /** Missing in caches written before this field, which were only saved when finished. */
+        val complete: Boolean = true,
     )
 }

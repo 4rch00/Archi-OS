@@ -44,6 +44,8 @@ internal object IptvAddonChannels {
     private const val LIST_PAGE_LIMIT = 2_000
     private const val MAX_LIST_PAGES = 150
     private const val MAX_LIST_CHANNELS = 30_000
+    /** Channels read so far are shown at most this often while a long list is still loading. */
+    private const val PARTIAL_INTERVAL_MS = 3_000L
     /**
      * Background requests (lists and guides) to add-on servers per minute, shared by every list and guide
      * loading at once. PenguPlay answers at most 15 a minute; the TV app keeps to 12 (AddonChannels).
@@ -139,8 +141,15 @@ internal object IptvAddonChannels {
                     }
             }
 
-    /** Reads the catalog of an addon source as channels. Throws when the addon is not installed. */
-    suspend fun load(source: IptvSource): List<LiveChannel> {
+    /**
+     * Reads the catalog of an addon source as channels. Throws when the addon is not installed.
+     * [onPartial] gets the channels read so far while more pages follow, [onFraction] how far it is.
+     */
+    suspend fun load(
+        source: IptvSource,
+        onPartial: (List<LiveChannel>) -> Unit = {},
+        onFraction: (Float) -> Unit = {},
+    ): List<LiveChannel> {
         // The installed addons load in the background, and nothing else loads them on the Live TV page
         // at start-up. Start them here and wait until this addon has settled: its manifest is in, it
         // failed, or it is turned off. An addon that is not in the list yet (its account is still
@@ -189,8 +198,20 @@ internal object IptvAddonChannels {
             ?: error("This Live TV catalog is no longer in the addon.")
         OneTubeDebugLog.line("iptv-addon [${source.name}] catalog=${catalog.id} (${catalog.name}) type=${catalog.type}")
         val type = liveType(catalog.type)
-        val metas = readCatalogPages(addon.manifestUrl, type, catalog)
+        val metas = readCatalogPages(addon.manifestUrl, type, catalog, onFraction) { soFar ->
+            onPartial(channelsOf(source, catalog, type, soFar))
+        }
         OneTubeDebugLog.line("iptv-addon [${source.name}] metas=${metas.size}")
+        return channelsOf(source, catalog, type, metas)
+    }
+
+    /** The channels of the catalog entries read; the same entries always give the same keys. */
+    private fun channelsOf(
+        source: IptvSource,
+        catalog: AddonCatalog,
+        type: String,
+        metas: List<Pair<String, CatalogMeta>>,
+    ): List<LiveChannel> {
         val fallbackGroup = source.name.substringAfter(" · ", source.name)
         val seen = HashSet<String>()
         var number = 0
@@ -237,14 +258,19 @@ internal object IptvAddonChannels {
         manifestUrl: String,
         type: String,
         catalog: AddonCatalog,
+        onFraction: (Float) -> Unit,
+        onPartial: (List<Pair<String, CatalogMeta>>) -> Unit,
     ): List<Pair<String, CatalogMeta>> {
         val limit = if (catalog.extra.any { it.name.equals("limit", true) }) LIST_PAGE_LIMIT else null
         val genres = catalog.extra.firstOrNull { it.name.equals("genre", true) }?.options
             ?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
         OneTubeDebugLog.line("iptv-addon list [${catalog.id}] genres=${genres.size} limit=${limit ?: "none"}")
         val out = ArrayList<Pair<String, CatalogMeta>>()
-        for (genre in genres.ifEmpty { listOf("") }) {
+        val wanted = genres.ifEmpty { listOf("") }
+        var shownAtMs = 0L
+        for ((index, genre) in wanted.withIndex()) {
             if (out.size >= MAX_LIST_CHANNELS) break
+            onFraction(index.toFloat() / wanted.size)
             val seen = HashSet<String>()
             var skip = 0
             for (page in 0 until MAX_LIST_PAGES) {
@@ -270,6 +296,11 @@ internal object IptvAddonChannels {
                     if (!seen.add(meta.id)) continue
                     out += genre to meta
                     added++
+                }
+                val nowMs = System.currentTimeMillis()
+                if (added > 0 && nowMs - shownAtMs >= PARTIAL_INTERVAL_MS) {
+                    shownAtMs = nowMs
+                    onPartial(out)
                 }
                 if (metas.isEmpty() || added == 0 || out.size >= MAX_LIST_CHANNELS) break
                 skip += metas.size

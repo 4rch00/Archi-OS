@@ -314,5 +314,25 @@ class IptvLoaderTest {
         val formatter = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         return """<tv><channel id="demo"><display-name>Demo Channel</display-name></channel><programme channel="demo" start="${formatter.format(Date(start))}" stop="${formatter.format(Date(stop))}"><title>Live fixture</title></programme></tv>"""
     }
-}
 
+    @Test
+    fun channelsAreHandedOverBeforeTheGuideIsLoaded() = runBlocking {
+        val dir = Files.createTempDirectory("nuvio-iptv-early-")
+        System.setProperty("nuvio.iptv.storageDir", dir.toString())
+        try {
+            val playlist = dir.resolve("demo.m3u")
+            Files.writeString(playlist, "#EXTM3U\n#EXTINF:-1 group-title=\"News\",Live News\nhttp://example.com/live.m3u8\n")
+            val steps = mutableListOf<String>()
+            val result = IptvLoader.load(
+                listOf(IptvSource("demo", "Early", playlist.toUri().toString())),
+                onProgress = { if (it.title == "Ready") steps += "ready" },
+                onAllPlaylistsRead = { early -> steps += "channels:${early.channels.size}" },
+            )
+            assertEquals(listOf("channels:1", "ready"), steps)
+            assertEquals(1, result.channels.size)
+        } finally {
+            System.clearProperty("nuvio.iptv.storageDir")
+            dir.toFile().deleteRecursively()
+        }
+    }
+}

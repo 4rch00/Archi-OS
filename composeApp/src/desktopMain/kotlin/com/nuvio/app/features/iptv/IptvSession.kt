@@ -80,7 +80,7 @@ internal object IptvSession {
                 guideWindowKey = window.key
                 loadCount += 1
             }
-            if (cached == null || isStale(maxAgeMs)) {
+            if (cached == null || !cached.complete || isStale(maxAgeMs)) {
                 loadNetwork(sources, window)
             } else {
                 loading = false
@@ -114,9 +114,19 @@ internal object IptvSession {
                 onProgress = { if (sourcesVersion == startedAt) progress = it },
                 onPlaylistsReady = { partial ->
                     // A load that started before the sources changed (an account switch) must not show its list.
-                    if (sourcesVersion == startedAt) {
+                    // While a list is already on screen it stays there, with its programmes, until the new one is done.
+                    if (sourcesVersion == startedAt && previous.channels.isEmpty()) {
                         guide = partial
                         loadCount += 1
+                    }
+                },
+                onAllPlaylistsRead = { channelsOnly ->
+                    // The guide can take minutes more. Keep the channels now, so closing the app
+                    // meanwhile does not mean reading every source again before anything shows.
+                    if (sourcesVersion == startedAt && previous.channels.isEmpty() && channelsOnly.channels.isNotEmpty()) {
+                        IptvGuideCache.save(sources, window.key, channelsOnly, complete = false)
+                        // The sources changed during the save: this list belongs to the old ones.
+                        if (sourcesVersion != startedAt) IptvGuideCache.clear()
                     }
                 },
                 guideFromMs = window.fromMs,
