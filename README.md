@@ -16,7 +16,7 @@ These are early test versions. You need to be signed in to GitHub, and each down
 - **Windows:** run the `.msi` file. The installer is not signed, so Windows may show a warning.
 - **Android TV and phones:** open the `.apk` file. Uninstall an older Archi OS test version first.
 
-All apps install next to Nuvio One and leave it untouched.
+All apps install next to Nuvio One. On Windows, both apps currently share the same Nuvio sign-in.
 
 ## What is it
 
