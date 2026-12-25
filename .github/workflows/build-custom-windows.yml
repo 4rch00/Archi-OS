@@ -54,6 +54,11 @@ jobs:
           }
           "WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      # The build needs this file. Upstream keeps its account keys in it; this fork has none.
+      - name: Create empty local.properties
+        shell: bash
+        run: touch local.properties
+
       - name: Build installer
         shell: pwsh
         run: |
