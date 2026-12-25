@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/brand/banner.svg" alt="Archi OS: movies, series, Live TV, sports and music in one app, for Windows, Android TV and Android" width="100%"></p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/4rch00/Archis-OS?label=beta&color=3a3a3c&labelColor=111112&style=flat-square" alt="Latest version"></a>
-  <a href="../../releases"><img src="https://img.shields.io/github/downloads/4rch00/Archis-OS/total?color=3a3a3c&labelColor=111112&style=flat-square" alt="Downloads"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/4rch00/Archi-OS?label=beta&color=3a3a3c&labelColor=111112&style=flat-square" alt="Latest version"></a>
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/4rch00/Archi-OS/total?color=3a3a3c&labelColor=111112&style=flat-square" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-3a3a3c?labelColor=111112&style=flat-square" alt="GPL-3.0"></a>
 </p>
 
