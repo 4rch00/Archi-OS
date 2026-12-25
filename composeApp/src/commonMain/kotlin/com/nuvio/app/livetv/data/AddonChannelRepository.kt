@@ -109,6 +109,16 @@ internal fun addonCatalogPlaylist(
     }
 }
 
+/**
+ * The fullest page a list has answered with, shared by its groups. A page the server cut off is about that full, so
+ * one with less than half of it is the last, and the empty page after it need not be asked for. That empty page used
+ * to double the requests of a list with many small groups. Not thread safe: callers hold their list's lock.
+ */
+internal class AddonFullPage {
+    private var most = 0
+    fun isLast(size: Int): Boolean = (size * 2 < most).also { most = maxOf(most, size) }
+}
+
 /** Imports selected `tv` catalogs from installed add-ons as Live TV channels. */
 internal object AddonChannelRepository {
     data class Loaded(
@@ -397,9 +407,10 @@ internal object AddonChannelRepository {
         // Genres are read PARALLEL at a time. A genre that fails is skipped, so one bad group can't take the whole
         // list down with it. Each page is added under the list's lock (see readPages).
         val gate = Semaphore(PARALLEL)
+        val fullPage = AddonFullPage()
         coroutineScope {
             genreReads.map { genre ->
-                async { gate.withPermit { readPages(manifestUrl, catalog, genre, limit, source, addon, out, usedKeys, seen, onPage) } }
+                async { gate.withPermit { readPages(manifestUrl, catalog, genre, limit, source, addon, out, usedKeys, seen, onPage, fullPage = fullPage) } }
             }.awaitAll()
         }
         if (out.isNotEmpty()) return
@@ -433,6 +444,7 @@ internal object AddonChannelRepository {
         seen: MutableSet<String>,
         onPage: () -> Unit,
         date: String? = null,
+        fullPage: AddonFullPage = AddonFullPage(),
     ): Boolean {
         var skip = 0
         // As TV's readAll: "already seen" for paging is per genre, so a genre keeps paging when its channels also appear
@@ -513,17 +525,21 @@ internal object AddonChannelRepository {
                 }
             }
             onPage()
-            if (metas.size == 0 || fresh == 0) break
+            if (metas.size == 0 || fresh == 0 || synchronized(channelLock) { fullPage.isLast(metas.size) }) break
             skip += metas.size
         }
         return true
     }
 
     /**
-     * Background list requests to one add-on server are paced, as the TV app does (12 a minute, since some add-ons
-     * such as PenguPlay allow about 15). A "too many requests" reply waits and tries again a few times.
+     * Background list requests to one add-on server are paced, as the TV app does: 12 a minute for PenguPlay, which
+     * allows about 15, and more for the others until they say "too many requests" once. That reply waits and tries
+     * again a few times.
      */
-    private const val BACKGROUND_PER_MINUTE = 12
+    private const val SLOW_PER_MINUTE = 12
+    private const val FAST_PER_MINUTE = 90
+    private const val SLOW_SERVER = "pengu"
+    private val slowedHosts = HashSet<String>()
     private val paceMutex = Mutex()
     private val nextAllowedByHost = HashMap<String, Long>()
     /** When an add-on server said "too many requests", the time its requests may start again. */
@@ -542,7 +558,10 @@ internal object AddonChannelRepository {
                 if (!tooMany || ++tries > 3) throw e
                 InAppLogger.info(TAG, "Add-on at $host asked too often; waiting before trying again")
                 // Every request to this server waits, not only this one (genres are read at the same time).
-                paceMutex.withLock { holdUntilByHost[host] = nowMs() + 20_000L }
+                paceMutex.withLock {
+                    holdUntilByHost[host] = nowMs() + 20_000L
+                    slowedHosts += host
+                }
                 delay(20_000L)
             }
         }
@@ -553,7 +572,7 @@ internal object AddonChannelRepository {
         host == "localhost" || host == "::1" || host == "[::1]" || host.startsWith("127.") || host.startsWith("10.") ||
             host.startsWith("192.168.") || Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(host) || host.endsWith(".local")
 
-    /** Waits until this server may be asked again: one request every 60 s / [BACKGROUND_PER_MINUTE]. */
+    /** Waits until this server may be asked again: one request every 60 s / the server's rate. */
     private suspend fun paceFor(host: String) {
         if (isLocalHost(host)) return
         while (true) {
@@ -561,8 +580,9 @@ internal object AddonChannelRepository {
             if (hold <= 0) break
             delay(hold)
         }
-        val gap = 60_000L / BACKGROUND_PER_MINUTE
         val wait = paceMutex.withLock {
+            val slow = host.contains(SLOW_SERVER, ignoreCase = true) || host in slowedHosts
+            val gap = 60_000L / if (slow) SLOW_PER_MINUTE else FAST_PER_MINUTE
             val now = nowMs()
             val at = maxOf(now, nextAllowedByHost[host] ?: 0L)
             nextAllowedByHost[host] = at + gap

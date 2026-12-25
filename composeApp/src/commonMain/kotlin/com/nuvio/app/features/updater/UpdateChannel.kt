@@ -9,7 +9,8 @@ enum class UpdateChannel(val storedValue: String) {
             it.storedValue.equals(value, ignoreCase = true)
         }
 
-        fun defaultForVersion(versionName: String): UpdateChannel =
-            if (VersionUtils.isPrerelease(versionName)) BETA else STABLE
+        /** Archi OS only has betas so far, so everyone gets every release unless they choose Stable. */
+        @Suppress("UNUSED_PARAMETER")
+        fun defaultForVersion(versionName: String): UpdateChannel = BETA
     }
 }

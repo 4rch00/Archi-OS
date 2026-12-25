@@ -65,6 +65,7 @@ internal object AddonGuide {
         val shows = HashMap<String, MutableMap<Long, Show>>()
         var answered = 0
         var lastError: Throwable? = null
+        val fullPage = AddonFullPage()
         var emptyAhead = 0
         var days = 0
         while (day < toMs && days < MAX_GUIDE_DAYS) {
@@ -122,7 +123,7 @@ internal object AddonGuide {
                         )
                     }
                 }
-                if (newIds == 0) break
+                if (newIds == 0 || fullPage.isLast(metas.size)) break
                 skip += metas.size
             }
             if (gotDay) answered++

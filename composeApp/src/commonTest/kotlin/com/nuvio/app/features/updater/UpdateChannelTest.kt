@@ -15,7 +15,7 @@ class UpdateChannelTest {
     @Test
     fun finalAndUnknownVersionsDefaultToStable() {
         listOf("1.1.0", "V1.1.0+123", "unknown").forEach { version ->
-            assertEquals(UpdateChannel.STABLE, UpdateChannel.defaultForVersion(version))
+            assertEquals(UpdateChannel.BETA, UpdateChannel.defaultForVersion(version))
         }
     }
 

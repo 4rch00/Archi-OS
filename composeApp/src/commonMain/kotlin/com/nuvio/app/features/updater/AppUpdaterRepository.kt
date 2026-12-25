@@ -34,6 +34,8 @@ internal class NoChannelReleaseException : IllegalStateException()
 
 internal const val GITHUB_API_BASE = "https://api.github.com"
 internal const val APK_PREFIX = "Archi-OS-Mobile-"
+/** By the repository's number, which stays the same when the repository is renamed. */
+internal const val GITHUB_RELEASES_REPO = "repositories/1511286193"
 internal const val GITHUB_OWNER = "4rch00"
 internal const val GITHUB_REPO = "Archi-OS"
 
@@ -46,7 +48,7 @@ internal object AppUpdaterRepository {
     suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
         val response = httpRequestRaw(
             method = "GET",
-            url = "$GITHUB_API_BASE/repos/$GITHUB_OWNER/$GITHUB_REPO/${releasePath(channel)}",
+            url = "$GITHUB_API_BASE/$GITHUB_RELEASES_REPO/${releasePath(channel)}",
             headers = mapOf(
                 "Accept" to "application/vnd.github+json",
                 "User-Agent" to "NuvioMobile",

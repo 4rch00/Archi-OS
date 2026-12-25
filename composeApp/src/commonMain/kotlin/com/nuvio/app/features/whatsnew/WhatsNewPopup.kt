@@ -20,8 +20,7 @@ import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.updater.GITHUB_API_BASE
-import com.nuvio.app.features.updater.GITHUB_OWNER
-import com.nuvio.app.features.updater.GITHUB_REPO
+import com.nuvio.app.features.updater.GITHUB_RELEASES_REPO
 import com.nuvio.app.features.updater.GitHubReleaseDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -34,7 +33,7 @@ private class WhatsNewPopupContent(val version: String, val notes: String)
 private suspend fun fetchReleaseNotes(version: String): String? = try {
     val response = httpRequestRaw(
         method = "GET",
-        url = "$GITHUB_API_BASE/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/tags/$version",
+        url = "$GITHUB_API_BASE/$GITHUB_RELEASES_REPO/releases/tags/$version",
         headers = mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "NuvioMobile"),
         body = "",
         maxResponseBodyBytes = 512 * 1024,

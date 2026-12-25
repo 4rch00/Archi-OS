@@ -4,8 +4,8 @@ import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.updater.GITHUB_API_BASE
+import com.nuvio.app.features.updater.GITHUB_RELEASES_REPO
 import com.nuvio.app.features.updater.GITHUB_OWNER
-import com.nuvio.app.features.updater.GITHUB_REPO
 import com.nuvio.app.features.updater.GitHubReleaseDto
 import com.nuvio.app.features.updater.ReleaseSelector
 import com.nuvio.app.features.updater.UpdateChannel
@@ -99,7 +99,7 @@ internal object WhatsNewRepository {
         val response = try {
             httpRequestRaw(
                 method = "GET",
-                url = "$GITHUB_API_BASE/repos/$GITHUB_OWNER/$GITHUB_REPO/releases?per_page=$RELEASE_PAGE_SIZE&page=1",
+                url = "$GITHUB_API_BASE/$GITHUB_RELEASES_REPO/releases?per_page=$RELEASE_PAGE_SIZE&page=1",
                 headers = buildMap {
                     put("Accept", "application/vnd.github+json")
                     put("User-Agent", "NuvioMobile")
@@ -232,7 +232,7 @@ internal object WhatsNewRepository {
     private fun isTrustedApiResponseUrl(url: String): Boolean {
         val normalized = url.trim()
         val expectedPath =
-            "$GITHUB_API_BASE/repos/$GITHUB_OWNER/$GITHUB_REPO/releases"
+            "$GITHUB_API_BASE/$GITHUB_RELEASES_REPO/releases"
         return (
             normalized == expectedPath ||
                 normalized.startsWith("$expectedPath?") ||
@@ -245,7 +245,7 @@ internal object WhatsNewRepository {
     private fun isTrustedReleaseUrl(url: String): Boolean {
         val normalized = url.trim()
         val expectedPrefix =
-            "https://github.com/" + GITHUB_OWNER + "/" + GITHUB_REPO + "/"
+            "https://github.com/" + GITHUB_OWNER + "/"
         return normalized.startsWith(expectedPrefix, ignoreCase = true) &&
             !normalized.any(Char::isWhitespace) &&
             !normalized.any(Char::isISOControl)
