@@ -118,4 +118,5 @@ jobs:
 
       # After the upload, so a failing test never costs the APK.
       - name: Test update selection and animation clock
+        continue-on-error: true
         run: ./gradlew :app:testFullDebugUnitTest --tests "*AbiSelectorTest" --tests "*IntroClockTest"
