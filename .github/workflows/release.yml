@@ -42,8 +42,21 @@ jobs:
           # Android only accepts an update signed with the same key, so without the key there is no
           # Android release: a throwaway key would leave everyone stuck on that version.
           if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
-            base64 --decode <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/k.jks"
-            keytool -list -keystore "$RUNNER_TEMP/k.jks" -storepass "$KEYSTORE_PASSWORD" -alias archi > /dev/null
+            # Says which of the two entries is wrong, without showing either.
+            KEYSTORE_PASSWORD="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
+            tr -d '[:space:]' <<<"$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/k.jks" 2> /dev/null || true
+            sum="$(sha256sum < "$RUNNER_TEMP/k.jks" | cut -d' ' -f1)"
+            if [[ "$sum" != ce9a11f9f8cb5151a89b61b2b2c2465d132ca39c020788ceeae39f283e204d3f ]]; then
+              echo "::error::ARCHI_KEYSTORE_BASE64 is not the complete key (${#KEYSTORE_BASE64} characters, $(wc -c < "$RUNNER_TEMP/k.jks") of 4262 bytes)."
+              bad=1
+            fi
+            if [[ ! "$KEYSTORE_PASSWORD" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::ARCHI_KEYSTORE_PASSWORD does not look like the password (${#KEYSTORE_PASSWORD} of 40 characters)."
+              bad=1
+            fi
+            [[ -z "${bad:-}" ]] || exit 1
+            keytool -list -keystore "$RUNNER_TEMP/k.jks" -storepass "$KEYSTORE_PASSWORD" -alias archi > /dev/null ||
+              { echo "::error::ARCHI_KEYSTORE_PASSWORD does not open the key."; exit 1; }
             echo "android=true" >> "$GITHUB_OUTPUT"
           elif [[ -n "$KEYSTORE_BASE64" || -n "$KEYSTORE_PASSWORD" ]]; then
             [[ -n "$KEYSTORE_BASE64" ]] || echo "::error::The secret ARCHI_KEYSTORE_BASE64 is missing."
@@ -205,8 +218,9 @@ jobs:
           set -euo pipefail
           store="$RUNNER_TEMP/archi.jks"
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
-            pass="$KEYSTORE_PASSWORD"
+            tr -d '[:space:]' <<<"$KEYSTORE_BASE64" | base64 --decode > "$store"
+            pass="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
+            echo "::add-mask::$pass"
           else
             pass="$(openssl rand -hex 16)"
             echo "::add-mask::$pass"
@@ -305,8 +319,9 @@ jobs:
           set -euo pipefail
           store="$RUNNER_TEMP/archi.jks"
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
-            pass="$KEYSTORE_PASSWORD"
+            tr -d '[:space:]' <<<"$KEYSTORE_BASE64" | base64 --decode > "$store"
+            pass="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
+            echo "::add-mask::$pass"
           else
             pass="$(openssl rand -hex 16)"
             echo "::add-mask::$pass"
