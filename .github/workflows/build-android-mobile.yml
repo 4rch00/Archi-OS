@@ -1,0 +1,115 @@
+name: Build my Android phone app
+
+# Builds the Archi OS phone and tablet APKs without the upstream release secrets.
+on:
+  push:
+    branches: [android-mobile]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    name: Android phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      APP_VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The Usenet and network engines are written in Go.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+
+      - name: Install Android NDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "ndk;29.0.14206865"
+
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the app
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          cat > local.properties <<EOF
+          NUVIO_SUPABASE_URL=$url
+          NUVIO_SUPABASE_ANON_KEY=$key
+          INTRODB_API_URL=https://api.introdb.app/
+          EOF
+          sed -i "s/^CURRENT_PROJECT_VERSION=.*/CURRENT_PROJECT_VERSION=$(( 17400 + GITHUB_RUN_NUMBER ))/" iosApp/Configuration/Version.xcconfig
+
+      # With the secrets every build updates the one before. Without them each build gets a
+      # throwaway key: fine for trying it, but the old version must be uninstalled first.
+      - name: Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARCHI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARCHI_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/archi.jks"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
+            pass="$KEYSTORE_PASSWORD"
+          else
+            pass="$(openssl rand -hex 16)"
+            echo "::add-mask::$pass"
+            keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias archi -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$pass" -dname "CN=Archi OS test build"
+            echo "::notice::Signed with a throwaway key. Uninstall an older test build before installing this one."
+          fi
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$store"
+            echo "NUVIO_RELEASE_KEY_ALIAS=archi"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=$pass"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=$pass"
+          } >> local.properties
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName="$APP_VERSION" --stacktrace
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          for abi in arm64-v8a armeabi-v7a; do
+            f="$(find androidApp/build/outputs/apk/full/release -name "*$abi*.apk" | head -n 1)"
+            cp "$f" "out/Archi-OS-Mobile-$APP_VERSION-$abi.apk"
+          done
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Archi-OS-Mobile
+          path: out/*arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Archi-OS-Mobile-old-32-bit-phones
+          path: out/*armeabi-v7a.apk
+          retention-days: 14

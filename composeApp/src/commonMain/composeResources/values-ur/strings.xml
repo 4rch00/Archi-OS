@@ -1696,7 +1696,7 @@
 <string name="addon_already_installed">یہ Addon پہلے سے انسٹال ہے۔</string>
 <string name="addon_invalid_url">درست Addon URL درج کریں</string>
 <string name="addon_load_manifest_failed">Manifest لوڈ نہیں ہو سکا</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">اکاؤنٹ حذف نہیں ہو سکا</string>
 <string name="auth_sign_in_failed">سائن اِن ناکام رہا</string>
 <string name="auth_sign_out_failed">سائن آؤٹ ناکام رہا</string>
@@ -2994,11 +2994,11 @@
 <string name="youtube_settings_signed_in_as">%1$s کے بطور سائن ان</string>
 <string name="youtube_settings_your_account">آپ کا اکاؤنٹ</string>
 <string name="youtube_settings_switch_or_sign_out">سوئچ کریں یا سائن آؤٹ کریں۔</string>
-<string name="youtube_settings_linked_to">Nuvio One سے منسلک · %1$s</string>
+<string name="youtube_settings_linked_to">Archi OS سے منسلک · %1$s</string>
 <string name="youtube_settings_this_profile">یہ پروفائل</string>
-<string name="youtube_settings_link_to_nuvio">Nuvio One سے لنک</string>
+<string name="youtube_settings_link_to_nuvio">Archi OS سے لنک</string>
 <string name="youtube_settings_sign_in_description">اپنی سبسکرپشنز اور تاریخ دیکھیں</string>
-<string name="youtube_settings_linked_elsewhere">Nuvio One · %1$s سے %2$s کے بطور منسلک۔ اس آلہ کو استعمال کرنے کے لیے اس پر سائن ان کریں۔</string>
+<string name="youtube_settings_linked_elsewhere">Archi OS · %1$s سے %2$s کے بطور منسلک۔ اس آلہ کو استعمال کرنے کے لیے اس پر سائن ان کریں۔</string>
 <string name="youtube_settings_autoplay">اگلی ویڈیو کو آٹو پلے کریں۔</string>
 <string name="youtube_settings_autoplay_description">جب کوئی ویڈیو ختم ہو جائے تو اگلا چلائیں۔</string>
 <string name="youtube_settings_start_at">پر شروع کریں۔</string>
@@ -3692,9 +3692,9 @@
 <string name="live_tv_ui_win_chance">جیتنے کا موقع:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">ہم نے آپ کے براؤزر میں یوٹیوب کھولا ہے۔ سائن ان کرنے کے لیے یہ کوڈ درج کریں۔</string>
 <string name="music_ui_waiting_for_you_to_approve_it">آپ کے منظور ہونے کا انتظار ہے…</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nuvio One سے منسلک نہیں ہے۔</string>
+<string name="music_ui_not_linked_to_nuvio_one">Archi OS سے منسلک نہیں ہے۔</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">آپ کی پسند، پلے لسٹس اور ذاتی نوعیت کا ہوم آپ کے گوگل اکاؤنٹ کی پیروی کرتے ہیں۔</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube اور OneTube کے لیے استعمال کریں۔ سائن ان کرنا اسے آپ کے Nuvio One پروفائل سے لنک کرتا ہے،</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube اور OneTube کے لیے استعمال کریں۔ سائن ان کرنا اسے آپ کے Archi OS پروفائل سے لنک کرتا ہے،</string>
 <string name="music_ui_preparing">تیار ہو رہا ہے…</string>
 <string name="music_ui_resume_all">سب کو دوبارہ شروع کریں۔</string>
 <string name="music_ui_pause_all">سب کو روک دیں۔</string>

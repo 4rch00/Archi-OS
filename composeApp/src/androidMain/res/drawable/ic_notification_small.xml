@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Nuvio One mark as a one-colour shape, for the status bar and the playback notification:
-     the ring, and the play triangle in the middle of it. -->
+<!-- The Archi OS mark as a one-colour shape, for the status bar and the playback notification. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="100"
+    android:viewportHeight="100">
     <path
         android:fillColor="@android:color/white"
-        android:fillType="evenOdd"
-        android:pathData="M2,12 A10,10 0 1,1 22,12 A10,10 0 1,1 2,12 Z M5.8,12 A6.2,6.2 0 1,0 18.2,12 A6.2,6.2 0 1,0 5.8,12 Z" />
+        android:pathData="M41,12 h18 L31,88 H13 z" />
     <path
         android:fillColor="@android:color/white"
-        android:strokeColor="@android:color/white"
-        android:strokeWidth="1.3"
-        android:strokeLineJoin="round"
-        android:pathData="M10.3,9.7 L14.1,12 L10.3,14.3 Z" />
+        android:pathData="M61.5,18.8 L87,88 H69 L51.6,40.8 z" />
 </vector>

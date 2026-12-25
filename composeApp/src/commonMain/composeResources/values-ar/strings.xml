@@ -1761,7 +1761,7 @@
 <string name="addon_already_installed">هذه الإضافة مثبتة بالفعل.</string>
 <string name="addon_invalid_url">أدخل رابط إضافة صالحًا</string>
 <string name="addon_load_manifest_failed">تعذر تحميل Manifest</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">فشل حذف الحساب</string>
 <string name="auth_sign_in_failed">فشل تسجيل الدخول</string>
 <string name="auth_sign_out_failed">فشل تسجيل الخروج</string>
@@ -3023,11 +3023,11 @@
 <string name="youtube_settings_signed_in_as">تم تسجيل الدخول كـ %1$s</string>
 <string name="youtube_settings_your_account">حسابك</string>
 <string name="youtube_settings_switch_or_sign_out">التبديل أو تسجيل الخروج</string>
-<string name="youtube_settings_linked_to">مرتبط بـ Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">مرتبط بـ Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">هذا الملف الشخصي</string>
-<string name="youtube_settings_link_to_nuvio">رابط إلى Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">رابط إلى Archi OS</string>
 <string name="youtube_settings_sign_in_description">انظر اشتراكاتك والتاريخ</string>
-<string name="youtube_settings_linked_elsewhere">مرتبط بـ Nuvio One · %1$s كـ %2$s. قم بتسجيل الدخول على هذا الجهاز لاستخدامه.</string>
+<string name="youtube_settings_linked_elsewhere">مرتبط بـ Archi OS · %1$s كـ %2$s. قم بتسجيل الدخول على هذا الجهاز لاستخدامه.</string>
 <string name="youtube_settings_autoplay">التشغيل التلقائي للفيديو التالي</string>
 <string name="youtube_settings_autoplay_description">عندما ينتهي مقطع فيديو، قم بتشغيل المقطع التالي</string>
 <string name="youtube_settings_start_at">ابدأ في</string>
@@ -3479,7 +3479,7 @@
 <string name="youtube_ui_newest">الأحدث</string>
 <string name="youtube_ui_captions">التسميات التوضيحية</string>
 <string name="youtube_ui_search_languages">لغات البحث</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">ربط يوتيوب ب Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">ربط يوتيوب ب Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">في انتظار الدردشة...</string>
 <string name="music_ui_liked_songs">اغاني اعجبتني</string>
 <string name="music_ui_sign_in_to_youtube_music">قم بتسجيل الدخول إلى YouTube Music</string>
@@ -3769,9 +3769,9 @@
 <string name="live_tv_ui_win_chance">فرصة الفوز:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">لقد فتحنا موقع YouTube في متصفحك. أدخل هذا الرمز لتسجيل الدخول.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">في انتظار موافقتك عليه...</string>
-<string name="music_ui_not_linked_to_nuvio_one">غير مرتبط بـ Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">غير مرتبط بـ Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">تتبع الإعجابات وقوائم التشغيل والصفحة الرئيسية المخصصة حساب Google الذي تستخدمه</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">استخدمه لموقع YouTube وOneTube. يؤدي تسجيل الدخول إلى ربطه بملف تعريف Nuvio One الخاص بك،</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">استخدمه لموقع YouTube وOneTube. يؤدي تسجيل الدخول إلى ربطه بملف تعريف Archi OS الخاص بك،</string>
 <string name="music_ui_preparing">جارٍ التحضير…</string>
 <string name="music_ui_resume_all">استئناف الكل</string>
 <string name="music_ui_pause_all">وقفة الكل</string>

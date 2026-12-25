@@ -16,5 +16,5 @@
     <string name="settings_backup_import_done">Einstellungen importiert</string>
     <string name="settings_backup_import_partial">Einstellungen importiert, aber einige Abschnitte konnten nicht angewendet werden</string>
     <string name="settings_backup_import_failed">Die Einstellungen konnten nicht importiert werden</string>
-    <string name="settings_backup_import_invalid">Bei dieser Datei handelt es sich nicht um einen Nuvio-Einstellungsexport</string>
+    <string name="settings_backup_import_invalid">Bei dieser Datei handelt es sich nicht um einen Archi OS-Einstellungsexport</string>
 </resources>

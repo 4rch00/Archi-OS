@@ -1244,7 +1244,7 @@
     <string name="addon_already_installed">Addon tersebut sudah terpasang.</string>
     <string name="addon_invalid_url">Masukkan URL addon yang valid</string>
     <string name="addon_load_manifest_failed">Tidak dapat memuat manifes</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Archi OS</string>
     <string name="auth_account_deletion_failed">Penghapusan akun gagal</string>
     <string name="auth_sign_in_failed">Masuk gagal</string>
     <string name="auth_sign_out_failed">Keluar gagal</string>
@@ -3007,11 +3007,11 @@
     <string name="youtube_settings_signed_in_as">Masuk sebagai %1$s</string>
     <string name="youtube_settings_your_account">akun Anda</string>
     <string name="youtube_settings_switch_or_sign_out">Beralih atau keluar</string>
-    <string name="youtube_settings_linked_to">Tertaut ke Nuvio One · %1$s</string>
+    <string name="youtube_settings_linked_to">Tertaut ke Archi OS · %1$s</string>
     <string name="youtube_settings_this_profile">profil ini</string>
-    <string name="youtube_settings_link_to_nuvio">Tautan ke Nuvio One</string>
+    <string name="youtube_settings_link_to_nuvio">Tautan ke Archi OS</string>
     <string name="youtube_settings_sign_in_description">Lihat langganan dan riwayat Anda</string>
-    <string name="youtube_settings_linked_elsewhere">Tertaut ke Nuvio One · %1$s sebagai %2$s. Masuk ke perangkat ini untuk menggunakannya.</string>
+    <string name="youtube_settings_linked_elsewhere">Tertaut ke Archi OS · %1$s sebagai %2$s. Masuk ke perangkat ini untuk menggunakannya.</string>
     <string name="youtube_settings_autoplay">Putar otomatis video berikutnya</string>
     <string name="youtube_settings_autoplay_description">Saat video berakhir, putar video berikutnya</string>
     <string name="youtube_settings_start_at">Mulai pada</string>
@@ -3451,7 +3451,7 @@
     <string name="youtube_ui_newest">Terbaru</string>
     <string name="youtube_ui_captions">Keterangan</string>
     <string name="youtube_ui_search_languages">Cari bahasa</string>
-    <string name="youtube_ui_link_youtube_to_nuvio_one">Tautkan YouTube ke Nuvio One</string>
+    <string name="youtube_ui_link_youtube_to_nuvio_one">Tautkan YouTube ke Archi OS</string>
     <string name="youtube_ui_waiting_for_chat">Menunggu obrolan…</string>
     <string name="music_ui_liked_songs">Lagu yang Disukai</string>
     <string name="music_ui_sign_in_to_youtube_music">Masuk ke YouTube Musik</string>
@@ -3741,9 +3741,9 @@
     <string name="live_tv_ui_win_chance">Peluang menang:</string>
     <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Kami membuka YouTube di browser Anda. Masukkan kode ini untuk masuk.</string>
     <string name="music_ui_waiting_for_you_to_approve_it">Menunggu Anda menyetujuinya…</string>
-    <string name="music_ui_not_linked_to_nuvio_one">Tidak terkait dengan Nuvio One</string>
+    <string name="music_ui_not_linked_to_nuvio_one">Tidak terkait dengan Archi OS</string>
     <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Suka, playlist, dan Beranda hasil personalisasi Anda mengikuti akun Google Anda</string>
-    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">digunakan untuk YouTube dan OneTube. Masuk menghubungkannya ke profil Nuvio One Anda,</string>
+    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">digunakan untuk YouTube dan OneTube. Masuk menghubungkannya ke profil Archi OS Anda,</string>
     <string name="music_ui_preparing">Mempersiapkan…</string>
     <string name="music_ui_resume_all">Lanjutkan semuanya</string>
     <string name="music_ui_pause_all">Jeda semua</string>

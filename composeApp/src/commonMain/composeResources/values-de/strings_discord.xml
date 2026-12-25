@@ -2,7 +2,7 @@
     <string name="compose_settings_page_discord_rpc">Discord</string>
     <string name="settings_integrations_discord_description">Zeigen Sie in Ihrem Discord-Profil, was Sie gerade ansehen.</string>
     <string name="discord_rpc_section_account">Discord-Konto</string>
-    <string name="discord_rpc_login_description">Melden Sie sich bei Ihrem Discord-Konto an, um zu zeigen, was Sie in Nuvio als Rich Presence ansehen.</string>
+    <string name="discord_rpc_login_description">Melden Sie sich bei Ihrem Discord-Konto an, um zu zeigen, was Sie in Archi OS als Rich Presence ansehen.</string>
     <string name="discord_rpc_login_button">Melden Sie sich mit Discord an</string>
     <string name="discord_rpc_login_title">Melden Sie sich bei Discord an</string>
     <string name="discord_rpc_logging_in">Anmelden…</string>
@@ -33,7 +33,7 @@
     <string name="discord_rpc_status_invisible">Unsichtbar</string>
     <string name="discord_rpc_section_display">Anzeige</string>
     <string name="discord_rpc_show_title_as_name_title">Titel als Aktivitätsnamen anzeigen</string>
-    <string name="discord_rpc_show_title_as_name_description">Verwenden Sie den Namen des Films oder der Show anstelle von Nuvio als Aktivitätsnamen.</string>
+    <string name="discord_rpc_show_title_as_name_description">Verwenden Sie den Namen des Films oder der Show anstelle von Archi OS als Aktivitätsnamen.</string>
     <string name="discord_rpc_show_poster_title">Plakat zeigen</string>
     <string name="discord_rpc_show_poster_description">Verwenden Sie das Poster als großes Bild.</string>
     <string name="discord_rpc_show_playback_state_title">Wiedergabestatus anzeigen</string>

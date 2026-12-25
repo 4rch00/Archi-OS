@@ -1346,7 +1346,7 @@
     <string name="addon_already_installed">Esse addon já está instalado.</string>
     <string name="addon_invalid_url">Introduz um URL de addon válido</string>
     <string name="addon_load_manifest_failed">Não foi possível carregar o manifesto</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Archi OS</string>
     <string name="auth_account_deletion_failed">Falha ao eliminar a conta</string>
     <string name="auth_sign_in_failed">Falha ao iniciar sessão</string>
     <string name="auth_sign_out_failed">Falha ao terminar sessão</string>
@@ -3021,11 +3021,11 @@
     <string name="youtube_settings_signed_in_as">Ligado como %1$s</string>
     <string name="youtube_settings_your_account">A sua conta</string>
     <string name="youtube_settings_switch_or_sign_out">Trocar ou sair</string>
-    <string name="youtube_settings_linked_to">Ligado ao Nuvio One · %1$s</string>
+    <string name="youtube_settings_linked_to">Ligado ao Archi OS · %1$s</string>
     <string name="youtube_settings_this_profile">este perfil</string>
-    <string name="youtube_settings_link_to_nuvio">Ligação para Nuvio One</string>
+    <string name="youtube_settings_link_to_nuvio">Ligação para Archi OS</string>
     <string name="youtube_settings_sign_in_description">Veja as suas assinaturas e histórico</string>
-    <string name="youtube_settings_linked_elsewhere">Ligado ao Nuvio One · %1$s como %2$s. Faça login neste dispositivo para o utilizar.</string>
+    <string name="youtube_settings_linked_elsewhere">Ligado ao Archi OS · %1$s como %2$s. Faça login neste dispositivo para o utilizar.</string>
     <string name="youtube_settings_autoplay">Reproduzir automaticamente o vídeo seguinte</string>
     <string name="youtube_settings_autoplay_description">Quando um vídeo terminar, reproduza o próximo</string>
     <string name="youtube_settings_start_at">Começar em</string>
@@ -3743,9 +3743,9 @@
     <string name="live_tv_ui_win_chance">Possibilidade de ganhar:</string>
     <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Abrimos o YouTube no seu browser. Introduza este código para fazer login.</string>
     <string name="music_ui_waiting_for_you_to_approve_it">Esperando que aprove…</string>
-    <string name="music_ui_not_linked_to_nuvio_one">Não ligado ao Nuvio One</string>
+    <string name="music_ui_not_linked_to_nuvio_one">Não ligado ao Archi OS</string>
     <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Os seus gostos, playlists e página inicial personalizada seguem a conta Google que</string>
-    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">utilizar para o YouTube e OneTube. O login liga-o ao seu perfil Nuvio One,</string>
+    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">utilizar para o YouTube e OneTube. O login liga-o ao seu perfil Archi OS,</string>
     <string name="music_ui_preparing">Preparando…</string>
     <string name="music_ui_resume_all">Retomar tudo</string>
     <string name="music_ui_pause_all">Pausar tudo</string>

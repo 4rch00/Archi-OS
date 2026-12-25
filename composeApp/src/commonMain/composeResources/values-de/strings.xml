@@ -33,14 +33,14 @@
     <string name="addons_badge_unavailable">Nicht verfügbar</string>
     <string name="addons_configure">Addon konfigurieren</string>
     <string name="addons_delete">Addon löschen</string>
-    <string name="addons_appstore_add_description">Bring deine Mediathek mit den Addons, die du nutzt, zu Nuvio.</string>
+    <string name="addons_appstore_add_description">Bring deine Mediathek mit den Addons, die du nutzt, zu Archi OS.</string>
     <string name="addons_appstore_empty_subtitle">Füge ein Addon hinzu, um deine Mediathek aufzubauen.</string>
-    <string name="addons_appstore_empty_title">Richte Nuvio für dich ein.</string>
+    <string name="addons_appstore_empty_title">Richte Archi OS für dich ein.</string>
     <string name="addons_appstore_input_placeholder">Addon-URL</string>
     <string name="addons_appstore_install_button">Addon hinzufügen</string>
     <string name="store_empty_unavailable_title">Hier gibt es noch nichts</string>
     <string name="store_empty_unavailable_message">Deine aktuellen Addons zeigen hier noch nichts an.</string>
-    <string name="addons_empty_subtitle">Füge eine Manifest-URL hinzu, um Kataloge, Metadaten, Streams oder Untertitel in Nuvio zu laden.</string>
+    <string name="addons_empty_subtitle">Füge eine Manifest-URL hinzu, um Kataloge, Metadaten, Streams oder Untertitel in Archi OS zu laden.</string>
     <string name="addons_empty_title">Noch keine Addons installiert.</string>
     <string name="addons_error_enter_url">Gib eine Addon-URL ein.</string>
     <string name="addons_input_placeholder">Addon-URL</string>
@@ -151,7 +151,7 @@
     <string name="collections_editor_tmdb_list_helper">Beispiel: https://www.themoviedb.org/list/8504994 oder 8504994.</string>
     <string name="collections_editor_tmdb_person_helper">Beispiel: https://www.themoviedb.org/person/31-tom-hanks oder 31.</string>
     <string name="collections_editor_tmdb_display_title">Anzeigetitel</string>
-    <string name="collections_editor_tmdb_title_helper">Wird als Reihen-/Tab-Name angezeigt. Wenn leer, erstellt Nuvio einen aus der Quelle.</string>
+    <string name="collections_editor_tmdb_title_helper">Wird als Reihen-/Tab-Name angezeigt. Wenn leer, erstellt Archi OS einen aus der Quelle.</string>
     <string name="collections_editor_tmdb_title_placeholder">Marvel-Filme, Netflix Originals, Pixar</string>
     <string name="collections_editor_tmdb_person_title_placeholder">Tom-Hanks-Filme, Lieblingsschauspieler</string>
     <string name="collections_editor_tmdb_director_title_placeholder">Christopher-Nolan-Filme, Lieblingsregisseure</string>
@@ -397,7 +397,7 @@
     <string name="compose_settings_root_check_updates_description">Suche nach neuen Versionen der App.</string>
     <string name="compose_settings_root_check_updates_title">Nach Updates suchen</string>
     <string name="compose_settings_root_content_discovery_description">Verwalte Addons und Entdeckungsquellen.</string>
-    <string name="compose_settings_root_content_discovery_description_appstore">Verwalte Addons und wähle aus, was in Nuvio angezeigt wird.</string>
+    <string name="compose_settings_root_content_discovery_description_appstore">Verwalte Addons und wähle aus, was in Archi OS angezeigt wird.</string>
     <string name="compose_settings_root_downloads_description">Verwalte deine heruntergeladenen Filme und Episoden.</string>
     <string name="compose_settings_root_downloads_description_appstore">Verwalte, was du auf diesem Gerät gespeichert hast.</string>
     <string name="compose_settings_root_downloads_title">Downloads</string>
@@ -535,7 +535,7 @@
     <string name="settings_content_discovery_section_home">START</string>
     <string name="settings_content_discovery_section_sources">QUELLEN</string>
     <string name="settings_content_discovery_addons_description">Installiere, entferne, aktualisiere und sortiere deine Inhaltsquellen.</string>
-    <string name="settings_content_discovery_addons_description_appstore">Füge die Addons hinzu, die du mit Nuvio nutzt, und verwalte sie.</string>
+    <string name="settings_content_discovery_addons_description_appstore">Füge die Addons hinzu, die du mit Archi OS nutzt, und verwalte sie.</string>
     <string name="settings_content_discovery_plugins_description">Installiere JavaScript-Scraper-Repositories und teste Anbieter intern.</string>
     <string name="settings_content_discovery_homescreen_description">Lege fest, welche Kataloge auf der Startseite und in welcher Reihenfolge erscheinen.</string>
     <string name="settings_content_discovery_meta_screen_description">Detail-Abschnitte deaktivieren und alles unterhalb des Hero neu anordnen.</string>
@@ -587,10 +587,10 @@
     <string name="settings_meta_tab_layout_description">Abschnitte wie in der TV-App in Tabs gruppieren. Weise bis zu 3 Abschnitte pro Tab-Gruppe zu.</string>
     <string name="settings_meta_trailers">Trailer</string>
     <string name="settings_meta_trailers_description">Trailer-Reihe und Wiedergabe-Verknüpfungen.</string>
-    <string name="settings_notifications_disabled_in_app">Benachrichtigungen sind in Nuvio derzeit deaktiviert.</string>
+    <string name="settings_notifications_disabled_in_app">Benachrichtigungen sind in Archi OS derzeit deaktiviert.</string>
     <string name="settings_notifications_episode_release_alerts">Episode-Release-Benachrichtigungen</string>
     <string name="settings_notifications_episode_release_alerts_description">Lokale Benachrichtigungen planen, wenn eine neue Episode für eine gespeicherte Serie verfügbar wird.</string>
-    <string name="settings_notifications_permission_disabled">System-Benachrichtigungen sind für Nuvio deaktiviert. Aktiviere sie, um Benachrichtigungen und Tests zu erhalten.</string>
+    <string name="settings_notifications_permission_disabled">System-Benachrichtigungen sind für Archi OS deaktiviert. Aktiviere sie, um Benachrichtigungen und Tests zu erhalten.</string>
     <string name="settings_notifications_scheduled_count">%1$d Release-Benachrichtigungen sind derzeit auf diesem Gerät geplant.</string>
     <string name="settings_notifications_section_alerts">BENACHRICHTIGUNGEN</string>
     <string name="settings_notifications_section_test">TEST</string>
@@ -918,7 +918,7 @@
     <string name="details_series_missing_numbers">Dieses Addon hat Videos für die Serie zurückgegeben, aber keines enthielt Staffel- oder Episodennummern.</string>
     <string name="details_series_no_metadata">Dieses Addon hat keine Episoden-Metadaten für diese Serie bereitgestellt.</string>
     <string name="details_series_unpublished">Episoden wurden von diesem Addon noch nicht veröffentlicht.</string>
-    <string name="details_servers_unreachable">Dein Gerät ist online, aber Nuvio konnte die erforderlichen Server nicht erreichen.</string>
+    <string name="details_servers_unreachable">Dein Gerät ist online, aber Archi OS konnte die erforderlichen Server nicht erreichen.</string>
     <string name="details_show_less">Weniger anzeigen</string>
     <string name="details_show_more">Mehr anzeigen ▾</string>
     <string name="details_writer">Drehbuchautor</string>
@@ -1048,7 +1048,7 @@
     <string name="updates_downloading_progress">Wird heruntergeladen %1$d%</string>
     <string name="updates_install_failed">Installation kann nicht gestartet werden</string>
     <string name="updates_latest_version">Du verwendest die neueste Version.</string>
-    <string name="updates_message_allow_installs">Aktiviere App-Installationen für Nuvio und komm dann zurück, um fortzufahren.</string>
+    <string name="updates_message_allow_installs">Aktiviere App-Installationen für Archi OS und komm dann zurück, um fortzufahren.</string>
     <string name="updates_message_downloading">Update wird heruntergeladen...</string>
     <string name="updates_message_no_updates">Keine Updates gefunden.</string>
     <string name="updates_message_ready">Eine neue Version ist bereit zur Installation.</string>
@@ -1061,7 +1061,7 @@
     <string name="addon_already_installed">Dieses Addon ist bereits installiert.</string>
     <string name="addon_invalid_url">Gib eine gültige Addon-URL ein</string>
     <string name="addon_load_manifest_failed">Manifest konnte nicht geladen werden</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Archi OS</string>
     <string name="auth_account_deletion_failed">Kontolöschung fehlgeschlagen</string>
     <string name="auth_sign_in_failed">Anmeldung fehlgeschlagen</string>
     <string name="auth_sign_out_failed">Abmeldung fehlgeschlagen</string>
@@ -1576,7 +1576,7 @@
     <string name="settings_appearance_dynamic_artwork_background_description">Färben Sie den Startbildschirm mit einem sanften Farbverlauf, der aus den Farben des vorgestellten Kunstwerks besteht.</string>
     <string name="settings_appearance_app_icon">App-Symbol</string>
     <string name="settings_appearance_app_icon_arctic_blue">Arktisches Blau</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Wenn Sie zu %1$s wechseln, wird Nuvio geschlossen. Tippen Sie auf OK, um fortzufahren.</string>
+    <string name="settings_appearance_app_icon_android_confirmation_message">Wenn Sie zu %1$s wechseln, wird Archi OS geschlossen. Tippen Sie auf OK, um fortzufahren.</string>
     <string name="settings_appearance_app_icon_android_confirmation_title">App-Symbol ändern?</string>
     <string name="settings_appearance_app_icon_change_failed">Das Symbol konnte nicht geändert werden. Bitte versuchen Sie es erneut.</string>
     <string name="settings_appearance_app_icon_copper">Kupfer</string>
@@ -1607,7 +1607,7 @@
     <string name="settings_homescreen_hero_style">Heldenstil</string>
     <string name="settings_homescreen_hero_style_description">Wie das vorgestellte Kunstwerk oben auf dem Startbildschirm eingerahmt wird.</string>
     <string name="settings_homescreen_hero_style_full_bleed">Vollblut</string>
-    <string name="settings_homescreen_hero_style_full_bleed_description">Nuvio Standard. Das Kunstwerk füllt die Breite des Bildschirms aus.</string>
+    <string name="settings_homescreen_hero_style_full_bleed_description">Archi OS Standard. Das Kunstwerk füllt die Breite des Bildschirms aus.</string>
     <string name="settings_homescreen_hero_style_card">Karte</string>
     <string name="settings_homescreen_hero_style_card_description">Eine saubere, abgerundete Karte.</string>
     <string name="settings_homescreen_catalogs_source">Katalogquelle</string>
@@ -2050,9 +2050,9 @@
     <string name="settings_tmdb_original_title_language">Originalsprache</string>
     <string name="settings_tmdb_original_title_language_description">Zeigen Sie Titel, Titellogos, Poster und Hintergründe in ihrer Originalsprache an. Wenn diese nicht verfügbar ist, wird auf die obige Sprache zurückgegriffen.</string>
     <string name="settings_trakt_auth_method_title">Authentifizierungsmethode</string>
-    <string name="settings_trakt_auth_method_description">Wählen Sie aus, wie Nuvio mit Trakt verbunden wird.</string>
+    <string name="settings_trakt_auth_method_description">Wählen Sie aus, wie Archi OS mit Trakt verbunden wird.</string>
     <string name="settings_trakt_auth_method_browser">Browserumleitung</string>
-    <string name="settings_trakt_auth_method_browser_description">Öffnen Sie Trakt Login und kehren Sie zu Nuvio zurück.</string>
+    <string name="settings_trakt_auth_method_browser_description">Öffnen Sie Trakt Login und kehren Sie zu Archi OS zurück.</string>
     <string name="settings_trakt_auth_method_device">Gerätecode</string>
     <string name="settings_trakt_auth_method_device_description">Geben Sie einen Code unter trakt.tv/activate ein.</string>
     <string name="settings_trakt_copy_device_code">Code kopieren</string>
@@ -2068,8 +2068,8 @@
     <string name="settings_tracking_approval_redirect">Nach der Freigabe werden Sie automatisch zurückgeleitet.</string>
     <string name="settings_tracking_connect_first">Schließen Sie zuerst %1$s an</string>
     <string name="settings_tracking_disconnect_title">%1$s trennen?</string>
-    <string name="settings_tracking_disconnect_description">Dadurch wird die Verbindung von Nuvio entfernt. Ihre Daten auf %1$s bleiben erhalten und nicht verfügbare Bibliotheks- oder Fortschrittsquellen fallen vorübergehend auf Nuvio zurück.</string>
-    <string name="settings_trakt_disconnect_description">Dadurch wird Ihr Trakt-Konto von Nuvio getrennt.</string>
+    <string name="settings_tracking_disconnect_description">Dadurch wird die Verbindung von Archi OS entfernt. Ihre Daten auf %1$s bleiben erhalten und nicht verfügbare Bibliotheks- oder Fortschrittsquellen fallen vorübergehend auf Archi OS zurück.</string>
+    <string name="settings_trakt_disconnect_description">Dadurch wird Ihr Trakt-Konto von Archi OS getrennt.</string>
     <string name="settings_simkl_disconnect_description">Dadurch werden das Simkl-Konto und die zwischengespeicherten Simkl-Daten aus diesem Profil entfernt.</string>
     <string name="settings_tracking_source_fallback">%1$s ist nicht verfügbar. Verwenden Sie %2$s, bis die Verbindung wiederhergestellt ist.</string>
     <string name="settings_tracking_progress_refresh_failed">Die Quelle hat sich geändert, aber der letzte Überwachungsfortschritt konnte nicht aktualisiert werden.</string>
@@ -2117,9 +2117,9 @@
     <string name="settings_simkl_sync_now">Jetzt synchronisieren</string>
     <string name="settings_simkl_sync_info_action">So funktioniert die Synchronisierung</string>
     <string name="settings_simkl_sync_info_title">So funktioniert die Simkl-Synchronisierung</string>
-    <string name="settings_simkl_sync_info_description">Nuvio überprüft Simkl automatisch höchstens einmal alle %1$d Minuten. Es kann so lange dauern, bis Änderungen angezeigt werden, die über eine andere App oder die Simkl-Website vorgenommen wurden.</string>
+    <string name="settings_simkl_sync_info_description">Archi OS überprüft Simkl automatisch höchstens einmal alle %1$d Minuten. Es kann so lange dauern, bis Änderungen angezeigt werden, die über eine andere App oder die Simkl-Website vorgenommen wurden.</string>
     <string name="settings_simkl_sync_info_activity">Bei jeder Aktualisierung wird zunächst geprüft, ob Simkl Änderungen meldet, und nur die Updates heruntergeladen. Dies folgt den API-Regeln von Simkl, reduziert unnötigen Datenverbrauch und trägt dazu bei, den Dienst stabil zu halten.</string>
-    <string name="settings_simkl_sync_info_manual">In Nuvio vorgenommene Änderungen werden sofort an Simkl gesendet. Verwenden Sie „Jetzt synchronisieren“, wann immer Sie möchten, dass Nuvio früher nach Remote-Änderungen sucht.</string>
+    <string name="settings_simkl_sync_info_manual">In Archi OS vorgenommene Änderungen werden sofort an Simkl gesendet. Verwenden Sie „Jetzt synchronisieren“, wann immer Sie möchten, dass Archi OS früher nach Remote-Änderungen sucht.</string>
     <string name="settings_simkl_sync_info_library_statuses">Sendungen, die in den „Angehalten“- oder „Verworfen“-Listen von Simkl platziert sind, werden bei „Weiter ansehen“ ausgeblendet. Sie bleiben verborgen, solange sie in einer der Listen verbleiben.</string>
     <string name="settings_simkl_sync_info_docs">Lesen Sie die Simkl-Synchronisierungsanleitung</string>
     <string name="settings_simkl_authorization_revoked">Simkl Autorisierung wurde widerrufen. Erneut verbinden.</string>
@@ -2127,11 +2127,11 @@
     <string name="tracking_source_simkl">Simkl</string>
     <string name="tracking_library_source_simkl_selected">Simkl Merkliste ausgewählt</string>
     <string name="tracking_watch_progress_simkl_selected">Beobachten Sie, dass die Fortschrittsquelle auf Simkl eingestellt ist</string>
-    <string name="tracking_watch_progress_dialog_subtitle">Wählen Sie den Dienst Nuvio liest für „Lebenslauf“ und „Weiter ansehen“. Das Scrobbeln bleibt für jeden verbundenen Dienst aktiv.</string>
+    <string name="tracking_watch_progress_dialog_subtitle">Wählen Sie den Dienst Archi OS liest für „Lebenslauf“ und „Weiter ansehen“. Das Scrobbeln bleibt für jeden verbundenen Dienst aktiv.</string>
     <string name="trakt_library_source_title">Bibliotheksquelle</string>
-    <string name="trakt_library_source_subtitle">Wählen Sie aus, welche Quelle Nuvio für Ihre Bibliothek liest</string>
+    <string name="trakt_library_source_subtitle">Wählen Sie aus, welche Quelle Archi OS für Ihre Bibliothek liest</string>
     <string name="trakt_library_source_dialog_title">Bibliotheksquelle</string>
-    <string name="trakt_library_source_dialog_subtitle">Wählen Sie den Dienst Nuvio Lesevorgänge für Ihre Bibliothek. Die Wiedergabe scrobbelt an jeden verbundenen Dienst.</string>
+    <string name="trakt_library_source_dialog_subtitle">Wählen Sie den Dienst Archi OS Lesevorgänge für Ihre Bibliothek. Die Wiedergabe scrobbelt an jeden verbundenen Dienst.</string>
     <string name="trakt_library_source_trakt">Trakt</string>
     <string name="trakt_library_source_nuvio">Nuvio Bibliothek</string>
     <string name="trakt_library_source_trakt_selected">Trakt Bibliothek ausgewählt</string>
@@ -2139,7 +2139,7 @@
     <string name="trakt_watch_progress_title">Beobachten Sie den Fortschritt</string>
     <string name="trakt_watch_progress_subtitle">Wählen Sie aus, welche Fortschrittsquellenkräfte wieder aufgenommen werden, und beobachten Sie weiter</string>
     <string name="trakt_watch_progress_dialog_title">Beobachten Sie den Fortschritt</string>
-    <string name="trakt_watch_progress_dialog_subtitle">Wählen Sie, ob beim Fortsetzen und Weiterschauen die Synchronisierung mit Trakt oder Nuvio erfolgen soll, während das Scrobbeln mit Trakt aktiv bleibt.</string>
+    <string name="trakt_watch_progress_dialog_subtitle">Wählen Sie, ob beim Fortsetzen und Weiterschauen die Synchronisierung mit Trakt oder Archi OS erfolgen soll, während das Scrobbeln mit Trakt aktiv bleibt.</string>
     <string name="trakt_watch_progress_source_trakt">Trakt</string>
     <string name="trakt_watch_progress_source_nuvio">Nuvio Synchron</string>
     <string name="trakt_watch_progress_trakt_selected">Beobachten Sie, dass die Fortschrittsquelle auf Trakt eingestellt ist</string>
@@ -2665,7 +2665,7 @@
     <string name="collections_editor_trakt_list_title_format">Trakt Liste %1$s</string>
     <string name="external_player_android_system">Android Systemplayer</string>
     <string name="p2p_consent_title">P2P-Streaming</string>
-    <string name="p2p_consent_body">Dieser Stream nutzt Peer-to-Peer-Technologie (P2P). Durch die Aktivierung von P2P erkennen Sie an und stimmen zu, dass:\n\n• Ihre IP-Adresse für andere Peers im Netzwerk sichtbar ist\n• Sie allein für die Inhalte verantwortlich sind, auf die Sie zugreifen\n• Sie bestätigen, dass Sie das gesetzliche Recht haben, diese Inhalte in Ihrer Gerichtsbarkeit zu streamen\n• Nuvio hostet, verteilt oder kontrolliert keine P2P-Inhalte\n• Nuvio übernimmt keine Haftung für etwaige rechtliche Konsequenzen, die sich aus Ihrer Nutzung von P2P-Streaming ergeben\n\nSie nutzen diese Funktion ausschließlich auf eigenes Risiko. P2P kann jederzeit in den Einstellungen deaktiviert werden.</string>
+    <string name="p2p_consent_body">Dieser Stream nutzt Peer-to-Peer-Technologie (P2P). Durch die Aktivierung von P2P erkennen Sie an und stimmen zu, dass:\n\n• Ihre IP-Adresse für andere Peers im Netzwerk sichtbar ist\n• Sie allein für die Inhalte verantwortlich sind, auf die Sie zugreifen\n• Sie bestätigen, dass Sie das gesetzliche Recht haben, diese Inhalte in Ihrer Gerichtsbarkeit zu streamen\n• Archi OS hostet, verteilt oder kontrolliert keine P2P-Inhalte\n• Archi OS übernimmt keine Haftung für etwaige rechtliche Konsequenzen, die sich aus Ihrer Nutzung von P2P-Streaming ergeben\n\nSie nutzen diese Funktion ausschließlich auf eigenes Risiko. P2P kann jederzeit in den Einstellungen deaktiviert werden.</string>
     <string name="p2p_consent_enable">Aktivieren Sie P2P</string>
     <string name="p2p_consent_cancel">Stornieren</string>
     <string name="p2p_error_unknown">Unbekannter Torrent-Fehler</string>
@@ -2816,7 +2816,7 @@
     <string name="whats_new_no_release_notes">Für diese Version wurden keine Versionshinweise bereitgestellt.</string>
     <string name="whats_new_no_releases">Derzeit sind keine Veröffentlichungen verfügbar.</string>
     <string name="whats_new_unavailable">Veröffentlichungsverlauf nicht verfügbar</string>
-    <string name="whats_new_load_failed">Nuvio konnte den Veröffentlichungsverlauf nicht laden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="whats_new_load_failed">Archi OS konnte den Veröffentlichungsverlauf nicht laden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
     <string name="whats_new_retry">Versuchen Sie es erneut</string>
     <string name="whats_new_cached">Zeigt den zwischengespeicherten Veröffentlichungsverlauf an.</string>
     <string name="whats_new_refresh_failed_cached">Der Veröffentlichungsverlauf konnte nicht aktualisiert werden. Zwischengespeicherte Daten werden angezeigt.</string>
@@ -2880,10 +2880,10 @@
     <string name="profile_edit_accessibility">Profil bearbeiten</string>
     <string name="profile_biometric_setup_title">Biometrische Entsperrung</string>
     <string name="profile_biometric_setup_failed">Die biometrische Entsperrung konnte nicht aktiviert werden. Ihre PIN bleibt unverändert und weiterhin verfügbar.</string>
-    <string name="profile_biometric_disable_failed">Nuvio konnte das Entfernen der biometrischen Entsperrungsdaten nicht bestätigen. Die biometrische Entsperrung ist möglicherweise noch aktiviert. versuchen Sie es erneut.</string>
+    <string name="profile_biometric_disable_failed">Archi OS konnte das Entfernen der biometrischen Entsperrungsdaten nicht bestätigen. Die biometrische Entsperrung ist möglicherweise noch aktiviert. versuchen Sie es erneut.</string>
     <string name="profile_enable_biometric_for">Biometrische Entsperrung für %1$s aktivieren</string>
     <string name="profile_disable_biometric_for">Deaktivieren Sie die biometrische Entsperrung für %1$s</string>
-    <string name="profile_pin_clear_cleanup_failed">Ihre Profil-PIN wurde aus Ihrem Konto entfernt, aber Nuvio konnte die Entfernung aller lokalen Profilsperrdaten nicht bestätigen. Möglicherweise sind noch biometrische Entsperrdaten oder gespeicherte Offline-PIN-Daten vorhanden. Öffnen Sie Profile Security erneut und versuchen Sie es erneut.</string>
+    <string name="profile_pin_clear_cleanup_failed">Ihre Profil-PIN wurde aus Ihrem Konto entfernt, aber Archi OS konnte die Entfernung aller lokalen Profilsperrdaten nicht bestätigen. Möglicherweise sind noch biometrische Entsperrdaten oder gespeicherte Offline-PIN-Daten vorhanden. Öffnen Sie Profile Security erneut und versuchen Sie es erneut.</string>
     <string name="settings_nav_bar_liquid_glass_floating_bar">Schwebende Bar</string>
     <string name="settings_nav_bar_liquid_glass_selection_lens">Objektiv mit ausgewählter Registerkarte</string>
     <string name="settings_nav_bar_liquid_glass_reset_bar">Setzen Sie die schwebenden Balkeneffekte auf die Standardeinstellungen zurück</string>
@@ -2921,7 +2921,7 @@
     <string name="settings_advanced_dns">DNS</string>
     <string name="settings_advanced_dns_system">Systemstandard</string>
     <string name="settings_advanced_dns_doh_format">%1$s (DNS über HTTPS)</string>
-    <string name="settings_advanced_dns_note">Wird für alle Verbindungen von Nuvio auf diesem Gerät verwendet: Add-ons, Metadaten, Bilder, Synchronisierung, Tracker und die ExoPlayer-Engine. Der DNS Ihres Telefons bleibt für andere Apps gleich. Die libmpv-Engine und die Web-Anmeldeseiten verwenden weiterhin das System-DNS.</string>
+    <string name="settings_advanced_dns_note">Wird für alle Verbindungen von Archi OS auf diesem Gerät verwendet: Add-ons, Metadaten, Bilder, Synchronisierung, Tracker und die ExoPlayer-Engine. Der DNS Ihres Telefons bleibt für andere Apps gleich. Die libmpv-Engine und die Web-Anmeldeseiten verwenden weiterhin das System-DNS.</string>
     <string name="compose_player_ends_at">Endet um %1$s</string>
     <string name="settings_playback_toolbar_layout">Player-Tasten</string>
     <string name="settings_playback_toolbar_layout_description">Wählen Sie aus, welche Schaltflächen in der Leiste bleiben, welche hinter dem Pfeil liegen und in welcher Reihenfolge sie angeordnet sind.</string>
@@ -3009,11 +3009,11 @@
     <string name="youtube_settings_signed_in_as">Angemeldet als %1$s</string>
     <string name="youtube_settings_your_account">Ihr Konto</string>
     <string name="youtube_settings_switch_or_sign_out">Wechseln oder abmelden</string>
-    <string name="youtube_settings_linked_to">Verknüpft mit Nuvio One · %1$s</string>
+    <string name="youtube_settings_linked_to">Verknüpft mit Archi OS · %1$s</string>
     <string name="youtube_settings_this_profile">dieses Profil</string>
-    <string name="youtube_settings_link_to_nuvio">Link zu Nuvio One</string>
+    <string name="youtube_settings_link_to_nuvio">Link zu Archi OS</string>
     <string name="youtube_settings_sign_in_description">Sehen Sie sich Ihre Abonnements und Ihren Verlauf an</string>
-    <string name="youtube_settings_linked_elsewhere">Verbunden mit Nuvio One · %1$s als %2$s. Melden Sie sich auf diesem Gerät an, um es zu verwenden.</string>
+    <string name="youtube_settings_linked_elsewhere">Verbunden mit Archi OS · %1$s als %2$s. Melden Sie sich auf diesem Gerät an, um es zu verwenden.</string>
     <string name="youtube_settings_autoplay">Nächstes Video automatisch abspielen</string>
     <string name="youtube_settings_autoplay_description">Wenn ein Video endet, spielen Sie das nächste ab</string>
     <string name="youtube_settings_start_at">Beginnen Sie bei</string>
@@ -3435,7 +3435,7 @@
     <string name="music_ui_no_songs_yet">Noch keine Lieder</string>
     <string name="music_ui_add_songs_from_now_playing_playlist">Fügen Sie Songs aus „Aktuelle Wiedergabe“ → „Playlist“ hinzu.</string>
     <string name="music_ui_allow_storage_access">Speicherzugriff zulassen</string>
-    <string name="music_ui_nuvio_needs_permission_to_read_music_files_on_this_device_an">Nuvio benötigt die Erlaubnis, Musikdateien auf diesem Gerät und auf USB-Laufwerken zu lesen.</string>
+    <string name="music_ui_nuvio_needs_permission_to_read_music_files_on_this_device_an">Archi OS benötigt die Erlaubnis, Musikdateien auf diesem Gerät und auf USB-Laufwerken zu lesen.</string>
     <string name="music_ui_musicpillscale">musicPillScale</string>
     <string name="music_ui_musicpillbackground">musicPillBackground</string>
     <string name="music_ui_nowplayingindicator">nowPlayingIndicator</string>
@@ -3477,7 +3477,7 @@
     <string name="youtube_ui_newest">Neueste</string>
     <string name="youtube_ui_captions">Bildunterschriften</string>
     <string name="youtube_ui_search_languages">Sprachen suchen</string>
-    <string name="youtube_ui_link_youtube_to_nuvio_one">Verknüpfen Sie YouTube mit Nuvio One</string>
+    <string name="youtube_ui_link_youtube_to_nuvio_one">Verknüpfen Sie YouTube mit Archi OS</string>
     <string name="youtube_ui_waiting_for_chat">Warte auf Chat…</string>
     <string name="music_ui_liked_songs">Gefallene Lieder</string>
     <string name="music_ui_sign_in_to_youtube_music">Melden Sie sich bei YouTube Music an</string>
@@ -3743,9 +3743,9 @@
     <string name="live_tv_ui_win_chance">Gewinnchance:</string>
     <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Wir haben YouTube in Ihrem Browser geöffnet. Geben Sie diesen Code ein, um sich anzumelden.</string>
     <string name="music_ui_waiting_for_you_to_approve_it">Ich warte darauf, dass Sie es genehmigen …</string>
-    <string name="music_ui_not_linked_to_nuvio_one">Nicht mit Nuvio One verknüpft</string>
+    <string name="music_ui_not_linked_to_nuvio_one">Nicht mit Archi OS verknüpft</string>
     <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Ihre Likes, Playlists und Ihr personalisiertes Home folgen dem Google-Konto, das Sie haben</string>
-    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">Verwendung für YouTube und OneTube. Wenn Sie sich anmelden, wird es mit Ihrem Nuvio One-Profil verknüpft.</string>
+    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">Verwendung für YouTube und OneTube. Wenn Sie sich anmelden, wird es mit Ihrem Archi OS-Profil verknüpft.</string>
     <string name="music_ui_preparing">Vorbereiten…</string>
     <string name="music_ui_resume_all">Alles fortsetzen</string>
     <string name="music_ui_pause_all">Alles pausieren</string>
@@ -3790,7 +3790,7 @@
     <string name="music_ui_allow_storage_access_above_to_share_local_music">Erlauben Sie oben den Speicherzugriff, um lokale Musik zu teilen.</string>
     <string name="music_ui_scan_the_device_and_any_connected_usb_drive_first">Scannen Sie zuerst das Gerät und alle angeschlossenen USB-Laufwerke.</string>
     <string name="music_ui_copy_to_google_drive">Auf Google Drive kopieren</string>
-    <string name="music_ui_uploads_local_tracks_to_a_nuvio_music_folder_in_your_own_dri">Lädt lokale Titel in einen „Nuvio Music“-Ordner in Ihrem eigenen Drive hoch.</string>
+    <string name="music_ui_uploads_local_tracks_to_a_nuvio_music_folder_in_your_own_dri">Lädt lokale Titel in einen „Archi OS Music“-Ordner in Ihrem eigenen Drive hoch.</string>
     <string name="music_ui_open_this_address_to_sign_in">Öffnen Sie diese Adresse, um sich anzumelden:</string>
     <string name="music_ui_google_drive_connected">Google Drive verbunden</string>
     <string name="music_ui_couldn_t_load_that_album">Das Album konnte nicht geladen werden.</string>
@@ -3881,7 +3881,7 @@
     <string name="music_ui_addons_are_checked_first_for_youtube_tracks">Addons werden zunächst auf YouTube-Tracks überprüft.</string>
     <string name="music_ui_addon_substitution_is_off">Die Addon-Ersetzung ist deaktiviert.</string>
     <string name="music_ui_addon_substitution_is_on">Die Addon-Ersetzung ist aktiviert.</string>
-    <string name="music_ui_when_a_youtube_track_starts_nuvio_looks_for_the_same_title">Wenn ein YouTube-Titel startet, sucht Nuvio nach demselben Titel.</string>
+    <string name="music_ui_when_a_youtube_track_starts_nuvio_looks_for_the_same_title">Wenn ein YouTube-Titel startet, sucht Archi OS nach demselben Titel.</string>
     <string name="music_ui_music_library">Musikbibliothek</string>
     <string name="music_ui_playlist_youtube_music">Playlist • YouTube Music</string>
     <string name="youtube_ui_loading">Laden...</string>
@@ -4111,9 +4111,9 @@
     <string name="vpn_mode_http_https">HTTP- + HTTPS-Streams</string>
     <string name="vpn_mode_http_https_detail">HTTP- und HTTPS-Wiedergabe schützen, einschließlich Vorabladen</string>
     <string name="vpn_mode_app">Gesamte App</string>
-    <string name="vpn_mode_app_detail">Der gesamte Datenverkehr von Nuvio; andere Apps sind nicht betroffen</string>
+    <string name="vpn_mode_app_detail">Der gesamte Datenverkehr von Archi OS; andere Apps sind nicht betroffen</string>
     <string name="vpn_use_all_profiles">Für alle Profile verwenden</string>
-    <string name="vpn_use_all_profiles_detail">Diese VPN-Konfiguration für alle Nuvio-Profile verwenden</string>
+    <string name="vpn_use_all_profiles_detail">Diese VPN-Konfiguration für alle Archi OS-Profile verwenden</string>
     <string name="vpn_profiles_encrypted">Profile werden auf diesem Gerät verschlüsselt. Sie werden nicht mit anderen Geräten synchronisiert; importiere die Konfiguration auf jedem Gerät erneut. Das Android-Systembackup bleibt ausgeschlossen.</string>
 
     <string name="compose_settings_page_vpn">VPN</string>

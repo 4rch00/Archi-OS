@@ -67,7 +67,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.onetube.mobile"
+        applicationId = "app.archios.mobile"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -166,7 +166,7 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("app.onetube.mobile.debug")
+        variant.applicationId.set("app.archios.mobile.debug")
     }
     onVariants(selector().withBuildType("benchmark")) { variant ->
         variant.applicationId.set("com.nuviodebug.com")

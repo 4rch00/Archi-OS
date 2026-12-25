@@ -1384,7 +1384,7 @@
 <string name="addon_already_installed">Această extensie este deja instalată.</string>
 <string name="addon_invalid_url">Introdu un URL valid pentru extensie</string>
 <string name="addon_load_manifest_failed">Nu s-a putut încărca manifestul</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">Ștergerea contului a eșuat</string>
 <string name="auth_sign_in_failed">Autentificarea a eșuat</string>
 <string name="auth_sign_out_failed">Deconectarea a eșuat</string>
@@ -2994,11 +2994,11 @@
 <string name="youtube_settings_signed_in_as">Conectat ca %1$s</string>
 <string name="youtube_settings_your_account">contul dvs</string>
 <string name="youtube_settings_switch_or_sign_out">Comutați sau deconectați-vă</string>
-<string name="youtube_settings_linked_to">Conectat la Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">Conectat la Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">acest profil</string>
-<string name="youtube_settings_link_to_nuvio">Link către Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">Link către Archi OS</string>
 <string name="youtube_settings_sign_in_description">Vedeți abonamentele și istoricul dvs</string>
-<string name="youtube_settings_linked_elsewhere">Conectat la Nuvio One · %1$s ca %2$s. Conectați-vă pe acest dispozitiv pentru a-l utiliza.</string>
+<string name="youtube_settings_linked_elsewhere">Conectat la Archi OS · %1$s ca %2$s. Conectați-vă pe acest dispozitiv pentru a-l utiliza.</string>
 <string name="youtube_settings_autoplay">Redare automată următorul videoclip</string>
 <string name="youtube_settings_autoplay_description">Când un videoclip se termină, redați următorul</string>
 <string name="youtube_settings_start_at">Începe la</string>
@@ -3462,7 +3462,7 @@
 <string name="youtube_ui_newest">Cel mai nou</string>
 <string name="youtube_ui_captions">Subtitrări</string>
 <string name="youtube_ui_search_languages">Căutați limbi</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Conectați YouTube la Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Conectați YouTube la Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">Se așteaptă conversația...</string>
 <string name="music_ui_liked_songs">Cântece plăcute</string>
 <string name="music_ui_sign_in_to_youtube_music">Conectați-vă la Muzică YouTube</string>
@@ -3740,9 +3740,9 @@
 <string name="live_tv_ui_win_chance">Șansa de câștig:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Am deschis YouTube în browserul tău. Introduceți acest cod pentru a vă conecta.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Aștept să-l aprobi...</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nu este legat de Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">Nu este legat de Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Aprecierile, listele de redare și pagina de pornire personalizată vă urmăresc contul Google</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">utilizați pentru YouTube și OneTube. Conectarea îl leagă la profilul tău Nuvio One,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">utilizați pentru YouTube și OneTube. Conectarea îl leagă la profilul tău Archi OS,</string>
 <string name="music_ui_preparing">Se pregătesc…</string>
 <string name="music_ui_resume_all">Reluați totul</string>
 <string name="music_ui_pause_all">Întrerupeți totul</string>

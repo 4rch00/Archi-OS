@@ -1176,7 +1176,7 @@
 <string name="addon_already_installed">Ez a kiegészítő már telepítve van.</string>
 <string name="addon_invalid_url">Kérjük, érvényes kiegészítő URL-t adj meg</string>
 <string name="addon_load_manifest_failed">Nem sikerült betölteni a manifest fájlt</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">A fiók törlése sikertelen</string>
 <string name="auth_sign_in_failed">Bejelentkezés sikertelen</string>
 <string name="auth_sign_out_failed">Kijelentkezés sikertelen</string>
@@ -3025,11 +3025,11 @@
 <string name="youtube_settings_signed_in_as">%1$s néven jelentkezett be</string>
 <string name="youtube_settings_your_account">fiókját</string>
 <string name="youtube_settings_switch_or_sign_out">Váltson vagy jelentkezzen ki</string>
-<string name="youtube_settings_linked_to">A Nuvio One-hoz kapcsolva · %1$s</string>
+<string name="youtube_settings_linked_to">A Archi OS-hoz kapcsolva · %1$s</string>
 <string name="youtube_settings_this_profile">ezt a profilt</string>
-<string name="youtube_settings_link_to_nuvio">Nuvio One link</string>
+<string name="youtube_settings_link_to_nuvio">Archi OS link</string>
 <string name="youtube_settings_sign_in_description">Megtekintheti előfizetéseit és előzményeit</string>
-<string name="youtube_settings_linked_elsewhere">A Nuvio One · %1$s-hoz kapcsolva %2$s néven. Jelentkezzen be ezen az eszközön a használatához.</string>
+<string name="youtube_settings_linked_elsewhere">A Archi OS · %1$s-hoz kapcsolva %2$s néven. Jelentkezzen be ezen az eszközön a használatához.</string>
 <string name="youtube_settings_autoplay">Következő videó automatikus lejátszása</string>
 <string name="youtube_settings_autoplay_description">Ha egy videó véget ér, játssza le a következőt</string>
 <string name="youtube_settings_start_at">Kezdje:</string>
@@ -3493,7 +3493,7 @@
 <string name="youtube_ui_newest">Legújabb</string>
 <string name="youtube_ui_captions">Feliratok</string>
 <string name="youtube_ui_search_languages">Nyelvek keresése</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Kapcsolja össze a YouTube-ot a Nuvio One-nal</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Kapcsolja össze a YouTube-ot a Archi OS-nal</string>
 <string name="youtube_ui_waiting_for_chat">Várakozás a csevegésre…</string>
 <string name="music_ui_liked_songs">Tetszett dalok</string>
 <string name="music_ui_sign_in_to_youtube_music">Jelentkezz be a YouTube Music szolgáltatásba</string>
@@ -3747,9 +3747,9 @@
 <string name="live_tv_ui_win_chance">Nyerési esély:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Megnyitottuk a YouTube-ot a böngésződben. A bejelentkezéshez írja be ezt a kódot.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Várja, hogy jóváhagyja…</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nem kapcsolódik a Nuvio One-hoz</string>
+<string name="music_ui_not_linked_to_nuvio_one">Nem kapcsolódik a Archi OS-hoz</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Kedvelései, lejátszási listái és személyre szabott kezdőlapja követi az Ön Google-fiókját</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">használja a YouTube-hoz és a OneTube-hoz. A bejelentkezés a Nuvio One-profiljához kapcsolja,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">használja a YouTube-hoz és a OneTube-hoz. A bejelentkezés a Archi OS-profiljához kapcsolja,</string>
 <string name="music_ui_preparing">Felkészülés…</string>
 <string name="music_ui_resume_all">Minden folytatása</string>
 <string name="music_ui_pause_all">Szünet minden</string>

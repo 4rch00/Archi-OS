@@ -1,5 +1,5 @@
 <resources>
-    <string name="music_states_mic_title">Nuvio can't hear anything</string>
+    <string name="music_states_mic_title">Archi OS can't hear anything</string>
     <string name="music_states_mic_body">Allow the microphone in system settings, then try again.</string>
     <string name="music_states_mic_busy_title">The microphone is busy</string>
     <string name="music_states_mic_busy_body">Another app is using it. Close that app, then try again.</string>

@@ -3,7 +3,7 @@
     <string name="music_settings_resume_bluetooth">Resume when Bluetooth connects</string>
     <string name="music_settings_resume_bluetooth_detail">If music was playing in the last 10 minutes, start it again when headphones or a car connect over Bluetooth.</string>
     <string name="music_settings_stop_on_close">Stop when the app is closed from recents</string>
-    <string name="music_settings_stop_on_close_detail">Closing Nuvio from the recents list stops the music. Off keeps it playing in the background.</string>
+    <string name="music_settings_stop_on_close_detail">Closing Archi OS from the recents list stops the music. Off keeps it playing in the background.</string>
     <string name="music_settings_skip_failed">Skip songs that fail to play</string>
     <string name="music_settings_skip_failed_detail">Move on to the next song when one cannot be loaded. Playback stops with the error after three in a row.</string>
     <string name="music_settings_remember_shuffle">Remember shuffle and repeat</string>

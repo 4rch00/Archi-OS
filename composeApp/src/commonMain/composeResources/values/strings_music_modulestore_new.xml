@@ -26,8 +26,8 @@
     <string name="music_mstore_empty_body">The lists loaded, but nothing is published in them yet. You can still add a module from a link, a GitHub release or a file with Add module.</string>
     <string name="music_mstore_empty_failed">The lists couldn't be loaded and there is no saved copy yet. Check your connection and try again.</string>
 
-    <string name="music_mstore_needs_newer_why">You can add it now, but it stays off until a newer version of Nuvio supports it.</string>
-    <string name="music_mstore_needs_newer_why_long">You can add this module now. It stays switched off until a newer version of Nuvio can use what it brings.</string>
+    <string name="music_mstore_needs_newer_why">You can add it now, but it stays off until a newer version of Archi OS supports it.</string>
+    <string name="music_mstore_needs_newer_why_long">You can add this module now. It stays switched off until a newer version of Archi OS can use what it brings.</string>
     <string name="music_mstore_added_hint">It's in your list under Installed. Switch it on there when you want it.</string>
     <string name="music_mstore_starts_off">Modules start switched off. Nothing changes until you turn one on.</string>
 

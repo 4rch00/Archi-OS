@@ -1519,7 +1519,7 @@
 <string name="addon_already_installed">Bu eklenti zaten kurulu.</string>
 <string name="addon_invalid_url">Geçerli bir eklenti URL'si gir</string>
 <string name="addon_load_manifest_failed">Manifest yüklenemedi</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">Hesap silinemedi</string>
 <string name="auth_sign_in_failed">Giriş yapılamadı</string>
 <string name="auth_sign_out_failed">Çıkış yapılamadı</string>
@@ -3009,11 +3009,11 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
 <string name="youtube_settings_signed_in_as">%1$s olarak oturum açıldı</string>
 <string name="youtube_settings_your_account">hesabınız</string>
 <string name="youtube_settings_switch_or_sign_out">Geçiş yapın veya oturumu kapatın</string>
-<string name="youtube_settings_linked_to">Nuvio One'a bağlı · %1$s</string>
+<string name="youtube_settings_linked_to">Archi OS'a bağlı · %1$s</string>
 <string name="youtube_settings_this_profile">bu profil</string>
-<string name="youtube_settings_link_to_nuvio">Nuvio One bağlantısı</string>
+<string name="youtube_settings_link_to_nuvio">Archi OS bağlantısı</string>
 <string name="youtube_settings_sign_in_description">Aboneliklerinizi ve geçmişinizi görün</string>
-<string name="youtube_settings_linked_elsewhere">Nuvio One · %1$s'ye %2$s olarak bağlandı. Kullanmak için bu cihazda oturum açın.</string>
+<string name="youtube_settings_linked_elsewhere">Archi OS · %1$s'ye %2$s olarak bağlandı. Kullanmak için bu cihazda oturum açın.</string>
 <string name="youtube_settings_autoplay">Sonraki videoyu otomatik oynat</string>
 <string name="youtube_settings_autoplay_description">Bir video bittiğinde sonrakini oynatın</string>
 <string name="youtube_settings_start_at">Başlangıç ​​tarihi:</string>
@@ -3477,7 +3477,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
 <string name="youtube_ui_newest">En yeni</string>
 <string name="youtube_ui_captions">Altyazılar</string>
 <string name="youtube_ui_search_languages">Dilleri ara</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">YouTube'u Nuvio One'a bağlama</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">YouTube'u Archi OS'a bağlama</string>
 <string name="youtube_ui_waiting_for_chat">Sohbet için bekliyorum…</string>
 <string name="music_ui_liked_songs">Beğenilen Şarkılar</string>
 <string name="music_ui_sign_in_to_youtube_music">YouTube Music'te oturum açın</string>
@@ -3743,9 +3743,9 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
 <string name="live_tv_ui_win_chance">Kazanma şansı:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Tarayıcınızda YouTube'u açtık. Oturum açmak için bu kodu girin.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Onaylamanızı bekliyorum…</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nuvio One'a bağlı değil</string>
+<string name="music_ui_not_linked_to_nuvio_one">Archi OS'a bağlı değil</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Beğendikleriniz, çalma listeleriniz ve kişiselleştirilmiş Ana Sayfanız, belirlediğiniz Google hesabını takip eder</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube ve OneTube için kullanın. Oturum açtığınızda Nuvio One profilinize bağlanır,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube ve OneTube için kullanın. Oturum açtığınızda Archi OS profilinize bağlanır,</string>
 <string name="music_ui_preparing">Hazırlanıyor…</string>
 <string name="music_ui_resume_all">Tümünü devam ettir</string>
 <string name="music_ui_pause_all">Tümünü duraklat</string>

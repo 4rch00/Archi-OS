@@ -1,7 +1,7 @@
 <resources>
     <string name="music_recognition_title">Identify a song</string>
     <string name="music_recognition_explain_heading">Listen for a song nearby</string>
-    <string name="music_recognition_explain_body">Nuvio uses your microphone for about 8 seconds. It turns the sound into a short fingerprint on this device and sends only that fingerprint to a third-party recognition service. The recording is discarded when the request finishes.</string>
+    <string name="music_recognition_explain_body">Archi OS uses your microphone for about 8 seconds. It turns the sound into a short fingerprint on this device and sends only that fingerprint to a third-party recognition service. The recording is discarded when the request finishes.</string>
     <string name="music_recognition_allow">Allow microphone</string>
     <string name="music_recognition_not_now">Not now</string>
     <string name="music_recognition_listening">Listening…</string>

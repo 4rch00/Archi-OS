@@ -33,8 +33,9 @@ internal data class GitHubAssetDto(
 internal class NoChannelReleaseException : IllegalStateException()
 
 internal const val GITHUB_API_BASE = "https://api.github.com"
-internal const val GITHUB_OWNER = "zoga2o3-ops"
-internal const val GITHUB_REPO = "Nuvio-One-M"
+internal const val APK_PREFIX = "Archi-OS-Mobile-"
+internal const val GITHUB_OWNER = "4rch00"
+internal const val GITHUB_REPO = "Archi-OS"
 
 internal object AppUpdaterRepository {
     private val json = Json {
@@ -62,8 +63,8 @@ internal object AppUpdaterRepository {
     }
 
     internal fun releasePath(channel: UpdateChannel): String = when (channel) {
-        UpdateChannel.STABLE -> "releases/latest"
-        UpdateChannel.BETA -> "releases?per_page=100"
+        // Windows, TV and phone share one repository, so the newest release need not hold a phone APK.
+        UpdateChannel.STABLE, UpdateChannel.BETA -> "releases?per_page=100"
     }
 
     internal fun selectUpdate(
@@ -71,10 +72,7 @@ internal object AppUpdaterRepository {
         channel: UpdateChannel,
         supportedAbis: List<String>,
     ): AppUpdate? {
-        val releases = when (channel) {
-            UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
-            UpdateChannel.BETA -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
-        }
+        val releases = json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         return ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
             val asset = chooseBestApkAsset(release.assets, supportedAbis) ?: return@firstNotNullOfOrNull null
             val tag = release.tagName?.takeIf { VersionUtils.parse(it) != null }
@@ -95,9 +93,9 @@ internal object AppUpdaterRepository {
         assets: List<GitHubAssetDto>,
         supportedAbis: List<String>,
     ): GitHubAssetDto? {
+        // The TV app is published in the same place and must never be offered here.
         val apkAssets = assets.filter { asset ->
-            asset.name.endsWith(".apk", ignoreCase = true) ||
-                asset.contentType == "application/vnd.android.package-archive"
+            asset.name.startsWith(APK_PREFIX, ignoreCase = true) && asset.name.endsWith(".apk", ignoreCase = true)
         }
         for (abi in supportedAbis) {
             apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }

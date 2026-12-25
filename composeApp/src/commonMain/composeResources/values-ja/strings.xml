@@ -1772,7 +1772,7 @@
 <string name="addon_already_installed">そのアドオンはすでにインストールされています。</string>
 <string name="addon_invalid_url">有効なアドオンURLを入力してください</string>
 <string name="addon_load_manifest_failed">マニフェストを読み込めませんでした</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">アカウントの削除に失敗しました</string>
 <string name="auth_sign_in_failed">サインインに失敗しました</string>
 <string name="auth_sign_out_failed">サインアウトに失敗しました</string>
@@ -3034,11 +3034,11 @@
 <string name="youtube_settings_signed_in_as">%1$sとしてサインインしています</string>
 <string name="youtube_settings_your_account">あなたのアカウント</string>
 <string name="youtube_settings_switch_or_sign_out">切り替えるかサインアウトする</string>
-<string name="youtube_settings_linked_to">Nuvio One · %1$s にリンクされています</string>
+<string name="youtube_settings_linked_to">Archi OS · %1$s にリンクされています</string>
 <string name="youtube_settings_this_profile">このプロフィール</string>
-<string name="youtube_settings_link_to_nuvio">Nuvio Oneへのリンク</string>
+<string name="youtube_settings_link_to_nuvio">Archi OSへのリンク</string>
 <string name="youtube_settings_sign_in_description">サブスクリプションと履歴を確認する</string>
-<string name="youtube_settings_linked_elsewhere">Nuvio One · %1$s に %2$s としてリンクされています。使用するには、このデバイスにサインインしてください。</string>
+<string name="youtube_settings_linked_elsewhere">Archi OS · %1$s に %2$s としてリンクされています。使用するには、このデバイスにサインインしてください。</string>
 <string name="youtube_settings_autoplay">次のビデオを自動再生</string>
 <string name="youtube_settings_autoplay_description">動画が終わったら次の動画を再生する</string>
 <string name="youtube_settings_start_at">から開始</string>
@@ -3502,7 +3502,7 @@
 <string name="youtube_ui_newest">最新</string>
 <string name="youtube_ui_captions">キャプション</string>
 <string name="youtube_ui_search_languages">検索言語</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">YouTube を Nuvio One にリンクする</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">YouTube を Archi OS にリンクする</string>
 <string name="youtube_ui_waiting_for_chat">チャットを待っています…</string>
 <string name="music_ui_liked_songs">好きな曲</string>
 <string name="music_ui_sign_in_to_youtube_music">YouTube ミュージックにログインする</string>
@@ -3768,9 +3768,9 @@
 <string name="live_tv_ui_win_chance">勝利のチャンス:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">ブラウザで YouTube を開きました。このコードを入力してサインインします。</string>
 <string name="music_ui_waiting_for_you_to_approve_it">承認を待っています…</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nuvio One にリンクされていません</string>
+<string name="music_ui_not_linked_to_nuvio_one">Archi OS にリンクされていません</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">あなたの「いいね！」、プレイリスト、パーソナライズされたホームは、あなたがフォローしている Google アカウントをフォローしています</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube と OneTube に使用します。サインインすると、Nuvio One プロフィールにリンクされます。</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube と OneTube に使用します。サインインすると、Archi OS プロフィールにリンクされます。</string>
 <string name="music_ui_preparing">準備中…</string>
 <string name="music_ui_resume_all">すべて再開</string>
 <string name="music_ui_pause_all">すべて一時停止する</string>

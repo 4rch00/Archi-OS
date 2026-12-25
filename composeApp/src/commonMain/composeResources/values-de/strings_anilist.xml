@@ -12,7 +12,7 @@
     <string name="settings_anilist_connected_description">Synchronisieren Sie Ihre Anime-Listen, den Episodenfortschritt, die Punktestände und das Weiterschauen mit AniList.</string>
     <string name="settings_anilist_sign_in_description">Verbinden Sie AniList, um Ihre Anime-Listen, den Episodenfortschritt, die Punktestände und die Funktion „Weiter ansehen“ zu synchronisieren.</string>
     <string name="settings_anilist_finish_sign_in">Beenden Sie die Anmeldung</string>
-    <string name="settings_anilist_approval_description">Genehmigen Sie Nuvio in Ihrem Browser. Sie werden automatisch zur App zurückgeleitet.</string>
+    <string name="settings_anilist_approval_description">Genehmigen Sie Archi OS in Ihrem Browser. Sie werden automatisch zur App zurückgeleitet.</string>
     <string name="settings_anilist_open_login">Anmeldeseite öffnen</string>
     <string name="settings_anilist_disconnect">AniList trennen</string>
     <string name="settings_anilist_missing_credentials">Die AniList-Verbindung ist in diesem Build nicht verfügbar.</string>

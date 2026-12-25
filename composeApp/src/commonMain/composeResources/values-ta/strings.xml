@@ -2025,7 +2025,7 @@
     <string name="addon_already_installed">இந்தத் துணைநிரல் ஏற்கனவே நிறுவப்பட்டுள்ளது.</string>
     <string name="addon_invalid_url">சரியான துணைநிரல் URL-ஐ உள்ளிடவும்</string>
     <string name="addon_load_manifest_failed">manifest-ஐ ஏற்ற முடியவில்லை</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Archi OS</string>
     <string name="auth_account_deletion_failed">கணக்கை நீக்க முடியவில்லை</string>
     <string name="auth_sign_in_failed">உள்நுழைவு தோல்வியடைந்தது</string>
     <string name="auth_sign_out_failed">வெளியேற முடியவில்லை</string>
@@ -3002,11 +3002,11 @@
     <string name="youtube_settings_signed_in_as">%1$s ஆக உள்நுழைந்துள்ளீர்கள்</string>
     <string name="youtube_settings_your_account">உங்கள் கணக்கு</string>
     <string name="youtube_settings_switch_or_sign_out">மாறவும் அல்லது வெளியேறவும்</string>
-    <string name="youtube_settings_linked_to">Nuvio One · %1$s உடன் இணைக்கப்பட்டது</string>
+    <string name="youtube_settings_linked_to">Archi OS · %1$s உடன் இணைக்கப்பட்டது</string>
     <string name="youtube_settings_this_profile">இந்த சுயவிவரம்</string>
-    <string name="youtube_settings_link_to_nuvio">Nuvio Oneக்கான இணைப்பு</string>
+    <string name="youtube_settings_link_to_nuvio">Archi OSக்கான இணைப்பு</string>
     <string name="youtube_settings_sign_in_description">உங்கள் சந்தாக்கள் மற்றும் வரலாற்றைப் பார்க்கவும்</string>
-    <string name="youtube_settings_linked_elsewhere">Nuvio One · %1$s உடன் %2$s ஆக இணைக்கப்பட்டுள்ளது. இந்தச் சாதனத்தைப் பயன்படுத்த, உள்நுழையவும்.</string>
+    <string name="youtube_settings_linked_elsewhere">Archi OS · %1$s உடன் %2$s ஆக இணைக்கப்பட்டுள்ளது. இந்தச் சாதனத்தைப் பயன்படுத்த, உள்நுழையவும்.</string>
     <string name="youtube_settings_autoplay">அடுத்த வீடியோவை தானாக இயக்கவும்</string>
     <string name="youtube_settings_autoplay_description">ஒரு வீடியோ முடிந்ததும், அடுத்த வீடியோவை இயக்கவும்</string>
     <string name="youtube_settings_start_at">தொடங்கும்</string>
@@ -3470,7 +3470,7 @@
     <string name="youtube_ui_newest">புதியது</string>
     <string name="youtube_ui_captions">தலைப்புகள்</string>
     <string name="youtube_ui_search_languages">மொழிகளைத் தேடுங்கள்</string>
-    <string name="youtube_ui_link_youtube_to_nuvio_one">யூடியூப்பை Nuvio One உடன் இணைக்கவும்</string>
+    <string name="youtube_ui_link_youtube_to_nuvio_one">யூடியூப்பை Archi OS உடன் இணைக்கவும்</string>
     <string name="youtube_ui_waiting_for_chat">அரட்டைக்காக காத்திருக்கிறது…</string>
     <string name="music_ui_liked_songs">பிடித்த பாடல்கள்</string>
     <string name="music_ui_sign_in_to_youtube_music">YouTube Musicகில் உள்நுழையவும்</string>
@@ -3724,9 +3724,9 @@
     <string name="live_tv_ui_win_chance">வெற்றி வாய்ப்பு:</string>
     <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">உங்கள் உலாவியில் YouTubeஐத் திறந்தோம். உள்நுழைய இந்தக் குறியீட்டை உள்ளிடவும்.</string>
     <string name="music_ui_waiting_for_you_to_approve_it">நீங்கள் ஒப்புதலுக்காக காத்திருக்கிறேன்…</string>
-    <string name="music_ui_not_linked_to_nuvio_one">Nuvio One உடன் இணைக்கப்படவில்லை</string>
+    <string name="music_ui_not_linked_to_nuvio_one">Archi OS உடன் இணைக்கப்படவில்லை</string>
     <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">உங்கள் விருப்பங்கள், பிளேலிஸ்ட்கள் மற்றும் தனிப்பயனாக்கப்பட்ட முகப்பு உங்கள் Google கணக்கைப் பின்தொடரும்</string>
-    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube மற்றும் OneTube க்கு பயன்படுத்தவும். உள்நுழைவது அதை உங்கள் Nuvio One சுயவிவரத்துடன் இணைக்கிறது,</string>
+    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">YouTube மற்றும் OneTube க்கு பயன்படுத்தவும். உள்நுழைவது அதை உங்கள் Archi OS சுயவிவரத்துடன் இணைக்கிறது,</string>
     <string name="music_ui_preparing">தயாராகிறது…</string>
     <string name="music_ui_resume_all">அனைத்தையும் தொடரவும்</string>
     <string name="music_ui_pause_all">அனைத்தையும் இடைநிறுத்து</string>

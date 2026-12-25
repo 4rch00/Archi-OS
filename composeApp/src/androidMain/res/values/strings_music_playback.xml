@@ -5,5 +5,5 @@
     <string name="music_playback_errors_channel_description">Shown when a music track can\'t be played</string>
     <string name="music_playback_failed_title">Couldn\'t play %1$s</string>
     <string name="music_playback_failed_artist">by %1$s</string>
-    <string name="music_playback_failed_tap">Tap to open Nuvio</string>
+    <string name="music_playback_failed_tap">Tap to open Archi OS</string>
 </resources>

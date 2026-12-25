@@ -86,7 +86,7 @@
 <string name="addons_section_overview">Oversikt</string>
 <string name="addons_summary_id_rules">%1$d ID-regler</string>
 <string name="addons_version_format">Versjon %1$s</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="app_exit_message">Vil du avslutte appen?</string>
 <string name="app_exit_title">Avslutt app</string>
 <string name="auth_account_deletion_failed">Konto-sletting mislyktes</string>
@@ -3002,11 +3002,11 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
 <string name="youtube_settings_signed_in_as">Pålogget som %1$s</string>
 <string name="youtube_settings_your_account">kontoen din</string>
 <string name="youtube_settings_switch_or_sign_out">Bytt eller logg av</string>
-<string name="youtube_settings_linked_to">Koblet til Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">Koblet til Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">denne profilen</string>
-<string name="youtube_settings_link_to_nuvio">Link til Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">Link til Archi OS</string>
 <string name="youtube_settings_sign_in_description">Se abonnementene dine og historikken</string>
-<string name="youtube_settings_linked_elsewhere">Koblet til Nuvio One · %1$s som %2$s. Logg på denne enheten for å bruke den.</string>
+<string name="youtube_settings_linked_elsewhere">Koblet til Archi OS · %1$s som %2$s. Logg på denne enheten for å bruke den.</string>
 <string name="youtube_settings_autoplay">Spill av neste video automatisk</string>
 <string name="youtube_settings_autoplay_description">Når en video slutter, spill av den neste</string>
 <string name="youtube_settings_start_at">Start kl</string>
@@ -3470,7 +3470,7 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
 <string name="youtube_ui_newest">Nyeste</string>
 <string name="youtube_ui_captions">Bildetekster</string>
 <string name="youtube_ui_search_languages">Søk etter språk</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Koble YouTube til Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Koble YouTube til Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">Venter på chat …</string>
 <string name="music_ui_liked_songs">Likte sanger</string>
 <string name="music_ui_sign_in_to_youtube_music">Logg på YouTube Music</string>
@@ -3724,9 +3724,9 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
 <string name="live_tv_ui_win_chance">Vinner sjanse:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Vi åpnet YouTube i nettleseren din. Skriv inn denne koden for å logge på.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Venter på at du skal godkjenne den...</string>
-<string name="music_ui_not_linked_to_nuvio_one">Ikke knyttet til Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">Ikke knyttet til Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Liker, spillelister og personlig tilpassede Home følger Google-kontoen du</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">bruk for YouTube og OneTube. Pålogging kobler den til Nuvio One-profilen din,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">bruk for YouTube og OneTube. Pålogging kobler den til Archi OS-profilen din,</string>
 <string name="music_ui_preparing">Forbereder …</string>
 <string name="music_ui_resume_all">Fortsett alt</string>
 <string name="music_ui_pause_all">Sett alle på pause</string>

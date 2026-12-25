@@ -11,7 +11,7 @@
     <string name="settings_wetrakr_connected_description">Synchronisieren Sie Ihre Listen, den Wiedergabeverlauf, die Bewertungen, Scrobbles und schauen Sie weiter mit WeTrakr.</string>
     <string name="settings_wetrakr_sign_in_description">Verbinden Sie WeTrakr, um Ihre Listen, den Wiedergabeverlauf, Bewertungen, Scrobbles und „Weiter ansehen“ zu synchronisieren.</string>
     <string name="settings_wetrakr_finish_sign_in">Beenden Sie die Anmeldung</string>
-    <string name="settings_wetrakr_approval_description">Öffnen Sie die WeTrakr-Aktivierungsseite und geben Sie diesen Code ein. Nuvio stellt automatisch eine Verbindung her, sobald Sie die Genehmigung erteilt haben.</string>
+    <string name="settings_wetrakr_approval_description">Öffnen Sie die WeTrakr-Aktivierungsseite und geben Sie diesen Code ein. Archi OS stellt automatisch eine Verbindung her, sobald Sie die Genehmigung erteilt haben.</string>
     <string name="settings_wetrakr_open_login">Aktivierungsseite öffnen</string>
     <string name="settings_wetrakr_disconnect">Trennen Sie WeTrakr</string>
     <string name="settings_wetrakr_missing_credentials">Die WeTrakr-Verbindung ist in diesem Build nicht verfügbar.</string>

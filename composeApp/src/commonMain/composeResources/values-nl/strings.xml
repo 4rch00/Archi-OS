@@ -1772,7 +1772,7 @@
 <string name="addon_already_installed">Die add-on is al geïnstalleerd.</string>
 <string name="addon_invalid_url">Voer een geldige add-on-URL in</string>
 <string name="addon_load_manifest_failed">Kan manifest niet laden</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">Verwijderen van account mislukt</string>
 <string name="auth_sign_in_failed">Inloggen mislukt</string>
 <string name="auth_sign_out_failed">Uitloggen mislukt</string>
@@ -3035,11 +3035,11 @@
 <string name="youtube_settings_signed_in_as">Aangemeld als %1$s</string>
 <string name="youtube_settings_your_account">uw rekening</string>
 <string name="youtube_settings_switch_or_sign_out">Overstappen of uitloggen</string>
-<string name="youtube_settings_linked_to">Gekoppeld aan Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">Gekoppeld aan Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">dit profiel</string>
-<string name="youtube_settings_link_to_nuvio">Link naar Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">Link naar Archi OS</string>
 <string name="youtube_settings_sign_in_description">Bekijk uw abonnementen en geschiedenis</string>
-<string name="youtube_settings_linked_elsewhere">Gekoppeld aan Nuvio One · %1$s als %2$s. Log in op dit apparaat om het te gebruiken.</string>
+<string name="youtube_settings_linked_elsewhere">Gekoppeld aan Archi OS · %1$s als %2$s. Log in op dit apparaat om het te gebruiken.</string>
 <string name="youtube_settings_autoplay">Volgende video automatisch afspelen</string>
 <string name="youtube_settings_autoplay_description">Wanneer een video eindigt, speel je de volgende af</string>
 <string name="youtube_settings_start_at">Begin om</string>
@@ -3479,7 +3479,7 @@
 <string name="youtube_ui_newest">Nieuwste</string>
 <string name="youtube_ui_captions">Onderschriften</string>
 <string name="youtube_ui_search_languages">Zoek talen</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Koppel YouTube aan Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Koppel YouTube aan Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">Wachten op chat…</string>
 <string name="music_ui_liked_songs">Vond liedjes leuk</string>
 <string name="music_ui_sign_in_to_youtube_music">Log in bij YouTube Muziek</string>
@@ -3757,9 +3757,9 @@
 <string name="live_tv_ui_win_chance">Win kans:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">We hebben YouTube in uw browser geopend. Voer deze code in om in te loggen.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Wachten tot u het goedkeurt...</string>
-<string name="music_ui_not_linked_to_nuvio_one">Niet gekoppeld aan Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">Niet gekoppeld aan Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Je likes, afspeellijsten en gepersonaliseerde Home volgen het Google-account van jou</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">gebruik voor YouTube en OneTube. Inloggen koppelt het aan uw Nuvio One-profiel,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">gebruik voor YouTube en OneTube. Inloggen koppelt het aan uw Archi OS-profiel,</string>
 <string name="music_ui_preparing">Voorbereiden…</string>
 <string name="music_ui_resume_all">Hervat alles</string>
 <string name="music_ui_pause_all">Pauzeer alles</string>

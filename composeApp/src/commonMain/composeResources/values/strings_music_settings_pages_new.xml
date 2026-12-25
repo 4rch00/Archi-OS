@@ -62,7 +62,7 @@
     <string name="music_setp_mono_switch_detail">Plays lossless FLAC for songs Monochrome has.</string>
     <string name="music_setp_mono_data_saver">Data saver is on and you are on mobile data, so lossless is skipped for now.</string>
     <string name="music_setp_mono_third_party_title">A third-party service</string>
-    <string name="music_setp_mono_third_party_body">Monochrome can change, limit access or go offline at any time, and Nuvio can't control that.</string>
+    <string name="music_setp_mono_third_party_body">Monochrome can change, limit access or go offline at any time, and Archi OS can't control that.</string>
     <string name="music_setp_mono_remove_a11y">Remove %1$s</string>
 
     <!-- Downloads -->

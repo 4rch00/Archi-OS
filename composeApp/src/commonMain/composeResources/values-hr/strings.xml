@@ -1744,7 +1744,7 @@
 <string name="addon_already_installed">Taj je dodatak već instaliran.</string>
 <string name="addon_invalid_url">Unesite valjani URL dodatka</string>
 <string name="addon_load_manifest_failed">Nije uspjelo učitavanje manifesta</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">Brisanje računa nije uspjelo</string>
 <string name="auth_sign_in_failed">Prijava nije uspjela</string>
 <string name="auth_sign_out_failed">Odjava nije uspjela</string>
@@ -3022,11 +3022,11 @@
 <string name="youtube_settings_signed_in_as">Prijavljen kao %1$s</string>
 <string name="youtube_settings_your_account">vaš račun</string>
 <string name="youtube_settings_switch_or_sign_out">Promijeni ili se odjavi</string>
-<string name="youtube_settings_linked_to">Povezano s Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">Povezano s Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">ovaj profil</string>
-<string name="youtube_settings_link_to_nuvio">Link na Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">Link na Archi OS</string>
 <string name="youtube_settings_sign_in_description">Pogledajte svoje pretplate i povijest</string>
-<string name="youtube_settings_linked_elsewhere">Povezano s Nuvio One · %1$s kao %2$s. Prijavite se na ovaj uređaj da biste ga koristili.</string>
+<string name="youtube_settings_linked_elsewhere">Povezano s Archi OS · %1$s kao %2$s. Prijavite se na ovaj uređaj da biste ga koristili.</string>
 <string name="youtube_settings_autoplay">Automatska reprodukcija sljedećeg videozapisa</string>
 <string name="youtube_settings_autoplay_description">Kad video završi, reproducirajte sljedeći</string>
 <string name="youtube_settings_start_at">Počnite u</string>
@@ -3478,7 +3478,7 @@
 <string name="youtube_ui_newest">Najnoviji</string>
 <string name="youtube_ui_captions">Opisi</string>
 <string name="youtube_ui_search_languages">Traži jezike</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Povežite YouTube s Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Povežite YouTube s Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">Čekanje na chat...</string>
 <string name="music_ui_liked_songs">Svidjele su mi se pjesme</string>
 <string name="music_ui_sign_in_to_youtube_music">Prijavite se na YouTube Music</string>
@@ -3732,9 +3732,9 @@
 <string name="live_tv_ui_win_chance">Šansa za dobitak:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Otvorili smo YouTube u vašem pregledniku. Unesite ovaj kod za prijavu.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Čeka se da to odobrite...</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nije povezano s Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">Nije povezano s Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Vaši lajkovi, popisi za reprodukciju i personalizirana početna stranica prate vaš Google račun</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">koristiti za YouTube i OneTube. Prijava ga povezuje s vašim Nuvio One profilom,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">koristiti za YouTube i OneTube. Prijava ga povezuje s vašim Archi OS profilom,</string>
 <string name="music_ui_preparing">Priprema…</string>
 <string name="music_ui_resume_all">Nastavi sve</string>
 <string name="music_ui_pause_all">Pauziraj sve</string>

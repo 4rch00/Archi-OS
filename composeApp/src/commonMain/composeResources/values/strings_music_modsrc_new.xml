@@ -2,7 +2,7 @@
 <resources>
     <string name="music_modsrc_sites_title">Sites it can reach</string>
     <string name="music_modsrc_sites_none">None</string>
-    <string name="music_modsrc_privacy_note">Nuvio only talks to these sites for this module, over a secure connection, and never follows a link to any other site. The module is told a song's title, artist, album, length and ID. It never gets your accounts, tokens, cookies or library.</string>
+    <string name="music_modsrc_privacy_note">Archi OS only talks to these sites for this module, over a secure connection, and never follows a link to any other site. The module is told a song's title, artist, album, length and ID. It never gets your accounts, tokens, cookies or library.</string>
 
     <string name="music_modsrc_state_title">Status</string>
     <string name="music_modsrc_state_ready">Ready. Source modules are asked in the order of your Modules list, never ahead of your downloads or local files.</string>
@@ -12,7 +12,7 @@
     <string name="music_modsrc_state_lossless">Waiting for an output that can carry lossless audio.</string>
     <string name="music_modsrc_state_broken">Can't be used</string>
 
-    <string name="music_modsrc_review_body">Nuvio won't contact this module until you allow the sites above. If an update adds a site, you'll be asked again.</string>
+    <string name="music_modsrc_review_body">Archi OS won't contact this module until you allow the sites above. If an update adds a site, you'll be asked again.</string>
     <string name="music_modsrc_review_changed">An update changed the sites this module reaches. Check the list again before it's used.</string>
     <string name="music_modsrc_allow">Allow these sites</string>
 
@@ -29,11 +29,11 @@
     <string name="music_modsrc_fail_timeout">Didn't answer within 12 seconds</string>
     <string name="music_modsrc_fail_unreachable">The service couldn't be reached</string>
     <string name="music_modsrc_fail_http">The service answered with an error</string>
-    <string name="music_modsrc_fail_rate">The service asked Nuvio to slow down</string>
+    <string name="music_modsrc_fail_rate">The service asked Archi OS to slow down</string>
     <string name="music_modsrc_fail_bad_answer">The answer couldn't be read</string>
     <string name="music_modsrc_fail_too_big">The answer was too big</string>
     <string name="music_modsrc_fail_blocked">It asked for a site that isn't allowed</string>
-    <string name="music_modsrc_fail_redirect">It tried to send Nuvio to another site</string>
+    <string name="music_modsrc_fail_redirect">It tried to send Archi OS to another site</string>
 
     <string name="music_modsrc_bad_json">Its description can't be read.</string>
     <string name="music_modsrc_bad_no_link">It doesn't say where its service lives.</string>

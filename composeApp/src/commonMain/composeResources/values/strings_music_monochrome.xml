@@ -1,6 +1,6 @@
 <resources>
     <string name="music_monochrome_title">Monochrome lossless</string>
-    <string name="music_monochrome_detail">Plays lossless FLAC for songs Monochrome has. Monochrome is a third-party service. It can change, limit access or go offline at any time, and Nuvio can't control that.</string>
+    <string name="music_monochrome_detail">Plays lossless FLAC for songs Monochrome has. Monochrome is a third-party service. It can change, limit access or go offline at any time, and Archi OS can't control that.</string>
     <string name="music_monochrome_on">On</string>
     <string name="music_monochrome_off">Off</string>
     <string name="music_monochrome_servers">Servers</string>

@@ -17,8 +17,8 @@
     <string name="music_modules_checking">Checking…</string>
     <string name="music_modules_update">Update</string>
     <string name="music_modules_updating">Updating…</string>
-    <string name="music_modules_needs_newer">Needs a newer version of Nuvio</string>
-    <string name="music_modules_needs_newer_detail">This version of Nuvio can't use this module yet, so it stays off.</string>
+    <string name="music_modules_needs_newer">Needs a newer version of Archi OS</string>
+    <string name="music_modules_needs_newer_detail">This version of Archi OS can't use this module yet, so it stays off.</string>
     <string name="music_modules_newer_parts">Parts this version doesn't read yet: %1$s</string>
     <string name="music_modules_switch_a11y">%1$s, on or off</string>
     <string name="music_modules_update_a11y">Update %1$s</string>
@@ -50,7 +50,7 @@
     <string name="music_modules_src_file">From a file</string>
     <string name="music_modules_src_file_detail">A module zip on this device</string>
     <string name="music_modules_src_catalog">From a catalog</string>
-    <string name="music_modules_src_catalog_detail">Browse the module lists Nuvio reads</string>
+    <string name="music_modules_src_catalog_detail">Browse the module lists Archi OS reads</string>
     <string name="music_modules_link_hint">https://example.com/module.zip</string>
     <string name="music_modules_github_hint">owner/repo or github.com/owner/repo</string>
     <string name="music_modules_install">Add</string>
@@ -96,7 +96,7 @@
     <string name="music_modules_err_manifest_too_big">The manifest.json is too big.</string>
     <string name="music_modules_err_not_a_module">The manifest doesn't say what the module adds.</string>
     <string name="music_modules_err_missing_files">The manifest lists files the zip doesn't have.</string>
-    <string name="music_modules_err_runs_code">This module brings its own code, which Nuvio never runs.</string>
+    <string name="music_modules_err_runs_code">This module brings its own code, which Archi OS never runs.</string>
     <string name="music_modules_err_touches_protected">This module asks for accounts, sign-in, backup or the Modules screen, which modules can never touch.</string>
     <string name="music_modules_err_id_mismatch">The new copy is a different module, so the old one was kept.</string>
     <string name="music_modules_err_not_installed">That module isn't installed anymore.</string>

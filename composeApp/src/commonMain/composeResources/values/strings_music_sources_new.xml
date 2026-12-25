@@ -11,7 +11,7 @@
     <string name="music_src_server_settings">Server settings</string>
     <string name="music_src_server_address">Server address</string>
     <string name="music_src_remove_server">Remove this server</string>
-    <string name="music_src_server_remove_body">Nuvio forgets this server and stops showing its music. Your files on the server are not touched.</string>
+    <string name="music_src_server_remove_body">Archi OS forgets this server and stops showing its music. Your files on the server are not touched.</string>
     <string name="music_src_this_profile">this profile</string>
 
     <!-- Music sources: list -->
@@ -22,16 +22,16 @@
     <string name="music_src_head_playback">Playback</string>
     <string name="music_src_empty_body">Search still works through YouTube Music. Add a source and its songs show up first in search.</string>
     <string name="music_src_add_row_detail">Paste the address from its own page</string>
-    <string name="music_src_order_note">Nuvio checks your sources from the top down, in the order you added them.</string>
+    <string name="music_src_order_note">Archi OS checks your sources from the top down, in the order you added them.</string>
     <string name="music_src_row_on">On</string>
     <string name="music_src_row_off">Off</string>
     <string name="music_src_row_waiting">On · waiting for a lossless output</string>
     <string name="music_src_row_on_quality">On · %1$s</string>
     <string name="music_src_use_named">Use %1$s</string>
     <string name="music_src_prefer_title">Use sources first</string>
-    <string name="music_src_prefer_on">Nuvio looks in your sources for a song before it plays it from YouTube Music.</string>
+    <string name="music_src_prefer_on">Archi OS looks in your sources for a song before it plays it from YouTube Music.</string>
     <string name="music_src_prefer_off">YouTube Music plays first. Your sources only add to search.</string>
-    <string name="music_src_prefer_how">Nuvio looks for the same title, artist and length in your sources. If nothing matches with confidence, the song plays from YouTube Music as usual.</string>
+    <string name="music_src_prefer_how">Archi OS looks for the same title, artist and length in your sources. If nothing matches with confidence, the song plays from YouTube Music as usual.</string>
     <string name="music_src_added">Added %1$s.</string>
     <string name="music_src_removed">Removed %1$s.</string>
 
@@ -71,7 +71,7 @@
     <string name="music_src_remove_body">You can add it back any time with its address.</string>
 
     <!-- Integrations -->
-    <string name="music_src_integ_subtitle">Accounts and servers that bring more music to Nuvio.</string>
+    <string name="music_src_integ_subtitle">Accounts and servers that bring more music to Archi OS.</string>
     <string name="music_src_head_own_music">Your own music</string>
     <string name="music_src_head_spotify">Spotify</string>
     <string name="music_src_head_lastfm">Last.fm</string>
@@ -98,7 +98,7 @@
     <string name="music_src_lastfm_failed_title">Couldn't log in to Last.fm</string>
     <string name="music_src_lastfm_failed_body">Check your username and password, then try again.</string>
     <string name="music_src_lastfm_unavailable_title">Last.fm isn't available</string>
-    <string name="music_src_lastfm_unavailable_body">This version of Nuvio was built without Last.fm, so there is nothing to set up here.</string>
+    <string name="music_src_lastfm_unavailable_body">This version of Archi OS was built without Last.fm, so there is nothing to set up here.</string>
     <string name="music_src_gemini_title">Gemini</string>
     <string name="music_src_gemini_blank">Add your own key to get song ideas.</string>
     <string name="music_src_gemini_toggle_title">Use Gemini for ideas</string>
@@ -181,14 +181,14 @@
     <!-- Account -->
     <string name="music_src_account_title">YouTube Music</string>
     <string name="music_src_account_head_accounts">Accounts</string>
-    <string name="music_src_account_head_nuvio">Nuvio One</string>
-    <string name="music_src_account_signed_linked">%1$s · Linked to Nuvio One (%2$s)</string>
-    <string name="music_src_account_linked_as">Linked to Nuvio One as %1$s</string>
-    <string name="music_src_account_linked_title">Linked to Nuvio One</string>
+    <string name="music_src_account_head_nuvio">Archi OS</string>
+    <string name="music_src_account_signed_linked">%1$s · Linked to Archi OS (%2$s)</string>
+    <string name="music_src_account_linked_as">Linked to Archi OS as %1$s</string>
+    <string name="music_src_account_linked_title">Linked to Archi OS</string>
     <string name="music_src_account_linked_body">Linked as %1$s, on the profile %2$s.</string>
-    <string name="music_src_account_linked_signin_note">Linked to Nuvio One as %1$s. Sign in on this device to use it.</string>
-    <string name="music_src_account_links_profile">It links the account to your Nuvio One profile, %1$s.</string>
+    <string name="music_src_account_linked_signin_note">Linked to Archi OS as %1$s. Sign in on this device to use it.</string>
+    <string name="music_src_account_links_profile">It links the account to your Archi OS profile, %1$s.</string>
     <string name="music_src_account_failed_title">Couldn't sign in</string>
     <string name="music_src_account_failed_body">Check your connection, then try again.</string>
-    <string name="music_src_account_how_it_works">You type a short code on YouTube's own page. Nuvio never sees your Google password.</string>
+    <string name="music_src_account_how_it_works">You type a short code on YouTube's own page. Archi OS never sees your Google password.</string>
 </resources>

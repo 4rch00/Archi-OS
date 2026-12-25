@@ -1764,7 +1764,7 @@
     <string name="addon_already_installed">Ese complemento ya está instalado.</string>
     <string name="addon_invalid_url">Introduce una URL de complemento válida</string>
     <string name="addon_load_manifest_failed">No se pudo cargar el manifiesto</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Archi OS</string>
     <string name="auth_account_deletion_failed">No se pudo eliminar la cuenta</string>
     <string name="auth_sign_in_failed">Error al iniciar sesión</string>
     <string name="auth_sign_out_failed">Error al cerrar sesión</string>
@@ -3038,11 +3038,11 @@
     <string name="youtube_settings_signed_in_as">Iniciado sesión como %1$s</string>
     <string name="youtube_settings_your_account">tu cuenta</string>
     <string name="youtube_settings_switch_or_sign_out">Cambiar o cerrar sesión</string>
-    <string name="youtube_settings_linked_to">Vinculado a Nuvio One · %1$s</string>
+    <string name="youtube_settings_linked_to">Vinculado a Archi OS · %1$s</string>
     <string name="youtube_settings_this_profile">este perfil</string>
-    <string name="youtube_settings_link_to_nuvio">Enlace a Nuvio One</string>
+    <string name="youtube_settings_link_to_nuvio">Enlace a Archi OS</string>
     <string name="youtube_settings_sign_in_description">Ver tus suscripciones e historial</string>
-    <string name="youtube_settings_linked_elsewhere">Vinculado a Nuvio One · %1$s como %2$s. Inicia sesión en este dispositivo para usarlo.</string>
+    <string name="youtube_settings_linked_elsewhere">Vinculado a Archi OS · %1$s como %2$s. Inicia sesión en este dispositivo para usarlo.</string>
     <string name="youtube_settings_autoplay">Reproducir automáticamente el siguiente vídeo</string>
     <string name="youtube_settings_autoplay_description">Cuando termine un vídeo, reproduce el siguiente.</string>
     <string name="youtube_settings_start_at">Empezar en</string>
@@ -3506,7 +3506,7 @@
     <string name="youtube_ui_newest">El más nuevo</string>
     <string name="youtube_ui_captions">Subtítulos</string>
     <string name="youtube_ui_search_languages">Idiomas de búsqueda</string>
-    <string name="youtube_ui_link_youtube_to_nuvio_one">Vincular YouTube a Nuvio One</string>
+    <string name="youtube_ui_link_youtube_to_nuvio_one">Vincular YouTube a Archi OS</string>
     <string name="youtube_ui_waiting_for_chat">Esperando charla...</string>
     <string name="music_ui_liked_songs">Canciones que me gustan</string>
     <string name="music_ui_sign_in_to_youtube_music">Iniciar sesión en YouTube Música</string>
@@ -3772,9 +3772,9 @@
     <string name="live_tv_ui_win_chance">Oportunidad de ganar:</string>
     <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Abrimos YouTube en su navegador. Ingrese este código para iniciar sesión.</string>
     <string name="music_ui_waiting_for_you_to_approve_it">Esperando que lo apruebes...</string>
-    <string name="music_ui_not_linked_to_nuvio_one">No vinculado a Nuvio One</string>
+    <string name="music_ui_not_linked_to_nuvio_one">No vinculado a Archi OS</string>
     <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Tus Me gusta, listas de reproducción y Inicio personalizado siguen la cuenta de Google que</string>
-    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">Úselo para YouTube y OneTube. Iniciar sesión lo vincula a su perfil de Nuvio One,</string>
+    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">Úselo para YouTube y OneTube. Iniciar sesión lo vincula a su perfil de Archi OS,</string>
     <string name="music_ui_preparing">Preparante…</string>
     <string name="music_ui_resume_all">Reanudar todo</string>
     <string name="music_ui_pause_all">Pausar todo</string>

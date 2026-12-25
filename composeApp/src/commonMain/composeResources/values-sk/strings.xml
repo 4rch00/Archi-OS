@@ -1332,7 +1332,7 @@
 <string name="addon_already_installed">Tento doplnok je už nainštalovaný.</string>
 <string name="addon_invalid_url">Zadajte platnú URL doplnku</string>
 <string name="addon_load_manifest_failed">Nepodarilo sa načítať manifest</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">Odstránenie účtu zlyhalo</string>
 <string name="auth_sign_in_failed">Prihlásenie zlyhalo</string>
 <string name="auth_sign_out_failed">Odhlásenie zlyhalo</string>
@@ -3026,11 +3026,11 @@
 <string name="youtube_settings_signed_in_as">Prihlásený ako %1$s</string>
 <string name="youtube_settings_your_account">váš účet</string>
 <string name="youtube_settings_switch_or_sign_out">Prepnite alebo sa odhláste</string>
-<string name="youtube_settings_linked_to">Prepojené s Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">Prepojené s Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">tento profil</string>
-<string name="youtube_settings_link_to_nuvio">Odkaz na Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">Odkaz na Archi OS</string>
 <string name="youtube_settings_sign_in_description">Pozrite si svoje odbery a históriu</string>
-<string name="youtube_settings_linked_elsewhere">Prepojené s Nuvio One · %1$s ako %2$s. Ak chcete toto zariadenie používať, prihláste sa.</string>
+<string name="youtube_settings_linked_elsewhere">Prepojené s Archi OS · %1$s ako %2$s. Ak chcete toto zariadenie používať, prihláste sa.</string>
 <string name="youtube_settings_autoplay">Automaticky prehrať ďalšie video</string>
 <string name="youtube_settings_autoplay_description">Po skončení videa prehrajte ďalšie</string>
 <string name="youtube_settings_start_at">Začnite o</string>
@@ -3494,7 +3494,7 @@
 <string name="youtube_ui_newest">Najnovšie</string>
 <string name="youtube_ui_captions">Titulky</string>
 <string name="youtube_ui_search_languages">Hľadať jazyky</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Prepojte YouTube s Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Prepojte YouTube s Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">Čaká sa na čet…</string>
 <string name="music_ui_liked_songs">Obľúbené skladby</string>
 <string name="music_ui_sign_in_to_youtube_music">Prihláste sa do služby YouTube Music</string>
@@ -3760,9 +3760,9 @@
 <string name="live_tv_ui_win_chance">Šanca na výhru:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Otvorili sme YouTube vo vašom prehliadači. Ak sa chcete prihlásiť, zadajte tento kód.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Čaká sa na vaše schválenie…</string>
-<string name="music_ui_not_linked_to_nuvio_one">Nie je prepojené s Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">Nie je prepojené s Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Vaše označenia páči sa mi, zoznamy skladieb a prispôsobená domovská stránka sledujú váš účet Google</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">použiť pre YouTube a OneTube. Prihlásenie ho prepojí s vaším profilom Nuvio One,</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">použiť pre YouTube a OneTube. Prihlásenie ho prepojí s vaším profilom Archi OS,</string>
 <string name="music_ui_preparing">Pripravuje sa…</string>
 <string name="music_ui_resume_all">Obnoviť všetko</string>
 <string name="music_ui_pause_all">Pozastaviť všetko</string>

@@ -1616,7 +1616,7 @@
 <string name="addon_already_installed">Этот аддон уже установлен.</string>
 <string name="addon_invalid_url">Введите действительный аддон URL.</string>
 <string name="addon_load_manifest_failed">Не удалось загрузить манифест</string>
-<string name="app_brand_name">Nuvio</string>
+<string name="app_brand_name">Archi OS</string>
 <string name="auth_account_deletion_failed">Удаление аккаунта не удалось</string>
 <string name="auth_sign_in_failed">Не удалось войти в систему</string>
 <string name="auth_sign_out_failed">Не удалось выйти из системы</string>
@@ -3001,11 +3001,11 @@
 <string name="youtube_settings_signed_in_as">Выполнен вход как %1$s</string>
 <string name="youtube_settings_your_account">ваш аккаунт</string>
 <string name="youtube_settings_switch_or_sign_out">Переключиться или выйти</string>
-<string name="youtube_settings_linked_to">Связано с Nuvio One · %1$s</string>
+<string name="youtube_settings_linked_to">Связано с Archi OS · %1$s</string>
 <string name="youtube_settings_this_profile">этот профиль</string>
-<string name="youtube_settings_link_to_nuvio">Ссылка на Nuvio One</string>
+<string name="youtube_settings_link_to_nuvio">Ссылка на Archi OS</string>
 <string name="youtube_settings_sign_in_description">Просматривайте свои подписки и историю</string>
-<string name="youtube_settings_linked_elsewhere">Связан с Nuvio One · %1$s как %2$s. Войдите на этом устройстве, чтобы использовать его.</string>
+<string name="youtube_settings_linked_elsewhere">Связан с Archi OS · %1$s как %2$s. Войдите на этом устройстве, чтобы использовать его.</string>
 <string name="youtube_settings_autoplay">Автовоспроизведение следующего видео</string>
 <string name="youtube_settings_autoplay_description">Когда видео закончится, воспроизведите следующее</string>
 <string name="youtube_settings_start_at">Начать с</string>
@@ -3469,7 +3469,7 @@
 <string name="youtube_ui_newest">Новейший</string>
 <string name="youtube_ui_captions">Подписи</string>
 <string name="youtube_ui_search_languages">Поиск языков</string>
-<string name="youtube_ui_link_youtube_to_nuvio_one">Свяжите YouTube с Nuvio One</string>
+<string name="youtube_ui_link_youtube_to_nuvio_one">Свяжите YouTube с Archi OS</string>
 <string name="youtube_ui_waiting_for_chat">Жду чата…</string>
 <string name="music_ui_liked_songs">Понравившиеся песни</string>
 <string name="music_ui_sign_in_to_youtube_music">Войдите в YouTube Music</string>
@@ -3747,9 +3747,9 @@
 <string name="live_tv_ui_win_chance">Шанс на победу:</string>
 <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">Мы открыли YouTube в вашем браузере. Введите этот код, чтобы войти.</string>
 <string name="music_ui_waiting_for_you_to_approve_it">Жду вашего одобрения…</string>
-<string name="music_ui_not_linked_to_nuvio_one">Не связано с Nuvio One</string>
+<string name="music_ui_not_linked_to_nuvio_one">Не связано с Archi OS</string>
 <string name="music_ui_your_likes_playlists_and_personalised_home_follow_the_google">Ваши лайки, плейлисты и персонализированная главная страница следуют за учетной записью Google, которую вы используете.</string>
-<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">используйте для YouTube и OneTube. Вход в систему связывает его с вашим профилем Nuvio One.</string>
+<string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">используйте для YouTube и OneTube. Вход в систему связывает его с вашим профилем Archi OS.</string>
 <string name="music_ui_preparing">Подготовка…</string>
 <string name="music_ui_resume_all">Возобновить все</string>
 <string name="music_ui_pause_all">Приостановить все</string>
