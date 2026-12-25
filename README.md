@@ -13,7 +13,7 @@ Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://gith
 - **Live TV:** Home and Sports follow the "Update channels and guide" setting instead of reloading all playlists after two hours.
 - **Music:** importing a Spotify playlist from its link works again.
 - **Own app:** its own name, look, installer and data folder, so it installs next to Nuvio One.
-- **No Nuvio account:** this build has no access to the Nuvio server. Choose "Continue without account" on the first start.
+- **Nuvio account:** sign in with your own Nuvio account to sync, or continue without one. Accounts and sync are run by [Nuvio](https://nuvio.tv), not by this project.
 
 ## Install (Windows 10/11, x64)
 
@@ -23,7 +23,7 @@ Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://gith
 
 ## Build it yourself
 
-You need JDK 21, the Visual Studio C++ tools, Git LFS and the WebView2 SDK. Create an empty `local.properties` file, then run:
+You need JDK 21, the Visual Studio C++ tools, Git LFS and the WebView2 SDK. Create a `local.properties` file. It can be empty; for account sign-in, add `NUVIO_SUPABASE_URL` and `NUVIO_SUPABASE_ANON_KEY`. Then run:
 
 ```powershell
 .\gradlew.bat :composeApp:packageReleaseMsi "-Pnuvio.webview2.dir=C:\path\to\microsoft.web.webview2\version"

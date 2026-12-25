@@ -55,10 +55,20 @@ jobs:
           }
           "WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      # The build needs this file. Upstream keeps its account keys in it; this fork has none.
-      - name: Create empty local.properties
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the Nuvio account server
         shell: bash
-        run: touch local.properties
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          printf 'NUVIO_SUPABASE_URL=%s\nNUVIO_SUPABASE_ANON_KEY=%s\n' "$url" "$key" > local.properties
 
       - name: Build installer
         shell: pwsh
