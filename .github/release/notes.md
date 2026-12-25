@@ -1,14 +1,24 @@
-The first public beta of Archi OS.
+Archi OS is now available for Windows, Android TV and Android phones. All three apps share one version from here on.
+
+### Which file?
+| Device | File |
+|---|---|
+| Windows 10 or 11 | `Archi-OS-Windows-x64.msi` |
+| Android TV, Fire TV | `Archi-OS-TV-universal.apk` |
+| Android phone or tablet | `Archi-OS-Mobile-arm64-v8a.apk` (very old devices: `armeabi-v7a`) |
+
+### New on Android TV and phones
+- **First release** with its own name, icon and start-up animation. Archi OS installs next to Nuvio One.
+- **Live TV loads faster.** Channel lists from add-ons need far fewer requests.
+- **Updates in the app.** From this version on, the apps find new versions themselves.
 
 ### Windows
-- **Live TV loads much faster.** Channel lists from add-ons need far fewer requests, appear while they load and are there right away at the next start.
-- **Favorites editor.** Pick many channels at once and drag them into order. Every channel in the list now has a star.
-- **Spotify playlists** can be imported from their link again.
-- **Updates in the app.** From this version on, Archi OS tells you when a new version is out and installs it.
+- No changes to the app since 0.2.0.
 
 ### Good to know
-- Archi OS installs next to Nuvio One. Both use the same Nuvio sign-in on one PC.
-- The installer is not signed, so Windows may show "Unknown publisher". Choose **More info > Run anyway** if you downloaded it here.
+- This is a beta. The Android apps have hardly been tested on real devices yet, so please report what does not work.
+- If you installed an Android **test build**, uninstall it once before you install this version.
+- Android asks you to allow installing from your browser or file manager. Windows may show "Unknown publisher": choose **More info > Run anyway** if you downloaded it here.
 - Trakt, Simkl and Google Drive are not set up in this version yet.
 
 Archi OS is an unofficial fork of Nuvio One. It contains no channels, films or playlists.
