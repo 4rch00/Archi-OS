@@ -149,7 +149,7 @@ internal fun VideoSongInfoSheet(song: Song, onDismiss: () -> Unit) {
     val ink = rememberSheetChrome().ink
     val unknownArtist = stringResource(Res.string.music_ui_unknown_artist)
     val single = stringResource(Res.string.music_ui_single)
-    val isLiked = liked.any { it.videoId == song.videoId }
+    val isLiked = MusicLibrary.isLiked(song.videoId, liked)
     val stream = MusicStreamResolver.activeStream(song.videoId)
     val kindLabel = when (videoStreamKindOf(stream?.mimeType)) {
         VideoStreamKind.ADAPTIVE -> stringResource(Res.string.music_video_stream_adaptive)

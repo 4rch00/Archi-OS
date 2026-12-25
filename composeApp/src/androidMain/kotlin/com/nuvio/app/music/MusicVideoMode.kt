@@ -325,7 +325,7 @@ private fun MusicVideoModeContent(onClose: () -> Unit) {
         artworkUrl = song?.thumbnailUrl,
         songColor = songColor,
         accent = MusicPalette.accent,
-        liked = song?.videoId?.let { id -> liked.any { it.videoId == id } } == true,
+        liked = song?.videoId?.let { id -> MusicLibrary.isLiked(id, liked) } == true,
         lyricsState = lyricsState,
         lyricsPositionMs = lyricsPositionMs,
         actions = SkinActions(onClose = onClose),

@@ -224,7 +224,7 @@ internal fun MusicSkinMiniPlayer(
         artworkUrl = song.thumbnailUrl,
         songColor = songColor,
         accent = MusicPalette.accent,
-        liked = likedSongs.any { it.videoId == song.videoId },
+        liked = MusicLibrary.isLiked(song.videoId, likedSongs),
         lyricsState = MusicLyricsViewModel.State.Idle,
         lyricsPositionMs = playback.positionMs,
         actions = SkinActions(

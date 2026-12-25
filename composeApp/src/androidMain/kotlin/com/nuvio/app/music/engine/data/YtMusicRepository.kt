@@ -459,6 +459,41 @@ object YtMusicRepository {
     }
 
     /**
+     * The song that [upload], a liked video, is the video of. Null when the upload is the song itself or no song surely
+     * matches; a failure when YouTube did not answer, which says nothing about the upload. Unlike [resolveAudio] the
+     * answer is kept for good by the caller, so only the same title, version and act will do.
+     */
+    suspend fun songOfUpload(upload: Song): Result<Song?> = try {
+        val asked = upload.copy(isVideo = true, artist = InnertubeParser.stripHandles(upload.artist) ?: upload.artist)
+        val page = Innertube.next(asked.videoId)
+        val pair = InnertubeParser.parseVersionPair(page, asked.videoId, wantAudio = true)
+        when {
+            InnertubeParser.parseUploadType(page, asked.videoId) == TrackMatcher.AUDIO_ONLY_UPLOAD -> Result.success(null)
+            pair != null -> Result.success(pair.song)
+            else -> Result.success(searchSongOf(asked))
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private suspend fun searchSongOf(upload: Song): Song? {
+        val asked = HashSet<String>()
+        for (target in TrackMatcher.songsNamedBy(upload)) {
+            val query = TrackMatcher.queries(target).firstOrNull() ?: continue
+            if (!asked.add(query)) continue
+            val candidates = search(query, SearchFilter.SONGS).getOrThrow()
+                .filterIsInstance<SearchResult.Track>()
+                .map { it.song }
+            TrackMatcher.bestOfficialAudioForVideo(candidates, target)
+                ?.takeIf { !it.isVideo && it.videoId != upload.videoId }
+                ?.let { return it }
+        }
+        return null
+    }
+
+    /**
      * YouTube Music's own copy of a song that came from somewhere else (an addon), or null when no result is surely the
      * same recording.
      */

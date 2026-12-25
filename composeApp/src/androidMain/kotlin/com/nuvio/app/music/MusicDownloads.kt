@@ -14,7 +14,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -138,13 +138,10 @@ object MusicDownloads {
         val root = app.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
             ?: File(app.filesDir, "Music")
         val dir = File(root, CACHE_FOLDER).apply { mkdirs() }
-        // Streamed tracks use the same store as downloads, so cap the disposable part.
-        // Pinned download spans are kept even when the budget is reached.
-        val simpleCache = SimpleCache(
-            dir,
-            LeastRecentlyUsedCacheEvictor(MusicSettings.songCacheMb.value * 1024L * 1024L)
-        )
+        // Downloads stay until they are removed; streamed songs have a store of their own with a size limit.
+        val simpleCache = SimpleCache(dir, NoOpCacheEvictor())
         val db = StandaloneDatabaseProvider(app)
+        MusicSongCache.open(app, db, MusicSettings.songCacheMb.value * 1024L * 1024L, downloadUpstreamFactory())
         val downloadManager = DownloadManager(
             app,
             db,
@@ -164,6 +161,15 @@ object MusicDownloads {
         refresh()
 
         scope.launch {
+            // once: streams from before they had their own store
+            val marks = app.getSharedPreferences("music_song_cache", Context.MODE_PRIVATE)
+            if (!marks.getBoolean("moved", false) &&
+                MusicSongCache.clearOldStreams(simpleCache, downloads().map { it.request })
+            ) {
+                marks.edit().putBoolean("moved", true).apply()
+            }
+        }
+        scope.launch {
             MusicSettings.wifiOnlyDownloads.collect {
                 updateRequirements()
                 refresh()
@@ -173,13 +179,10 @@ object MusicDownloads {
 
     fun cacheDataSourceFactory(upstream: DataSource.Factory): DataSource.Factory {
         val store = cache ?: error("MusicDownloads.init() has not been called")
-        return CacheDataSource.Factory()
-            .setCache(store)
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        return MusicSongCache.playerSource(store, upstream)
     }
 
-    /** The store streamed songs and downloads share. Null until [init] has run. */
+    /** The store of downloads. Null until [init] has run. */
     internal fun cacheStore(): SimpleCache? = cache
 
     internal fun downloadManager(context: Context): DownloadManager {

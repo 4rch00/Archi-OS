@@ -31,6 +31,7 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionResult
+import com.nuvio.app.music.engine.data.model.SearchResult
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.engine.data.model.artworkAt
 import com.nuvio.app.music.engine.data.model.durationMillis
@@ -533,6 +534,10 @@ object MusicPlayer {
         MusicLyricsOffsetStore.init(app)
         MusicLyricsTapStore.init(app)
         MusicStreamResolver.init(app)
+        MusicSongCache.paused = { MusicSettings.dataSaverActive.value }
+        MusicSongCache.playhead = { id ->
+            _state.value.takeIf { it.song?.videoId == id && it.durationMs > 0L }?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f
+        }
         MusicSettings.init(app)
         MusicAutoEq.init(app)
         MusicBitPerfectUsb.init(app)
@@ -1384,7 +1389,7 @@ object MusicPlayer {
                     val songs = if (fallbackToLibrary) {
                         MusicCurator.autoplayPicks(found, _state.value.queue, emptySet(), MusicTasteSignals.blocked())
                     } else {
-                        found
+                        found.withoutRepeats(found.firstOrNull())
                     }
                     if (songs.isEmpty()) {
                         val fallback = library()
@@ -1486,6 +1491,7 @@ object MusicPlayer {
         cancelTransportFade()
         cancelCrossfade()
         releaseStandby()
+        MusicSongCache.stop()
         sleepTimerEndsAt = null
         player?.volume = levelVolume(1f)
         player?.stop()
@@ -1544,6 +1550,7 @@ object MusicPlayer {
         reloadingCurrent = false
         // the song-specific pick is dropped once the song moves on; the source last picked stays for the next songs
         MusicStreamResolver.releaseForcedExcept(song.videoId)
+        MusicSongCache.songChanged(song.videoId)
         activeSourceBypassesQualityCeiling = false
         MusicBitPerfectUsb.setSourceLossless(false)
         applyAudioQuality(MusicSettings.audioQuality.value)
@@ -1677,6 +1684,16 @@ object MusicPlayer {
                 onFailure = { error ->
                     val original = songVersionOrigin.remove(song.videoId)
                     val cached = MusicCachedSongs.cachedMediaItem(song)
+                    val elsewhere = if (cached == null && MusicAddonRegistry.isAddonTrack(song.videoId)) sameSongElsewhere(song) else null
+                    if (elsewhere != null && _state.value.queue.none { it.videoId == elsewhere.videoId }) {
+                        // the addon lists it but cannot play it: the same song from where it can be had
+                        MusicTrace.note("lookup", "addon track without a stream, playing ${elsewhere.videoId} instead")
+                        swapQueueSong(song.videoId, elsewhere)
+                        startPaused = paused
+                        reloadingCurrent = reloading
+                        playCurrent()
+                        return@fold
+                    }
                     if (cached != null) {
                         // No stream could be had (no connection): a song whole in the stream cache plays from there.
                         activeSourceBypassesQualityCeiling = true
@@ -1761,7 +1778,7 @@ object MusicPlayer {
                 val lossless = withTimeoutOrNull(6_000L) {
                     val early = launch {
                         kotlinx.coroutines.delay(1_500L)
-                        earlyYoutube.set(scope.async(Dispatchers.IO) { runCatching { MusicStreamResolver.resolve(song.videoId) } })
+                        earlyYoutube.set(scope.async(Dispatchers.IO) { lookUpYouTube(song) })
                     }
                     try {
                         MusicStreamResolver.resolveLossless(song)
@@ -1778,14 +1795,12 @@ object MusicPlayer {
                 song.isVideo ||
                 MusicAddonRegistry.isAddonTrack(song.videoId)
             ) {
-                val youtube = earlyYoutube.get()?.await() ?: runCatching { MusicStreamResolver.resolve(song.videoId) }
+                val youtube = earlyYoutube.get()?.await() ?: lookUpYouTube(song)
                 return@withContext fromModulesAfterYouTube(song, youtube, triedWithAddons = false)
             }
             // Keep both lookups on the player's scope: cancelling a slow addon search must not
             // make the playback coroutine wait for its blocking HTTP call to unwind.
-            val youtube = earlyYoutube.get() ?: scope.async(Dispatchers.IO) {
-                runCatching { MusicStreamResolver.resolve(song.videoId) }
-            }
+            val youtube = earlyYoutube.get() ?: scope.async(Dispatchers.IO) { lookUpYouTube(song) }
             val addon = scope.async(Dispatchers.IO) {
                 runCatching { MusicAddonRegistry.substitute(song) }.getOrNull()
             }
@@ -1812,6 +1827,17 @@ object MusicPlayer {
                 }
             }
         }
+
+    /** The song's stream from where it lives, asked for more than once while that can help. */
+    private suspend fun lookUpYouTube(song: Song): Result<ResolvedMusicStream> = try {
+        Result.success(
+            MusicStreamResolver.resolvePatiently(song.videoId) { !hasNetwork() || MusicCachedSongs.isWhole(song.videoId) }
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failed: Exception) {
+        Result.failure(failed)
+    }
 
     /** YouTube had no stream: the source modules that wait for that get their turn; otherwise the failure stands. */
     private suspend fun fromModulesAfterYouTube(
@@ -2509,6 +2535,24 @@ object MusicPlayer {
         return cached
     }
 
+    /** The song of an addon track that will not play, as YouTube Music lists it; null when it has none. */
+    private suspend fun sameSongElsewhere(song: Song): Song? = withTimeoutOrNull(10_000L) {
+        withContext(Dispatchers.IO) {
+            val wanted = MusicImportMatcher.Wanted(
+                song.title, song.artist, song.albumName, song.durationMillis().takeIf { it > 0L }?.div(1000.0), null
+            )
+            MusicImportMatcher.find(wanted, strict = true) { query, filter ->
+                YtMusicRepository.searchPage(query, filter).getOrNull()?.rows.orEmpty().mapNotNull {
+                    when (it) {
+                        is SearchResult.Track -> it.song
+                        is SearchResult.TopTrack -> it.song
+                        else -> null
+                    }
+                }
+            }
+        }
+    }
+
     private fun swapQueueSong(oldId: String, replacement: Song) {
         if (songVersionTried.size > 500) songVersionTried.clear()
         if (songVersionOrigin.size > 500) songVersionOrigin.clear()
@@ -2812,6 +2856,7 @@ object MusicPlayer {
             .build()
             .apply {
                 playerFx[this] = fx
+                MusicSongCache.follow(this, headers) { player === this }
                 setAudioSessionId(audioSessionId)
                 // Audio focus is not left to ExoPlayer: MusicPlayer asks for it when playback starts and fades
                 // on losing and regaining it (see requestFocus). Two players (a crossfade) also no longer
@@ -3028,10 +3073,10 @@ object MusicPlayer {
             ?: (if (current.repeatMode == RepeatMode.ALL) current.queue.firstOrNull() else null)
             ?: return
         if (next.localUri != null) return
-        if (MusicStreamResolver.cached(next.videoId) != null) return
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.IO) {
             runCatching { MusicStreamResolver.resolve(next.videoId) }
+                .onSuccess { MusicSongCache.prepareNext(next.videoId, MusicSettings.audioQuality.value.maxKbps) }
         }
     }
 

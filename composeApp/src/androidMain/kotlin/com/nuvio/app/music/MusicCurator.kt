@@ -7,6 +7,7 @@ import com.nuvio.app.music.engine.data.model.MoodGenre
 import com.nuvio.app.music.engine.data.model.SearchFilter
 import com.nuvio.app.music.engine.data.model.SearchResult
 import com.nuvio.app.music.engine.data.model.Song
+import com.nuvio.app.music.engine.data.sources.TrackMatcher
 import com.nuvio.app.music.engine.data.model.durationMillis
 import com.nuvio.app.music.MusicFilters.isUsable
 import com.nuvio.app.music.MusicFilters.isYouTubeTrack
@@ -511,7 +512,8 @@ internal object MusicCurator {
         val justPlayed = queue.takeLast(15)
         val usable = radio.filter { song ->
             !song.isVideo && song.isUsable() && song.videoId !in queued && !blocked.blocks(song) &&
-                justPlayed.none { artistKey(it) == artistKey(song) && MusicFilters.sameSong(it, song) }
+                justPlayed.none { MusicFilters.sameSong(it, song) &&
+                    (artistKey(it) == artistKey(song) || TrackMatcher.sharesArtist(it.artist, song.artist)) }
         }.distinctBy { it.videoId }
         val (heardLately, rest) = usable.partition { it.videoId in recent }
         return pick(rest + heardLately, limit, 3, HashSet())

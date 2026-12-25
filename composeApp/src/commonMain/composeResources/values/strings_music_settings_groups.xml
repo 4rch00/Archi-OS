@@ -19,7 +19,7 @@
     <string name="music_set_sub_crossfade">Crossfade, %1$d seconds</string>
     <string name="music_set_sub_crossmix">Crossmix, beat-matched blends</string>
     <string name="music_set_sub_lyrics">Translation, readings and floating lyrics</string>
-    <string name="music_set_sub_sources">Monochrome lossless</string>
+    <string name="music_set_sub_sources">Monochrome and add-ons</string>
     <string name="music_set_sub_downloads">Quality %1$s, folder and filters</string>
     <string name="music_set_sub_home">Choose and reorder the rows on Home</string>
 
@@ -55,4 +55,24 @@
     <string name="music_visual_crossfade">Crossfade. The two songs overlap for %1$d seconds.</string>
     <string name="music_visual_crossmix">Crossmix. The end of one song is blended into the start of the next, matched to the beat. The overlap depends on the songs.</string>
     <string name="music_visual_eq_caption">The preset's curve from low to high pitch. A headphone correction replaces it while one is set.</string>
+    <string name="music_sync_group">Sync</string>
+    <string name="music_sync_kw">sync nuvio account devices tv phone last synced backup likes playlists history stats</string>
+    <string name="music_sync_off_sub">Off. Music stays on this device</string>
+    <string name="music_sync_sub_never">Not synced yet</string>
+    <string name="music_sync_sub_last">Last synced %1$s</string>
+    <string name="music_sync_busy">Syncing…</string>
+    <string name="music_sync_now">Sync now</string>
+    <string name="music_sync_now_detail">Liked songs, playlists, saved albums, history and listening stats.</string>
+    <string name="music_sync_turn_on">Turn on sync</string>
+    <string name="music_sync_turn_on_detail">Keeps your music the same on every device with your Nuvio account. It also syncs your Live TV setup.</string>
+    <string name="music_sync_signin_title">Sign in to Nuvio to sync</string>
+    <string name="music_sync_signin_body">With a Nuvio account your liked songs, playlists, history and listening stats are the same on your phone and TV. You do not need a YouTube account. Until then your music stays on this device.</string>
+    <string name="music_sync_about">Each YouTube account has its own music, and so does music played without one. They never mix.</string>
+    <string name="music_sync_copy_title">Music from before you signed in</string>
+    <string name="music_sync_copy_body">%1$d songs were saved here without a YouTube account. You can add them to this account too.</string>
+    <string name="music_sync_copy_yes">Add them</string>
+    <string name="music_sync_copy_no">Keep them apart</string>
+    <string name="music_set_addons_head">Add-ons</string>
+    <string name="music_set_addons_manage">Manage add-ons</string>
+    <string name="music_set_addons_manage_detail">Add one, pick its quality, test or remove it.</string>
 </resources>

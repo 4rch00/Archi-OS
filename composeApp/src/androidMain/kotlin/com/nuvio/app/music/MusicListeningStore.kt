@@ -144,6 +144,17 @@ internal object MusicListeningStore {
     private var artists: List<MusicArtistListen> = emptyList()
     private var days: List<MusicDayListen> = emptyList()
     private var pendingHeardMs = 0L
+
+    // What the account's other devices played, from the setup sync. Never saved here or sent back as this device's own.
+    private var otherEvents: List<MusicListenEvent> = emptyList()
+    private var otherTracks: Map<String, MusicTrackListen> = emptyMap()
+    private var otherArtists: Map<String, MusicArtistListen> = emptyMap()
+    private var otherDays: List<MusicDayListen> = emptyList()
+    private var otherPlays = 0
+
+    // Both together: what the stats and the recommendations read.
+    private var everyTrack: List<MusicTrackListen> = emptyList()
+    private var everyArtist: List<MusicArtistListen> = emptyList()
     private val _revision = MutableStateFlow(0L)
     val revision: StateFlow<Long> = _revision.asStateFlow()
 
@@ -188,6 +199,7 @@ internal object MusicListeningStore {
         tracks = payload?.tracks.orEmpty()
         artists = payload?.artists.orEmpty()
         days = payload?.days.orEmpty()
+        forgetOthers()
         recalculateStats()
     }
 
@@ -263,6 +275,7 @@ internal object MusicListeningStore {
         persist()
         _revision.value++
         _statsRevision.value++
+        MusicLibrarySync.playCounted()
     }
 
     /**
@@ -285,22 +298,80 @@ internal object MusicListeningStore {
     @Synchronized
     fun dayHistory(): List<MusicDayListen> {
         flushHeardTime()
-        return days
+        if (otherDays.isEmpty()) return days
+        return (days + otherDays).groupBy { it.day }.toSortedMap().map { (day, parts) ->
+            MusicDayListen(
+                day = day,
+                plays = parts.sumOf { it.plays },
+                estimatedMs = parts.sumOf { it.estimatedMs },
+                // once one device measured the day, the other's part has to be in the measured time too
+                heardMs = if (parts.none { it.heardMs > 0L }) 0L else parts.sumOf { MusicListeningDays.effectiveMs(it) }
+            )
+        }
     }
 
     /** The play-by-play log, oldest first: one entry per counted play, newest 50,000 kept. */
     fun listenEvents(): List<MusicListenEvent> {
-        val log = synchronized(this) { eventLog }
-        return log?.snapshot().orEmpty()
+        val (log, others) = synchronized(this) { eventLog to otherEvents }
+        val own = log?.snapshot().orEmpty()
+        return if (others.isEmpty()) own else (own + others).sortedBy { it.timeMs }
+    }
+
+    // ---------- Sync (MusicLibrarySync) ----------
+
+    /** The plays counted on this device only. */
+    internal fun ownEvents(): List<MusicListenEvent> = synchronized(this) { eventLog }?.snapshot().orEmpty()
+
+    @Synchronized
+    internal fun ownDays(): List<MusicDayListen> {
+        flushHeardTime()
+        return days
+    }
+
+    /** Plays counted here before days were kept. */
+    @Synchronized
+    internal fun ownEarlierPlays(): Int = (tracks.sumOf { it.plays } - days.sumOf { it.plays }).coerceAtLeast(0)
+
+    /**
+     * Shows what the account's other devices played together with this one's. [everyPlay] may hold this device's own
+     * plays too: they are left out here, so none counts twice. [days] and [earlier] are the others' only.
+     */
+    internal fun setOthers(expected: String, everyPlay: List<MusicListenEvent>, days: List<MusicDayListen>, earlier: Int) {
+        val own = ownEvents().mapTo(HashSet()) { it.timeMs to it.videoId }
+        val events = everyPlay.filter { (it.timeMs to it.videoId) !in own }
+        synchronized(this) {
+            if (slot != expected) return
+            val plays = days.sumOf { it.plays } + earlier
+            if (events == otherEvents && days == otherDays && plays == otherPlays) return
+            otherEvents = events
+            otherDays = days
+            otherPlays = plays
+            otherTracks = events.groupBy { it.videoId }.mapValues { (id, list) ->
+                list.last().let { MusicTrackListen(id, it.title, it.artist, plays = list.size, lastPlayedMs = it.timeMs) }
+            }
+            otherArtists = events.groupBy { MusicFilters.normalizeArtistName(it.artist) }.filterKeys { it.isNotBlank() }
+                .mapValues { (key, list) -> list.last().let { MusicArtistListen(key, it.artist, plays = list.size, lastPlayedMs = it.timeMs) } }
+            recalculateStats()
+            _revision.value++
+            _statsRevision.value++
+        }
+    }
+
+    private fun forgetOthers() {
+        otherEvents = emptyList()
+        otherTracks = emptyMap()
+        otherArtists = emptyMap()
+        otherDays = emptyList()
+        otherPlays = 0
     }
 
     /** Every artist kept, most played first. */
     @Synchronized
-    fun allArtists(): List<MusicArtistListen> = artists
+    fun allArtists(): List<MusicArtistListen> = everyArtist
 
     /** Every track kept, most played first. */
     @Synchronized
-    fun allTracks(): List<MusicTrackListen> = tracks
+    fun allTracks(): List<MusicTrackListen> = everyTrack
 
     private fun takePendingHeardMs(): Long = pendingHeardMs.also { pendingHeardMs = 0L }
 
@@ -319,31 +390,32 @@ internal object MusicListeningStore {
     }
 
     fun heardIds(): Set<String> = synchronized(this) {
-        tracks.mapTo(HashSet()) { it.videoId }
+        everyTrack.mapTo(HashSet()) { it.videoId }
     }
 
     fun topTracks(limit: Int = 8): List<MusicTrackListen> = synchronized(this) {
-        tracks.take(limit)
+        everyTrack.take(limit)
     }
 
     /** Counted plays of every artist heard after [sinceMs], by normalized name. */
     fun artistPlaysSince(sinceMs: Long): Map<String, Int> = synchronized(this) {
-        artists.filter { it.lastPlayedMs >= sinceMs }.associate { it.normalized to it.plays }
+        everyArtist.filter { it.lastPlayedMs >= sinceMs }.associate { it.normalized to it.plays }
     }
 
     fun topArtists(limit: Int = 6): List<MusicArtistListen> = synchronized(this) {
-        artists.take(limit)
+        everyArtist.take(limit)
     }
 
     /** Tracks ordered by when they were last heard, newest first. */
     fun recentlyPlayed(limit: Int = 20): List<MusicTrackListen> = synchronized(this) {
-        tracks.sortedByDescending { it.lastPlayedMs }.take(limit)
+        everyTrack.sortedByDescending { it.lastPlayedMs }.take(limit)
     }
 
     fun clear() = synchronized(this) {
         tracks = emptyList()
         artists = emptyList()
         days = emptyList()
+        forgetOthers()
         pendingHeardMs = 0L
         eventLog?.clear()
         recalculateStats()
@@ -353,9 +425,21 @@ internal object MusicListeningStore {
     }
 
     private fun recalculateStats() {
-        totalPlays = tracks.sumOf { it.plays }
-        trackCount = tracks.size
-        artistCount = artists.size
+        everyTrack = if (otherTracks.isEmpty()) tracks else {
+            val own = tracks.mapTo(HashSet()) { it.videoId }
+            (tracks.map { t -> otherTracks[t.videoId]?.let { t.copy(plays = t.plays + it.plays, lastPlayedMs = maxOf(t.lastPlayedMs, it.lastPlayedMs)) } ?: t } +
+                otherTracks.values.filter { it.videoId !in own })
+                .sortedWith(compareByDescending<MusicTrackListen> { it.plays }.thenByDescending { it.lastPlayedMs })
+        }
+        everyArtist = if (otherArtists.isEmpty()) artists else {
+            val own = artists.mapTo(HashSet()) { it.normalized }
+            (artists.map { a -> otherArtists[a.normalized]?.let { a.copy(plays = a.plays + it.plays, lastPlayedMs = maxOf(a.lastPlayedMs, it.lastPlayedMs)) } ?: a } +
+                otherArtists.values.filter { it.normalized !in own })
+                .sortedWith(compareByDescending<MusicArtistListen> { it.plays }.thenByDescending { it.lastPlayedMs })
+        }
+        totalPlays = tracks.sumOf { it.plays } + otherPlays
+        trackCount = everyTrack.size
+        artistCount = everyArtist.size
     }
 
     private fun persist() {

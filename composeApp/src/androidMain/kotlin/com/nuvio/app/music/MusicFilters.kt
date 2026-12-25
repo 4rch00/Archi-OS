@@ -4,6 +4,7 @@ import com.nuvio.app.music.engine.data.model.artistFromChannelName
 import com.nuvio.app.music.engine.data.model.HomeShelf
 import com.nuvio.app.music.engine.data.model.Song
 import com.nuvio.app.music.engine.data.model.durationMillis
+import com.nuvio.app.music.engine.data.sources.TrackMatcher
 
 /**
  * Track/artist helpers shared by the Music curator, the listening history and the
@@ -76,7 +77,11 @@ internal object MusicFilters {
     fun sameSong(left: Song, right: Song): Boolean {
         val a = significantTitleTokens(left.title)
         val b = significantTitleTokens(right.title)
-        if (a.size < 2 || b.size < 2) return songKey(left) == songKey(right)
+        if (a.size < 2 || b.size < 2) {
+            // the same act may be credited with its guest on one of them
+            return songKey(left) == songKey(right) ||
+                (a.isNotEmpty() && a == b && TrackMatcher.sharesArtist(left.artist, right.artist))
+        }
         val shared = a.count { it in b }
         return shared.toDouble() / minOf(a.size, b.size) >= 0.6
     }

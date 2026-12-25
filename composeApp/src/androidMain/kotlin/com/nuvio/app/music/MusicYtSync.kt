@@ -190,7 +190,8 @@ internal object MusicYtSync {
         val remoteIds = remote.map { it.videoId }
         val removedOnRemote = likesRemovedOnRemote(run.state.likedRemote, run.state.likedKnown, remoteIds.toSet())
         val localIds = MusicLibrary.liked.value.mapTo(HashSet()) { it.videoId }
-        val takenOffHere = MusicLibrary.syncRemovedIds()
+        // taken off on another device: the account still has it from before, so it is not a new like
+        val takenOffHere = MusicLibrary.syncRemovedIds() + (MusicLibrarySync.removedLikes(run.context) intersect run.state.likedRemote.toSet())
         val toAdd = remote.filter {
             it.videoId !in localIds && it.videoId !in takenOffHere && it.videoId !in removedOnRemote
         }

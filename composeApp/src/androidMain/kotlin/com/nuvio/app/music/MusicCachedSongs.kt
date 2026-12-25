@@ -58,7 +58,7 @@ object MusicCachedSongs {
     /** Re-reads the cache for the recently played songs. The Library calls this when it opens. */
     fun refresh() {
         scope.launch {
-            val cache = MusicDownloads.cacheStore()
+            val cache = MusicSongCache.store
             val recents = MusicLibrary.recents.value.map { it.toSong() }
             val downloaded = MusicDownloads.state.value.completed.map { it.videoId }.toSet()
             val whole = if (cache == null) {
@@ -75,7 +75,7 @@ object MusicCachedSongs {
      * when the stream lookup fails (no connection), so a cached song still plays.
      */
     fun cachedMediaItem(song: Song): MediaItem? {
-        val cache = MusicDownloads.cacheStore() ?: return null
+        val cache = MusicSongCache.store ?: return null
         val key = wholeKeyFor(cache, song.videoId) ?: return null
         return MediaItem.Builder()
             .setMediaId(song.videoId)
@@ -91,6 +91,9 @@ object MusicCachedSongs {
             )
             .build()
     }
+
+    /** True when [videoId] can be played from the cache alone. */
+    fun isWhole(videoId: String): Boolean = MusicSongCache.store?.let { wholeKeyFor(it, videoId) } != null
 
     /** The key under which [videoId] is stored whole, or null when no stored copy of it is complete. */
     private fun wholeKeyFor(cache: SimpleCache, videoId: String): String? = runCatching {

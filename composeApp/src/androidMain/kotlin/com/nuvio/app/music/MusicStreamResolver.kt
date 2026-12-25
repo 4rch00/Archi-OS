@@ -23,6 +23,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
+
+/** YouTube says a song cannot be played. [lasting] when asking again would not change that. */
+internal class MusicUnplayable(message: String, val lasting: Boolean) : IllegalStateException(message)
 
 /** A stream URL for one track, resolved through the YouTube engine this app already ships. */
 data class ResolvedMusicStream(
@@ -373,7 +377,9 @@ object MusicStreamResolver {
      * carries the picture, and never the plain audio link a song is played from.
      */
     fun resolve(videoId: String, withVideo: Boolean = false): ResolvedMusicStream {
-        cached(videoId)?.takeIf { !(withVideo && it.audioOnly) }?.let { return it }
+        // the small file with picture and sound together is fine for a song, but it is never sharper than 360p
+        val known = cached(videoId)
+        known?.takeIf { !withVideo || it.mimeType == "application/dash+xml" }?.let { return it }
         if (MusicAddonRegistry.isAddonTrack(videoId)) return resolveAddon(videoId)
         val context = appContext ?: error("MusicStreamResolver.init() has not been called")
         // InnertubeX first; a song it can't give a plain link for, or one the player just refused, goes on to the usual lookup
@@ -390,7 +396,7 @@ object MusicStreamResolver {
         val manager = LegacyAccountScopes.engine(context, LegacyAccountScope.MUSIC)
 
         // The engine keeps the last video's links too; after a refusal they must not come back.
-        if (forgotten.remove(videoId)) runCatching { manager.invalidatePlaybackCache() }
+        if (forgotten.remove(videoId) || (withVideo && known != null)) runCatching { manager.invalidatePlaybackCache() }
         runCatching { manager.resetPlaybackClient() }
         var info = manager.mediaItemService.getFormatInfoObserve(videoId).blockingFirst()
         var attempts = 0
@@ -400,7 +406,8 @@ object MusicStreamResolver {
             info = manager.mediaItemService.getFormatInfoObserve(videoId).blockingFirst()
         }
         if (info.isUnplayable) {
-            error(friendlyReason(info.playabilityReason))
+            MusicTrace.note("lookup", "refused $videoId client=${info.clientInfo?.clientName}: ${info.playabilityReason.orEmpty().take(120)}")
+            throw unplayable(info.playabilityReason)
         }
 
         val localDashUrl = dashUrl(videoId, info)
@@ -419,9 +426,7 @@ object MusicStreamResolver {
             else -> null
         }
 
-        val headers = info.clientInfo?.userAgent?.takeIf { it.isNotBlank() }
-            ?.let { mapOf("User-Agent" to it) }
-            .orEmpty()
+        val headers = clientHeaders(info)
 
         Log.i(
             TAG,
@@ -430,10 +435,41 @@ object MusicStreamResolver {
         )
         OneTubeStreamRefresh.noteClient(videoId, info.clientInfo?.clientName)
         MusicTrace.note("classic", "ok $videoId client=${info.clientInfo?.clientName}")
+        if (withVideo) MusicTrace.note("video", "$videoId every size=${mimeType == "application/dash+xml"}")
         val resolved = ResolvedMusicStream(videoId, url, headers, mimeType)
         if (cache.size >= 64) cache.clear()
         cache[videoId] = resolved
         return resolved
+    }
+
+    /**
+     * [resolve] for a song someone is waiting for. YouTube at times says no for a few minutes to songs it plays the
+     * rest of the day, so unless its reason is a lasting one the song is quietly asked for again. [enough] ends that
+     * early, when there is another way to play the song. What went wrong is noted.
+     */
+    suspend fun resolvePatiently(videoId: String, enough: () -> Boolean = { false }): ResolvedMusicStream {
+        val tries = if (MusicAddonRegistry.isAddonTrack(videoId)) 2 else 3
+        var attempt = 0
+        while (true) {
+            attempt++
+            try {
+                return withContext(Dispatchers.IO) { resolve(videoId) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failed: Exception) {
+                MusicTrace.note("lookup", "failed $videoId, try $attempt of $tries: ${traceReason(failed)}")
+                if (attempt >= tries || (failed as? MusicUnplayable)?.lasting == true || failed is MusicAddonTrackMissing || enough()) throw failed
+            }
+            delay(if (attempt == 1) 1_500L else 4_000L)
+            forget(videoId)
+        }
+    }
+
+    /** What failed, without anything that could be an address. */
+    internal fun traceReason(error: Throwable): String {
+        val message = error.message.orEmpty().lineSequence().firstOrNull().orEmpty()
+        return if (message.isBlank() || "://" in message) error.javaClass.simpleName
+        else "${error.javaClass.simpleName} ${message.take(120)}"
     }
 
     /** Drops every cached stream; used when playback keeps failing. */
@@ -545,6 +581,9 @@ object MusicStreamResolver {
         return resolved
     }
 
+    private fun clientHeaders(info: MediaItemFormatInfo): Map<String, String> =
+        info.clientInfo?.userAgent?.takeIf { it.isNotBlank() }?.let { mapOf("User-Agent" to it) }.orEmpty()
+
     private fun playable(info: MediaItemFormatInfo): Boolean {
         if (info.isUnplayable) return false
         if (!info.isLive && info.clientInfo?.clientName in BROKEN_CLIENTS) return false
@@ -567,8 +606,17 @@ object MusicStreamResolver {
         if (mpd == null || mpd.isEmpty()) return null
         // A dynamic manifest needs an availability time the DASH engine doesn't get; leave live
         // audio to HLS.
-        if (mpd.toString(Charsets.UTF_8).contains("type=\"dynamic\"")) return null
+        val manifest = mpd.toString(Charsets.UTF_8)
+        if (manifest.contains("type=\"dynamic\"")) return null
+        MusicSongCache.note(videoId, MusicSongCache.addressesIn(manifest), clientHeaders(info))
         return runCatching { YouTubeMpdServer.publish(videoId, mpd) }.getOrNull()
+    }
+
+    private fun unplayable(reason: String?): MusicUnplayable {
+        val r = reason.orEmpty().lowercase()
+        val lasting = listOf("age", "inappropriate", "country", "region", "private", "copyright", "removed", "terminated")
+            .any { Regex("\\b$it").containsMatchIn(r) }
+        return MusicUnplayable(friendlyReason(reason), lasting)
     }
 
     private fun friendlyReason(reason: String?): String {
@@ -580,8 +628,9 @@ object MusicStreamResolver {
                 "This track isn't available in your country."
             "private" in r -> "This track is private."
             "copyright" in r -> "This track was removed over a copyright claim."
-            "removed" in r || "terminated" in r || "no longer available" in r || "unavailable" in r ->
-                "This track has been removed or isn't available."
+            "removed" in r || "terminated" in r ->
+                "This track has been removed."
+            "available" in r -> "YouTube isn't playing this track right now. Try again in a few minutes."
             "sign in" in r -> "Sign in to play this track."
             reason.isNullOrBlank() -> "This track can't be played."
             else -> reason

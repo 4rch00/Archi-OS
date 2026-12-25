@@ -982,7 +982,8 @@ private fun MusicScreenContent() {
                         onSourceChange = viewModel::setSearchSource,
                         onRecentSongClick = { song -> play(listOf(song), 0) },
                         onTrackClick = { song ->
-                            val songs = state.search.songs
+                            // the results list one song once for every source that has it; it should play once
+                            val songs = state.search.songs.withoutRepeats(keep = song)
                             val index = songs.indexOfFirst { it.videoId == song.videoId }
                                 .coerceAtLeast(0)
                             play(songs, index)
@@ -1250,7 +1251,8 @@ private fun MusicScreenContent() {
                 showNavidrome = false
             },
             onOpenStorage = { showStorage = true },
-            onOpenProfile = { showProfile = true }
+            onOpenProfile = { showProfile = true },
+            onOpenSources = { showSources = true }
         )
     }
 

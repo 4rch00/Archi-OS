@@ -224,6 +224,15 @@ internal object MusicTasteSignals {
     @Synchronized
     fun dontRecommendArtists(): List<MusicDontRecommendArtist> = artists
 
+    /** Writes the synced lists while they are still [expected]'s. */
+    @Synchronized
+    internal fun replaceDontRecommend(expected: String, songs: List<MusicDontRecommendSong>, artists: List<MusicDontRecommendArtist>) {
+        if (slot != expected || (songs == this.songs && artists == this.artists)) return
+        this.songs = songs
+        this.artists = artists
+        commit()
+    }
+
     /** Clears skip memory and both don't-recommend lists. */
     @Synchronized
     fun clear() {

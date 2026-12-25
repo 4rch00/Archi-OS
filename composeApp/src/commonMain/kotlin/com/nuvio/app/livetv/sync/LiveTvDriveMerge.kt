@@ -8,6 +8,7 @@ import com.nuvio.app.livetv.data.AddonMergeReport
 import com.nuvio.app.livetv.data.SyncManifest
 import com.nuvio.app.livetv.data.TvAddonEnabled
 import com.nuvio.app.livetv.record.RecordingResumeCodec
+import com.nuvio.app.music.MusicSyncBridge
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -83,6 +84,7 @@ internal fun mergeLiveTvSetups(
                 runCatching { unionCustomGroups(a, b) }.getOrNull()?.let { out[CUSTOM_GROUPS_KEY] = it }
             }
         }
+        combineMusic(out, local, remote)
         applyTvAddonMap(out, local, remote, report)
         out.remove(SyncManifest.KEY)
         // This copy is the winning side's settings plus both sides' source lists: a key only
@@ -176,6 +178,7 @@ internal fun mergeLiveTvSetups(
         }
     }
     out.remove(SyncManifest.KEY)
+    combineMusic(out, local, remote)
     applyTvAddonMap(out, local, remote, report)
     // The merged copy may claim a key only when it carries it (harmless), when this device
     // deleted it since the last sync, or when the sender's own build claimed it and its copy
@@ -524,8 +527,15 @@ private fun unionSources(
     return JsonArray(result).toString()
 }
 
+/** The music library has its own rules for combining two copies (see MusicLibrarySync on Android). */
+private fun combineMusic(out: MutableMap<String, JsonElement>, local: JsonObject, remote: JsonObject) {
+    MusicSyncBridge.combined(JsonObject(out), local, remote).forEach { (key, value) ->
+        if (value == null) out.remove(key) else out[key] = value
+    }
+}
+
 /** Settings that are lists of sources, merged source by source. */
-private val SOURCE_LISTS = setOf("playlists", "epg_sources", "custom_channels", "music_liked", "music_playlists")
+private val SOURCE_LISTS = setOf("playlists", "epg_sources", "custom_channels", "music_liked", "music_playlists", "music_addons")
 
 /** Personal choices that combine between devices instead of one side overwriting the other. */
 private val PERSONAL_UNION_KEYS = setOf("favorites", "hidden_channels", "hidden_groups", "hidden_playlists")

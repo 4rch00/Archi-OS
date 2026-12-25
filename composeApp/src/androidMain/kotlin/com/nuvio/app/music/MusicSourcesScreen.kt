@@ -439,6 +439,45 @@ private fun SourcesList(
     SrcDetails(text = stringResource(Res.string.music_src_prefer_how))
 }
 
+/** The add-ons on the Sources page of Settings: each with its switch, and the way to the page that adds and tests them. */
+@Composable
+internal fun AddonSourcesSection(onManage: () -> Unit) {
+    val context = LocalContext.current
+    val addons by MusicAddonRegistry.configs.collectAsState()
+    val lossless by MusicLosslessOutput.state.collectAsState()
+    LaunchedEffect(Unit) {
+        MusicAddonRegistry.init(context)
+        MusicLosslessOutput.init(context)
+        MusicLosslessOutput.refresh()
+    }
+    Head(stringResource(Res.string.music_set_addons_head))
+    SettingsCard {
+        addons.forEach { addon ->
+            val waiting = addon.enabled && addon.requiresLossless && !lossless.capable
+            SourceRow(
+                addon = addon,
+                summary = stringResource(
+                    when {
+                        !addon.enabled -> Res.string.music_src_row_off
+                        waiting -> Res.string.music_src_row_waiting
+                        else -> Res.string.music_src_row_on
+                    }
+                ),
+                warn = waiting,
+                onOpen = onManage,
+                onToggle = { MusicAddonRegistry.setEnabled(addon.id, it) }
+            )
+        }
+        LinkRow(
+            icon = Icons.Default.Add,
+            title = stringResource(if (addons.isEmpty()) Res.string.music_ui_add_a_source else Res.string.music_set_addons_manage),
+            summary = stringResource(Res.string.music_set_addons_manage_detail),
+            onClick = onManage,
+            flat = true
+        )
+    }
+}
+
 @Composable
 private fun SourceRow(
     addon: MusicAddonConfig,

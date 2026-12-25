@@ -31,10 +31,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.nuvio.app.R
@@ -131,7 +135,7 @@ internal class MusicVideoSession(context: Context, val videoId: String, capHeigh
             runCatching { MusicInnertubeXStreams.resolveVideo(videoId, capHeight) }.getOrNull()
         }
         if (released) return
-        val selector = DefaultTrackSelector(app).apply {
+        val selector = DefaultTrackSelector(app, AdaptiveTrackSelection.Factory(2_000, 20_000, 20_000, 0.8f)).apply {
             setParameters(
                 buildUponParameters()
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
@@ -200,7 +204,15 @@ internal class MusicVideoSession(context: Context, val videoId: String, capHeigh
     ): ExoPlayer =
         ExoPlayer.Builder(app)
             .setTrackSelector(selector)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            // in short ranges, like the songs: YouTube slows down or refuses one long request
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DataSource.Factory { MusicChunkedDataSource(http.createDataSource()) }))
+            // on Wi-Fi it starts sharp; the measured speed takes over with the first parts
+            .setBandwidthMeter(
+                DefaultBandwidthMeter.Builder(app)
+                    .setInitialBitrateEstimate(C.NETWORK_TYPE_WIFI, 25_000_000L)
+                    .setInitialBitrateEstimate(C.NETWORK_TYPE_ETHERNET, 25_000_000L)
+                    .build()
+            )
             .build()
             .apply {
                 volume = 0f
@@ -210,6 +222,10 @@ internal class MusicVideoSession(context: Context, val videoId: String, capHeigh
                 // a video shorter than the song starts over rather than freezing on its last frame
                 repeatMode = Player.REPEAT_MODE_ONE
                 addListener(object : Player.Listener {
+                    override fun onVideoSizeChanged(size: VideoSize) {
+                        if (size.height > 0) MusicTrace.note("video", "$videoId shows ${size.width}x${size.height}")
+                    }
+
                     override fun onRenderedFirstFrame() {
                         hasFrame = true
                         firstFrame?.complete(true)

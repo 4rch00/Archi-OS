@@ -292,21 +292,6 @@ class MusicAccountsLogicTest {
         assertNull(MusicAccountsLogic.shareKey(MusicAccountRecord("a4")))
     }
 
-    @Test
-    fun syncedLikesNeverCrossBetweenAccounts() {
-        // Tagged for another account: refused, however many accounts there are.
-        assertFalse(MusicAccountsLogic.acceptSyncedLikes("other", "mine", accountCount = 1))
-        assertFalse(MusicAccountsLogic.acceptSyncedLikes("other", "mine", accountCount = 3))
-        // Tagged for this one: accepted.
-        assertTrue(MusicAccountsLogic.acceptSyncedLikes("mine", "mine", accountCount = 3))
-        // Nobody has claimed the list yet: a tagged list is welcome.
-        assertTrue(MusicAccountsLogic.acceptSyncedLikes("other", null, accountCount = 0))
-        // Untagged (an older build): fine for one account, refused once there are several.
-        assertTrue(MusicAccountsLogic.acceptSyncedLikes(null, "mine", accountCount = 1))
-        assertTrue(MusicAccountsLogic.acceptSyncedLikes("", null, accountCount = 0))
-        assertFalse(MusicAccountsLogic.acceptSyncedLikes(null, "mine", accountCount = 2))
-    }
-
     // ---------- liked songs ----------
 
     @Test

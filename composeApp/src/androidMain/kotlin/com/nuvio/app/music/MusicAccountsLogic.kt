@@ -317,19 +317,6 @@ internal object MusicAccountsLogic {
         return digest.take(8).joinToString("") { "%02x".format(it) }
     }
 
-    /**
-     * Whether a synced Liked Songs list may be written here.
-     *  - Tagged for another account than the active one: no, never.
-     *  - Tagged for the active account: yes.
-     *  - Untagged (an older build or another app): yes while there is at most one account, no
-     *    once several are signed in, because nothing says whose list it is.
-     */
-    fun acceptSyncedLikes(tag: String?, activeKey: String?, accountCount: Int): Boolean {
-        val incoming = tag.clean()
-        if (incoming != null) return activeKey == null || incoming == activeKey
-        return accountCount <= 1
-    }
-
     // ---------- liked songs ----------
 
     /** Null when the live list already belongs to [active] (or nobody is signed in). */

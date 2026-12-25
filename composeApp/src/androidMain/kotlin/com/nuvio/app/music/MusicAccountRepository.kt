@@ -56,9 +56,6 @@ internal data class MusicAccountsState(
     val active: MusicAccountInfo? get() = accounts.firstOrNull { it.active }
 }
 
-/** What the library sync needs to know about whose liked songs are on this device. */
-internal data class MusicSyncScope(val ownerKey: String?, val accountCount: Int)
-
 /**
  * The signed-in half of the Music section.
  *
@@ -114,6 +111,7 @@ object MusicAccountRepository {
     private var engineListenerAttached = false
     private var lastActive: String? = null
     private var hasSeenActive = false
+    private var synced = false
 
     private val _accounts = MutableStateFlow(MusicAccountsState())
 
@@ -252,45 +250,35 @@ object MusicAccountRepository {
         return true
     }
 
-    /**
-     * What the library sync needs: the key of the account the device backup is for (the first
-     * one; null when there is none yet) and how many accounts there are. Storage only.
-     */
+    /** Whose music the stores hold, for the setup sync; null when that is not known yet. Storage only. */
     @Synchronized
-    internal fun syncScope(context: Context): MusicSyncScope {
+    internal fun syncWho(context: Context): MusicLibrarySync.Who? {
         ensureStore(context)
         MusicAccountData.init(context)
-        val owner = MusicAccountData.primaryId() ?: registry.likesOwner ?: registry.activeId
-        val key = owner?.let { id -> registry.records.firstOrNull { it.id == id } }
-            ?.let(MusicAccountsLogic::shareKey)
-        val count = if (_accounts.value.ready) _accounts.value.accounts.size else registry.records.size
-        return MusicSyncScope(ownerKey = key, accountCount = count)
+        return whoIn(MusicAccountData.slot.value, registry)
     }
 
-    /** True while the first account's liked songs are the ones in [MusicLibrary]. */
-    private fun backupLikesAreLive(): Boolean {
-        val primary = MusicAccountData.primaryId()
-        return primary == null || registry.likesOwner == null || registry.likesOwner == primary
-    }
-
-    /** The first account's liked songs, whichever account is in use: the ones the device backup carries. */
-    @Synchronized
-    internal fun backupLikes(context: Context): List<StoredSong> {
-        ensureStore(context)
-        MusicAccountData.init(context)
-        if (backupLikesAreLive()) return MusicLibrary.liked.value
-        return MusicAccountData.primaryId()?.let { readLikes(context, it) }.orEmpty()
-    }
-
-    /** Writes the first account's liked songs from the device backup. True if they changed. */
-    @Synchronized
-    internal fun replaceBackupLikes(context: Context, songs: List<StoredSong>): Boolean {
-        ensureStore(context)
-        MusicAccountData.init(context)
-        if (backupLikesAreLive()) return MusicLibrary.replaceLiked(songs)
-        val primary = MusicAccountData.primaryId() ?: return false
-        if (songs == readLikes(context, primary)) return false
-        return writeLikes(context, primary, songs)
+    private fun whoIn(slot: String, reg: MusicAccountRegistry): MusicLibrarySync.Who? {
+        val id = slot.ifEmpty { MusicAccountData.primaryId() }
+        if (id == null) {
+            // Never signed in here, or not looked at yet.
+            val signedOut = _accounts.value.ready && _accounts.value.accounts.isEmpty() && reg.records.isEmpty()
+            return if (signedOut) MusicLibrarySync.Who(slot, MusicSyncDoc.SIGNED_OUT) else null
+        }
+        // The liked list is swapped by its own owner; while that is somebody else it is not this account's.
+        if (reg.likesOwner != null && reg.likesOwner != id) return null
+        if (id == MusicSyncDoc.SIGNED_OUT) return MusicLibrarySync.Who(slot, id)
+        val record = reg.records.firstOrNull { it.id == id } ?: return null
+        val key = MusicAccountsLogic.shareKey(record) ?: return null
+        val page = !record.pageId.isNullOrBlank()
+        val byName = MusicAccountsLogic.shareKey(record.copy(pageId = null, email = null))
+        return MusicLibrarySync.Who(
+            slot = slot,
+            key = key,
+            // a brand page and its owner can share a name, so a page only goes by its own id
+            alt = if (page) emptySet() else setOfNotNull(byName) - key,
+            weak = !page && record.email.isNullOrBlank()
+        )
     }
 
     /**
@@ -339,7 +327,10 @@ object MusicAccountRepository {
         val active = result.activeId
         val slot = active?.let { id -> MusicAccountData.slotOf(id, result.registry.records.map { it.id }) }
         val moving = slot != null && slot != MusicAccountData.slot.value
-        if (moving) MusicImportTracker.cancelAll()
+        if (moving) {
+            MusicImportTracker.cancelAll()
+            MusicLibrarySync.leaving(context, whoIn(MusicAccountData.slot.value, registry))
+        }
         var moved = false
         // Likes, playlists and recents change hands together, so nothing can be added in between.
         val next = MusicLibrary.exclusively {
@@ -373,6 +364,10 @@ object MusicAccountRepository {
         }
         hasSeenActive = true
         lastActive = active
+        if (moving || !synced) {
+            synced = true
+            MusicLibrarySync.arrived(context, whoIn(MusicAccountData.slot.value, registry))
+        }
         return state
     }
 
@@ -428,7 +423,9 @@ object MusicAccountRepository {
      * cross between accounts. The other stores move in [switchStores].
      */
     private fun swapLikes(context: Context, reg: MusicAccountRegistry, active: String?): MusicAccountRegistry {
-        val plan = MusicAccountsLogic.planLikesSwap(reg.likesOwner, active) ?: return reg
+        // Songs liked without an account stay apart; the music sync offers to copy them.
+        val owner = reg.likesOwner ?: MusicAccountData.primaryId().takeIf { it == MusicSyncDoc.SIGNED_OUT }
+        val plan = MusicAccountsLogic.planLikesSwap(owner, active) ?: return reg
         val live = MusicLibrary.liked.value
         // Save first: if anything below fails, the old owner's list is still safe on disk.
         if (plan.saveLiveTo != null && !writeLikes(context, plan.saveLiveTo, live)) return reg
@@ -533,12 +530,16 @@ object MusicAccountRepository {
             runCatching {
                 check(_accounts.value.activeId == owner) { "The account changed before the like was sent" }
                 val item = YouTubeMediaItem.fromIds(song.videoId, song.artistId)
-                val call = if (liked) {
-                    service().mediaItemService.setLikeObserve(item)
+                if (liked) {
+                    service().mediaItemService.setLikeObserve(item).ignoreElements().blockingAwait()
                 } else {
-                    service().mediaItemService.removeLikeObserve(item)
+                    // the account may hold the like on the video this song is shown in place of
+                    MusicLikedVersions.videosOf(song.videoId).forEach { id ->
+                        service().mediaItemService.removeLikeObserve(YouTubeMediaItem.fromIds(id, null))
+                            .ignoreElements().blockingAwait()
+                    }
+                    service().mediaItemService.removeLikeObserve(item).ignoreElements().blockingAwait()
                 }
-                call.ignoreElements().blockingAwait()
             }.onSuccess {
                 groupCaches.remove(MusicAccountsLogic.cacheKey("groups", owner))
                 runCatching { service().invalidateCache() }

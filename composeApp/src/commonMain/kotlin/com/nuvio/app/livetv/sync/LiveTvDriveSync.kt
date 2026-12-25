@@ -335,7 +335,7 @@ class LiveTvDriveSync(
             remoteCopy(token)?.let { remote ->
                 val remoteData = remote["data"] as? JsonObject
                 val base = readBase()
-                if (remoteData != null && remoteData.toString() != base?.toString()) {
+                if (remoteData != null && (remoteData.toString() != base?.toString() || MusicSyncBridge.needsFirstRead(remoteData))) {
                     val merged = merge(base, local = data, remote = remoteData, localWinsWithoutBase = true, removedHere = removedHere)
                     if (merged.toString() != data.toString()) applyLocally(merged)
                     data = merged
@@ -420,7 +420,9 @@ class LiveTvDriveSync(
             // Nothing new: saved by this TV, or the same as what this TV last synced. (Not judged
             // by the time it was saved: TVs' clocks differ, and a newer copy was skipped.)
             val base = readBase()
-            if (!force && (fromThisTv || remoteData.toString() == base?.toString())) return@runCatching false
+            if (!force && (fromThisTv || remoteData.toString() == base?.toString()) &&
+                !MusicSyncBridge.needsFirstRead(remoteData)
+            ) return@runCatching false
             // A saved copy with no playlists or guides (made by an older version after signing
             // out): never let it empty this TV. Treated as no backup at all.
             if (!prefs.syncHasSourcesJson(remoteData)) return@runCatching null

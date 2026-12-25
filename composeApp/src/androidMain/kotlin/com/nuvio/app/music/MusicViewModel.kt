@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -187,6 +188,8 @@ class MusicViewModel(
             // Adopts the account that was already signed in as account #1 and loads the liked
             // songs of the account that is active, before anything is asked of the account.
             runCatching { MusicAccountRepository.reconcile() }
+            // Someone who only uses Music never opens Live TV, which is what starts the setup sync otherwise.
+            runCatching { com.nuvio.app.livetv.LiveTv.get(context).cloudSync }
         }
         // the library loads as Music opens, not only when its tab is first visited, so the Liked count is right on Home
         viewModelScope.launch {
@@ -214,6 +217,16 @@ class MusicViewModel(
                 )
             ) { 0 }
                 .collect { refreshSearchSources() }
+        }
+        viewModelScope.launch {
+            // Likes that are music videos get their song looked up, a few at a time.
+            combine(
+                MusicLibrary.liked,
+                _state.map { it.accountLibrary.liked }.distinctUntilChanged(),
+                MusicSettings.preferSongVersions,
+            ) { liked, accountLiked, _ -> accountLiked + liked.map { it.toSong() } }
+                .debounce(3_000L)
+                .collectLatest { MusicLikedVersions.run(context, it) }
         }
         viewModelScope.launch {
             combine(

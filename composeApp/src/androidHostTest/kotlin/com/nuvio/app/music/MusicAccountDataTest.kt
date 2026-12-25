@@ -80,8 +80,6 @@ class MusicAccountDataTest {
         MusicLibrary.recordPlayed(song("two"))
         MusicListeningStore.record(song("two"))
         MusicLibrary.createPlaylist("Theirs")
-        // the device backup still carries the first account's playlists
-        assertEquals(listOf(mine.id), MusicLibrary.backupPlaylists().map { it.id })
 
         switchTo(MusicAccountData.PRIMARY_SLOT)
         assertEquals("one", MusicLibrary.recents.value.first().videoId)

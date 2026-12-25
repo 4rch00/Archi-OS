@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timelapse
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -98,6 +99,7 @@ internal enum class SettingsGroup(val titleRes: StringResource, val icon: ImageV
     DOWNLOADS(Res.string.music_set_group_downloads, Icons.Default.Download),
     DATA_SAVER(Res.string.music_setp_group_data_saver, Icons.Default.SignalCellularAlt),
     HOME(Res.string.music_set_group_home, Icons.Default.Home),
+    SYNC(Res.string.music_sync_group, Icons.Default.Sync),
     TIMER(Res.string.music_set_group_timer, Icons.Default.Schedule),
     BLOCKED(Res.string.music_blocked_title, Icons.Default.Block),
     MODULES(Res.string.music_modules_title, Icons.Default.Extension),
@@ -194,6 +196,7 @@ internal fun SettingsOverview(
         } else {
             stringResource(Res.string.compose_action_off)
         },
+        SettingsGroup.SYNC to musicSyncSummary(),
         SettingsGroup.BLOCKED to stringResource(Res.string.music_blocked_sub),
         SettingsGroup.MODULES to modulesSummary,
         SettingsGroup.MODULE_STORE to stringResource(Res.string.music_mstore_entry_detail),
@@ -218,6 +221,7 @@ internal fun SettingsOverview(
             "${stringResource(Res.string.music_set_kw_home)} ${stringResource(Res.string.music_setp_kw_home)}",
         SettingsGroup.TIMER to
             "${stringResource(Res.string.music_set_kw_timer)} ${stringResource(Res.string.music_setp_kw_timer)}",
+        SettingsGroup.SYNC to stringResource(Res.string.music_sync_kw),
         SettingsGroup.BLOCKED to
             "${stringResource(Res.string.music_set_kw_blocked)} ${stringResource(Res.string.music_setp_kw_blocked)}",
         SettingsGroup.MODULES to stringResource(Res.string.music_modules_kw),
@@ -253,6 +257,7 @@ internal fun SettingsOverview(
         SettingsGroup.DOWNLOADS,
         SettingsGroup.DATA_SAVER,
         SettingsGroup.HOME,
+        SettingsGroup.SYNC,
         SettingsGroup.TIMER,
         SettingsGroup.BLOCKED,
     )

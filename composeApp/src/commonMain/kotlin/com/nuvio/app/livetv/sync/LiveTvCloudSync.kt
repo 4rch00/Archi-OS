@@ -175,6 +175,7 @@ class LiveTvCloudSync(
                 _state.value = _state.value.copy(
                     available = available, signedIn = true, email = authState.email, enabled = on
                 )
+                MusicSyncBridge.useNuvioAccount(authState.userId)
                 if (!available) return
                 mutex.withLock {
                     if (on) reconcileAndReport(authState.userId) else decideFirstTime(authState.userId)

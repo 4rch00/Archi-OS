@@ -210,6 +210,7 @@ object MusicLibrary {
         MusicAccountData.init(context)
         slot = MusicAccountData.slot.value
         MusicServicePush.init(context)
+        MusicLikedVersions.init(context)
         _liked.value = decode(store.getString(KEY_LIKED, null), emptyList<StoredSong>())
         val filled = readAccountLists(store)
         // Once: songs of playlists imported before imports fed Liked Songs are added there now (no repeats).
@@ -248,23 +249,6 @@ object MusicLibrary {
     @Synchronized
     internal fun <T> inSlot(expected: String, block: () -> T): T? = if (slot == expected) block() else null
 
-    /** The first account's playlists, whichever account is in use: the ones the device backup carries. */
-    @Synchronized
-    internal fun backupPlaylists(): List<StoredPlaylist> =
-        if (slot == MusicAccountData.PRIMARY_SLOT) _playlists.value
-        else decode(prefs?.getString(KEY_PLAYLISTS, null), emptyList<StoredPlaylist>())
-
-    /** Writes the first account's playlists from the device backup, whichever account is in use. */
-    @Synchronized
-    internal fun replaceBackupPlaylists(playlists: List<StoredPlaylist>): Boolean {
-        if (slot == MusicAccountData.PRIMARY_SLOT) return replacePlaylists(playlists)
-        val current = backupPlaylists()
-        val next = backfillAddedAt(carryAddedAt(current, playlists))
-        if (next == current) return false
-        runCatching { prefs?.edit()?.putString(KEY_PLAYLISTS, json.encodeToString(next))?.apply() }
-        return true
-    }
-
     /** What the first account removed since the last device backup. */
     internal fun backupRemovedIds(): Set<String> = prefs?.getStringSet(KEY_SYNC_REMOVED, null)?.toSet().orEmpty()
 
@@ -276,17 +260,25 @@ object MusicLibrary {
         store.edit().putStringSet(KEY_SYNC_REMOVED, current - ids).apply()
     }
 
-    fun isLiked(videoId: String): Boolean = _liked.value.any { it.videoId == videoId }
+    fun isLiked(videoId: String): Boolean = isLiked(videoId, _liked.value)
+
+    /** Whether [liked] has the song, or a video it is the song of (see [MusicLikedVersions]). */
+    fun isLiked(videoId: String, liked: List<StoredSong>): Boolean {
+        val ids = MusicLikedVersions.videosOf(videoId) + videoId
+        return liked.any { it.videoId in ids }
+    }
 
     /** Returns true when the song is liked after the toggle. */
     @Synchronized
     fun toggleLike(song: Song): Boolean {
         if (song.videoId.isBlank()) return false
         val current = _liked.value
-        val existing = current.firstOrNull { it.videoId == song.videoId }
+        // a song shown in place of a liked video is that like: taking it off takes the video off
+        val ids = MusicLikedVersions.videosOf(song.videoId) + song.videoId
+        val existing = current.firstOrNull { it.videoId in ids }
         val next = if (existing != null) {
-            noteRemoved(setOf(song.videoId))
-            current.filterNot { it.videoId == song.videoId }
+            noteRemoved(current.mapNotNullTo(HashSet()) { liked -> liked.videoId.takeIf { it in ids } })
+            current.filterNot { it.videoId in ids }
         } else {
             storeIds(KEY_LIKES_DECLINED, idsOf(KEY_LIKES_DECLINED) - song.videoId)
             listOf(song.toStored()) + current
@@ -587,6 +579,16 @@ object MusicLibrary {
     }
 
     // ---------- Sync (MusicLibrarySync) ----------
+
+    /** Replaces Recently Played with the devices' lists put together, keeping art already known here. */
+    @Synchronized
+    internal fun replaceRecents(songs: List<StoredSong>): Boolean {
+        val next = withKnownDetails(songs).take(MAX_RECENTS)
+        if (next == _recents.value) return false
+        _recents.value = next
+        persist(KEY_RECENTS, next)
+        return true
+    }
 
     /** Replaces Liked Songs with a synced list, keeping art and lengths already known here. */
     @Synchronized

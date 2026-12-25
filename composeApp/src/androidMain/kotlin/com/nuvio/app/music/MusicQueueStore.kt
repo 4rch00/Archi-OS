@@ -26,10 +26,32 @@ internal object MusicQueueStore {
     private const val PREFS = "nuvio_music_queue"
     private const val KEY_SNAPSHOT = "snapshot"
 
+    /** Only the place in the song, apart from the queue: it changes every few seconds and a queue can hold thousands of songs. */
+    private const val PLACE_PREFS = "nuvio_music_queue_place"
+    private const val KEY_PLACE = "place"
+
+    /** What the last written queue was made of; as long as that is the same, only the place is written. */
+    private class Written(val slot: String, val queue: List<Song>, val index: Int, val repeat: RepeatMode, val shuffle: Boolean)
+
+    private var written: Written? = null
+
     /** Keeps the queue for [slot], the account it was playing for. */
     fun save(context: Context, state: MusicPlayer.State, slot: String) {
         if (state.queue.isEmpty() || state.index !in state.queue.indices) {
             clear(context, slot)
+            return
+        }
+        val last = written
+        if (last != null && last.slot == slot && last.queue === state.queue && last.index == state.index &&
+            last.repeat == state.repeatMode && last.shuffle == state.shuffle
+        ) {
+            context.getSharedPreferences(PLACE_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(
+                    MusicAccountData.name(KEY_PLACE, slot),
+                    "${state.positionMs.coerceAtLeast(0L)}|${state.durationMs.coerceAtLeast(0L)}|${state.index}|${state.queue[state.index].videoId}"
+                )
+                .apply()
             return
         }
         val json = JSONObject().apply {
@@ -49,6 +71,9 @@ internal object MusicQueueStore {
             .edit()
             .putString(MusicAccountData.name(KEY_SNAPSHOT, slot), json.toString())
             .apply()
+        context.getSharedPreferences(PLACE_PREFS, Context.MODE_PRIVATE)
+            .edit().remove(MusicAccountData.name(KEY_PLACE, slot)).apply()
+        written = Written(slot, state.queue, state.index, state.repeatMode, state.shuffle)
     }
 
     fun restore(context: Context): RestoredMusicQueue? = runCatching {
@@ -66,20 +91,28 @@ internal object MusicQueueStore {
         if (songs.isEmpty()) return null
         val savedIndex = json.optInt("index", 0)
         val index = savedIndex.coerceIn(0, songs.lastIndex)
+        // written after the queue, for the same song, so it is the newer of the two
+        val place = context.getSharedPreferences(PLACE_PREFS, Context.MODE_PRIVATE)
+            .getString(MusicAccountData.name(KEY_PLACE, MusicAccountData.slot.value), null)
+            ?.split('|', limit = 4)
+            ?.takeIf { it.size == 4 && it[2].toIntOrNull() == savedIndex && it[3] == songs[index].videoId }
         val repeat = runCatching {
             RepeatMode.valueOf(json.optString("repeat", RepeatMode.OFF.name))
         }.getOrDefault(RepeatMode.OFF)
         RestoredMusicQueue(
             songs = songs,
             index = index,
-            positionMs = json.optLong("positionMs", 0L).coerceAtLeast(0L),
-            durationMs = json.optLong("durationMs", 0L).coerceAtLeast(0L),
+            positionMs = (place?.get(0)?.toLongOrNull() ?: json.optLong("positionMs", 0L)).coerceAtLeast(0L),
+            durationMs = (place?.get(1)?.toLongOrNull() ?: json.optLong("durationMs", 0L)).coerceAtLeast(0L),
             repeatMode = repeat,
             shuffle = json.optBoolean("shuffle", false)
         )
     }.getOrNull()
 
     fun clear(context: Context, slot: String) {
+        written = null
+        context.getSharedPreferences(PLACE_PREFS, Context.MODE_PRIVATE)
+            .edit().remove(MusicAccountData.name(KEY_PLACE, slot)).apply()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .remove(MusicAccountData.name(KEY_SNAPSHOT, slot))

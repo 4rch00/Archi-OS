@@ -51,6 +51,12 @@ internal object MusicAccountData {
         return slotFor(active, primary)
     }
 
+    /** What has the plain names was saved without an account and stays apart from every account that signs in. */
+    @Synchronized
+    fun keepPlainSignedOut() {
+        if (primaryId() == null) prefs?.edit()?.putString(KEY_PRIMARY, MusicSyncDoc.SIGNED_OUT)?.commit()
+    }
+
     @Synchronized
     fun use(slot: String) {
         if (slot == _slot.value) return

@@ -253,7 +253,7 @@ private fun MusicNowPlayingContent(
     var showHeroMenu by remember { mutableStateOf(false) }
     // tapping the picture opens a small menu (artist, album, about, stream) rather than jumping straight to a page
     val artOpen: (() -> Unit)? = if (song != null) ({ showHeroMenu = true }) else null
-    val isLiked = song?.videoId?.let { id -> liked.any { it.videoId == id } } == true
+    val isLiked = song?.videoId?.let { id -> MusicLibrary.isLiked(id, liked) } == true
     val downloadEntry = song?.videoId?.let { downloads.entry(it) }
     val downloadStarting = song?.videoId?.let { downloads.starting.containsKey(it) } == true
     val downloadActive = downloadStarting ||

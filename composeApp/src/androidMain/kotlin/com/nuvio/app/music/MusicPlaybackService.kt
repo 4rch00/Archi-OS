@@ -95,7 +95,7 @@ class MusicPlaybackService : Service() {
                 val songId = music.song?.videoId
                 Pair(
                     Triple(songId, music.isPlaying, video),
-                    liked.any { it.videoId == songId }
+                    songId != null && MusicLibrary.isLiked(songId, liked)
                 )
             }
                 .distinctUntilChanged()

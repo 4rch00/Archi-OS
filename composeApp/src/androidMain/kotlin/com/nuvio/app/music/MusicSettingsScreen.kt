@@ -105,6 +105,7 @@ internal fun MusicSettingsScreen(
     onOpenIntegrations: () -> Unit = {},
     onOpenStorage: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onOpenSources: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val firstFocus = remember { FocusRequester() }
@@ -152,6 +153,7 @@ internal fun MusicSettingsScreen(
                 onOpenIntegrations = onOpenIntegrations,
                 onOpenStorage = onOpenStorage,
                 onOpenProfile = onOpenProfile,
+                onOpenSources = onOpenSources,
             )
         } else {
         val compact = isPhoneScreen()
@@ -238,7 +240,7 @@ internal fun MusicSettingsScreen(
                             onOpenStorage = onOpenStorage,
                             onOpenProfile = onOpenProfile
                         )
-                        else -> SettingsGroupPage(shownGroup, firstFocus)
+                        else -> SettingsGroupPage(shownGroup, firstFocus, onOpenSources)
                     }
                     }
                 }
@@ -250,13 +252,21 @@ internal fun MusicSettingsScreen(
 
 /** The page for one settings group. */
 @Composable
-private fun SettingsGroupPage(group: SettingsGroup, firstFocus: FocusRequester) {
+private fun SettingsGroupPage(group: SettingsGroup, firstFocus: FocusRequester, onOpenSources: () -> Unit) {
     when (group) {
         SettingsGroup.PLAYBACK -> PlaybackSettingsPage(firstFocus)
         SettingsGroup.TRANSITIONS -> TransitionsSettingsPage()
         SettingsGroup.EQUALIZER -> EqualizerSettingsPage()
         SettingsGroup.LYRICS -> LyricsSettingsPage()
-        SettingsGroup.SOURCES -> MonochromeSettingsSection()
+        SettingsGroup.SOURCES -> androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AddonSourcesSection(onManage = onOpenSources)
+            Head(stringResource(Res.string.music_monochrome_title))
+            MonochromeSettingsSection()
+        }
+        SettingsGroup.SYNC -> MusicSyncSettingsPage()
         SettingsGroup.DOWNLOADS -> DownloadsSettingsPage()
         SettingsGroup.DATA_SAVER -> DataSaverSettingsPage()
         SettingsGroup.HOME -> HomeSettingsPage()
@@ -284,6 +294,7 @@ private fun SettingsTwoPane(
     onOpenIntegrations: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenProfile: () -> Unit,
+    onOpenSources: () -> Unit,
 ) {
     val shown = group ?: SettingsGroup.PLAYBACK
     Row(
@@ -367,7 +378,7 @@ private fun SettingsTwoPane(
                         targetState = shown,
                         animationSpec = motionTween<Float>(200),
                         label = "settingsPane"
-                    ) { page -> SettingsGroupPage(page, rightFocus) }
+                    ) { page -> SettingsGroupPage(page, rightFocus, onOpenSources) }
                 }
             }
         }

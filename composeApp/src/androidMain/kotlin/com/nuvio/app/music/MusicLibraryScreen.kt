@@ -126,8 +126,14 @@ internal fun MusicLibraryScreen(
         page
     }
 
-    val allLiked = remember(liked, accountLiked) { (accountLiked + liked).distinctBy { it.videoId } }
     val downloaded = remember(downloads.completed) { downloads.completed.map { it.song } }
+    // likes made as music videos on another device are listed as their songs
+    val songVersions by MusicLikedVersions.songs.collectAsState()
+    val preferSongs by MusicSettings.preferSongVersions.collectAsState()
+    val allLiked = remember(liked, accountLiked, songVersions, preferSongs, downloaded) {
+        val versions = if (preferSongs) songVersions else emptyMap()
+        MusicLikedVersions.shown(accountLiked + liked, versions, keep = downloaded.mapTo(HashSet()) { it.videoId })
+    }
     val inPlaylists = remember(playlists) { playlists.flatMap { p -> p.songs.map { it.toSong() } } }
     // Songs, Albums and Artists in the Library come from the songs you liked, not from what you played
     val everySong = allLiked
