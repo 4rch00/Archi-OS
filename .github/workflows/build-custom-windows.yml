@@ -37,7 +37,8 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          # packaging/windows/main.wxs only works with jpackage from JDK 21.
+          java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
 
@@ -67,6 +68,11 @@ jobs:
             "-Pcompose.desktop.packaging.checkJdkVendor=false" `
             --no-configuration-cache --no-daemon --stacktrace
           exit $LASTEXITCODE
+
+      - name: Show installer log
+        if: failure()
+        shell: bash
+        run: find composeApp/build/compose/logs -name '*.txt' -exec sh -c 'echo "== $1"; tail -60 "$1"' _ {} \; || true
 
       - uses: actions/upload-artifact@v7
         with:
