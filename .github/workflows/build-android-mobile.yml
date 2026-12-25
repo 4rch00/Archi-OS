@@ -88,6 +88,15 @@ jobs:
             echo "NUVIO_RELEASE_STORE_PASSWORD=$pass"
           } >> local.properties
 
+      # The project asks for more memory than a free runner has, and the runner is then killed.
+      - name: Fit the build into the runner's memory
+        run: |
+          sudo fallocate -l 12G /mnt/build.swap && sudo chmod 600 /mnt/build.swap
+          sudo mkswap /mnt/build.swap > /dev/null && sudo swapon /mnt/build.swap
+          sed -i -e 's/^org.gradle.jvmargs=-Xmx12288M/org.gradle.jvmargs=-Xmx8192M/' \
+            -e 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6144M/' gradle.properties
+          free -h; df -h /mnt
+
       - name: Build APK
         run: |
           chmod +x gradlew
