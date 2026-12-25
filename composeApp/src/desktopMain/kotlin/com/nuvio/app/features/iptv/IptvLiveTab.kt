@@ -97,6 +97,7 @@ internal fun IptvLiveTab(
     onSelectChannel: (LiveChannel) -> Unit,
     onPlayChannel: (LiveChannel) -> Unit,
     onToggleFavorite: (LiveChannel) -> Unit,
+    onEditFavorites: () -> Unit,
     onSelectGroup: (String) -> Unit,
     onSelectSource: (String) -> Unit,
     onToggleSource: (String) -> Unit,
@@ -148,6 +149,7 @@ internal fun IptvLiveTab(
                 onRenameGroup = onRenameGroup,
                 onMoveGroup = onMoveGroup,
                 onManageSources = onManageSources,
+                onEditFavorites = onEditFavorites,
             )
             Spacer(Modifier.width(if (fullscreen) 0.dp else 1.dp).fillMaxHeight().background(IptvBorderSoft))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
@@ -247,6 +249,8 @@ internal fun IptvLiveTab(
                         onSelect = onSelectChannel,
                         onPlay = onPlayChannel,
                         onReplay = onReplay,
+                        favorites = favorites,
+                        onToggleFavorite = onToggleFavorite,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -755,6 +759,8 @@ private fun IptvEpgPane(
     onSelect: (LiveChannel) -> Unit,
     onPlay: (LiveChannel) -> Unit,
     onReplay: (LiveChannel, EpgProgram) -> Unit,
+    favorites: Set<String>,
+    onToggleFavorite: (LiveChannel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -887,6 +893,8 @@ private fun IptvEpgPane(
                         channelColumnWidth = columnWidth,
                         selected = selectedChannel?.key == channel.key,
                         showNowLine = settings.showNowLine,
+                        favorite = channel.key in favorites,
+                        onToggleFavorite = { onToggleFavorite(channel) },
                         showTimes = true,
                         showDescription = false,
                         showQuality = settings.showQualityBadges,

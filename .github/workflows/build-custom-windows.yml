@@ -98,6 +98,6 @@ jobs:
           & .\gradlew.bat :composeApp:desktopTest `
             "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
             --tests "*IptvGuideCacheTest" --tests "*IptvSessionTest" `
-            --tests "*IptvLoaderTest" --tests "*IptvAddonChannelsTest" `
+            --tests "*IptvTvFavoritesTest" --tests "*IptvLoaderTest" --tests "*IptvAddonChannelsTest" `
             --no-configuration-cache --no-daemon
           exit $LASTEXITCODE

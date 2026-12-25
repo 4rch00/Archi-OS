@@ -31,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -122,6 +124,8 @@ internal fun EpgChannelRow(
     onReplay: (EpgProgram) -> Unit = {},
     onProgramSelect: (EpgProgram) -> Unit = { onSelect() },
     settings: IptvSettings = IptvSettings(),
+    favorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val totalWidth = with(density) { geometry.totalWidthPx.toDp() }
@@ -152,6 +156,8 @@ internal fun EpgChannelRow(
             width = channelColumnWidth,
             showQuality = showQuality,
             onSelect = onSelect,
+            favorite = favorite,
+            onToggleFavorite = onToggleFavorite,
         )
         Box(
             Modifier.weight(1f).fillMaxHeight().clipToBounds()
@@ -290,6 +296,8 @@ private fun EpgChannelCell(
     width: Dp,
     showQuality: Boolean,
     onSelect: () -> Unit,
+    favorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.width(width).fillMaxHeight()
@@ -335,6 +343,20 @@ private fun EpgChannelCell(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        // The star shows on favourites, and on any row under the pointer: one click adds or removes.
+        if (onToggleFavorite != null && (favorite || hovered || selected)) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).clickable(onClick = onToggleFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = if (favorite) "Remove favorite" else "Add favorite",
+                    tint = if (favorite) IptvStar else IptvMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

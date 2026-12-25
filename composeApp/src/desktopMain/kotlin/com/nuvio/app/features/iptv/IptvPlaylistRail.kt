@@ -73,6 +73,7 @@ internal fun IptvPlaylistRail(
     onSelectSource: (String) -> Unit,
     onToggleSource: (String) -> Unit,
     onManageSources: () -> Unit,
+    onEditFavorites: () -> Unit = {},
     groupNames: Map<String, String> = emptyMap(),
     onRenameGroup: (String, String?) -> Unit = { _, _ -> },
     onMoveGroup: (String, String) -> Unit = { _, _ -> },
@@ -136,6 +137,13 @@ internal fun IptvPlaylistRail(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                TextButton(
+                    onClick = onEditFavorites,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.height(24.dp),
+                ) {
+                    Text("★ Edit favorites", fontSize = 11.sp, color = IptvStar, maxLines = 1)
+                }
                 Spacer(Modifier.weight(1f))
                 TextButton(
                     onClick = {

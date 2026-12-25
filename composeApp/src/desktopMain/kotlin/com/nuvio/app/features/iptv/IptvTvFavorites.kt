@@ -78,6 +78,18 @@ internal object IptvTvFavorites {
         return result.toList()
     }
 
+    /**
+     * [tvKeys] after the favourites were edited here: [chosen] in this order, then the entries that name
+     * no channel loaded now (a playlist that is off, or still loading), which the edit could not see.
+     */
+    fun reordered(channels: List<LiveChannel>, tvKeys: List<String>, chosen: List<LiveChannel>): List<String> {
+        val loaded = channels.mapTo(HashSet()) { "${it.sourceId}|${it.name}" }
+        val unseen = tvKeys.filter { key ->
+            listOf(key, key.replace(Regex("#\\d+$"), "")).none { k -> parts(k)?.let { "${it.playlist}|${it.name}" in loaded } == true }
+        }
+        return (chosen.map(::keyFor) + unseen).distinct()
+    }
+
     /** [tvKeys] without the entries that name [channel]. */
     fun without(tvKeys: List<String>, channel: LiveChannel): List<String> =
         tvKeys.filterNot { key -> matching(listOf(channel), listOf(key)).isNotEmpty() }

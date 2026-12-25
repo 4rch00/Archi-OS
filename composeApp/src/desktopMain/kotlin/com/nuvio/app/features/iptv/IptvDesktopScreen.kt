@@ -190,6 +190,7 @@ var search by rememberSaveable(initialSearch) {
 var showAddSource by remember {
     mutableStateOf(false) }
 var showAddonChannels by remember { mutableStateOf(false) }
+var showFavoritesEditor by remember { mutableStateOf(false) }
 var showSources by remember {
     mutableStateOf(false) }
 var editingSource by remember {
@@ -358,6 +359,20 @@ if (tv != tvFavorites) {
     tvFavorites = tv
     IptvTvFavorites.save(tv)
 }
+}
+/** The favourites as edited in the list, in this order. Those of playlists not loaded now are kept. */
+fun saveFavoriteOrder(keys: List<String>) {
+    val byKey = guide.channels.associateBy { it.key }
+    val tv = IptvTvFavorites.reordered(guide.channels, tvFavorites, keys.mapNotNull(byKey::get))
+    val own = LinkedHashSet(keys + ownFavorites.filter { it !in byKey })
+    if (own.toList() != ownFavorites.toList()) {
+        ownFavorites = own
+        IptvFavoritesStore.save(own)
+    }
+    if (tv != tvFavorites) {
+        tvFavorites = tv
+        IptvTvFavorites.save(tv)
+    }
 }
 fun refresh() {
     IptvSession.refresh(sources.toList().filter { it.enabled })
@@ -841,6 +856,7 @@ Surface(color = IptvBackground, contentColor = IptvText) {
                 onTab = ::goTab,
                 onSearch = {
                     search = it },
+                onEditFavorites = { showFavoritesEditor = true },
                 onSettings = {
                     showSettings = true },
             )
@@ -1186,6 +1202,7 @@ else -> {
                 if (channel.key in favorites) favorites - channel.key else favorites + channel.key,
             )
         },
+        onEditFavorites = { showFavoritesEditor = true },
         onSelectGroup = { group -> selectedGroup = group },
         // A playlist header just expands or collapses; it does not filter. Selecting it used to
         // scope the list to that playlist, which emptied the grid whenever two playlists shared
@@ -1299,7 +1316,7 @@ else -> {
             onDemand = onDemand,
             currentProgram = currentProgram,
             playRetry = playRetry,
-            hideForDialog = showSettings || showAddSource || showSources || showRecordingSettings,
+            hideForDialog = showSettings || showAddSource || showSources || showRecordingSettings || showFavoritesEditor,
             settings = settings,
             onLivePlayerReady = ::onLivePlayerReady,
             onReconnect = { message ->
@@ -1326,7 +1343,7 @@ else -> {
 }
 }
 // The video windows sit above Compose, so they hide while a dialog is open over them.
-CoverNativeVideo(covering = showSettings || showAddSource || showSources || showRecordingSettings || showAddonChannels)
+CoverNativeVideo(covering = showSettings || showAddSource || showSources || showRecordingSettings || showAddonChannels || showFavoritesEditor)
 if (showSettings) {
     val orderGroups = remember(visibleChannels) {
         visibleChannels.map {
@@ -1415,6 +1432,30 @@ refresh()
 },
 )
 }
+if (showFavoritesEditor) {
+    // A playlist can hold a channel twice under one name; favourites go by name, so it is one choice.
+    val byKey = remember(guide.channels) { guide.channels.associateBy { it.key } }
+    fun sameChannel(c: LiveChannel) = byKey[c.key]?.let { "${it.sourceId}|${it.name}" } ?: c.key
+    val pickable = remember(visibleChannels, byKey) { visibleChannels.distinctBy(::sameChannel) }
+    IptvFavoritesDialog(
+        channels = pickable,
+        groups = channelGroups.filter { it != "Favorites" && it != "Recent" && it != "All" },
+        groupNames = settings.groupNames,
+        current = remember {
+            val shown = visibleChannels.associateBy { it.key }
+            val pickableByName = pickable.associateBy(::sameChannel)
+            favoriteOrder.mapNotNull { key ->
+                val c = shown[key] ?: byKey[key] ?: return@mapNotNull null
+                pickableByName[sameChannel(c)] ?: c
+            }.distinctBy { it.key }
+        },
+        onDismiss = { showFavoritesEditor = false },
+        onSave = { chosen ->
+            saveFavoriteOrder(chosen.map { it.key })
+            showFavoritesEditor = false
+        },
+    )
+}
 if (showAddonChannels) {
     AddonChannelsDialog(
         catalogs = IptvAddonChannels.availableCatalogs(),
@@ -1489,6 +1530,7 @@ clockText: String,
 dayText: String,
 onTab: (String) -> Unit,
 onSearch: (String) -> Unit,
+onEditFavorites: () -> Unit,
 onSettings: () -> Unit,) {
     val tabs = listOf(
     "live" to "Live TV",
@@ -1527,7 +1569,15 @@ onSettings: () -> Unit,) {
                         Text(clockText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(dayText, fontSize = 9.sp, color = IptvDim)
                     }
-                HeaderIconButton(onClick = onSettings) {
+                HeaderIconButton(onClick = onEditFavorites) {
+    Icon(
+    Icons.Filled.Star,
+    contentDescription = "Edit favorites",
+    tint = IptvStar,
+    modifier = Modifier.size(19.dp),
+    )
+}
+HeaderIconButton(onClick = onSettings) {
                     Icon(
                     Icons.Filled.Settings,
                     contentDescription = "Live TV settings",
@@ -1579,6 +1629,14 @@ Column(horizontalAlignment = Alignment.End) {
     Text(dayText, fontSize = 9.5.sp, color = IptvDim)
 }
 Spacer(Modifier.width(6.dp))
+HeaderIconButton(onClick = onEditFavorites) {
+    Icon(
+    Icons.Filled.Star,
+    contentDescription = "Edit favorites",
+    tint = IptvStar,
+    modifier = Modifier.size(19.dp),
+    )
+}
 HeaderIconButton(onClick = onSettings) {
     Icon(
     Icons.Filled.Settings,

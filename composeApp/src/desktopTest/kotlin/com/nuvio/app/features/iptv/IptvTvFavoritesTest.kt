@@ -45,4 +45,26 @@ class IptvTvFavoritesTest {
         assertEquals("pl|tvg-id-channel238|24/7: Family Matters", IptvTvFavorites.keyFor(c))
         assertEquals(listOf("pl||No Tvg Channel"), IptvTvFavorites.without(listOf(IptvTvFavorites.keyFor(c), "pl||No Tvg Channel"), c))
     }
+
+    @Test
+    fun editingKeepsTheChosenOrderAndFavouritesOfPlaylistsThatAreNotLoaded() {
+        val tv = listOf("pl||No Tvg Channel#2", "off|tvg-1|Channel of a switched-off playlist", "pl|tvg-9|Renamed by provider")
+        val chosen = listOf(channels[2], channels[0])
+        assertEquals(
+            listOf(
+                "pl|tvg-9|Renamed by provider",
+                "pl|tvg-id-channel238|24/7: Family Matters",
+                "off|tvg-1|Channel of a switched-off playlist",
+            ),
+            IptvTvFavorites.reordered(channels, tv, chosen),
+        )
+    }
+
+    @Test
+    fun choosingAddsAtTheEndAndMovingChangesTheOrder() {
+        val (a, b, c) = channels
+        assertEquals(listOf(b, a, c), IptvFavoriteChoice.set(listOf(b), listOf(a, b, c), true))
+        assertEquals(listOf(c), IptvFavoriteChoice.set(listOf(a, b, c), listOf(a, b), false))
+        assertEquals(listOf(c, a, b), IptvFavoriteChoice.move(listOf(a, b, c), 2, 0))
+    }
 }
