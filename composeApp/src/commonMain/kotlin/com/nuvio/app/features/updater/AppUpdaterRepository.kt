@@ -111,12 +111,8 @@ internal object AppUpdaterRepository {
                 json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         }
         val eligibleReleases = ReleaseSelector.eligibleReleases(releases, channel)
-        val releasesToCheck = if (channel == UpdateChannel.ALL_RELEASES) {
-            eligibleReleases.take(1)
-        } else {
-            eligibleReleases
-        }
-        return releasesToCheck.firstNotNullOfOrNull { release ->
+        // Windows, TV and phone share one repository: the newest release need not hold this installer.
+        return eligibleReleases.firstNotNullOfOrNull { release ->
             val asset = selectBestUpdateAsset(
                 assets = release.assets.map { candidate ->
                     AppUpdateAssetCandidate(
