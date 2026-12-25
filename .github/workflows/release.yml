@@ -45,6 +45,10 @@ jobs:
             base64 --decode <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/k.jks"
             keytool -list -keystore "$RUNNER_TEMP/k.jks" -storepass "$KEYSTORE_PASSWORD" -alias archi > /dev/null
             echo "android=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$KEYSTORE_BASE64" || -n "$KEYSTORE_PASSWORD" ]]; then
+            [[ -n "$KEYSTORE_BASE64" ]] || echo "::error::The secret ARCHI_KEYSTORE_BASE64 is missing."
+            [[ -n "$KEYSTORE_PASSWORD" ]] || echo "::error::The secret ARCHI_KEYSTORE_PASSWORD is missing."
+            exit 1
           else
             echo "android=false" >> "$GITHUB_OUTPUT"
             echo "::warning::No signing key (ARCHI_KEYSTORE_BASE64, ARCHI_KEYSTORE_PASSWORD): releasing Windows only."
