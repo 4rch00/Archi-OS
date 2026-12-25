@@ -1,47 +1,71 @@
+<p align="center"><img src="docs/brand/banner.svg" alt="Archi OS: movies, series, Live TV, sports and music in one app, for Windows, Android TV and Android" width="100%"></p>
+
 <p align="center">
-  <img src="docs/brand/archi-os.svg" alt="Archi OS" width="420">
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/4rch00/Archis-OS?label=beta&color=3a3a3c&labelColor=111112&style=flat-square" alt="Latest version"></a>
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/4rch00/Archis-OS/total?color=3a3a3c&labelColor=111112&style=flat-square" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-3a3a3c?labelColor=111112&style=flat-square" alt="GPL-3.0"></a>
 </p>
 
-<p align="center">Movies and series, Live TV, sports and music in one app.<br>For Windows, Android TV and Android phones.</p>
+<p align="center"><a href="#download">Download</a> · <a href="#features">Features</a> · <a href="#updates">Updates</a> · <a href="#questions">Questions</a> · <a href="#credits">Credits</a></p>
 
 ## Download
 
-| Windows 10/11 | Android TV, Google TV, Fire TV | Android phones, tablets |
+| <img src="docs/brand/icon-windows.svg" width="40" alt=""><br>Windows 10 / 11 | <img src="docs/brand/icon-tv.svg" width="40" alt=""><br>Android TV, Google TV, Fire TV | <img src="docs/brand/icon-phone.svg" width="40" alt=""><br>Android phones, tablets |
 |:---:|:---:|:---:|
-| [**Download**](../../actions/runs/51802198086/artifacts/17855129259) | [**Download**](../../actions/runs/51792278246/artifacts/17851469993) | [**Download**](../../actions/runs/51795234607/artifacts/17853466131) |
-| Version 0.1.367 | Version 0.1.2 | Version 0.1.3 |
+| [**Download .msi**](../../releases/latest/download/Archi-OS-Windows-x64.msi) | [**Test build**](../../actions/workflows/build-android-tv.yml) | [**Test build**](../../actions/workflows/build-android-mobile.yml) |
+| Beta, updates itself | Release follows shortly | Release follows shortly |
 
-These are early test versions. You need to be signed in to GitHub, and each download is a ZIP file: unzip it first.
-
-- **Windows:** run the `.msi` file. The installer is not signed, so Windows may show a warning.
-- **Android TV and phones:** open the `.apk` file. Uninstall an older Archi OS test version first.
-
-All apps install next to Nuvio One. On Windows, both apps currently share the same Nuvio sign-in.
-
-## What is it
-
-Archi OS is an **unofficial, personal fork** of the Nuvio One apps. It is not affiliated with or endorsed by Nuvio One or Nuvio. Please report problems with this fork [here](../../issues), not to the original projects.
-
-- **Same look everywhere:** own name, logo and icon on all three, and an own start-up animation on TV and phones.
-- **Your own account:** sign in with your own Nuvio account to sync, or continue without one. Accounts and sync are run by [Nuvio](https://nuvio.tv), not by this project.
-- **Live TV on Windows:** add-on channel lists are read with far fewer requests, appear while they load, and are kept for the next start.
-- **Favorites on Windows:** an editor to pick many channels at once and drag them into order, and a star on every channel.
-- **Music on Windows:** importing a Spotify playlist from its link works again.
-
-Archi OS is a player. It does not include, host or provide any media. You are responsible for the sources you add and for having the right to use them.
+Archi OS installs next to Nuvio One; you can keep both.
 
 <details>
-<summary><b>For developers: source code and builds</b></summary>
+<summary><b>How to install</b></summary>
 
-The apps have separate code bases, so each one has its own branch.
+- **Windows:** run the `.msi` file. The installer is not signed, so Windows may show "Unknown publisher". Choose **More info > Run anyway** if you downloaded it here.
+- **Android TV and phones:** until the first release there are only test builds. Sign in to GitHub, open the newest successful run, download the ZIP file at the bottom and open the `.apk` in it. Uninstall the test build before you install the first release.
 
-| App | Source code | Builds | Based on |
+</details>
+
+## Features
+
+| | |
+|---|---|
+| **Movies and series** | Your add-ons, collections, library and watch progress |
+| **Live TV** | M3U, Xtream and Stalker sources and add-on channels, with a guide, catch-up, recording and multiview |
+| **Sports** | Scores, tables and your teams, and which of your channels shows the game |
+| **Music** | YouTube Music, your own server or local files, with lyrics and playlists |
+| **Sync** | Sign in with your own Nuvio account, or use the app without one |
+
+**What Archi OS adds**
+
+- **Fast channel lists.** Add-on lists need far fewer requests. On Windows they appear while they load and are there right away at the next start.
+- **Favorites editor** (Windows). Pick many channels at once, search all groups, drag them into order. Every channel has a star.
+- **Spotify playlists** (Windows) can be imported from their link again.
+- **One look** on all three, with a quiet start-up animation on TV and phones.
+
+## Updates
+
+Archi OS looks for new versions on this page and offers to install them. Every version is listed under [Releases](../../releases) with what changed.
+
+## Questions
+
+**Does it come with channels or films?** No. Archi OS is a player. It does not include, host or provide any media, and you are responsible for the sources you add and for having the right to use them.
+
+**Is this an official Nuvio app?** No. It is an unofficial, personal fork, not affiliated with or endorsed by Nuvio One or Nuvio. Accounts and sync are run by [Nuvio](https://nuvio.tv).
+
+**Where do I report a problem?** [Here](../../issues), not at the original projects.
+
+<details>
+<summary><b>For developers</b></summary>
+
+The apps have separate code bases, so each has its own branch.
+
+| App | Source code | Test builds | Based on |
 |---|---|---|---|
 | Windows | [`my-nuvio`](../../tree/my-nuvio) | [builds](../../actions/workflows/build-custom-windows.yml) | [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) |
 | Android TV | [`android-tv`](../../tree/android-tv) | [builds](../../actions/workflows/build-android-tv.yml) | [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) |
 | Android phones | [`android-mobile`](../../tree/android-mobile) | [builds](../../actions/workflows/build-android-mobile.yml) | [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) |
 
-The build files in `.github/workflows` of each branch show every step.
+[`release.yml`](.github/workflows/release.yml) builds all three under one version and publishes them.
 
 </details>
 

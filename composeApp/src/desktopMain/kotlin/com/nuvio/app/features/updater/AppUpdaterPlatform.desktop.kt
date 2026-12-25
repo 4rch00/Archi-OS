@@ -58,6 +58,7 @@ actual object AppUpdaterPlatform {
         channelBranch = null,
         includePrereleases = true,
         userAgent = "NuvioOneDesktop",
+        path = "repositories/1511286193",
     )
 
     actual val assetSelector: AppUpdateAssetSelector

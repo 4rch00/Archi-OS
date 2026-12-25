@@ -6,6 +6,8 @@ data class AppUpdateReleaseSource(
     val channelBranch: String? = null,
     val includePrereleases: Boolean = false,
     val userAgent: String,
+    /** Where the releases are; by the repository's number it stays right when the repository is renamed. */
+    val path: String = "repos/$owner/$repo",
 )
 
 data class AppUpdateAssetSelector(

@@ -1,0 +1,371 @@
+name: Release Archi OS
+
+# Builds all three apps under one version and publishes them as one release; the apps find it as an
+# update. To release: change .github/release/version and .github/release/notes.md on this branch.
+on:
+  push:
+    branches: [my-nuvio]
+    paths: ['.github/release/version']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      code: ${{ steps.v.outputs.code }}
+      android: ${{ steps.v.outputs.android }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.ARCHI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARCHI_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < .github/release/version)"
+          [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "Not a version: $version" >&2; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$version" > /dev/null 2>&1; then
+            echo "Release $version exists already." >&2; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$(( BASH_REMATCH[1] * 100000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))" >> "$GITHUB_OUTPUT"
+          # Android only accepts an update signed with the same key, so without the key there is no
+          # Android release: a throwaway key would leave everyone stuck on that version.
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            base64 --decode <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/k.jks"
+            keytool -list -keystore "$RUNNER_TEMP/k.jks" -storepass "$KEYSTORE_PASSWORD" -alias archi > /dev/null
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "android=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No signing key (ARCHI_KEYSTORE_BASE64, ARCHI_KEYSTORE_PASSWORD): releasing Windows only."
+          fi
+
+  windows:
+    name: Windows
+    needs: prepare
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CODE: ${{ needs.prepare.outputs.code }}
+      WEBVIEW2_VERSION: 1.0.4078.44
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set the version
+        shell: bash
+        run: |
+          sed -i -e "s/^VERSION_NAME=.*/VERSION_NAME=$VERSION/" -e "s/^VERSION_CODE=.*/VERSION_CODE=$CODE/" \
+            composeApp/Configuration/DesktopVersion.properties
+          cat composeApp/Configuration/DesktopVersion.properties
+
+      - name: Fetch Windows video player library
+        shell: bash
+        run: |
+          git lfs pull --include="composeApp/src/desktopMain/native/windows/runtime/**" --exclude=""
+          size="$(wc -c < composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll)"
+          if (( size < 1000000 )); then
+            echo "libmpv-2.dll was not downloaded from Git LFS." >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # packaging/windows/main.wxs only works with jpackage from JDK 21.
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install WebView2 SDK
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 `
+            -Version $env:WEBVIEW2_VERSION `
+            -OutputDirectory "$env:RUNNER_TEMP\nuget" `
+            -DirectDownload -NonInteractive -NoCache
+          $root = Join-Path $env:RUNNER_TEMP "nuget\Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          if (-not (Test-Path (Join-Path $root "build\native\x64\WebView2Loader.dll.lib"))) {
+            throw "WebView2 SDK was not found at $root"
+          }
+          "WEBVIEW2_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the Nuvio account server
+        shell: bash
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          printf 'NUVIO_SUPABASE_URL=%s\nNUVIO_SUPABASE_ANON_KEY=%s\n' "$url" "$key" > local.properties
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & .\gradlew.bat :composeApp:packageReleaseMsi `
+            "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
+            "-Pcompose.desktop.packaging.checkJdkVendor=false" `
+            --no-configuration-cache --no-daemon --stacktrace
+          exit $LASTEXITCODE
+
+      - name: Show installer log
+        if: failure()
+        shell: bash
+        run: find composeApp/build/compose/logs -name '*.txt' -exec sh -c 'echo "== $1"; tail -60 "$1"' _ {} \; || true
+
+      - name: Name the installer
+        shell: bash
+        run: mkdir out && cp composeApp/build/compose/release-msis/*.msi out/Archi-OS-Windows-x64.msi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: out/*
+          if-no-files-found: error
+          retention-days: 3
+
+  tv:
+    name: Android TV
+    needs: prepare
+    if: needs.prepare.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CODE: ${{ needs.prepare.outputs.code }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: android-tv
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The Dolby Vision bridge is native code and asks for exactly this NDK.
+      - name: Install Android NDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the app
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          cat > local.properties <<EOF
+          NUVIO_SUPABASE_URL=$url
+          NUVIO_SUPABASE_ANON_KEY=$key
+          INTRODB_API_URL=https://api.introdb.app/
+          DOVI_NATIVE_ENABLED=true
+          DOVI_EXTRACTOR_HOOK_READY=true
+          DOVI_ENABLE_REAL_LINK=true
+          DOVI_LIBDOVI_PREBUILT_ROOT=DV7/libdovi
+          EOF
+          cp local.properties local.dev.properties
+
+      # With the secrets every build updates the one before. Without them each build gets a
+      # throwaway key: fine for trying it, but the old version must be uninstalled first.
+      - name: Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARCHI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARCHI_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/archi.jks"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
+            pass="$KEYSTORE_PASSWORD"
+          else
+            pass="$(openssl rand -hex 16)"
+            echo "::add-mask::$pass"
+            keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias archi -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$pass" -dname "CN=Archi OS test build"
+            echo "::notice::Signed with a throwaway key. Uninstall an older test build before installing this one."
+          fi
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$store"
+            echo "NUVIO_RELEASE_KEY_ALIAS=archi"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=$pass"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=$pass"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleFullRelease --stacktrace -PlivetvBuildNumber="$CODE" -PlivetvVersionName="$VERSION"
+
+      - name: Collect the files
+        run: |
+          mkdir -p out
+          for f in $(find app/build/outputs/apk/full/release -name '*.apk'); do
+            name="$(basename "$f" .apk)"; name="${name#app-full-}"
+            cp "$f" "out/Archi-OS-TV-${name%-release}.apk"
+          done
+          python3 vpn-android/ci/package-openvpn2-sources.py --output "out/Archi-OS-TV-openvpn2-source.tar.gz"
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-tv
+          path: out/*
+          if-no-files-found: error
+          retention-days: 3
+
+  mobile:
+    name: Android phone
+    needs: prepare
+    if: needs.prepare.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CODE: ${{ needs.prepare.outputs.code }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: android-mobile
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The Usenet and network engines are written in Go.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache: false
+
+      - name: Install Android NDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the app
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          cat > local.properties <<EOF
+          NUVIO_SUPABASE_URL=$url
+          NUVIO_SUPABASE_ANON_KEY=$key
+          INTRODB_API_URL=https://api.introdb.app/
+          EOF
+          sed -i "s/^CURRENT_PROJECT_VERSION=.*/CURRENT_PROJECT_VERSION=$(( 20000 + CODE ))/" iosApp/Configuration/Version.xcconfig
+
+      # With the secrets every build updates the one before. Without them each build gets a
+      # throwaway key: fine for trying it, but the old version must be uninstalled first.
+      - name: Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARCHI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARCHI_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/archi.jks"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
+            pass="$KEYSTORE_PASSWORD"
+          else
+            pass="$(openssl rand -hex 16)"
+            echo "::add-mask::$pass"
+            keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias archi -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$pass" -dname "CN=Archi OS test build"
+            echo "::notice::Signed with a throwaway key. Uninstall an older test build before installing this one."
+          fi
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$store"
+            echo "NUVIO_RELEASE_KEY_ALIAS=archi"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=$pass"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=$pass"
+          } >> local.properties
+
+      # The project asks for more memory than a free runner has, and the runner is then killed.
+      - name: Fit the build into the runner's memory
+        run: |
+          sudo fallocate -l 12G /mnt/build.swap && sudo chmod 600 /mnt/build.swap
+          sudo mkswap /mnt/build.swap > /dev/null && sudo swapon /mnt/build.swap
+          sed -i -e 's/^org.gradle.jvmargs=-Xmx12288M/org.gradle.jvmargs=-Xmx8192M/' \
+            -e 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx6144M/' gradle.properties
+          free -h; df -h /mnt
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName="$VERSION" --stacktrace
+
+      - name: Collect the files
+        run: |
+          mkdir -p out
+          for abi in arm64-v8a armeabi-v7a; do
+            cp "$(find androidApp/build/outputs/apk/full/release -name "*$abi*.apk" | head -n 1)" "out/Archi-OS-Mobile-$abi.apk"
+          done
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-mobile
+          path: out/*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    name: Publish
+    needs: [prepare, windows, tv, mobile]
+    # Windows alone when there is no Android key; never with an app missing because its build failed.
+    if: ${{ !failure() && !cancelled() && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+      - name: Create the release
+        run: |
+          (cd files && sha256sum * | tee ../SHA256SUMS.txt)
+          gh release create "$VERSION" files/* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Archi OS $VERSION (Beta)" --notes-file .github/release/notes.md --latest
