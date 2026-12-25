@@ -2,54 +2,54 @@
   <img src="docs/brand/archi-os.svg" alt="Archi OS" width="420">
 </p>
 
-<p align="center">A personal media app for Windows, Android TV and Android phones: movies and series, Live TV, sports and music in one place.</p>
+<p align="center">Movies and series, Live TV, sports and music in one app.<br>For Windows, Android TV and Android phones.</p>
 
-Archi OS is an **unofficial, personal fork** of [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop). It is not affiliated with or endorsed by Nuvio One or Nuvio. Please report problems with this fork [here](../../issues), not to the original projects.
+## Download
 
-> **Status:** early test version. Settings and stored data can change between builds.
+| Windows 10/11 | Android TV, Google TV, Fire TV | Android phones, tablets |
+|:---:|:---:|:---:|
+| [**Download**](../../actions/runs/51788708398/artifacts/17849714992) | [**Download**](../../actions/runs/51792278246/artifacts/17851469993) | [**Download**](../../actions/runs/51795234607/artifacts/17853466131) |
+| Version 0.1.365 | Version 0.1.2 | Version 0.1.3 |
 
-## The three apps
+These are early test versions. You need to be signed in to GitHub, and each download is a ZIP file: unzip it first.
 
-| App | Source code | Test builds | Based on |
-|---|---|---|---|
-| Windows | [`my-nuvio`](../../tree/my-nuvio) (this page) | [Windows](../../actions/workflows/build-custom-windows.yml) | [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) |
-| Android TV, Fire TV | [`android-tv`](../../tree/android-tv) | [TV](../../actions/workflows/build-android-tv.yml) | [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) |
-| Android phones, tablets | [`android-mobile`](../../tree/android-mobile) | [Phone](../../actions/workflows/build-android-mobile.yml) | [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) |
+- **Windows:** run the `.msi` file. The installer is not signed, so Windows may show a warning.
+- **Android TV and phones:** open the `.apk` file. Uninstall an older Archi OS test version first.
 
-## What is different on Windows
+All apps install next to Nuvio One and leave it untouched.
 
-- **Live TV:** channels appear while a list is still loading and are kept for the next start.
-- **Live TV:** Home and Sports follow the "Update channels and guide" setting instead of reloading all playlists after two hours.
-- **Music:** importing a Spotify playlist from its link works again.
-- **Own app:** its own name, look, installer and data folder, so it installs next to Nuvio One.
-- **Nuvio account:** sign in with your own Nuvio account to sync, or continue without one. Accounts and sync are run by [Nuvio](https://nuvio.tv), not by this project.
+## What is it
 
-## Install (Windows 10/11, x64)
+Archi OS is an **unofficial, personal fork** of the Nuvio One apps. It is not affiliated with or endorsed by Nuvio One or Nuvio. Please report problems with this fork [here](../../issues), not to the original projects.
 
-1. Open [Actions](../../actions/workflows/build-custom-windows.yml) and select the newest successful run. You need to be signed in to GitHub.
-2. Download **Archi-OS-Windows** under "Artifacts" and unzip it.
-3. Run the `.msi` file. The installer is not signed, so Windows may show a warning.
-
-## Build it yourself
-
-You need JDK 21, the Visual Studio C++ tools, Git LFS and the WebView2 SDK. Create a `local.properties` file. It can be empty; for account sign-in, add `NUVIO_SUPABASE_URL` and `NUVIO_SUPABASE_ANON_KEY`. Then run:
-
-```powershell
-.\gradlew.bat :composeApp:packageReleaseMsi "-Pnuvio.webview2.dir=C:\path\to\microsoft.web.webview2\version"
-```
-
-[`build-custom-windows.yml`](.github/workflows/build-custom-windows.yml) shows every step.
-
-## Content
+- **Same look everywhere:** own name, logo and icon on all three, and an own start-up animation on TV and phones.
+- **Your own account:** sign in with your own Nuvio account to sync, or continue without one. Accounts and sync are run by [Nuvio](https://nuvio.tv), not by this project.
+- **Live TV on Windows:** channels appear while a list is still loading, are kept for the next start, and are no longer reloaded every two hours.
+- **Music on Windows:** importing a Spotify playlist from its link works again.
 
 Archi OS is a player. It does not include, host or provide any media. You are responsible for the sources you add and for having the right to use them.
+
+<details>
+<summary><b>For developers: source code and builds</b></summary>
+
+The apps have separate code bases, so each one has its own branch.
+
+| App | Source code | Builds | Based on |
+|---|---|---|---|
+| Windows | [`my-nuvio`](../../tree/my-nuvio) | [builds](../../actions/workflows/build-custom-windows.yml) | [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) |
+| Android TV | [`android-tv`](../../tree/android-tv) | [builds](../../actions/workflows/build-android-tv.yml) | [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) |
+| Android phones | [`android-mobile`](../../tree/android-mobile) | [builds](../../actions/workflows/build-android-mobile.yml) | [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) |
+
+The build files in `.github/workflows` of each branch show every step.
+
+</details>
 
 ## Credits
 
 Archi OS exists thanks to the work of others:
 
-- [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) by zoga2o3-ops, the app this fork is based on
-- [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) by NuvioMedia, the foundation of Nuvio One Desktop
+- [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, the apps this fork is based on
+- [Nuvio](https://github.com/NuvioMedia) by NuvioMedia, the foundation of all of them
 - [NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of the Live TV and Sports sections in Nuvio One
 
 ## License
