@@ -44,7 +44,10 @@ jobs:
           if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
             # Says which of the two entries is wrong, without showing either.
             KEYSTORE_PASSWORD="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
-            tr -d '[:space:]' <<<"$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/k.jks" 2> /dev/null || true
+            # The password may have been pasted into the same entry as the key; it is dropped there.
+            KEYSTORE_BASE64="$(tr -d '[:space:]' <<<"$KEYSTORE_BASE64")"
+            [[ -z "$KEYSTORE_PASSWORD" ]] || KEYSTORE_BASE64="${KEYSTORE_BASE64//"$KEYSTORE_PASSWORD"/}"
+            base64 --decode <<<"$KEYSTORE_BASE64" > "$RUNNER_TEMP/k.jks" 2> /dev/null || true
             sum="$(sha256sum < "$RUNNER_TEMP/k.jks" | cut -d' ' -f1)"
             if [[ "$sum" != ce9a11f9f8cb5151a89b61b2b2c2465d132ca39c020788ceeae39f283e204d3f ]]; then
               echo "::error::ARCHI_KEYSTORE_BASE64 is not the complete key (${#KEYSTORE_BASE64} characters, $(wc -c < "$RUNNER_TEMP/k.jks") of 4262 bytes)."
@@ -218,9 +221,10 @@ jobs:
           set -euo pipefail
           store="$RUNNER_TEMP/archi.jks"
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            tr -d '[:space:]' <<<"$KEYSTORE_BASE64" | base64 --decode > "$store"
             pass="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
             echo "::add-mask::$pass"
+            key="$(tr -d '[:space:]' <<<"$KEYSTORE_BASE64")"
+            base64 --decode <<<"${key//"$pass"/}" > "$store"
           else
             pass="$(openssl rand -hex 16)"
             echo "::add-mask::$pass"
@@ -319,9 +323,10 @@ jobs:
           set -euo pipefail
           store="$RUNNER_TEMP/archi.jks"
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            tr -d '[:space:]' <<<"$KEYSTORE_BASE64" | base64 --decode > "$store"
             pass="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
             echo "::add-mask::$pass"
+            key="$(tr -d '[:space:]' <<<"$KEYSTORE_BASE64")"
+            base64 --decode <<<"${key//"$pass"/}" > "$store"
           else
             pass="$(openssl rand -hex 16)"
             echo "::add-mask::$pass"
