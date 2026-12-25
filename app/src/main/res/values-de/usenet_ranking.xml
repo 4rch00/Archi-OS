@@ -53,7 +53,7 @@
     <string name="usenet_ranking_unmatched">Keine benannte Qualitätsstufe</string>
     <string name="usenet_ranking_score">Punktzahl</string>
     <string name="usenet_ranking_import_export">Profil importieren / exportieren</string>
-    <string name="usenet_ranking_import_hint">Native Nuvio-Profile ohne Anbieterpasswörter oder Indexer-Schlüssel teilen. Durch Import wird ein Entwurf geladen; prüfe ihn und speichere, um ihn anzuwenden.</string>
+    <string name="usenet_ranking_import_hint">Native Archi OS-Profile ohne Anbieterpasswörter oder Indexer-Schlüssel teilen. Durch Import wird ein Entwurf geladen; prüfe ihn und speichere, um ihn anzuwenden.</string>
     <string name="usenet_ranking_export">Export</string>
     <string name="usenet_ranking_import">Import</string>
     <string name="usenet_ranking_imported">Profil als Entwurf importiert. In der Vorschau anzeigen oder speichern, um es anzuwenden.</string>

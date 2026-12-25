@@ -120,7 +120,7 @@
     <string name="music_p2_nothing_to_explore">Nichts zu entdecken</string>
     <string name="music_p2_nothing_to_play">Nichts zum Abspielen</string>
     <string name="music_p2_now_playing">JETZT LÄUFT</string>
-    <string name="music_p2_nuvio_needs_permission_to_read">Nuvio benötigt die Berechtigung zum Lesen von Musikdateien auf diesem Gerät und auf USB-Laufwerken.</string>
+    <string name="music_p2_nuvio_needs_permission_to_read">Archi OS benötigt die Berechtigung zum Lesen von Musikdateien auf diesem Gerät und auf USB-Laufwerken.</string>
     <string name="music_p2_offline">OFFLINE</string>
     <string name="music_p2_on_your_computer_open">Öffnen Sie auf Ihrem Computer:</string>
     <string name="music_p2_open">Öffnen</string>
@@ -515,7 +515,7 @@
     <string name="music_party_notification_title">"Party ist live"</string>
     <string name="music_party_notification_text">"Gäste können Lieder von der Partyseite hinzufügen."</string>
     <string name="music_playback_channel_name">"Musikwiedergabe"</string>
-    <string name="music_playback_channel_description">"Steuerelemente für die Musikwiedergabe in Nuvio"</string>
+    <string name="music_playback_channel_description">"Steuerelemente für die Musikwiedergabe in Archi OS"</string>
     <string name="music_spotify_dpad_hint">"„D-Pad bewegt den Cursor · OK klickt · Zurück blendet ihn aus“"</string>
     <string name="music_spotify_waiting">"„Warten auf Spotify-Anmeldung.“"</string>
     <string name="music_spotify_check_failed">"„Spotify-Prüfung fehlgeschlagen: %1$s“"</string>

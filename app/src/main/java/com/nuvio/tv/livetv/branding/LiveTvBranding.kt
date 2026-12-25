@@ -1,9 +1,9 @@
 package com.nuvio.tv.livetv.branding
 
 /**
- * Nuvio One branding for the Live TV fork.
+ * Archi OS branding.
  */
 object LiveTvBranding {
-    const val APP_NAME = "Nuvio One"
-    const val TAGLINE = "All your entertainment. One app."
+    const val APP_NAME = "Archi OS"
+    const val TAGLINE = "Movies, series, Live TV and music."
 }

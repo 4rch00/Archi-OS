@@ -12,9 +12,9 @@ class AbiSelectorTest {
     )
 
     private val releaseAssets = listOf(
-        asset("NuvioOne-1.2.0-beta.7-arm64-v8a-release.apk"),
-        asset("NuvioOne-1.2.0-beta.7-armeabi-v7a-release.apk"),
-        asset("NuvioOne-1.2.0-beta.7-universal-release.apk")
+        asset("Archi-OS-TV-1.2.0-beta.7-arm64-v8a-release.apk"),
+        asset("Archi-OS-TV-1.2.0-beta.7-armeabi-v7a-release.apk"),
+        asset("Archi-OS-TV-1.2.0-beta.7-universal-release.apk")
     )
 
     @Test
@@ -27,7 +27,7 @@ class AbiSelectorTest {
             supported32BitAbis = listOf("armeabi-v7a", "armeabi")
         )
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-armeabi-v7a-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-armeabi-v7a-release.apk",
             AbiSelector.chooseBestApkAsset(releaseAssets, abi)?.name
         )
     }
@@ -42,7 +42,7 @@ class AbiSelectorTest {
             supported32BitAbis = listOf("armeabi-v7a")
         )
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-arm64-v8a-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-arm64-v8a-release.apk",
             AbiSelector.chooseBestApkAsset(releaseAssets, abi)?.name
         )
     }
@@ -56,7 +56,7 @@ class AbiSelectorTest {
             supported32BitAbis = listOf("armeabi-v7a", "armeabi")
         )
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-armeabi-v7a-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-armeabi-v7a-release.apk",
             AbiSelector.chooseBestApkAsset(releaseAssets, abi)?.name
         )
     }
@@ -69,11 +69,11 @@ class AbiSelectorTest {
             supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
         )
         val assets = listOf(
-            asset("NuvioOne-1.2.0-beta.7-arm64-v8a-release.apk"),
-            asset("NuvioOne-1.2.0-beta.7-universal-release.apk")
+            asset("Archi-OS-TV-1.2.0-beta.7-arm64-v8a-release.apk"),
+            asset("Archi-OS-TV-1.2.0-beta.7-universal-release.apk")
         )
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-universal-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-universal-release.apk",
             AbiSelector.chooseBestApkAsset(assets, abi)?.name
         )
     }
@@ -85,7 +85,7 @@ class AbiSelectorTest {
             is64Bit = false,
             supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
         )
-        val assets = listOf(asset("NuvioOne-1.2.0-beta.7-arm64-v8a-release.apk"))
+        val assets = listOf(asset("Archi-OS-TV-1.2.0-beta.7-arm64-v8a-release.apk"))
         assertNull(AbiSelector.chooseBestApkAsset(assets, abi))
     }
 
@@ -97,11 +97,11 @@ class AbiSelectorTest {
             supportedAbis = listOf("x86_64", "x86")
         )
         val assets = listOf(
-            asset("NuvioOne-1.2.0-beta.7-x86_64-release.apk"),
-            asset("NuvioOne-1.2.0-beta.7-x86-release.apk")
+            asset("Archi-OS-TV-1.2.0-beta.7-x86_64-release.apk"),
+            asset("Archi-OS-TV-1.2.0-beta.7-x86-release.apk")
         )
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-x86-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-x86-release.apk",
             AbiSelector.chooseBestApkAsset(assets, abi)?.name
         )
     }
@@ -109,9 +109,9 @@ class AbiSelectorTest {
     @Test
     fun `single universal asset works`() {
         val abi = DeviceAbiInfo(primaryCpuAbi = "armeabi-v7a", is64Bit = false)
-        val assets = listOf(asset("NuvioOne-1.2.0-beta.7-universal-release.apk"))
+        val assets = listOf(asset("Archi-OS-TV-1.2.0-beta.7-universal-release.apk"))
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-universal-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-universal-release.apk",
             AbiSelector.chooseBestApkAsset(assets, abi)?.name
         )
     }
@@ -121,10 +121,10 @@ class AbiSelectorTest {
         val abi = DeviceAbiInfo(primaryCpuAbi = "armeabi-v7a", is64Bit = false)
         val assets = listOf(
             asset("vlc-engine-armeabi-v7a-release.apk"),
-            asset("NuvioOne-1.2.0-beta.7-armeabi-v7a-release.apk")
+            asset("Archi-OS-TV-1.2.0-beta.7-armeabi-v7a-release.apk")
         )
         assertEquals(
-            "NuvioOne-1.2.0-beta.7-armeabi-v7a-release.apk",
+            "Archi-OS-TV-1.2.0-beta.7-armeabi-v7a-release.apk",
             AbiSelector.chooseBestApkAsset(assets, abi)?.name
         )
     }
@@ -140,8 +140,8 @@ class AbiSelectorTest {
     fun `companion and non main apk names are never updates`() {
         val abi = DeviceAbiInfo(primaryCpuAbi = "armeabi-v7a", is64Bit = false)
         val assets = listOf(
-            asset("NuvioOne-1.2.0-beta.7-vlc-engine-armeabi-v7a-release.apk"),
-            asset("NuvioOne-1.2.0-beta.7-test-armeabi-v7a-release.apk"),
+            asset("Archi-OS-TV-1.2.0-beta.7-vlc-engine-armeabi-v7a-release.apk"),
+            asset("Archi-OS-TV-1.2.0-beta.7-test-armeabi-v7a-release.apk"),
             asset("OtherApp-1.2.0-armeabi-v7a-release.apk")
         )
         assertNull(AbiSelector.chooseBestApkAsset(assets, abi))
@@ -151,8 +151,8 @@ class AbiSelectorTest {
     fun `duplicate compatible assets fail safely`() {
         val abi = DeviceAbiInfo(primaryCpuAbi = "armeabi-v7a", is64Bit = false)
         val assets = listOf(
-            asset("NuvioOne-1.2.0-beta.7-armeabi-v7a-release.apk"),
-            asset("NuvioOne-1.2.0-beta.8-armeabi-v7a-release.apk")
+            asset("Archi-OS-TV-1.2.0-beta.7-armeabi-v7a-release.apk"),
+            asset("Archi-OS-TV-1.2.0-beta.8-armeabi-v7a-release.apk")
         )
         assertNull(AbiSelector.chooseBestApkAsset(assets, abi))
     }
@@ -161,8 +161,8 @@ class AbiSelectorTest {
     fun `duplicate universal fallback assets fail safely`() {
         val abi = DeviceAbiInfo(primaryCpuAbi = "armeabi-v7a", is64Bit = false)
         val assets = listOf(
-            asset("NuvioOne-1.2.0-beta.7-universal-release.apk"),
-            asset("NuvioOne-1.2.0-beta.8-universal-release.apk")
+            asset("Archi-OS-TV-1.2.0-beta.7-universal-release.apk"),
+            asset("Archi-OS-TV-1.2.0-beta.8-universal-release.apk")
         )
         assertNull(AbiSelector.chooseBestApkAsset(assets, abi))
     }
@@ -177,7 +177,7 @@ class AbiSelectorTest {
         assertEquals(listOf("armeabi-v7a"), abi.preferredAbis())
         assertNull(
             AbiSelector.chooseBestApkAsset(
-                listOf(asset("NuvioOne-1.2.0-beta.7-arm64-v8a-release.apk")),
+                listOf(asset("Archi-OS-TV-1.2.0-beta.7-arm64-v8a-release.apk")),
                 abi
             )
         )

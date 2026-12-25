@@ -132,7 +132,7 @@
     <string name="music_p2_nothing_to_play">Nothing to play</string>
     <string name="music_p2_now_playing">NOW PLAYING</string>
     <string name="music_stop_and_clear">Hold to stop playback and clear the queue</string>
-    <string name="music_p2_nuvio_needs_permission_to_read">Nuvio needs permission to read music files on this device and on USB drives.</string>
+    <string name="music_p2_nuvio_needs_permission_to_read">Archi OS needs permission to read music files on this device and on USB drives.</string>
     <string name="music_p2_offline">OFFLINE</string>
     <string name="music_p2_on_your_computer_open">On your computer, open:</string>
     <string name="music_p2_open">Open</string>
@@ -584,7 +584,7 @@
     <string name="music_party_notification_title">"Party is live"</string>
     <string name="music_party_notification_text">"Guests can add songs from the party page."</string>
     <string name="music_playback_channel_name">"Music playback"</string>
-    <string name="music_playback_channel_description">"Controls for music playing in Nuvio"</string>
+    <string name="music_playback_channel_description">"Controls for music playing in Archi OS"</string>
     <string name="music_search_songs">"Songs"</string>
     <string name="music_search_videos">"Videos"</string>
     <string name="music_search_artists">"Artists"</string>

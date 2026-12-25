@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio One</string>
+    <string name="app_name">Archi OS</string>
     <string name="tv_channel_continue_watching">Verder kijken</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Films</string>
@@ -3460,7 +3460,7 @@
     <string name="update_later">"Later"</string>
     <string name="update_download_now">"Nu downloaden"</string>
     <string name="update_new_version_message">"Een nieuwe versie is klaar. Download het nu of kies Later."</string>
-    <string name="update_installed_title">"Nuvio One bijgewerkt"</string>
+    <string name="update_installed_title">"Archi OS bijgewerkt"</string>
     <string name="update_installed_message">"Dit apparaat staat nu op de nieuwste versie."</string>
     <string name="profile_insights_title">"Jouw kijkervaring"</string>
     <string name="profile_insights_subtitle">"Een blik op wat dit profiel heeft bekeken."</string>

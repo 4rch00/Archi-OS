@@ -1845,7 +1845,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             },
                             onAnimationFinished = { launchAnimationPending = false },
                             animationActive = showSplash,
-                            playAudio = !splashAudioStarted,
+                            // The Archi OS animation is silent.
+                            playAudio = false,
                             onAudioConsumed = { splashAudioStarted = true },
                             soundPreferencesLoaded = { uiSoundPreferencesLoaded },
                             externalPlaybackActive = splashExternalPlaybackActive,

@@ -75,11 +75,11 @@ internal object AbiSelector {
         RegexOption.IGNORE_CASE
     )
 
-    /** Only main Nuvio One release APKs; companion, test and debug packages are never updates. */
+    /** Only Archi OS TV release APKs (the same releases can hold the phone app); companion, test and debug packages are never updates. */
     private fun isMainAppAsset(name: String): Boolean {
         val lower = name.lowercase()
         if (!lower.endsWith(".apk")) return false
-        if (!lower.startsWith("nuvioone-")) return false
+        if (!lower.startsWith("archi-os-tv-")) return false
         return listOf("vlc-engine", "companion", "test", "debug").none { it in lower }
     }
 

@@ -26,11 +26,12 @@ class IntroClockTest {
     @Test fun fullRevealAtTvRefreshRates() {
         for (fps in listOf(24, 30, 50, 60)) {
             val clock = IntroClock(0f)
-            for (frame in 0..4 * fps) {
+            for (frame in 0..fps) {
                 val actual = clock.advance(1L + frame * 1_000_000_000L / fps)
                 assertEquals(frame.toFloat() / fps, actual, 0.0001f)
             }
-            assertEquals(4f, clock.advance(5_000_000_001L), 0f)
+            repeat(200) { clock.advance(2_000_000_000L + it * 50_000_000L) }
+            assertEquals(FourCornersTimeline.DURATION_SECONDS, clock.seconds, 0f)
         }
     }
 

@@ -10,7 +10,7 @@
     <string name="iptv_settings_playback">"Wiedergabe"</string>
     <string name="iptv_settings_on_demand">"On Demand"</string>
     <string name="iptv_settings_movies_and_shows_from_your_provider">"Filme und Serien von deinem Anbieter"</string>
-    <string name="iptv_settings_how_live_tv_shows_up_in_the_rest">"Wie Live-TV im Rest von Nuvio erscheint"</string>
+    <string name="iptv_settings_how_live_tv_shows_up_in_the_rest">"Wie Live-TV im Rest von Archi OS erscheint"</string>
     <string name="iptv_settings_integration">"Integration"</string>
     <string name="iptv_settings_always">"Immer"</string>
     <string name="iptv_settings_with_player_controls">"Mit den Player-Steuerelementen"</string>
@@ -363,15 +363,15 @@
     <string name="iptv_settings_clear_posters_and_show_info_2">"Poster und Sendungsinfos löschen?"</string>
     <string name="iptv_settings_live_tv_forgets_every_poster_and_show_description">"Live-TV vergisst alle gefundenen Poster und Sendungsbeschreibungen. Sie werden beim Stöbern erneut aus deinen Addons geholt."</string>
     <string name="iptv_settings_posters_and_show_info_cleared">"Poster und Sendungsinfos gelöscht"</string>
-    <string name="iptv_settings_home_screen_nuvio">"Startbildschirm &amp; Nuvio"</string>
-    <string name="iptv_settings_the_live_tv_row_inside_nuvio_s_home">"Die Live-TV-Reihe auf Nuvios Startseite und das Menü"</string>
+    <string name="iptv_settings_home_screen_nuvio">"Startbildschirm &amp; Archi OS"</string>
+    <string name="iptv_settings_the_live_tv_row_inside_nuvio_s_home">"Die Live-TV-Reihe auf der Startseite von Archi OS und das Menü"</string>
     <string name="iptv_settings_rows_on_your_tv_s_home_screen">"Reihen auf dem Startbildschirm deines Fernsehers"</string>
     <string name="iptv_settings_card_shape">"Kartenform"</string>
     <string name="iptv_settings_match_your_launcher_s_row_wide_for_google">"Passend zur Reihe deines Launchers: Breit für Google TV und die meisten Launcher, Hoch für Poster-Reihen, Quadratisch für quadratische Reihen. Jede Karte zeigt den Sender, was läuft und bis wann."</string>
     <string name="iptv_settings_tall">"Hoch"</string>
     <string name="iptv_settings_square">"Quadratisch"</string>
     <string name="iptv_settings_wide">"Breit"</string>
-    <string name="iptv_settings_row_inside_nuvio_s_home_page">"Reihe auf Nuvios Startseite"</string>
+    <string name="iptv_settings_row_inside_nuvio_s_home_page">"Reihe auf der Startseite von Archi OS"</string>
     <string name="iptv_settings_live_tv_row_on_the_home_screen">"Live-TV-Reihe auf dem Startbildschirm"</string>
     <string name="iptv_settings_for_this_profile_tucked_above_your_top_row">"Für dieses Profil. Über deiner obersten Reihe verborgen: Drücke Hoch, um sie zu zeigen."</string>
     <string name="iptv_settings_channels_in_the_row">"Sender in der Reihe"</string>
@@ -576,7 +576,7 @@
     <string name="iptv_settings_import_from_google_drive_2">"Aus Google Drive importieren"</string>
     <string name="iptv_settings_bring_your_google_drive_backup_over_to_this">"Deine Google-Drive-Sicherung auf diesen Fernseher übernehmen und speichern"</string>
     <string name="iptv_settings_keeps_your_playlists_and_settings_the_same_on">"Hält deine Playlists und Einstellungen auf jedem Gerät gleich, auf dem du angemeldet bist."</string>
-    <string name="iptv_settings_the_nuvio_sign_in_this_setup_follows">"Die Nuvio-Anmeldung, der diese Einrichtung folgt"</string>
+    <string name="iptv_settings_the_nuvio_sign_in_this_setup_follows">"Die Archi OS-Anmeldung, der diese Einrichtung folgt"</string>
     <string name="iptv_settings_signed_in">"Angemeldet"</string>
     <string name="iptv_settings_what_to_sync">"Was synchronisiert wird"</string>
     <string name="iptv_settings_sync_now">"Jetzt synchronisieren"</string>
@@ -618,7 +618,7 @@
     <string name="iptv_settings_advanced_provider_settings">"Erweiterte Anbietereinstellungen"</string>
     <string name="iptv_settings_only_enter_values_supplied_by_your_provider">"Gib nur Werte ein, die du von deinem Anbieter hast"</string>
     <string name="iptv_settings_adds_the_provider_s_live_channels_to_the">"Fügt die Live-Sender des Anbieters dem TV-Programm hinzu"</string>
-    <string name="iptv_settings_adds_the_provider_s_movies_and_series_to">"Fügt die Filme und Serien des Anbieters zu On Demand und zu Nuvios Streamliste hinzu"</string>
+    <string name="iptv_settings_adds_the_provider_s_movies_and_series_to">"Fügt die Filme und Serien des Anbieters zu On Demand und zur Streamliste von Archi OS hinzu"</string>
     <string name="iptv_settings_this_tv_s_live_tv_setup_playlists_guides">"Die Live-TV-Einrichtung dieses Fernsehers (Playlists, Programmführer, Favoriten und Einstellungen) wird durch die Kopie in deinem Google Drive ersetzt."</string>
     <string name="iptv_settings_1_s_checking_when_it_was_saved">"%1$s\n\nPrüfe, wann sie gespeichert wurde…"</string>
     <string name="iptv_settings_less_than_an_hour_ago">"vor weniger als einer Stunde"</string>
@@ -701,9 +701,9 @@
     <string name="iptv_settings_group_tags_clear">"Alle löschen"</string>
     <string name="iptv_settings_group_tags_done">"Fertig"</string>
     <string name="iptv_settings_restore_from_file">"Aus Datei wiederherstellen"</string>
-    <string name="iptv_settings_restore_from_file_hint">"Wähle eine Nuvio-Live-TV-Sicherung (.json) von einem USB-Laufwerk oder aus Downloads."</string>
+    <string name="iptv_settings_restore_from_file_hint">"Wähle eine Archi OS-Live-TV-Sicherung (.json) von einem USB-Laufwerk oder aus Downloads."</string>
     <string name="iptv_settings_restore_from_file_confirm">"Dies ersetzt das Live-TV-Setup dieses TVs durch die gewählte Sicherung."</string>
-    <string name="iptv_settings_restore_file_invalid">"Diese Datei ist keine Nuvio-Live-TV-Sicherung."</string>
+    <string name="iptv_settings_restore_file_invalid">"Diese Datei ist keine Archi OS-Live-TV-Sicherung."</string>
     <string name="iptv_settings_restore_file_empty">"Diese Sicherung enthält keine Wiedergabelisten oder Guides."</string>
     <string name="iptv_settings_restore_file_done">"Live-TV-Setup wiederhergestellt."</string>
     <string name="iptv_settings_restore_file_failed">"Diese Datei konnte nicht gelesen werden."</string>

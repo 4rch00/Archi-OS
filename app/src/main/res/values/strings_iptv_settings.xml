@@ -10,7 +10,7 @@
     <string name="iptv_settings_playback">"Playback"</string>
     <string name="iptv_settings_on_demand">"On Demand"</string>
     <string name="iptv_settings_movies_and_shows_from_your_provider">"Movies and shows from your provider"</string>
-    <string name="iptv_settings_how_live_tv_shows_up_in_the_rest">"How Live TV shows up in the rest of Nuvio"</string>
+    <string name="iptv_settings_how_live_tv_shows_up_in_the_rest">"How Live TV shows up in the rest of Archi OS"</string>
     <string name="iptv_settings_integration">"Integration"</string>
     <string name="iptv_settings_always">"Always"</string>
     <string name="iptv_settings_with_player_controls">"With player controls"</string>
@@ -367,15 +367,15 @@
     <string name="iptv_settings_clear_posters_and_show_info_2">"Clear posters and show info?"</string>
     <string name="iptv_settings_live_tv_forgets_every_poster_and_show_description">"Live TV forgets every poster and show description it found. They\'re looked up again from your addons as you browse."</string>
     <string name="iptv_settings_posters_and_show_info_cleared">"Posters and show info cleared"</string>
-    <string name="iptv_settings_home_screen_nuvio">"Home Screen &amp; Nuvio"</string>
-    <string name="iptv_settings_the_live_tv_row_inside_nuvio_s_home">"The Live TV row inside Nuvio\'s home page, and the menu"</string>
+    <string name="iptv_settings_home_screen_nuvio">"Home Screen &amp; Archi OS"</string>
+    <string name="iptv_settings_the_live_tv_row_inside_nuvio_s_home">"The Live TV row inside Archi OS\'s home page, and the menu"</string>
     <string name="iptv_settings_rows_on_your_tv_s_home_screen">"Rows on Your TV\'s Home Screen"</string>
     <string name="iptv_settings_card_shape">"Card Shape"</string>
     <string name="iptv_settings_match_your_launcher_s_row_wide_for_google">"Match your launcher\'s row: Wide for Google TV and most launchers, Tall for poster rows, Square for square rows. Each card shows the channel, what\'s on and until when."</string>
     <string name="iptv_settings_tall">"Tall"</string>
     <string name="iptv_settings_square">"Square"</string>
     <string name="iptv_settings_wide">"Wide"</string>
-    <string name="iptv_settings_row_inside_nuvio_s_home_page">"Row Inside Nuvio\'s Home Page"</string>
+    <string name="iptv_settings_row_inside_nuvio_s_home_page">"Row Inside Archi OS\'s Home Page"</string>
     <string name="iptv_settings_live_tv_row_on_the_home_screen">"Live TV Row on the Home Screen"</string>
     <string name="iptv_settings_for_this_profile_tucked_above_your_top_row">"For this profile. Tucked above your top row: press Up to show it."</string>
     <string name="iptv_settings_channels_in_the_row">"Channels in the Row"</string>
@@ -592,7 +592,7 @@
     <string name="iptv_settings_import_from_google_drive_2">"Import from Google Drive"</string>
     <string name="iptv_settings_bring_your_google_drive_backup_over_to_this">"Bring your Google Drive backup over to this TV and save it"</string>
     <string name="iptv_settings_keeps_your_playlists_and_settings_the_same_on">"Keeps your playlists and settings the same on every device you sign in on."</string>
-    <string name="iptv_settings_the_nuvio_sign_in_this_setup_follows">"The Nuvio sign-in this setup follows"</string>
+    <string name="iptv_settings_the_nuvio_sign_in_this_setup_follows">"The Archi OS sign-in this setup follows"</string>
     <string name="iptv_settings_signed_in">"Signed in"</string>
     <string name="iptv_settings_what_to_sync">"What to sync"</string>
     <string name="iptv_settings_sync_now">"Sync Now"</string>
@@ -643,7 +643,7 @@
     <string name="iptv_settings_advanced_provider_settings">"Advanced provider settings"</string>
     <string name="iptv_settings_only_enter_values_supplied_by_your_provider">"Only enter values supplied by your provider"</string>
     <string name="iptv_settings_adds_the_provider_s_live_channels_to_the">"Adds the provider\'s live channels to the TV guide"</string>
-    <string name="iptv_settings_adds_the_provider_s_movies_and_series_to">"Adds the provider\'s movies and series to On Demand and to Nuvio\'s stream list"</string>
+    <string name="iptv_settings_adds_the_provider_s_movies_and_series_to">"Adds the provider\'s movies and series to On Demand and to Archi OS\'s stream list"</string>
     <string name="iptv_settings_this_tv_s_live_tv_setup_playlists_guides">"This TV\'s Live TV setup (playlists, guides, favorites and settings) is replaced with the copy in your Google Drive."</string>
     <string name="iptv_settings_1_s_checking_when_it_was_saved">"%1$s\n\nChecking when it was saved…"</string>
     <string name="iptv_settings_less_than_an_hour_ago">"less than an hour ago"</string>
@@ -736,9 +736,9 @@
     <string name="iptv_settings_hide_stray_entries">"Hide Stray Entries"</string>
     <string name="iptv_settings_hide_stray_entries_desc">"Leaves out odd leftovers some providers add to their playlists, like a show episode sitting in its own one-item group. Real channels are never hidden"</string>
     <string name="iptv_settings_restore_from_file">"Restore from File"</string>
-    <string name="iptv_settings_restore_from_file_hint">"Pick a Nuvio Live TV backup (.json) from a USB drive or Downloads."</string>
+    <string name="iptv_settings_restore_from_file_hint">"Pick a Archi OS Live TV backup (.json) from a USB drive or Downloads."</string>
     <string name="iptv_settings_restore_from_file_confirm">"This replaces this TV's Live TV setup with the selected backup."</string>
-    <string name="iptv_settings_restore_file_invalid">"That file isn't a Nuvio Live TV backup."</string>
+    <string name="iptv_settings_restore_file_invalid">"That file isn't a Archi OS Live TV backup."</string>
     <string name="iptv_settings_restore_file_empty">"That backup has no playlists or guides."</string>
     <string name="iptv_settings_restore_file_done">"Live TV setup restored."</string>
     <string name="iptv_settings_restore_file_failed">"Couldn't read that file."</string>

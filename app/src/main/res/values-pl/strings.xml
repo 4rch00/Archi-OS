@@ -1461,7 +1461,7 @@
     <string name="genre_war_politics">Wojna i polityka</string>
     <string name="genre_western">Western</string>
 
-    <string name="app_name">Nuvio One</string>
+    <string name="app_name">Archi OS</string>
     <string name="type_unknown">Nieznany</string>
 
     <string name="cd_play">Odtwórz</string>
@@ -3661,7 +3661,7 @@
     <string name="update_later">"Później"</string>
     <string name="update_download_now">"Pobierz teraz"</string>
     <string name="update_new_version_message">"Nowa wersja jest gotowa. Pobierz go teraz lub wybierz opcję Później."</string>
-    <string name="update_installed_title">"Zaktualizowano Nuvio One"</string>
+    <string name="update_installed_title">"Zaktualizowano Archi OS"</string>
     <string name="update_installed_message">"To urządzenie ma teraz najnowszą wersję."</string>
     <string name="profile_insights_title">"Twoje oglądanie"</string>
     <string name="profile_insights_subtitle">"Zobacz, co oglądał ten profil."</string>

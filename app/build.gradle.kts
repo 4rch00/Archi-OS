@@ -129,37 +129,10 @@ if (debugReportDiscordWebhook.isNullOrBlank()) {
  * a build is refused when one is missing rather than quietly shipping without it.
  */
 val requiredReleaseKeys = listOf(
-    "TMDB_API_KEY",
-    "TRAKT_CLIENT_ID",
-    "TRAKT_CLIENT_SECRET",
-    "SIMKL_CLIENT_ID",
-    "MDBLIST_CLIENT_ID",
-    "PREMIUMIZE_CLIENT_ID",
-    "LASTFM_API_KEY",
-    "LASTFM_SECRET",
-    "DEBUG_REPORT_DISCORD_WEBHOOK",
+    // Archi OS: only what every build must have. The optional services (Trakt, Simkl, TMDB,
+    // Google Drive, ...) need client keys of their own and stay off until those are added.
     "NUVIO_SUPABASE_URL",
     "NUVIO_SUPABASE_ANON_KEY",
-    "NUVIO_SUPABASE_FALLBACK_URL",
-    // Google Drive sync and Music uploads are switched off, with no message, when these are
-    // empty: DriveSyncState.available is just pinged false and the sign-in is never offered.
-    // That is how a build went out without them and Drive sync stayed silently broken.
-    "GOOGLE_DRIVE_CLIENT_ID",
-    "GOOGLE_DRIVE_CLIENT_SECRET",
-    // The base addresses of the extra services. Each one defaults to "", and an empty base
-    // URL turns its feature off without saying so: no episode ratings, no trailers, no
-    // playback reports, no IntroDB skip data, no support/avatar links.
-    "PLAYBACK_REPORTS_BASE_URL",
-    "TRAILER_API_URL",
-    "IMDB_RATINGS_API_BASE_URL",
-    "IMDB_TAPFRAME_API_BASE_URL",
-    "INTRODB_API_URL",
-    "AVATAR_PUBLIC_BASE_URL",
-    "SUPPORTERS_API_BASE_URL",
-    "SUPPORT_URL",
-    // The Dolby Vision Profile 7 -> 8.1 bridge is native code. The flag is read from
-    // properties (not an environment variable), so a release built without it ships the stub
-    // bridge, and DV7 conversion then falls back to HDR10 with nothing to show why.
     "DOVI_NATIVE_ENABLED",
     "DOVI_EXTRACTOR_HOOK_READY",
     "DOVI_ENABLE_REAL_LINK",
@@ -342,7 +315,7 @@ android {
         val updateRepo = (findProperty("livetvUpdateRepo") as String?)
             ?.trim()
             ?.takeIf { it.isNotBlank() }
-            ?: "zoga2o3-ops/Nuvio-One"
+            ?: "4rch00/Archi-OS"
         buildConfigField("String", "GITHUB_OWNER", "\"${updateRepo.substringBefore('/', "")}\"")
         buildConfigField("String", "GITHUB_REPO", "\"${updateRepo.substringAfter('/', "")}\"")
     }
@@ -684,7 +657,7 @@ androidComponents {
         // Test builds (-PlivetvTestBuild=true) get their own ID, so they install next to the
         // real app instead of replacing it.
         val testBuild = (findProperty("livetvTestBuild") as String?)?.toBoolean() == true
-        if (!isPlaystore) variant.applicationId.set(if (testBuild) "app.onetube.tv.test" else "app.onetube.tv")
+        if (!isPlaystore) variant.applicationId.set(if (testBuild) "app.archios.tv.test" else "app.archios.tv")
     }
     // Only the full flavor ships the in-app updater.
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->

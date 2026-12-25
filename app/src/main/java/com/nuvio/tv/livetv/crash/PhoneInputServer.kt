@@ -117,7 +117,7 @@ object PhoneInputServer {
         heroSvg: String? = null
     ): String {
         // Nuvio One logo for the top-left corner, and an optional hero (the AniList mark) above the field.
-        val brandHtml = brandLogoDataUri?.let { "<img class=\"brand\" src=\"$it\" alt=\"Nuvio One\">" }.orEmpty()
+        val brandHtml = brandLogoDataUri?.let { "<img class=\"brand\" src=\"$it\" alt=\"Archi OS\">" }.orEmpty()
         val heroHtml = heroSvg?.let { "<div class=\"hero\">$it</div>" }.orEmpty()
         return """<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

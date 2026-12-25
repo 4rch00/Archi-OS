@@ -3,7 +3,7 @@
     <string name="usenet_sources_title">Integrierte Usenet-Quellen</string>
     <string name="usenet_builtin_enabled">Integrierte Indexer durchsuchen</string>
     <string name="usenet_builtin_description">NZBs finden und direkt mit deinen Anbietern abspielen. Zugangsdaten bleiben auf diesem Gerät in diesem Profil.</string>
-    <string name="usenet_notice_body">Nuvio verbindet sich direkt von diesem Gerät aus mit deinen Indexern und Usenet-Anbietern, mit deinen eigenen Konten. Nichts läuft über einen Nuvio- oder gemeinsam genutzten Server.\n\n• Deine Indexer und Anbieter sehen die IP-Adresse dieses Geräts, wie bei jeder anderen App, die du zu Hause verwendest.\n• API-Schlüssel und Anmeldedaten bleiben auf diesem Gerät in diesem Profil.\n• Jede Suche verbraucht API-Treffer bei jedem aktivierten Indexer. Gib Indexern mit niedrigen Limits eine niedrigere Priorität und aktiviere „Niedrigere Prioritäten nur als Fallback durchsuchen“.\n• Jeder Indexer und Anbieter wendet weiterhin seine eigenen Regeln und Limits an.</string>
+    <string name="usenet_notice_body">Archi OS verbindet sich direkt von diesem Gerät aus mit deinen Indexern und Usenet-Anbietern, mit deinen eigenen Konten. Nichts läuft über einen Archi OS- oder gemeinsam genutzten Server.\n\n• Deine Indexer und Anbieter sehen die IP-Adresse dieses Geräts, wie bei jeder anderen App, die du zu Hause verwendest.\n• API-Schlüssel und Anmeldedaten bleiben auf diesem Gerät in diesem Profil.\n• Jede Suche verbraucht API-Treffer bei jedem aktivierten Indexer. Gib Indexern mit niedrigen Limits eine niedrigere Priorität und aktiviere „Niedrigere Prioritäten nur als Fallback durchsuchen“.\n• Jeder Indexer und Anbieter wendet weiterhin seine eigenen Regeln und Limits an.</string>
     <string name="usenet_notice_turn_on">Einschalten</string>
     <string name="usenet_add_provider">NNTP-Anbieter hinzufügen</string>
     <string name="usenet_add_indexer">Newznab-Indexer hinzufügen</string>
@@ -131,9 +131,9 @@
     <string name="usenet_sources_save_error">Usenet-Quellen konnten nicht geladen oder gespeichert werden. Gerätespeicher prüfen und erneut versuchen.</string>
     <string name="usenet_user_agent">User-Agent</string>
     <string name="usenet_search_user_agent">Such-/API-User-Agent</string>
-    <string name="usenet_search_user_agent_description">Wie sich Nuvio bei Indexer-Suchen, Funktionsprüfungen und Verbindungstests nennt. Nur ändern, wenn ein Indexer einen anderen anfordert.</string>
+    <string name="usenet_search_user_agent_description">Wie sich Archi OS bei Indexer-Suchen, Funktionsprüfungen und Verbindungstests nennt. Nur ändern, wenn ein Indexer einen anderen anfordert.</string>
     <string name="usenet_download_user_agent">User-Agent für NZB-Downloads</string>
-    <string name="usenet_download_user_agent_description">Wie sich Nuvio beim Herunterladen von NZBs (Grabs) nennt. Der eigene User-Agent eines Add-ons hat Vorrang. Nur ändern, wenn ein Indexer einen anderen anfordert.</string>
+    <string name="usenet_download_user_agent_description">Wie sich Archi OS beim Herunterladen von NZBs (Grabs) nennt. Der eigene User-Agent eines Add-ons hat Vorrang. Nur ändern, wenn ein Indexer einen anderen anfordert.</string>
     <string name="usenet_user_agent_default">%1$s (Standard)</string>
     <string name="usenet_user_agent_invalid">Klartext in einer Zeile, bis zu 256 Zeichen.</string>
     <string name="usenet_user_agent_reset">Auf Standard zurücksetzen</string>

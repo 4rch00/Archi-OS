@@ -1,0 +1,121 @@
+name: Build my Android TV app
+
+# Builds the Archi OS TV APKs without the upstream release secrets.
+on:
+  push:
+    branches: [android-tv]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tv:
+    name: Android TV
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      APP_VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The Dolby Vision bridge is native code and asks for exactly this NDK.
+      - name: Install Android NDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "ndk;29.0.14206865"
+
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the app
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          cat > local.properties <<EOF
+          NUVIO_SUPABASE_URL=$url
+          NUVIO_SUPABASE_ANON_KEY=$key
+          INTRODB_API_URL=https://api.introdb.app/
+          DOVI_NATIVE_ENABLED=true
+          DOVI_EXTRACTOR_HOOK_READY=true
+          DOVI_ENABLE_REAL_LINK=true
+          DOVI_LIBDOVI_PREBUILT_ROOT=DV7/libdovi
+          EOF
+          cp local.properties local.dev.properties
+
+      # With the secrets every build updates the one before. Without them each build gets a
+      # throwaway key: fine for trying it, but the old version must be uninstalled first.
+      - name: Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARCHI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARCHI_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/archi.jks"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
+            pass="$KEYSTORE_PASSWORD"
+          else
+            pass="$(openssl rand -hex 16)"
+            echo "::add-mask::$pass"
+            keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias archi -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$pass" -dname "CN=Archi OS test build"
+            echo "::notice::Signed with a throwaway key. Uninstall an older test build before installing this one."
+          fi
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$store"
+            echo "NUVIO_RELEASE_KEY_ALIAS=archi"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=$pass"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=$pass"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleFullRelease --stacktrace \
+            -PlivetvBuildNumber=$(( GITHUB_RUN_NUMBER % 100 )) -PlivetvVersionName="$APP_VERSION"
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          for f in $(find app/build/outputs/apk/full/release -name '*.apk'); do
+            name="$(basename "$f" .apk)"
+            cp "$f" "out/Archi-OS-TV-$APP_VERSION-${name#app-full-}.apk"
+          done
+          ls -la out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Archi-OS-TV
+          path: out/*universal*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Archi-OS-TV-single-architecture
+          path: |
+            out/*.apk
+            !out/*universal*.apk
+          retention-days: 14
+
+      # After the upload, so a failing test never costs the APK.
+      - name: Test update selection and animation clock
+        run: ./gradlew :app:testFullDebugUnitTest --tests "*AbiSelectorTest" --tests "*IntroClockTest"

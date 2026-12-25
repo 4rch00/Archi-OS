@@ -4,7 +4,7 @@
     <string name="iptv_ge_this_show">"This show"</string>
     <string name="iptv_ge_program_info">"Program info"</string>
     <string name="iptv_ge_play_from_archive">"Play from archive: %1$s"</string>
-    <string name="iptv_ge_find_in_nuvio">"Find &amp; stream %1$s in Nuvio"</string>
+    <string name="iptv_ge_find_in_nuvio">"Find &amp; stream %1$s in Archi OS"</string>
     <string name="iptv_ge_record_header">"Record"</string>
     <string name="iptv_ge_schedule_recording">"Schedule a recording…"</string>
     <string name="iptv_ge_favorites_groups">"Favorites &amp; groups"</string>

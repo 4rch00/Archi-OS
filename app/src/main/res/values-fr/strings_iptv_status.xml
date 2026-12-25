@@ -61,10 +61,10 @@
     <string name="iptv_status_sync_limit">"Trop d’enregistrements aujourd’hui. La synchronisation reprend demain."</string>
     <string name="iptv_status_sync_unreachable">"Synchronisation injoignable. Nouvel essai prévu."</string>
     <string name="iptv_crash_no_details">"Aucun détail de l'accident n'a été enregistré."</string>
-    <string name="iptv_crash_title">"Nuvio One s'est arrêté"</string>
+    <string name="iptv_crash_title">"Archi OS s'est arrêté"</string>
     <string name="iptv_crash_help">"Pour envoyer ce rapport : mettez votre téléphone sur le même réseau Wi-Fi que ce téléviseur, scannez le code avec l'appareil photo de votre téléphone, appuyez sur Copier le rapport court et collez-le dans votre message. Pas de Wi-Fi ? Prenez plutôt une photo de cet écran. Utilisez haut/bas pour faire défiler."</string>
     <string name="iptv_crash_restart">"Redémarrer l'application"</string>
     <string name="iptv_crash_close">"Fermer"</string>
-    <string name="iptv_crash_report_page_title">"Rapport de crash du Nuvio One"</string>
+    <string name="iptv_crash_report_page_title">"Rapport de crash du Archi OS"</string>
     <string name="iptv_status_drive_connected_choose">"Connecté à Google Drive. Aucune sauvegarde ni restauration n’a été effectuée : utilisez Sauvegarder maintenant ou Restaurer quand vous le souhaitez, et activez la synchronisation automatique si vous le désirez."</string>
 </resources>

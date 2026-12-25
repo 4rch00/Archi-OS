@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio One</string>
+    <string name="app_name">Archi OS</string>
     <string name="tv_channel_continue_watching">Continuer à regarder</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Films</string>
@@ -3577,7 +3577,7 @@
     <string name="update_later">"Plus tard"</string>
     <string name="update_download_now">"Téléchargez maintenant"</string>
     <string name="update_new_version_message">"Une nouvelle version est prête. Téléchargez-le maintenant ou choisissez Plus tard."</string>
-    <string name="update_installed_title">"Nuvio One mis à jour"</string>
+    <string name="update_installed_title">"Archi OS mis à jour"</string>
     <string name="update_installed_message">"Cet appareil est désormais sur la dernière version."</string>
     <string name="profile_insights_title">"Votre visionnage"</string>
     <string name="profile_insights_subtitle">"Un aperçu de ce que ce profil a regardé."</string>
