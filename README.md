@@ -8,8 +8,8 @@
 
 | Windows 10/11 | Android TV, Google TV, Fire TV | Android phones, tablets |
 |:---:|:---:|:---:|
-| [**Download**](../../actions/runs/51799139081/artifacts/17854416107) | [**Download**](../../actions/runs/51792278246/artifacts/17851469993) | [**Download**](../../actions/runs/51795234607/artifacts/17853466131) |
-| Version 0.1.366 | Version 0.1.2 | Version 0.1.3 |
+| [**Download**](../../actions/runs/51802198086/artifacts/17855129259) | [**Download**](../../actions/runs/51792278246/artifacts/17851469993) | [**Download**](../../actions/runs/51795234607/artifacts/17853466131) |
+| Version 0.1.367 | Version 0.1.2 | Version 0.1.3 |
 
 These are early test versions. You need to be signed in to GitHub, and each download is a ZIP file: unzip it first.
 
@@ -25,6 +25,7 @@ Archi OS is an **unofficial, personal fork** of the Nuvio One apps. It is not af
 - **Same look everywhere:** own name, logo and icon on all three, and an own start-up animation on TV and phones.
 - **Your own account:** sign in with your own Nuvio account to sync, or continue without one. Accounts and sync are run by [Nuvio](https://nuvio.tv), not by this project.
 - **Live TV on Windows:** add-on channel lists are read with far fewer requests, appear while they load, and are kept for the next start.
+- **Favorites on Windows:** an editor to pick many channels at once and drag them into order, and a star on every channel.
 - **Music on Windows:** importing a Spotify playlist from its link works again.
 
 Archi OS is a player. It does not include, host or provide any media. You are responsible for the sources you add and for having the right to use them.
