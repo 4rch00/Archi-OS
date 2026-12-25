@@ -41,9 +41,9 @@ internal object DesktopNotifier {
     private fun createTrayIcon(): TrayIcon {
         val tray = SystemTray.getSystemTray()
         val image = trayIconImage(tray.trayIconSize.width.coerceAtLeast(16))
-        val icon = TrayIcon(image, "Nuvio One").apply {
+        val icon = TrayIcon(image, "ArchisOS").apply {
             isImageAutoSize = true
-            setToolTip("Nuvio One")
+            setToolTip("ArchisOS")
         }
         tray.add(icon)
         return icon

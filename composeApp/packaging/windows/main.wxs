@@ -49,7 +49,7 @@
       The exe path is built by a custom action rather than a Property value, because a set-property
       CustomAction is the only form where [INSTALLDIR] is actually resolved.
     -->
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run Nuvio One" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Run ArchisOS" />
     <CustomAction Id="JpSetLaunchTarget"
                   Property="WixShellExecTarget"
                   Value="[INSTALLDIR]$(var.JpAppName).exe" />

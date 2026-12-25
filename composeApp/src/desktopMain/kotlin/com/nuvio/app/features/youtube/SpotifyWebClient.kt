@@ -70,6 +70,8 @@ internal sealed interface SpotifySource {
         fun parse(link: String): SpotifySource? {
             val value = link.trim()
             if (value.isBlank()) return null
+            // A bare playlist ID (what [key] holds) is not a URL: it has no host, so check it first.
+            if (validId(value)) return Playlist(value)
             if (value.endsWith("/collection/tracks") || value.equals("liked", true) || value.equals("liked songs", true)) {
                 return Liked
             }

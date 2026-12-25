@@ -19,10 +19,6 @@ import kotlinx.coroutines.launch
  * [loading] stuck and force a reload next time).
  */
 internal object IptvSession {
-    // The guide covers a day of past programmes and at least a day ahead, so a
-    // two-hour refresh window keeps it accurate without re-downloading a large
-    // XMLTV file every half hour.
-    private const val DEFAULT_MAX_AGE_MS = 2 * 60 * 60 * 1000L
     private const val DAY_MS = 86_400_000L
     private const val HOUR_MS = 3_600_000L
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -46,13 +42,22 @@ internal object IptvSession {
 
     val hasData: Boolean get() = lastLoadedAt > 0L
 
-    fun isStale(maxAgeMs: Long = DEFAULT_MAX_AGE_MS): Boolean =
+    /**
+     * Settings → Update channels and guide, for every screen that loads Live TV data (Home and
+     * Sports too, not only Live TV). "Only when I ask" (0) never refreshes by age.
+     */
+    private fun settingsMaxAgeMs(): Long {
+        val hours = IptvSettingsStore.load().playlistRefreshHours
+        return if (hours <= 0) Long.MAX_VALUE else hours * HOUR_MS
+    }
+
+    fun isStale(maxAgeMs: Long = settingsMaxAgeMs()): Boolean =
         !hasData || System.currentTimeMillis() - lastLoadedAt > maxAgeMs
 
     /** Loads only when there is no data yet or it is older than [maxAgeMs]. */
     fun ensureLoaded(
         allSources: List<IptvSource>,
-        maxAgeMs: Long = DEFAULT_MAX_AGE_MS,
+        maxAgeMs: Long = settingsMaxAgeMs(),
     ) {
         // Turned-off add-on lists are kept but never loaded, on any screen.
         val sources = allSources.filter { it.enabled }

@@ -24,7 +24,7 @@ internal object IptvFavoritesStore {
                 osName.contains("win") -> {
                     val appData = System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
                     (appData?.let { Path.of(it) } ?: userHome.resolve("AppData/Roaming"))
-                        .resolve("Nuvio IPTV")
+                        .resolve("ArchisOS IPTV")
                 }
                 osName.contains("mac") -> userHome.resolve("Library/Application Support/Nuvio IPTV")
                 else -> {

@@ -1,3 +1,5 @@
+> **ArchisOS** is an unofficial, personal fork of [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop) by zoga2o3-ops, which is built on [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) by NuvioMedia. It is not affiliated with or endorsed by either project. Modified since December 2026; see the commit history for the changes. Licensed under the GPL-3.0, like the original. Please report problems with this fork here, not to the original projects.
+
 <div align="center">
 
   <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />

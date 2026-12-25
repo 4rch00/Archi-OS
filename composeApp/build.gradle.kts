@@ -552,7 +552,7 @@ val desktopReleaseVersionCode = (
     ?.toIntOrNull()
     ?: 1
 val desktopReleasePackageVersion = jpackageCompatibleVersion(desktopReleaseVersionName)
-val windowsMsiUpgradeUuid = "7f365d54-4c27-4bb7-90b5-7def2de9f386"
+val windowsMsiUpgradeUuid = "c0c3926f-90e9-4a8e-b4c9-b33fd96b5f76"
 val iosDistribution = (
     providers.gradleProperty("nuvio.ios.distribution").orNull
         ?: System.getenv("NUVIO_IOS_DISTRIBUTION")
@@ -1377,9 +1377,9 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
-            packageName = "Nuvio One"
+            packageName = "ArchisOS"
             packageVersion = desktopReleasePackageVersion
-            vendor = "Nuvio One"
+            vendor = "4rch00"
             if (isMacHost) {
                 appResourcesRootDir.set(macosPlayerAppResourcesRoot)
             }
@@ -1435,7 +1435,7 @@ compose.desktop {
                 upgradeUuid = windowsMsiUpgradeUuid
                 shortcut = true
                 menu = true
-                menuGroup = "Nuvio One"
+                menuGroup = "ArchisOS"
             }
             linux {
                 iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-one-icon.png"))
@@ -1507,7 +1507,7 @@ fun publishWindowsMsiOutput(release: Boolean) {
 
     val distributionName = if (release) "main-release" else "main"
     val outputDir = layout.buildDirectory.dir("compose/binaries/$distributionName/msi").get().asFile
-    val finalMsi = outputDir.resolve("NuvioOne-Windows-$windowsPlayerBridgeArch-$desktopReleaseVersionName.msi")
+    val finalMsi = outputDir.resolve("ArchisOS-Windows-$windowsPlayerBridgeArch-$desktopReleaseVersionName.msi")
     val defaultMsi = outputDir.resolve("Nuvio-$desktopReleasePackageVersion.msi")
     // jpackage names the MSI after the package ("Nuvio One-<version>.msi"), which the old
     // name check missed, failing the task although the MSI had been written.
