@@ -36,7 +36,7 @@ jobs:
         run: |
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdk" --licenses > /dev/null || true
-          "$sdk" "ndk;29.0.14206865"
+          "$sdk" "ndk;29.0.14206865" "cmake;3.22.1"
 
       # Account sign-in and sync use the official Nuvio server. Its address and publishable
       # client key are read from the discovery document Nuvio serves to clients. Not a secret.
