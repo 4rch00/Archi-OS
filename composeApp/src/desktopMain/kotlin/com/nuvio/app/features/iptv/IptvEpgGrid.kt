@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,7 +68,7 @@ import kotlin.math.roundToInt
 private const val MinWidthForFullSpanPx = 118f
 
 /** The accent used for the "now" line and its label. */
-internal val NowLineColor = Color(0xFFFF5C7A)
+internal val NowLineColor = IptvLive
 
 /**
  * How a programme sits relative to the clock. The three states are colour-coded so a glance at
@@ -85,7 +86,7 @@ internal fun epgSlotState(program: EpgProgram, now: Long): EpgSlotState = when {
 private fun EpgSlotState.background(): Brush = when (this) {
     EpgSlotState.PAST -> Brush.linearGradient(listOf(Color(0x0AFFFFFF), Color(0x05FFFFFF)))
     EpgSlotState.LIVE -> Brush.linearGradient(
-        listOf(IptvAccent.copy(alpha = 0.20f), IptvAccent.copy(alpha = 0.06f)),
+        listOf(Color(0x2EFFFFFF), Color(0x21FFFFFF)),
     )
     EpgSlotState.FUTURE -> Brush.linearGradient(listOf(Color(0x12FFFFFF), Color(0x12FFFFFF)))
 }
@@ -98,7 +99,7 @@ private fun EpgSlotState.titleColor(): Color = when (this) {
 
 private fun EpgSlotState.timeColor(): Color = when (this) {
     EpgSlotState.PAST -> IptvMuted.copy(alpha = 0.45f)
-    EpgSlotState.LIVE -> Color(0xB3FFB3C2)
+    EpgSlotState.LIVE -> IptvText.copy(alpha = 0.72f)
     EpgSlotState.FUTURE -> IptvMuted
 }
 
@@ -139,8 +140,8 @@ internal fun EpgChannelRow(
     // Selected is a solid lift; hover is a lighter wash, so the two stay distinguishable when the
     // cursor rests on a row that is not the one playing.
     val rowBackground = when {
-        selected -> Color(0xFF1B1B26)
-        hovered -> Color(0x12FFFFFF)
+        selected -> Color(0x17FFFFFF)
+        hovered -> Color(0x0DFFFFFF)
         else -> Color.Transparent
     }
 
@@ -208,20 +209,9 @@ internal fun EpgChannelRow(
                 }
 
                 if (showNowLine) {
-                    // A soft accent glow under a crisp line, so the current moment reads clearly
-                    // against a grid of mostly neutral cells.
-                    Box(
-                        Modifier.offsetX(geometry.xOf(now) - 3f)
-                            .width(8.dp).fillMaxHeight()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color.Transparent, IptvAccent.copy(alpha = 0.45f), Color.Transparent),
-                                ),
-                            ),
-                    )
                     Box(
                         Modifier.offsetX(geometry.xOf(now))
-                            .width(2.dp).fillMaxHeight()
+                            .width(1.dp).fillMaxHeight()
                             .background(NowLineColor),
                     )
                 }
@@ -300,50 +290,26 @@ private fun EpgChannelCell(
     onToggleFavorite: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.width(width).fillMaxHeight()
-            .background(
-                when {
-                    selected -> Color(0xFF20202C)
-                    hovered -> Color(0xFF16161E)
-                    else -> Color(0x26000000)
-                },
-            )
-            .then(
-                if (selected) Modifier.background(IptvAccent.copy(alpha = 0.10f)) else Modifier,
-            )
-            .clickable(onClick = onSelect)
-            .padding(horizontal = 12.dp),
+        Modifier.width(width).fillMaxHeight().clickable(onClick = onSelect).padding(end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        ChannelLogo(channel.name, channel.logo, 34.dp)
-        Column(Modifier.weight(1f)) {
-            // The quality badge sits on the short number-and-group line, so a long channel name
-            // can wrap or truncate without pushing the badge out of view.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "${channel.number} · ${channel.group}",
-                    fontSize = 9.5.sp,
-                    color = IptvDim,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (showQuality) {
-                    (channel.quality ?: qualityOf(channel.name))?.let {
-                        StatusBadge(it, Color(0x1FFFFFFF), Color(0xFFDCDCE6))
-                    }
-                }
-            }
-            Text(
-                channel.name,
-                fontSize = 12.5.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (selected || hovered) IptvText else IptvText.copy(alpha = 0.88f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        // The channel that is playing.
+        Box(Modifier.width(3.dp).fillMaxHeight(0.5f).clip(CircleShape).background(if (selected) IptvText else Color.Transparent))
+        Spacer(Modifier.width(11.dp))
+        ChannelLogo(channel.name, channel.logo, 28.dp)
+        Spacer(Modifier.width(10.dp))
+        val quality = if (showQuality) channel.quality ?: qualityOf(channel.name) else null
+        val size = wholeNameSize(channel.name, width.value - 92f - (if (quality != null) 26f else 0f), 13f)
+        Text(
+            channel.name,
+            fontSize = size.sp,
+            lineHeight = (size * 1.2f).sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected || hovered) IptvText else IptvText.copy(alpha = 0.82f),
+            maxLines = 3,
+            modifier = Modifier.weight(1f),
+        )
+        if (quality != null) Text(quality, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = IptvDim, maxLines = 1)
         // The star shows on favourites, and on any row under the pointer: one click adds or removes.
         if (onToggleFavorite != null && (favorite || hovered || selected)) {
             Box(
@@ -409,7 +375,6 @@ private fun EpgProgramBlock(
             .then(
                 when {
                     hovered -> Modifier.border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(7.dp))
-                    live -> Modifier.border(1.dp, IptvAccent.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
                     else -> Modifier
                 },
             )
@@ -485,7 +450,7 @@ private fun EpgProgramBlock(
                 Box(
                     Modifier.fillMaxWidth(progress).fillMaxHeight()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(IptvAccent),
+                        .background(IptvText.copy(alpha = 0.8f)),
                 )
             }
         }
@@ -563,7 +528,7 @@ internal fun EpgTimeRuler(
                 // The current moment drawn through the ruler: a line plus a time pill, so "now"
                 // is identifiable from the ruler alone.
                 Box(
-                    Modifier.offsetX(nowPx).width(2.dp).fillMaxHeight().background(NowLineColor),
+                    Modifier.offsetX(nowPx).width(1.dp).fillMaxHeight().background(NowLineColor),
                 )
                 Box(
                     Modifier.offsetX(nowPx - 24f)

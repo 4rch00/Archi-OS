@@ -190,7 +190,7 @@ internal data class EpgLiveLayout(
                 infoPanelWidth = infoWidth,
                 channelColumnWidth = channelColumn,
                 playerRowHeight = playerRow,
-                rowHeight = if (shortWindow) 56.dp else 68.dp,
+                rowHeight = if (shortWindow) 52.dp else 58.dp,
                 iconOnlyRail = iconOnly,
                 infoAsStrip = iconOnly,
                 showDescription = showDescription,

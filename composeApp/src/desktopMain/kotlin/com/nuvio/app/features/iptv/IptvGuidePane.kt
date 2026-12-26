@@ -314,34 +314,26 @@ private fun GuideRow(
 
     Row(
         Modifier.fillMaxWidth().height(guideRowHeight)
-            .background(if (selected) Color(0xFF121218) else Color.Transparent),
+            .background(if (selected) Color(0x17FFFFFF) else Color.Transparent),
     ) {
         Row(
             Modifier.width(guideChannelColumn).fillMaxHeight()
-                .background(if (selected) Color(0xFF15151D) else Color(0x26000000))
                 .clickable(onClick = onSelect)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GuideLogo(channel, 40.dp)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "${channel.number} · ${channel.group}",
-                    fontSize = 10.sp,
-                    color = IptvDim,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    channel.name,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = IptvText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            GuideLogo(channel, 32.dp)
+            val size = wholeNameSize(channel.name, guideChannelColumn.value - 76f, 13.5f)
+            Text(
+                channel.name,
+                fontSize = size.sp,
+                lineHeight = (size * 1.2f).sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = IptvText,
+                maxLines = 3,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         Box(

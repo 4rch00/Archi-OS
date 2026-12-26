@@ -684,18 +684,20 @@ private fun ChannelListRow(
             ChannelTile(channel.name, channel.logo, size.row - 14.dp)
             Spacer(Modifier.width(12.dp))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // What is left for the name beside the logo, number, quality and star.
+        val name = wholeNameSize(channel.name, size.column.value - 130f - (if (settings.showChannelLogos) (size.row.value - 14f) * 1.45f else 0f), size.text)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (settings.showChannelNumbers && channel.number > 0) {
                     Text("${channel.number}", fontSize = (size.text - 2.5f).sp, color = IptvDim, maxLines = 1)
                 }
                 Text(
                     channel.name,
-                    fontSize = size.text.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = name.sp,
+                    lineHeight = (name * 1.15f).sp,
+                    fontWeight = FontWeight.Medium,
                     color = IptvText,
-                    maxLines = if (program == null) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 3,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (settings.showQualityBadges) {
