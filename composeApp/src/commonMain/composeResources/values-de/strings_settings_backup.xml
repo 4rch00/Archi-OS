@@ -12,7 +12,7 @@
     <string name="settings_backup_import_confirm_title">Einstellungen importieren?</string>
     <string name="settings_backup_import_confirm_message">Einstellungen aus dieser Datei ersetzen die aktuellen Einstellungen dieses Profils. Fehlende Plugins werden hinzugefügt. Ihre API-Schlüssel, Add-ons und Live-TV bleiben unverändert.</string>
     <string name="settings_backup_import_confirm_message_sensitive">Einstellungen aus dieser Datei ersetzen die aktuellen Einstellungen dieses Profils, einschließlich API-Schlüssel und Debrid-Schlüssel. Fehlende Add-ons, Plugins und Live-TV-Quellen werden hinzugefügt.</string>
-    <string name="settings_backup_import_confirm_action">Import</string>
+    <string name="settings_backup_import_confirm_action">Importieren</string>
     <string name="settings_backup_import_done">Einstellungen importiert</string>
     <string name="settings_backup_import_partial">Einstellungen importiert, aber einige Abschnitte konnten nicht angewendet werden</string>
     <string name="settings_backup_import_failed">Die Einstellungen konnten nicht importiert werden</string>

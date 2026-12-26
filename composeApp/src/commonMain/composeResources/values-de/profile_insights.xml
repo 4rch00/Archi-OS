@@ -13,7 +13,7 @@
     <string name="profile_insights_hero_upcoming">Demnächst</string>
     <string name="profile_insights_hero_watched">Beobachtet</string>
     <string name="profile_insights_hero_episodes">Episoden</string>
-    <string name="profile_insights_stat_continue">Schauen Sie weiter</string>
+    <string name="profile_insights_stat_continue">Weiter ansehen</string>
     <string name="profile_insights_stat_continue_caption">Derzeit in Bearbeitung befindliche Titel</string>
     <string name="profile_insights_stat_watched">Filme gesehen</string>
     <string name="profile_insights_stat_completed">Vollendet</string>
@@ -28,10 +28,10 @@
     <string name="profile_insights_stat_upcoming_caption">Gespeicherte Titel mit bevorstehenden Veröffentlichungsterminen</string>
     <string name="profile_insights_collection_count">%1$d Titel</string>
     <string name="profile_insights_days_hours">%1$dd %2$dh</string>
-    <string name="profile_insights_days">%1$dd</string>
+    <string name="profile_insights_days">%1$d T</string>
     <string name="profile_insights_hours">%1$d Std</string>
-    <string name="profile_insights_minutes">%1$d min</string>
-    <string name="profile_insights_taste_dna_title">Probieren Sie DNA</string>
+    <string name="profile_insights_minutes">%1$d Min.</string>
+    <string name="profile_insights_taste_dna_title">Geschmacks-DNA</string>
     <string name="profile_insights_taste_subtitle">Basierend auf den Genres und Inhaltstypen, die Sie gesehen haben</string>
     <string name="profile_insights_taste_empty">Lerne immer noch</string>
     <string name="profile_insights_taste_balance_title">Film- und Serienbalance</string>

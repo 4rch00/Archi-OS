@@ -22,7 +22,7 @@
     <string name="settings_anilist_account_fallback">AniList-Benutzer</string>
     <string name="settings_anilist_syncing">Synchronisieren Sie Ihre AniList-Listen…</string>
     <string name="settings_anilist_last_synced">Zuletzt synchronisiert %1$s</string>
-    <string name="settings_anilist_auth_denied">Die Verbindung wurde abgelehnt. Versuchen Sie erneut, Ihr Konto zu verbinden.</string>
+    <string name="settings_anilist_auth_denied">Die Verbindung wurde abgelehnt. Versuche erneut, dein Konto zu verbinden.</string>
     <string name="settings_anilist_auth_invalid">AniList hat eine ungültige Anmeldeantwort zurückgegeben. Bitte versuchen Sie es erneut.</string>
     <string name="settings_anilist_auth_revoked">Ihre AniList-Verbindung ist abgelaufen oder wurde widerrufen. Stellen Sie erneut eine Verbindung her, um die Synchronisierung fortzusetzen.</string>
     <string name="settings_anilist_unavailable">Konnte nicht mit AniList synchronisiert werden. Bitte versuchen Sie es erneut.</string>
