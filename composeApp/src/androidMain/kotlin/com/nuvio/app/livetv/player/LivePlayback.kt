@@ -100,6 +100,23 @@ object LivePlayback {
 object LiveTvBackup {
     private val tried = HashSet<String>()
 
+    /** The channels showing the game that was opened last, best first, and those of them that hung. */
+    @Volatile private var game: List<com.nuvio.app.livetv.model.LiveChannel> = emptyList()
+    private val hung = HashSet<String>()
+
+    /** A game's channel was picked by hand: the others in its list stand by. */
+    fun offer(channels: List<com.nuvio.app.livetv.model.LiveChannel>) {
+        game = channels
+        synchronized(tried) { hung.clear() }
+    }
+
+    /** A game's channel that keeps hanging makes way for the next one in the list. */
+    fun leaveHanging(context: Context, url: String?): Boolean {
+        val current = game.firstOrNull { it.url == url } ?: return false
+        synchronized(tried) { hung += current.key }
+        return tryBackup(context, url)
+    }
+
     fun reset() {
         synchronized(tried) { tried.clear() }
     }
@@ -109,11 +126,13 @@ object LiveTvBackup {
         if (!LivePlayback.autoBackup || url == null) return false
         val live = LiveTv.get(context)
         val all = live.store.displayChannels.value
-        val current = all.firstOrNull { it.url == url } ?: return false
+        val offered = game
+        val current = (offered + all).firstOrNull { it.url == url } ?: return false
         val name = LiveTvRepository.normalize(current.name)
         val next = synchronized(tried) {
             tried += current.key
-            all.firstOrNull { it.key !in tried && it.drm == null && LiveTvRepository.normalize(it.name) == name }
+            (offered.takeIf { it.any { c -> c.key == current.key } }?.firstOrNull { it.key !in tried && it.key !in hung }
+                ?: all.firstOrNull { it.key !in tried && it.key !in hung && it.drm == null && LiveTvRepository.normalize(it.name) == name })
                 ?.also { tried += it.key }
         } ?: return false
         LiveTvReconnect.arm(next.url, next.key)

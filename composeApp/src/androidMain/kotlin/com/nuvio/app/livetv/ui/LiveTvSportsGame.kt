@@ -186,7 +186,7 @@ internal fun SportsGameScreen(
                                 if ((i == 0 || SportsLanguage.heading(rows[i - 1]) != heading) && rows.any { SportsLanguage.heading(it) != heading }) {
                                     Text(heading, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 6.dp))
                                 }
-                                ChannelRow(m, clock, ev.state, onWatch = { onWatch(m) }, onRecord = { onRecord(m) })
+                                ChannelRow(m, clock, ev.state, onWatch = { com.nuvio.app.livetv.player.LiveTvBackup.offer(rows.map { it.channel }); onWatch(m) }, onRecord = { onRecord(m) })
                             }
                         }
                         item(key = "tabs") {
