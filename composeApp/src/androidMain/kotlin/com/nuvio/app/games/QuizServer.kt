@@ -1,0 +1,159 @@
+package com.nuvio.app.games
+
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URLDecoder
+import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The phones' side of the quiz: one page and three small questions to it, only in the home network
+ * and only while the quiz is open. The room's code is part of the address.
+ */
+internal class QuizServer(private val game: QuizGame, private val now: () -> Long = System::currentTimeMillis) {
+    val code: String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
+    private val socket: ServerSocket = PORTS.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
+    private val workers = Executors.newFixedThreadPool(24) { Thread(it, "quiz").apply { isDaemon = true } }
+
+    val port: Int get() = socket.localPort
+    /** Looked up once: asking for the network adapters takes a while on some computers. */
+    val address: String by lazy { "http://${lanAddress()}:$port/$code" }
+
+    fun start(): QuizServer {
+        Thread({
+            while (!socket.isClosed) {
+                val client = runCatching { socket.accept() }.getOrNull() ?: continue
+                runCatching { workers.execute { runCatching { client.use(::serve) } } }.onFailure { runCatching { client.close() } }
+            }
+        }, "quiz-accept").apply { isDaemon = true }.start()
+        return this
+    }
+
+    fun stop() {
+        runCatching { socket.close() }
+        workers.shutdownNow()
+    }
+
+    private fun serve(client: Socket) {
+        client.soTimeout = 5_000
+        val input = client.getInputStream().buffered()
+        fun line(): String {
+            val out = StringBuilder()
+            while (true) {
+                val c = input.read()
+                if (c < 0 || c == '\n'.code) break
+                if (c != '\r'.code) out.append(c.toChar())
+                if (out.length > 4_000) error("too long")
+            }
+            return out.toString()
+        }
+        val (method, target) = line().split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "/") }
+        var length = 0
+        for (i in 0 until 100) {
+            val header = line()
+            if (header.isEmpty()) break
+            if (header.startsWith("content-length:", ignoreCase = true)) length = header.substringAfter(':').trim().toIntOrNull() ?: 0
+        }
+        val body = if (length in 1..2_000) run {
+            val bytes = ByteArray(length)
+            var at = 0
+            while (at < length) {
+                val n = input.read(bytes, at, length - at)
+                if (n < 0) break
+                at += n
+            }
+            String(bytes, 0, at, Charsets.UTF_8)
+        } else ""
+        val path = target.substringBefore('?').trim('/').split('/')
+        val fields = form(if (method == "POST") body else target.substringAfter('?', ""))
+        when {
+            path[0] != code -> reply(client, 404, "text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal.")
+            path.size == 1 -> reply(client, 200, "text/html", QuizPage.html)
+            method == "POST" && path[1] == "join" -> {
+                val id = game.join(fields["name"].orEmpty())
+                reply(client, 200, "application/json", JSONObject().put("id", id ?: JSONObject.NULL).toString())
+            }
+            method == "POST" && path[1] == "answer" -> {
+                val ok = game.answer(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1)
+                reply(client, 200, "application/json", JSONObject().put("ok", ok).toString())
+            }
+            path[1] == "state" -> reply(client, 200, "application/json", state(fields["id"].orEmpty()))
+            else -> reply(client, 404, "text/plain", "")
+        }
+    }
+
+    /** What one phone may know: the right answer only once the question is over, nobody else's id. */
+    internal fun state(id: String): String {
+        val v = game.view
+        val me = v.players.firstOrNull { it.id == id }
+        return JSONObject().apply {
+            put("phase", v.phase.name)
+            put("known", me != null)
+            put("round", v.round)
+            put("rounds", game.rounds)
+            put("teams", v.settings.teams)
+            put("players", v.players.size)
+            put("left", (v.endsAt - now()).coerceAtLeast(0))
+            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
+            if (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL) {
+                put("question", v.question)
+                put("choices", JSONArray(v.choices))
+            }
+            put("category", v.category)
+            put("double", v.double)
+            if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
+            if (me != null) {
+                put("name", me.name)
+                put("avatar", me.avatar)
+                put("streak", if (v.phase == QuizPhase.QUESTION) 0 else me.streak)
+                put("team", me.team)
+                put("score", me.score)
+                put("choice", me.choice ?: -1)
+                // Whether it was right shows only together with everyone else's.
+                put("gained", if (v.phase == QuizPhase.QUESTION) 0 else me.lastPoints)
+                put("score", if (v.phase == QuizPhase.QUESTION) me.score - me.lastPoints else me.score)
+                put("rank", v.ranking.indexOfFirst { it.id == id } + 1)
+            }
+        }.toString()
+    }
+
+    private fun form(text: String): Map<String, String> = text.split('&').filter { '=' in it }.associate {
+        it.substringBefore('=') to runCatching { URLDecoder.decode(it.substringAfter('='), "UTF-8") }.getOrDefault("")
+    }
+
+    private fun reply(client: Socket, status: Int, type: String, text: String) {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val head = "HTTP/1.1 $status ${if (status == 200) "OK" else "Not Found"}\r\nContent-Type: $type; charset=utf-8\r\nContent-Length: ${bytes.size}\r\n" +
+            "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
+        client.getOutputStream().apply {
+            write(head.toByteArray(Charsets.US_ASCII))
+            write(bytes)
+            flush()
+        }
+    }
+
+    companion object {
+        private val PORTS = listOf(8787, 8788, 8789)
+        private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
+        private val Virtual = Regex("virtual|vmware|hyper-v|vethernet|docker|wsl|vpn|tap|tun|wireguard|tailscale|zerotier|loopback", RegexOption.IGNORE_CASE)
+
+        /** This device's address in the home network, not the one of a VPN or a virtual machine. */
+        fun lanAddress(): String {
+            val home = runCatching {
+                NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isPointToPoint }
+                    .filterNot { Virtual.containsMatchIn(it.name + " " + it.displayName.orEmpty()) }
+                    .flatMap { it.inetAddresses.toList() }.filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { it.hostAddress }
+            }.getOrDefault(emptyList())
+            // With several, the one used for the way out.
+            val out = runCatching {
+                DatagramSocket().use { it.connect(InetAddress.getByName("192.0.2.1"), 9); it.localAddress.hostAddress }
+            }.getOrNull()
+            return home.firstOrNull { it == out } ?: home.firstOrNull() ?: out ?: "127.0.0.1"
+        }
+    }
+}

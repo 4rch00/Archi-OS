@@ -92,7 +92,7 @@ internal fun togglePinnedCurio(pins: NavPins): NavPins {
  * The sections the Floating button and Auto-hide bars can show, in their default order. Home, Search and
  * Profile are always on those bars; these are the ones the user can remove. Classic keeps its own pins.
  */
-internal val NAV_NEW_SECTION_IDS: List<String> = listOf("library", "youtube", "music", "livetv", "curio")
+internal val NAV_NEW_SECTION_IDS: List<String> = listOf("library", "youtube", "music", "livetv", "curio", "games")
 
 /** Nothing stored yet means every section is on the bar. */
 internal val DEFAULT_NAV_NEW_PINS: List<String> = NAV_NEW_SECTION_IDS

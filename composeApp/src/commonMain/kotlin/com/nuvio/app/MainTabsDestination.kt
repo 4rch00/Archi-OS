@@ -11,6 +11,8 @@ import com.nuvio.app.features.settings.togglePinnedTab
 import com.nuvio.app.features.settings.togglePinnedCurio
 import com.nuvio.app.features.settings.togglePinnedNavTab
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SportsEsports
+import com.nuvio.app.features.games.GamesHost
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
@@ -477,7 +479,7 @@ internal fun mainFloatingNavigationItems(
             label = stringResource(Res.string.settings_curio_title),
         ),
     )
-    if ((overflowTabs.isNotEmpty() || onCurioClick != null) && !hideNavMore) add(
+    if ((overflowTabs.isNotEmpty() || onCurioClick != null || GamesHost.available) && !hideNavMore) add(
         FloatingNavigationItem(
             selected = highlightedTab in overflowTabs || (curioOpen && !pinnedCurio),
             onClick = onMoreClick,
@@ -519,6 +521,7 @@ internal fun rememberNewStyleSections(showLiveTv: Boolean, hasCurio: Boolean): L
         if (com.nuvio.app.features.music.MusicHost.available && sections.music) add("music")
         if (showLiveTv && sections.liveTv) add("livetv")
         if (hasCurio) add("curio")
+        if (GamesHost.available) add("games")
     }
 }
 
@@ -529,6 +532,7 @@ private fun newStyleSectionLabel(id: String): String = when (id) {
     "music" -> "Music"
     "livetv" -> "Live TV"
     "curio" -> stringResource(Res.string.settings_curio_title)
+    "games" -> "Games"
     else -> id
 }
 
@@ -608,6 +612,15 @@ private fun mainNewStyleNavigationItems(
                     selected = curioOpen,
                     onClick = onCurioClick,
                     icon = Icons.Rounded.AutoAwesome,
+                    label = label,
+                    id = id,
+                ),
+            )
+            "games" -> add(
+                FloatingNavigationItem(
+                    selected = false,
+                    onClick = { GamesHost.open() },
+                    icon = Icons.Rounded.SportsEsports,
                     label = label,
                     id = id,
                 ),
@@ -788,6 +801,15 @@ private fun NavMoreSheet(
                     },
                 )
             }
+            if (GamesHost.available) {
+                NuvioBottomSheetActionRow(
+                    title = "Games",
+                    onClick = {
+                        GamesHost.open()
+                        onDismiss()
+                    },
+                )
+            }
             Text(
                 text = stringResource(Res.string.nav_more_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -865,7 +887,7 @@ internal fun MainClassicNavigationBar(
             icon = Icons.Rounded.AutoAwesome,
             contentDescription = stringResource(Res.string.settings_curio_title),
         )
-        if ((overflowTabs.isNotEmpty() || onCurioClick != null) && !hideNavMore) NavItem(
+        if ((overflowTabs.isNotEmpty() || onCurioClick != null || GamesHost.available) && !hideNavMore) NavItem(
             selected = highlightedTab in overflowTabs || (curioOpen && !pinnedCurio),
             onClick = { moreOpen = true },
             icon = Icons.Filled.MoreHoriz,

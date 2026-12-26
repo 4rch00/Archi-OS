@@ -1700,6 +1700,9 @@ internal fun MainAppContent(
             modifier = Modifier.fillMaxSize(),
         ) {
             val nativeTabBarOwnsChrome = useNativeNavigation && useNativeTabBar
+            androidx.compose.runtime.SideEffect {
+                com.nuvio.app.features.games.GamesHost.open = { navController.navigate(com.nuvio.app.navigation.GamesRoute()) }
+            }
             // Curio is not a tab, but it shares the settings pages' bar so the phone navigation pill stays visible.
             val settingsRouteBarVisible = (currentRoute is SettingsDestinationRoute || currentRoute is CurioRoute) &&
                 !nativeTabBarOwnsChrome
@@ -2079,6 +2082,7 @@ internal fun MainAppContent(
                         onOpenDownload = ::openDownloadedItem,
                     )
                 }
+                entry<com.nuvio.app.navigation.GamesRoute> { com.nuvio.app.features.games.GamesHost.screen?.invoke() }
                 entry<CurioRoute> { route ->
                     CurioDestination(
                         route = route,

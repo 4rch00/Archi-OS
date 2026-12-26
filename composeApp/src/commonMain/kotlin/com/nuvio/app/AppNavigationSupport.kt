@@ -34,6 +34,7 @@ internal val navigationSavedStateConfiguration = SavedStateConfiguration {
             subclass(MetaScreenSettingsRoute::class, MetaScreenSettingsRoute.serializer())
             subclass(ContinueWatchingSettingsRoute::class, ContinueWatchingSettingsRoute.serializer())
             subclass(DownloadsRoute::class, DownloadsRoute.serializer())
+            subclass(com.nuvio.app.navigation.GamesRoute::class, com.nuvio.app.navigation.GamesRoute.serializer())
             subclass(CurioRoute::class, CurioRoute.serializer())
             subclass(CurioSettingsRoute::class, CurioSettingsRoute.serializer())
             subclass(PartyRoute::class, PartyRoute.serializer())
