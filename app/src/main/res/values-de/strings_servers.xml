@@ -52,7 +52,7 @@
     <string name="servers_play_method_transcode">Transkodierung</string>
     <string name="stream_info_server">"Server"</string>
     <string name="servers_watched_failed">Der Gesehen-Status konnte auf dem Server nicht aktualisiert werden.</string>
-    <string name="servers_resume_row">"Schauen Sie weiter"</string>
+    <string name="servers_resume_row">Weiterschauen</string>
     <string name="home_empty_no_sources_title">Keine Inhaltsquellen</string>
     <string name="library_server_title_unsupported">Titel von deinem Medienserver können nicht zu dieser Bibliothek hinzugefügt werden. Aktiviere „Addon-Metadaten verwenden“ für den Server, um sie hier zu speichern.</string>
     <string name="library_source_servers">Server</string>

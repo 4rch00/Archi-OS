@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="iptv_guide_remind_me">"Erinnern"</string>
-    <string name="iptv_guide_logo_sources_help">"Wo Logo ändern sucht. Schalten Sie die Quellen aus, die Sie nicht in der Liste möchten."</string>
+    <string name="iptv_guide_logo_sources_help">Wo „Logo ändern“ sucht. Schalte aus, was du nicht in der Liste willst.</string>
     <string name="iptv_guide_moving">"Wird verschoben"</string>
     <string name="iptv_guide_channel_name_or_number">"Sendername oder -nummer"</string>
     <string name="iptv_guide_play_from_archive">"Aus dem Archiv abspielen"</string>
@@ -10,7 +10,7 @@
     <string name="iptv_guide_logo_sources">"Logo-Quellen"</string>
     <string name="iptv_guide_catch_up">"Wiederholung"</string>
     <string name="iptv_guide_bell">"Glocke"</string>
-    <string name="iptv_guide_logo_from_phone">"Logo von Ihrem Telefon"</string>
+    <string name="iptv_guide_logo_from_phone">Logo vom Handy</string>
     <string name="iptv_guide_watch_channel_now">"Sender jetzt ansehen"</string>
     <string name="iptv_guide_watch_from_beginning">"Von Anfang an ansehen"</string>
     <string name="iptv_guide_shown">"Sichtbar"</string>
@@ -18,14 +18,14 @@
     <string name="iptv_guide_bell_on">"Glocke an"</string>
     <string name="iptv_guide_hidden">"Ausgeblendet"</string>
     <string name="iptv_guide_reminder_set">"Erinnerung gesetzt"</string>
-    <string name="iptv_guide_logo_from_phone_help">"Verbinden Sie diesen Fernseher mit Wi-Fi, um ein Logo von Ihrem Telefon zu senden."</string>
+    <string name="iptv_guide_logo_from_phone_help">Verbinde diesen Fernseher mit dem WLAN, um ein Logo vom Handy zu senden.</string>
     <string name="iptv_guide_find_and_stream">"In Archi OS suchen und streamen"</string>
     <string name="iptv_guide_finding_logos">"Logos werden gesucht…"</string>
-    <string name="iptv_guide_using_your_pick">"Ihre Auswahl wird verwendet"</string>
+    <string name="iptv_guide_using_your_pick">Deine Wahl gilt</string>
     <string name="iptv_guide_no_description">"Keine Beschreibung verfügbar."</string>
     <string name="iptv_guide_can_be_moved">"Kann verschoben werden"</string>
     <string name="iptv_guide_deselect_all">"Alle abwählen"</string>
-    <string name="iptv_guide_on_calendar">"In Ihrem Kalender"</string>
+    <string name="iptv_guide_on_calendar">In deinem Kalender</string>
     <string name="iptv_guide_using_own_logo">"Eigenes Logo wird verwendet"</string>
     <string name="iptv_guide_watch">"Ansehen"</string>
     <string name="iptv_guide_change_logo">"Logo ändern"</string>
@@ -56,16 +56,16 @@
     <string name="iptv_guide_stop">"Stopp"</string>
     <string name="iptv_guide_description">"Beschreibung"</string>
     <string name="iptv_guide_record">"Aufnehmen"</string>
-    <string name="iptv_guide_search_help">"Drücken Sie OK auf Suchen in der Gruppenliste oder die Suchtaste Ihrer Fernbedienung."</string>
+    <string name="iptv_guide_search_help">Drücke in der Gruppenliste bei „Suchen“ auf OK oder nimm die Suchtaste der Fernbedienung.</string>
     <string name="iptv_guide_open_settings">"Live-TV-Einstellungen öffnen"</string>
-    <string name="iptv_guide_add_playlist_help">"Fügen Sie eine M3U-Wiedergabeliste, einen Xtream-Login oder eine XMLTV-Guide in Einstellungen → Live TV hinzu."</string>
+    <string name="iptv_guide_add_playlist_help">Füge unter Einstellungen → Live TV eine M3U-Liste, eine Xtream-Anmeldung oder einen Guide hinzu.</string>
     <string name="iptv_guide_loading">"Wird geladen…"</string>
-    <string name="iptv_guide_loading_help">"Große Wiedergabelisten und Guides können beim ersten Mal mehrere Minuten dauern. Es läuft weiter, wenn Sie diesen Bildschirm verlassen, und öffnet sich beim nächsten Mal sofort."</string>
+    <string name="iptv_guide_loading_help">Große Listen und Guides brauchen beim ersten Mal ein paar Minuten. Es läuft weiter, wenn du diese Seite verlässt, und ist beim nächsten Mal sofort da.</string>
     <string name="iptv_guide_no_channels_match">"Keine Sender entsprechen: %1$s"</string>
     <string name="iptv_guide_no_playlists">"Noch keine Wiedergabelisten"</string>
     <string name="iptv_guide_starting_recording">"Aufnahme wird gestartet…"</string>
     <string name="iptv_guide_pick_another_group">"Links drücken, um eine andere Gruppe zu wählen."</string>
-    <string name="iptv_guide_no_guides_loaded">"Keine Guides geladen. Fügen Sie eine EPG-Quelle in den Live-TV-Einstellungen hinzu."</string>
+    <string name="iptv_guide_no_guides_loaded">Kein Guide geladen. Füge in den Einstellungen von Live TV einen hinzu.</string>
     <string name="iptv_guide_nothing_playing">"Nichts wird abgespielt"</string>
     <string name="iptv_guide_no_channels_group">"Keine Sender in dieser Gruppe"</string>
     <string name="iptv_guide_no_guide_channels_match">"Keine Guide-Sender entsprechen."</string>

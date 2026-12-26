@@ -98,8 +98,8 @@
     <string name="web_import_invalid_json">Ungültiges JSON</string>
 
     <!-- HomeScreen -->
-    <string name="home_no_addons">Keine Add-ons installiert. Fügen Sie eines hinzu, um zu beginnen.</string>
-    <string name="home_no_catalog_addons">Keine Katalog-Add-ons installiert. Installieren Sie ein Katalog-Add-on, um Inhalte anzuzeigen.</string>
+    <string name="home_no_addons">Noch keine Add-ons. Füge eines hinzu, um zu beginnen.</string>
+    <string name="home_no_catalog_addons">Noch keine Kataloge. Installiere ein Add-on mit Katalogen, um etwas zu sehen.</string>
     <string name="auth_notice_nuvio_logged_out">Du wurdest von Nuvio abgemeldet. Bitte logge dich erneut ein.</string>
     <string name="auth_notice_trakt_logged_out">Du wurdest von Trakt abgemeldet. Bitte logge dich erneut ein.</string>
     <string name="error_generic">Ein Fehler ist aufgetreten</string>
@@ -108,25 +108,25 @@
     <string name="action_retry">Wiederholen</string>
     <string name="error_state_generic_issue">Es ist ein Fehler aufgetreten.</string>
     <string name="error_state_possible_fix">Mögliche Lösung: %1$s</string>
-    <string name="error_state_fix_retry_soon">Versuchen Sie es in Kürze erneut.</string>
+    <string name="error_state_fix_retry_soon">Versuche es gleich noch einmal.</string>
     <string name="error_state_issue_no_metadata_any_addon">Die Details zu dieser ID konnten nicht geladen werden, da keines der installierten Add-ons Metadaten zurückgegeben hat.</string>
-    <string name="error_state_fix_no_metadata_any_addon">Versuchen Sie es mit einem anderen Add-on, deaktivieren Sie „Externes Meta-Add-on bevorzugen” in den Layout-Einstellungen oder überprüfen Sie, ob ein installiertes Add-on diese ID unterstützt.</string>
+    <string name="error_state_fix_no_metadata_any_addon">Versuche ein anderes Add-on, schalte beim Layout „Externe Titelangaben bevorzugen“ aus oder prüfe, ob ein Add-on diesen Titel kennt.</string>
     <string name="error_state_prefix_no_supported_metadata">Kein installiertes Add-on unterstützt Metadaten für </string>
     <string name="error_state_prefix_no_addon_for_id">Kein installiertes Add-on konnte Metadaten für id= bereitstellen.</string>
-    <string name="error_state_fix_no_supported_metadata">Installieren oder aktualisieren Sie ein Add-on, das diesen Inhaltstyp unterstützt, und versuchen Sie es erneut. </string>
+    <string name="error_state_fix_no_supported_metadata">Installiere oder aktualisiere ein Add-on, das diese Art unterstützt, und versuche es noch einmal.</string>
     <string name="error_state_prefix_tried_meta_addons">Versuchte Meta-Add-ons:</string>
-    <string name="error_state_fix_tried_meta_addons">Installieren Sie ein Add-on, das diese ID unterstützt, oder konfigurieren Sie das Add-on neu/aktualisieren Sie es und versuchen Sie es erneut. </string>
+    <string name="error_state_fix_tried_meta_addons">Installiere ein Add-on, das diesen Titel kennt, oder richte es neu ein, und versuche es noch einmal.</string>
     <string name="error_state_issue_missing_metadata_for_id">verfügt nicht über Metadaten für diese ID</string>
-    <string name="error_state_fix_missing_metadata_for_id">Öffnen Sie diese ID aus einem anderen Add-on, deaktivieren Sie „Externes Meta-Add-on bevorzugen“ oder überprüfen Sie, ob das Add-on diese ID unterstützt. </string>
+    <string name="error_state_fix_missing_metadata_for_id">Öffne diesen Titel über ein anderes Add-on, schalte „Externe Titelangaben bevorzugen“ aus oder prüfe, ob das Add-on ihn kennt.</string>
     <string name="error_state_issue_addon_unreachable">konnte nicht erreicht werden</string>
-    <string name="error_state_fix_addon_unreachable">Überprüfen Sie Ihre Internetverbindung, vergewissern Sie sich, dass die Add-on-URL noch funktioniert, und versuchen Sie es erneut.</string>
+    <string name="error_state_fix_addon_unreachable">Prüfe deine Internetverbindung und ob die Adresse des Add-ons noch stimmt, und versuche es noch einmal.</string>
     <string name="error_state_issue_addon_connection_failed">Verbindung abgelehnt</string>
-    <string name="error_state_fix_addon_connection_failed">Stellen Sie sicher, dass der Add-on-Server online und erreichbar ist, und versuchen Sie es erneut.</string>
+    <string name="error_state_fix_addon_connection_failed">Prüfe, ob der Server des Add-ons online ist, und versuche es noch einmal.</string>
     <string name="error_state_issue_addon_timeout">Die Antwort hat zu lange gedauert.</string>
-    <string name="error_state_fix_addon_timeout">Versuchen Sie es in Kürze erneut oder verwenden Sie ein anderes Add-on, wenn dieses Problem weiterhin auftritt.</string>
+    <string name="error_state_fix_addon_timeout">Versuche es gleich noch einmal. Hilft das nicht, nimm ein anderes Add-on.</string>
     <string name="error_state_issue_addon_cleartext">Verwendet eine unsichere HTTP-Verbindung, die von Android blockiert wurde</string>
-    <string name="error_state_fix_addon_cleartext">Wechseln Sie die Add-on-URL zu HTTPS oder aktualisieren Sie die Add-on-Konfiguration.</string>
-    <string name="error_state_fix_addon_generic">Versuchen Sie es erneut, aktualisieren oder installieren Sie das Add-on neu oder probieren Sie ein anderes Add-on aus.</string>
+    <string name="error_state_fix_addon_cleartext">Nimm für das Add-on eine Adresse mit https oder richte es neu ein.</string>
+    <string name="error_state_fix_addon_generic">Versuche es noch einmal, installiere das Add-on neu oder nimm ein anderes.</string>
     <string name="error_state_addon_issue_template">%1$s: %2$s.</string>
     <string name="error_meta_not_found">Meta nicht gefunden</string>
     <string name="error_meta_no_supported_addon">Kein installiertes Add-on unterstützt Metadaten für „%1$s“.</string>
@@ -170,7 +170,7 @@
     <string name="cw_action_go_to_details">Zu den Details gehen</string>
     <string name="cw_action_start_from_beginning">Von Anfang an starten</string>
     <string name="cw_action_remove">Entfernen</string>
-    <string name="cw_dialog_subtitle">Wählen Sie aus, was Sie mit diesem Element tun möchten.</string>
+    <string name="cw_dialog_subtitle">Was möchtest du damit tun?</string>
     <string name="home_poster_dialog_subtitle">Titelaktionen</string>
 
     <!-- CatalogRowSection -->
@@ -271,8 +271,8 @@
     <string name="collections_editor_tmdb_watch_region">Zuschauer-Region</string>
     <string name="collections_editor_tmdb_watch_region_helper">ISO 3166-1-Ländercode, in dem der Titel verfügbar ist. Beispiel: USA, GB.</string>
     <string name="collections_editor_tmdb_quick_watch_regions">Schnellansichtsregionen</string>
-    <string name="collections_editor_tmdb_watch_providers">Sehen Sie sich die Anbieter-IDs an</string>
-    <string name="collections_editor_tmdb_watch_providers_helper">Verwenden Sie TMDB Watch-Provider-IDs. Trennen Sie mehrere durch Kommas für UND oder Pipes für ODER.</string>
+    <string name="collections_editor_tmdb_watch_providers">Nummern der Anbieter ansehen</string>
+    <string name="collections_editor_tmdb_watch_providers_helper">Nutzt die Anbieter-Nummern von TMDB. Mehrere trennst du mit Komma für UND oder mit | für ODER.</string>
     <string name="collections_editor_tmdb_watch_providers_placeholder">8|337|350</string>
     <string name="collections_editor_tmdb_quick_watch_providers">Anbieter von Schnelluhren</string>
     <string name="tmdb_error_load_source">Die TMDB-Quelle konnte nicht geladen werden</string>
@@ -310,7 +310,7 @@
     <string name="movie_status_in_production">In Produktion</string>
     <string name="movie_status_post_production">Postproduktion</string>
     <string name="detail_lists_fallback">Listen</string>
-    <string name="detail_lists_subtitle">Wählen Sie aus, welche Listen diesen Titel enthalten sollen.</string>
+    <string name="detail_lists_subtitle">Wähle, in welchen Listen dieser Titel steht.</string>
     <string name="action_save">Speichern</string>
     <string name="action_saving">Speichern…</string>
 
@@ -319,7 +319,7 @@
     <string name="appearance_language_subtitle">Systemsprache überschreiben</string>
     <string name="appearance_language_system">Systemstandard</string>
     <string name="appearance_language_dialog_title">Sprache auswählen</string>
-    <string name="appearance_language_restart_hint">Starten Sie die App neu, um die Sprachänderung zu übernehmen.</string>
+    <string name="appearance_language_restart_hint">Starte die App neu, damit die Sprache gilt.</string>
 
     <!-- Schriftart -->
     <string name="appearance_font">App-Schriftart</string>
@@ -328,9 +328,9 @@
 
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Darstellung</string>
-    <string name="appearance_subtitle">Wählen Sie Ihr Farbschema, Ihre Schriftart und Ihre Sprache aus</string>
+    <string name="appearance_subtitle">Farben, Schrift und Sprache wählen</string>
     <string name="appearance_color_theme">Farbthema</string>
-    <string name="appearance_color_theme_subtitle">Wählen Sie die Akzentfarbe für die App</string>
+    <string name="appearance_color_theme_subtitle">Wähle die Akzentfarbe der App</string>
     <string name="theme_color_crimson">Purpurrot</string>
     <string name="theme_color_ocean">Ozeanblau</string>
     <string name="theme_color_violet">Violett</string>
@@ -483,11 +483,11 @@
     <string name="advanced_memory_only_vertical_scroll_subtitle">Skip disk and network image requests while vertically scrolling home rows.</string>
     <string name="advanced_compose_highlighter">Neu gezeichnete Teile zeigen</string>
     <string name="advanced_compose_highlighter_subtitle">Umrandet Teile, die neu gezeichnet werden. Nur zur Fehlersuche.</string>
-    <string name="advanced_clear_cw_cache">Löschen Sie den Cache zum Weiterschauen</string>
+    <string name="advanced_clear_cw_cache">Speicher von „Weiterschauen“ leeren</string>
     <string name="advanced_clear_cw_cache_subtitle">Gespeicherte Bilder, Titel und Zusatzdaten für „Weiterschauen“ löschen</string>
     <string name="advanced_clear_cw_cache_done">Cache geleert</string>
     <string name="advanced_remember_last_profile">Letztes Profil merken</string>
-    <string name="advanced_remember_last_profile_subtitle">Merken Sie sich das zuletzt ausgewählte Profil beim Start</string>
+    <string name="advanced_remember_last_profile_subtitle">Beim Start das zuletzt gewählte Profil nehmen</string>
     <string name="settings_debug">Debugging</string>
     <string name="settings_plugins_section_subtitle">Repositorys, Anbieter und Plugin-Status verwalten</string>
     <string name="settings_account_section_subtitle">Konto und Synchronisierungsstatus</string>
@@ -517,11 +517,11 @@
     <string name="supporters_contributors_title">Unterstützer und Mitwirkende</string>
     <string name="supporters_contributors_subtitle">Die Menschen, die Nuvio unterstützen, und die Mitwirkenden, die es für TV und Smartphones entwickeln.</string>
     <string name="supporters_contributors_supporters_copy">Unterstützer und Spender tragen dazu bei, das Projekt am Laufen zu halten, die Infrastruktur zu finanzieren und Raum für ambitionierte Funktionen zu schaffen.</string>
-    <string name="supporters_contributors_donate_copy">Nuvio bleibt kostenlos und Open Source. Wenn Sie das Projekt unterstützen möchten, können Sie dazu beitragen, die damit verbundenen Zeit- und Infrastrukturkosten zu decken.</string>
+    <string name="supporters_contributors_donate_copy">Nuvio bleibt kostenlos und quelloffen. Wenn du das Projekt unterstützen willst, hilfst du bei Zeit und Serverkosten.</string>
     <string name="supporters_contributors_donate_button">Unterstützer und Mitwirkende</string>
     <string name="supporters_contributors_qr_title">Zum Spenden scannen</string>
-    <string name="supporters_contributors_qr_subtitle">Öffnen Sie den Link auf Ihrem Smartphone, um Nuvio zu unterstützen.</string>
-    <string name="supporters_contributors_qr_hint">Richten Sie Ihre Kamera auf den QR-Code oder verwenden Sie die Schaltfläche unten.</string>
+    <string name="supporters_contributors_qr_subtitle">Öffne den Link am Handy, um Nuvio zu unterstützen.</string>
+    <string name="supporters_contributors_qr_hint">Halte die Kamera auf den QR-Code oder nimm den Knopf unten.</string>
     <string name="supporters_contributors_back_button">Zurück zu den Details</string>
     <string name="supporters_tab">Unterstützer</string>
     <string name="sponsors_tab">Sponsoren</string>
@@ -615,7 +615,7 @@
     <string name="audio_remember_delay_per_device">Audio-Verzögerung pro Gerät merken</string>
     <string name="audio_remember_delay_per_device_sub">Merkt sich den Tonversatz für den aktuellen Ausgang</string>
     <string name="audio_advanced_section">Erweiterte Audioeinstellungen</string>
-    <string name="audio_advanced_warning">Diese Einstellungen können auf einigen Geräten zu Problemen führen. Ändern Sie sie nur, wenn Sie wissen, was Sie tun.</string>
+    <string name="audio_advanced_warning">Das kann auf manchen Geräten Probleme machen. Ändere es nur, wenn du weißt, was du tust.</string>
     <string name="audio_decoder_device_only">Nur Gerätedecoder</string>
     <string name="audio_decoder_prefer_device">Gerätedecoder bevorzugen</string>
     <string name="audio_decoder_prefer_app">App-Decoder bevorzugen (FFmpeg)</string>
@@ -635,8 +635,8 @@
     <string name="audio_mpv_hwdec_disabled">Aus (no)</string>
     <string name="audio_mpv_hwdec_disabled_desc">Keine Hardware-Decoder, nur Software.</string>
     <string name="audio_decoder_device_only_desc">Nur integrierte Hardware-Decoder verwenden. Am kompatibelsten, unterstützt jedoch möglicherweise nicht alle Formate.</string>
-    <string name="audio_decoder_prefer_device_desc">Verwenden Sie Hardware-Decoder, sofern verfügbar, und greifen Sie sonst auf FFmpeg zurück. Für die meisten Geräte empfohlen. </string>
-    <string name="audio_decoder_prefer_app_desc">Verwenden Sie FFmpeg-Decoder, sofern verfügbar. Bessere Formatunterstützung, aber höhere CPU-Auslastung.</string>
+    <string name="audio_decoder_prefer_device_desc">Nutzt Hardware-Decoder und sonst FFmpeg. Für die meisten Geräte am besten.</string>
+    <string name="audio_decoder_prefer_app_desc">Nutzt FFmpeg, wenn möglich. Kann mehr Formate, braucht aber mehr Leistung.</string>
     <string name="audio_decoder_controls">Steuert, ob Hardware- oder Software-Decoder (FFmpeg) für Audio und Video verwendet werden.</string>
 
     <!-- PlaybackSubtitleSettings -->
@@ -728,24 +728,24 @@
     <string name="layout_grid">Rasteransicht</string>
     <string name="layout_modern">Moderne Ansicht</string>
     <string name="layout_classic_desc">Horizontal durch Kategorien scrollen</string>
-    <string name="layout_grid_desc">Durchsuchen Sie alles in einem vertikalen Raster mit einem Hero-Bereich</string>
+    <string name="layout_grid_desc">Alles in einem Raster, oben ein großes Bild</string>
     <string name="layout_modern_desc">Feste Hero-Sektion mit einer einzigen aktiven Zeile für schnelleres Durchsuchen</string>
     <string name="layout_section_home">Startseite-Layout</string>
-    <string name="layout_section_home_desc">Wählen Sie Struktur und Hero-Quelle aus.</string>
+    <string name="layout_section_home_desc">Wähle den Aufbau und woher das große Bild kommt.</string>
     <string name="layout_landscape_posters">Poster im Querformat</string>
-    <string name="layout_landscape_posters_sub">Wechseln Sie zwischen Hoch-/Querformat-Postern für die moderne Ansicht.</string>
+    <string name="layout_landscape_posters_sub">Wechselt in der modernen Ansicht zwischen hohen und breiten Postern.</string>
     <string name="layout_preview_row">Vorschau-Zeile anzeigen</string>
     <string name="layout_preview_row_sub">Teilweise Vorschau der Zeile unten im modernen Startseitenlayout anzeigen.</string>
     <string name="layout_hero_catalogs">Hero-Kataloge</string>
-    <string name="layout_hero_catalogs_sub">Wählen Sie einen oder mehrere Kataloge für Hero-Inhalte aus.</string>
+    <string name="layout_hero_catalogs_sub">Wähle, aus welchen Katalogen das große Bild kommt.</string>
     <string name="layout_section_content">Startseite-Inhalt</string>
-    <string name="layout_section_content_desc">Steuern Sie, was auf der Startseite und in der Suche angezeigt wird.</string>
+    <string name="layout_section_content_desc">Bestimmt, was auf der Startseite und in der Suche erscheint.</string>
     <string name="layout_collapse_sidebar">Seitenleiste ausblenden</string>
     <string name="layout_collapse_sidebar_sub">Seitenleiste standardmäßig ausblenden; bei Fokus anzeigen.</string>
     <string name="layout_modern_sidebar">Moderne Seitenleiste</string>
     <string name="layout_modern_sidebar_sub">„Schwebende” Seitenleisten-Navigation aktivieren.</string>
     <string name="layout_modern_sidebar_blur">Moderne Seitenleiste „unscharf”</string>
-    <string name="layout_modern_sidebar_blur_sub">Wechseln Sie den Unschärfeeffekt für moderne Seitenleistenoberflächen.</string>
+    <string name="layout_modern_sidebar_blur_sub">Schaltet die Unschärfe der modernen Seitenleiste.</string>
     <string name="layout_fullscreen_hero_backdrop">Vollbild-Hintergrund (Hero)</string>
     <string name="layout_fullscreen_hero_backdrop_sub">Erweitert den Hero-Hintergrund, sodass er den gesamten Bildschirm ausfüllt.</string>
     <string name="layout_classic_focus_gradient">Farbverlauf für fokussierten Eintrag</string>
@@ -781,11 +781,11 @@
     <string name="layout_next_up_furthest_episode">Nächste ab der weitesten Folge</string>
     <string name="layout_next_up_furthest_episode_sub">Wenn aktiviert, fährt „Als Nächstes“ immer mit der am weitesten gesehenen Episode fort. Wenn deaktiviert, folgt es der zuletzt gesehenen Episode. Nützlich, wenn du frühere Episoden erneut anschaust.</string>
     <string name="layout_show_unaired_next_up">Unausgestrahlte Next-Up-Episoden anzeigen</string>
-    <string name="layout_show_unaired_next_up_sub">Fügen Sie kommende Episoden in „Weiter ansehen“ ein, bevor sie ausgestrahlt werden.</string>
+    <string name="layout_show_unaired_next_up_sub">Zeigt kommende Folgen in „Weiterschauen“, bevor sie laufen.</string>
     <string name="layout_cw_sort_mode">Sortierreihenfolge</string>
     <string name="layout_cw_sort_mode_sub">Wie „Weiterschauen“ sortiert ist</string>
     <string name="layout_cw_sort_default">Standard</string>
-    <string name="layout_cw_sort_default_desc">Sortieren Sie alle Elemente nach Aktualität</string>
+    <string name="layout_cw_sort_default_desc">Sortiert alles nach dem, was du zuletzt gesehen hast</string>
     <string name="layout_cw_sort_streaming">Streaming-Stil</string>
     <string name="layout_cw_sort_streaming_desc">Zuerst veröffentlichte Artikel, am Ende kommende Artikel</string>
     <string name="layout_trailer_button">Trailer-Schaltfläche anzeigen</string>
@@ -812,7 +812,7 @@
     <string name="layout_open">Öffnen</string>
     <string name="layout_closed">Geschlossen</string>
     <string name="layout_trailer_location">Wiedergabestandort für moderne Trailer</string>
-    <string name="layout_trailer_location_sub">Wählen Sie aus, wo die Trailer-Vorschau in Modern Home abgespielt werden soll.</string>
+    <string name="layout_trailer_location_sub">Wähle, wo auf der modernen Startseite Trailer laufen.</string>
     <string name="layout_trailer_expanded_card">Erweiterte Karte</string>
     <string name="layout_trailer_hero_media">Großes Bild</string>
     <string name="layout_preset_compact">Kompakt</string>
@@ -855,27 +855,27 @@
     <string name="mdblist_metacritic_title">Metacritic</string>
     <string name="mdblist_metacritic_subtitle">Metacritic-Bewertung anzeigen</string>
     <string name="mdblist_dialog_title">MDBList-API-Schlüssel</string>
-    <string name="mdblist_dialog_subtitle">Geben Sie Ihren API-Schlüssel ein, um externe Bewertungen abzurufen</string>
+    <string name="mdblist_dialog_subtitle">Gib deinen Schlüssel ein, um Bewertungen zu laden</string>
     <string name="mdblist_dialog_placeholder">MDBList-API-Schlüssel eingeben</string>
     <string name="mdblist_not_set">Nicht festgelegt</string>
     <string name="mdblist_invalid_api_key">Ungültiger MDBList-API-Schlüssel</string>
 
     <!-- Anime-Skip -->
     <string name="animeskip_title">Anime überspringen</string>
-    <string name="animeskip_subtitle">Konfigurieren Sie Ihre Anime Skip-Client-ID zum Überspringen von Anime-Intros/Outros</string>
+    <string name="animeskip_subtitle">Trage deine Nummer von Anime Skip ein, um Intro und Abspann bei Anime zu überspringen</string>
     <string name="animeskip_enable_title">Anime Skip aktivieren</string>
     <string name="animeskip_enable_subtitle">Zeitstempel zum Überspringen von anime-skip.com abrufen</string>
     <string name="animeskip_client_id_title">Client-ID</string>
     <string name="animeskip_client_id_subtitle">Erforderlich, um Skip-Zeitstempel von anime-skip.com abzurufen</string>
     <string name="animeskip_dialog_title">Anime Skip-Client-ID</string>
-    <string name="animeskip_dialog_subtitle">Erstellen Sie Ihre eigene Client-ID unter anime-skip.com/account/settings</string>
+    <string name="animeskip_dialog_subtitle">Deine Nummer bekommst du auf anime-skip.com/account/settings</string>
     <string name="animeskip_dialog_placeholder">Client-ID eingeben</string>
     <string name="animeskip_invalid_client_id">Ungültige Client-ID</string>
     <string name="action_clear">Löschen</string>
 
     <!-- TmdbSettingsScreen -->
     <string name="tmdb_title">TMDB-Anreicherung</string>
-    <string name="tmdb_subtitle">Wählen Sie aus, welche Metadatenfelder aus TMDB stammen sollen</string>
+    <string name="tmdb_subtitle">Wähle, welche Angaben von TMDB kommen</string>
     <string name="tmdb_enable_title">TMDB-Anreicherung aktivieren</string>
     <string name="tmdb_enable_subtitle">TMDB als Metadatenquelle zur Verbesserung der Add-on-Daten verwenden</string>
     <string name="tmdb_modern_home_title">Für modernes „Home” aktivieren</string>
@@ -911,11 +911,11 @@
     <string name="trakt_description">Verfolge, was du anschaust, speichere in der Watchlist oder in benutzerdefinierten Listen und halte deine Bibliothek mit Trakt synchron.</string>
     <string name="trakt_connected_as">Verbunden als %1$s</string>
     <string name="trakt_account_login">Kontoanmeldung</string>
-    <string name="trakt_awaiting_instruction">Gehen Sie zu trakt.tv/activate und geben Sie diesen Code ein:</string>
+    <string name="trakt_awaiting_instruction">Geh auf trakt.tv/activate und gib diesen Code ein:</string>
     <string name="trakt_waiting_approval">Warten auf Genehmigung…</string>
     <string name="qr_login_approved">Anmeldung genehmigt. Anmeldung wird abgeschlossen…</string>
-    <string name="qr_login_pending">Warten auf Genehmigung auf Ihrem Smartphone…</string>
-    <string name="qr_login_expired">QR-Anmeldung abgelaufen. Generieren Sie einen neuen Code.</string>
+    <string name="qr_login_pending">Warte auf die Bestätigung am Handy …</string>
+    <string name="qr_login_expired">Die Anmeldung per QR-Code ist abgelaufen. Erstelle einen neuen Code.</string>
     <string name="qr_login_preparing">QR-Login wird vorbereitet...</string>
     <string name="qr_login_device_auth_failed">Geräteauthentifizierung fehlgeschlagen</string>
     <string name="qr_login_scan_prompt">QR-Code scannen und am Smartphone einloggen</string>
@@ -925,12 +925,12 @@
     <string name="qr_login_exchange_failed">QR-Login konnte nicht abgeschlossen werden</string>
     <string name="trakt_code_expires">Der Code läuft in %1$s ab</string>
     <string name="trakt_token_refreshes">Trakt-Zugriffstoken wird in %1$s aktualisiert</string>
-    <string name="trakt_login_instruction">Drücken Sie auf „Anmelden“, um die Trakt-Geräteauthentifizierung zu starten. Hier wird ein QR-Code angezeigt.</string>
+    <string name="trakt_login_instruction">Drücke auf „Anmelden“, dann erscheint hier ein QR-Code für Trakt.</string>
     <string name="trakt_missing_credentials">TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET fehlt in local.properties.</string>
     <string name="trakt_watch_progress_title">Fortschritt anzeigen</string>
-    <string name="trakt_watch_progress_subtitle">Wählen Sie die Fortschrittsquelle für „Weiterschauen”</string>
+    <string name="trakt_watch_progress_subtitle">Woher der Stand für „Weiterschauen“ kommt</string>
     <string name="trakt_watch_progress_dialog_title">Fortschritt anzeigen</string>
-    <string name="trakt_watch_progress_dialog_subtitle">Wählen Sie aus, ob zum Fortsetzen und Weitersehen Trakt oder Nuvio Sync verwendet werden soll, während Trakt Scrobbling aktiv bleibt.</string>
+    <string name="trakt_watch_progress_dialog_subtitle">Wähle, ob der Stand von Trakt oder Nuvio Sync kommt. Bei Trakt wird weiter mitgeschrieben.</string>
     <string name="trakt_watch_progress_source_trakt">Trakt</string>
     <string name="trakt_watch_progress_source_nuvio">Nuvio Synchron</string>
     <string name="trakt_library_source_title">Bibliothek-Quellen</string>
@@ -972,14 +972,14 @@
     <string name="trakt_stat_watched_hours">Gesehene Stunden</string>
     <string name="trakt_disconnect">Trennen</string>
     <string name="trakt_disconnect_title">Trakt trennen?</string>
-    <string name="trakt_disconnect_subtitle">Dadurch wird Ihr Trakt-Konto von Archi OS getrennt.</string>
+    <string name="trakt_disconnect_subtitle">Damit wird dein Trakt-Konto von Archi OS getrennt.</string>
     <string name="trakt_login">Anmelden</string>
     <string name="trakt_retry">Wiederholen</string>
     <string name="trakt_back">Zurück</string>
     <string name="trakt_cw_window_title">Fenster „Weiter ansehen”</string>
-    <string name="trakt_cw_window_subtitle">Wählen Sie aus, wie viele Trakt-Aktivitäten in „Weiter ansehen” angezeigt werden sollen.</string>
+    <string name="trakt_cw_window_subtitle">Wähle, wie weit „Weiterschauen“ bei Trakt zurückgeht.</string>
     <string name="trakt_unaired_dialog_title">Noch nicht ausgestrahlte nächste Episoden</string>
-    <string name="trakt_unaired_dialog_subtitle">Wählen Sie aus, ob „Weiter ansehen” kommende Episoden vor ihrer Veröffentlichung enthalten soll.</string>
+    <string name="trakt_unaired_dialog_subtitle">Zeigt in „Weiterschauen“ auch kommende Folgen, bevor sie erscheinen.</string>
     <string name="trakt_show_unaired">Nicht ausgestrahlte Episoden anzeigen</string>
     <string name="trakt_hide_unaired">Nicht ausgestrahlte Episoden ausblenden</string>
     <string name="trakt_all_history">Gesamter Verlauf</string>
@@ -1018,8 +1018,8 @@
     <string name="profile_subtitle">Benutzerprofile für dieses Konto verwalten</string>
     <string name="profile_manage_button">Profile verwalten</string>
     <string name="profile_manage_title">Profile verwalten</string>
-    <string name="profile_manage_subtitle">Wählen Sie ein Profil aus, um es zu bearbeiten, zu wechseln oder ein neues zu erstellen</string>
-    <string name="profile_manage_hint">Wählen Sie ein Profil aus, das Sie verwalten möchten</string>
+    <string name="profile_manage_subtitle">Wähle ein Profil zum Bearbeiten oder Wechseln, oder erstelle ein neues</string>
+    <string name="profile_manage_hint">Wähle ein Profil zum Verwalten</string>
     <string name="profile_primary_label">Primär</string>
     <string name="profile_shares_primary">Teilt %1$s des Primärprofils</string>
     <string name="profile_edit_label">Bearbeiten</string>
@@ -1104,20 +1104,20 @@
     <string name="addon_error_invalid_url">Gültige Add-on URL eingeben</string>
     <string name="addon_error_invalid_scheme">Add-on URL  muss mit http oder https beginnen</string>
     <string name="addon_installed_section">Installiert</string>
-    <string name="addon_empty">Keine Add-ons installiert. Fügen Sie eines hinzu, um zu beginnen. </string>
+    <string name="addon_empty">Noch keine Add-ons. Füge eines hinzu, um zu beginnen.</string>
     <string name="addon_remove">Entfernen</string>
     <string name="addon_manage_from_phone_title">Mit Smartphone verwalten</string>
-    <string name="addon_manage_from_phone_subtitle">Scannen Sie einen QR-Code, um Add-ons und Home-Kataloge von Ihrem Smartphone aus zu verwalten</string>
+    <string name="addon_manage_from_phone_subtitle">Scanne den QR-Code, um Add-ons und Kataloge am Handy zu verwalten</string>
     <string name="addon_manage_addons_only_from_phone_subtitle">Scanne einen QR-Code um Add-Ons über dein Smartphone zu installieren oder zu löschen</string>
     <string name="addon_manage_collections_from_phone_subtitle">Scanne einen QR-Code um Sammlungen über dein Smartphone zu verwalten</string>
     <string name="addon_reorder_title">Home-Kataloge neu anordnen</string>
     <string name="addon_reorder_subtitle">Steuert die Reihenfolge der Katalogzeilen auf der Startseite (klassisch + modern + Raster)</string>
-    <string name="addon_qr_scan_instruction">Mit Ihrem Smartphone scannen, um Add-ons und Kataloge zu verwalten</string>
+    <string name="addon_qr_scan_instruction">Mit dem Handy scannen, um Add-ons und Kataloge zu verwalten</string>
     <string name="addon_qr_addons_only_scan_instruction">Mit deinem Smartphone scannen, um Add-Ons zu installieren oder zu löschen</string>
     <string name="addon_qr_collections_scan_instruction">Mit deinem Smartphone scannen, um Sammlungen zu verwalten</string>
     <string name="addon_qr_close">Schließen</string>
     <string name="addon_confirm_title">Änderungen an Add-ons und Katalogen bestätigen</string>
-    <string name="addon_confirm_subtitle">Die folgenden Änderungen wurden von Ihrem Smartphone aus vorgenommen:</string>
+    <string name="addon_confirm_subtitle">Diese Änderungen kommen von deinem Handy:</string>
     <string name="addon_confirm_added">Hinzugefügt:</string>
     <string name="addon_confirm_removed">Entfernt:</string>
     <string name="addon_confirm_catalog_reordered">Katalogreihenfolge wurde geändert</string>
@@ -1146,7 +1146,7 @@
     <!-- StreamScreen -->
     <string name="stream_retry">Wiederholen</string>
     <string name="stream_no_streams">Keine Streams gefunden</string>
-    <string name="stream_no_streams_hint">Versuchen Sie, weitere Add-ons zu installieren, um Streams zu finden</string>
+    <string name="stream_no_streams_hint">Installiere weitere Add-ons, um mehr Quellen zu finden</string>
     <string name="stream_finding_source">Suche nach Stream-Quelle</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
@@ -1157,7 +1157,7 @@
     <string name="settings_p2p_title">P2P-Streaming</string>
     <string name="settings_p2p_subtitle">Peer-to-Peer-Streams (Torrent) zulassen</string>
     <string name="settings_p2p_hide_stats_title">Torrent-Statistiken ausblenden</string>
-    <string name="settings_p2p_hide_stats_subtitle">Blenden Sie Puffer, Seeds, Peers und Download-Geschwindigkeit während des Ladens und der Wiedergabe aus</string>
+    <string name="settings_p2p_hide_stats_subtitle">Blendet Puffer, Nutzerzahlen und Tempo beim Laden und Abspielen aus</string>
     <string name="p2p_download_title">Downloading P2P Engine</string>
     <string name="p2p_download_subtitle">This is a one-time download required for P2P streaming.</string>
     <string name="stream_type_external">Extern</string>
@@ -1318,7 +1318,7 @@
     <string name="panel_failed_load_episodes">Episoden konnten nicht geladen werden</string>
 
     <!-- PauseOverlay -->
-    <string name="pause_you_are_watching">Sie sehen gerade</string>
+    <string name="pause_you_are_watching">Du schaust gerade</string>
     <string name="pause_cast_label">Besetzung</string>
     <string name="pause_back_to_details">Zurück zu den Details</string>
     <string name="pause_as_character">als %1$s</string>
@@ -1351,16 +1351,16 @@
 
 
     <!-- SearchScreen -->
-    <string name="search_keyboard_hint">Drücken Sie auf der Tastatur auf „Fertig“, um die Suche zu starten</string>
+    <string name="search_keyboard_hint">Drücke auf der Tastatur auf „Fertig“, um zu suchen</string>
     <string name="search_placeholder">Filme und Serien suchen</string>
     <string name="search_start_title">Suche starten</string>
-    <string name="search_start_subtitle">Geben Sie mindestens 2 Zeichen ein</string>
-    <string name="search_start_subtitle_no_discover">Entdecken ist deaktiviert. Geben Sie mindestens 2 Zeichen ein</string>
+    <string name="search_start_subtitle">Gib mindestens 2 Zeichen ein</string>
+    <string name="search_start_subtitle_no_discover">Entdecken ist aus. Gib mindestens 2 Zeichen ein</string>
     <string name="search_recent_title">Letzte Suchbegriffe</string>
     <string name="search_recent_clear">Verlauf löschen</string>
-    <string name="search_voice_no_speech">Keine Sprache erkannt. Versuchen Sie es erneut.</string>
+    <string name="search_voice_no_speech">Nichts verstanden. Versuche es noch einmal.</string>
     <string name="search_voice_mic_permission">Für die Sprachsuche ist eine Mikrofonberechtigung erforderlich.</string>
-    <string name="search_voice_failed">Die Spracherkennung ist fehlgeschlagen. Versuchen Sie es erneut.</string>
+    <string name="search_voice_failed">Die Spracherkennung hat nicht geklappt. Versuche es noch einmal.</string>
     <string name="search_voice_unavailable">Die Sprachsuche ist auf diesem Gerät nicht verfügbar.</string>
 
     <!-- LibraryScreen -->
@@ -1432,10 +1432,10 @@
 
     <!-- AccountSettingsContent -->
     <string name="account_loading">Wird geladen\u2026</string>
-    <string name="account_sync_description">Synchronisieren Sie Ihre Bibliothek, den Fortschritt, Add-ons und Plugins auf allen Geräten.</string>
-    <string name="account_sync_restart_note">Die Synchronisierung erfolgt nicht in Echtzeit auf allen aktiven Geräten. Starten Sie dieses Gerät nach der Anmeldung neu, um Änderungen zu übernehmen, die an anderer Stelle vorgenommen wurden.</string>
+    <string name="account_sync_description">Hält Bibliothek, Stand, Add-ons und Plugins auf allen Geräten gleich.</string>
+    <string name="account_sync_restart_note">Änderungen erscheinen nicht sofort auf allen Geräten. Starte dieses Gerät nach dem Anmelden neu, um den neuesten Stand zu holen.</string>
     <string name="account_signin_qr_title">Mit QR anmelden</string>
-    <string name="account_signin_qr_subtitle">Scannen Sie einen QR-Code und schließen Sie die E-Mail-Anmeldung auf Ihrem Smartphone ab</string>
+    <string name="account_signin_qr_subtitle">Scanne den QR-Code und melde dich am Handy an</string>
     <string name="account_signed_in_label">Angemeldet</string>
     <string name="account_total_label">Gesamt</string>
     <string name="account_loading_sync">Synchronisierungsdaten werden geladen\u2026</string>
@@ -1443,7 +1443,7 @@
 
     <!-- AuthSignInScreen -->
     <string name="auth_signin_title">Anmelden</string>
-    <string name="auth_signin_tv_disabled">Die Eingabe von E-Mail-Adresse/Passwort auf dem Fernseher ist deaktiviert. Fahren Sie mit der QR-Anmeldung fort.</string>
+    <string name="auth_signin_tv_disabled">Am Fernseher kannst du kein Passwort eintippen. Melde dich per QR-Code an.</string>
     <string name="auth_signin_qr_btn">Mit QR fortfahren</string>
 
     <!-- AuthQrSignInScreen -->
@@ -1455,27 +1455,27 @@
     <string name="auth_qr_code_display">Code: %1$s</string>
     <string name="auth_qr_refresh">QR-Code aktualisieren</string>
     <string name="auth_qr_continue_without_account">Ohne Konto fortfahren</string>
-    <string name="auth_qr_connected">Ihr Konto ist auf diesem Fernseher verbunden.</string>
-    <string name="auth_qr_synced_data">Ihre synchronisierten Daten</string>
+    <string name="auth_qr_connected">Dein Konto ist auf diesem Fernseher verbunden.</string>
+    <string name="auth_qr_synced_data">Deine abgeglichenen Daten</string>
     <string name="auth_qr_generating">QR-Code wird generiert\u2026</string>
-    <string name="auth_qr_unavailable">QR nicht verfügbar. Aktualisieren Sie, um es erneut zu versuchen.</string>
+    <string name="auth_qr_unavailable">Kein QR-Code. Aktualisiere, um es noch einmal zu versuchen.</string>
     <string name="auth_qr_please_wait">Bitte warten\u2026</string>
     <string name="auth_qr_continue">Weiter</string>
     <string name="auth_qr_back">Zurück</string>
 
     <!-- SyncCodeGenerateScreen -->
     <string name="sync_generate_title">Synchronisierungscode generieren</string>
-    <string name="sync_generate_subtitle">Erstellen Sie eine PIN, um Ihren Sync-Code zu schützen. Geben Sie den Code an Ihre anderen Geräte weiter.</string>
-    <string name="sync_generate_code_label">Ihr Synchronisierungscode</string>
-    <string name="sync_generate_instruction">Geben Sie diesen Code und Ihre PIN auf Ihrem anderen Gerät ein, um die Geräte zu verbinden.</string>
+    <string name="sync_generate_subtitle">Erstelle eine PIN zum Schutz deines Codes. Gib den Code dann auf deinen anderen Geräten ein.</string>
+    <string name="sync_generate_code_label">Dein Code zum Abgleichen</string>
+    <string name="sync_generate_instruction">Gib diesen Code und deine PIN auf dem anderen Gerät ein.</string>
     <string name="sync_generate_done">Fertig</string>
-    <string name="sync_generate_pin_label">Wählen Sie eine PIN (4–8 Zeichen)</string>
+    <string name="sync_generate_pin_label">Wähle eine PIN (4 bis 8 Zeichen)</string>
     <string name="sync_generate_pin_placeholder">PIN eingeben</string>
 
     <!-- SyncCodeClaimScreen -->
     <string name="sync_claim_title">Gerät verbinden</string>
-    <string name="sync_claim_subtitle">Geben Sie den Synchronisierungscode und die PIN Ihres anderen Geräts ein, um dieses Gerät zu verbinden.</string>
-    <string name="sync_claim_success">Gerät erfolgreich verbunden! Ihre Add-ons und Plugins werden nun synchronisiert.</string>
+    <string name="sync_claim_subtitle">Gib Code und PIN deines anderen Geräts ein, um dieses zu verbinden.</string>
+    <string name="sync_claim_success">Verbunden! Deine Add-ons und Plugins werden jetzt abgeglichen.</string>
     <string name="sync_claim_done">Fertig</string>
     <string name="sync_claim_code_label">Synchronisierungscode</string>
     <string name="sync_claim_code_placeholder">XXXX-XXXX-XXXX-XXXX-XXXX</string>
@@ -1488,18 +1488,18 @@
     <string name="plugin_providers_section">Anbieter (%1$d)</string>
     <string name="plugin_title">Plugins</string>
     <string name="plugin_subtitle">Lokale Scraper und Anbieter verwalten</string>
-    <string name="plugin_enable_plugins_title">Aktivieren Sie Plugin-Anbieter weltweit</string>
+    <string name="plugin_enable_plugins_title">Plugins überall einschalten</string>
     <string name="plugin_enable_plugins_subtitle">Plugins bei der Suche nach Quellen nutzen</string>
-    <string name="plugin_group_by_repository_title">Gruppieren Sie Plugin-Anbieter nach Repository</string>
+    <string name="plugin_group_by_repository_title">Plugins nach Paketquelle ordnen</string>
     <string name="plugin_group_by_repository_subtitle">Zeigt bei den Quellen einen Anbieter pro Paketquelle statt jede einzeln</string>
     <string name="plugin_add_repository">Repository hinzufügen</string>
     <string name="plugin_add_btn">Hinzufügen</string>
     <string name="plugin_manage_from_phone_title">Über das Smartphone verwalten</string>
-    <string name="plugin_manage_from_phone_subtitle">QR-Code scannen, um Repositorys über Ihr Smartphone hinzuzufügen oder zu entfernen</string>
-    <string name="plugin_qr_instruction">Mit Ihrem Smartphone scannen, um Repositorys zu verwalten</string>
+    <string name="plugin_manage_from_phone_subtitle">QR-Code scannen, um Paketquellen am Handy zu verwalten</string>
+    <string name="plugin_qr_instruction">Mit dem Handy scannen, um Paketquellen zu verwalten</string>
     <string name="plugin_qr_close">Schließen</string>
     <string name="plugin_confirm_title">Änderungen am Repository bestätigen</string>
-    <string name="plugin_confirm_subtitle">Die folgenden Änderungen wurden von Ihrem Smartphone aus vorgenommen:</string>
+    <string name="plugin_confirm_subtitle">Diese Änderungen kommen von deinem Handy:</string>
     <string name="plugin_confirm_added">Hinzugefügt:</string>
     <string name="plugin_confirm_removed">Entfernt:</string>
     <string name="plugin_confirm_no_changes">Keine Änderungen festgestellt</string>
@@ -1519,7 +1519,7 @@
 
     <!-- ProfileSelectionScreen -->
     <string name="profile_selection_title">Wer schaut?</string>
-    <string name="profile_selection_subtitle">Wählen Sie ein Profil aus, um fortzufahren</string>
+    <string name="profile_selection_subtitle">Wähle ein Profil, um fortzufahren</string>
     <string name="profile_selection_hint">Zum Verwalten des Profils gedrückt halten</string>
     <string name="profile_selection_empty">Keine Profile gefunden</string>
     <string name="profile_selection_primary_badge">PRIMÄR</string>
@@ -1540,11 +1540,11 @@
     <!-- CatalogSeeAllScreen -->
     <string name="catalog_see_all_from">von %1$s</string>
     <string name="catalog_see_all_empty_title">Keine Artikel verfügbar</string>
-    <string name="catalog_see_all_empty_subtitle">Versuchen Sie es mit einem anderen Katalog oder schauen Sie später noch einmal vorbei</string>
+    <string name="catalog_see_all_empty_subtitle">Versuche einen anderen Katalog oder schau später wieder vorbei</string>
 
     <!-- LayoutSelectionScreen -->
     <string name="layout_selection_welcome">Willkommen bei Archi OS</string>
-    <string name="layout_selection_subtitle">Wählen Sie Ihr Startbildschirm-Layout aus</string>
+    <string name="layout_selection_subtitle">Wähle den Aufbau deiner Startseite</string>
     <string name="layout_selection_continue">Weiter</string>
 
     <!-- UpdatePromptDialog -->
@@ -1555,9 +1555,9 @@
     <string name="update_unknown_sources">Installationen aus unbekannten Quellen zulassen, um fortzufahren.</string>
     <!-- AccountScreen -->
     <string name="account_title">Konto</string>
-    <string name="account_sign_in_description">Melden Sie sich an, um Ihre Bibliothek, Ihren Fortschritt, Add-ons und Plugins auf allen Geräten zu synchronisieren. Die Bibliothekssynchronisierung verwendet Nuvio Sync, wenn Trakt nicht verbunden ist, und der Fortschritt kann entweder mit Trakt oder Nuvio Sync angezeigt werden.</string>
+    <string name="account_sign_in_description">Melde dich an, um Bibliothek, Stand, Add-ons und Plugins auf allen Geräten gleich zu haben. Ohne Trakt gleicht Nuvio Sync die Bibliothek ab, dein Stand kann von Trakt oder Nuvio Sync kommen.</string>
     <string name="account_sync_code_title">Synchronisierungscode</string>
-    <string name="account_sync_code_description">Synchronisieren Sie Geräte, ohne ein Konto zu erstellen.</string>
+    <string name="account_sync_code_description">Geräte ohne Konto abgleichen.</string>
     <string name="account_linked_devices">Verbundene Geräte (%1$d)</string>
     <string name="account_no_linked_devices">Keine verknüpften Geräte</string>
     <string name="account_unlink">Verknüpfung aufheben</string>
@@ -1578,9 +1578,9 @@
     <string name="discover_select_catalog">Auswählen</string>
     <string name="discover_genre_default">Standard</string>
     <string name="discover_empty_no_catalog_title">Katalog auswählen</string>
-    <string name="discover_empty_no_catalog_subtitle">Wählen Sie einen Entdeckungskatalog zum Durchsuchen aus</string>
+    <string name="discover_empty_no_catalog_subtitle">Wähle einen Katalog zum Stöbern</string>
     <string name="discover_empty_no_content_title">Kein Inhalt gefunden</string>
-    <string name="discover_empty_no_content_subtitle">Versuchen Sie es mit einem anderen Genre oder Katalog</string>
+    <string name="discover_empty_no_content_subtitle">Versuche ein anderes Genre oder einen anderen Katalog</string>
 
     <!-- AddonManagerScreen -->
     <string name="addon_confirm_total_addons">Gesamtzahl der Add-ons: %1$d</string>
@@ -1592,7 +1592,7 @@
     <string name="plugin_providers_count">%1$d Anbieter</string>
     <string name="plugin_enabled">Aktiviert</string>
     <string name="plugin_disabled">Deaktiviert</string>
-    <string name="plugin_no_repos">Es wurden noch keine Repositorys hinzugefügt.\nFügen Sie ein Repository hinzu, um zu beginnen.</string>
+    <string name="plugin_no_repos">Noch keine Paketquellen.\nFüge eine hinzu, um zu beginnen.</string>
 
     <!-- ProfileSettingsContent -->
     <string name="profile_edit_title_id">Profil bearbeiten %1$d</string>
@@ -1955,8 +1955,8 @@
     <string name="collections_editor_trakt_likes_count">%1$d Likes</string>
     <string name="collections_editor_error_valid_tmdb_id_or_url">Gib eine gültige TMDB-Nummer oder Adresse ein</string>
     <string name="collections_editor_error_load_tmdb_source">Die TMDB-Quelle konnte nicht geladen werden</string>
-    <string name="collections_editor_error_trakt_list_id_or_url">Geben Sie eine Trakt Listen-ID oder URL ein</string>
-    <string name="collections_editor_error_trakt_list_name_id_or_url">Geben Sie einen Trakt-Listennamen, eine URL oder eine ID ein</string>
+    <string name="collections_editor_error_trakt_list_id_or_url">Gib eine Nummer oder Adresse einer Trakt-Liste ein</string>
+    <string name="collections_editor_error_trakt_list_name_id_or_url">Gib einen Listennamen, eine Adresse oder eine Nummer von Trakt ein</string>
     <string name="collections_editor_error_load_trakt_list">Die Trakt-Liste konnte nicht geladen werden</string>
     <string name="collections_editor_error_load_trakt_lists">Trakt-Listen konnten nicht geladen werden</string>
     <string name="collections_editor_error_search_trakt_lists">Trakt-Listen konnten nicht durchsucht werden</string>
@@ -2266,19 +2266,19 @@
     <string name="music_party_channel_name">"Musikparty"</string>
     <string name="cw_episodes_left">"%1$d EP übrig"</string>
     <string name="about_send_debug_report">"Debug-Bericht senden"</string>
-    <string name="about_send_debug_report_subtitle">"Senden Sie App-, Add-on- und Wiedergabedetails an den Entwickler"</string>
+    <string name="about_send_debug_report_subtitle">Angaben zu App, Add-ons und Wiedergabe an den Entwickler senden</string>
     <string name="debug_report_dialog_title">"Debug-Bericht senden?"</string>
-    <string name="debug_report_dialog_subtitle">"Helfen Sie dem Entwickler, Probleme auf Ihrem Gerät aufzuspüren"</string>
-    <string name="debug_report_dialog_body">"Der Bericht enthält Ihre App-Version, Ihr Gerätemodell, aktivierte Add-On-Namen, aktuelle Protokolle und die letzten Wiedergabedetails. Anmeldetokens, Add-on-Links und persönliche Informationen werden vor dem Senden entfernt."</string>
+    <string name="debug_report_dialog_subtitle">Hilft dem Entwickler, Fehler auf deinem Gerät zu finden</string>
+    <string name="debug_report_dialog_body">Der Bericht enthält App-Version, Gerätemodell, Namen der Add-ons, letzte Protokolle und Angaben zur letzten Wiedergabe. Anmeldungen, Add-on-Links und Persönliches werden vorher entfernt.</string>
     <string name="debug_report_sending_title">"Bericht wird gesendet..."</string>
     <string name="debug_report_sending_subtitle">"Dies kann einige Sekunden dauern"</string>
-    <string name="debug_report_sending_body">"Lassen Sie die App geöffnet, bis der Bericht gesendet wurde."</string>
+    <string name="debug_report_sending_body">Lass die App offen, bis der Bericht gesendet ist.</string>
     <string name="debug_report_sent_title">"Bericht gesendet"</string>
     <string name="debug_report_sent_subtitle">"Danke – der Entwickler kann sich jetzt darum kümmern"</string>
-    <string name="debug_report_sent_body">"Berichts-ID: %1$s\n\nGeben Sie diese ID an, wenn Sie den Support kontaktieren."</string>
+    <string name="debug_report_sent_body">Nummer des Berichts: %1$s\n\nNenne sie, wenn du dich an den Support wendest.</string>
     <string name="debug_report_failed_title">"Bericht konnte nicht gesendet werden"</string>
     <string name="debug_report_failed_subtitle">"Der Bericht wurde nicht hochgeladen"</string>
-    <string name="debug_report_failed_body">"%1$s\n\nÜberprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut."</string>
+    <string name="debug_report_failed_body">%1$s\n\nPrüfe deine Internetverbindung und versuche es noch einmal.</string>
     <string name="debug_report_action_send">"Bericht senden"</string>
     <string name="debug_report_action_try_again">Erneut versuchen</string>
     <string name="debug_report_action_close">"Schließen"</string>
@@ -2295,54 +2295,54 @@
     <string name="playback_seek_preview">"Vorschau der Suchleiste (experimentell)"</string>
     <string name="playback_seek_preview_sub">"Beim Scrubben wird über der Suchleiste ein Miniaturbild angezeigt. Geräte der unteren Preisklasse können einfrieren oder stottern, wenn diese Funktion aktiviert ist."</string>
     <string name="playback_info">"Wiedergabeinformationen"</string>
-    <string name="playback_info_sub">"Zeigen Sie Auflösung, Codec und Geschwindigkeit über dem Titel an, während die Steuerelemente sichtbar sind."</string>
+    <string name="playback_info_sub">Zeigt Auflösung, Codec und Tempo über dem Titel, solange die Bedienung sichtbar ist.</string>
     <string name="playback_visible_buttons">"Sichtbare Knöpfe"</string>
-    <string name="playback_visible_buttons_sub">"Wählen Sie aus, welche Schaltflächen in den Player-Steuerelementen angezeigt werden. Das Spiel bleibt immer sichtbar."</string>
+    <string name="playback_visible_buttons_sub">Wähle, welche Knöpfe der Player zeigt. „Abspielen“ bleibt immer.</string>
     <string name="playback_visible_buttons_value">"%1$d von %2$d"</string>
     <string name="playback_buttons_dialog_title">"Spielertasten"</string>
-    <string name="playback_buttons_dialog_sub">"Wählen Sie die anzuzeigenden Schaltflächen aus. Das Spiel bleibt immer sichtbar."</string>
+    <string name="playback_buttons_dialog_sub">Wähle die Knöpfe, die du willst. „Abspielen“ bleibt immer.</string>
     <string name="playback_engine_vlc">"VLC (experimentell)"</string>
     <string name="playback_engine_vlc_desc">"libVLC für Filme, Serien und Add-on-Streams. OneTube und Live TV nutzen eigene Player."</string>
     <string name="sub_outline_width">"Umrissbreite"</string>
     <string name="layout_cw_episode_count">"Verbleibende Episoden anzeigen"</string>
-    <string name="layout_cw_episode_count_sub">"Zeigen Sie auf den Karten „Weiter ansehen“ an, wie viele Episoden noch übrig sind."</string>
+    <string name="layout_cw_episode_count_sub">Zeigt in „Weiterschauen“, wie viele Folgen noch übrig sind.</string>
     <string name="action_select_all">"Alles auswählen"</string>
     <string name="addon_tracking_consent_title">"Tracking-Addon"</string>
-    <string name="addon_tracking_consent_body">"%1$s ist ein Tracking-Addon. Archi OS sendet ihm Ihre Aktivität: was Sie mit der Wiedergabeposition abspielen, pausieren und stoppen, was Sie zu Ihrer Bibliothek hinzufügen oder daraus entfernen und was Sie als angesehen oder nicht angesehen markieren. Diese Daten verlassen Archi OS und werden vom Entwickler des Add-ons und dem Dienst, mit dem es eine Verbindung herstellt, verarbeitet."</string>
+    <string name="addon_tracking_consent_body">%1$s ist ein Add-on zum Mitschreiben. Archi OS schickt ihm, was du tust: was du abspielst, anhältst und stoppst, wo du gerade bist, was du zur Bibliothek hinzufügst oder entfernst und was du als gesehen markierst. Diese Daten verlassen Archi OS und liegen dann beim Entwickler des Add-ons und dem Dienst dahinter.</string>
     <string name="addon_tracking_consent_checkbox">"Ich bin damit einverstanden, meine Watch-Aktivitäten und meine Bibliothek mit diesem Add-on zu teilen"</string>
     <string name="addon_tracking_consent_checked">"Geprüft"</string>
     <string name="addon_tracking_consent_unchecked">"Nicht geprüft"</string>
     <string name="addon_tracking_consent_cancel">"Stornieren"</string>
     <string name="addon_tracking_consent_install">"Installieren"</string>
     <string name="library_empty_title">"Keine anzuzeigenden Elemente vorhanden"</string>
-    <string name="library_empty_local_hint">"Ändern Sie Ihre Filter oder beginnen Sie mit dem Speichern Ihrer Favoriten, um sie hier anzuzeigen"</string>
-    <string name="library_empty_trakt_hint">"Ändern Sie Ihre Filter oder verwenden Sie + in den Details, um Artikel zur Beobachtungsliste oder Listen hinzuzufügen"</string>
-    <string name="library_empty_simkl_hint">"Ändern Sie Ihre Filter oder verwenden Sie + in den Details, um Artikel zu einem Simkl-Status hinzuzufügen"</string>
+    <string name="library_empty_local_hint">Ändere deine Filter oder speichere Lieblinge, dann erscheinen sie hier</string>
+    <string name="library_empty_trakt_hint">Ändere deine Filter oder füge Titel in den Details mit + zu Merkliste oder Listen hinzu</string>
+    <string name="library_empty_simkl_hint">Ändere deine Filter oder gib Titeln in den Details mit + einen Simkl-Status</string>
     <string name="update_later">"Später"</string>
     <string name="update_download_now">"Jetzt herunterladen"</string>
-    <string name="update_new_version_message">"Eine neue Version ist fertig. Laden Sie es jetzt herunter oder wählen Sie „Später“."</string>
+    <string name="update_new_version_message">Eine neue Version ist da. Lade sie jetzt oder wähle „Später“.</string>
     <string name="update_installed_title">"Archi OS aktualisiert"</string>
     <string name="update_installed_message">"Dieses Gerät ist jetzt auf der neuesten Version."</string>
-    <string name="profile_insights_title">"Ihre Anzeige"</string>
+    <string name="profile_insights_title">Dein Bildschirm</string>
     <string name="profile_insights_subtitle">"Ein Blick darauf, was dieses Profil gesehen hat."</string>
-    <string name="profile_insights_continue">"Schauen Sie weiter"</string>
+    <string name="profile_insights_continue">Weiterschauen</string>
     <string name="profile_insights_started">"Titel gestartet"</string>
     <string name="profile_insights_movies">"Filme angeschaut"</string>
     <string name="profile_insights_episodes">"Gesehene Episoden"</string>
     <string name="profile_insights_series">"Serie gesehen"</string>
-    <string name="profile_insights_library">"In Ihrer Bibliothek"</string>
+    <string name="profile_insights_library">In deiner Bibliothek</string>
     <string name="profile_insights_top_series">"Meistgesehen: %1$s"</string>
     <string name="profile_insights_episode_count">"%1$d Folgen"</string>
     <string name="profile_insights_latest">"Letzte"</string>
     <string name="whats_new_title">"Was ist neu"</string>
-    <string name="player_error_decoder_message">"Der Videodecoder dieses Fernsehers konnte diesen Stream nicht wiedergeben (%1$s). Versuchen Sie es mit einer anderen Quelle oder verwenden Sie den MPV-Player, falls verfügbar."</string>
+    <string name="player_error_decoder_message">Dieser Fernseher konnte das Video nicht abspielen (%1$s). Versuche eine andere Quelle oder den MPV-Player.</string>
     <string name="on_demand_continue_watching">"Weiter ansehen · On Demand"</string>
     <string name="iptv_settings_continue_watching_on_home">Weiterschauen auf Start</string>
-    <string name="iptv_settings_show_on_demand_titles_you_started">"Zeigen Sie die On-Demand-Titel, die Sie gestartet haben, nacheinander auf dem Startbildschirm von Nuvio an."</string>
-    <string name="on_demand_continue_unavailable">"Dieser Titel befindet sich nicht mehr im On-Demand-Katalog Ihres Anbieters."</string>
-    <string name="about_update_optimize_install_title">"Optimieren Sie Updates während der Installation"</string>
-    <string name="about_update_optimize_install_subtitle">"Schnellerer erster Start nach einem Update, aber die App wird während der Installation etwa eine Minute lang geschlossen. Deaktivieren Sie diese Option, um stattdessen den Installationsbildschirm von Android zu verwenden"</string>
-    <string name="update_ready_closes">"Download abgeschlossen. Die App wird während der Installation des Updates geschlossen, was eine Minute dauern kann. Öffnen Sie es anschließend erneut."</string>
+    <string name="iptv_settings_show_on_demand_titles_you_started">Zeigt auf der Startseite die On-Demand-Titel, die du begonnen hast.</string>
+    <string name="on_demand_continue_unavailable">Dieser Titel ist nicht mehr bei deinem Anbieter.</string>
+    <string name="about_update_optimize_install_title">Updates beim Installieren beschleunigen</string>
+    <string name="about_update_optimize_install_subtitle">Der erste Start nach einem Update geht schneller, dafür ist die App beim Installieren etwa eine Minute zu. Aus: der normale Weg von Android</string>
+    <string name="update_ready_closes">Geladen. Die App schließt sich zum Installieren, das kann eine Minute dauern. Öffne sie danach wieder.</string>
     <string name="update_ready_closes_and_reopens">"Download abgeschlossen. Die App wird während der Installation des Updates geschlossen und erneut geöffnet, was eine Minute dauern kann."</string>
     <string name="settings_vpn">VPN</string>
     <string name="settings_home_screen_rows">Startbildschirm-Reihen</string>
@@ -2357,7 +2357,7 @@
     <string name="detail_rewatch_too_soon">Simkl hat dieses erneute Ansehen nicht erfasst: Die Episode wurde vor weniger als 48 Stunden gesehen.</string>
     <string name="detail_rewatch_not_recorded">Simkl hat dieses erneute Ansehen nicht erfasst.</string>
     <string name="playback_unavailable">Wiedergabe nicht verfügbar</string>
-    <string name="playback_unavailable_message">Die Wiedergabe dieses Titels ist mit Ihrer aktuellen Konfiguration nicht verfügbar.</string>
+    <string name="playback_unavailable_message">Dieser Titel lässt sich mit deinen Einstellungen nicht abspielen.</string>
     <string name="detail_more_like_this_powered_by_simkl">Bereitgestellt von Simkl</string>
     <string name="collections_editor_tmdb_without_watch_providers">Ausgeschlossene Streaming-Anbieter-IDs</string>
     <string name="collections_editor_tmdb_without_watch_providers_helper">Titel ausschließen, die bei diesen TMDB-Streaming-Anbieter-IDs in der ausgewählten Region verfügbar sind.</string>
@@ -2372,10 +2372,10 @@
     <string name="theme_color_arctic_blue">Arktisblau</string>
     <string name="theme_color_graphite">Graphit</string>
     <string name="theme_color_custom">Benutzerdefiniert</string>
-    <string name="custom_theme_title">Ihr benutzerdefinierter Farbverlauf</string>
-    <string name="custom_theme_subtitle">Wählen Sie drei Farben für Ihr Design. Farbe auswählen, um sie zu bearbeiten.</string>
-    <string name="custom_theme_solid_title">Ihre benutzerdefinierte Farbe</string>
-    <string name="custom_theme_solid_subtitle">Wählen Sie eine Farbe für Ihr Design.</string>
+    <string name="custom_theme_title">Dein eigener Farbverlauf</string>
+    <string name="custom_theme_subtitle">Wähle drei Farben. Tippe eine an, um sie zu ändern.</string>
+    <string name="custom_theme_solid_title">Deine eigene Farbe</string>
+    <string name="custom_theme_solid_subtitle">Wähle eine Farbe für dein Design.</string>
     <string name="custom_theme_mode_gradient">Farbverlauf</string>
     <string name="custom_theme_mode_solid">Einfarbig</string>
     <string name="custom_theme_color_number">Farbe %1$d</string>
@@ -2404,11 +2404,11 @@
     <string name="series_channel_failed_notice">%1$s konnte nicht als Live-TV-Sender hinzugefügt werden</string>
     <string name="series_channel_no_episodes">%1$s hat keine Episoden, aus denen ein Sender erstellt werden kann</string>
     <string name="appearance_settings_style">Einstellungsstil</string>
-    <string name="appearance_settings_style_subtitle">Wählen Sie, wie die Einstellungsseiten dargestellt werden</string>
+    <string name="appearance_settings_style_subtitle">Wähle, wie die Einstellungen aussehen</string>
     <string name="appearance_launcher_artwork">Launcher-Artwork</string>
-    <string name="appearance_launcher_artwork_subtitle">Wählen Sie, wie Archi OS auf Ihrem TV-Startbildschirm erscheint</string>
+    <string name="appearance_launcher_artwork_subtitle">Wähle, wie Archi OS auf dem Startbildschirm des Fernsehers erscheint</string>
     <string name="ambient_mode_title">Ambient-Modus</string>
-    <string name="ambient_mode_subtitle">Artwork aus Ihren Katalogen anzeigen, während der TV inaktiv ist</string>
+    <string name="ambient_mode_subtitle">Bilder aus deinen Katalogen zeigen, wenn der Fernseher nichts zu tun hat</string>
     <string name="ambient_mode_enabled_subtitle">Den Bildschirm nach einer Zeit ohne Fernbedienungseingabe mit Hintergrundbildern füllen</string>
     <string name="ambient_mode_music_title">Bildschirmschoner bei Musik</string>
     <string name="ambient_mode_music_subtitle">Bildschirmschoner starten lassen, während Musik im Hintergrund läuft</string>
@@ -2449,10 +2449,10 @@
     <string name="about_update_auto_install_notice_title">Nach automatischen Updates benachrichtigen</string>
     <string name="about_update_auto_install_notice_subtitle">Beim nächsten Start nach einem automatischen App-Update ein Banner anzeigen</string>
     <string name="about_update_channel_title">Update-Kanal</string>
-    <string name="about_update_channel_subtitle">Wählen Sie, welche Art von App-Updates Sie erhalten möchten</string>
+    <string name="about_update_channel_subtitle">Wähle, welche Updates du bekommen willst</string>
     <string name="update_channel_stable">Stabil</string>
     <string name="update_channel_beta">Beta</string>
-    <string name="update_channel_dialog_subtitle">Wählen Sie, welche Art von Updates Sie erhalten möchten</string>
+    <string name="update_channel_dialog_subtitle">Wähle, welche Updates du bekommen willst</string>
     <string name="update_channel_stable_description">Für die tägliche Nutzung gedacht.</string>
     <string name="update_channel_beta_description">Frühe Updates, die Fehler enthalten, Funktionen beeinträchtigen oder sich unerwartet verhalten können.</string>
     <string name="support_nuvio_name">Nuvio unterstützen</string>
@@ -2470,11 +2470,11 @@
     <string name="settings_content_discovery_addons_subtitle">Add-ons, Katalogreihenfolge und Sammlungen verwalten</string>
     <string name="settings_content_discovery_plugins_subtitle">Repositorys und Stream-Anbieter verwalten</string>
     <string name="settings_tracking_title">Verfolgung</string>
-    <string name="settings_tracking_description">Tracking-Anbieter verbinden und wählen, welcher Ihre Mediathek und „Weiter ansehen“ speist.</string>
+    <string name="settings_tracking_description">Tracking verbinden und wählen, woher Bibliothek und „Weiterschauen“ kommen.</string>
     <string name="tracking_accounts_title">Konten</string>
     <string name="tracking_accounts_subtitle">Tracking-Dienste verbinden und verwalten</string>
     <string name="tracking_sources_title">Quellen</string>
-    <string name="tracking_sources_subtitle">Wählen Sie, woher Nuvio Ihre Mediathek und Ihren Wiedergabefortschritt liest. Die Wiedergabe wird auf allen verbundenen Diensten gescrobbelt.</string>
+    <string name="tracking_sources_subtitle">Wähle, woher Nuvio Bibliothek und Stand nimmt. Mitgeschrieben wird bei allen verbundenen Diensten.</string>
     <string name="tracking_trakt_features_title">Trakt-Funktionen</string>
     <string name="tracking_trakt_features_subtitle">Trakt-spezifischer Verlauf, Bewertungen und Empfehlungen</string>
     <string name="tracking_simkl_features_title">Simkl-Funktionen</string>
@@ -2497,12 +2497,12 @@
     <string name="settings_tracking_rewatch_semi">Halbautomatisch</string>
     <string name="settings_tracking_rewatch_semi_subtitle">Einmal fragen, bevor eine neue Neuansehsitzung gestartet wird. Sobald sie aktiv ist, werden die restlichen Episoden automatisch erfasst.</string>
     <string name="settings_tracking_rewatch_automatic">Automatisch</string>
-    <string name="settings_tracking_rewatch_automatic_subtitle">Automatisch eine Neuansehsitzung starten und wiederholtes Ansehen erfassen, wenn Sie einen abgeschlossenen Titel erneut wiedergeben.</string>
+    <string name="settings_tracking_rewatch_automatic_subtitle">Beginnt von selbst einen neuen Durchgang, wenn du etwas Fertiges noch einmal schaust.</string>
     <string name="settings_tracking_rewatch_pro_title">Die Erfassung erneuter Ansichten erfordert Simkl PRO oder VIP.</string>
-    <string name="settings_tracking_rewatch_pro_description">Simkl erfasst erneute Ansichten nur für Pro- oder VIP-Konten. Bereits vorhandene Sitzungen in Ihrem Simkl-Konto bleiben bei einer Änderung Ihres Tarifs erhalten.</string>
+    <string name="settings_tracking_rewatch_pro_description">Simkl zählt neue Durchgänge nur bei Pro und VIP. Was dort schon steht, bleibt, auch wenn sich dein Tarif ändert.</string>
     <string name="settings_tracking_rewatch_pro_upgrade">Upgrade</string>
     <string name="settings_tracking_rewatch_pro_not_now">Nicht jetzt</string>
-    <string name="rewatch_prompt_title">Sie haben diesen Titel bereits abgeschlossen.</string>
+    <string name="rewatch_prompt_title">Das hast du schon fertig geschaut.</string>
     <string name="rewatch_prompt_subtitle">Eine Neuansehsitzung auf Simkl starten?</string>
     <string name="rewatch_prompt_confirm">Ja</string>
     <string name="rewatch_prompt_dismiss">Nein</string>
@@ -2512,8 +2512,8 @@
     <string name="tracking_status_connecting">Verbindung wird hergestellt</string>
     <string name="tracking_finish_connection">Verbindungsgenehmigung abschließen</string>
     <string name="tracking_connecting_provider">Verbindung mit %1$s wird hergestellt…</string>
-    <string name="tracking_watch_progress_dialog_subtitle">Wählen Sie den Dienst, den Archi OS für Fortsetzen und „Weiter ansehen“ verwendet. Scrobbling bleibt für alle verbundenen Dienste aktiv.</string>
-    <string name="tracking_library_source_dialog_subtitle">Wählen Sie den Dienst, den Nuvio für Ihre Mediathek verwendet. Die Wiedergabe wird auf allen verbundenen Diensten gescrobbelt.</string>
+    <string name="tracking_watch_progress_dialog_subtitle">Wähle, woher Archi OS den Stand für „Weiterschauen“ nimmt. Mitgeschrieben wird bei allen verbundenen Diensten.</string>
+    <string name="tracking_library_source_dialog_subtitle">Wähle, woher Nuvio deine Bibliothek nimmt. Mitgeschrieben wird bei allen verbundenen Diensten.</string>
     <string name="tracking_trakt_progress_required">Verfügbar, wenn Trakt als Quelle für den Wiedergabefortschritt festgelegt ist</string>
     <string name="trakt_name">Trakt</string>
     <string name="simkl_name">Simkl</string>
@@ -2541,12 +2541,12 @@
     <string name="advanced_playback_issue_reports">Wiedergabeproblem-Berichte</string>
     <string name="advanced_playback_issue_reports_subtitle">Melde-Schaltflächen während der Wiedergabe, bei langem Laden und bei Wiedergabefehlern anzeigen</string>
     <string name="player_report_confirm_title">Wiedergabebericht senden?</string>
-    <string name="player_report_confirm_message">Sendet Diagnosedaten zu dieser Wiedergabe an den Entwickler. Keine Daten aus Ihrem Konto oder Ihre Dateien werden übermittelt.</string>
+    <string name="player_report_confirm_message">Schickt technische Angaben zu dieser Wiedergabe an den Entwickler. Nichts aus deinem Konto und keine Dateien.</string>
     <string name="player_report_confirm_action">"Bericht senden"</string>
     <string name="advanced_player_stats_hud">Wiedergabestatistik-Overlay</string>
     <string name="advanced_player_stats_hud_subtitle">Schaltfläche in den Stream-Infos anzeigen, um während der Wiedergabe Live-Anzeigen für CPU, Speicher, Puffer, Bitrate und Temperatur ein-/auszuschalten</string>
     <string name="sentry_enable_dialog_title">Absturzberichte aktivieren?</string>
-    <string name="sentry_enable_dialog_subtitle">Absturzberichte helfen, gerätespezifische Fehler zu erkennen, ohne dass Sie das Problem mit ADB-Protokollen reproduzieren müssen.</string>
+    <string name="sentry_enable_dialog_subtitle">Absturzberichte helfen, Fehler einzelner Geräte zu finden, ohne dass du Protokolle sammeln musst.</string>
     <string name="sentry_disable_dialog_title">Absturzberichte deaktivieren?</string>
     <string name="sentry_disable_dialog_subtitle">Zukünftige Abstürze und aktuelle ANRs dieses Geräts werden nicht gemeldet. Dadurch lassen sich gerätespezifische Fehler deutlich schwerer beheben.</string>
     <string name="sentry_help_title">Wie es hilft</string>
@@ -2564,8 +2564,8 @@
     <string name="advanced_nuvio_performance_mode_subtitle">Aktiviert leistungsfähigen nativen Allocator, Off-Heap-Speicher und Netzwerkoptimierungen für flüssigere Wiedergabe</string>
     <string name="buffer_device_ram_info">Geräte-RAM: %s</string>
     <string name="buffer_safe_limit_info">Empfohlenes sicheres Limit: %d MB</string>
-    <string name="buffer_safe_status">Sicher: Innerhalb des empfohlenen Limits für Ihr Gerät.</string>
-    <string name="buffer_unsafe_warning">Warnung: Überschreitet das empfohlene sichere Limit (%1$d MB) für Ihr Gerät (%2$s). Kann zu App-Abstürzen führen.</string>
+    <string name="buffer_safe_status">Sicher: innerhalb der empfohlenen Grenze für dein Gerät.</string>
+    <string name="buffer_unsafe_warning">Achtung: Über der empfohlenen Grenze (%1$d MB) für dein Gerät (%2$s). Die App kann abstürzen.</string>
     <string name="buffer_auto_limit_active">Automatisch angepasstes sicheres Limit: %d MB</string>
     <string name="advanced_rgb565">RGB565-Bilddekodierung</string>
     <string name="advanced_rgb565_subtitle">Speichersparende 16-Bit-Farben für geeignete undurchsichtige Bilder verwenden. Eine Änderung startet die App neu.</string>
@@ -2596,11 +2596,11 @@
     <string name="supporter_membership_tier_supporter">Unterstützer</string>
     <string name="supporter_membership_tier_supporter_plus">Unterstützer Plus</string>
     <string name="supporter_membership_connected_title">Patreon ist verbunden</string>
-    <string name="supporter_membership_connected_description">Für dieses Patreon-Konto wurde keine aktive Nuvio-Stufe gefunden. Verfügbare Optionen anzeigen oder nach Änderung Ihrer Patreon-Mitgliedschaft aktualisieren.</string>
+    <string name="supporter_membership_connected_description">Für dieses Patreon-Konto gibt es keine aktive Nuvio-Stufe. Sieh dir die Möglichkeiten an oder aktualisiere nach einer Änderung bei Patreon.</string>
     <string name="supporter_membership_scan_support">Scannen, um die Mitgliedschaft anzuzeigen</string>
-    <string name="supporter_membership_scan_support_description">Öffnen Sie die Seite der Unterstützermitgliedschaft auf Ihrem Smartphone.</string>
+    <string name="supporter_membership_scan_support_description">Öffne die Seite für Unterstützer am Handy.</string>
     <string name="supporter_membership_scan_manage">Scannen, um die Mitgliedschaft zu verwalten</string>
-    <string name="supporter_membership_scan_manage_description">Öffnen Sie die Patreon-Mitgliedschaftseinstellungen auf Ihrem Smartphone.</string>
+    <string name="supporter_membership_scan_manage_description">Öffne die Patreon-Einstellungen am Handy.</string>
     <string name="cd_membership_qr">QR-Code zur Mitgliedschaftsseite</string>
     <string name="supporters_level_supporter">Unterstützer</string>
     <string name="supporters_level_supporter_plus">Unterstützer+</string>
@@ -2609,7 +2609,7 @@
     <string name="playback_section_player_title">Spieler</string>
     <string name="playback_section_player_title_desc">Standard-Player, interne Engine und Fehler-Fallback.</string>
     <string name="playback_section_stream_selection">Stream-Auswahl</string>
-    <string name="playback_section_stream_selection_desc">Wie ein Stream ausgewählt wird, wenn Sie Play drücken.</string>
+    <string name="playback_section_stream_selection_desc">Wie die Quelle gewählt wird, wenn du auf „Abspielen“ drückst.</string>
     <string name="playback_section_up_next">Als Nächstes</string>
     <string name="playback_section_up_next_desc">Automatische Wiedergabe der nächsten Episode und Empfehlungen nach der Wiedergabe.</string>
     <string name="playback_section_skip">Segmente überspringen</string>
@@ -2639,7 +2639,7 @@
     <string name="vod_downloads_section_downloading">Wird heruntergeladen</string>
     <string name="vod_downloads_section_failed">Fehlgeschlagen</string>
     <string name="vod_downloads_section_finished">Abgeschlossen</string>
-    <string name="vod_downloads_empty_queue">Nichts in der Warteschlange. Ihre gespeicherten Downloads befinden sich in der Mediathek.</string>
+    <string name="vod_downloads_empty_queue">Nichts in der Warteschlange. Gespeicherte Downloads stehen in der Bibliothek.</string>
     <string name="vod_downloads_empty">Noch keine Video-Downloads.</string>
     <string name="vod_downloads_cancel">Abbrechen</string>
     <string name="vod_downloads_delete">Löschen</string>
@@ -2647,7 +2647,7 @@
     <string name="vod_downloads_time_left">Noch %1$s</string>
     <string name="vod_downloads_saved_size">Gespeichert · %1$s</string>
     <string name="vod_downloads_failed">Download fehlgeschlagen</string>
-    <string name="vod_download_supported">Wählen Sie, wo diese direkte Videodatei gespeichert werden soll. Downloads sind auf DRM-freie Dateistreams beschränkt; adaptive Playlists und geschützte Quellen werden nicht unterstützt.</string>
+    <string name="vod_download_supported">Wähle, wo dieses Video gespeichert wird. Es gehen nur einfache Dateien ohne Kopierschutz.</string>
     <string name="vod_download_unsupported">Diese Quelle ist keine unterstützte direkte Videodatei. Adaptive Playlists, DRM-geschützte Quellen und eingeschränkte Wiedergaberouten können hier nicht gespeichert werden.</string>
     <string name="vod_download_permission_prompt">Bestätigen, dass diese Quelle das Offline-Speichern erlaubt</string>
     <string name="vod_download_permission_confirmed">✓ Ich bestätige, dass Offline-Speichern erlaubt ist</string>
@@ -2658,7 +2658,7 @@
     <string name="auto_skip_movie_credits_sub">Filmabspann automatisch überspringen und Szenen nach dem Abspann beibehalten.</string>
     <string name="skip_movie_credits">Abspann überspringen</string>
     <string name="skip_to_post_credits">Zu den Szenen nach dem Abspann</string>
-    <string name="playback_auto_switch_internal_player_blocked_by_fallback">Deaktivieren Sie den Fallback auf die nächste passende Quelle, um dies zu verwenden.</string>
+    <string name="playback_auto_switch_internal_player_blocked_by_fallback">Schalte „Nächste passende Quelle“ aus, um das zu nutzen.</string>
     <string name="autoplay_fallback_next_source">Bei Fehler auf nächste passende Quelle zurückgreifen</string>
     <string name="autoplay_fallback_next_source_sub">Wenn die automatisch ausgewählte Quelle fehlschlägt oder nicht rechtzeitig startet, werden im Hintergrund die nächsten passenden Quellen versucht.</string>
     <string name="autoplay_fallback_max_sources">Quellen bei Fehler versuchen</string>
@@ -2666,12 +2666,12 @@
     <string name="autoplay_fallback_startup_timeout">Zeit bis zum Start einer Quelle</string>
     <string name="autoplay_fallback_startup_timeout_sub">Wie lange auf den Start einer Quelle gewartet wird, bevor die nächste versucht wird.</string>
     <string name="autoplay_fallback_startup_timeout_value">%1$ds</string>
-    <string name="autoplay_fallback_next_source_blocked_by_engine_switch">Deaktivieren Sie das automatische Wechseln der Engine bei Startfehlern, um dies zu verwenden.</string>
+    <string name="autoplay_fallback_next_source_blocked_by_engine_switch">Schalte den automatischen Player-Wechsel bei Startfehlern aus, um das zu nutzen.</string>
     <string name="player_error_source_startup_timeout">Die Quelle ist nicht innerhalb von %1$d Sekunden gestartet.</string>
     <string name="playback_release_decoder_on_background">Decoder im Hintergrund freigeben</string>
     <string name="playback_release_decoder_on_background_sub">Gibt den Videodecoder frei, wenn Archi OS in den Hintergrund wechselt. Aktivieren, falls die Wiedergabe bei der Rückkehr in die App mit einem Decoderfehler fehlschlägt. Der Player wird bei der Rückkehr neu geladen, auch nach dem Bildschirmschoner</string>
     <string name="playback_external_forward_subtitles">Untertitel an externen Player weitergeben</string>
-    <string name="playback_external_forward_subtitles_sub">Untertitel in Ihrer bevorzugten Sprache von Add-ons abrufen und an den externen Player übergeben.</string>
+    <string name="playback_external_forward_subtitles_sub">Lädt Untertitel aus Add-ons in deiner Sprache und gibt sie an den externen Player weiter.</string>
     <string name="playback_external_send_skip_segments">Intro- und Outro-Zeitstempel senden</string>
     <string name="playback_external_send_skip_segments_sub">Ermittelte Intro-/Outro-Zeitstempel zum automatischen Überspringen an den externen Player übergeben. Funktioniert nur in Playern, die dies unterstützen; andere Player ignorieren es.</string>
     <string name="video_section">Video</string>
@@ -2682,7 +2682,7 @@
     <string name="playback_chapter_title_title">Kapiteltitel anzeigen</string>
     <string name="playback_chapter_title_sub">Den Namen des aktuellen Kapitels über der Fortschrittsleiste anzeigen.</string>
     <string name="audio_night_mode">Nachtmodus</string>
-    <string name="audio_night_mode_sub">Hebt Dialoge und leise Töne an, damit Sie die Lautstärke niedrig halten können</string>
+    <string name="audio_night_mode_sub">Hebt Stimmen und leise Töne an, damit du leiser schauen kannst</string>
     <string name="audio_night_mode_desc">Hebt Dialoge und leise Töne an; laute Szenen bleiben wie im Originalmix. Funktioniert bei Audio, das von der App dekodiert wird. Dolby und DTS, die als Passthrough an einen Receiver oder eine Soundbar gesendet werden, bleiben unverändert.</string>
     <string name="audio_night_mode_value">Nachtmodus: %1$s</string>
     <string name="audio_night_mode_off">Aus</string>
@@ -2699,9 +2699,9 @@
     <string name="audio_force_optical_passthrough">AC-3-Transkodierung erzwingen (Optisch/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">Transkodiert Mehrkanalformate (TrueHD, DTS, AAC usw.) in Echtzeit zu Dolby Digital 5.1 für optische/SPDIF-Verbindungen.</string>
     <string name="dv7_handling_title">Dolby-Vision-Verarbeitung</string>
-    <string name="dv7_handling_dialog_subtitle">Wählen Sie, wie DV-Streams bei der Wiedergabe verarbeitet werden.</string>
+    <string name="dv7_handling_dialog_subtitle">Wähle, was mit Dolby Vision passiert.</string>
     <string name="dv7_mode_auto">Automatisch (empfohlen)</string>
-    <string name="dv7_mode_auto_desc">Erkennt Ihren Bildschirm und wählt den besten Modus. Bei Wiedergabeproblemen die HDR10-Basisschicht versuchen.</string>
+    <string name="dv7_mode_auto_desc">Erkennt deinen Bildschirm und wählt das Beste. Bei Problemen versuche HDR10.</string>
     <string name="dv7_mode_hdr10_base_layer">"HDR10-Basisschicht"</string>
     <string name="dv7_mode_hdr10_base_layer_desc">Ignoriert Dolby-Vision-Verbesserungsdaten. Kann auf Geräten helfen, die HDR unterstützen, aber mit DV-Profil 7 Probleme haben.</string>
     <string name="dv7_mode_dv81_libdovi">In DV8.1 umwandeln</string>
@@ -2774,7 +2774,7 @@
     <string name="autoplay_post_play_recommendations">Empfehlungen nach der Wiedergabe</string>
     <string name="autoplay_post_play_recommendations_sub">Empfehlungen gegen Ende von Filmen und Serien anzeigen.</string>
     <string name="autoplay_post_play_movie_threshold">Zeitpunkt für Filmempfehlungen</string>
-    <string name="autoplay_post_play_movie_threshold_sub">Wählen Sie, wann Filmempfehlungen erscheinen. Episoden folgen der Einstellung für die Schwelle zur nächsten Episode.</string>
+    <string name="autoplay_post_play_movie_threshold_sub">Wähle, wann Vorschläge für Filme erscheinen. Bei Folgen gilt die Einstellung für die nächste Folge.</string>
     <string name="autoplay_next_episode_fallback">Fallback bei fehlgeschlagener Binge-Gruppe</string>
     <string name="autoplay_next_episode_fallback_sub">Ersten verfügbaren Stream automatisch auswählen, wenn keine Binge-Gruppe gefunden wird. Wenn deaktiviert, wird stattdessen die Stream-Auswahl angezeigt.</string>
     <string name="autoplay_reuse_binge_group">Binge-Gruppe wiederverwenden</string>
@@ -2787,11 +2787,11 @@
     <string name="appearance_section_scaling">Bereichsskalierung</string>
     <string name="appearance_section_scaling_subtitle">Text- und Oberflächengröße für jeden Bereich.</string>
     <string name="appearance_scaling_section">Bereich</string>
-    <string name="appearance_scaling_section_subtitle">Wählen Sie den anzupassenden Bereich.</string>
+    <string name="appearance_scaling_section_subtitle">Wähle, was du anpassen willst.</string>
     <string name="appearance_scaling_text">Textgröße</string>
     <string name="appearance_scaling_interface">Oberflächengröße</string>
     <string name="appearance_scaling_reset">Alle Bereiche zurücksetzen</string>
-    <string name="appearance_scaling_low_ram_warning">Dieses Gerät hat begrenzten Speicher. Sehr kleine oder sehr große Oberflächengrößen können mehr Speicher verbrauchen; halten Sie die Größe nahe 100%, wenn sich die App langsam anfühlt.</string>
+    <string name="appearance_scaling_low_ram_warning">Dieses Gerät hat wenig Speicher. Sehr kleine oder sehr große Darstellung braucht mehr davon. Bleib bei etwa 100%, wenn die App langsam wirkt.</string>
     <string name="appearance_scaling_preview">Vorschau</string>
     <string name="appearance_scaling_normal">Normal</string>
     <string name="appearance_scaling_normal_detail" formatted="false">100% Text · 100% Oberfläche</string>
@@ -2800,7 +2800,7 @@
     <string name="cd_repeat_video_stop">Wiederholung beenden</string>
     <string name="layout_section_home_rows">Startzeilen</string>
     <string name="layout_section_home_rows_desc">Live-TV-, Sport- und On-Demand-Zeilen verwalten.</string>
-    <string name="home_rows_settings_intro">Die auf dem Startbildschirm angezeigten Live-TV-, Sport- und On-Demand-Zeilen hinzufügen und konfigurieren. Ihre Position unter „Startkataloge neu anordnen“ ändern.</string>
+    <string name="home_rows_settings_intro">Wähle die Reihen für Live TV, Sport und On Demand auf der Startseite. Sortieren kannst du sie bei der Reihenfolge der Kataloge.</string>
     <string name="layout_section_sidebar">Seitenleiste &amp; Navigation</string>
     <string name="layout_section_sidebar_desc">Stil der Seitenleiste und Position von „Entdecken“.</string>
     <string name="layout_section_card_depth_desc">Kantenlicht und Glanz auf Bildkarten.</string>
@@ -3557,7 +3557,7 @@
     <string name="simkl_sync_info_description">Archi OS prüft Simkl automatisch höchstens alle %1$d Minuten. Änderungen, die in einer anderen App oder auf der Simkl-Website vorgenommen werden, werden möglicherweise erst nach dieser Zeit angezeigt.</string>
     <string name="simkl_sync_info_activity">Jede Aktualisierung prüft zuerst, ob Simkl Änderungen meldet, und lädt nur die Updates herunter. Dies folgt den API-Regeln von Simkl, reduziert unnötigen Datenverbrauch und hilft, den Dienst stabil zu halten.</string>
     <string name="simkl_sync_info_manual">Änderungen in Archi OS werden sofort an Simkl gesendet. Verwende „Jetzt synchronisieren“, wenn Archi OS früher nach Remote-Änderungen suchen soll.</string>
-    <string name="simkl_sync_info_library_statuses">Serien, die in den Simkl-Listen „Pausiert“ oder „Abgebrochen“ stehen, werden in „Weiterschauen“ ausgeblendet. Sie bleiben ausgeblendet, solange sie in einer der beiden Listen stehen.</string>
+    <string name="simkl_sync_info_library_statuses">Serien, die bei Simkl pausiert oder abgebrochen sind, erscheinen nicht in „Weiterschauen“, solange sie dort stehen.</string>
     <string name="simkl_sync_info_docs">Simkl-Sync-Anleitung lesen</string>
     <string name="error_open_browser_failed">Browser konnte nicht geöffnet werden</string>
     <string name="simkl_missing_credentials">SIMKL_CLIENT_ID fehlt</string>
@@ -4077,7 +4077,7 @@
         <item quantity="one">%d Filmreihe</item>
         <item quantity="other">%d Filmreihen</item>
     </plurals>
-    <string name="franchise_tag_continue">"Schauen Sie weiter"</string>
+    <string name="franchise_tag_continue">Weiterschauen</string>
     <string name="franchise_tag_next">Als nächstes</string>
     <string name="franchise_continue_route">Weiterschauen</string>
     <string name="franchise_continue_route_episode">Weiterschauen · %1$s</string>

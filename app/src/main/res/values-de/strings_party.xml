@@ -20,7 +20,7 @@
     <string name="party_status_offline">Offline</string>
     <string name="party_remove">Entfernen</string>
     <string name="party_remove_title">%1$s entfernen?</string>
-    <string name="party_remove_message">Sie können dieser Party nicht mehr beitreten.</string>
+    <string name="party_remove_message">Du kannst hier nicht mehr mitschauen.</string>
     <string name="party_leave">Party verlassen</string>
     <string name="party_end">Für alle beenden</string>
     <string name="party_end_title">Watch-Party beenden?</string>

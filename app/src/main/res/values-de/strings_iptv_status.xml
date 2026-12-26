@@ -62,7 +62,7 @@
     <string name="iptv_status_sync_unreachable">"Synchronisierung nicht erreichbar. Wird erneut versucht."</string>
     <string name="iptv_crash_no_details">"Es wurden keine Absturzdetails gespeichert."</string>
     <string name="iptv_crash_title">"Archi OS wurde beendet"</string>
-    <string name="iptv_crash_help">"So senden Sie diesen Bericht: Verbinden Sie Ihr Telefon mit demselben WLAN wie dieser Fernseher, scannen Sie den Code mit der Kamera Ihres Telefons, tippen Sie auf Kurzbericht kopieren und fügen Sie ihn in Ihre Nachricht ein. Kein WLAN? Machen Sie stattdessen ein Foto von diesem Bildschirm. Verwenden Sie zum Scrollen die Auf-/Ab-Taste."</string>
+    <string name="iptv_crash_help">So sendest du diesen Bericht: Handy ins selbe WLAN wie der Fernseher, Code scannen, auf „Kurzbericht kopieren“ tippen und in deine Nachricht einfügen. Kein WLAN? Mach ein Foto von diesem Bildschirm. Mit hoch und runter blätterst du.</string>
     <string name="iptv_crash_restart">"App neu starten"</string>
     <string name="iptv_crash_close">"Schließen"</string>
     <string name="iptv_crash_report_page_title">"Archi OS-Absturzbericht"</string>

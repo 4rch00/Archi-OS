@@ -20,7 +20,7 @@
     <string name="iptv_thumbs_size_mb">"%1$s MB"</string>
     <string name="iptv_thumbs_size_kb">"%1$s KB"</string>
     <string name="iptv_thumbs_clear">"Gespeicherte Vorschaubilder löschen"</string>
-    <string name="iptv_thumbs_clear_desc">"Löscht alle gespeicherten Vorschaubilder. Sie werden bei Bedarf neu erstellt"</string>
+    <string name="iptv_thumbs_clear_desc">Löscht alle gespeicherten Vorschaubilder. Sie entstehen bei Bedarf neu</string>
     <string name="iptv_thumbs_last_paused">"Zuletzt wegen wenig Speicher pausiert: %1$s, %2$s"</string>
     <string name="iptv_thumbs_msg_making">"Vorschaubilder werden erstellt…"</string>
     <string name="iptv_thumbs_msg_low_memory">"Vorschaubilder pausiert: wenig Speicher"</string>
