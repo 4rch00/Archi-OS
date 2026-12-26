@@ -71,8 +71,11 @@ jobs:
           set -euo pipefail
           store="$RUNNER_TEMP/archi.jks"
           if [[ -n "$KEYSTORE_BASE64" ]]; then
-            base64 --decode <<<"$KEYSTORE_BASE64" > "$store"
-            pass="$KEYSTORE_PASSWORD"
+            pass="$(tr -d '[:space:]' <<<"$KEYSTORE_PASSWORD")"
+            echo "::add-mask::$pass"
+            # The password may have been pasted into the same entry as the key; it is dropped there.
+            key="$(tr -d '[:space:]' <<<"$KEYSTORE_BASE64")"
+            base64 --decode <<<"${key//"$pass"/}" > "$store"
           else
             pass="$(openssl rand -hex 16)"
             echo "::add-mask::$pass"
