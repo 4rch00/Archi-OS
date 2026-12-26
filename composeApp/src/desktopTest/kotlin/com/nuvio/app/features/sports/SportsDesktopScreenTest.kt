@@ -12,7 +12,7 @@ class SportsDesktopScreenTest {
     @Test
     fun thePageShowsTheDayAndTheCategories() {
         compose.setContent { NuvioTheme { SportsDesktopScreen(onBack = {}, onWatch = {}) } }
-        listOf("Sports", "Yesterday", "Today", "Tomorrow", "Categories").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("Sports", "Yesterday", "Today", "Tomorrow", "Show and hide").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test
