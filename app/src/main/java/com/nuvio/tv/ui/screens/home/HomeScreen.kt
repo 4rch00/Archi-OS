@@ -488,7 +488,7 @@ fun HomeScreen(
                                 )
 
                                 HomeLayout.MODERN -> CompositionLocalProvider(LocalHomeRowActions provides rowActions) {
-                                    HomeLayout.MODERN -> ModernHomeRoute(
+                                    ModernHomeRoute(
                                         viewModel = viewModel,
                                         uiState = uiState,
                                         onNavigateToDetail = onNavigateToDetailStable,
@@ -500,7 +500,7 @@ fun HomeScreen(
                                         isCatalogItemWatched = isCatalogItemWatched,
                                         onCatalogItemLongPress = onCatalogItemLongPress
                                     )
-                                HomeLayout.MODERN -> }
+                                }
                             }
                         }
                     }
