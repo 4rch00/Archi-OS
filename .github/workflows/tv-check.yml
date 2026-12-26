@@ -1,0 +1,77 @@
+name: TV check
+
+# Compiles the TV app and runs Archi OS' own tests, without building an APK.
+on:
+  push:
+    branches: [android-tv]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tv-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The Dolby Vision bridge is native code and asks for exactly this NDK.
+      - name: Install Android NDK
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          "$sdk" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      # Account sign-in and sync use the official Nuvio server. Its address and publishable
+      # client key are read from the discovery document Nuvio serves to clients. Not a secret.
+      - name: Configure the app
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          set -euo pipefail
+          doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
+          url="$(jq -er '.backend_url' <<<"$doc")"
+          key="$(jq -er '.publishable_key' <<<"$doc")"
+          if [[ "$url" != "https://api.nuvio.tv" || ! "$key" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
+            echo "Unexpected Nuvio server configuration." >&2
+            exit 1
+          fi
+          cat > local.properties <<EOF
+          NUVIO_SUPABASE_URL=$url
+          NUVIO_SUPABASE_ANON_KEY=$key
+          INTRODB_API_URL=https://api.introdb.app/
+          DOVI_NATIVE_ENABLED=true
+          DOVI_EXTRACTOR_HOOK_READY=true
+          DOVI_ENABLE_REAL_LINK=true
+          DOVI_LIBDOVI_PREBUILT_ROOT=DV7/libdovi
+          EOF
+          # Metadata and Curio read from TMDB; without a key they stay empty.
+          tmdb="$(tr -d '[:space:]' <<<"$TMDB_API_KEY")"
+          if [[ "$tmdb" =~ ^[0-9a-f]{32}$ ]]; then
+            printf 'TMDB_API_KEY=%s\n' "$tmdb" >> local.properties
+          else
+            echo "::warning::No valid TMDB_API_KEY secret (32 characters, 0-9 and a-f): Curio and extra metadata stay empty."
+          fi
+          cp local.properties local.dev.properties
+
+      - name: Test
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.games.*" --tests "*RecoverableStoreTest" --tests "*Sports*Test" --tests "*SideMenu*" --continue
+
+      - name: What went wrong
+        if: failure()
+        run: grep -rlE "<(failure|error)" app/build/test-results | xargs -r grep -hE -A12 "<(failure|error)" | cut -c1-300 | head -120 || true

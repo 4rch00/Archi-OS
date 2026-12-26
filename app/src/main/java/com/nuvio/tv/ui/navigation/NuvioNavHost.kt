@@ -2362,6 +2362,8 @@ private fun PlaybackNavHost(
             }
         }
 
+        composable(Screen.Games.route) { com.nuvio.tv.games.GamesScreen() }
+
         composable(Screen.Curio.route) {
             // Curio: local discovery, ranked from this profile's own history.
             SectionScaleHost(sectionKeyForRoute(Screen.Curio.route)) {
