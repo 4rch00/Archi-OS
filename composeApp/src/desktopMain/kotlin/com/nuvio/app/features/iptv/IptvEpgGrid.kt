@@ -70,6 +70,9 @@ private const val MinWidthForFullSpanPx = 118f
 /** The accent used for the "now" line and its label. */
 internal val NowLineColor = IptvLive
 
+/** The hairlines between rows and half hours. */
+private val GuideLine = Color(0x14FFFFFF)
+
 /**
  * How a programme sits relative to the clock. The three states are colour-coded so a glance at
  * the grid shows what already aired, what is on, and what is still to come.
@@ -217,7 +220,7 @@ internal fun EpgChannelRow(
                 }
 
                 androidx.compose.material3.HorizontalDivider(
-                    color = IptvBorderSoft,
+                    color = GuideLine,
                     modifier = Modifier.align(Alignment.BottomStart).requiredWidth(totalWidth),
                 )
             }
@@ -514,7 +517,7 @@ internal fun EpgTimeRuler(
                 var tick = geometry.rangeStart
                 while (tick < geometry.rangeEnd) {
                     Box(Modifier.offsetX(geometry.xOf(tick)).fillMaxHeight()) {
-                        Box(Modifier.fillMaxHeight().width(1.dp).background(IptvBorderSoft))
+                        Box(Modifier.fillMaxHeight().width(1.dp).background(GuideLine))
                         Text(
                             timeFormat(tick),
                             fontSize = 10.5.sp,

@@ -685,7 +685,7 @@ private fun ChannelListRow(
             Spacer(Modifier.width(12.dp))
         }
         // What is left for the name beside the logo, number, quality and star.
-        val name = wholeNameSize(channel.name, size.column.value - 130f - (if (settings.showChannelLogos) (size.row.value - 14f) * 1.45f else 0f), size.text)
+        val name = wholeNameSize(channel.name, size.column.value - 112f - (if (settings.showChannelLogos) (size.row.value - 14f) * 1.45f else 0f), size.text, smallest = 11f)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (settings.showChannelNumbers && channel.number > 0) {
