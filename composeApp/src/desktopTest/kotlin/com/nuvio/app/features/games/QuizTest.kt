@@ -42,6 +42,10 @@ class QuizTest {
         assertEquals(listOf("Anna", "Anna 2", "Ben"), game.view.players.map { it.name })
         assertNull(game.join("   "))
         game.start()
+        assertEquals(QuizPhase.READY, game.view.phase)
+        assertFalse(game.answer(a, 0, game.rightNow()), "an answer before the question was open was taken")
+        time += QuizGame.READY_MS
+        game.tick()
         assertTrue(game.answer(a, 0, game.rightNow()))
         assertFalse(game.answer(a, 0, 0), "a second answer was taken")
         time += 10_000
@@ -64,14 +68,17 @@ class QuizTest {
         game.change(QuizSettings(rounds = 5))
         game.start()
         repeat(5) {
+            game.next()
             game.answer(id, it, game.rightNow())
             assertEquals(QuizPhase.REVEAL, game.view.phase)
             game.next()
         }
         assertEquals(QuizPhase.END, game.view.phase)
+        // 1000 each, 100, 200 and 300 more for the row, and the last one twice.
+        assertEquals(1000 + 1100 + 1200 + 1300 + 2 * 1300, game.view.players.single().score)
         game.start()
         assertEquals(0, game.view.players.single().score)
-        assertEquals(QuizPhase.QUESTION, game.view.phase)
+        assertEquals(QuizPhase.READY, game.view.phase)
     }
 
     @Test
@@ -91,6 +98,7 @@ class QuizTest {
             val id = post("join", "name=J%C3%B6rg+%3Cb%3E").getValue("id").jsonPrimitive.content
             assertEquals("Jörg <b>", game.view.players.single().name)
             game.start()
+            game.next()
             val asked = Json.parseToJsonElement(get("$base/state?id=$id").body()).jsonObject
             assertEquals("QUESTION", asked.getValue("phase").jsonPrimitive.content)
             assertFalse("right" in asked)
