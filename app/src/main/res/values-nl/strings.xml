@@ -2313,8 +2313,6 @@
     <string name="plugin_add_btn">Toevoegen</string>
     <string name="plugin_manage_from_phone_title">Beheren via telefoon</string>
     <string name="plugin_manage_from_phone_subtitle">Scan een QR-code om repositories vanaf je telefoon toe te voegen of te verwijderen</string>
-    <string name="plugin_qr_instruction">Scan met je telefoon om repositories te beheren</string>
-    <string name="plugin_qr_close">Sluiten</string>
     <string name="plugin_confirm_title">Wijzigingen in repositories bevestigen</string>
     <string name="plugin_confirm_subtitle">De volgende wijzigingen zijn via je telefoon aangebracht:</string>
     <string name="plugin_confirm_added">Toegevoegd:</string>

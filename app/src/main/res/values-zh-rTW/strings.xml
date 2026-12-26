@@ -2181,8 +2181,6 @@
     <string name="plugin_add_btn">新增</string>
     <string name="plugin_manage_from_phone_title">從手機管理</string>
     <string name="plugin_manage_from_phone_subtitle">掃描 QR 碼以從手機新增或移除倉庫</string>
-    <string name="plugin_qr_instruction">用手機掃描以管理倉庫</string>
-    <string name="plugin_qr_close">關閉</string>
     <string name="plugin_confirm_title">確認倉庫變更</string>
     <string name="plugin_confirm_subtitle">已從您的手機進行以下變更：</string>
     <string name="plugin_confirm_added">已新增：</string>

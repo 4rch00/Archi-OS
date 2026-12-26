@@ -1668,8 +1668,6 @@
     <string name="plugin_add_btn">Tambah</string>
     <string name="plugin_manage_from_phone_title">Kelola dari ponsel</string>
     <string name="plugin_manage_from_phone_subtitle">Pindai kode QR untuk menambah atau menghapus repositori dari ponsel Anda</string>
-    <string name="plugin_qr_instruction">Pindai dengan ponsel Anda untuk mengelola repositori</string>
-    <string name="plugin_qr_close">Tutup</string>
     <string name="plugin_confirm_title">Konfirmasi perubahan repositori</string>
     <string name="plugin_confirm_subtitle">Perubahan berikut dibuat dari ponsel Anda:</string>
     <string name="plugin_confirm_added">Ditambahkan:</string>

@@ -2120,8 +2120,6 @@
   <string name="plugin_add_btn">Προσθήκη</string>
   <string name="plugin_manage_from_phone_title">Διαχείριση από κινητό</string>
   <string name="plugin_manage_from_phone_subtitle">Σαρώστε QR code για προσθήκη ή αφαίρεση αποθετηρίων από το κινητό σας</string>
-  <string name="plugin_qr_instruction">Σαρώστε με το κινητό σας για διαχείριση αποθετηρίων</string>
-  <string name="plugin_qr_close">Κλείσιμο</string>
   <string name="plugin_confirm_title">Επιβεβαίωση αλλαγών αποθετηρίων</string>
   <string name="plugin_confirm_subtitle">Έγιναν οι ακόλουθες αλλαγές από το κινητό σας:</string>
   <string name="plugin_confirm_added">Προστέθηκαν:</string>

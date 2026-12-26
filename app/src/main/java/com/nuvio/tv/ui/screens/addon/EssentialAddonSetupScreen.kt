@@ -1,5 +1,9 @@
 package com.nuvio.tv.ui.screens.addon
 
+import com.nuvio.tv.ui.components.PhoneSetupDialog
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.AnimatedVisibility
@@ -20,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -41,7 +44,6 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
-import com.nuvio.tv.core.server.AddonWebConfigMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
@@ -55,9 +57,7 @@ fun EssentialAddonSetupScreen(
     val uiState by viewModel.uiState.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    DisposableEffect(Unit) {
-        onDispose { viewModel.stopQrMode() }
-    }
+    var phoneOpen by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -196,7 +196,7 @@ fun EssentialAddonSetupScreen(
                             color = NuvioTheme.colors.TextSecondary
                         )
                         Button(
-                            onClick = { viewModel.startQrMode(AddonWebConfigMode.ADDONS_ONLY) },
+                            onClick = { phoneOpen = true },
                             colors = ButtonDefaults.colors(
                                 containerColor = NuvioTheme.colors.BackgroundElevated,
                                 contentColor = NuvioTheme.colors.TextPrimary,
@@ -229,25 +229,7 @@ fun EssentialAddonSetupScreen(
             }
         }
 
-        if (uiState.isQrModeActive || uiState.pendingChange != null) {
-            if (uiState.isQrModeActive) {
-                QrCodeOverlay(
-                    qrBitmap = uiState.qrCodeBitmap,
-                    serverUrl = uiState.serverUrl,
-                    instruction = stringResource(R.string.addon_qr_addons_only_scan_instruction),
-                    onClose = viewModel::stopQrMode,
-                    hasPendingChange = uiState.pendingChange != null
-                )
-            }
-
-            uiState.pendingChange?.let { pending ->
-                ConfirmAddonChangesDialog(
-                    pendingChange = pending,
-                    onConfirm = viewModel::confirmPendingChange,
-                    onReject = viewModel::rejectPendingChange
-                )
-            }
-        }
+        if (phoneOpen) PhoneSetupDialog(onDismiss = { phoneOpen = false })
 
         AddonMessageOverlay(
             message = uiState.transientMessage,

@@ -1496,8 +1496,6 @@
     <string name="plugin_add_btn">Hinzufügen</string>
     <string name="plugin_manage_from_phone_title">Über das Smartphone verwalten</string>
     <string name="plugin_manage_from_phone_subtitle">QR-Code scannen, um Paketquellen am Handy zu verwalten</string>
-    <string name="plugin_qr_instruction">Mit dem Handy scannen, um Paketquellen zu verwalten</string>
-    <string name="plugin_qr_close">Schließen</string>
     <string name="plugin_confirm_title">Änderungen am Repository bestätigen</string>
     <string name="plugin_confirm_subtitle">Diese Änderungen kommen von deinem Handy:</string>
     <string name="plugin_confirm_added">Hinzugefügt:</string>

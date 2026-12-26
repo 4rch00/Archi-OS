@@ -2420,8 +2420,6 @@
     <string name="plugin_add_btn">הוספה</string>
     <string name="plugin_manage_from_phone_title">ניהול מהטלפון</string>
     <string name="plugin_manage_from_phone_subtitle">יש לסרוק קוד QR להוספה או הסרה של מאגרים מהטלפון</string>
-    <string name="plugin_qr_instruction">יש לסרוק עם הטלפון לניהול מאגרים</string>
-    <string name="plugin_qr_close">סגירה</string>
     <string name="plugin_confirm_title">אישור שינויי מאגר</string>
     <string name="plugin_confirm_subtitle">השינויים הבאים נעשו מהטלפון שלך:</string>
     <string name="plugin_confirm_added">התווסף:</string>

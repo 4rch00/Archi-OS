@@ -1086,8 +1086,6 @@
     <string name="plugin_add_btn">Dodaj</string>
     <string name="plugin_manage_from_phone_title">Zarządzaj z telefonu</string>
     <string name="plugin_manage_from_phone_subtitle">Zeskanuj kod QR, aby dodawać lub usuwać repozytoria z telefonu</string>
-    <string name="plugin_qr_instruction">Zeskanuj telefonem, aby zarządzać repozytoriami</string>
-    <string name="plugin_qr_close">Zamknij</string>
     <string name="plugin_confirm_title">Potwierdź zmiany repozytoriów</string>
     <string name="plugin_confirm_subtitle">Następujące zmiany zostały wprowadzone z telefonu:</string>
     <string name="plugin_confirm_added">Dodane:</string>

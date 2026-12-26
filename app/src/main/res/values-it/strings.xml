@@ -2093,8 +2093,6 @@
 <string name="plugin_add_btn">Aggiungi</string>
 <string name="plugin_manage_from_phone_title">Gestisci dal telefono</string>
 <string name="plugin_manage_from_phone_subtitle">Scansiona un codice QR per aggiungere o rimuovere repository dal tuo telefono</string>
-<string name="plugin_qr_instruction">Scansiona con il tuo telefono per gestire le repository</string>
-<string name="plugin_qr_close">Chiudi</string>
 <string name="plugin_confirm_title">Conferma modifiche repository</string>
 <string name="plugin_confirm_subtitle">Le seguenti modifiche sono state apportate dal tuo telefono:</string>
 <string name="plugin_confirm_added">Aggiunte:</string>

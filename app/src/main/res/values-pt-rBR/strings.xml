@@ -2331,8 +2331,6 @@
     <string name="plugin_add_btn">Adicionar</string>
     <string name="plugin_manage_from_phone_title">Gerenciar pelo celular</string>
     <string name="plugin_manage_from_phone_subtitle">Use o QR Code para gerenciar repositórios pelo celular</string>
-    <string name="plugin_qr_instruction">Escaneie com seu celular para gerenciar os repositórios</string>
-    <string name="plugin_qr_close">Fechar</string>
     <string name="plugin_confirm_title">Confirmar alterações</string>
     <string name="plugin_confirm_subtitle">Mudanças detectadas pelo celular:</string>
     <string name="plugin_confirm_added">Adicionado:</string>

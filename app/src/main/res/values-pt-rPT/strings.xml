@@ -2413,8 +2413,6 @@
     <string name="plugin_add_btn">Adicionar</string>
     <string name="plugin_manage_from_phone_title">Gerir a partir do telemóvel</string>
     <string name="plugin_manage_from_phone_subtitle">Lê um código QR para adicionar ou remover repositórios a partir do teu telemóvel</string>
-    <string name="plugin_qr_instruction">Lê com o teu telemóvel para gerir repositórios</string>
-    <string name="plugin_qr_close">Fechar</string>
     <string name="plugin_confirm_title">Confirmar alterações de repositórios</string>
     <string name="plugin_confirm_subtitle">As seguintes alterações foram feitas a partir do teu telemóvel:</string>
     <string name="plugin_confirm_added">Adicionados:</string>

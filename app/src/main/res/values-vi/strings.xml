@@ -2416,8 +2416,6 @@
     <string name="plugin_add_btn">Thêm</string>
     <string name="plugin_manage_from_phone_title">Quản lý từ điện thoại</string>
     <string name="plugin_manage_from_phone_subtitle">Quét mã QR để thêm hoặc xóa kho lưu trữ từ điện thoại</string>
-    <string name="plugin_qr_instruction">Quét bằng điện thoại để quản lý kho lưu trữ</string>
-    <string name="plugin_qr_close">Đóng</string>
     <string name="plugin_confirm_title">Xác nhận thay đổi kho lưu trữ</string>
     <string name="plugin_confirm_subtitle">Những thay đổi sau đây được thực hiện từ điện thoại của bạn:</string>
     <string name="plugin_confirm_added">Đã thêm:</string>

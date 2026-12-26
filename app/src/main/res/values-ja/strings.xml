@@ -2333,8 +2333,6 @@
     <string name="plugin_add_btn">追加</string>
     <string name="plugin_manage_from_phone_title">スマートフォンから管理</string>
     <string name="plugin_manage_from_phone_subtitle">QRコードをスキャンしてスマートフォンからリポジトリを追加・削除</string>
-    <string name="plugin_qr_instruction">スマートフォンでスキャンしてリポジトリを管理</string>
-    <string name="plugin_qr_close">閉じる</string>
     <string name="plugin_confirm_title">リポジトリの変更を確認</string>
     <string name="plugin_confirm_subtitle">スマートフォンから以下の変更が行われました:</string>
     <string name="plugin_confirm_added">追加:</string>

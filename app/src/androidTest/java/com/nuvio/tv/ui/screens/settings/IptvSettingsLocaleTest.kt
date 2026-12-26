@@ -28,7 +28,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.LocaleCache
 import com.nuvio.tv.R
 import com.nuvio.tv.core.util.withAppLocale
-import com.nuvio.tv.livetv.crash.AddFromPhoneServer
 import com.nuvio.tv.livetv.model.LiveTvSettings
 import com.nuvio.tv.livetv.record.RecordingStorage
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -36,7 +35,6 @@ import java.io.File
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -191,29 +189,5 @@ class IptvSettingsLocaleTest {
         composeRule.waitForIdle()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
         composeRule.onNodeWithText(integration).assertIsFocused().assertIsDisplayed()
-    }
-
-    @Test
-    fun phonePageKeepsItsAppLanguageAndEscapesTranslatedText() {
-        val spanish = AddFromPhoneServer.Texts.from(localized("es").resources, "TV <Living room>")
-        val english = AddFromPhoneServer.Texts.from(localized("en").resources, "TV")
-        assertEquals("es", spanish.languageTag)
-        assertFalse(spanish.heading == english.heading)
-        assertTrue(spanish.connectedTo.contains("TV <Living room>"))
-
-        val hostile = "\"</script><script>alert(1)</script>&\u2028\n"
-        val texts = spanish.copy(instructions = hostile, unreachable = hostile)
-        val page = AddFromPhoneServer::class.java.getDeclaredMethod(
-            "page", String::class.java, AddFromPhoneServer.Texts::class.java, String::class.java
-        ).apply { isAccessible = true }.invoke(AddFromPhoneServer, "test-token", texts, "#123456") as String
-        assertTrue(page.contains("lang=\"es\""))
-        assertTrue(page.contains("&lt;/script&gt;"))
-        assertTrue(page.contains("\\u003c/script\\u003e"))
-        assertFalse(page.contains(hostile))
-
-        val arabic = AddFromPhoneServer.Texts.from(localized("ar").resources, "TV")
-        assertTrue(arabic.isRtl)
-        // Collecting another language must not mutate a running server's text snapshot.
-        assertEquals("es", spanish.languageTag)
     }
 }

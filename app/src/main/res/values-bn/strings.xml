@@ -2168,8 +2168,6 @@
     <string name="plugin_add_btn">যোগ করুন</string>
     <string name="plugin_manage_from_phone_title">ফোন থেকে ম্যানেজ করুন</string>
     <string name="plugin_manage_from_phone_subtitle">আপনার ফোন থেকে রিপোজিটরি যোগ বা অপসারণ করতে একটি QR কোড স্ক্যান করুন</string>
-    <string name="plugin_qr_instruction">রিপোজিটরি ম্যানেজ করতে আপনার ফোন দিয়ে স্ক্যান করুন</string>
-    <string name="plugin_qr_close">বন্ধ করুন</string>
     <string name="plugin_confirm_title">রিপোজিটরি পরিবর্তন নিশ্চিত করুন</string>
     <string name="plugin_confirm_subtitle">আপনার ফোন থেকে নিম্নলিখিত পরিবর্তনগুলো করা হয়েছে:</string>
     <string name="plugin_confirm_added">যোগ করা হয়েছে:</string>

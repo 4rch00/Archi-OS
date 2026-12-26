@@ -1422,8 +1422,6 @@
     <string name="plugin_add_btn">Dodaj</string>
     <string name="plugin_manage_from_phone_title">Upravljajte s telefonom</string>
     <string name="plugin_manage_from_phone_subtitle">Skenirajte QR kodo, da dodate ali odstranite repozitorije s telefona</string>
-    <string name="plugin_qr_instruction">Skenirajte s telefonom za upravljanje repozitorijev</string>
-    <string name="plugin_qr_close">Zapri</string>
     <string name="plugin_confirm_title">Potrdi spremembe repozitorija</string>
     <string name="plugin_confirm_subtitle">S telefona so bile narejene naslednje spremembe:</string>
     <string name="plugin_confirm_added">Dodano:</string>

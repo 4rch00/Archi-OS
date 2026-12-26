@@ -7,10 +7,6 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.plugin.PluginManager
 import com.nuvio.tv.core.plugin.PluginSafety
 import com.nuvio.tv.core.profile.ProfileManager
-import com.nuvio.tv.core.qr.QrCodeGenerator
-import com.nuvio.tv.core.server.DeviceIpAddress
-import com.nuvio.tv.core.server.RepositoryConfigServer
-import com.nuvio.tv.core.util.readAppLogoBytes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -38,8 +33,6 @@ class PluginViewModel @Inject constructor(
             return !profile.isPrimary && profile.usesPrimaryPlugins
         }
 
-    private var repoServer: RepositoryConfigServer? = null
-    private val logoBytes: ByteArray? by lazy { context.readAppLogoBytes() }
 
     init {
         observePluginData()
@@ -90,10 +83,6 @@ class PluginViewModel @Inject constructor(
             PluginUiEvent.ClearTestResults -> _uiState.update { it.copy(testResults = null, testDiagnostics = null, testScraperId = null) }
             PluginUiEvent.ClearError -> _uiState.update { it.copy(errorMessage = null) }
             PluginUiEvent.ClearSuccess -> _uiState.update { it.copy(successMessage = null) }
-            PluginUiEvent.StartQrMode -> startQrMode()
-            PluginUiEvent.StopQrMode -> stopQrMode()
-            PluginUiEvent.ConfirmPendingRepoChange -> confirmPendingRepoChange()
-            PluginUiEvent.RejectPendingRepoChange -> rejectPendingRepoChange()
             PluginUiEvent.ConfirmPendingScraperEnable -> confirmPendingScraperEnable()
             PluginUiEvent.DismissPendingScraperEnable -> dismissPendingScraperEnable()
         }
@@ -262,136 +251,5 @@ class PluginViewModel @Inject constructor(
                 }
             )
         }
-    }
-
-    private fun normalizeUrlForComparison(url: String): String {
-        return url.trim().trimEnd('/').lowercase()
-    }
-
-    private fun startQrMode() {
-        val ip = DeviceIpAddress.get(context)
-        if (ip == null) {
-            _uiState.update { it.copy(errorMessage = context.getString(R.string.error_network_required)) }
-            return
-        }
-
-        stopRepoServerInternal()
-
-        repoServer = RepositoryConfigServer.startOnAvailablePort(
-            context = context,
-            currentRepositoriesProvider = {
-                _uiState.value.repositories.map { repo ->
-                    RepositoryConfigServer.RepositoryInfo(
-                        url = repo.url,
-                        name = repo.name.ifBlank { repo.url },
-                        description = repo.description
-                    )
-                }
-            },
-            onChangeProposed = { change -> handleRepoChangeProposed(change) },
-            logoProvider = { logoBytes }
-        )
-
-        val activeServer = repoServer
-        if (activeServer == null) {
-            _uiState.update { it.copy(errorMessage = context.getString(R.string.error_server_ports_unavailable)) }
-            return
-        }
-
-        val url = "http://$ip:${activeServer.listeningPort}"
-        val qrBitmap = QrCodeGenerator.generate(url, 512)
-
-        _uiState.update {
-            it.copy(
-                isQrModeActive = true,
-                qrCodeBitmap = qrBitmap,
-                serverUrl = url,
-                errorMessage = null
-            )
-        }
-    }
-
-    fun stopQrMode() {
-        stopRepoServerInternal()
-        _uiState.update {
-            it.copy(
-                isQrModeActive = false,
-                qrCodeBitmap = null,
-                serverUrl = null,
-                pendingRepoChange = null
-            )
-        }
-    }
-
-    private fun stopRepoServerInternal() {
-        repoServer?.stop()
-        repoServer = null
-    }
-
-    private fun handleRepoChangeProposed(change: RepositoryConfigServer.PendingRepoChange) {
-        val currentUrls = _uiState.value.repositories.map { normalizeUrlForComparison(it.url) }.toSet()
-        val proposedNormalized = change.proposedUrls.map { normalizeUrlForComparison(it) }.toSet()
-
-        val added = change.proposedUrls.filter { normalizeUrlForComparison(it) !in currentUrls }
-        val removed = _uiState.value.repositories
-            .map { it.url }
-            .filter { normalizeUrlForComparison(it) !in proposedNormalized }
-
-        _uiState.update {
-            it.copy(
-                pendingRepoChange = PendingRepoChangeInfo(
-                    changeId = change.id,
-                    proposedUrls = change.proposedUrls,
-                    addedUrls = added,
-                    removedUrls = removed
-                )
-            )
-        }
-    }
-
-    private fun confirmPendingRepoChange() {
-        val pending = _uiState.value.pendingRepoChange ?: return
-
-        _uiState.update { it.copy(pendingRepoChange = pending.copy(isApplying = true)) }
-
-        viewModelScope.launch {
-            for (url in pending.addedUrls) {
-                pluginManager.addRepository(url)
-            }
-
-            val currentRepos = _uiState.value.repositories
-            for (url in pending.removedUrls) {
-                val repo = currentRepos.find { normalizeUrlForComparison(it.url) == normalizeUrlForComparison(url) }
-                if (repo != null) {
-                    pluginManager.removeRepository(repo.id)
-                }
-            }
-
-            repoServer?.confirmChange(pending.changeId)
-
-            _uiState.update { it.copy(pendingRepoChange = null) }
-
-            delay(2500)
-
-            stopRepoServerInternal()
-            _uiState.update {
-                it.copy(
-                    isQrModeActive = false,
-                    qrCodeBitmap = null,
-                    serverUrl = null
-                )
-            }
-        }
-    }
-
-    private fun rejectPendingRepoChange() {
-        val pending = _uiState.value.pendingRepoChange ?: return
-        repoServer?.rejectChange(pending.changeId)
-        _uiState.update { it.copy(pendingRepoChange = null) }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        stopRepoServerInternal()
     }
 }

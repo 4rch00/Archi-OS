@@ -878,8 +878,6 @@
     <string name="plugin_add_btn">जोड़ें</string>
     <string name="plugin_manage_from_phone_title">फोन से मैनेज करें</string>
     <string name="plugin_manage_from_phone_subtitle">अपने फोन से रिपॉजिटरी जोड़ने या हटाने के लिए QR कोड स्कैन करें</string>
-    <string name="plugin_qr_instruction">रिपॉजिटरी मैनेज करने के लिए फोन से स्कैन करें</string>
-    <string name="plugin_qr_close">बंद करें</string>
     <string name="plugin_confirm_title">रिपॉजिटरी बदलाव की पुष्टि करें</string>
     <string name="plugin_confirm_subtitle">निम्नलिखित बदलाव आपके फोन से किए गए:</string>
     <string name="plugin_confirm_added">जोड़े गए:</string>

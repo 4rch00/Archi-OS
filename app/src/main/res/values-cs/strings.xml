@@ -1849,8 +1849,6 @@
     <string name="plugin_add_btn">Přidat</string>
     <string name="plugin_manage_from_phone_title">Spravovat z telefonu</string>
     <string name="plugin_manage_from_phone_subtitle">Naskenujte QR kód pro přidání nebo odebrání repozitářů z telefonu</string>
-    <string name="plugin_qr_instruction">Naskenujte telefonem pro správu repozitářů</string>
-    <string name="plugin_qr_close">Zavřít</string>
     <string name="plugin_confirm_title">Potvrdit změny repozitáře</string>
     <string name="plugin_confirm_subtitle">Následující změny byly provedeny z vašeho telefonu:</string>
     <string name="plugin_confirm_added">Přidáno:</string>

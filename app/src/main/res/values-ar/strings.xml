@@ -1963,8 +1963,6 @@
     <string name="plugin_add_btn">إضافة</string>
     <string name="plugin_manage_from_phone_title">الإدارة من الهاتف</string>
     <string name="plugin_manage_from_phone_subtitle">امسح رمز QR لإضافة أو إزالة المستودعات من هاتفك</string>
-    <string name="plugin_qr_instruction">امسح بهاتفك لإدارة المستودعات</string>
-    <string name="plugin_qr_close">إغلاق</string>
     <string name="plugin_confirm_title">تأكيد تغييرات المستودعات</string>
     <string name="plugin_confirm_subtitle">تم إجراء التغييرات التالية من هاتفك:</string>
     <string name="plugin_confirm_added">تمت الإضافة:</string>

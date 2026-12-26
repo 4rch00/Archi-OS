@@ -220,12 +220,14 @@ fun AddonManagerScreen(
     var usenetNotice by remember { mutableStateOf(false) }
     var restoreManageFromPhoneFocus by remember { mutableStateOf(false) }
     var hasHandledInitialFocusState by remember { mutableStateOf(false) }
+    var phoneOpen by remember { mutableStateOf(false) }
+    val phoneSetupFocusRequester = remember { FocusRequester() }
     val latestUiState by rememberUpdatedState(uiState)
     val latestIsEditing by rememberUpdatedState(isEditing)
     val manageFromPhoneSubtitle = if (webConfigMode == com.nuvio.tv.core.server.AddonWebConfigMode.COLLECTIONS_ONLY) {
         stringResource(R.string.addon_manage_collections_from_phone_subtitle)
     } else {
-        stringResource(R.string.addon_manage_from_phone_subtitle)
+        stringResource(R.string.phone_setup_arrange_detail)
     }
     val qrInstruction = if (webConfigMode == com.nuvio.tv.core.server.AddonWebConfigMode.COLLECTIONS_ONLY) {
         stringResource(R.string.addon_qr_collections_scan_instruction)
@@ -593,7 +595,18 @@ fun AddonManagerScreen(
 
             }
 
+                    val collectionsOnly = webConfigMode == com.nuvio.tv.core.server.AddonWebConfigMode.COLLECTIONS_ONLY
+                    if (!collectionsOnly) {
+                        ManageFromPhoneCard(
+                            title = stringResource(R.string.phone_setup_title),
+                            subtitle = stringResource(R.string.phone_setup_intro),
+                            onClick = { phoneOpen = true },
+                            focusRequester = phoneSetupFocusRequester,
+                            onFocusChanged = {}
+                        )
+                    }
                     ManageFromPhoneCard(
+                    title = stringResource(if (collectionsOnly) R.string.addon_manage_from_phone_title else R.string.phone_setup_arrange),
                     subtitle = manageFromPhoneSubtitle,
                     onClick = { viewModel.startQrMode(webConfigMode) },
                     focusRequester = manageFromPhoneFocusRequester,
@@ -766,6 +779,16 @@ fun AddonManagerScreen(
             }
         }
 
+        if (phoneOpen) {
+            com.nuvio.tv.ui.components.PhoneSetupDialog(onDismiss = {
+                phoneOpen = false
+                coroutineScope.launch {
+                    repeat(2) { withFrameNanos { } }
+                    runCatching { phoneSetupFocusRequester.requestFocus() }
+                }
+            })
+        }
+
         if (usenetNotice) {
             BuiltInUsenetNoticeDialog(
                 onTurnOn = {
@@ -880,6 +903,7 @@ internal fun AddonMessageOverlay(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ManageFromPhoneCard(
+    title: String,
     subtitle: String,
     onClick: () -> Unit,
     focusRequester: FocusRequester,
@@ -927,7 +951,7 @@ private fun ManageFromPhoneCard(
                 Spacer(modifier = Modifier.width(NuvioTheme.spacing.lg))
                 Column {
                     Text(
-                        text = stringResource(R.string.addon_manage_from_phone_title),
+                        text = title,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, textDirection = TextDirection.Content),
                         color = NuvioTheme.colors.TextPrimary,
                     )

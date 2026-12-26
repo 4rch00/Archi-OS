@@ -1480,8 +1480,6 @@
     <string name="plugin_add_btn">சேர்</string>
     <string name="plugin_manage_from_phone_title">கைபேசியில் இருந்து நிர்வகிக்கவும்</string>
     <string name="plugin_manage_from_phone_subtitle">உங்கள் கைபேசியில் இருந்து களஞ்சியங்களை சேர்க்க அல்லது அகற்ற க்யூஆர் குறியீட்டை ஸ்கேன் செய்யவும்</string>
-    <string name="plugin_qr_instruction">களஞ்சியங்களை நிர்வகிக்க உங்கள் கைபேசியில் ஸ்கேன் செய்யவும்</string>
-    <string name="plugin_qr_close">மூடு</string>
     <string name="plugin_confirm_title">களஞ்சிய மாற்றங்களை உறுதிப்படுத்து</string>
     <string name="plugin_confirm_subtitle">பின்வரும் மாற்றங்கள் உங்கள் கைபேசியில் இருந்து செய்யப்பட்டன:</string>
     <string name="plugin_confirm_added">சேர்க்கப்பட்டது:</string>

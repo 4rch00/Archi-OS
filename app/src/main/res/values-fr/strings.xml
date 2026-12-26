@@ -2414,8 +2414,6 @@
     <string name="plugin_add_btn">Ajouter</string>
     <string name="plugin_manage_from_phone_title">Gérer depuis le téléphone</string>
     <string name="plugin_manage_from_phone_subtitle">Scannez un code QR pour ajouter ou supprimer des dépôts depuis votre téléphone</string>
-    <string name="plugin_qr_instruction">Scannez avec votre téléphone pour gérer les dépôts</string>
-    <string name="plugin_qr_close">Fermer</string>
     <string name="plugin_confirm_title">Confirmer les modifications des dépôts</string>
     <string name="plugin_confirm_subtitle">Les modifications suivantes ont été effectuées depuis votre téléphone&#160;:</string>
     <string name="plugin_confirm_added">Ajoutés&#160;:</string>

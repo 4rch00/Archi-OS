@@ -2304,8 +2304,6 @@
     <string name="plugin_add_btn">Добавяне</string>
     <string name="plugin_manage_from_phone_title">Управление от телефон</string>
     <string name="plugin_manage_from_phone_subtitle">Сканирайте QR код, за да добавите или премахнете хранилища от телефона си</string>
-    <string name="plugin_qr_instruction">Сканирайте с телефона си, за да управлявате хранилища</string>
-    <string name="plugin_qr_close">Затвори</string>
     <string name="plugin_confirm_title">Потвърждаване на промените в хранилището</string>
     <string name="plugin_confirm_subtitle">Следните промени бяха направени от вашия телефон:</string>
     <string name="plugin_confirm_added">Добавено:</string>

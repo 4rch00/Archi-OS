@@ -937,8 +937,6 @@
     <string name="plugin_add_btn">Lägg till</string>
     <string name="plugin_manage_from_phone_title">Hantera från telefon</string>
     <string name="plugin_manage_from_phone_subtitle">Skanna en QR-kod för att lägga till eller ta bort arkiv från din telefon</string>
-    <string name="plugin_qr_instruction">Skanna med din telefon för att hantera arkiv</string>
-    <string name="plugin_qr_close">Stäng</string>
     <string name="plugin_confirm_title">Bekräfta arkivändringar</string>
     <string name="plugin_confirm_subtitle">Följande ändringar gjordes från din telefon:</string>
     <string name="plugin_confirm_added">Tillagda:</string>

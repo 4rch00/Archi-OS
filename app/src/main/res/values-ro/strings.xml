@@ -719,8 +719,6 @@
     <string name="plugin_add_btn">Adaugă</string>
     <string name="plugin_manage_from_phone_title">Gestionează de pe telefon</string>
     <string name="plugin_manage_from_phone_subtitle">Scanează un cod QR pentru a adăuga sau elimina depozite de pe telefonul tău</string>
-    <string name="plugin_qr_instruction">Scanează cu telefonul pentru a gestiona depozitele</string>
-    <string name="plugin_qr_close">Închide</string>
     <string name="plugin_confirm_title">Confirmă modificările depozitelor</string>
     <string name="plugin_confirm_subtitle">Următoarele modificări au fost făcute de pe telefonul tău:</string>
     <string name="plugin_confirm_added">Adăugate:</string>

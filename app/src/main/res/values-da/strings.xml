@@ -1744,8 +1744,6 @@
     <string name="plugin_add_btn">Tilføj</string>
     <string name="plugin_manage_from_phone_title">Administrer fra telefon</string>
     <string name="plugin_manage_from_phone_subtitle">Scan en QR-kode for at tilføje eller fjerne repositories fra din telefon</string>
-    <string name="plugin_qr_instruction">Scan med din telefon for at administrere repositories</string>
-    <string name="plugin_qr_close">Luk</string>
     <string name="plugin_confirm_title">Bekræft ændringer i repository</string>
     <string name="plugin_confirm_subtitle">Følgende ændringer blev foretaget fra din telefon:</string>
     <string name="plugin_confirm_added">Tilføjet:</string>

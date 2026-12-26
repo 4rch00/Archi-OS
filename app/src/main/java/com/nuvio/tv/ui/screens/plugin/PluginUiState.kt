@@ -1,6 +1,5 @@
 package com.nuvio.tv.ui.screens.plugin
 
-import android.graphics.Bitmap
 import com.nuvio.tv.core.plugin.TestDiagnostics
 import com.nuvio.tv.domain.model.LocalScraperResult
 import com.nuvio.tv.domain.model.PluginRepository
@@ -19,22 +18,8 @@ data class PluginUiState(
     val testScraperId: String? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null,
-    // QR mode
-    val isQrModeActive: Boolean = false,
-    val qrCodeBitmap: Bitmap? = null,
-    val serverUrl: String? = null,
-    // Pending change from phone
-    val pendingRepoChange: PendingRepoChangeInfo? = null,
     // Pending scraper enable confirmation
     val pendingScraperEnable: PendingScraperEnableInfo? = null
-)
-
-data class PendingRepoChangeInfo(
-    val changeId: String,
-    val proposedUrls: List<String>,
-    val addedUrls: List<String>,
-    val removedUrls: List<String>,
-    val isApplying: Boolean = false
 )
 
 data class PendingScraperEnableInfo(
@@ -54,10 +39,6 @@ sealed interface PluginUiEvent {
     object ClearTestResults : PluginUiEvent
     object ClearError : PluginUiEvent
     object ClearSuccess : PluginUiEvent
-    object StartQrMode : PluginUiEvent
-    object StopQrMode : PluginUiEvent
-    object ConfirmPendingRepoChange : PluginUiEvent
-    object RejectPendingRepoChange : PluginUiEvent
     object ConfirmPendingScraperEnable : PluginUiEvent
     object DismissPendingScraperEnable : PluginUiEvent
 }

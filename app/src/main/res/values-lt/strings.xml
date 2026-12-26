@@ -878,8 +878,6 @@
     <string name="plugin_add_btn">Pridėti</string>
     <string name="plugin_manage_from_phone_title">Valdyti iš telefono</string>
     <string name="plugin_manage_from_phone_subtitle">Nuskenuokite QR kodą, kad pridėtumėte arba pašalintumėte repozitorijas telefonu</string>
-    <string name="plugin_qr_instruction">Nuskenuokite telefonu, kad tvarkytumėte repozitorijas</string>
-    <string name="plugin_qr_close">Uždaryti</string>
     <string name="plugin_confirm_title">Patvirtinti repozitorijų pakeitimus</string>
     <string name="plugin_confirm_subtitle">Padaryti šie pakeitimai:</string>
     <string name="plugin_confirm_added">Pridėta:</string>

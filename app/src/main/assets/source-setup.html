@@ -1,0 +1,161 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark"><title>4RCHI0S</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0e0e10;color:#f1f1f3;font:17px/1.45 system-ui,Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:22px 18px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+header svg{width:46px;height:56px;flex:none}
+.brand{font-weight:800;letter-spacing:.14em;font-size:19px}
+.by{color:#8d8d95;font-size:13px}
+.tv{margin-left:auto;color:#a9a9b1;font-size:13px;text-align:right}
+.tv::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#57c98a;margin-right:6px}
+h1{font-size:25px;line-height:1.2;margin:0 0 8px}
+p{margin:0 0 16px;color:#b9b9c1}
+.card{background:#18181b;border-radius:18px;padding:18px;margin-bottom:14px}
+textarea,input{width:100%;background:#0e0e10;color:#f1f1f3;border:1.5px solid #34343a;border-radius:13px;padding:14px;font:inherit}
+textarea{min-height:112px;resize:vertical;word-break:break-all}
+textarea:focus,input:focus{outline:none;border-color:#f1f1f3}
+label{display:block;margin:14px 0 6px;font-size:15px;color:#b9b9c1}
+button{font:inherit;border:0;border-radius:13px;min-height:52px;padding:0 18px;cursor:pointer;color:#f1f1f3;background:#2a2a2f}
+.go{width:100%;background:#f1f1f3;color:#111;font-weight:700;margin-top:16px}
+.quiet{background:none;color:#b9b9c1;width:100%;margin-top:4px}
+button:disabled{opacity:.5}
+details{background:#18181b;border-radius:18px;margin-bottom:14px}
+.card details{background:none;margin:0}
+summary{padding:16px 18px;cursor:pointer;color:#d8d8de}
+.card summary{padding:16px 0 0}
+details p{padding:0 18px;font-size:15.5px}
+.kind{color:#a9a9b1;font-size:14px}
+.title{font-size:22px;font-weight:700;margin:2px 0;overflow-wrap:anywhere}
+.note{color:#b9b9c1;font-size:15.5px;margin-top:8px}
+.bad{background:#3a1f21;color:#ffd7d7;border-radius:13px;padding:13px;margin-top:14px;font-size:16px}
+.warn{background:#322b18;color:#ffe9b8;border-radius:13px;padding:13px;margin-top:14px;font-size:15.5px}
+.ok{font-size:42px;line-height:1}
+.item{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid #26262a}
+.item div{flex:1;min-width:0;overflow-wrap:anywhere}
+.item small{display:block;color:#8d8d95}
+.item button{min-height:44px;font-size:15px;padding:0 14px}
+.item button.sure{background:#7c2d32}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header><svg viewBox="0 0 120 146" aria-hidden="true"><g transform="translate(60.0 48.0)"><path d="M-26 30L-50 14Q-44 60 -46 92Q-34 84 -23 92Q-12 84 0 92Q12 84 23 92Q34 84 46 92Q44 60 50 14L26 30z" fill="#33333A"/><path d="M-20 34h40l4 48h-48z" fill="#0B0B0C"/><path d="M-26 30L-50 14L-40 48L-16 36zM26 30L50 14L40 48L16 36z" fill="#5A5A64"/><path d="M0 40l-10 -6v12zM0 40l10 -6v12z" fill="#C8323C"/><path d="M-33 -6l-11 -9 5 19zM33 -6l11 -9 -5 19z" fill="#F2F2F2"/><path d="M-4.0,-30.0h8.0a30.0,30.0 0 0 1 30.0,30.0v2.0a30.0,30.0 0 0 1 -30.0,30.0h-8.0a30.0,30.0 0 0 1 -30.0,-30.0v-2.0a30.0,30.0 0 0 1 30.0,-30.0z" fill="#F2F2F2"/><path d="M-34 -2C-36 -38 -14 -42 0 -42S36 -38 34 -2C30 -14 20 -20 11 -20L0 -9L-11 -20C-20 -20 -30 -14 -34 -2z" fill="#45454D"/><path d="M-17.6,4.0a4.6,6.0 0 1,0 9.2,0a4.6,6.0 0 1,0 -9.2,0z" fill="#0B0B0C"/><path d="M8.4,4.0a4.6,6.0 0 1,0 9.2,0a4.6,6.0 0 1,0 -9.2,0z" fill="#0B0B0C"/><path d="M-13.2,1.8a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" fill="#F2F2F2"/><path d="M12.8,1.8a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0z" fill="#F2F2F2"/><path d="M-9 17q9 6 18 0" fill="none" stroke="#0B0B0C" stroke-width="2.6" stroke-linecap="round"/><path d="M-6 18.6l2.2 6 2.4-5zM6 18.6l-2.2 6-2.4-5z" fill="#FFFFFF" stroke="#0B0B0C" stroke-width=".8"/></g></svg><div><div class="brand">4RCHI0S</div><div class="by">by Archi</div></div><div class="tv" id="tv"></div></header>
+
+<section id="start">
+<h1 data-t="title"></h1><p data-t="intro"></p>
+<div class="card">
+<textarea id="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+<details id="typed"><summary data-t="typed"></summary>
+<label for="server" data-t="server"></label><input id="server" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="user" data-t="user"></label><input id="user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<label for="password" data-t="password"></label><input id="password" type="password" autocomplete="off">
+<label for="mac" data-t="mac"></label><input id="mac" placeholder="00:1A:79:00:00:00" autocomplete="off" autocapitalize="characters" spellcheck="false">
+</details>
+<div class="bad" id="problem" role="alert" hidden></div>
+<button class="go" id="next" data-t="next"></button>
+</div>
+<details><summary data-t="help"></summary><p data-t="helpAddon"></p><p data-t="helpLive"></p><p data-t="helpGuide"></p></details>
+<details id="have" hidden><summary data-t="have"></summary><div id="items"></div></details>
+</section>
+
+<section id="found" class="card" hidden>
+<div class="kind" id="kind"></div><div class="title" id="title"></div><div class="note" id="detail"></div>
+<div id="rename"><label for="name" data-t="name"></label><input id="name" maxlength="80" autocomplete="off"></div>
+<div class="warn" id="warning" hidden></div><div class="bad" id="refused" role="alert" hidden></div>
+<button class="go" id="send" data-t="send"></button><button class="quiet" id="back" data-t="back"></button>
+</section>
+
+<section id="done" class="card" hidden>
+<div class="ok" id="mark">✓</div><div class="title" id="doneTitle"></div><div class="note" id="doneNote"></div>
+<button class="go" id="more" data-t="more"></button><button class="quiet" id="undo" data-t="undo"></button>
+</section>
+</main><script>
+const T = /*TEXTS*/{};
+const $ = id => document.getElementById(id);
+const base = location.pathname.replace(/\/$/, '');
+document.documentElement.lang = T.lang || 'en';
+document.title = '4RCHI0S · ' + T.title;
+document.querySelectorAll('[data-t]').forEach(e => e.textContent = T[e.dataset.t]);
+$('text').placeholder = T.paste; $('text').setAttribute('aria-label', T.paste); $('tv').textContent = T.tv;
+let last = null;
+
+async function call(path, body) {
+  const answer = await fetch(base + '/' + path, body === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type': 'application/json; charset=utf-8'}, body: JSON.stringify(body)
+  }).catch(() => null);
+  return answer && answer.ok ? answer.json() : {problem: T.gone};
+}
+function show(id) {
+  for (const s of ['start', 'found', 'done']) $(s).hidden = s !== id;
+  scrollTo(0, 0);
+}
+function say(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
+const ask = () => ({
+  text: $('text').value, server: $('server').value, user: $('user').value,
+  password: $('password').value, mac: $('mac').value, name: $('name').value
+});
+async function busy(button, text, work) {
+  const before = button.textContent;
+  button.disabled = true; button.textContent = text;
+  try { await work(); } finally { button.disabled = false; button.textContent = before; }
+}
+
+$('next').onclick = () => busy($('next'), T.looking, async () => {
+  say('problem', '');
+  $('name').value = '';
+  const found = await call('look', ask());
+  if (!found.kind || found.kind === 'none') { say('problem', found.problem); return; }
+  $('kind').textContent = T[found.kind];
+  $('title').textContent = found.title; $('detail').textContent = found.detail;
+  $('rename').hidden = !found.canRename; $('name').value = found.canRename ? found.title : '';
+  say('warning', found.warning); say('refused', found.problem);
+  $('send').hidden = !found.ready;
+  show('found');
+});
+$('back').onclick = () => show('start');
+$('send').onclick = () => busy($('send'), T.sending, async () => {
+  const added = await call('add', ask());
+  if (added.problem) { say('refused', added.problem); return; }
+  last = added.id;
+  $('mark').textContent = '✓'; $('doneTitle').textContent = added.name + ' ' + T.done;
+  $('doneNote').textContent = added.note; $('undo').hidden = false;
+  for (const id of ['text', 'server', 'user', 'password', 'mac']) $(id).value = '';
+  show('done'); list();
+});
+$('undo').onclick = () => busy($('undo'), T.sending, async () => {
+  const answer = await call('remove', {id: last});
+  $('doneNote').textContent = answer.problem || '';
+  if (answer.problem) return;
+  $('mark').textContent = '↩'; $('doneTitle').textContent = T.undone; $('undo').hidden = true;
+  list();
+});
+$('more').onclick = () => show('start');
+
+async function list() {
+  const items = await call('items');
+  if (!Array.isArray(items)) return;
+  $('have').hidden = !items.length;
+  $('items').replaceChildren(...items.map(item => {
+    const row = document.createElement('div'); row.className = 'item';
+    const text = document.createElement('div'); text.textContent = item.name;
+    const small = document.createElement('small');
+    small.textContent = T[item.kind] + (item.site && item.site !== item.name ? ' · ' + item.site : '');
+    text.append(small);
+    const button = document.createElement('button'); button.textContent = T.remove;
+    button.onclick = async () => {
+      if (!button.classList.contains('sure')) {
+        button.classList.add('sure'); button.textContent = T.sure;
+        setTimeout(() => { button.classList.remove('sure'); button.textContent = T.remove; }, 4000);
+        return;
+      }
+      button.disabled = true;
+      await call('remove', {id: item.id});
+      list();
+    };
+    row.append(text, button);
+    return row;
+  }));
+}
+list();
+</script></body></html>

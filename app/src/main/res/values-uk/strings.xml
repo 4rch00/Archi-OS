@@ -1738,8 +1738,6 @@
     <string name="plugin_add_btn">Додати</string>
     <string name="plugin_manage_from_phone_title">Керувати з телефону</string>
     <string name="plugin_manage_from_phone_subtitle">Відскануйте QR-код для додавання або видалення репозиторіїв з вашого телефону</string>
-    <string name="plugin_qr_instruction">Відскануйте з телефону для керування репозиторіями</string>
-    <string name="plugin_qr_close">Закрити</string>
     <string name="plugin_confirm_title">Підтвердити зміни репозиторіїв</string>
     <string name="plugin_confirm_subtitle">З вашого телефону було зроблено такі зміни:</string>
     <string name="plugin_confirm_added">Додано:</string>

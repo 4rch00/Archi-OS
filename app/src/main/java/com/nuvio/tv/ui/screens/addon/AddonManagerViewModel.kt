@@ -10,6 +10,7 @@ import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.core.sync.homeCatalogKey
 import com.nuvio.tv.core.sync.homeLegacyDisabledCatalogKey
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.phone.AddonInstaller
 import com.nuvio.tv.core.qr.QrCodeGenerator
 import com.nuvio.tv.core.server.AddonConfigServer
 import com.nuvio.tv.core.server.AddonInfo
@@ -72,10 +73,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withTimeoutOrNull
-import com.nuvio.tv.ui.screens.home.isChannelType
-import com.nuvio.tv.ui.screens.home.shouldShowOnHome
 import kotlinx.coroutines.flow.first
-import com.nuvio.tv.domain.model.CatalogDescriptor
 import javax.inject.Inject
 
 @HiltViewModel
@@ -92,6 +90,7 @@ class AddonManagerViewModel @Inject constructor(
     private val traktPublicListSourceResolver: TraktPublicListSourceResolver,
     private val usenetSourceSettings: UsenetSourceSettings,
     private val trackingAddonConsentController: TrackingAddonConsentController,
+    private val addonInstaller: AddonInstaller,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -182,26 +181,17 @@ class AddonManagerViewModel @Inject constructor(
                         }
                         return@launch
                     }
-                    val rows = result.data.catalogs.filter { it.shouldShowOnHome() }
-                    val hidden = rowsHiddenForNewSource(rows)
-                    if (hidden.isNotEmpty()) {
-                        layoutPreferenceDataStore.setDisabledHomeCatalogKeys(
-                            (layoutPreferenceDataStore.disabledHomeCatalogKeys.first() +
-                                hidden.map { homeCatalogKey(result.data.id, it.apiType, it.id) }).distinct()
-                        )
-                        homeCatalogSettingsSyncService.triggerPush()
-                    }
-                    addonRepository.addAddon(normalizedUrl)
+                    val rows = addonInstaller.install(normalizedUrl, result.data)
                     val addonName = result.data.displayName.ifBlank { result.data.baseUrl }
                     _uiState.update {
                         it.copy(
                             isInstalling = false,
                             installUrl = "",
-                            transientMessage = if (hidden.isEmpty()) {
+                            transientMessage = if (rows.shown == rows.all) {
                                 context.getString(R.string.addon_install_success, addonName)
                             } else {
                                 context.getString(
-                                    R.string.addon_install_success_rows, addonName, rows.size - hidden.size, rows.size
+                                    R.string.addon_install_success_rows, addonName, rows.shown, rows.all
                                 )
                             },
                             transientMessageIsError = false
@@ -1131,11 +1121,3 @@ class AddonManagerViewModel @Inject constructor(
         val isDisabled: Boolean = false
     )
 }
-
-/** A new source puts only its first rows on the start page, and no TV channels. */
-internal fun rowsHiddenForNewSource(rows: List<CatalogDescriptor>): List<CatalogDescriptor> {
-    val shown = rows.filterNot { isChannelType(it.apiType) }.take(NEW_SOURCE_HOME_ROWS)
-    return rows - shown.toSet()
-}
-
-private const val NEW_SOURCE_HOME_ROWS = 3

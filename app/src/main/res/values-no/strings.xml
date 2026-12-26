@@ -995,8 +995,6 @@
     <string name="plugin_add_btn">Legg til</string>
     <string name="plugin_manage_from_phone_title">Administrer fra telefon</string>
     <string name="plugin_manage_from_phone_subtitle">Skann en QR-kode for å legge til eller fjerne depoter fra telefonen din</string>
-    <string name="plugin_qr_instruction">Skann med telefonen din for å administrere depoter</string>
-    <string name="plugin_qr_close">Lukk</string>
     <string name="plugin_confirm_title">Bekreft depotendringer</string>
     <string name="plugin_confirm_subtitle">Følgende endringer ble gjort fra telefonen din:</string>
     <string name="plugin_confirm_added">Lagt til:</string>

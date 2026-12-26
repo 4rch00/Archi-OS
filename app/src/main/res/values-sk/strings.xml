@@ -1681,8 +1681,6 @@
     <string name="plugin_add_btn">Pridať</string>
     <string name="plugin_manage_from_phone_title">Spravovať z telefónu</string>
     <string name="plugin_manage_from_phone_subtitle">Naskenujte QR kód a pridajte alebo odstráňte repozitáre z telefónu</string>
-    <string name="plugin_qr_instruction">Naskenujte telefónom pre správu repozitárov</string>
-    <string name="plugin_qr_close">Zavrieť</string>
     <string name="plugin_confirm_title">Potvrdiť zmeny repozitárov</string>
     <string name="plugin_confirm_subtitle">Nasledujúce zmeny boli vykonané z vášho telefónu:</string>
     <string name="plugin_confirm_added">Pridané:</string>

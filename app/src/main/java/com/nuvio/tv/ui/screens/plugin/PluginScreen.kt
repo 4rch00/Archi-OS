@@ -5,7 +5,6 @@ package com.nuvio.tv.ui.screens.plugin
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -13,11 +12,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
@@ -30,7 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,7 +42,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,9 +58,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -103,6 +95,7 @@ import com.nuvio.tv.domain.model.PluginRepository
 import com.nuvio.tv.domain.model.ScraperInfo
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.NuvioDialog
+import com.nuvio.tv.ui.components.PhoneSetupDialog
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -145,7 +138,7 @@ fun PluginScreenContent(
     val repoDeleteFocusRequesters = remember { mutableMapOf<String, FocusRequester>() }
     var repoPendingDeletion by remember { mutableStateOf<PluginRepository?>(null) }
     var repoRefocusRequester by remember { mutableStateOf<FocusRequester?>(null) }
-    var hasEnteredQrMode by remember { mutableStateOf(false) }
+    var phoneOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(repoPendingDeletion) {
         if (repoPendingDeletion != null) {
@@ -159,20 +152,6 @@ fun PluginScreenContent(
         repeat(2) { withFrameNanos { } }
         runCatching { requester.requestFocus() }
         repoRefocusRequester = null
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { viewModel.stopQrMode() }
-    }
-
-    LaunchedEffect(uiState.isQrModeActive) {
-        if (uiState.isQrModeActive) {
-            hasEnteredQrMode = true
-        } else if (hasEnteredQrMode && uiState.pendingRepoChange == null) {
-            repeat(2) { withFrameNanos { } }
-            manageFromPhoneFocusRequester.requestFocus()
-            hasEnteredQrMode = false
-        }
     }
 
     // Clear messages after delay
@@ -245,7 +224,7 @@ fun PluginScreenContent(
                 // Manage from phone card
                 item {
                     ManageFromPhoneCard(
-                        onClick = { viewModel.onEvent(PluginUiEvent.StartQrMode) },
+                        onClick = { phoneOpen = true },
                         focusRequester = manageFromPhoneFocusRequester
                     )
                 }
@@ -338,31 +317,19 @@ fun PluginScreenContent(
         errorMessage = uiState.errorMessage
     )
 
-    if (uiState.isQrModeActive || uiState.pendingRepoChange != null || uiState.pendingScraperEnable != null) {
-        if (uiState.isQrModeActive) {
-            QrCodeOverlay(
-                qrBitmap = uiState.qrCodeBitmap,
-                serverUrl = uiState.serverUrl,
-                onClose = { viewModel.onEvent(PluginUiEvent.StopQrMode) },
-                hasPendingChange = uiState.pendingRepoChange != null
-            )
-        }
+    if (phoneOpen) {
+        PhoneSetupDialog(onDismiss = {
+            phoneOpen = false
+            repoRefocusRequester = manageFromPhoneFocusRequester
+        })
+    }
 
-        uiState.pendingRepoChange?.let { pending ->
-            ConfirmRepoChangesDialog(
-                pendingChange = pending,
-                onConfirm = { viewModel.onEvent(PluginUiEvent.ConfirmPendingRepoChange) },
-                onReject = { viewModel.onEvent(PluginUiEvent.RejectPendingRepoChange) }
-            )
-        }
-
-        uiState.pendingScraperEnable?.let { pending ->
-            ConfirmScraperEnableDialog(
-                scraperName = pending.scraperName,
-                onConfirm = { viewModel.onEvent(PluginUiEvent.ConfirmPendingScraperEnable) },
-                onDismiss = { viewModel.onEvent(PluginUiEvent.DismissPendingScraperEnable) }
-            )
-        }
+    uiState.pendingScraperEnable?.let { pending ->
+        ConfirmScraperEnableDialog(
+            scraperName = pending.scraperName,
+            onConfirm = { viewModel.onEvent(PluginUiEvent.ConfirmPendingScraperEnable) },
+            onDismiss = { viewModel.onEvent(PluginUiEvent.DismissPendingScraperEnable) }
+        )
     }
 
     repoPendingDeletion?.let { repo ->
@@ -750,300 +717,6 @@ private fun ManageFromPhoneCard(
                 modifier = Modifier.size(20.dp),
                 tint = NuvioTheme.colors.TextSecondary
             )
-        }
-    }
-}
-
-@Composable
-private fun QrCodeOverlay(
-    qrBitmap: Bitmap?,
-    serverUrl: String?,
-    onClose: () -> Unit,
-    hasPendingChange: Boolean = false
-) {
-    val focusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(hasPendingChange) {
-        if (!hasPendingChange) {
-            focusRequester.requestFocus()
-        }
-    }
-
-    BackHandler { onClose() }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.85f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.plugin_qr_instruction),
-                style = MaterialTheme.typography.bodyMedium,
-                color = NuvioTheme.colors.TextSecondary,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
-
-            if (qrBitmap != null) {
-                Image(
-                    bitmap = qrBitmap.asImageBitmap(),
-                    contentDescription = stringResource(R.string.cd_qr_code),
-                    modifier = Modifier.size(220.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-
-            if (serverUrl != null) {
-                Text(
-                    text = serverUrl,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NuvioTheme.colors.TextTertiary,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xl))
-
-            Surface(
-                onClick = onClose,
-                modifier = Modifier
-                    .focusRequester(focusRequester)
-                    .semantics { role = Role.Button },
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = NuvioTheme.colors.Surface,
-                    focusedContainerColor = NuvioTheme.colors.FocusBackground
-                ),
-                border = ClickableSurfaceDefaults.border(
-                    focusedBorder = Border(
-                        border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                        shape = RoundedCornerShape(50)
-                    )
-                ),
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xl, vertical = NuvioTheme.spacing.md),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = NuvioTheme.colors.TextPrimary
-                    )
-                    Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
-                    Text(
-                        text = stringResource(R.string.plugin_qr_close),
-                        color = NuvioTheme.colors.TextPrimary
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConfirmRepoChangesDialog(
-    pendingChange: PendingRepoChangeInfo,
-    onConfirm: () -> Unit,
-    onReject: () -> Unit
-) {
-    val focusRequester = remember { FocusRequester() }
-    val scrollState = rememberScrollState()
-
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
-
-    BackHandler { onReject() }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.8f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            onClick = { },
-            modifier = Modifier
-                .width(560.dp)
-                .heightIn(max = 640.dp),
-            colors = ClickableSurfaceDefaults.colors(
-                containerColor = NuvioTheme.colors.SurfaceVariant
-            ),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(NuvioTheme.radii.xl))
-        ) {
-            Column(
-                modifier = Modifier.padding(NuvioTheme.spacing.xl),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(R.string.plugin_confirm_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = NuvioTheme.colors.TextPrimary
-                )
-
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
-
-                Text(
-                    text = stringResource(R.string.plugin_confirm_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = NuvioTheme.colors.TextSecondary
-                )
-
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 320.dp)
-                        .background(
-                            color = NuvioTheme.colors.Surface,
-                            shape = RoundedCornerShape(NuvioTheme.radii.md)
-                        )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(NuvioTheme.spacing.md)
-                            .verticalScroll(scrollState)
-                    ) {
-                        if (pendingChange.addedUrls.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.plugin_confirm_added),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = NuvioTheme.colors.Success,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = NuvioTheme.spacing.xs)
-                            )
-                            pendingChange.addedUrls.forEach { url ->
-                                Text(
-                                    text = "+ $url",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NuvioTheme.colors.Success,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxs)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
-                        }
-
-                        if (pendingChange.removedUrls.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.plugin_confirm_removed),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = NuvioTheme.colors.Error,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = NuvioTheme.spacing.xs)
-                            )
-                            pendingChange.removedUrls.forEach { url ->
-                                Text(
-                                    text = "- $url",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = NuvioTheme.colors.Error,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxs)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
-                        }
-
-                        if (pendingChange.addedUrls.isEmpty() && pendingChange.removedUrls.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.plugin_confirm_no_changes),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = NuvioTheme.colors.TextSecondary
-                            )
-                        }
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.plugin_confirm_total, pendingChange.proposedUrls.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NuvioTheme.colors.TextTertiary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.xl))
-
-                if (pendingChange.isApplying) {
-                    LoadingIndicator(modifier = Modifier.size(36.dp))
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
-                    ) {
-                        Surface(
-                            onClick = onReject,
-                            modifier = Modifier.semantics { role = Role.Button },
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = NuvioTheme.colors.Surface,
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                focusedBorder = Border(
-                                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                                    shape = RoundedCornerShape(50)
-                                )
-                            ),
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xl, vertical = NuvioTheme.spacing.md),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = NuvioTheme.colors.TextPrimary
-                                )
-                                Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
-                                Text(
-                                    text = stringResource(R.string.plugin_confirm_reject),
-                                    color = NuvioTheme.colors.TextPrimary
-                                )
-                            }
-                        }
-
-                        Surface(
-                            onClick = onConfirm,
-                            modifier = Modifier
-                                .focusRequester(focusRequester)
-                                .semantics { role = Role.Button },
-                            colors = ClickableSurfaceDefaults.colors(
-                                containerColor = NuvioTheme.colors.Secondary,
-                                focusedContainerColor = NuvioTheme.colors.SecondaryVariant
-                            ),
-                            border = ClickableSurfaceDefaults.border(
-                                focusedBorder = Border(
-                                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                                    shape = RoundedCornerShape(50)
-                                )
-                            ),
-                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50))
-                        ) {
-                            Text(
-                                text = stringResource(R.string.plugin_confirm_confirm),
-                                modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xl, vertical = NuvioTheme.spacing.md),
-                                color = NuvioTheme.colors.OnSecondary
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }

@@ -227,3 +227,6 @@
 -keep class com.nuvio.tv.core.curio.** { *; }
 # Gson writes and reads kotlin.Pair (ScoredCandidate.moods and the taste summary) by field name.
 -keep class kotlin.Pair { *; }
+
+# The phone page reads and writes these as JSON by their names.
+-keepclassmembers class com.nuvio.tv.core.phone.** { <fields>; }

@@ -1925,8 +1925,6 @@
     <string name="plugin_add_btn">Shto</string>
     <string name="plugin_manage_from_phone_title">Menaxho nga telefoni</string>
     <string name="plugin_manage_from_phone_subtitle">Skano një kod QR për të shtuar ose hequr depo nga telefoni</string>
-    <string name="plugin_qr_instruction">Skano me telefonin për të menaxhuar depot</string>
-    <string name="plugin_qr_close">Mbyll</string>
     <string name="plugin_confirm_title">Konfirmo ndryshimet e depove</string>
     <string name="plugin_confirm_subtitle">Ndryshimet e mëposhtme u bënë nga telefoni juaj:</string>
     <string name="plugin_confirm_added">U shtuan:</string>

@@ -2328,8 +2328,6 @@ Utilizas esta función bajo tu entera responsabilidad. P2P se puede desactivar e
     <string name="plugin_add_btn">Añadir</string>
     <string name="plugin_manage_from_phone_title">Administrar desde teléfono</string>
     <string name="plugin_manage_from_phone_subtitle">Escanea un código QR para añadir o eliminar repositorios desde tu teléfono</string>
-    <string name="plugin_qr_instruction">Escanea con tu teléfono para administrar repositorios</string>
-    <string name="plugin_qr_close">Cerrar</string>
     <string name="plugin_confirm_title">Confirmar cambios de repositorio</string>
     <string name="plugin_confirm_subtitle">Se realizaron los siguientes cambios desde tu teléfono:</string>
     <string name="plugin_confirm_added">Añadido:</string>

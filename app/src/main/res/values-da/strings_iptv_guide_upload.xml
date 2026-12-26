@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_phone_epg_file_label">Eller send en guidefil fra denne telefon (.xml eller .xml.gz)</string>
     <string name="iptv_phone_epg_file_too_big">Filen er for stor til TV’et (over 1 GB)</string>
     <string name="iptv_phone_epg_file_failed">Filen kom ikke helt frem eller er ikke en tv-guide (XMLTV). Prøv igen</string>
     <string name="iptv_phone_epg_file_sending">Sender filen…</string>

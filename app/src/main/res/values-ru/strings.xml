@@ -1418,8 +1418,6 @@
     <string name="plugin_add_btn">Добавить</string>
     <string name="plugin_manage_from_phone_title">Управлять с телефона</string>
     <string name="plugin_manage_from_phone_subtitle">Отсканируйте QR-код для добавления или удаления репозиториев с вашего телефона</string>
-    <string name="plugin_qr_instruction">Отсканируйте с помощью телефона для управления репозиториями</string>
-    <string name="plugin_qr_close">Закрыть</string>
     <string name="plugin_confirm_title">Подтвердить изменения репозиториев</string>
     <string name="plugin_confirm_subtitle">С вашего телефона были сделаны следующие изменения:</string>
     <string name="plugin_confirm_added">Добавлено:</string>

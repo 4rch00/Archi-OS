@@ -2408,8 +2408,6 @@
     <string name="plugin_add_btn">Hozzáadás</string>
     <string name="plugin_manage_from_phone_title">Kezelés telefonról</string>
     <string name="plugin_manage_from_phone_subtitle">Olvasd be a QR-kódot tárolók hozzáadásához vagy törléséhez a telefonodról</string>
-    <string name="plugin_qr_instruction">Olvasd be a telefonoddal a tárolók kezeléséhez</string>
-    <string name="plugin_qr_close">Bezárás</string>
     <string name="plugin_confirm_title">Tárolómódosítások megerősítése</string>
     <string name="plugin_confirm_subtitle">A következő módosítások történtek a telefonról:</string>
     <string name="plugin_confirm_added">Hozzáadva:</string>
