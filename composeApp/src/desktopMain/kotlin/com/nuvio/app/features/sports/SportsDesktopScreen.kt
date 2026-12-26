@@ -175,8 +175,11 @@ internal fun SportsDesktopScreen(
         if (inlineChannel?.key != channel.key || offeredChannels.none { it.key == channel.key }) return
         IptvStreamCheck.noteBreak(channel.key)
         broken = broken + channel.key
-        val next = offeredChannels.firstOrNull { it.key !in broken && IptvStreamCheck.known(it.key)?.level != IptvStreamCheck.Level.DEAD }
-        switchNotice = if (next == null) "${channel.name} broke off, and there is no other working channel." else "${channel.name} broke off. Now on ${next.name}."
+        // The same language first, then the order of the list.
+        val language = SportsLanguage.of(channel)
+        val next = offeredChannels.filter { it.key !in broken && IptvStreamCheck.known(it.key)?.level != IptvStreamCheck.Level.DEAD }
+            .let { open -> open.firstOrNull { SportsLanguage.of(it) == language } ?: open.firstOrNull() }
+        switchNotice = if (next == null) "${channel.name} keeps hanging, and there is no other working channel." else "${channel.name} kept hanging. Now on ${next.name}."
         if (next != null) inlineChannel = next
     }
     // Multiview: four tiles, one per slot; an empty slot is a tile still waiting for a channel.
@@ -1538,11 +1541,17 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
         var gaveUp = 0
         var waited = 0
         var picture = false
+        val hangs = StallWatch()
         while (true) {
-            when (withContext(Dispatchers.IO) { controller.streamState() }) {
-                NativePlayerController.StreamState.PICTURE -> {
+            when (val state = withContext(Dispatchers.IO) { controller.streamState() }) {
+                NativePlayerController.StreamState.PICTURE, NativePlayerController.StreamState.STANDING -> {
                     picture = true
                     gaveUp = 0
+                    val hung = hangs.note(state == NativePlayerController.StreamState.STANDING, System.currentTimeMillis())
+                    if (hung && SportsSettings.nextWhenHanging()) {
+                        latestBroken()
+                        return@LaunchedEffect
+                    }
                 }
                 NativePlayerController.StreamState.GAVE_UP -> if (++gaveUp >= 2) {
                     failed += 1
@@ -1553,7 +1562,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
                     return@LaunchedEffect
                 }
             }
-            delay(if (picture && gaveUp == 0) 3_000 else 1_000)
+            delay(1_000)
         }
     }
 
@@ -4325,6 +4334,29 @@ internal fun SportsSettingsPage(modifier: Modifier = Modifier) {
     )
 }
 
+@Composable
+private fun SettingSwitch(title: String, hint: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onChange(!on) }.padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(hint, fontSize = 11.sp, color = SportsDim)
+        }
+        Box(
+            Modifier.width(38.dp).height(22.dp).clip(RoundedCornerShape(999.dp)).background(if (on) Color(0xFFECECEE) else SportsPanelRaised),
+            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(
+                Modifier.padding(horizontal = 3.dp).size(16.dp).clip(RoundedCornerShape(999.dp))
+                    .background(if (on) Color(0xFF101012) else SportsMuted),
+            )
+        }
+    }
+}
+
 /** The Sports options themselves, shared by the gear dialog and the Settings page. */
 @Composable
 private fun SportsSettingsBody(
@@ -4395,33 +4427,15 @@ private fun SportsSettingsBody(
                     }
                 }
 
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onHideScores(!hideScores) }
-                        .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                SettingSwitch("Hide scores", "Spoiler-free browsing: scores only appear on the match page", hideScores, onHideScores)
+                var nextWhenHanging by remember { mutableStateOf(SportsSettings.nextWhenHanging()) }
+                SettingSwitch(
+                    "Next channel when one hangs",
+                    "Stands still for 10 seconds or three times in a minute: the next channel of the game takes over, the same language first",
+                    nextWhenHanging,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Hide scores", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        Text(
-                            "Spoiler-free browsing: scores only appear on the match page",
-                            fontSize = 11.sp,
-                            color = SportsDim,
-                        )
-                    }
-                    Box(
-                        Modifier.width(38.dp).height(22.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (hideScores) SportsAccent else SportsPanelRaised),
-                        contentAlignment = if (hideScores) Alignment.CenterEnd else Alignment.CenterStart,
-                    ) {
-                        Box(
-                            Modifier.padding(horizontal = 3.dp).size(16.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (hideScores) Color(0xFF07101C) else SportsMuted),
-                        )
-                    }
+                    nextWhenHanging = it
+                    SportsSettings.setNextWhenHanging(it)
                 }
 
                 Column {

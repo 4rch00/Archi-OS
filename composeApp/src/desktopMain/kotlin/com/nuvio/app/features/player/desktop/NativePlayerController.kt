@@ -260,12 +260,14 @@ internal class NativePlayerController(
         fun property(name: String) = runCatching { NativePlayerBridge.stringProperty(current, name) }.getOrDefault("")
         return when {
             property("idle-active") == "yes" || property("eof-reached") == "yes" -> StreamState.GAVE_UP
-            property("width").toIntOrNull().let { it != null && it > 0 } -> StreamState.PICTURE
+            property("width").toIntOrNull().let { it != null && it > 0 } ->
+                if (property("paused-for-cache") == "yes") StreamState.STANDING else StreamState.PICTURE
             else -> StreamState.OPENING
         }
     }
 
-    enum class StreamState { OPENING, PICTURE, GAVE_UP }
+    /** STANDING: there was a picture, and the player waits for more of the stream. */
+    enum class StreamState { OPENING, PICTURE, STANDING, GAVE_UP }
 
     private fun attachPending() {
         val pending = pendingSource ?: return

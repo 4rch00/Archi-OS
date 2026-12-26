@@ -39,6 +39,13 @@ internal object SportsSettings {
         store.putBoolean("hideScores", value)
     }
 
+    /** A game's channel that hangs too much makes way for the next one in the list. */
+    fun nextWhenHanging(): Boolean = store.getBoolean("nextWhenHanging") ?: true
+
+    fun setNextWhenHanging(value: Boolean) {
+        store.putBoolean("nextWhenHanging", value)
+    }
+
     /** Minutes between automatic hub refreshes; 0 turns it off. */
     fun autoRefreshMinutes(): Int = store.getInt("autoRefreshMinutes") ?: 0
 
