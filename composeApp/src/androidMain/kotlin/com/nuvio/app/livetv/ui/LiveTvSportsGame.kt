@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.graphiteBackdrop
 import com.nuvio.app.livetv.sports.ChannelMatch
 import com.nuvio.app.livetv.sports.GameExtras
 import com.nuvio.app.livetv.sports.GameState
@@ -83,7 +84,6 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 import org.jetbrains.compose.resources.getString
-private val GameBg = Color(0xFF141419)
 private val CardBg = Color(0xFF1B1B1F)
 private val Accent = Color(0xFFE53935)
 private val AwayBar = Color(0xFFE53935)
@@ -128,7 +128,7 @@ internal fun SportsGameScreen(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = GameBg) {
+        Surface(Modifier.fillMaxSize().graphiteBackdrop(), color = Color.Transparent, contentColor = Color.White) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {

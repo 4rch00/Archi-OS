@@ -105,6 +105,7 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.nuvio.app.core.ui.graphiteBackdrop
 import com.nuvio.app.features.livetv.LiveTvPlayRequest
 import com.nuvio.app.livetv.model.ChannelGroup
 import com.nuvio.app.livetv.model.EpgProgram
@@ -513,7 +514,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     }
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-        BoxWithConstraints(modifier.fillMaxSize().statusBarsPadding()) {
+        BoxWithConstraints(modifier.fillMaxSize().graphiteBackdrop().statusBarsPadding()) {
             // A phone held sideways is wide but short, so it's a phone, not a tablet: keep the
             // compact list and don't reserve the tablet rail space that isn't there.
             val tablet = maxWidth >= 768.dp && maxHeight >= 600.dp
