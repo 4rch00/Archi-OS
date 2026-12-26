@@ -367,7 +367,7 @@
     <string name="compose_search_empty_no_results_title">Keine Ergebnisse gefunden</string>
     <string name="compose_search_empty_no_search_catalogs_message">Deine installierten Addons bieten keine Katalogsuche an.</string>
     <string name="compose_search_empty_no_search_catalogs_title">Keine durchsuchbaren Kataloge</string>
-    <string name="compose_search_placeholder">Filme, Serien suchen...</string>
+    <string name="compose_search_placeholder">Titel oder „Krimi 90er“</string>
     <string name="compose_search_recent_searches">Letzte Suchen</string>
     <string name="compose_search_remove_recent_search">Letzte Suche entfernen</string>
     <string name="compose_settings_category_about">Über</string>
@@ -6789,4 +6789,14 @@
     <string name="music_videolyrics_seek">Ab dieser Zeile spielen</string>
     <string name="music_videolyrics_instrumental">Nur Musik</string>
     <string name="music_videomode_turn">Quer drehen</string>
+    <string name="search_area_all">Alles</string>
+    <string name="search_area_movies">Filme</string>
+    <string name="search_area_series">Serien</string>
+    <string name="search_area_channels">Sender</string>
+    <string name="search_year">Jahr</string>
+    <string name="search_year_exact">Genau</string>
+    <string name="search_year_range">Von – bis</string>
+    <string name="search_year_from">Von</string>
+    <string name="search_year_to">Bis</string>
+    <string name="search_year_any">Jedes Jahr</string>
 </resources>

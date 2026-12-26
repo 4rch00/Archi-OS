@@ -1,5 +1,10 @@
 package com.nuvio.app.features.search
 
+import nuvio.composeapp.generated.resources.search_area_series
+import nuvio.composeapp.generated.resources.search_area_movies
+import nuvio.composeapp.generated.resources.search_area_channels
+import kotlinx.coroutines.coroutineScope
+import com.nuvio.app.features.home.isChannelType
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.features.addons.AddonCatalog
@@ -35,9 +40,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 internal fun <T> canReuseRequestState(
@@ -79,6 +82,7 @@ object SearchRepository {
         query: String,
         addons: List<ManagedAddon>,
         forceRefresh: Boolean = false,
+        filter: SearchFilter = SearchFilter(),
     ) {
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
@@ -106,11 +110,9 @@ object SearchRepository {
             return
         }
 
-        val requests = buildSearchRequests(
-            addons = activeAddons,
-            query = normalizedQuery,
-        )
-        if (requests.isEmpty() && serverSearches.isEmpty()) {
+        val catalogs = buildSearchRequests(addons = activeAddons, query = normalizedQuery)
+        val genreSources = buildDiscoverSources(activeAddons)
+        if (catalogs.isEmpty() && serverSearches.isEmpty() && genreSources.isEmpty()) {
             activeJob?.cancel()
             lastRequestKey = null
             _uiState.value = SearchUiState(
@@ -123,12 +125,14 @@ object SearchRepository {
         val requestKey = buildString {
             append(normalizedQuery.lowercase())
             append('|')
+            append(filter)
+            append('|')
             append(HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent)
             append('|')
             append(hasPendingAddonManifests)
             append('|')
             append(
-                requests.joinToString(separator = "|") { request ->
+                catalogs.joinToString(separator = "|") { request ->
                     "${request.addon.manifestUrl}:${request.type}:${request.catalogId}"
                 },
             )
@@ -137,89 +141,187 @@ object SearchRepository {
                 append(ref.connection.selectedLibraries(ref.kind).joinToString(",") { it.id })
             }
         }
-        val loaders: List<suspend () -> HomeCatalogSection> =
-            requests.map { request -> suspend { request.toSection(forceRefresh = forceRefresh) } } +
-                serverSearches.map { ref ->
-                    suspend {
-                        ServerCatalog.searchSection(ref, normalizedQuery).also { section ->
-                            require(section.items.isNotEmpty()) {
-                                getString(Res.string.search_error_no_results_for_catalog, section.title)
-                            }
-                        }
-                    }
-                }
         if (canReuseRequestState(forceRefresh, requestKey, lastRequestKey)) return
         lastRequestKey = requestKey
+
+        val wish = readSearchWish(normalizedQuery, CurrentDateProvider.todayIsoDate().take(4).toInt())
+            .let { if (filter.years != null) SearchWish(normalizedQuery, filter.years, SearchGenre.of(normalizedQuery)) else it }
+
+        fun loadersFor(words: String): List<suspend () -> List<MetaPreview>> {
+            val byWords: List<suspend () -> List<MetaPreview>> = if (words.isBlank()) {
+                emptyList()
+            } else {
+                catalogs
+                    .filter { it.type.mayHold(filter.area) }
+                    .map { request -> suspend { request.copy(query = words).load(forceRefresh) } } +
+                    serverSearches.map { ref -> suspend { ServerCatalog.searchSection(ref, words).items } }
+            }
+            return byWords + genreSources
+                .filter { it.type.mayHold(filter.area) }
+                .flatMap { source ->
+                    source.optionsFor(wish).map { option -> suspend { source.loadOption(option, wish.years, forceRefresh) } }
+                }
+        }
 
         activeJob?.cancel()
         _uiState.value = SearchUiState(isLoading = true)
 
         activeJob = scope.launch {
-            val resultChannel = Channel<IndexedSearchResult>(Channel.UNLIMITED)
-            val jobs = loaders.mapIndexed { index, load ->
-                launch {
-                    runCatching { load() }
-                        .fold(
-                            onSuccess = { section ->
-                                resultChannel.trySend(
-                                    IndexedSearchResult(
-                                        index = index,
-                                        section = section,
-                                    ),
-                                )
-                            },
-                            onFailure = { error ->
-                                if (error is CancellationException) throw error
-                                resultChannel.trySend(
-                                    IndexedSearchResult(
-                                        index = index,
-                                        error = error,
-                                    ),
-                                )
-                            },
-                        )
-                }
+            // First what was meant, then other spellings, at last the plain text with its number.
+            val attempts = buildList {
+                add(wish)
+                otherSpellings(wish.words).forEach { add(wish.copy(words = it)) }
+                if (filter.years == null && wish.years != null) add(SearchWish(normalizedQuery))
             }
-            val closeChannelJob = launch {
-                jobs.joinAll()
-                resultChannel.close()
+            var outcome = SearchOutcome()
+            for (attempt in attempts) {
+                outcome = runLoaders(
+                    loaders = loadersFor(attempt.words),
+                    words = attempt.words,
+                    genre = attempt.genre,
+                    filter = filter.copy(years = attempt.years),
+                )
+                if (outcome.sections.isNotEmpty()) break
             }
-            val results = arrayOfNulls<IndexedSearchResult>(loaders.size)
-
-            try {
-                for (result in resultChannel) {
-                    results[result.index] = result
-                    val sections = results.orderedSections()
-                    if (sections.isNotEmpty()) {
-                        _uiState.value = SearchUiState(
-                            isLoading = true,
-                            sections = sections,
-                        )
-                    }
-                }
-            } finally {
-                closeChannelJob.cancel()
-                resultChannel.close()
-            }
-
-            val completedResults = results.filterNotNull()
-            val sections = results.orderedSections()
-            val firstFailure = completedResults.firstNotNullOfOrNull { result -> result.error?.let { it.serverMessage() ?: it.message } }
-            val allFailed = completedResults.isNotEmpty() && completedResults.all { it.error != null }
 
             _uiState.value = SearchUiState(
-                isLoading = sections.isEmpty() && hasPendingAddonManifests,
-                sections = sections,
+                isLoading = outcome.sections.isEmpty() && hasPendingAddonManifests,
+                sections = outcome.sections,
                 emptyStateReason = when {
-                    sections.isNotEmpty() -> null
+                    outcome.sections.isNotEmpty() -> null
                     hasPendingAddonManifests -> null
-                    allFailed -> SearchEmptyStateReason.RequestFailed
+                    outcome.failure != null -> SearchEmptyStateReason.RequestFailed
                     else -> SearchEmptyStateReason.NoResults
                 },
-                errorMessage = if (allFailed) firstFailure else null,
+                errorMessage = outcome.failure,
             )
         }
     }
+
+    private class SearchOutcome(
+        val sections: List<HomeCatalogSection> = emptyList(),
+        /** Set only when every single source failed. */
+        val failure: String? = null,
+    )
+
+    private suspend fun runLoaders(
+        loaders: List<suspend () -> List<MetaPreview>>,
+        words: String,
+        genre: SearchGenre?,
+        filter: SearchFilter,
+    ): SearchOutcome = coroutineScope {
+        val answers = Channel<Pair<Int, Result<List<MetaPreview>>>>(Channel.UNLIMITED)
+        loaders.forEachIndexed { index, load ->
+            launch {
+                val answer = runCatching { load() }
+                (answer.exceptionOrNull() as? CancellationException)?.let { throw it }
+                answers.send(index to answer)
+            }
+        }
+        val found = arrayOfNulls<List<MetaPreview>>(loaders.size)
+        val errors = mutableListOf<Throwable>()
+        var sections = emptyList<HomeCatalogSection>()
+        repeat(loaders.size) {
+            val (index, answer) = answers.receive()
+            answer.onSuccess { found[index] = it }.onFailure(errors::add)
+            val next = searchSections(found.toList().filterNotNull().flatten(), words.takeIf { genre == null }.orEmpty(), filter)
+            if (next != sections) {
+                sections = next
+                _uiState.value = SearchUiState(isLoading = true, sections = next)
+            }
+        }
+        SearchOutcome(
+            sections = sections,
+            failure = errors.takeIf { loaders.isNotEmpty() && it.size == loaders.size }
+                ?.firstNotNullOfOrNull { it.serverMessage() ?: it.message },
+        )
+    }
+
+    private suspend fun searchSections(
+        items: List<MetaPreview>,
+        words: String,
+        filter: SearchFilter,
+    ): List<HomeCatalogSection> {
+        val fitting = items.filter { it.fits(filter) }.bestFirst(words)
+        val groups = fitting.groupBy { item ->
+            when {
+                isChannelType(item.type) -> SearchArea.Channels
+                item.type.equals("movie", ignoreCase = true) -> SearchArea.Movies
+                else -> SearchArea.Series
+            }
+        }
+        // The kind with the best match stands on top.
+        return groups.entries
+            .sortedBy { (_, group) -> titleDistance(group.first().name, words) }
+            .map { (area, group) ->
+                val title = getString(
+                    when (area) {
+                        SearchArea.Channels -> Res.string.search_area_channels
+                        SearchArea.Movies -> Res.string.search_area_movies
+                        else -> Res.string.search_area_series
+                    },
+                )
+                HomeCatalogSection(
+                    key = "search:$area",
+                    title = title,
+                    subtitle = "",
+                    addonName = "",
+                    target = CatalogTarget.Addon(manifestUrl = "", contentType = group.first().type, catalogId = ""),
+                    items = group.take(MAX_SEARCH_RESULTS),
+                )
+            }
+    }
+
+    private fun String.mayHold(area: SearchArea): Boolean = when (area) {
+        SearchArea.All -> true
+        SearchArea.Movies -> !equals("series", ignoreCase = true) && !isChannelType(this)
+        SearchArea.Series -> !equals("movie", ignoreCase = true) && !isChannelType(this)
+        SearchArea.Channels -> isChannelType(this)
+    }
+
+    /** Genres an add-on can list, and for "90er" alone also its lists by year. */
+    private fun DiscoverCatalogOption.optionsFor(wish: SearchWish): List<String> = when {
+        wish.genre != null -> listOfNotNull(genreOptions.firstOrNull(wish.genre::matches))
+        wish.words.isBlank() && wish.years != null ->
+            genreOptions.filter { it.toIntOrNull()?.let { year -> year in wish.years } == true }.take(MAX_YEAR_LISTS)
+        else -> emptyList()
+    }
+
+    private suspend fun DiscoverCatalogOption.loadOption(
+        option: String,
+        years: IntRange?,
+        forceRefresh: Boolean,
+    ): List<MetaPreview> {
+        val items = mutableListOf<MetaPreview>()
+        var skip: Int? = null
+        var pages = 0
+        do {
+            val page = fetchCatalogPage(
+                manifestUrl = manifestUrl,
+                type = type,
+                catalogId = catalogId,
+                genre = option,
+                skip = skip,
+                forceRefresh = forceRefresh,
+            ).withUnreleasedFilter()
+            items += page.items
+            skip = page.nextSkip
+            pages++
+            val enough = items.count { it.fits(SearchFilter(years = years)) } >= ENOUGH_GENRE_RESULTS
+        } while (!enough && supportsPagination && skip != null && pages < MAX_GENRE_PAGES)
+        return items.withSearchPosters()
+    }
+
+    private fun List<MetaPreview>.withSearchPosters(): List<MetaPreview> {
+        val posters = com.nuvio.app.core.poster.CustomPosterUrlRepository
+        posters.ensureLoaded()
+        return withCustomPosterUrls(posters.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.SEARCH))
+    }
+
+    private const val MAX_SEARCH_RESULTS = 60
+    private const val MAX_GENRE_PAGES = 5
+    private const val ENOUGH_GENRE_RESULTS = 40
+    private const val MAX_YEAR_LISTS = 6
 
     fun clear() {
         activeJob?.cancel()
@@ -474,40 +576,14 @@ object SearchRepository {
                 }
         }
 
-    private suspend fun SearchCatalogRequest.toSection(forceRefresh: Boolean): HomeCatalogSection {
-        val manifest = requireNotNull(addon.manifest)
-        val page = fetchCatalogPage(
-            manifestUrl = manifest.transportUrl,
+    private suspend fun SearchCatalogRequest.load(forceRefresh: Boolean): List<MetaPreview> =
+        fetchCatalogPage(
+            manifestUrl = requireNotNull(addon.manifest).transportUrl,
             type = type,
             catalogId = catalogId,
             search = query,
             forceRefresh = forceRefresh,
-        ).withUnreleasedFilter()
-        val posterPattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let {
-            it.ensureLoaded()
-            it.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.SEARCH)
-        }
-        val items = page.items.withCustomPosterUrls(posterPattern)
-        require(items.isNotEmpty()) {
-            getString(Res.string.search_error_no_results_for_catalog, catalogName)
-        }
-
-        return HomeCatalogSection(
-            key = "${manifest.id}:search:$type:$catalogId:${query.lowercase()}",
-            title = getString(Res.string.discover_catalog_context, catalogName, type.displayLabel()),
-            subtitle = addon.displayTitle,
-            addonName = addon.displayTitle,
-            target = CatalogTarget.Addon(
-                manifestUrl = manifest.transportUrl,
-                contentType = type,
-                catalogId = catalogId,
-                supportsPagination = supportsPagination,
-            ),
-            items = items,
-            availableItemCount = page.rawItemCount,
-            hasMore = supportsPagination && page.nextSkip != null,
-        )
-    }
+        ).withUnreleasedFilter().items.withSearchPosters()
 
     private fun loadDiscoverFeed(
         reset: Boolean,
@@ -631,15 +707,6 @@ object SearchRepository {
         }
     }
 }
-
-private data class IndexedSearchResult(
-    val index: Int,
-    val section: HomeCatalogSection? = null,
-    val error: Throwable? = null,
-)
-
-private fun Array<IndexedSearchResult?>.orderedSections(): List<HomeCatalogSection> =
-    mapNotNull { result -> result?.section }
 
 private fun CatalogPage.withUnreleasedFilter(): CatalogPage {
     if (!HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent) return this
