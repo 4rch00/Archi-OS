@@ -423,8 +423,8 @@ private fun GameTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) Accent else Color.Transparent)
-            .border(1.dp, if (selected) Accent else Color(0x33FFFFFF), shape)
+            .background(if (selected) Color(0xFF3A3A40) else Color.Transparent)
+            .border(1.dp, if (selected) LiveTvCalm else Color(0x33FFFFFF), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
@@ -507,7 +507,7 @@ private fun VideoRow(video: SportsVideo, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
+        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = LiveTvCalm, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 video.title,
@@ -579,7 +579,7 @@ private fun GameChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier.clip(shape)
-            .background(if (selected) Accent else Color.White.copy(alpha = 0.08f))
+            .background(if (selected) Color(0xFF3A3A40) else Color.White.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

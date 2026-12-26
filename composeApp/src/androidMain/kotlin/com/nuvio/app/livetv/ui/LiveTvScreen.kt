@@ -92,6 +92,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.filled.OpenInFull
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -391,8 +392,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         // Once it plays inline, tapping another channel switches straight to it.
         if (connectingKey != null) return
         if (inlineKey == c.key) return
-        inlineKey = null
-        inlineRequest = null
+        // The window and what plays in it stay until the next channel is ready to take over.
         inlineSuspended = false
         vm.recordWatched(c.key)
         connectingKey = c.key
@@ -791,12 +791,12 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                 SmallFloatingActionButton(
                     onClick = { showMultiviewPicker = true },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 96.dp),
-                    containerColor = Color(0xFFE53935),
+                    containerColor = LiveTvCalm,
                 ) {
                     Icon(
                         Icons.Default.GridView,
                         contentDescription = stringResource(Res.string.live_tv_ui_multiview),
-                        tint = Color.White,
+                        tint = LiveTvOnCalm,
                     )
                 }
             }
@@ -1197,7 +1197,7 @@ private fun GroupChip(label: String, selected: Boolean, onLongClick: (() -> Unit
     }
 }
 
-/** The page tabs (Channels, Guide, Calendar...): icon-only, red when it's the page you're on. */
+/** The page tabs (Channels, Guide, Calendar...): an icon, with its name when it's the page you're on. */
 @Composable
 private fun IconTab(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
@@ -1206,18 +1206,22 @@ private fun IconTab(icon: ImageVector, label: String, selected: Boolean, onClick
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) Accent else Color.Transparent)
-            .border(1.dp, if (selected) Accent else MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(if (selected) LiveTvCalm else Color.Transparent)
+            .border(1.dp, if (selected) LiveTvCalm else MaterialTheme.colorScheme.outlineVariant, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = if (wide) 14.dp else 16.dp, vertical = if (wide) 8.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Icon(
             icon,
             contentDescription = label,
-            tint = if (selected) Color.White else Accent,
+            tint = if (selected) LiveTvOnCalm else LiveTvCalm,
             modifier = Modifier.size(16.dp),
         )
+        // The page you are on also says its name.
+        if (selected) Text(label, color = LiveTvOnCalm, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
@@ -1280,7 +1284,7 @@ private fun MoveHeader(name: String?, onDone: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(Res.string.live_tv_ui_move), style = MaterialTheme.typography.titleMedium, color = Accent)
+                Text(stringResource(Res.string.live_tv_ui_move), style = MaterialTheme.typography.titleMedium, color = LiveTvCalm)
                 if (!name.isNullOrBlank()) {
                     Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1332,7 +1336,7 @@ private fun MoveChannelGridItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(if (selected) Modifier.border(2.dp, Accent, RoundedCornerShape(16.dp)).padding(2.dp) else Modifier),
+            .then(if (selected) Modifier.border(2.dp, LiveTvCalm, RoundedCornerShape(16.dp)).padding(2.dp) else Modifier),
     ) {
         ChannelTile(channel, programs, now, favorite, {}, settings, quality) {}
         if (selected) {
@@ -1372,7 +1376,7 @@ private fun MoveChannelRowItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(if (selected) Modifier.border(2.dp, Accent, RoundedCornerShape(16.dp)).padding(2.dp) else Modifier),
+            .then(if (selected) Modifier.border(2.dp, LiveTvCalm, RoundedCornerShape(16.dp)).padding(2.dp) else Modifier),
     ) {
         ChannelRow(channel, programs, now, favorite, { _ -> }, {}, settings, quality) {}
         if (selected) {
@@ -1500,34 +1504,39 @@ private fun InlineChannelPlayer(
             chromeVisible = false
         }
     }
-    val player = remember(request.channelKey, request.url) {
-        val http = liveTvHttpFactory(request.headers).let { com.nuvio.app.livetv.player.StalkerPlayback.wrap(it) }
+    // One player for every channel tried here: only what it plays changes.
+    val player = remember {
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
             // A small buffer: it's a window, and it starts quickly.
             .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 20_000, 1_500, 3_000).build())
             .build()
-            .apply {
-                setMediaItem(
+    }
+    LaunchedEffect(player, request.channelKey, request.url) {
+        val http = liveTvHttpFactory(request.headers).let { com.nuvio.app.livetv.player.StalkerPlayback.wrap(it) }
+        // The old connection ends first; some providers allow only one.
+        player.stop()
+        player.apply {
+                setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(
                     MediaItem.Builder().setUri(request.url)
                         .apply { com.nuvio.app.livetv.data.StalkerLinks.mimeHint(request.url).takeIf { com.nuvio.app.livetv.data.StalkerLinks.isStalker(request.url) }?.let { setMimeType(it) } }
                         .build()
-                )
+                ))
                 val start = request.startPositionMs ?: 0L
                 if (start > 0L) seekTo(start)
                 playWhenReady = true
                 prepare()
             }
     }
-    DisposableEffect(player) {
+    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player, request.channelKey, request.url) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) { buffering = state == Player.STATE_BUFFERING }
             override fun onPlayerError(error: PlaybackException) { failed = true; buffering = false }
         }
         player.addListener(listener)
-        onDispose { player.removeListener(listener); player.release() }
+        onDispose { player.removeListener(listener) }
     }
-    LaunchedEffect(failed) {
+    LaunchedEffect(request.channelKey, request.url, failed) {
         if (failed) {
             kotlinx.coroutines.delay(2_500)
             onFailed()

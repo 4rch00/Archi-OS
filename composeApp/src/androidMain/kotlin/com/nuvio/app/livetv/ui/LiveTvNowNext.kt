@@ -170,8 +170,8 @@ private fun HeroAction(
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) HeroAccent else Color(0xFF26262B))
-            .border(1.dp, if (selected) HeroAccent else Color(0x22FFFFFF), shape)
+            .background(if (selected) Color(0xFF3A3A40) else Color(0xFF26262B))
+            .border(1.dp, if (selected) LiveTvCalm else Color(0x22FFFFFF), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {

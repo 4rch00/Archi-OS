@@ -428,7 +428,7 @@ private fun PlaylistEditDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("auto" to stringResource(Res.string.youtube_settings_auto), "ts" to "TS", "m3u8" to "HLS").forEach { (v, l) ->
                             TextButton(onClick = { format = v }) {
-                                Text(l, color = if (format == v) Color(0xFFE53935) else LocalContentColor.current)
+                                Text(l, color = if (format == v) LiveTvCalm else LocalContentColor.current.copy(alpha = 0.6f))
                             }
                         }
                     }
@@ -444,7 +444,7 @@ private fun PlaylistEditDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("playlist" to "The playlist", "epg" to "The guide").forEach { (v, l) ->
                         TextButton(onClick = { logos = v }) {
-                            Text(l, color = if (logos == v) Color(0xFFE53935) else LocalContentColor.current)
+                            Text(l, color = if (logos == v) LiveTvCalm else LocalContentColor.current.copy(alpha = 0.6f))
                         }
                     }
                 }

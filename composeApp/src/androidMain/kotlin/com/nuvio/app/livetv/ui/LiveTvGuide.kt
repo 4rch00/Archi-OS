@@ -68,7 +68,7 @@ private const val FUTURE_HOURS = 24
 
 private val BlockBg = Color(0xFF212126)
 private val BlockPast = Color(0xFF18181B)
-private val BlockLive = Color(0xFF3A2326)
+private val BlockLive = Color(0xFF34343A)
 private val Accent = Color(0xFFE53935)
 
 /**
@@ -152,7 +152,7 @@ fun LiveTvGuideGrid(
                             modifier = Modifier.offset(x = hourWidth * (i / 2f)).width(hourWidth / 2).padding(start = 8.dp, top = 6.dp),
                             fontSize = 12.sp,
                             maxLines = 1,
-                            color = if (midnight) Accent else LocalContentColor.current.copy(alpha = 0.65f),
+                            color = if (midnight) LiveTvCalm else LocalContentColor.current.copy(alpha = 0.65f),
                         )
                     }
                 }
@@ -313,7 +313,7 @@ private fun GuideRow(
                             .padding(vertical = 3.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (live) BlockLive else if (aired) BlockPast else BlockBg)
-                            .then(if (live) Modifier.border(1.dp, Accent, RoundedCornerShape(8.dp)) else Modifier)
+                            .then(if (live) Modifier.border(1.dp, LiveTvCalm.copy(alpha = 0.55f), RoundedCornerShape(8.dp)) else Modifier)
                             .combinedClickable(
                                 // A programme opens its details, where "From the start" and the
                                 // record/remind actions live. The channel picture plays live.

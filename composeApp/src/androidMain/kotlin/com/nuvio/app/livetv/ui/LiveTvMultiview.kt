@@ -110,7 +110,7 @@ internal fun LiveTvMultiviewPicker(
                 Modifier.fillMaxSize().background(Color(0xFF121216)).padding(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.GridView, contentDescription = null, tint = Color(0xFFE53935))
+                    Icon(Icons.Default.GridView, contentDescription = null, tint = LiveTvCalm)
                     Text(
                         stringResource(Res.string.live_tv_ui_multiview),
                         style = MaterialTheme.typography.headlineSmall,
@@ -141,9 +141,9 @@ internal fun LiveTvMultiviewPicker(
                         unfocusedTextColor = Color(0xFFF5F5F7),
                         focusedPlaceholderColor = Color(0xFFB8B8C0),
                         unfocusedPlaceholderColor = Color(0xFFB8B8C0),
-                        focusedBorderColor = Color(0xFFE53935),
+                        focusedBorderColor = LiveTvCalm,
                         unfocusedBorderColor = Color(0xFF77777F),
-                        cursorColor = Color(0xFFE53935),
+                        cursorColor = LiveTvCalm,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -313,7 +313,7 @@ internal fun LiveTvMultiviewScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.GridView, contentDescription = null, tint = Color(0xFFE53935))
+                    Icon(Icons.Default.GridView, contentDescription = null, tint = LiveTvCalm)
                     Text(
                         stringResource(Res.string.live_tv_ui_multiview),
                         style = MaterialTheme.typography.titleMedium,
@@ -422,7 +422,7 @@ private fun MultiviewTile(
             .padding(2.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(Color(0xFF08080A))
-            .then(if (sound) Modifier.border(2.dp, Color(0xFFE53935), RoundedCornerShape(6.dp)) else Modifier)
+            .then(if (sound) Modifier.border(2.dp, LiveTvCalm, RoundedCornerShape(6.dp)) else Modifier)
             .clickable(onClick = onSelect),
     ) {
         if (player != null) {
