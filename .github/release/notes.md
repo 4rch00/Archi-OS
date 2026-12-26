@@ -1,18 +1,30 @@
-The next episode is ready, and nothing is switched on that you did not ask for.
+The start page is there at once, the search understands years, and TV channels finally look like TV channels.
 
-### New look
-- **Archi OS is now written 4RCHI0S,** with a new icon and a new start-up animation. It installs over the old version; everything stays as it was.
+### Start page
+- **Shows what was there last time straight away** and renews it in the background. Rows load side by side, a slow add-on holds up nobody else.
+- **An arrow beside every title** opens the whole catalogue. On the TV a tile at the end of the row does the same.
+- **Hide and move rows right there:** hold a title, right-click it or use the three dots. On the TV hold a poster and choose "This row".
+- **A new source no longer fills the page.** Only its first rows appear; on Windows and phones you are asked which ones you want.
+- **TV channels** are small tiles with their logo and full name.
 
-### Sound and subtitles
-- **One small bar above the buttons,** sound and subtitles side by side; the picture stays free. Size, colour and delay are behind the button at its end.
-- **Subtitles stay off until you choose them.** What you picked for a series still counts for its next episode.
-- **Languages are read strictly.** Words of a title ("It", "La Casa de Papel") no longer count as a language, and a source in another language is no longer picked before one that fits.
+### Search (Windows, phones)
+- **Years:** type "Matrix 1999", "crime 2010-2015" or "comedy 90s", or choose a year.
+- **Films, series and channels, nothing else.** Every title once, the best match first, and faster.
 
-### Next episode
-- **Found and tried a few minutes ahead.** If its source does not answer, the connection is checked, the add-on is asked again and another source takes its place.
+### When nothing plays (Windows, phones)
+- **Every source says why,** and the same title is offered if your add-ons list it under another entry.
+
+### Live TV on the TV
+- **A channel opens full screen at once,** and up and down switch channels right there, without going back to the guide.
 
 ### Quiz
-- **No slideshow or screen saver** in the middle of a round.
+- **A phone that drops out stops the game at once,** and scanning the code brings its place and points back. Everyone may pause.
+
+### Also new
+- **A clock** at the bottom of the menu on Windows and on the start page of the TV.
+- **TV channels in the library** have their own section (Windows, phones).
+- **German throughout the menus,** friendly instead of formal. Some corners of Live TV, sports, music and OneTube are still in English.
+- **Alucard,** a small vampire who sleeps where there is nothing to see. He also hides behind the logo in the settings of the Windows and phone apps.
 
 The quiz is still in German only.
 
