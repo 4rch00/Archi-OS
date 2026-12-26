@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.features.home.isChannelType
+import com.nuvio.app.features.home.components.ChannelCard
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -1282,20 +1284,26 @@ private fun LazyListScope.librarySections(
                 disintegrating = entry.exiting,
                 onDisintegrated = { onDisintegrated(entry.globalKey) },
             ) {
-                HomePosterCard(
-                    item = posterItem,
-                    isWatched = WatchingState.isPosterWatched(
-                        watchedKeys = watchedKeys,
-                        item = posterItem,
-                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    ),
-                    onClick = if (entry.exiting) null else onPosterClick?.let { { it(item) } },
-                    onLongClick = if (entry.exiting || entrySource == null) {
+                val open = if (entry.exiting) null else onPosterClick?.let { { it(item) } }
+                val showOptions = if (entry.exiting || entrySource == null) {
                         null
                     } else {
                         onPosterLongClick?.let { { it(item, entrySource) } }
-                    },
-                )
+                    }
+                if (isChannelType(item.type)) {
+                    ChannelCard(channel = posterItem, onClick = open, onLongClick = showOptions)
+                } else {
+                    HomePosterCard(
+                        item = posterItem,
+                        isWatched = WatchingState.isPosterWatched(
+                            watchedKeys = watchedKeys,
+                            item = posterItem,
+                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        ),
+                        onClick = open,
+                        onLongClick = showOptions,
+                    )
+                }
             }
         }
     }

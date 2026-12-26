@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.features.home.isChannelType
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -637,7 +638,7 @@ object LibraryRepository {
                     items = typeItems.sortedByDescending { it.savedAtEpochMs },
                 )
             }
-            .sortedBy { it.displayTitle }
+            .sortedWith(compareBy({ librarySectionRank(it.type) }, LibrarySection::displayTitle))
 
         val newUiState = LibraryUiState(
             sourceMode = LibrarySourceMode.LOCAL,
@@ -775,3 +776,11 @@ private fun localizedLibraryOtherTitle(): String =
 private fun localizedStringOrDefault(resource: StringResource, fallback: String): String =
     runCatching { runBlocking { getString(resource) } }
         .getOrDefault(fallback)
+
+/** Films, then series, the rest by name, TV channels in their own place at the end. */
+internal fun librarySectionRank(type: String): Int = when {
+    type.equals("movie", ignoreCase = true) -> 0
+    type.equals("series", ignoreCase = true) -> 1
+    isChannelType(type) -> 3
+    else -> 2
+}
