@@ -331,7 +331,7 @@ class QuizTest {
     @Test
     fun byTimeTheRoundEndsWithOneLastQuestionAndPausesDoNotCount() {
         val game = game()
-        val id = assertNotNull(game.join("Anna"))
+        val id = game.join("Anna")!!
         game.change(QuizSettings(minutes = 10))
         game.start()
         assertEquals(0, game.rounds)
@@ -359,11 +359,11 @@ class QuizTest {
     fun theClosestGuessGetsTheMost() {
         val numbers = listOf(QuizEstimate("Wie viele?", 100, "Stück"))
         val game = QuizGame({ time }, Random(1), questions, numbers)
-        val (a, b, c) = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+        val (a, b, c) = listOf("Anna", "Ben", "Cem").map { game.join(it)!! }
         game.change(QuizSettings(rounds = 8, estimates = true))
         game.start()
         repeat(4) { repeat(3) { game.next() } }
-        assertNotNull(game.view.estimate)
+        assertTrue(game.view.estimate != null)
         game.next()
         assertFalse(game.answer(a, 4, 0))
         assertTrue(game.guess(a, 4, 100))
@@ -381,12 +381,12 @@ class QuizTest {
     @Test
     fun theBombBlowsUpAndNeverTakesMoreThanThereIs() {
         val game = game()
-        val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+        val ids = listOf("Anna", "Ben", "Cem").map { game.join(it)!! }
         game.change(QuizSettings(rounds = 8, bomb = true))
         game.start()
         var booms = 0
         while (game.view.phase != QuizPhase.END) {
-            val holder = assertNotNull(game.view.bomb)
+            val holder = game.view.bomb!!
             game.next()
             // Whoever has it knows the answer, so it always moves on.
             ids.forEach { game.answer(it, game.view.round, if (it == holder) game.rightNow() else (game.rightNow() + 1) % 4) }
