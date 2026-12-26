@@ -41,6 +41,10 @@
       InstallScope="$(var.JpInstallScope)" Platform="x64"
     />
 
+    <!-- The installer's pictures. @ART@ is their folder, filled in by Gradle (prepareInstallerResources). -->
+    <WixVariable Id="WixUIDialogBmp" Value="@ART@\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="@ART@\banner.bmp" />
+
     <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" />
 
     <!--

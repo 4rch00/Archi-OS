@@ -1456,13 +1456,24 @@ compose.desktop {
     }
 }
 
+// jpackage only passes on files it knows, so main.wxs names its pictures by their full path.
+val prepareInstallerResources = tasks.register<Sync>("prepareInstallerResources") {
+    val art = project.file("packaging/windows/art").absolutePath
+    inputs.property("art", art)
+    filteringCharset = "UTF-8"
+    from("packaging/windows") { exclude("art/**") }
+    into(layout.buildDirectory.dir("installer-resources"))
+    filter { line -> line.replace("@ART@", art) }
+}
+
 tasks.withType<AbstractJPackageTask>()
     .matching { it.name.endsWith("Msi") || it.name.endsWith("Exe") }
     .configureEach {
         freeArgs.add("--win-shortcut-prompt")
         // Our main.wxs (jpackage's, minus its broken FindRelatedProductsEx step) so a new MSI
         // replaces the installed version instead of installing beside it.
-        freeArgs.addAll("--resource-dir", project.file("packaging/windows").absolutePath)
+        dependsOn(prepareInstallerResources)
+        freeArgs.addAll("--resource-dir", layout.buildDirectory.dir("installer-resources").get().asFile.absolutePath)
     }
 
 fun renameMacosDmgOutput(release: Boolean) {

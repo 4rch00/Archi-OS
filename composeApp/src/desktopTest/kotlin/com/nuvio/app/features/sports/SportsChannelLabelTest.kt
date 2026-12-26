@@ -18,6 +18,7 @@ class SportsChannelLabelTest {
         assertEquals("TNT SPORT 2", sportsChannelLabel("(FHD) : TNT SPORT 2"))
         assertEquals("UK| SPORTS ONE", sportsChannelLabel("UK| SPORTS ONE SD"))
         assertEquals("HD", sportsChannelLabel("HD"))
+        assertEquals("DE: SKY SPORT", sportsChannelLabel("\uD83D\uDCFA DE: SKY SPORT HD"))
     }
 
     @Test
@@ -30,7 +31,7 @@ class SportsChannelLabelTest {
     @Test
     fun channelsOfOtherGamesAreNotOffered() {
         val event = SportsEvent("e", title = "Everton v Sunderland", leagueName = "English Premier League", homeTeam = "Everton", awayTeam = "Sunderland")
-        val channels = listOf("Man City vs Everton", "Sunderland vs Man Utd", "Sky Sports Premier League", "Everton vs Sunderland", "Kids TV")
+        val channels = listOf("Man City vs Everton", "Sunderland vs Man Utd", "Sky Sports Premier League", "Everton vs Sunderland", "Kids TV", "DE: SKY REPLAY HD")
             .mapIndexed { i, name -> LiveChannel("s:$i", "s", "List", name, null, null, null, "UK", i, "http://x/$i", emptyMap(), null, null) }
         assertEquals(listOf("Everton vs Sunderland", "Sky Sports Premier League"), matchSportsChannels(event, channels).map { it.name })
     }

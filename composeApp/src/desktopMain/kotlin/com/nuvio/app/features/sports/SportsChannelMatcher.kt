@@ -31,6 +31,7 @@ internal fun matchSportsChannels(
     val leagueTerms = leagueTerms(event.leagueName, event.sport)
     val homeTerms = event.homeTeam?.let(::teamTerms).orEmpty()
     val awayTerms = event.awayTeam?.let(::teamTerms).orEmpty()
+    val leagueKey = event.leagueName?.let(::normalise).orEmpty()
     fun named(text: String, terms: List<String>) = terms.any { " $text ".contains(" $it ") }
     val preferredGroups = SportsSettings.preferredGroups().map { it.lowercase() }
     val regionTags = SportsChannelRegions.firstOrNull { it.first == SportsSettings.channelRegion() }?.second.orEmpty()
@@ -57,12 +58,14 @@ internal fun matchSportsChannels(
         if (bothInName) score += 40
         if (named(epgHaystack, homeTerms) && named(epgHaystack, awayTerms)) score += 30
         teamTerms.forEach { term ->
-            if (channelHaystack.contains(term)) score += 3
-            if (epgHaystack.contains(term)) score += 5
+            if (channelHaystack.hasTerm(term)) score += 3
+            if (epgHaystack.hasTerm(term)) score += 5
         }
         leagueTerms.forEach { term ->
-            if (channelHaystack.contains(term)) score += 1
-            if (epgHaystack.contains(term)) score += 2
+            // The league itself says more than a network that also shows other things.
+            val league = if (term in leagueKey) 3 else 1
+            if (channelHaystack.hasTerm(term)) score += league
+            if (epgHaystack.hasTerm(term)) score += league + 1
         }
         if (score == 0) return@mapNotNull null
         // Of two channels that both name a team, the German one is started.
@@ -84,6 +87,10 @@ internal fun matchSportsChannels(
         .toList()
     return listOfNotNull(picked).plus(automatic).take(limit)
 }
+
+/** Whole words only for short terms: "epl" is not in "replay". Longer ones may go on ("sky sport" in "sky sports"). */
+internal fun String.hasTerm(term: String): Boolean =
+    if (term.length <= 4) " $this ".contains(" $term ") else " $this".contains(" $term")
 
 private val OneGame = Regex("""\S\s+(vs?\.?|@)\s+\S""", RegexOption.IGNORE_CASE)
 

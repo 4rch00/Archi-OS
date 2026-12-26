@@ -666,20 +666,24 @@ internal fun SportsDesktopScreen(
         val target = if (playerFullscreen) root else inlinePlayerBounds
         if (root != null && target != null) {
             val density = LocalDensity.current
-            SportsInlinePlayer(
-                fullscreenChannel,
-                onClose = { inlineChannel = null },
-                onBroken = { onBroken(fullscreenChannel) },
-                modifier = Modifier
-                    .offset(
-                        x = with(density) { (target.left - root.left).toDp() },
-                        y = with(density) { (target.top - root.top).toDp() },
-                    )
-                    .size(
-                        width = with(density) { target.width.toDp() },
-                        height = with(density) { target.height.toDp() },
-                    ),
-            )
+            // A player of its own for every channel: the video window on the page is made only once
+            // per player, so another channel in the same one would stay invisible.
+            androidx.compose.runtime.key(fullscreenChannel.key) {
+                SportsInlinePlayer(
+                    fullscreenChannel,
+                    onClose = { inlineChannel = null },
+                    onBroken = { onBroken(fullscreenChannel) },
+                    modifier = Modifier
+                        .offset(
+                            x = with(density) { (target.left - root.left).toDp() },
+                            y = with(density) { (target.top - root.top).toDp() },
+                        )
+                        .size(
+                            width = with(density) { target.width.toDp() },
+                            height = with(density) { target.height.toDp() },
+                        ),
+                )
+            }
         }
         if (playerFullscreen) {
             Row(
@@ -3214,14 +3218,16 @@ private fun EventTopRow(
 /** Height of the game above its picture. */
 private val EventScoreHeight = 146.dp
 /** So many channels are offered for one game. */
-private const val EventChannelLimit = 40
+private const val EventChannelLimit = 15
 
 private val QualityInFront = Regex("""^\s*[(\[]?(4K|UHD|FHD|HD|SD)[)\]]?\s*[:|\-]\s*""", RegexOption.IGNORE_CASE)
+/** Playlists like to put a picture in front of the name. */
+private val SignsInFront = Regex("""^[^\p{L}\p{N}(\[]+""")
 private val QualityBehind = Regex("""\s+[(\[]?(4K|UHD|FHD|HD|SD)[)\]]?\s*$""", RegexOption.IGNORE_CASE)
 
 /** "(FHD) : TNT SPORT 2" -> "TNT SPORT 2": the quality has its own badge in the list. */
 internal fun sportsChannelLabel(name: String): String =
-    name.replace(QualityInFront, "").replace(QualityBehind, "").trim().ifBlank { name }
+    name.replace(SignsInFront, "").replace(QualityInFront, "").replace(QualityBehind, "").trim().ifBlank { name }
 
 /** The programme on now, unless the guide only repeats the channel's name. */
 internal fun sportsProgramLine(channelName: String, title: String?): String? {
