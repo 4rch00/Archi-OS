@@ -104,7 +104,7 @@ internal object IptvSourceStore {
         // bookkeeping (when a list was switched on) keeps the loaded channels.
         fun loads(list: List<IptvSource>) = list.filter { it.enabled }
             .map { listOf(it.id, it.name, it.epgUrl, IptvLoader.sameSourceKey(it)) }
-        if (loads(before) != loads(sources)) IptvSession.invalidate()
+        if (loads(before) != loads(sources)) IptvSession.invalidate(keep = sources)
         // Removed here (by you): Live TV sync takes them off your other devices too.
         val now = sources.associateBy { it.id }
         val removed = HashSet<String>()

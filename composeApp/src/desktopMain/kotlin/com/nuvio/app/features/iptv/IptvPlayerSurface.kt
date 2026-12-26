@@ -80,6 +80,7 @@ internal fun IptvPlayerSurface(
     onReconnect: (String?) -> Unit,
     onPickChannel: () -> Unit,
     onPlayerControlsEvent: (String, Double) -> Boolean = { _, _ -> false },
+    onStop: () -> Unit = {},
 ) {
     val target = playing
     if (target != null) {
@@ -93,7 +94,18 @@ internal fun IptvPlayerSurface(
                     title = target.title.ifBlank { selected?.name.orEmpty() },
                     isArchive = target.isArchive,
                     controlsFullscreen = com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen.active,
+                    closable = true,
                 ),
+                onPlayerControlsAction = { action ->
+                    val fullscreen = com.nuvio.app.features.player.desktop.DesktopPlayerFullscreen
+                    if (action == com.nuvio.app.features.player.PlayerControlsAction.Back) {
+                        // × leaves full screen first, then ends the channel.
+                        if (fullscreen.active) fullscreen.exit() else onStop()
+                        true
+                    } else {
+                        false
+                    }
+                },
                 resizeMode = when (settings.aspectMode) {
                     "fill" -> PlayerResizeMode.Fill
                     "zoom" -> PlayerResizeMode.Zoom

@@ -32,7 +32,13 @@ internal class IptvReuse(
     /** Source id -> its channels. */
     val channels: Map<String, List<LiveChannel>> = emptyMap(),
     val programs: Map<String, List<EpgProgram>> = emptyMap(),
-)
+    /** Source id -> its films and series. */
+    val movies: Map<String, List<VodItem>> = emptyMap(),
+    val guideChannelNames: Map<String, List<String>> = emptyMap(),
+) {
+    /** Loaded already: neither its list nor its guide is read again. */
+    operator fun contains(source: IptvSource) = source.id in channels || source.id in movies
+}
 
 internal object IptvLoader {
     private const val MAX_REDIRECTS = 8
@@ -183,7 +189,7 @@ internal object IptvLoader {
                     }
                 }
             }
-            orderedSources.forEach { source ->
+            orderedSources.filterNot { it in reuse }.forEach { source ->
                 if (source.epgUrl.isNotBlank()) startGuide(source.epgUrl)
                 if (source.kind == "xtream") runCatching { startGuide(xtreamUrl(source, "xmltv.php")) }
             }
@@ -196,7 +202,7 @@ internal object IptvLoader {
             // m3u_plus download (which also carries every movie and episode),
             // so show those channels while the full playlist is still coming.
             orderedSources.forEachIndexed { index, source ->
-                if (source.kind != "xtream") return@forEachIndexed
+                if (source.kind != "xtream" || source in reuse) return@forEachIndexed
                 launch(Dispatchers.IO) {
                     val preview = runCatching { xtreamLivePreview(source) }.getOrNull()
                     if (preview.isNullOrEmpty()) return@launch
@@ -215,13 +221,23 @@ internal object IptvLoader {
                 }
             }
 
+            // What is known already is there at once, also while another source is still being read.
+            synchronized(lock) {
+                orderedSources.forEachIndexed { index, source ->
+                    if (source in reuse) {
+                        results[index] = SourceResult(reuse.channels[source.id].orEmpty(), reuse.movies[source.id].orEmpty(), emptyList(), emptyList())
+                        fractions[index] = 1f
+                    }
+                }
+            }
+            if (orderedSources.any { it in reuse }) publish()
+
             // Full playlists, a few sources at a time.
             val sourceGate = Semaphore(SOURCE_PARALLELISM)
-            orderedSources.mapIndexed { index, source ->
+            orderedSources.withIndex().filterNot { it.value in reuse }.map { (index, source) ->
                 async(Dispatchers.IO) {
                     sourceGate.withPermit {
-                        val known = reuse.channels[source.id]
-                        val result = if (known != null) SourceResult(known, emptyList(), emptyList(), emptyList()) else loadSource(
+                        val result = loadSource(
                             source,
                             index,
                             onPartial = { channels ->
@@ -295,13 +311,17 @@ internal object IptvLoader {
             val addonGuide = HashMap<String, List<EpgProgram>>()
             orderedSources.filter { it.kind == "addon" }.forEach { s ->
                 val own = channels.filter { it.sourceId == s.id }
-                if (s.id in reuse.channels) {
-                    own.forEach { c -> reuse.programs[c.key]?.let { addonGuide[c.key] = it } }
-                } else {
-                    addonGuide += IptvAddonChannels.loadGuide(s, own)
-                }
+                if (s !in reuse) addonGuide += IptvAddonChannels.loadGuide(s, own)
             }
+            val reused = orderedSources.filter { it in reuse }.mapTo(HashSet()) { it.id }
             val programs = channels.associate { channel ->
+                // An unchanged source keeps the programmes it has.
+                if (channel.sourceId in reused) {
+                    reuse.programs[channel.key]?.takeIf { it.isNotEmpty() }?.let {
+                        ownCount++
+                        return@associate channel.key to it
+                    }
+                }
                 val manual = assignments[channel.key]
                 val id = when {
                     manual == IptvGuideAssignmentStore.NONE -> null
@@ -354,7 +374,7 @@ internal object IptvLoader {
                 ),
             )
             // Names per guide channel, so the guide picker can list real choices.
-            val guideChannelNames = LinkedHashMap<String, List<String>>()
+            val guideChannelNames = LinkedHashMap(reuse.guideChannelNames)
             idsByName.forEach { (name, id) ->
                 if (id in epgById) guideChannelNames[id] = (guideChannelNames[id].orEmpty() + name).distinct()
             }

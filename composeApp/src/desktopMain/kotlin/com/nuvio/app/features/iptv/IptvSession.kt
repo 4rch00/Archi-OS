@@ -42,21 +42,37 @@ internal object IptvSession {
     /** The last complete load, kept over a change of sources so unchanged add-on lists are not read again. */
     private var carried: Carried? = null
 
-    private class Carried(val guide: IptvGuide, val from: Map<String, String>, val loadedAt: Long, val windowKey: String?)
+    /** The sources being read right now, for the sign beside them. */
+    var loadingSources by mutableStateOf<Set<String>>(emptySet())
+        private set
 
-    private fun keysOf(sources: List<IptvSource>) = sources.associate { it.id to IptvLoader.sameSourceKey(it) }
+    private class Carried(
+        val guide: IptvGuide,
+        val from: Map<String, String>,
+        val loadedAt: Long,
+        val windowKey: String?,
+        /** The guides changed: only add-on lists, which bring their own, stay as they are. */
+        val addonsOnly: Boolean,
+    )
+
+    private fun keysOf(sources: List<IptvSource>) = sources.associate { it.id to sourceKey(it) }
+
+    private fun sourceKey(source: IptvSource) = IptvLoader.sameSourceKey(source) + "\u0001" + source.epgUrl.trim()
 
     private fun reusable(sources: List<IptvSource>, window: GuideWindow): IptvReuse {
         val old = carried ?: return IptvReuse()
         if (old.windowKey != window.key) return IptvReuse()
         val maxAge = settingsMaxAgeMs()
         if (System.currentTimeMillis() - old.loadedAt > maxAge) return IptvReuse()
-        val same = sources.filter { it.kind == "addon" && old.from[it.id] == IptvLoader.sameSourceKey(it) }
+        val same = sources.filter { (it.kind == "addon" || !old.addonsOnly) && old.from[it.id] == sourceKey(it) }
         val names = same.associate { it.id to it.name }
         val channels = old.guide.channels.filter { it.sourceId in names }
             .map { if (it.sourceName == names[it.sourceId]) it else it.copy(sourceName = names.getValue(it.sourceId)) }
             .groupBy { it.sourceId }
-        return IptvReuse(channels, old.guide.programs)
+        val movies = old.guide.movies.filter { it.sourceId in names }
+            .map { if (it.sourceName == names[it.sourceId]) it else it.copy(sourceName = names.getValue(it.sourceId)) }
+            .groupBy { it.sourceId }
+        return IptvReuse(channels, old.guide.programs, movies, if (old.addonsOnly) emptyMap() else old.guide.guideChannelNames)
     }
 
     /** The load in progress, so a change of sources can stop it. */
@@ -127,39 +143,64 @@ internal object IptvSession {
         }
     }
 
+    /** Reads one source again; the others stay as they are. */
+    fun refreshSource(allSources: List<IptvSource>, sourceId: String) {
+        val sources = allSources.filter { it.enabled }
+        if (loading || sources.none { it.id == sourceId }) return
+        val window = guideWindow()
+        loading = true
+        loadJob = scope.launch {
+            val others = sources.filter { it.id != sourceId }
+            carried = Carried(guide, keysOf(others), lastLoadedAt, window.key, addonsOnly = false)
+            loadNetwork(sources, window)
+        }
+    }
+
     private suspend fun loadNetwork(sources: List<IptvSource>, window: GuideWindow) {
         val startedAt = sourcesVersion
         try {
             progress = null
             val previous = guide
+            val reuse = reusable(sources, window)
+            val partly = sources.any { it in reuse }
+            val oldest = if (partly) carried?.loadedAt else null
+            loadingSources = sources.filterNot { it in reuse }.mapTo(HashSet()) { it.id }
             val loaded = IptvLoader.load(
                 sources,
                 onProgress = { if (sourcesVersion == startedAt) progress = it },
                 onPlaylistsReady = { partial ->
                     // A load that started before the sources changed (an account switch) must not show its list.
                     // While a list is already on screen it stays there, with its programmes, until the new one is done.
-                    if (sourcesVersion == startedAt && previous.channels.isEmpty()) {
-                        guide = partial
+                    // With only some sources to read, theirs join the list as soon as they are there.
+                    if (sourcesVersion == startedAt &&
+                        (previous.channels.isEmpty() || (partly && partial.channels.size >= previous.channels.size))
+                    ) {
+                        guide = if (partly) {
+                            partial.copy(programs = reuse.programs, guideChannelNames = reuse.guideChannelNames)
+                        } else {
+                            partial
+                        }
                         loadCount += 1
                     }
                 },
                 onAllPlaylistsRead = { channelsOnly ->
                     // The guide can take minutes more. Keep the channels now, so closing the app
                     // meanwhile does not mean reading every source again before anything shows.
-                    if (sourcesVersion == startedAt && previous.channels.isEmpty() && channelsOnly.channels.isNotEmpty()) {
+                    if (sourcesVersion == startedAt && (previous.channels.isEmpty() || partly) && channelsOnly.channels.isNotEmpty()) {
                         IptvGuideCache.save(sources, window.key, channelsOnly, complete = false)
                         // The sources changed during the save: this list belongs to the old ones.
                         if (sourcesVersion != startedAt) IptvGuideCache.clear()
                     }
                 },
-                reuse = reusable(sources, window),
+                reuse = reuse,
                 guideFromMs = window.fromMs,
                 guideUntilMs = window.untilMs,
                 first = IptvFavoriteLists.sourceIds(),
             )
             // The sources changed while this was loading: these channels belong to the old sources.
             if (sourcesVersion != startedAt) return
-            val loadedAt = System.currentTimeMillis()
+            // The data is as old as its oldest part, so "update every x hours" still holds.
+            val loadedAt = oldest?.takeIf { it > 0L } ?: System.currentTimeMillis()
             val keepPrevious = previous.channels.isNotEmpty() &&
                 loaded.errors.isNotEmpty() &&
                 loaded.channels.size < previous.channels.size
@@ -167,6 +208,8 @@ internal object IptvSession {
                 // A source failed or returned fewer channels: keep the usable
                 // cached list and surface the error instead of replacing it.
                 guide = previous.copy(errors = loaded.errors)
+                carried = null
+                if (loadedFrom.isNotEmpty() && lastLoadedAt == 0L) lastLoadedAt = loadedAt
             } else {
                 guide = loaded
                 if (loaded.channels.isNotEmpty()) {
@@ -184,6 +227,7 @@ internal object IptvSession {
             progress = null
         } finally {
             if (sourcesVersion == startedAt) {
+                loadingSources = emptySet()
                 loading = false
                 progress = null
             } else {
@@ -233,11 +277,19 @@ internal object IptvSession {
         IptvGuideCache.clear()
     }
 
-    /** Sources changed: drop the in-memory and on-disk cache. */
-    fun invalidate() {
+    /**
+     * Sources changed: drop the in-memory and on-disk cache. With [keep] (the sources there are now)
+     * the ones that did not change stay on screen and are not read again.
+     */
+    fun invalidate(keep: List<IptvSource>? = null) {
         sourcesVersion++
         // A change during a load keeps what was carried before it.
-        if (loadedFrom.isNotEmpty() && hasData) carried = Carried(guide, loadedFrom, lastLoadedAt, guideWindowKey)
+        if (loadedFrom.isNotEmpty() && hasData) carried = Carried(guide, loadedFrom, lastLoadedAt, guideWindowKey, addonsOnly = keep == null)
+        else if (keep == null) carried = carried?.let { Carried(it.guide, it.from, it.loadedAt, it.windowKey, addonsOnly = true) }
+        val stays = carried?.takeIf { keep != null && !it.addonsOnly }?.let { old ->
+            keep.orEmpty().filter { it.enabled && old.from[it.id] == sourceKey(it) }.mapTo(HashSet()) { it.id }
+        }.orEmpty()
+        val shown = carried?.guide
         loadedFrom = emptyMap()
         // The load in progress is for the old sources: stop it, so the new sources load at once.
         loadJob?.cancel()
@@ -245,7 +297,12 @@ internal object IptvSession {
         loading = false
         progress = null
         // The shown list belongs to the old sources: clear it now, so a switch never leaves it on screen.
-        guide = IptvGuide()
+        // Unchanged sources are not concerned: their channels stay.
+        guide = if (stays.isEmpty() || shown == null) IptvGuide() else shown.copy(
+            channels = shown.channels.filter { it.sourceId in stays },
+            movies = shown.movies.filter { it.sourceId in stays },
+            errors = emptyList(),
+        )
         loadCount += 1
         lastLoadedAt = 0L
         guideWindowKey = null

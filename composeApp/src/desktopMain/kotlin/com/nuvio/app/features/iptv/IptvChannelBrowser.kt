@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -140,6 +141,7 @@ internal fun IptvChannelBrowser(
     onMoveGroup: (String, String) -> Unit,
     onAddSource: (String) -> Unit,
     onAddonChannels: () -> Unit,
+    onRefreshSource: (String) -> Unit,
     onManageSources: () -> Unit,
 ) {
     fun open(sourceId: String?, group: String) {
@@ -252,6 +254,7 @@ internal fun IptvChannelBrowser(
                 onEditFavorites = onEditFavorites,
                 onAddSource = onAddSource,
                 onAddonChannels = onAddonChannels,
+                onRefreshSource = onRefreshSource,
                 onManageSources = onManageSources,
                 modifier = Modifier.weight(1f),
             )
@@ -272,6 +275,7 @@ private fun StartList(
     onEditFavorites: () -> Unit,
     onAddSource: (String) -> Unit,
     onAddonChannels: () -> Unit,
+    onRefreshSource: (String) -> Unit,
     onManageSources: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -326,13 +330,15 @@ private fun StartList(
                     },
                     count = source.count.takeIf { showCounts },
                     onClick = { onSource(source.sourceId) },
-                )
+                ) { SourceRefreshButton(source.sourceId, source.name) { onRefreshSource(source.sourceId) } }
             }
             item(key = "addons") {
                 SectionHeader("FROM ADD-ONS") { HeaderButton("Choose", onAddonChannels) }
             }
             items(addons, key = { it.key }) { source ->
-                StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) })
+                StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) }) {
+                    SourceRefreshButton(source.sourceId, source.name) { onRefreshSource(source.sourceId) }
+                }
             }
             if (addons.isEmpty()) {
                 item(key = "no-addons") {
@@ -732,6 +738,18 @@ private fun BrowserHeader(title: String, subtitle: String, onBack: () -> Unit, a
             Text(subtitle, fontSize = 11.sp, color = IptvDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         actions()
+    }
+}
+
+/** Reads this one source again; turns while it is being read. */
+@Composable
+internal fun SourceRefreshButton(sourceId: String, name: String, onClick: () -> Unit) {
+    if (sourceId in IptvSession.loadingSources) {
+        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(15.dp), color = IptvMuted, strokeWidth = 2.dp)
+        }
+    } else {
+        SmallIcon(Icons.Filled.Refresh, "Update $name", onClick)
     }
 }
 

@@ -374,6 +374,7 @@ fun saveFavoriteOrder(keys: List<String>) {
     val own = LinkedHashSet(keys + ownFavorites.filter { it !in byKey })
     saveFavorites(own, tv)
 }
+fun refreshSource(sourceId: String) = IptvSession.refreshSource(sources.toList(), sourceId)
 fun refresh() {
     IptvSession.refresh(sources.toList().filter { it.enabled })
 }
@@ -1192,6 +1193,7 @@ else -> {
             showAddSource = true
         },
         onAddonChannels = { showAddonChannels = true },
+        onRefreshSource = ::refreshSource,
         recording = recording,
         recordedSeconds = recordedSeconds,
         recordingError = IptvRecorder.error,
@@ -1511,6 +1513,7 @@ if (showAddonChannels) {
 }
 if (showSources) {
     SourcesDialog(
+    onRefresh = { refreshSource(it.id) },
     sources = sources.toList(),
     onDismiss = {
         showSources = false },
@@ -2729,6 +2732,7 @@ private fun RecordingRow(path: Path, onPlay: () -> Unit, onDelete: () -> Unit) {
 
 @Composable
 private fun SourcesDialog(
+onRefresh: (IptvSource) -> Unit,
 sources: List<IptvSource>,
 onDismiss: () -> Unit,
 onEdit: (IptvSource) -> Unit,
@@ -2763,6 +2767,7 @@ onAddonChannels: () -> Unit,) {
                         overflow = TextOverflow.Ellipsis,
                         )
                     }
+                if (source.enabled) SourceRefreshButton(source.id, source.name) { onRefresh(source) }
                 // An add-on list's address and catalog come from the add-on, so it is switched on or off here, not edited.
                 if (source.kind == "addon") {
                     androidx.compose.material3.Checkbox(

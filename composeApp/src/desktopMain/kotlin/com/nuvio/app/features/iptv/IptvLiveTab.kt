@@ -101,6 +101,7 @@ internal fun IptvLiveTab(
     onSettings: (IptvSettings) -> Unit,
     onAddSource: (String) -> Unit,
     onAddonChannels: () -> Unit,
+    onRefreshSource: (String) -> Unit = {},
     onSelectChannel: (LiveChannel) -> Unit,
     onPlayChannel: (LiveChannel) -> Unit,
     onToggleFavorite: (LiveChannel) -> Unit,
@@ -174,6 +175,7 @@ internal fun IptvLiveTab(
                 onMoveGroup = onMoveGroup,
                 onAddSource = onAddSource,
                 onAddonChannels = onAddonChannels,
+                onRefreshSource = onRefreshSource,
                 onManageSources = onManageSources,
             )
             Spacer(Modifier.width(if (fullscreen) 0.dp else 1.dp).fillMaxHeight().background(IptvBorderSoft))

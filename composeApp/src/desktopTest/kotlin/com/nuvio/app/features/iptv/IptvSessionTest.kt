@@ -39,4 +39,46 @@ class IptvSessionTest {
             Files.deleteIfExists(dir)
         }
     }
+
+    @Test
+    fun aNewSourceDoesNotReadTheOthersAgain() = runBlocking {
+        val dir = Files.createTempDirectory("nuvio-iptv-partly-")
+        System.setProperty("nuvio.iptv.storageDir", dir.toString())
+        suspend fun loaded() = withTimeout(20_000) { while (IptvSession.loading || !IptvSession.hasData) delay(30) }
+        fun names() = IptvSession.guide.channels.map { it.name }.toSet()
+        fun write(file: java.nio.file.Path, name: String) =
+            Files.writeString(file, "#EXTM3U\n#EXTINF:-1 group-title=\"G\",$name\nhttp://example.com/${name.length}.m3u8\n")
+        try {
+            val one = dir.resolve("one.m3u").also { write(it, "One") }
+            val two = dir.resolve("two.m3u").also { write(it, "Second") }
+            val a = IptvSource("a", "A", one.toUri().toString())
+            val b = IptvSource("b", "B", two.toUri().toString())
+            IptvSourceStore.save(listOf(a))
+            IptvSession.invalidate()
+            IptvSession.refresh(listOf(a))
+            loaded()
+            assertEquals(setOf("One"), names())
+
+            // The first list changes at its address; adding the second must not read it again.
+            write(one, "Changed")
+            IptvSourceStore.save(listOf(a, b))
+            assertEquals(setOf("One"), names(), "the known channels left the screen")
+            IptvSession.refresh(listOf(a, b))
+            loaded()
+            assertEquals(setOf("One", "Second"), names())
+
+            write(two, "Second list, newer")
+            IptvSession.refreshSource(listOf(a, b), "a")
+            loaded()
+            assertEquals(setOf("Changed", "Second"), names())
+
+            IptvSession.refresh(listOf(a, b))
+            loaded()
+            assertEquals(setOf("Changed", "Second list, newer"), names())
+        } finally {
+            IptvSession.invalidate()
+            System.clearProperty("nuvio.iptv.storageDir")
+            dir.toFile().deleteRecursively()
+        }
+    }
 }
