@@ -77,7 +77,7 @@ private fun getBadgeImageLoader(context: android.content.Context): ImageLoader {
         .diskCache {
             DiskCache.Builder()
                 .directory(context.applicationContext.cacheDir.resolve("badge_cache").toOkioPath())
-                .maxSizeBytes(50L * 1024 * 1024)
+                .maxSizeBytes(com.nuvio.tv.core.storage.DiskBudget.bytes(context, normalMb = 50, smallMb = 10))
                 .build()
         }
         .precision(Precision.INEXACT)

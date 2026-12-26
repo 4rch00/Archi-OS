@@ -106,7 +106,7 @@ object NetworkModule {
             .dns(IPv4FirstDns())
             .socketFactory(NoDelaySocketFactory)
             // Keep separate from the old trust-all cache. Cached responses bypass a new TLS handshake.
-            .cache(Cache(File(context.cacheDir, "http_cache_v2"), 50L * 1024 * 1024)) // 50 MB disk cache
+            .cache(Cache(File(context.cacheDir, "http_cache_v2"), com.nuvio.tv.core.storage.DiskBudget.bytes(context, normalMb = 50, smallMb = 15)))
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .addInterceptor { chain ->
@@ -162,7 +162,7 @@ object NetworkModule {
             // same DNS fallback provider lookups get, or its manifest never arrives and the
             // add-on sits in the list with no catalogs.
             .dns(IPv4FirstDns(com.nuvio.tv.livetv.data.ForkDns.provider))
-            .cache(Cache(File(context.cacheDir, "addon_http_cache"), 50L * 1024 * 1024))
+            .cache(Cache(File(context.cacheDir, "addon_http_cache"), com.nuvio.tv.core.storage.DiskBudget.bytes(context, normalMb = 50, smallMb = 15)))
             .sslSocketFactory(sslContext.socketFactory, trustAllManager)
             .hostnameVerifier { _, _ -> true }
             // A catalog that never answers used to hold one of Home's three catalog slots

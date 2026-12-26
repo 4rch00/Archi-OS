@@ -73,6 +73,7 @@ function lead(s){
   el('h3','Mitspieler'),...people,el('h3','Spielart'),row(btn('Jeder gegen jeden',()=>act('teams','0'),s.teams?'':'on'),btn('Zwei Teams',()=>act('teams','1'),s.teams?'on':'')),
   el('h3','Fragen'),pick('rounds',[5,10,15,20],s.roundsSet),el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,' s'),
   el('h3','Schwierigkeit'),row(...['Gemischt','Leicht','Mittel','Schwer'].map((n,i)=>btn(n,()=>act('level',i),i===s.level?'on':''))),
+  el('h3','Showmaster'),row(...['Brav','Frech','Gnadenlos','Aus'].map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),
   el('h3','Kategorien'),row(btn('Alle',()=>act('category'),s.chosen.length?'':'on'),...s.categories.map(c=>btn(c,()=>act('category',c),s.chosen.includes(c)?'on':''))),
   btn('Name ändern',()=>{editing=true;join()},'link'));m.className='top';if(again)scrollTo(0,y)}
 function ask(s){
@@ -91,7 +92,7 @@ function draw(s){
  who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Gold'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
  endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION';bar.style.visibility=s.phase==='QUESTION'?'visible':'hidden';
  if(s.paused){hot=false;bar.style.visibility='hidden'}
- const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.seconds,s.level,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName:'');if(key===shown)return;shown=key;
+ const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName:'');if(key===shown)return;shown=key;
  if(s.paused){const names=s.missing.join(', ');show(el('div','⏸️','big pop'),el('h1','Pause'),el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.leader?'Du hast angehalten.':'Der Spielleiter hat angehalten.'),
   s.leader?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'')}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
