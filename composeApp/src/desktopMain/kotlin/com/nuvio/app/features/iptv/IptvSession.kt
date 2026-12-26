@@ -155,6 +155,7 @@ internal object IptvSession {
                 reuse = reusable(sources, window),
                 guideFromMs = window.fromMs,
                 guideUntilMs = window.untilMs,
+                first = IptvFavoriteLists.sourceIds(),
             )
             // The sources changed while this was loading: these channels belong to the old sources.
             if (sourcesVersion != startedAt) return

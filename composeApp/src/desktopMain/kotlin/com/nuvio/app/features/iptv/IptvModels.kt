@@ -96,6 +96,8 @@ data class LiveChannel(
     val addonItemId: String? = null,
     /** Separate audio stream for adaptive sources (for example resolved YouTube highlights). */
     val audioUrl: String? = null,
+    /** Set for channels from a Stalker portal: what it is asked for when the channel is opened. */
+    val stalkerCommand: String? = null,
 )
 
 /** A movie or series episode listed in an M3U playlist, or a title from the Xtream VOD API. */

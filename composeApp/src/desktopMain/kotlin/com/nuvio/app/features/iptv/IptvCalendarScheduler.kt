@@ -78,7 +78,7 @@ internal object IptvCalendarScheduler {
                     if (!IptvRecorder.isRecording) {
                         IptvRecorder.start(
                             name = plan.title.ifBlank { plan.channelName },
-                            url = plan.sourceUrl,
+                            url = IptvStreamLinks.toRecord(plan.sourceUrl, plan.channelKey),
                             headers = plan.headers,
                         )
                         notice = "Recording \"${plan.title}\" from ${plan.channelName}"

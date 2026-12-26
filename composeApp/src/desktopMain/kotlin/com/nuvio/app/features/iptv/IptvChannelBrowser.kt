@@ -1,0 +1,744 @@
+package com.nuvio.app.features.iptv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import kotlin.math.roundToInt
+
+/** Where the left column is: the start page, one source's groups, or a channel list. */
+internal sealed interface BrowserPlace {
+    data object Start : BrowserPlace
+
+    data class Groups(val sourceId: String) : BrowserPlace
+
+    /** The channels of the selected group; [sourceId] limits them to one source (null: all of them). */
+    data class Channels(val sourceId: String?) : BrowserPlace
+
+    /** As text, so the place survives leaving the page. */
+    fun save(): String = when (this) {
+        Start -> "start"
+        is Groups -> "groups:$sourceId"
+        is Channels -> "channels:${sourceId.orEmpty()}"
+    }
+
+    companion object {
+        fun restore(text: String): BrowserPlace = when {
+            text.startsWith("groups:") -> Groups(text.removePrefix("groups:"))
+            text.startsWith("channels:") -> Channels(text.removePrefix("channels:").ifBlank { null })
+            else -> Start
+        }
+
+        /** Opening a source: straight to its channels when there is only one group to choose from. */
+        fun ofSource(sourceId: String, items: List<PlaylistRailItem>): Pair<BrowserPlace, String?> {
+            val groups = items.filterIsInstance<PlaylistRailItem.Category>().filter { it.sourceId == sourceId }
+            return if (groups.size <= 1) Channels(sourceId) to (groups.firstOrNull()?.group ?: "All")
+            else Groups(sourceId) to null
+        }
+    }
+}
+
+/** How large the channels are shown ("channel_list_size"). */
+internal enum class ChannelListSize(val id: String, val label: String, val row: Dp, val name: Float, val column: Dp) {
+    SMALL("small", "S", 52.dp, 12.5f, 290.dp),
+    MEDIUM("medium", "M", 68.dp, 14f, 340.dp),
+    LARGE("large", "L", 88.dp, 16.5f, 410.dp);
+
+    fun next(): ChannelListSize = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun of(id: String) = entries.firstOrNull { it.id == id } ?: MEDIUM
+    }
+}
+
+/**
+ * The left column of Live TV, one step at a time: sources, then the groups of a source, then its
+ * channels with what is on now. The picture keeps the rest of the page.
+ */
+@Composable
+internal fun IptvChannelBrowser(
+    place: BrowserPlace,
+    onPlace: (BrowserPlace) -> Unit,
+    items: List<PlaylistRailItem>,
+    /** Source id -> its kind ("m3u", "xtream", "stalker", "addon"). */
+    sourceKinds: Map<String, String>,
+    selectedGroup: String,
+    channels: List<LiveChannel>,
+    programs: Map<String, List<EpgProgram>>,
+    selectedChannel: LiveChannel?,
+    favorites: Set<String>,
+    now: Long,
+    settings: IptvSettings,
+    loading: Boolean,
+    search: String,
+    width: Dp,
+    onClearSearch: () -> Unit,
+    onSelectGroup: (String) -> Unit,
+    onPlay: (LiveChannel) -> Unit,
+    onToggleFavorite: (LiveChannel) -> Unit,
+    onEditFavorites: () -> Unit,
+    onRenameGroup: (String, String?) -> Unit,
+    onMoveGroup: (String, String) -> Unit,
+    onAddSource: (String) -> Unit,
+    onAddonChannels: () -> Unit,
+    onManageSources: () -> Unit,
+) {
+    fun open(sourceId: String?, group: String) {
+        onSelectGroup(group)
+        onPlace(BrowserPlace.Channels(sourceId))
+    }
+    Column(Modifier.width(width).fillMaxHeight().background(IptvSidebar)) {
+        val searching = search.isNotBlank()
+        when {
+            // A search shows its hits here whatever was open; leaving it goes back there.
+            searching || place is BrowserPlace.Channels -> {
+                val sourceId = (place as? BrowserPlace.Channels)?.sourceId?.takeIf { !searching }
+                val shown = remember(channels, sourceId) {
+                    if (sourceId == null) channels else channels.filter { it.sourceId == sourceId }
+                }
+                val source = items.firstOrNull { it is PlaylistRailItem.Playlist && it.sourceId == sourceId } as? PlaylistRailItem.Playlist
+                val favoritesShown = !searching && selectedGroup == "Favorites"
+                BrowserHeader(
+                    title = when {
+                        searching -> "Search results"
+                        selectedGroup == "All" && source != null -> source.name
+                        selectedGroup == "Recent" -> "Recently viewed"
+                        selectedGroup == "All" -> "All channels"
+                        else -> settings.groupNames[selectedGroup] ?: selectedGroup
+                    },
+                    subtitle = when {
+                        searching -> "${shown.size} for \"${search.trim()}\""
+                        else -> listOfNotNull(
+                            source?.name?.takeIf { selectedGroup != "All" },
+                            "${shown.size} channel${if (shown.size == 1) "" else "s"}",
+                        ).joinToString(" · ")
+                    },
+                    onBack = {
+                        when {
+                            searching -> onClearSearch()
+                            sourceId == null -> onPlace(BrowserPlace.Start)
+                            else -> onPlace(
+                                BrowserPlace.ofSource(sourceId, items).first.takeIf { it is BrowserPlace.Groups } ?: BrowserPlace.Start,
+                            )
+                        }
+                    },
+                ) {
+                    if (favoritesShown) {
+                        SmallIcon(Icons.Filled.Edit, "Edit favorites", onEditFavorites)
+                    }
+                }
+                ChannelList(
+                    listKey = if (searching) "search" else "${sourceId.orEmpty()}/$selectedGroup",
+                    channels = shown,
+                    programs = programs,
+                    selectedChannel = selectedChannel,
+                    favorites = favorites,
+                    now = now,
+                    settings = settings,
+                    emptyText = when {
+                        searching -> "Nothing found. Try a shorter word."
+                        loading -> "Loading. The channels appear here as they arrive."
+                        favoritesShown -> "No favorites here yet. Click the star next to a channel, or the pencil above."
+                        else -> "No channels here."
+                    },
+                    onPlay = onPlay,
+                    onToggleFavorite = onToggleFavorite,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            place is BrowserPlace.Groups -> {
+                val source = items.firstOrNull { it is PlaylistRailItem.Playlist && it.sourceId == place.sourceId } as? PlaylistRailItem.Playlist
+                val groups = remember(items, place.sourceId) {
+                    items.filterIsInstance<PlaylistRailItem.Category>().filter { it.sourceId == place.sourceId }
+                }
+                // The source was removed or is not loaded any more.
+                LaunchedEffect(source == null, loading) { if (source == null && !loading) onPlace(BrowserPlace.Start) }
+                var editing by remember(place.sourceId) { mutableStateOf(false) }
+                BrowserHeader(
+                    title = source?.name ?: "Loading",
+                    subtitle = "${groups.size} groups",
+                    onBack = { onPlace(BrowserPlace.Start) },
+                ) {
+                    if (editing) {
+                        TextButton(onClick = { editing = false }) { Text("Done", fontSize = 12.sp, color = IptvText) }
+                    } else {
+                        SmallIcon(Icons.Filled.Edit, "Rename or move groups") { editing = true }
+                    }
+                }
+                GroupList(
+                    groups = groups,
+                    total = source?.count ?: 0,
+                    selectedGroup = selectedGroup,
+                    settings = settings,
+                    editing = editing,
+                    onOpen = { group -> open(place.sourceId, group) },
+                    onRenameGroup = onRenameGroup,
+                    onMoveGroup = onMoveGroup,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            else -> StartList(
+                items = items,
+                sourceKinds = sourceKinds,
+                showCounts = settings.showGroupCounts,
+                loading = loading,
+                onBuiltIn = { group -> open(null, group) },
+                onSource = { id ->
+                    val (next, group) = BrowserPlace.ofSource(id, items)
+                    group?.let(onSelectGroup)
+                    onPlace(next)
+                },
+                onEditFavorites = onEditFavorites,
+                onAddSource = onAddSource,
+                onAddonChannels = onAddonChannels,
+                onManageSources = onManageSources,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ start page */
+
+@Composable
+private fun StartList(
+    items: List<PlaylistRailItem>,
+    sourceKinds: Map<String, String>,
+    showCounts: Boolean,
+    loading: Boolean,
+    onBuiltIn: (String) -> Unit,
+    onSource: (String) -> Unit,
+    onEditFavorites: () -> Unit,
+    onAddSource: (String) -> Unit,
+    onAddonChannels: () -> Unit,
+    onManageSources: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sources = items.filterIsInstance<PlaylistRailItem.Playlist>()
+    val own = sources.filter { sourceKinds[it.sourceId] != "addon" }
+    val addons = sources.filter { sourceKinds[it.sourceId] == "addon" }
+    var choosing by remember { mutableStateOf(false) }
+    ScrollList(modifier) { state ->
+        LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp),
+        ) {
+            items(items.filterIsInstance<PlaylistRailItem.BuiltIn>(), key = { it.key }) { item ->
+                StepRow(
+                    icon = when (item.group) {
+                        "Favorites" -> Icons.Filled.Star
+                        "Recent" -> Icons.Filled.History
+                        else -> Icons.Filled.GridView
+                    },
+                    iconTint = if (item.group == "Favorites") IptvStar else IptvMuted,
+                    label = when (item.group) {
+                        "Recent" -> "Recently viewed"
+                        "All" -> "All channels"
+                        else -> item.group
+                    },
+                    count = item.count.takeIf { showCounts && it > 0 },
+                    onClick = { onBuiltIn(item.group) },
+                ) {
+                    if (item.group == "Favorites") SmallIcon(Icons.Filled.Edit, "Edit favorites", onEditFavorites)
+                }
+            }
+            item(key = "own") {
+                SectionHeader("MY SOURCES") { SmallIcon(Icons.Filled.Add, "Add a source") { choosing = !choosing } }
+            }
+            if (choosing || (own.isEmpty() && !loading)) {
+                item(key = "add") {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AddSourceRow("M3U playlist", "A link or a file from this computer") { choosing = false; onAddSource("m3u") }
+                        AddSourceRow("Xtream Codes", "Server, user name and password") { choosing = false; onAddSource("xtream") }
+                        AddSourceRow("Stalker portal", "Portal address and MAC address") { choosing = false; onAddSource("stalker") }
+                    }
+                }
+            }
+            items(own, key = { it.key }) { source ->
+                StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) })
+            }
+            item(key = "addons") {
+                SectionHeader("FROM ADD-ONS") { SmallIcon(Icons.Filled.Add, "Choose add-on channels", onAddonChannels) }
+            }
+            items(addons, key = { it.key }) { source ->
+                StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) })
+            }
+            if (addons.isEmpty()) {
+                item(key = "no-addons") {
+                    Text(
+                        if (loading) "Loading…" else "None switched on.",
+                        fontSize = 12.sp, color = IptvDim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            item(key = "manage") {
+                TextButton(onClick = onManageSources, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("Manage sources", fontSize = 12.sp, color = IptvMuted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, action: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, fontSize = 10.5.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold, color = IptvDim, modifier = Modifier.weight(1f))
+        action()
+    }
+}
+
+@Composable
+private fun AddSourceRow(title: String, detail: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (hovered) RowHover else IptvPanel)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = IptvText)
+        Text(detail, fontSize = 11.sp, color = IptvMuted)
+    }
+}
+
+/** A row that leads one step further. */
+@Composable
+private fun StepRow(
+    label: String,
+    count: Int?,
+    onClick: () -> Unit,
+    active: Boolean = false,
+    icon: ImageVector? = null,
+    iconTint: Color = IptvMuted,
+    modifier: Modifier = Modifier,
+    extra: @Composable RowScope.() -> Unit = {},
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        modifier.fillMaxWidth().height(46.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (hovered) RowHover else if (active) RowActive else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(12.dp))
+        }
+        Text(
+            label,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = IptvText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (count != null) Text(countLabel(count), fontSize = 11.5.sp, color = IptvDim, modifier = Modifier.padding(horizontal = 6.dp))
+        extra()
+        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = IptvDim, modifier = Modifier.size(18.dp))
+    }
+}
+
+/* ------------------------------------------------------------------ groups */
+
+/** A source's groups. In edit mode they can be renamed and dragged; the new place becomes "Your order". */
+@Composable
+private fun GroupList(
+    groups: List<PlaylistRailItem.Category>,
+    total: Int,
+    selectedGroup: String,
+    settings: IptvSettings,
+    editing: Boolean,
+    onOpen: (String) -> Unit,
+    onRenameGroup: (String, String?) -> Unit,
+    onMoveGroup: (String, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val groupNames = settings.groupNames
+    var renaming by remember { mutableStateOf<String?>(null) }
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(0f) }
+    var stepPx by remember { mutableStateOf(0f) }
+    val latestMove by rememberUpdatedState(onMoveGroup)
+    val from = groups.indexOfFirst { it.key == dragKey }
+    val to = if (from < 0 || stepPx <= 0f) from else (from + (dragOffset / stepPx).roundToInt()).coerceIn(0, groups.lastIndex)
+    val moving = from >= 0 && to != from
+    // While dragging, the groups are shown in the order they would land.
+    val shown = if (!moving) groups else groups.toMutableList().apply { add(to, removeAt(from)) }
+    val latestDrop by rememberUpdatedState {
+        if (moving) latestMove(groups[from].group, groups[to].group)
+        dragKey = null
+        dragOffset = 0f
+    }
+    ScrollList(modifier) { state ->
+        LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 10.dp),
+        ) {
+            if (!editing) item(key = "all") {
+                StepRow(label = "All of this source", count = total.takeIf { settings.showGroupCounts }, onClick = { onOpen("All") })
+            }
+            items(shown, key = { it.key }) { item ->
+                val dragging = dragKey == item.key
+                StepRow(
+                    label = groupNames[item.group] ?: item.group,
+                    count = item.count.takeIf { settings.showGroupCounts },
+                    active = dragging || selectedGroup == item.group,
+                    onClick = { if (editing) renaming = item.group else onOpen(item.group) },
+                    modifier = Modifier
+                        .then(if (dragging) Modifier else Modifier.animateItem())
+                        .zIndex(if (dragging) 1f else 0f)
+                        .onSizeChanged { stepPx = it.height.toFloat() }
+                        .graphicsLayer { translationY = if (dragging) dragOffset - (if (moving) (to - from) * stepPx else 0f) else 0f },
+                ) {
+                    if (editing) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Rename", tint = IptvMuted, modifier = Modifier.size(15.dp))
+                        Box(
+                            Modifier.size(34.dp).pointerInput(item.key) {
+                                detectVerticalDragGestures(
+                                    onDragStart = { dragKey = item.key; dragOffset = 0f },
+                                    onVerticalDrag = { change, amount -> change.consume(); dragOffset += amount },
+                                    onDragEnd = { latestDrop() },
+                                    onDragCancel = { dragKey = null; dragOffset = 0f },
+                                )
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.DragHandle, contentDescription = "Drag to move", tint = IptvMuted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    renaming?.let { original ->
+        var text by remember(original) { mutableStateOf(groupNames[original] ?: original) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename group") },
+            text = {
+                Column {
+                    Text(
+                        "The new name shows in this list. Clear it to go back to \"$original\".",
+                        fontSize = 12.sp,
+                        color = IptvMuted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = text.trim()
+                    onRenameGroup(original, name.takeIf { it.isNotBlank() && it != original })
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+/* ------------------------------------------------------------------ channels */
+
+@Composable
+private fun ChannelList(
+    /** Changes when another list is shown, which then starts at the playing channel. */
+    listKey: String,
+    channels: List<LiveChannel>,
+    programs: Map<String, List<EpgProgram>>,
+    selectedChannel: LiveChannel?,
+    favorites: Set<String>,
+    now: Long,
+    settings: IptvSettings,
+    emptyText: String,
+    onPlay: (LiveChannel) -> Unit,
+    onToggleFavorite: (LiveChannel) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val size = ChannelListSize.of(settings.channelListSize)
+    val state = rememberLazyListState()
+    LaunchedEffect(listKey, channels.isEmpty()) {
+        val at = channels.indexOfFirst { it.key == selectedChannel?.key }
+        state.scrollToItem((at - 2).coerceAtLeast(0))
+    }
+    ScrollList(modifier, state) {
+        LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            itemsIndexed(channels, key = { _, c -> c.key }) { _, channel ->
+                ChannelListRow(
+                    channel = channel,
+                    program = programs[channel.key]?.firstOrNull { it.isLive(now) },
+                    now = now,
+                    size = size,
+                    settings = settings,
+                    active = channel.key == selectedChannel?.key,
+                    favorite = channel.key in favorites,
+                    onClick = { onPlay(channel) },
+                    onToggleFavorite = { onToggleFavorite(channel) },
+                )
+            }
+            if (channels.isEmpty()) {
+                item { Text(emptyText, fontSize = 13.sp, color = IptvMuted, modifier = Modifier.padding(16.dp)) }
+            }
+        }
+    }
+}
+
+/** A channel you recognise from across the room: a large logo, its name, and what is on now. */
+@Composable
+private fun ChannelListRow(
+    channel: LiveChannel,
+    program: EpgProgram?,
+    now: Long,
+    size: ChannelListSize,
+    settings: IptvSettings,
+    active: Boolean,
+    favorite: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        Modifier.fillMaxWidth().height(size.row)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) RowActive else if (hovered) RowHover else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The channel that is playing.
+        Box(
+            Modifier.padding(horizontal = 3.dp).width(3.dp).height(size.row * 0.5f)
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (active) IptvText else Color.Transparent),
+        )
+        if (settings.showChannelLogos) {
+            ChannelTile(channel.name, channel.logo, size.row - 14.dp)
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (settings.showChannelNumbers && channel.number > 0) {
+                    Text("${channel.number}", fontSize = (size.name - 2.5f).sp, color = IptvDim, maxLines = 1)
+                }
+                Text(
+                    channel.name,
+                    fontSize = size.name.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = IptvText,
+                    maxLines = if (program == null) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (settings.showQualityBadges) {
+                    (channel.quality ?: qualityOf(channel.name))?.let {
+                        Text(it, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = IptvDim, maxLines = 1)
+                    }
+                }
+            }
+            if (program != null) {
+                Text(
+                    program.title,
+                    fontSize = (size.name - 2f).sp,
+                    color = IptvMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (size != ChannelListSize.SMALL) {
+                    ProgressLine(programProgress(program, now), Modifier.fillMaxWidth(0.9f), Color(0xFFB9B9BE))
+                }
+            }
+        }
+        if (favorite || hovered) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(999.dp)).clickable(onClick = onToggleFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
+                    tint = if (favorite) IptvStar else IptvMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A channel's logo, whole and on a calm background, wide enough for the usual lettering. Without a
+ * logo (or while it loads) the start of the name stands there instead.
+ */
+@Composable
+internal fun ChannelTile(name: String, logo: String?, height: Dp, modifier: Modifier = Modifier) {
+    var loaded by remember(logo) { mutableStateOf(false) }
+    Box(
+        modifier.width(height * 1.45f).height(height).clip(RoundedCornerShape(10.dp)).background(Color(0xFF29292E)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!loaded) {
+            Text(
+                shortName(name),
+                color = IptvText,
+                fontWeight = FontWeight.Bold,
+                fontSize = (height.value * 0.27f).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+            )
+        }
+        if (!logo.isNullOrBlank()) {
+            NuvioAsyncImage(
+                model = logo,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().padding(5.dp),
+                contentScale = ContentScale.Fit,
+                onSuccess = { loaded = true },
+                onError = { loaded = false },
+            )
+        }
+    }
+}
+
+/** Up to five letters that say which channel it is: "DE: RTL ZWEI HD" gives "RTL". */
+internal fun shortName(name: String): String {
+    val plain = name.substringAfterLast(": ").substringAfterLast("| ").trim().ifBlank { name.trim() }
+    return plain.split(' ').firstOrNull(String::isNotBlank)?.take(5)?.uppercase().orEmpty()
+}
+
+/* ------------------------------------------------------------------ pieces */
+
+private val RowHover = Color(0x14FFFFFF)
+private val RowActive = Color(0x24FFFFFF)
+
+@Composable
+private fun BrowserHeader(title: String, subtitle: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SmallIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = IptvText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 11.sp, color = IptvDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        actions()
+    }
+}
+
+@Composable
+private fun SmallIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        Modifier.size(34.dp).clip(RoundedCornerShape(999.dp))
+            .background(if (hovered) RowActive else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = if (hovered) IptvText else IptvMuted, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun ScrollList(
+    modifier: Modifier,
+    state: LazyListState = rememberLazyListState(),
+    content: @Composable (LazyListState) -> Unit,
+) {
+    Box(modifier.fillMaxWidth()) {
+        content(state)
+        NuvioDesktopVerticalScrollbar(state = state, modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
+}
+
+private fun countLabel(count: Int): String = when {
+    count >= 10_000 -> "${count / 1_000}k"
+    count >= 1_000 -> "${count / 100 / 10.0}k"
+    else -> "$count"
+}

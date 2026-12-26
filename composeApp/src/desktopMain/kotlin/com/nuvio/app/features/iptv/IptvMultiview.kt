@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerResizeMode
+import kotlinx.coroutines.launch
 
 /**
  * Several channels at once, in a grid of four, like the TV app's multiview. Each tile is its own player and
@@ -63,6 +65,7 @@ internal fun LiveMultiview(
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     var soundIndex by remember { mutableStateOf(0) }
     var pickingFor by remember { mutableStateOf<Int?>(null) }
     // The video windows sit above everything else, so while the channel picker is open they shrink to nothing.
@@ -101,7 +104,10 @@ internal fun LiveMultiview(
             ChannelSearch(
                 channels = channels,
                 onPick = { channel ->
-                    onChoose(slot, PlaybackTarget(channel.url, playbackHeaders(channel.headers, channel.drm), channel.name))
+                    scope.launch {
+                        val link = runCatching { IptvStreamLinks.resolve(channel) }.getOrNull() ?: return@launch
+                        onChoose(slot, PlaybackTarget(link, playbackHeaders(channel.headers, channel.drm), channel.name))
+                    }
                     pickingFor = null
                 },
                 onCancel = { pickingFor = null },

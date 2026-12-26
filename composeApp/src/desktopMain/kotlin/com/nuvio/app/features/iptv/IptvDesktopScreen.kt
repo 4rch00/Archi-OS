@@ -163,8 +163,10 @@ var seriesOnly by rememberSaveable {
     mutableStateOf(false) }
 var activeTab by rememberSaveable {
     mutableStateOf("live") }
+// Favourites come first: Live TV opens on them whenever there are any.
+fun startGroup() = if (IptvFavoritesStore.load().isNotEmpty() || IptvTvFavorites.load().isNotEmpty()) "Favorites" else "All"
 var selectedGroup by rememberSaveable {
-    mutableStateOf("All") }
+    mutableStateOf(startGroup()) }
 var selectedKey by rememberSaveable {
     mutableStateOf<String?>(null) }
 var selectedMovieKey by rememberSaveable {
@@ -195,6 +197,10 @@ var showSources by remember {
     mutableStateOf(false) }
 var editingSource by remember {
     mutableStateOf<IptvSource?>(null) }
+/** What a new source is, when it was chosen before the dialog opened. */
+var newSourceKind by remember { mutableStateOf("m3u") }
+/** The last channel starts by itself once per visit. */
+var autoPlayed by remember { mutableStateOf(false) }
 var playing by remember {
     mutableStateOf<PlaybackTarget?>(null) }
 // Player full screen (expand button / double-click / F11 with a channel playing) is
@@ -331,6 +337,14 @@ val favoriteOrder = remember(guide.channels, ownFavorites, tvFavorites) {
 }
 val favorites = remember(favoriteOrder) {
     favoriteOrder.toSet() }
+/** Both lists belong together: a profile's first change also saves the one it started with. */
+fun saveFavorites(own: Set<String>, tv: List<String>) {
+    if (own.toList() == ownFavorites.toList() && tv == tvFavorites) return
+    ownFavorites = own
+    IptvFavoritesStore.save(own)
+    tvFavorites = tv
+    IptvTvFavorites.save(tv)
+}
 /** Star or unstar: kept in both forms, so it reaches the TVs too. */
 fun persistFavorites(next: Set<String>) {
     val added = next - favorites
@@ -351,28 +365,14 @@ removed.forEach {
     byKey[key]?.let {
         tv = IptvTvFavorites.without(tv, it) }
 }
-if (own != ownFavorites) {
-    ownFavorites = own
-    IptvFavoritesStore.save(own)
-}
-if (tv != tvFavorites) {
-    tvFavorites = tv
-    IptvTvFavorites.save(tv)
-}
+saveFavorites(own, tv)
 }
 /** The favourites as edited in the list, in this order. Those of playlists not loaded now are kept. */
 fun saveFavoriteOrder(keys: List<String>) {
     val byKey = guide.channels.associateBy { it.key }
     val tv = IptvTvFavorites.reordered(guide.channels, tvFavorites, keys.mapNotNull(byKey::get))
     val own = LinkedHashSet(keys + ownFavorites.filter { it !in byKey })
-    if (own.toList() != ownFavorites.toList()) {
-        ownFavorites = own
-        IptvFavoritesStore.save(own)
-    }
-    if (tv != tvFavorites) {
-        tvFavorites = tv
-        IptvTvFavorites.save(tv)
-    }
+    saveFavorites(own, tv)
 }
 fun refresh() {
     IptvSession.refresh(sources.toList().filter { it.enabled })
@@ -720,15 +720,18 @@ fun chooseTile(index: Int, target: PlaybackTarget?) {
     multiview = multiview?.toMutableList()?.also {
         it[index] = target }
 }
-fun play(channel: LiveChannel) {
+fun play(channel: LiveChannel, byItself: Boolean = false) {
+    autoPlayed = true
     playbackError = null
     replaying = null
-    if (channel.addonManifestUrl != null && channel.url.isBlank()) {
-        // Addon channels have no link until they are opened: ask the addon for its stream now.
+    if (IptvStreamLinks.needsLink(channel)) {
+        // These channels have no link until they are opened: ask the add-on or portal for it now.
         scope.launch {
-            val link = runCatching { IptvAddonChannels.resolveStreamUrl(channel) }.getOrNull()
+            val link = runCatching { IptvStreamLinks.resolve(channel) }.getOrNull()
+            // Another channel was chosen while this one was being looked up.
+            if (selectedKey != null && selectedKey != channel.key) return@launch
             if (link == null) {
-                playbackError = "${channel.name}: the addon has no stream for this channel right now."
+                playbackError = "${channel.name}: there is no stream for this channel right now."
             } else {
                 playing = PlaybackTarget(link, emptyMap(), channel.name)
             }
@@ -737,7 +740,7 @@ fun play(channel: LiveChannel) {
         playing = PlaybackTarget(channel.url, playbackHeaders(channel.headers, channel.drm), channel.name)
     }
     // The "Open channels full screen" switch: go full screen as the channel starts.
-    if (settings.openChannelsFullScreen) DesktopPlayerFullscreen.enter()
+    if (settings.openChannelsFullScreen && !byItself) DesktopPlayerFullscreen.enter()
     // Settings → Recent group: newest first, last 30 channels.
     val recent = (listOf(channel.key) + settings.recentChannelKeys.filter {
         it != channel.key }).take(30)
@@ -745,6 +748,14 @@ fun play(channel: LiveChannel) {
         settings = settings.copy(recentChannelKeys = recent)
         IptvSettingsStore.save(settings)
     }
+}
+LaunchedEffect(activeTab, visibleChannels) {
+    if (autoPlayed || activeTab != "live" || !settings.autoPlayLastChannel || onDemand) return@LaunchedEffect
+    if (playing != null || multiview != null || favoriteChannelRequest != null || !initialSearch.isNullOrBlank()) return@LaunchedEffect
+    val key = settings.recentChannelKeys.firstOrNull() ?: return@LaunchedEffect
+    val channel = visibleChannels.firstOrNull { it.key == key } ?: return@LaunchedEffect
+    selectedKey = key
+    play(channel, byItself = true)
 }
 LaunchedEffect(favoriteChannelRequest, IptvSession.loadCount) {
     val key = favoriteChannelRequest ?: return@LaunchedEffect
@@ -806,7 +817,7 @@ fun playFromStart(channel: LiveChannel, program: EpgProgram) {
 fun goTab(tab: String) {
     activeTab = tab
     if (tab == "guide" || tab == "live") onDemand = false
-    selectedGroup = "All"
+    selectedGroup = if (tab == "live") startGroup() else "All"
     scope.launch {
         mainScroll.animateScrollTo(0) }
 }
@@ -937,12 +948,14 @@ onRecord = {
         recordings = IptvRecorder.recordings()
     }
 else if (selected != null) {
-    IptvRecorder.start(
-    name = recordingTitle(selected),
-    url = selected.url,
-    headers = selected.headers,
-    channelName = selected.name,
-    )
+    scope.launch {
+        IptvRecorder.start(
+            name = recordingTitle(selected),
+            url = IptvStreamLinks.toRecord(selected.url, selected.key),
+            headers = selected.headers,
+            channelName = selected.name,
+        )
+    }
 }
 },
 )
@@ -1146,11 +1159,12 @@ else -> {
         channels = if (onDemand) filteredChannels else filteredChannels,
         programs = shiftedPrograms,
         railItems = playlistRailItems(
-            groups = groups,
+            groups = channelGroups,
             sourceGroups = sourceGroups,
-            groupCounts = groupCounts,
+            groupCounts = if (onDemand) emptyMap() else groupCounts,
             groupCountsBySource = groupCountsBySource,
-            collapsedSources = collapsedIptvSources,
+            // The left column opens a source as a step of its own, so nothing is folded away.
+            collapsedSources = emptyList(),
         ),
         selectedGroup = selectedGroup,
         selectedChannel = selected,
@@ -1164,7 +1178,20 @@ else -> {
         favorites = favorites,
         timeFormat = timeFormat,
         settings = settings,
-        sourceCount = sources.size,
+        sourceKinds = remember(sources.toList()) { sources.associate { it.id to it.kind } },
+        loading = loading,
+        search = search,
+        onClearSearch = { search = "" },
+        onSettings = {
+            settings = it
+            IptvSettingsStore.save(it)
+        },
+        onAddSource = { kind ->
+            newSourceKind = kind
+            editingSource = null
+            showAddSource = true
+        },
+        onAddonChannels = { showAddonChannels = true },
         recording = recording,
         recordedSeconds = recordedSeconds,
         recordingError = IptvRecorder.error,
@@ -1203,7 +1230,10 @@ else -> {
             )
         },
         onEditFavorites = { showFavoritesEditor = true },
-        onSelectGroup = { group -> selectedGroup = group },
+        onSelectGroup = { group ->
+            onDemand = false
+            selectedGroup = group
+        },
         // A playlist header just expands or collapses; it does not filter. Selecting it used to
         // scope the list to that playlist, which emptied the grid whenever two playlists shared
         // a category name.
@@ -1409,6 +1439,7 @@ guidePickerFor?.let {
 }
 if (showAddSource) {
     AddSourceDialog(
+    newKind = newSourceKind,
     existing = editingSource,
     onDismiss = {
         showAddSource = false
@@ -1514,6 +1545,7 @@ onToggleAddon = { source, on ->
 onAdd = {
     showSources = false
     editingSource = null
+    newSourceKind = "m3u"
     showAddSource = true
 },
 onAddonChannels = {
@@ -2729,7 +2761,11 @@ onAddonChannels: () -> Unit,) {
                     Column(Modifier.weight(1f)) {
                         Text(source.name, fontSize = 13.sp, maxLines = 1)
                         Text(
-                        if (source.kind == "xtream") "Xtream · ${source.url}" else source.url,
+                        when (source.kind) {
+                            "xtream" -> "Xtream Codes · ${source.url}"
+                            "stalker" -> "Stalker portal · ${source.url}"
+                            else -> source.url
+                        },
                         fontSize = 10.5.sp,
                         color = IptvDim,
                         maxLines = 1,
@@ -2828,9 +2864,10 @@ private fun AddonChannelsDialog(
 private fun AddSourceDialog(
 onDismiss: () -> Unit,
 onAdd: (IptvSource) -> Unit,
-existing: IptvSource? = null,) {
+existing: IptvSource? = null,
+newKind: String = "m3u",) {
     var kind by remember(existing?.id) {
-        mutableStateOf(existing?.kind ?: "m3u") }
+        mutableStateOf(existing?.kind ?: newKind) }
     var name by remember(existing?.id) {
         mutableStateOf(existing?.name.orEmpty()) }
     var url by remember(existing?.id) {
@@ -2868,8 +2905,10 @@ existing: IptvSource? = null,) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IptvChip("M3U playlist", kind == "m3u") {
                     kind = "m3u" }
-                IptvChip("Xtream", kind == "xtream") {
+                IptvChip("Xtream Codes", kind == "xtream") {
                     kind = "xtream" }
+                IptvChip("Stalker portal", kind == "stalker") {
+                    kind = "stalker" }
             }
         OutlinedTextField(
         name,
@@ -2885,17 +2924,17 @@ existing: IptvSource? = null,) {
         {
             url = it },
         label = {
-            Text(if (kind == "xtream") "Server URL" else "Playlist URL") },
+            Text(when (kind) { "xtream" -> "Server URL"; "stalker" -> "Portal URL"; else -> "Playlist URL" }) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
         isError = url.isNotBlank() && !valid,
         supportingText = {
             if (url.isNotBlank() && !valid) {
-                Text("Enter a URL starting with https:// — or choose a file below.")
+                Text(if (kind == "m3u") "Enter a URL starting with https:// — or choose a file below." else "Enter an address starting with http:// or https://")
             }
         },
         )
-        if (kind != "xtream") {
+        if (kind == "m3u") {
             Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2928,6 +2967,18 @@ fontSize = 11.sp,
 color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 }
+}
+if (kind == "stalker") {
+    OutlinedTextField(
+    username,
+    { username = it },
+    label = { Text("MAC address") },
+    placeholder = { Text("00:1A:79:00:00:00") },
+    singleLine = true,
+    isError = username.isNotBlank() && IptvStalker.cleanMac(username) == null,
+    supportingText = { Text("The one your provider registered for you.") },
+    modifier = Modifier.fillMaxWidth(),
+    )
 }
 if (kind == "xtream") {
     OutlinedTextField(
@@ -2976,12 +3027,16 @@ confirmButton = {
         cleanedUrl,
         epgUrl.trim(),
         kind,
-        username.trim(),
-        password,
+        if (kind == "stalker") IptvStalker.cleanMac(username).orEmpty() else username.trim(),
+        if (kind == "xtream") password else "",
         ),
         )
     },
-enabled = valid && (kind != "xtream" || (username.isNotBlank() && password.isNotBlank())),
+enabled = valid && when (kind) {
+    "xtream" -> username.isNotBlank() && password.isNotBlank()
+    "stalker" -> IptvStalker.cleanMac(username) != null
+    else -> true
+},
 ) {
     Text(if (existing != null) "Save" else "Add") }
 },

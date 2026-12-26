@@ -88,7 +88,11 @@ internal object SportsDvrScheduler {
                     continue
                 }
                 activeEventId = due.eventId
-                IptvRecorder.start(due.title, due.url, due.headers)
+                IptvRecorder.start(
+                    due.title,
+                    com.nuvio.app.features.iptv.IptvStreamLinks.toRecord(due.url, due.channelKey),
+                    due.headers,
+                )
                 val expectedName = due.title
                 scope.launch {
                     delay(2_000L)

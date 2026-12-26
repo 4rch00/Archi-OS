@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.nuvio.app.features.iptv.IptvAddonChannels
+import com.nuvio.app.features.iptv.IptvFavoriteLists
 import com.nuvio.app.features.iptv.IptvFavoritesStore
 import com.nuvio.app.features.iptv.IptvGuideSource
 import com.nuvio.app.features.iptv.IptvGuideSourceStore
@@ -11,6 +12,8 @@ import com.nuvio.app.features.iptv.IptvSettings
 import com.nuvio.app.features.iptv.IptvSettingsStore
 import com.nuvio.app.features.iptv.IptvSource
 import com.nuvio.app.features.iptv.IptvSourceStore
+import com.nuvio.app.features.iptv.IptvStalker
+import com.nuvio.app.features.iptv.IptvTvFavorites
 import com.nuvio.app.features.iptv.sync.LiveTvMerge.str
 import java.nio.file.Files
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -199,11 +202,18 @@ internal object LiveTvSyncLocal {
 
         // Favourites in the TVs' form (the first profile's list). An empty list here passes the
         // shared one through, like the group order: it never clears the TVs' favourites.
-        val tvFavorites = com.nuvio.app.features.iptv.IptvTvFavorites.load()
+        val tvFavorites = IptvTvFavorites.load(1)
         if (tvFavorites.isNotEmpty()) {
             out[KEY_FAVORITES] = keepIfSame(shadow, KEY_FAVORITES, strEntry(JsonArray(tvFavorites.map(::JsonPrimitive)).toString()))
         } else {
             shadow?.get(KEY_FAVORITES)?.let { out[KEY_FAVORITES] = it }
+        }
+
+        // The other profiles' lists, under the TVs' names for them ("favorites_p2").
+        IptvFavoriteLists.savedProfiles().forEach { profile ->
+            val key = "${KEY_FAVORITES}_p$profile"
+            val list = JsonArray(IptvTvFavorites.load(profile).map(::JsonPrimitive))
+            out[key] = keepIfSame(shadow, key, strEntry(list.toString()))
         }
 
         // Liked Songs and Music playlists (shared with the TV app's Music library).
@@ -214,7 +224,7 @@ internal object LiveTvSyncLocal {
         out[KEY_DESKTOP_SETTINGS] = keepIfSame(shadow, KEY_DESKTOP_SETTINGS, strEntry(desktopSettings.toString()))
         out[KEY_DESKTOP_FAVORITES] = keepIfSame(
             shadow, KEY_DESKTOP_FAVORITES,
-            strEntry(JsonArray(IptvFavoritesStore.load().sorted().map(::JsonPrimitive)).toString()),
+            strEntry(JsonArray(IptvFavoritesStore.load(1).sorted().map(::JsonPrimitive)).toString()),
         )
         return JsonObject(out)
     }
@@ -246,17 +256,23 @@ internal object LiveTvSyncLocal {
                 val addonCatalog = o.str("addonCatalog").orEmpty().ifBlank { o.str("addonCatalogId").orEmpty() }
                 val addonType = o.str("addonType").orEmpty().ifBlank { o.str("addonCatalogType").orEmpty() }
                 val isAddon = addonCatalog.isNotBlank() || o.str("sourceType").equals("addon", true)
+                val portal = o["stalkerConfig"] as? JsonObject
                 IptvSource(
                     id = id,
                     name = o.str("name").orEmpty().ifBlank { current[id]?.name ?: "Playlist" },
-                    url = if (xtream.isNotBlank()) xtream else o.str("url").orEmpty(),
+                    url = when {
+                        portal != null -> portal.str("portalUrl").orEmpty()
+                        xtream.isNotBlank() -> xtream
+                        else -> o.str("url").orEmpty()
+                    },
                     epgUrl = guide,
                     kind = when {
+                        portal != null -> "stalker"
                         isAddon -> "addon"
                         xtream.isNotBlank() -> "xtream"
                         else -> "m3u"
                     },
-                    username = if (xtream.isNotBlank()) o.str("xtreamUsername").orEmpty() else "",
+                    username = if (portal != null) portal.str("mac").orEmpty() else if (xtream.isNotBlank()) o.str("xtreamUsername").orEmpty() else "",
                     password = if (xtream.isNotBlank()) o.str("xtreamPassword").orEmpty() else "",
                     catalogId = if (isAddon) addonCatalog else "",
                     catalogType = if (isAddon) addonType else "",
@@ -357,15 +373,24 @@ internal object LiveTvSyncLocal {
 
             (data[KEY_FAVORITES] as? JsonObject)?.str("v")?.let { raw ->
                 val list = runCatching { stringsOf(json.parseToJsonElement(raw)) }.getOrNull()
-                if (list != null && list.isNotEmpty() && list != com.nuvio.app.features.iptv.IptvTvFavorites.load()) {
-                    com.nuvio.app.features.iptv.IptvTvFavorites.save(list)
+                if (list != null && list.isNotEmpty() && list != IptvTvFavorites.load(1)) {
+                    IptvTvFavorites.save(list, 1)
+                    changed = true
+                }
+            }
+            data.forEach { (key, entry) ->
+                val profile = OTHER_FAVORITES.matchEntire(key)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 1 } ?: return@forEach
+                val list = (entry as? JsonObject)?.str("v")
+                    ?.let { raw -> runCatching { stringsOf(json.parseToJsonElement(raw)) }.getOrNull() }.orEmpty()
+                if (list.isNotEmpty() && (profile !in IptvFavoriteLists.savedProfiles() || list != IptvTvFavorites.load(profile))) {
+                    IptvTvFavorites.save(list, profile)
                     changed = true
                 }
             }
             (data[KEY_DESKTOP_FAVORITES] as? JsonObject)?.str("v")?.let { raw ->
                 val favorites = runCatching { stringsOf(json.parseToJsonElement(raw)).toSet() }.getOrNull()
-                if (favorites != null && favorites != IptvFavoritesStore.load()) {
-                    IptvFavoritesStore.save(favorites)
+                if (favorites != null && favorites != IptvFavoritesStore.load(1)) {
+                    IptvFavoritesStore.save(favorites, 1)
                     changed = true
                 }
             }
@@ -427,7 +452,9 @@ internal object LiveTvSyncLocal {
             return target + key.substring(colon)
         }
         IptvSourceStore.save(next)
-        IptvFavoritesStore.save(IptvFavoritesStore.load().map(::moved).toSet())
+        (IptvFavoriteLists.savedProfiles() + 1).forEach { profile ->
+            IptvFavoritesStore.save(IptvFavoritesStore.load(profile).map(::moved).toSet(), profile)
+        }
         val settings = IptvSettingsStore.load()
         IptvSettingsStore.save(
             settings.copy(
@@ -443,9 +470,9 @@ internal object LiveTvSyncLocal {
         true
     }
 
-    /** The favourites in the last shared copy (the TVs' first profile). */
-    fun sharedFavorites(): List<String> =
-        (readShadow()?.get(KEY_FAVORITES) as? JsonObject)?.str("v")
+    /** A profile's favourites in the last shared copy. */
+    fun sharedFavorites(profile: Int = 1): List<String> =
+        (readShadow()?.get(if (profile <= 1) KEY_FAVORITES else "${KEY_FAVORITES}_p$profile") as? JsonObject)?.str("v")
             ?.let { raw -> runCatching { stringsOf(json.parseToJsonElement(raw)) }.getOrNull() }
             .orEmpty()
 
@@ -470,6 +497,18 @@ internal object LiveTvSyncLocal {
             out["xtreamServer"] = JsonPrimitive("")
             out["xtreamUsername"] = JsonPrimitive("")
             out["xtreamPassword"] = JsonPrimitive("")
+        }
+        // A portal, as the TV keeps it; what only the TV knows about it (serial number…) stays.
+        if (s.kind == "stalker") {
+            out["url"] = JsonPrimitive("")
+            out["sourceType"] = JsonPrimitive("stalker")
+            out["stalkerConfig"] = JsonObject(
+                (shared?.get("stalkerConfig") as? JsonObject).orEmpty() +
+                    mapOf("portalUrl" to JsonPrimitive(s.url), "mac" to JsonPrimitive(IptvStalker.cleanMac(s.username) ?: s.username)),
+            )
+        } else if (shared?.containsKey("stalkerConfig") == true) {
+            out.remove("stalkerConfig")
+            out["sourceType"] = JsonPrimitive("")
         }
         // An add-on channel list keeps its kind, so the TV reads it as an add-on list ("addon" type).
         if (s.kind == "addon") {
@@ -578,8 +617,9 @@ internal object LiveTvSyncLocal {
         if (!o.bool("enabled", true)) return false
         val type = o.str("sourceType").orEmpty()
         if (type.isNotBlank() && !type.equals("m3u", true) && !type.equals("xtream", true) &&
-            !type.equals("addon", true)
+            !type.equals("addon", true) && !type.equals("stalker", true)
         ) return false
+        if ((o["stalkerConfig"] as? JsonObject)?.str("portalUrl").orEmpty().isNotBlank()) return true
         if (isLocalOnly(o.str("url").orEmpty())) return false
         return o.str("url").orEmpty().isNotBlank() || o.str("xtreamServer").orEmpty().isNotBlank()
     }
@@ -682,6 +722,7 @@ internal object LiveTvSyncLocal {
     private const val KEY_GROUP_ORDER = "group_order"
     private const val KEY_GROUP_NAMES = "group_names"
     private const val KEY_FAVORITES = "favorites"
+    private val OTHER_FAVORITES = Regex("""favorites_p(\d+)""")
     private const val KEY_VOD_HIDDEN = "vod_hidden_categories"
     private const val KEY_VOD_ORDER = "vod_group_order"
     private const val KEY_VOD_NAMES = "vod_group_names"
@@ -691,7 +732,9 @@ internal object LiveTvSyncLocal {
     private const val KEY_DESKTOP_SETTINGS = "desktop_settings"
     private const val KEY_DESKTOP_FAVORITES = "desktop_favorites"
     private const val SOURCE_GUIDE_PREFIX = "src-epg:"
-    private val PER_DEVICE_SETTINGS = setOf("last_channel", "recent_channels", "country_guides")
+    private val PER_DEVICE_SETTINGS = setOf(
+        "last_channel", "recent_channels", "country_guides", "show_live_info", "show_live_guide", "channel_list_size",
+    )
 
     private val MAPPED_KEYS: Set<String> =
         setOf(KEY_PLAYLISTS, KEY_EPGS, KEY_ADDON_CHANNELS, KEY_HIDDEN_GROUPS, KEY_GROUP_ORDER, KEY_GROUP_NAMES, KEY_FAVORITES, KEY_VOD_HIDDEN, KEY_VOD_ORDER, KEY_VOD_NAMES, KEY_VOD_SORTS, KEY_VOD_DEFAULT_SORT) + BOOL_KEYS.map { it.first } + INT_KEYS.map { it.first } +

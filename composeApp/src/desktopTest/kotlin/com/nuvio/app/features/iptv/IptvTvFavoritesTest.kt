@@ -65,6 +65,20 @@ class IptvTvFavoritesTest {
         val (a, b, c) = channels
         assertEquals(listOf(b, a, c), IptvFavoriteChoice.set(listOf(b), listOf(a, b, c), true))
         assertEquals(listOf(c), IptvFavoriteChoice.set(listOf(a, b, c), listOf(a, b), false))
-        assertEquals(listOf(c, a, b), IptvFavoriteChoice.move(listOf(a, b, c), 2, 0))
+        assertEquals(listOf(c, a, b), IptvFavoriteChoice.moveBy(listOf(a, b, c), setOf(c.key), -2))
+    }
+
+    @Test
+    fun severalMarkedChannelsMoveTogether() {
+        val (a, b, c) = channels
+        val ends = setOf(a.key, c.key)
+        assertEquals(listOf(a, c, b), IptvFavoriteChoice.moveBy(listOf(a, b, c), ends, 0))
+        assertEquals(listOf(b, a, c), IptvFavoriteChoice.moveBy(listOf(a, b, c), ends, 99))
+        assertEquals(listOf(b, c, a), IptvFavoriteChoice.moveBy(listOf(a, b, c), setOf(a.key), 9))
+        val order = listOf("1", "2", "3", "4")
+        assertEquals(setOf("2"), IptvFavoriteChoice.mark(order, setOf("1"), "1", "2", ctrl = false, shift = false))
+        assertEquals(setOf("1", "3"), IptvFavoriteChoice.mark(order, setOf("1"), "1", "3", ctrl = true, shift = false))
+        assertEquals(setOf("2", "3", "4"), IptvFavoriteChoice.mark(order, setOf("4"), "4", "2", ctrl = false, shift = true))
+        assertEquals(emptySet(), IptvFavoriteChoice.mark(order, setOf("2"), "2", "2", ctrl = false, shift = false))
     }
 }

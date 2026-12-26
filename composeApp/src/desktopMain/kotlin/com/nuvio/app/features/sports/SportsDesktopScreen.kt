@@ -92,7 +92,6 @@ import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.CoverNativeVideo
 import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.iptv.EpgProgram
-import com.nuvio.app.features.iptv.IptvAddonChannels
 import com.nuvio.app.features.iptv.IptvSession
 import com.nuvio.app.features.iptv.LiveMultiview
 import com.nuvio.app.features.iptv.PlaybackTarget
@@ -286,16 +285,14 @@ internal fun SportsDesktopScreen(
         }
     }
 
-    LaunchedEffect(eventData?.event?.id) {
+    LaunchedEffect(eventData?.event?.id, gameChannels.isNotEmpty()) {
         val current = eventData?.event ?: return@LaunchedEffect
         if (current.isLive) {
-            inlineChannel = matchSportsChannels(
-                event = current,
-                channels = gameChannels,
-                programs = iptvPrograms,
-                now = System.currentTimeMillis(),
-                limit = 1,
-            ).firstOrNull()
+            val matches = withContext(Dispatchers.Default) {
+                matchSportsChannels(current, gameChannels, iptvPrograms, System.currentTimeMillis(), limit = EventChannelLimit)
+            }
+            // A channel of this game that is already playing goes on.
+            if (matches.none { it.key == inlineChannel?.key }) inlineChannel = matches.firstOrNull()
         }
     }
 
@@ -429,7 +426,9 @@ internal fun SportsDesktopScreen(
                 onBack = onBack,
             )
 
-            Row(
+            // A game's page needs the height for its picture.
+            val gameOpen = mode == SportsMode.EVENT && multi == null && teamQuery.isBlank()
+            if (!gameOpen) Row(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.End,
             ) {
@@ -443,7 +442,7 @@ internal fun SportsDesktopScreen(
                 }
             }
 
-            SportsSearchBar(
+            if (!gameOpen) SportsSearchBar(
                 query = teamQuery,
                 onQuery = { teamQuery = it },
             )
@@ -496,7 +495,8 @@ internal fun SportsDesktopScreen(
                         onWatch = onWatch,
                         inlineChannel = inlineChannel,
                         hideVideo = showSettings,
-                        onPlayGame = ::playGame,
+                        // The game's own page has its channels beside it and the picture below.
+                        onPlayGame = { openEvent(it.id) },
                         onPlayChannel = { inlineChannel = it },
                         inlinePlayer = inlinePlayer,
                     )
@@ -550,7 +550,10 @@ internal fun SportsDesktopScreen(
                         data = eventData,
                         loading = eventLoading,
                         hideScores = hideScores,
-                        channels = iptvChannels,
+                        channels = gameChannels,
+                        programs = iptvPrograms,
+                        channelsLoading = IptvSession.loading,
+                        onPlayChannel = { inlineChannel = it },
                         inlineChannel = inlineChannel,
                         hideVideo = showSettings,
                         reminder = eventData?.event?.let { current -> reminders.firstOrNull { it.eventId == current.id } },
@@ -1486,7 +1489,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifi
     var streamUrl by remember(channel.key) { mutableStateOf(channel.url) }
     LaunchedEffect(channel.key) {
         if (streamUrl.isBlank()) {
-            streamUrl = runCatching { IptvAddonChannels.resolveStreamUrl(channel) }.getOrNull().orEmpty()
+            streamUrl = runCatching { com.nuvio.app.features.iptv.IptvStreamLinks.resolve(channel) }.getOrNull().orEmpty()
         }
     }
 
@@ -2734,7 +2737,6 @@ private fun EventGameActions(
     remindersAutoSwitch: Boolean,
     onToggleReminder: (SportsEvent) -> Unit,
     onToggleAutoSwitch: (SportsEvent, Boolean) -> Unit,
-    onFixChannel: (SportsEvent) -> Unit,
     onRecord: (SportsEvent) -> Unit,
     onCancelRecord: (SportsEvent) -> Unit,
 ) {
@@ -2761,9 +2763,6 @@ private fun EventGameActions(
             }) {
                 Text(if (recordingRequest != null || isRecording) "● Recording set" else "● Record")
             }
-        }
-        TextButton(onClick = { onFixChannel(current) }) {
-            Text(if (matchSportsChannels(current, channels).isEmpty()) "Pick a channel" else "Fix channel")
         }
     }
 }
@@ -2933,6 +2932,9 @@ private fun EventPane(
     loading: Boolean,
     hideScores: Boolean,
     channels: List<LiveChannel>,
+    programs: Map<String, List<EpgProgram>>,
+    channelsLoading: Boolean,
+    onPlayChannel: (LiveChannel) -> Unit,
     inlineChannel: LiveChannel?,
     hideVideo: Boolean,
     reminder: SportsReminder?,
@@ -2965,22 +2967,36 @@ private fun EventPane(
         highlightsLoading = false
     }
 
+    val now = rememberNow()
+    // Looking through every channel takes a moment, so not while drawing.
+    var matched by remember(event?.id) { mutableStateOf<List<LiveChannel>?>(null) }
+    LaunchedEffect(event, channels, programs, now / 60_000L, hideVideo) {
+        val current = event ?: return@LaunchedEffect
+        matched = withContext(Dispatchers.Default) {
+            matchSportsChannels(current, channels, programs, now, limit = EventChannelLimit)
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 1050.dp
         if (wide) {
-            // Big watch card on top, the vs/score card under it, then team stats
-            // (and quarters) on the left beside scoring and top performers.
+            // The game and, beside it, the channels showing it; the picture right below. Everything
+            // else (stats, scoring, players) follows further down.
             val contentWidth = maxWidth - 48.dp
-            val videoHeight = minOf(contentWidth * 9f / 16f, maxHeight * 0.58f)
+            val videoHeight = minOf(contentWidth * 9f / 16f, (maxHeight - EventTopHeight - 100.dp).coerceAtLeast(300.dp))
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 18.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                EventTopRow(event, loading, onBack) { event?.let(onPlayGame) }
-                EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
-                    onToggleReminder, onToggleAutoSwitch, onFixChannel, onRecord, onCancelRecord)
-                recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
+                EventTopRow(event, loading, onBack)
+                Row(Modifier.fillMaxWidth().height(EventTopHeight), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EventScoreCard(event, hideScores, homeColor, awayColor, Modifier.weight(1.15f).fillMaxHeight(), onOpenTeam)
+                    EventChannelsPanel(
+                        event, matched, programs, now, inlineChannel, channelsLoading, channels.isNotEmpty(),
+                        onPlayChannel, onFixChannel, onPlayGame, Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
                 EventVideoPanel(
                     event,
                     inlineChannel,
@@ -2989,7 +3005,9 @@ private fun EventPane(
                     inlinePlayer = inlinePlayer,
                     modifier = Modifier.fillMaxWidth().height(videoHeight),
                 )
-                EventScoreCard(event, hideScores, homeColor, awayColor, onOpenTeam)
+                EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
+                    onToggleReminder, onToggleAutoSwitch, onRecord, onCancelRecord)
+                recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
                 val hasLeft = data != null && (data.stats.isNotEmpty() || data.quarters.isNotEmpty())
                 val hasRight = data != null && (data.scoring.isNotEmpty() || data.leaders.isNotEmpty())
                 if (data != null && (hasLeft || hasRight)) {
@@ -3045,12 +3063,16 @@ private fun EventPane(
                     .padding(horizontal = 24.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                EventTopRow(event, loading, onBack) { event?.let(onPlayGame) }
-                EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
-                    onToggleReminder, onToggleAutoSwitch, onFixChannel, onRecord, onCancelRecord)
-                recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
+                EventTopRow(event, loading, onBack)
+                EventScoreCard(event, hideScores, homeColor, awayColor, Modifier.fillMaxWidth(), onOpenTeam)
+                EventChannelsPanel(
+                    event, matched, programs, now, inlineChannel, channelsLoading, channels.isNotEmpty(),
+                    onPlayChannel, onFixChannel, onPlayGame, Modifier.fillMaxWidth().height(EventTopHeight),
+                )
                 EventVideoPanel(event, inlineChannel, hideVideo, onPlayGame, inlinePlayer = inlinePlayer)
-                EventScoreCard(event, hideScores, homeColor, awayColor, onOpenTeam)
+                EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
+                    onToggleReminder, onToggleAutoSwitch, onRecord, onCancelRecord)
+                recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
                 if (data != null) {
                     if (data.quarters.isNotEmpty()) {
                         SectionHeader("BY QUARTER", "${data.quarters.size}")
@@ -3093,7 +3115,6 @@ private fun EventTopRow(
     event: SportsEvent?,
     loading: Boolean,
     onBack: () -> Unit,
-    onWatch: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
@@ -3117,27 +3138,102 @@ private fun EventTopRow(
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SportsAccent, strokeWidth = 2.dp)
         }
-        event?.let {
-            Row(
-                Modifier.clip(RoundedCornerShape(999.dp))
-                    .background(SportsAccent)
-                    .clickable(onClick = onWatch)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = Color(0xFF07101C),
-                    modifier = Modifier.size(15.dp),
-                )
+    }
+}
+
+/** Height of the top part of a game's page: the game and its channels side by side. */
+private val EventTopHeight = 212.dp
+/** So many channels are offered for one game. */
+private const val EventChannelLimit = 12
+
+/** The channels showing this game. One click plays it in the picture below. */
+@Composable
+private fun EventChannelsPanel(
+    event: SportsEvent?,
+    /** Null while they are being looked for. */
+    matched: List<LiveChannel>?,
+    programs: Map<String, List<EpgProgram>>,
+    now: Long,
+    playing: LiveChannel?,
+    loading: Boolean,
+    hasChannels: Boolean,
+    onPlay: (LiveChannel) -> Unit,
+    onFix: (SportsEvent) -> Unit,
+    onSearch: (SportsEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(SportsPanel)
+            .border(1.dp, SportsBorder, RoundedCornerShape(16.dp)).padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Watch on", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            matched?.size?.takeIf { it > 0 }?.let { Text("$it", fontSize = 12.sp, color = SportsMuted) }
+            Spacer(Modifier.weight(1f))
+            if (event != null && hasChannels) {
                 Text(
-                    if (it.isLive) "Watch live" else "Watch",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF07101C),
+                    if (matched.isNullOrEmpty()) "Pick a channel" else "Wrong channel?",
+                    fontSize = 11.5.sp,
+                    color = SportsMuted,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onFix(event) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
+            }
+        }
+        if (matched.isNullOrEmpty()) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            ) {
+                Text(
+                    when {
+                        loading || (matched == null && hasChannels) -> "Looking through your channels…"
+                        !hasChannels -> "Add a source in Live TV to watch from here."
+                        else -> "None of your channels seems to show this game."
+                    },
+                    fontSize = 12.5.sp,
+                    color = SportsMuted,
+                )
+                if (event != null && hasChannels && matched != null && !loading) {
+                    Text(
+                        "Search in Live TV",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onSearch(event) }.padding(vertical = 4.dp),
+                    )
+                }
+            }
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items(matched, key = { it.key }) { channel ->
+                val on = channel.key == playing?.key
+                val program = programs[channel.key]?.firstOrNull { it.isLive(now) }
+                Row(
+                    Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) Color(0x24FFFFFF) else Color.Transparent)
+                        .clickable { onPlay(channel) }.padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                ) {
+                    SportsImage(channel.logo, channel.name, 36.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(channel.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            program?.title?.takeIf { it.isNotBlank() } ?: "${channel.group.ifBlank { "Live TV" }} · ${channel.sourceName}",
+                            fontSize = 11.sp,
+                            color = SportsMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (on) {
+                        Text("Playing", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = SportsAccent)
+                    } else {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = SportsMuted, modifier = Modifier.size(20.dp))
+                    }
+                }
             }
         }
     }
@@ -3149,10 +3245,11 @@ private fun EventScoreCard(
     hideScores: Boolean,
     homeColor: Color = SportsMuted,
     awayColor: Color = SportsMuted,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     onOpenTeam: (String) -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth()
+        modifier
             .clip(RoundedCornerShape(16.dp))
             .background(SportsPanel)
             .background(
@@ -3164,7 +3261,7 @@ private fun EventScoreCard(
             )
             .border(1.dp, SportsBorder, RoundedCornerShape(16.dp))
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (event?.isLive == true) SportsBadge("Live", SportsLive)

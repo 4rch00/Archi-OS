@@ -193,6 +193,11 @@ internal actual object HomeLiveTvFavoritesSource {
             snapshotFlow { IptvSession.loadCount to IptvSession.guide }
                 .collect { publish() }
         }
+        // Every profile has its own favourites.
+        scope.launch {
+            com.nuvio.app.features.profiles.ProfileRepository.state
+                .collect { publish() }
+        }
     }
 
     private fun publish() {

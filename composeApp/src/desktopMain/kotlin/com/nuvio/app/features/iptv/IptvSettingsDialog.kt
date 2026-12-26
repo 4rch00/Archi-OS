@@ -1253,8 +1253,13 @@ private fun PlaybackTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit
         settings.autoReconnect,
     ) { onChange(settings.copy(autoReconnect = it)) }
     ToggleRow(
+        "Play the last channel",
+        "Start the channel you watched last as soon as Live TV opens",
+        settings.autoPlayLastChannel,
+    ) { onChange(settings.copy(autoPlayLastChannel = it)) }
+    ToggleRow(
         "Remember last channel",
-        "Open Live TV on the channel you watched last",
+        "Keep the channel you watched last selected",
         settings.rememberLastChannel,
     ) { onChange(settings.copy(rememberLastChannel = it)) }
 

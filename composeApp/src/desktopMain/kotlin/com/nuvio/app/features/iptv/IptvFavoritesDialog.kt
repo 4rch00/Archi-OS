@@ -24,8 +24,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VerticalAlignTop
@@ -40,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -47,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -62,13 +67,11 @@ import androidx.compose.ui.zIndex
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 
 private val FavoriteRowHeight = 46.dp
-/** "Add all" is offered up to here, so one click never stars a whole provider. */
-private const val MaxAddAll = 300
 
 /**
  * Choose favourites from a list: groups on the left, their channels in the middle (a click adds or
- * removes one, Shift+click a whole range), your favourites in their order on the right. Nothing is
- * saved until Save.
+ * removes one, Shift+click a whole range, + on a group the whole group), your favourites in their
+ * order on the right, where several can be marked and moved together. Nothing is saved until Save.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -87,8 +90,11 @@ internal fun IptvFavoritesDialog(
     var group by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var anchor by remember { mutableStateOf<String?>(null) }
+    /** Marked on the right, to be moved or removed together. */
+    var marked by remember { mutableStateOf(emptySet<String>()) }
     val chosenKeys = remember(chosen) { chosen.mapTo(HashSet()) { it.key } }
     val chosenPerGroup = remember(chosen) { chosen.groupingBy { it.group }.eachCount() }
+    val perGroup = remember(channels) { channels.groupBy { it.group } }
     val shown = remember(channels, group, query) {
         val words = query.trim().split(' ').filter(String::isNotBlank)
         channels.filter { c ->
@@ -129,7 +135,7 @@ internal fun IptvFavoritesDialog(
                     Column(Modifier.weight(1f)) {
                         Text("Edit favorites", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Click a channel to add or remove it. Shift+click selects everything in between.",
+                            "Click a channel to add or remove it, Shift+click for everything in between, + for a whole group.",
                             fontSize = 11.5.sp,
                             color = IptvMuted,
                         )
@@ -152,10 +158,16 @@ internal fun IptvFavoritesDialog(
                                 GroupRow("All channels", 0, group == null && query.isBlank()) { group = null; query = "" }
                             }
                             items(groups) { title ->
+                                val own = perGroup[title].orEmpty()
+                                val complete = own.isNotEmpty() && own.all { it.key in chosenKeys }
                                 GroupRow(
                                     groupNames[title] ?: title,
                                     chosenPerGroup[title] ?: 0,
                                     group == title && query.isBlank(),
+                                    complete = complete,
+                                    onWhole = if (own.isEmpty()) null else {
+                                        { chosen = IptvFavoriteChoice.set(chosen, own, !complete) }
+                                    },
                                 ) { group = title; query = "" }
                             }
                         }
@@ -167,7 +179,10 @@ internal fun IptvFavoritesDialog(
                         state = channelState,
                         action = {
                             val missing = shown.count { it.key !in chosenKeys }
-                            if (missing in 1..MaxAddAll) {
+                            // Not for the whole list at once: that would star every channel there is.
+                            if (group == null && query.isBlank()) {
+                                // Choose a group or search first.
+                            } else if (missing > 0) {
                                 SmallAction("Add all $missing") { chosen = IptvFavoriteChoice.set(chosen, shown, true) }
                             } else if (missing == 0 && shown.isNotEmpty()) {
                                 SmallAction("Remove all") { chosen = IptvFavoriteChoice.set(chosen, shown, false) }
@@ -190,20 +205,28 @@ internal fun IptvFavoritesDialog(
                     // Your favourites
                     Pane(
                         Modifier.weight(1.1f),
-                        "Your favorites · ${chosen.size}",
+                        if (marked.isEmpty()) "Your favorites · ${chosen.size}" else "${marked.size} marked",
                         action = {
-                            if (chosen.size > 1) {
+                            if (marked.isNotEmpty()) {
+                                SmallAction("To top") { chosen = IptvFavoriteChoice.moveBy(chosen, marked, -chosen.size) }
+                                SmallAction("To end") { chosen = IptvFavoriteChoice.moveBy(chosen, marked, chosen.size) }
+                                SmallAction("Remove") {
+                                    chosen = chosen.filterNot { it.key in marked }
+                                    marked = emptySet()
+                                }
+                                SmallAction("Unmark") { marked = emptySet() }
+                            } else if (chosen.size > 1) {
                                 SmallAction("Sort A–Z") { chosen = chosen.sortedBy { it.name.lowercase() } }
                             }
                         },
                     ) { state ->
-                        ChosenList(chosen, state) { chosen = it }
+                        ChosenList(chosen, marked, state, { marked = it }) { chosen = it }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Drag ≡ to change the order.",
+                        "On the right: click to mark, Ctrl or Shift+click for several, then drag ≡ to move them together.",
                         fontSize = 11.5.sp,
                         color = IptvMuted,
                         modifier = Modifier.weight(1f),
@@ -229,57 +252,98 @@ internal object IptvFavoriteChoice {
         return (chosen + touched).distinctBy { it.key }
     }
 
-    fun move(chosen: List<LiveChannel>, from: Int, to: Int): List<LiveChannel> {
-        if (from !in chosen.indices || to !in chosen.indices || from == to) return chosen
-        return chosen.toMutableList().apply { add(to, removeAt(from)) }
+    /**
+     * Moves the channels in [keys] together by [steps] places among the others. They end up next to
+     * each other, in the order they had.
+     */
+    fun moveBy(chosen: List<LiveChannel>, keys: Set<String>, steps: Int): List<LiveChannel> {
+        val (block, others) = chosen.partition { it.key in keys }
+        if (block.isEmpty()) return chosen
+        val at = (chosen.indexOfFirst { it.key in keys } + steps).coerceIn(0, others.size)
+        return others.take(at) + block + others.drop(at)
+    }
+
+    /** What is marked after a click on [key]: only it, with Ctrl it as well, with Shift all up to it. */
+    fun mark(order: List<String>, marked: Set<String>, anchor: String?, key: String, ctrl: Boolean, shift: Boolean): Set<String> {
+        val from = order.indexOf(anchor)
+        val to = order.indexOf(key)
+        return when {
+            shift && from >= 0 && to >= 0 -> {
+                val range = order.subList(minOf(from, to), maxOf(from, to) + 1).toSet()
+                if (ctrl) marked + range else range
+            }
+            ctrl -> if (key in marked) marked - key else marked + key
+            marked == setOf(key) -> emptySet()
+            else -> setOf(key)
+        }
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ChosenList(
     chosen: List<LiveChannel>,
+    marked: Set<String>,
     state: LazyListState,
+    onMark: (Set<String>) -> Unit,
     onChange: (List<LiveChannel>) -> Unit,
 ) {
     val step = with(LocalDensity.current) { FavoriteRowHeight.toPx() }
-    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragged by remember { mutableStateOf(emptySet<String>()) }
     var dragOffset by remember { mutableStateOf(0f) }
-    val latest by androidx.compose.runtime.rememberUpdatedState(chosen)
-    val latestChange by androidx.compose.runtime.rememberUpdatedState(onChange)
+    var anchor by remember { mutableStateOf<String?>(null) }
+    val latest by rememberUpdatedState(chosen)
+    val latestMarked by rememberUpdatedState(marked)
+    val latestChange by rememberUpdatedState(onChange)
+    val windowInfo = LocalWindowInfo.current
 
     LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
         items(chosen, key = { it.key }) { channel ->
-            val dragging = dragKey == channel.key
+            val dragging = channel.key in dragged
+            val isMarked = channel.key in marked
             Row(
                 Modifier.then(if (dragging) Modifier else Modifier.animateItem())
                     .zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer { translationY = if (dragging) dragOffset else 0f }
                     .fillMaxWidth().height(FavoriteRowHeight)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (dragging) Color(0xFF34343C) else Color.Transparent),
+                    .background(if (dragging) Color(0xFF34343C) else if (isMarked) Color(0x2EFFFFFF) else Color.Transparent)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        val keys = windowInfo.keyboardModifiers
+                        onMark(
+                            IptvFavoriteChoice.mark(
+                                chosen.map { it.key }, marked, anchor, channel.key,
+                                ctrl = keys.isCtrlPressed || keys.isMetaPressed,
+                                shift = keys.isShiftPressed,
+                            ),
+                        )
+                        if (!keys.isShiftPressed) anchor = channel.key
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier.size(34.dp).pointerInput(channel.key) {
                         detectVerticalDragGestures(
                             onDragStart = {
-                                dragKey = channel.key
+                                // A marked channel takes the other marked ones along.
+                                dragged = if (channel.key in latestMarked) latestMarked else setOf(channel.key)
                                 dragOffset = 0f
+                                if (dragged.size > 1) latestChange(IptvFavoriteChoice.moveBy(latest, dragged, 0))
                             },
-                            onDragEnd = { dragKey = null },
-                            onDragCancel = { dragKey = null },
+                            onDragEnd = { dragged = emptySet() },
+                            onDragCancel = { dragged = emptySet() },
                         ) { change, amount ->
                             change.consume()
                             dragOffset += amount
-                            // The row trades places with each neighbour it passes the middle of.
+                            // The rows trade places with each neighbour they pass the middle of.
                             val steps = (dragOffset / step).let { if (it >= 0) (it + 0.5f).toInt() else (it - 0.5f).toInt() }
                             if (steps != 0) {
                                 val list = latest
-                                val from = list.indexOfFirst { it.key == channel.key }
-                                val to = (from + steps).coerceIn(0, list.lastIndex)
-                                if (from >= 0 && to != from) {
-                                    latestChange(IptvFavoriteChoice.move(list, from, to))
-                                    dragOffset -= (to - from) * step
+                                val moved = IptvFavoriteChoice.moveBy(list, dragged, steps)
+                                val by = moved.indexOfFirst { it.key in dragged } - list.indexOfFirst { it.key in dragged }
+                                if (by != 0) {
+                                    latestChange(moved)
+                                    dragOffset -= by * step
                                 }
                             }
                         }
@@ -298,13 +362,16 @@ private fun ChosenList(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(
-                    onClick = { onChange(IptvFavoriteChoice.move(chosen, chosen.indexOfFirst { it.key == channel.key }, 0)) },
+                    onClick = { onChange(IptvFavoriteChoice.moveBy(chosen, setOf(channel.key), -chosen.size)) },
                     modifier = Modifier.size(30.dp),
                 ) {
                     Icon(Icons.Filled.VerticalAlignTop, contentDescription = "Move to top", tint = IptvMuted, modifier = Modifier.size(16.dp))
                 }
                 IconButton(
-                    onClick = { onChange(IptvFavoriteChoice.set(chosen, listOf(channel), false)) },
+                    onClick = {
+                        onChange(IptvFavoriteChoice.set(chosen, listOf(channel), false))
+                        onMark(marked - channel.key)
+                    },
                     modifier = Modifier.size(30.dp),
                 ) {
                     Icon(Icons.Filled.Close, contentDescription = "Remove", tint = IptvMuted, modifier = Modifier.size(16.dp))
@@ -338,7 +405,14 @@ private fun Pane(
 }
 
 @Composable
-private fun GroupRow(label: String, chosen: Int, active: Boolean, onClick: () -> Unit) {
+private fun GroupRow(
+    label: String,
+    chosen: Int,
+    active: Boolean,
+    complete: Boolean = false,
+    onWhole: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     PickRow(active, 34, onClick) {
         Text(
             label,
@@ -349,6 +423,16 @@ private fun GroupRow(label: String, chosen: Int, active: Boolean, onClick: () ->
             modifier = Modifier.weight(1f),
         )
         if (chosen > 0) Text("★ $chosen", fontSize = 10.5.sp, color = IptvStar)
+        if (onWhole != null) {
+            IconButton(onClick = onWhole, modifier = Modifier.size(28.dp)) {
+                Icon(
+                    if (complete) Icons.Filled.Remove else Icons.Filled.Add,
+                    contentDescription = if (complete) "Remove the whole group" else "Add the whole group",
+                    tint = IptvMuted,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
     }
 }
 

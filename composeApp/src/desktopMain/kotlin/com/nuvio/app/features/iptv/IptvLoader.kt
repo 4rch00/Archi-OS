@@ -76,11 +76,15 @@ internal object IptvLoader {
         reuse: IptvReuse = IptvReuse(),
         guideFromMs: Long = System.currentTimeMillis() - 7L * 86_400_000,
         guideUntilMs: Long = System.currentTimeMillis() + 7L * 86_400_000,
+        /** Sources read before the others: those with your favorites. */
+        first: Set<String> = emptySet(),
     ): IptvGuide = withContext(Dispatchers.IO) {
         // The same playlist added on two devices arrives twice through sync (different ids).
         // Loading it twice doubles every channel, and providers answer the extra downloads with
         // HTTP 429, so each address + login loads once (the first entry, with any guide link).
-        val orderedSources = distinctSources(sources).sortedBy { if (it.kind.equals("xtream", true)) 0 else 1 }
+        val orderedSources = distinctSources(sources).sortedWith(
+            compareBy({ if (it.id in first) 0 else 1 }, { if (it.kind.equals("xtream", true)) 0 else 1 }),
+        )
         val sourceCount = orderedSources.size
         val lock = Any()
         // Per-source state, guarded by [lock].
@@ -394,6 +398,17 @@ internal object IptvLoader {
         onFraction: (Float) -> Unit,
     ): SourceResult {
         if (source.kind == "addon") return loadAddonSource(source, onPartial, onFraction)
+        if (source.kind == "stalker") {
+            onFraction(0f)
+            return try {
+                val channels = IptvStalker.load(source)
+                onFraction(1f)
+                SourceResult(channels, emptyList(), emptyList(), if (channels.isEmpty()) listOf("${source.name}: the portal has no channels for this MAC address.") else emptyList())
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                SourceResult(emptyList(), emptyList(), emptyList(), listOf("${source.name}: ${safeError(e)}"))
+            }
+        }
         val playlistUrl = try {
             if (source.kind == "xtream") xtreamUrl(source, "get.php", "type=m3u_plus&output=ts") else source.url
         } catch (e: Exception) {

@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,19 +89,23 @@ internal fun IptvLiveTab(
     favorites: Set<String>,
     timeFormat: (Long) -> String,
     settings: IptvSettings,
-    sourceCount: Int,
+    sourceKinds: Map<String, String>,
+    loading: Boolean,
+    search: String,
     recording: Boolean,
     recordedSeconds: Long,
     recordingError: String?,
     recordingIsHls: Boolean,
     playbackError: String?,
+    onClearSearch: () -> Unit,
+    onSettings: (IptvSettings) -> Unit,
+    onAddSource: (String) -> Unit,
+    onAddonChannels: () -> Unit,
     onSelectChannel: (LiveChannel) -> Unit,
     onPlayChannel: (LiveChannel) -> Unit,
     onToggleFavorite: (LiveChannel) -> Unit,
     onEditFavorites: () -> Unit,
     onSelectGroup: (String) -> Unit,
-    onSelectSource: (String) -> Unit,
-    onToggleSource: (String) -> Unit,
     onRenameGroup: (String, String?) -> Unit,
     onMoveGroup: (String, String) -> Unit,
     onManageSources: () -> Unit,
@@ -131,35 +136,54 @@ internal fun IptvLiveTab(
         val bodyHeight = maxHeight
         val density = LocalDensity.current.density
         var splitFraction by remember { mutableStateOf(EpgSplit.DefaultFraction) }
+        val guideShown = !onDemand && settings.showLiveGuide
+        // The bar under the picture stays, so the picture gives way for it when the guide is open.
         val playerHeight = EpgSplit.playerHeight(splitFraction, bodyHeight, layout.rowHeight)
+        val listSize = ChannelListSize.of(settings.channelListSize)
+        // Saved as text: leaving for a details page and coming back finds the same list open.
+        var placeText by rememberSaveable {
+            mutableStateOf((if (onDemand || selectedGroup == "All") BrowserPlace.Start else BrowserPlace.Channels(null)).save())
+        }
 
         Row(Modifier.fillMaxSize()) {
-            IptvPlaylistRail(
+            IptvChannelBrowser(
+                place = BrowserPlace.restore(placeText),
+                onPlace = { placeText = it.save() },
                 items = railItems,
+                sourceKinds = sourceKinds,
                 selectedGroup = selectedGroup,
+                channels = channels,
+                programs = programs,
+                selectedChannel = selectedChannel,
+                favorites = favorites,
+                now = now,
+                settings = settings,
+                loading = loading,
+                search = search,
                 // Zero width (not removed) in full screen: the player below keeps its slot.
-                width = if (fullscreen) 0.dp else layout.railWidth,
-                iconOnly = layout.iconOnlyRail,
-                sourceCount = sourceCount,
-                showCounts = settings.showGroupCounts,
+                width = if (fullscreen) 0.dp else listSize.column.coerceAtMost(this@BoxWithConstraints.maxWidth * 0.42f),
+                onClearSearch = onClearSearch,
                 onSelectGroup = onSelectGroup,
-                onSelectSource = onSelectSource,
-                onToggleSource = onToggleSource,
-                groupNames = settings.groupNames,
+                onPlay = {
+                    onSelectChannel(it)
+                    onPlayChannel(it)
+                },
+                onToggleFavorite = onToggleFavorite,
+                onEditFavorites = onEditFavorites,
                 onRenameGroup = onRenameGroup,
                 onMoveGroup = onMoveGroup,
+                onAddSource = onAddSource,
+                onAddonChannels = onAddonChannels,
                 onManageSources = onManageSources,
-                onEditFavorites = onEditFavorites,
             )
             Spacer(Modifier.width(if (fullscreen) 0.dp else 1.dp).fillMaxHeight().background(IptvBorderSoft))
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    if (fullscreen) {
-                        Modifier.fillMaxWidth().fillMaxHeight()
-                    } else {
-                        Modifier.fillMaxWidth().height(playerHeight)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    when {
+                        fullscreen -> Modifier.fillMaxWidth().fillMaxHeight()
+                        guideShown -> Modifier.fillMaxWidth().height(playerHeight).padding(start = 14.dp, end = 14.dp, top = 10.dp)
+                        else -> Modifier.fillMaxWidth().weight(1f).padding(start = 14.dp, end = 14.dp, top = 10.dp)
                     },
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -186,7 +210,7 @@ internal fun IptvLiveTab(
                             player(Modifier.fillMaxSize())
                         }
                     }
-                    if (!fullscreen && layout.infoPanelWidth > 0.dp) {
+                    if (!fullscreen && settings.showLiveInfo && layout.infoPanelWidth > 0.dp) {
                         ChannelInfoPanel(
                             channel = selectedChannel,
                             movie = selectedMovie,
@@ -216,7 +240,24 @@ internal fun IptvLiveTab(
                         )
                     }
                 }
-                if (!fullscreen && !onDemand) {
+                if (!fullscreen) {
+                    NowBar(
+                        channel = selectedChannel,
+                        movie = selectedMovie,
+                        onDemand = onDemand,
+                        program = replaying ?: currentProgram,
+                        replay = replaying != null,
+                        nextProgram = nextProgram,
+                        now = now,
+                        timeFormat = timeFormat,
+                        recording = recording,
+                        error = playbackError ?: recordingError,
+                        settings = settings,
+                        onSettings = onSettings,
+                        onRecord = { if (recording) onStopRecording() else onStartRecording() },
+                    )
+                }
+                if (!fullscreen && guideShown) {
                     // Drag up to give the schedule more room, down to give the picture more.
                     EpgSplitHandle(
                         onDrag = { dragPx ->
@@ -230,14 +271,7 @@ internal fun IptvLiveTab(
                         },
                     )
                 }
-                if (!fullscreen && onDemand) {
-                    Text(
-                        "Choose a title from the list.",
-                        color = IptvDim,
-                        fontSize = 12.5.sp,
-                        modifier = Modifier.padding(24.dp),
-                    )
-                } else if (!fullscreen) {
+                if (!fullscreen && guideShown) {
                     IptvEpgPane(
                         channels = channels,
                         programs = programs,
@@ -257,6 +291,100 @@ internal fun IptvLiveTab(
             }
             }
         }
+    }
+}
+
+/**
+ * One line under the picture: which channel this is, what is on and what comes next. Its buttons
+ * open what the page otherwise leaves out: the details beside the picture and the guide below it.
+ */
+@Composable
+private fun NowBar(
+    channel: LiveChannel?,
+    movie: VodItem?,
+    onDemand: Boolean,
+    program: EpgProgram?,
+    replay: Boolean,
+    nextProgram: EpgProgram?,
+    now: Long,
+    timeFormat: (Long) -> String,
+    recording: Boolean,
+    error: String?,
+    settings: IptvSettings,
+    onSettings: (IptvSettings) -> Unit,
+    onRecord: () -> Unit,
+) {
+    val name = if (onDemand) movie?.name else channel?.name
+    Row(
+        Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (name != null) ChannelTile(name, if (onDemand) movie?.logo else channel?.logo, 50.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    name ?: "Choose a channel on the left",
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = IptvText,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (!onDemand && program != null) {
+                    Text(
+                        (if (replay) "Replay · " else "") + "${timeFormat(program.startMs)} – ${timeFormat(program.stopMs)}",
+                        fontSize = 11.5.sp, color = IptvDim, maxLines = 1,
+                    )
+                }
+            }
+            when {
+                error != null -> Text(error, fontSize = 12.sp, color = Color(0xFFFF8A9B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                onDemand || name == null -> Unit
+                program == null -> Text("No program details", fontSize = 12.5.sp, color = IptvDim)
+                else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        program.title, fontSize = 13.sp, color = IptvText,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (nextProgram != null && !replay) {
+                        Text(
+                            "   Next ${timeFormat(nextProgram.startMs)}  ${nextProgram.title}", fontSize = 12.sp, color = IptvDim,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
+            }
+            if (!onDemand && program != null && !replay && error == null) {
+                ProgressLine(programProgress(program, now), Modifier.fillMaxWidth(), Color(0xFFB9B9BE))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!onDemand && channel != null) {
+                BarButton(if (recording) "Stop" else "Record", active = recording, dot = true, onClick = onRecord)
+            }
+            BarButton("Info", settings.showLiveInfo) { onSettings(settings.copy(showLiveInfo = !settings.showLiveInfo)) }
+            if (!onDemand) {
+                BarButton("Guide", settings.showLiveGuide) { onSettings(settings.copy(showLiveGuide = !settings.showLiveGuide)) }
+            }
+            // Steps through the sizes: a menu would open under the video window.
+            val size = ChannelListSize.of(settings.channelListSize)
+            BarButton("Size ${size.label}", false) { onSettings(settings.copy(channelListSize = size.next().id)) }
+        }
+    }
+}
+
+@Composable
+private fun BarButton(label: String, active: Boolean, dot: Boolean = false, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        Modifier.height(34.dp).clip(RoundedCornerShape(999.dp))
+            .background(if (active && !dot) IptvText else if (hovered) Color(0x2EFFFFFF) else Color(0x17FFFFFF))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        if (dot) Box(Modifier.size(8.dp).clip(RoundedCornerShape(if (active) 2.dp else 999.dp)).background(IptvLive))
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (active && !dot) Color(0xFF101012) else IptvText)
     }
 }
 
@@ -561,7 +689,7 @@ private fun ChannelInfoPanel(
                 onRecordSeries = onRecordSeries,
             )
         }
-        RecordStrip(
+        if (recording || recordingError != null) RecordStrip(
             recording = recording,
             seconds = recordedSeconds,
             channelName = channel?.name,

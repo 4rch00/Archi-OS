@@ -19,19 +19,19 @@ import java.nio.file.Files
  */
 internal object IptvTvFavorites {
     private val json = Json { ignoreUnknownKeys = true }
-    private fun path() = IptvSourceStore.dataDir().resolve("tv-favorites.json")
+    private fun path(profile: Int) = IptvSourceStore.dataDir().resolve(IptvFavoriteLists.fileName("tv-favorites", profile))
 
     /** In the TV's order (its Favourites group keeps the order they were added). */
-    fun load(): List<String> = runCatching {
-        val f = path()
+    fun load(profile: Int = IptvFavoriteLists.activeProfile): List<String> = runCatching {
+        val f = path(profile)
         // First run with this feature: start from the favourites already in the synced setup.
-        if (!Files.isRegularFile(f)) LiveTvSyncLocal.sharedFavorites()
+        if (!Files.isRegularFile(f)) LiveTvSyncLocal.sharedFavorites(profile).ifEmpty { if (profile > 1) load(1) else emptyList() }
         else json.parseToJsonElement(Files.readString(f)).jsonArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
     }.getOrDefault(emptyList())
 
-    fun save(keys: List<String>) {
+    fun save(keys: List<String>, profile: Int = IptvFavoriteLists.activeProfile) {
         runCatching {
-            val f = path()
+            val f = path(profile)
             Files.createDirectories(f.parent)
             Files.writeString(f, JsonArray(keys.distinct().map(::JsonPrimitive)).toString())
             IptvSourceStore.setOwnerOnly(f)

@@ -343,7 +343,8 @@ internal object LiveTvCloudSync {
             apply(incoming ?: empty)
             if (incoming == null) {
                 // Nothing of this account's on this computer yet: clear what the other account left.
-                IptvFavoritesStore.save(emptySet())
+                IptvFavoritesStore.save(emptySet(), 1)
+                com.nuvio.app.features.iptv.IptvFavoriteLists.deleteOtherProfiles()
                 IptvSettingsStore.save(
                     IptvSettingsStore.load().copy(hiddenGroups = emptyList(), customGroupOrder = emptyList()),
                 )

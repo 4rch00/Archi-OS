@@ -49,6 +49,13 @@ internal data class IptvSettings(
     /** Start full screen as soon as a channel is opened. */
     val openChannelsFullScreen: Boolean = false,
     val rememberLastChannel: Boolean = true,
+    /** Start the channel watched last as soon as Live TV opens. */
+    val autoPlayLastChannel: Boolean = true,
+    // The Live TV page, per computer: what stands around the picture, and how large channels are listed.
+    val showLiveInfo: Boolean = false,
+    val showLiveGuide: Boolean = false,
+    /** "small", "medium" or "large" (see ChannelListSize). */
+    val channelListSize: String = "medium",
     // Parental
     val hideAdultGroups: Boolean = false,
     // Recording
@@ -154,6 +161,10 @@ internal object IptvSettingsStore {
             autoReconnect = o.bool("auto_reconnect") ?: defaults.autoReconnect,
             openChannelsFullScreen = o.bool("open_channels_fullscreen") ?: defaults.openChannelsFullScreen,
             rememberLastChannel = o.bool("remember_last_channel") ?: defaults.rememberLastChannel,
+            autoPlayLastChannel = o.bool("auto_play_last_channel") ?: defaults.autoPlayLastChannel,
+            showLiveInfo = o.bool("show_live_info") ?: defaults.showLiveInfo,
+            showLiveGuide = o.bool("show_live_guide") ?: defaults.showLiveGuide,
+            channelListSize = o.str("channel_list_size") ?: defaults.channelListSize,
             hideAdultGroups = o.bool("hide_adult_groups") ?: defaults.hideAdultGroups,
             recordPreMinutes = o.int("record_pre") ?: defaults.recordPreMinutes,
             recordPostMinutes = o.int("record_post") ?: defaults.recordPostMinutes,
@@ -225,6 +236,10 @@ internal object IptvSettingsStore {
                 put("auto_reconnect", JsonPrimitive(settings.autoReconnect))
                 put("open_channels_fullscreen", JsonPrimitive(settings.openChannelsFullScreen))
                 put("remember_last_channel", JsonPrimitive(settings.rememberLastChannel))
+                put("auto_play_last_channel", JsonPrimitive(settings.autoPlayLastChannel))
+                put("show_live_info", JsonPrimitive(settings.showLiveInfo))
+                put("show_live_guide", JsonPrimitive(settings.showLiveGuide))
+                put("channel_list_size", JsonPrimitive(settings.channelListSize))
                 put("hide_adult_groups", JsonPrimitive(settings.hideAdultGroups))
                 put("record_pre", JsonPrimitive(settings.recordPreMinutes))
                 put("record_post", JsonPrimitive(settings.recordPostMinutes))
