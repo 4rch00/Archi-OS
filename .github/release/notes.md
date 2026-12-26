@@ -12,6 +12,9 @@ Thanks for the first feedback from game night!
 - **Windows, Live TV:** the page rests while nothing changes, instead of being worked out again every second.
 - **All apps:** calmer drawing in the quiz.
 
+### Sports
+- **The right language.** A channel's language is now read from its mark ("DE:"), its group and its source ("Germany"), and only then from its name. German channels come first again.
+
 ### Android TV
 - From Nuvio One 1.2.0-beta.7.6: 24/7 channels recover by themselves when they get stuck.
 
