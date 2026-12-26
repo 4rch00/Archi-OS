@@ -121,3 +121,53 @@ internal fun QuizMusicLoop(music: QuizMusic?) {
         onDispose { running.set(false) }
     }
 }
+
+/**
+ * Reads the host's lines aloud with a German voice of Windows; without one it stays silent and the
+ * line on the screen is enough. The text goes to the helper as data, never as part of a command.
+ */
+@Composable
+internal fun rememberQuizVoice(): (String) -> Unit {
+    val voice = remember { WindowsVoice() }
+    androidx.compose.runtime.DisposableEffect(voice) { onDispose { voice.close() } }
+    return voice::say
+}
+
+private class WindowsVoice {
+    private val lock = Any()
+    private var helper: Process? = null
+    private var closed = false
+
+    fun say(text: String) {
+        if (!System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) return
+        thread(isDaemon = true, name = "quiz-voice") {
+            runCatching {
+                synchronized(lock) {
+                    if (closed) return@thread
+                    val running = helper?.takeIf { it.isAlive } ?: ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", Script)
+                        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().also { helper = it }
+                    running.outputStream.apply {
+                        write((java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8)) + "\n").toByteArray(Charsets.US_ASCII))
+                        flush()
+                    }
+                }
+            }
+        }
+    }
+
+    fun close() = synchronized(lock) {
+        closed = true
+        runCatching { helper?.destroy() }
+        helper = null
+    }
+
+    private companion object {
+        const val Script = "Add-Type -AssemblyName System.Speech; " +
+            "\$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; " +
+            "\$v = \$s.GetInstalledVoices() | Where-Object { \$_.Enabled -and \$_.VoiceInfo.Culture.Name -like 'de*' } | Select-Object -First 1; " +
+            "if (-not \$v) { while ([Console]::In.ReadLine() -ne \$null) { } ; exit }; " +
+            "\$s.SelectVoice(\$v.VoiceInfo.Name); \$s.Rate = 1; " +
+            "while ((\$l = [Console]::In.ReadLine()) -ne \$null) { \$s.SpeakAsyncCancelAll(); " +
+            "[void]\$s.SpeakAsync([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\$l))) }"
+    }
+}

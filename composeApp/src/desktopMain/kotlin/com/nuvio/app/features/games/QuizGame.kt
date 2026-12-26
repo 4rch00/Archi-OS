@@ -12,6 +12,8 @@ internal data class QuizSettings(
     val categories: Set<String> = emptySet(),
     /** 0 mixed, 1 easy, 2 medium, 3 hard. */
     val level: Int = 0,
+    /** How the show's host talks; null: there is none. */
+    val tone: QuizTone? = QuizTone.CHEEKY,
 )
 
 internal data class QuizPlayer(
@@ -55,6 +57,9 @@ internal data class QuizView(
     val playing: Boolean get() = phase == QuizPhase.READY || phase == QuizPhase.QUESTION || phase == QuizPhase.REVEAL
     /** Who the others are waiting for. */
     val missing: List<QuizPlayer> get() = players.filter { it.away && !it.out }
+
+    /** As it was before this question brought points. */
+    fun withoutNewPoints(): QuizView = copy(players = players.map { it.copy(score = it.score - it.lastPoints) })
 
     fun left(now: Long): Long = (endsAt - (pausedAt ?: now)).coerceAtLeast(0)
 

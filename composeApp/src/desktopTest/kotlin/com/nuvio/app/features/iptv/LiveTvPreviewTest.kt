@@ -138,7 +138,7 @@ class LiveTvPreviewTest {
     fun gamesHome() = draw("games-home") { com.nuvio.app.features.games.GamesHome {} }
 
     private fun quiz(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name) {
-        com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, {}, said = "Ben, die Frage war leicht. Du offenbar auch.")
     }
 
     /** The same on a phone held upright, where its owner plays along. */
@@ -146,6 +146,7 @@ class LiveTvPreviewTest {
         CompositionLocalProvider(com.nuvio.app.features.games.LocalTallStage provides true) {
             com.nuvio.app.features.games.QuizStage(
                 view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                said = "Mia hat geantwortet. Leider.",
                 self = view.players.firstOrNull { view.phase != com.nuvio.app.features.games.QuizPhase.LOBBY },
             )
         }

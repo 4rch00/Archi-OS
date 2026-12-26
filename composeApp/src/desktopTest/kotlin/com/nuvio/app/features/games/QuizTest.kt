@@ -250,4 +250,23 @@ class QuizTest {
             assertTrue(loudest in 3_000..8_000)
         }
     }
+
+    @Test
+    fun theHostAlwaysHasSomethingToSay() {
+        val master = QuizMaster(Random(5))
+        QuizTone.entries.forEach { tone ->
+            QuizMoment.entries.forEach { moment ->
+                val lines = QuizMaster.Lines.getValue(tone).getValue(moment)
+                assertEquals(lines.size, lines.toSet().size)
+                val said = (1..lines.size).map { master.line(moment, tone, "Anna", "Ben", "42") }
+                assertEquals(lines.size, said.toSet().size)
+                assertTrue(said.none { '{' in it || it.length > 130 })
+            }
+        }
+        val people = listOf(QuizPlayer("1", "Anna", 0, 1000, 1000, 1, 1, 1), QuizPlayer("2", "Ben", 1, 0, 0, 2), QuizPlayer("3", "Mia", 0, 0, 0, null))
+        val over = QuizView(QuizPhase.REVEAL, players = people, choices = listOf("a", "b", "c", "d"), rightChoice = 1, question = "?")
+        assertTrue("Anna" in master.afterQuestion(over.withoutNewPoints(), over, QuizTone.CHEEKY)!!)
+        // Nobody is left to talk about.
+        assertNull(master.afterQuestion(null, over.copy(players = emptyList()), QuizTone.NICE))
+    }
 }
