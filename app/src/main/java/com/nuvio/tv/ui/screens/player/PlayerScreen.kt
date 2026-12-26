@@ -2535,9 +2535,46 @@ PlayerControlsOverlay(
                 .then(playerControlsDim)
         )
 
+        // Sound and subtitles in one small bar; the full lists only when asked for.
+        var trackDetails by remember { mutableStateOf<TrackKind?>(null) }
+        val trackMenuOpen = uiState.showAudioOverlay || uiState.showSubtitleOverlay
+        LaunchedEffect(trackMenuOpen) { if (!trackMenuOpen) trackDetails = null }
+        TrackBar(
+            start = when {
+                legacyTrackMenus || trackDetails != null -> null
+                uiState.showAudioOverlay -> TrackKind.AUDIO
+                uiState.showSubtitleOverlay -> TrackKind.SUBTITLES
+                else -> null
+            },
+            audioTracks = uiState.serverAudioTracks.ifEmpty { uiState.audioTracks },
+            selectedAudioIndex = uiState.serverAudioTracks.firstOrNull { it.isSelected }?.index ?: uiState.selectedAudioTrackIndex,
+            onAudioSelected = { viewModel.onEvent(PlayerEvent.OnSelectAudioTrack(it)) },
+            subtitleTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
+            selectedSubtitleIndex = if (uiState.serverSubtitleTracks.isEmpty()) {
+                uiState.selectedSubtitleTrackIndex
+            } else {
+                uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
+            },
+            addonSubtitles = uiState.addonSubtitles,
+            selectedAddonSubtitle = uiState.selectedAddonSubtitle,
+            addonOrder = uiState.installedSubtitleAddonOrder,
+            subtitleStyle = uiState.editableSubtitleStyle,
+            onSubtitleTrackSelected = { viewModel.onEvent(PlayerEvent.OnSelectSubtitleTrack(it)) },
+            onAddonSubtitleSelected = { viewModel.onEvent(PlayerEvent.OnSelectAddonSubtitle(it)) },
+            onSubtitlesOff = { viewModel.onEvent(PlayerEvent.OnDisableSubtitles) },
+            onDetails = { kind ->
+                trackDetails = kind
+                viewModel.onEvent(if (kind == TrackKind.AUDIO) PlayerEvent.OnShowAudioOverlay else PlayerEvent.OnShowSubtitleOverlay)
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2.6f)
+                .then(playerControlsDim)
+        )
+
         // Audio track dialog
         AudioSelectionOverlay(
-            visible = uiState.showAudioOverlay,
+            visible = uiState.showAudioOverlay && (legacyTrackMenus || trackDetails == TrackKind.AUDIO),
             fullScreen = legacyTrackMenus,
             tracks = uiState.serverAudioTracks.ifEmpty { uiState.audioTracks },
             selectedIndex = uiState.serverAudioTracks.firstOrNull { it.isSelected }?.index ?: uiState.selectedAudioTrackIndex,
@@ -2567,7 +2604,7 @@ PlayerControlsOverlay(
         )
 
         SubtitleQuickMenu(
-            visible = uiState.showSubtitleOverlay && !legacyTrackMenus,
+            visible = uiState.showSubtitleOverlay && !legacyTrackMenus && trackDetails == TrackKind.SUBTITLES,
             internalTracks = uiState.serverSubtitleTracks.ifEmpty { uiState.subtitleTracks },
             selectedInternalIndex = if (uiState.serverSubtitleTracks.isEmpty()) {
                 uiState.selectedSubtitleTrackIndex
