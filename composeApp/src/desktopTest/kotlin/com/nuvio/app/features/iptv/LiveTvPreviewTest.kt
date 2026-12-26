@@ -138,14 +138,14 @@ class LiveTvPreviewTest {
     fun gamesHome() = draw("games-home") { com.nuvio.app.features.games.GamesHome {} }
 
     private fun quiz(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name) {
-        com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, {}, {}, {}, {}, {}, {}, {})
+        com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     /** The same on a phone held upright, where its owner plays along. */
     private fun quizTall(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name, 640, 1380) {
         CompositionLocalProvider(com.nuvio.app.features.games.LocalTallStage provides true) {
             com.nuvio.app.features.games.QuizStage(
-                view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, {}, {}, {}, {}, {}, {}, {},
+                view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, {}, {}, {}, {}, {}, {}, {}, {},
                 self = view.players.firstOrNull { view.phase != com.nuvio.app.features.games.QuizPhase.LOBBY },
             )
         }
@@ -156,7 +156,7 @@ class LiveTvPreviewTest {
         val people = listOf("Anna", "Ben", "Mia", "Lukas").mapIndexed { i, n ->
             com.nuvio.app.features.games.QuizPlayer("$i", n, i % 2, 3200 - i * 450, if (i < 2) 800 - i * 90 else 0, i % 3, 4 - i / 2, 2 - i % 2, com.nuvio.app.features.games.QuizGame.AVATARS[i])
         }
-        val lobby = com.nuvio.app.features.games.QuizView(players = people, settings = com.nuvio.app.features.games.QuizSettings(teams = true))
+        val lobby = com.nuvio.app.features.games.QuizView(players = people, leader = "0", settings = com.nuvio.app.features.games.QuizSettings(teams = true))
         quiz("quiz-lobby", lobby)
         quizTall("phone-quiz-lobby", lobby)
         val asked = com.nuvio.app.features.games.QuizView(
@@ -165,6 +165,7 @@ class LiveTvPreviewTest {
         )
         quiz("quiz-ready", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.READY, double = true))
         quiz("quiz-question", asked)
+        quiz("quiz-pause", asked.copy(pausedAt = 1L, players = people.map { if (it.name == "Mia") it.copy(away = true) else it }))
         quizTall("phone-quiz-question", asked)
         quiz("quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))
         quizTall("phone-quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))

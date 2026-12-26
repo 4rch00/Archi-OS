@@ -26,6 +26,8 @@ internal data class QuizPlayer(
     val avatar: String = "",
     /** The phone has not been heard of for a while; the place stays. */
     val away: Boolean = false,
+    /** Gone, and the others play on without waiting. */
+    val out: Boolean = false,
 )
 
 /** What everyone sees at one moment. */
@@ -42,7 +44,18 @@ internal data class QuizView(
     val endsAt: Long = 0L,
     /** The last question counts twice. */
     val double: Boolean = false,
+    /** Whose phone sets the game up: whoever came first, or was given it. */
+    val leader: String? = null,
+    /** Since when everything stands still. */
+    val pausedAt: Long? = null,
 ) {
+    val paused: Boolean get() = pausedAt != null
+    val playing: Boolean get() = phase == QuizPhase.READY || phase == QuizPhase.QUESTION || phase == QuizPhase.REVEAL
+    /** Who the others are waiting for. */
+    val missing: List<QuizPlayer> get() = players.filter { it.away && !it.out }
+
+    fun left(now: Long): Long = (endsAt - (pausedAt ?: now)).coerceAtLeast(0)
+
     val ranking: List<QuizPlayer> get() = players.sortedByDescending { it.score }
 
     fun teamScore(team: Int): Int {
@@ -64,10 +77,42 @@ internal class QuizGame(
     private var deck: List<QuizQuestion> = emptyList()
     private val used = HashSet<String>()
 
+    private var chosenLeader: String? = null
+
     private fun set(next: QuizView) {
-        view = next
-        onChange(next)
+        // The leader's phone is gone: the next one takes over until it is back.
+        val leader = next.players.firstOrNull { it.id == chosenLeader && !it.away } ?: next.players.firstOrNull { !it.away } ?: next.players.firstOrNull()
+        view = next.copy(leader = leader?.id)
+        if (next.players.none { it.id == chosenLeader }) chosenLeader = leader?.id
+        onChange(view)
     }
+
+    @Synchronized
+    fun lead(id: String) {
+        if (view.players.none { it.id == id }) return
+        chosenLeader = id
+        set(view)
+    }
+
+    private var pausedByHand = false
+
+    @Synchronized
+    fun pause() {
+        if (!view.playing) return
+        pausedByHand = true
+        if (!view.paused) set(view.copy(pausedAt = now()))
+    }
+
+    /** Goes on where it stood; whoever is still missing sits out until the phone is back. */
+    @Synchronized
+    fun resume() {
+        val since = view.pausedAt ?: return
+        pausedByHand = false
+        set(view.copy(pausedAt = null, endsAt = view.endsAt + (now() - since), players = view.players.map { it.copy(out = it.away) }))
+        if (view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
+    }
+
+    private fun everyoneAnswered() = view.players.any { it.choice != null } && view.players.all { it.choice != null || it.out }
 
     /**
      * The player's id, or null when the name is empty or the room is full. [key] is the phone's own
@@ -94,7 +139,8 @@ internal class QuizGame(
         val left = view.players.firstOrNull { it.name.equals(clean, ignoreCase = true) && gone(it.id) }
         if (left != null) {
             lastSeen -= left.id
-            set(view.copy(players = view.players.map { if (it.id == left.id) it.copy(id = id, away = false) else it }))
+            if (chosenLeader == left.id) chosenLeader = id
+            set(view.copy(players = view.players.map { if (it.id == left.id) it.copy(id = id, away = false, out = false) else it }))
             seen(id, key)
             return id
         }
@@ -143,7 +189,7 @@ internal class QuizGame(
         // Questions already seen this evening come back only when there are no others left.
         if (fitting.count { it.text !in used } < view.settings.rounds) used.removeAll(fitting.map { it.text }.toSet())
         deck = fitting.filter { it.text !in used }.shuffled(random).take(view.settings.rounds)
-        set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null) }))
+        set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, away = gone(it.id), out = gone(it.id)) }))
         ask(0)
     }
 
@@ -168,7 +214,7 @@ internal class QuizGame(
     @Synchronized
     fun answer(id: String, round: Int, choice: Int): Boolean {
         val v = view
-        if (v.phase != QuizPhase.QUESTION || v.round != round || choice !in v.choices.indices || now() > v.endsAt) return false
+        if (v.paused || v.phase != QuizPhase.QUESTION || v.round != round || choice !in v.choices.indices || now() > v.endsAt) return false
         val player = v.players.firstOrNull { it.id == id } ?: return false
         if (player.choice != null) return false
         val correct = v.choices[choice] == deck[v.round].right
@@ -184,7 +230,7 @@ internal class QuizGame(
                 },
             ),
         )
-        if (view.players.all { it.choice != null || gone(it.id) }) reveal()
+        if (everyoneAnswered()) reveal()
         return true
     }
 
@@ -199,7 +245,13 @@ internal class QuizGame(
     /** Called a few times a second. */
     @Synchronized
     fun tick() {
-        if (view.players.any { it.away != gone(it.id) }) set(view.copy(players = view.players.map { it.copy(away = gone(it.id)) }))
+        if (view.players.any { it.away != gone(it.id) }) {
+            set(view.copy(players = view.players.map { val gone = gone(it.id); it.copy(away = gone, out = it.out && gone) }))
+        }
+        // Fair for everyone: when a phone drops out, the game stands still until it is back.
+        if (view.playing && !view.paused && view.missing.isNotEmpty()) set(view.copy(pausedAt = now()))
+        if (view.paused && !pausedByHand && view.missing.isEmpty()) resume()
+        if (view.paused) return
         if (now() < view.endsAt) return
         when (view.phase) {
             QuizPhase.READY -> open()
@@ -212,6 +264,7 @@ internal class QuizGame(
     /** Skips the wait. */
     @Synchronized
     fun next() {
+        if (view.paused) return resume()
         when (view.phase) {
             QuizPhase.READY -> open()
             QuizPhase.QUESTION -> reveal()
@@ -222,7 +275,10 @@ internal class QuizGame(
 
     /** Back to the lobby with the same people. */
     @Synchronized
-    fun lobby() = set(QuizView(settings = view.settings, players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null) }))
+    fun lobby() {
+        pausedByHand = false
+        set(QuizView(settings = view.settings, players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, out = false) }))
+    }
 
     companion object {
         const val MAX_PLAYERS = 16

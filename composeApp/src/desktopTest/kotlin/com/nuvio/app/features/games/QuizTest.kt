@@ -152,4 +152,65 @@ class QuizTest {
         game.answer(here, 0, game.rightNow())
         assertEquals(QuizPhase.REVEAL, game.view.phase)
     }
+
+    @Test
+    fun aMissingPhoneStopsTheGameForEveryone() {
+        val game = game()
+        val anna = "a".repeat(24)
+        val ben = "b".repeat(24)
+        val mia = "c".repeat(24)
+        listOf("Anna" to anna, "Ben" to ben, "Mia" to mia).forEach { (name, key) -> game.join(name, key) }
+        assertEquals(anna, game.view.leader)
+        game.start()
+        game.next()
+        time += QuizGame.AWAY_MS + 1
+        game.seen(ben)
+        game.seen(mia)
+        game.tick()
+        assertTrue(game.view.paused)
+        assertEquals(ben, game.view.leader, "the next one leads meanwhile")
+        assertFalse(game.answer(ben, 0, game.rightNow()))
+        val left = game.view.left(time)
+        time += 60_000
+        listOf(anna, ben, mia).forEach { game.seen(it) }
+        game.tick()
+        assertFalse(game.view.paused)
+        assertEquals(left, game.view.left(time))
+        assertEquals(anna, game.view.leader)
+        // Without the one who does not come back.
+        time += QuizGame.AWAY_MS + 1
+        game.seen(anna)
+        game.seen(ben)
+        game.tick()
+        assertTrue(game.view.paused)
+        game.resume()
+        game.tick()
+        assertFalse(game.view.paused)
+        game.answer(anna, 0, 0)
+        game.answer(ben, 0, 0)
+        assertEquals(QuizPhase.REVEAL, game.view.phase)
+    }
+
+    @Test
+    fun onlyTheLeaderSetsTheGameUp() {
+        val game = game()
+        val server = QuizServer(game, now = { time })
+        try {
+            val anna = "a".repeat(24)
+            val ben = "b".repeat(24)
+            game.join("Anna", anna)
+            game.join("Ben", ben)
+            assertFalse(server.control(ben, "rounds", "5"))
+            assertEquals(10, game.view.settings.rounds)
+            assertTrue(server.control(anna, "rounds", "5"))
+            assertEquals(5, game.view.settings.rounds)
+            assertTrue(server.control(anna, "lead", "Ben"))
+            assertFalse(server.control(anna, "start", ""))
+            assertTrue(server.control(ben, "start", ""))
+            assertEquals(QuizPhase.READY, game.view.phase)
+            assertFalse(ben in server.state(anna), "a phone was told someone else's id")
+        } finally {
+            server.stop()
+        }
+    }
 }

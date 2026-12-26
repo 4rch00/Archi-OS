@@ -175,13 +175,14 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     fun play(which: QuizSound) {
         if (room.sound) playSound(which)
     }
-    LaunchedEffect(view.phase, view.round) {
+    LaunchedEffect(view.phase, view.round, view.paused) {
+        if (view.paused) return@LaunchedEffect
         when (view.phase) {
             QuizPhase.READY -> play(QuizSound.READY)
             QuizPhase.REVEAL -> play(QuizSound.RIGHT)
             QuizPhase.END -> play(QuizSound.FANFARE)
             QuizPhase.QUESTION -> while (true) {
-                val left = room.view.endsAt - System.currentTimeMillis()
+                val left = room.view.left(System.currentTimeMillis())
                 if (left <= 0) break
                 if (left <= 5_300) play(QuizSound.TICK)
                 delay(if (left > 5_300) left - 5_200 else 1_000)
@@ -198,7 +199,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     QuizBack { if (view.phase == QuizPhase.LOBBY) onClose() else game.lobby() }
     QuizStage(
         view = view, rounds = game.rounds, address = address, sound = room.sound, onSound = { room.sound = !room.sound },
-        onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
+        onPause = game::pause, onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
         onTeam = game::changeTeam, onRemove = game::remove, onClose = onClose,
         self = view.players.firstOrNull { it.id == room.self },
         ownName = memory.get("name").orEmpty(), onJoin = { memory.put("name", it.trim()); room.self = game.join(it) },
@@ -213,6 +214,7 @@ internal fun QuizStage(
     address: String?,
     sound: Boolean,
     onSound: () -> Unit,
+    onPause: () -> Unit,
     onSettings: (QuizSettings) -> Unit,
     onStart: () -> Unit,
     onNext: () -> Unit,
@@ -228,10 +230,10 @@ internal fun QuizStage(
     Box(Modifier.fillMaxSize().background(Stage)) {
         // The lights stand still while people read and think.
         StageLights(moving = view.phase != QuizPhase.QUESTION)
-        when (view.phase) {
+        if (view.paused) Pause(view, onNext, onLobby) else when (view.phase) {
             QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin)
             QuizPhase.READY -> Announcement(view, rounds)
-            QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onNext, onLobby, self, onAnswer)
+            QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onPause, onNext, onLobby, self, onAnswer)
             QuizPhase.END -> Podium(view, onStart, onLobby, onClose)
         }
     }
@@ -346,7 +348,7 @@ private fun Lobby(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { JoinCode(address, 300) }
                 if (self == null) SelfJoin(ownName, onJoin)
-                LobbySettings(view, onSettings, onTeam, onRemove)
+                LobbySettings(view, self, onSettings, onTeam, onRemove)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StartPill(view, onStart)
@@ -371,7 +373,7 @@ private fun Lobby(
                 Pill("Schließen", onClick = onClose)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                LobbySettings(view, onSettings, onTeam, onRemove)
+                LobbySettings(view, self, onSettings, onTeam, onRemove)
             }
         }
     }
@@ -417,8 +419,11 @@ private fun SelfJoin(ownName: String, onJoin: (String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LobbySettings(view: QuizView, onSettings: (QuizSettings) -> Unit, onTeam: (String) -> Unit, onRemove: (String) -> Unit) {
+private fun LobbySettings(view: QuizView, self: QuizPlayer?, onSettings: (QuizSettings) -> Unit, onTeam: (String) -> Unit, onRemove: (String) -> Unit) {
     val s = view.settings
+    val leader = view.players.firstOrNull { it.id == view.leader }
+    // Only the leader sets the game up, on the phone; this screen just shows it.
+    val free = leader == null || leader.id == self?.id
     Block(if (view.players.isEmpty()) "Wer traut sich?" else "${view.players.size} auf der Bühne") {
         if (view.players.isEmpty()) {
             ShowText("Scannt den Code und gebt euren Namen ein. Jeder bekommt ein eigenes Tier.", 20, color = Soft)
@@ -431,13 +436,24 @@ private fun LobbySettings(view: QuizView, onSettings: (QuizSettings) -> Unit, on
                     ) {
                         Avatar(player, 76)
                         ShowText(player.name, 20, weight = FontWeight.Bold, lines = 1)
-                        if (s.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light) { onTeam(player.id) }
+                        if (player.id == view.leader) ShowText("👑 Spielleiter", 15, color = Gold, weight = FontWeight.SemiBold)
+                        if (s.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light, if (free) ({ onTeam(player.id) }) else null)
                         if (player.away) ShowText("nicht verbunden", 14, color = Soft)
-                        ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
+                        if (free && player.id != self?.id) ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
                     }
                 }
             }
         }
+    }
+    if (!free) {
+        Block("Spiel") {
+            ShowText(
+                listOf(if (s.teams) "Zwei Teams" else "Jeder gegen jeden", "${s.rounds} Fragen", "${s.seconds} Sekunden pro Frage", if (s.categories.isEmpty()) "Alle Kategorien" else s.categories.joinToString(", ")).joinToString("  ·  "),
+                24, weight = FontWeight.SemiBold,
+            )
+            ShowText("${leader?.name} ist Spielleiter und stellt das am Handy ein.", 19, color = Soft)
+        }
+        return
     }
     Block("Spielart") {
         Choices(listOf(false to "Jeder gegen jeden", true to "Zwei Teams"), s.teams) { onSettings(s.copy(teams = it)) }
@@ -460,6 +476,22 @@ private fun LobbySettings(view: QuizView, onSettings: (QuizSettings) -> Unit, on
 
 /* ---------------------------------------------------------------- the questions */
 
+/** Everything stands still, and the question is covered, so nobody gets more time to think. */
+@Composable
+private fun Pause(view: QuizView, onResume: () -> Unit, onStop: () -> Unit) {
+    val tall = LocalTallStage.current
+    val names = view.missing.joinToString(", ") { it.name }
+    Column(Modifier.fillMaxSize().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically)) {
+        ShowText("Pause", if (tall) 72 else 96, color = Gold, weight = FontWeight.Black)
+        if (names.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { view.missing.take(5).forEach { Avatar(it, 92) } }
+            ShowText("Wir warten auf $names. Sobald alle zurück sind, geht es weiter.", 28, color = Light, align = TextAlign.Center)
+        }
+        Pill(if (names.isEmpty()) "Weiter" else "Ohne $names weitermachen", strong = true, large = true, start = true, onClick = onResume)
+        Pill("Runde abbrechen", onClick = onStop)
+    }
+}
+
 @Composable
 private fun Announcement(view: QuizView, rounds: Int) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
@@ -477,7 +509,7 @@ private fun Announcement(view: QuizView, rounds: Int) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Question(view: QuizView, rounds: Int, onNext: () -> Unit, onStop: () -> Unit, self: QuizPlayer?, onAnswer: (Int) -> Unit) {
+private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: () -> Unit, onStop: () -> Unit, self: QuizPlayer?, onAnswer: (Int) -> Unit) {
     val revealed = view.phase == QuizPhase.REVEAL
     val tall = LocalTallStage.current
     val main: @Composable (Modifier) -> Unit = { modifier ->
@@ -503,6 +535,7 @@ private fun Question(view: QuizView, rounds: Int, onNext: () -> Unit, onStop: ()
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Pill(if (revealed) "Weiter" else "Auflösen", strong = revealed, start = true, onClick = onNext)
+                Pill("Pause", onClick = onPause)
                 Pill("Runde abbrechen", onClick = onStop)
             }
         }
@@ -554,7 +587,7 @@ private fun Clock(view: QuizView, revealed: Boolean, size: Int) {
     var left by remember(view.round) { mutableStateOf(view.settings.seconds * 1000L) }
     LaunchedEffect(view.round, revealed) {
         while (!revealed) {
-            left = (view.endsAt - System.currentTimeMillis()).coerceAtLeast(0)
+            left = view.left(System.currentTimeMillis())
             delay(50)
         }
     }
@@ -676,8 +709,8 @@ private fun <T> Choices(options: List<Pair<T, String>>, selected: T, onChoose: (
 }
 
 @Composable
-private fun Tag(label: String, color: Color, onClick: () -> Unit) {
-    ShowText(label, 15, Modifier.press(CircleShape, onClick = onClick).background(color, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
+private fun Tag(label: String, color: Color, onClick: (() -> Unit)?) {
+    ShowText(label, 15, (if (onClick != null) Modifier.press(CircleShape, onClick = onClick) else Modifier).background(color, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
 }
 
 @Composable

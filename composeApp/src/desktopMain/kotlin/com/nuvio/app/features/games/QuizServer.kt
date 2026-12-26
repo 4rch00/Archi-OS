@@ -75,6 +75,10 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                 val ok = game.answer(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1)
                 reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
             }
+            method == "POST" && path[1] == "control" -> {
+                val ok = control(fields["id"].orEmpty(), fields["do"].orEmpty(), fields["value"].orEmpty())
+                reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
+            }
             path[1] == "state" -> {
                 val id = fields["id"].orEmpty()
                 if (game.view.players.any { it.id == id }) game.seen(id)
@@ -82,6 +86,33 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             }
             else -> reply(client, 404, "text/plain", "")
         }
+    }
+
+    /** The leader's phone sets the game up; from any other phone nothing happens. */
+    internal fun control(id: String, what: String, value: String): Boolean {
+        val v = game.view
+        if (id.isEmpty() || v.leader != id) return false
+        val s = v.settings
+        // Other people are named, their ids stay secret.
+        fun person() = v.players.firstOrNull { it.name == value }?.id
+        when (what) {
+            "start" -> game.start()
+            "next" -> game.next()
+            "lobby" -> game.lobby()
+            "pause" -> game.pause()
+            "resume" -> game.resume()
+            "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
+            "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
+            "teams" -> game.change(s.copy(teams = value == "1"))
+            "category" -> if (value.isEmpty()) game.change(s.copy(categories = emptySet())) else if (value in QuizQuestions.categories) {
+                game.change(s.copy(categories = if (value in s.categories) s.categories - value else s.categories + value))
+            }
+            "team" -> person()?.let(game::changeTeam)
+            "lead" -> person()?.let(game::lead)
+            "remove" -> person()?.takeIf { it != id }?.let(game::remove)
+            else -> return false
+        }
+        return true
     }
 
     /** What one phone may know: the right answer only once the question is over, nobody else's id. */
@@ -96,15 +127,29 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             put("rounds", game.rounds)
             put("teams", v.settings.teams)
             put("players", v.players.size)
-            put("left", (v.endsAt - now()).coerceAtLeast(0))
+            put("left", v.left(now()))
+            put("paused", v.paused)
+            put("missing", JsonArray(v.missing.map { JsonPrimitive(it.name) }))
+            put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
             put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
-            if (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL) {
+            // Nobody gets more time to think while the game stands still.
+            if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("question", v.question)
                 put("choices", JsonArray(v.choices.map(::JsonPrimitive)))
             }
             put("category", v.category)
             put("double", v.double)
             if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
+            if (me != null && v.leader == id) {
+                put("leader", true)
+                if (v.phase == QuizPhase.LOBBY) {
+                    put("people", JsonArray(v.players.map { p -> JsonArray(listOf(p.name, p.avatar, "${p.team}", if (p.away) "1" else "", if (p.id == id) "1" else "").map(::JsonPrimitive)) }))
+                    put("roundsSet", v.settings.rounds)
+                    put("seconds", v.settings.seconds)
+                    put("categories", JsonArray(QuizQuestions.categories.map(::JsonPrimitive)))
+                    put("chosen", JsonArray(v.settings.categories.map(::JsonPrimitive)))
+                }
+            }
             if (me != null) {
                 put("name", me.name)
                 put("avatar", me.avatar)
@@ -136,6 +181,8 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
     }
 
     companion object {
+        val ROUNDS = listOf(5, 10, 15, 20)
+        val SECONDS = listOf(10, 20, 30)
         private val PORTS = listOf(8787, 8788, 8789)
         private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
         fun newCode(): String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
