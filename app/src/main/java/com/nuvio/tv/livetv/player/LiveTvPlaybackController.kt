@@ -189,7 +189,35 @@ class LiveTvPlaybackController @Inject constructor(
     )
     private var queuedSeriesEpisode: QueuedEpisode? = null
 
+    /** The link of the episode on now, to open again when it stops. */
+    private var activeSeriesLink: com.nuvio.tv.livetv.data.SeriesChannels.Link? = null
+    /** Where the episode on now last played (-1: it hasn't yet), and its file's length. */
+    private var seriesPositionMs = -1L
+    private var seriesFileMs = 0L
+    /** The link open now has played (a new or reopened one gets longer to start). */
+    private var seriesHasPlayed = false
+    /** Getting the episode going again after it stopped, how many tries so far, and when the last one was. */
+    private var seriesRecovering = false
+    private var seriesRecoveryTries = 0
+    private var seriesRecoveredAt = 0L
+    /** When more of the episode last came in. */
+    private var seriesDataAt = 0L
+    /** Links that stopped during this episode. */
+    private val stoppedSeriesUrls = mutableSetOf<String>()
+
+    private fun resetSeriesRecovery() {
+        seriesPositionMs = -1L
+        seriesFileMs = 0L
+        seriesHasPlayed = false
+        seriesRecovering = false
+        seriesRecoveryTries = 0
+        seriesRecoveredAt = 0L
+        stoppedSeriesUrls.clear()
+    }
+
     private fun clearPreparedSeriesLinks() {
+        resetSeriesRecovery()
+        activeSeriesLink = null
         seriesRetryTargetMs = -1L
         customSeriesSkips = 0
         seriesPlayStartedAtMs = 0L
@@ -1489,8 +1517,14 @@ class LiveTvPlaybackController @Inject constructor(
      */
     private fun playSeries(
         channel: LiveChannel, fallback: String?, fallbacks: List<String>, reconnectAttempt: Int,
-        sourceLater: Boolean, skipToNext: Boolean = false, targetMsOverride: Long = -1L
+        sourceLater: Boolean, skipToNext: Boolean = false, targetMsOverride: Long = -1L,
+        /** The episode tuned stopped here: carry on with it from this position, from another source. */
+        resumeAtMs: Long = -1L
     ) {
+        if (resumeAtMs < 0L) resetSeriesRecovery()
+        seriesHasPlayed = false
+        val stoppedSlotMs = activeSeriesSlotStartMs
+        val avoidUrls = stoppedSeriesUrls.toSet()
         val previousChannelKey = currentChannel?.key
         stalkerResolveJob?.cancel()
         // Keep resolutions already running for this channel: a changeover must not cancel the
@@ -1567,12 +1601,17 @@ class LiveTvPlaybackController @Inject constructor(
                 if (generation != stalkerGeneration) return@launch
                 activeSeriesSchedule = schedule
                 val now = System.currentTimeMillis()
+                val resumedSlot = if (resumeAtMs >= 0L && stoppedSlotMs > 0L) {
+                    schedule.at(stoppedSlotMs)?.copy(offsetMs = resumeAtMs)
+                } else null
                 val intendedTargetMs = when {
+                    resumedSlot != null -> resumedSlot.startsMs
                     targetMsOverride >= 0L -> targetMsOverride
                     reconnectAttempt > 0 && seriesRetryTargetMs >= 0L -> seriesRetryTargetMs
                     else -> -1L
                 }
                 var slot = when {
+                    resumedSlot != null -> resumedSlot
                     targetMsOverride >= 0L -> {
                         val wanted = schedule.at(targetMsOverride)
                         val endsMs = wanted?.let { it.startsMs + it.episode.durationMs } ?: 0L
@@ -1636,7 +1675,8 @@ class LiveTvPlaybackController @Inject constructor(
                     ?: kotlinx.coroutines.withTimeoutOrNull(45_000L) {
                         com.nuvio.tv.livetv.data.SeriesChannels.pick(
                             repo, channel, resolvedSlot.episode, reconnectAttempt, directDebridResolver,
-                            subtitleRepository = subtitleRepository, preferSubtitled = preferSubtitled
+                            subtitleRepository = subtitleRepository, preferSubtitled = preferSubtitled,
+                            avoidUrls = avoidUrls
                         )
                     }
                     ?: run {
@@ -1652,7 +1692,7 @@ class LiveTvPlaybackController @Inject constructor(
                     ?: schedule.language.takeIf { it.isNotBlank() }
                 if (generation != stalkerGeneration) return@launch
                 val readyAt = System.currentTimeMillis()
-                if (readyAt >= resolvedSlot.startsMs + resolvedSlot.episode.durationMs) {
+                if (resumedSlot == null && readyAt >= resolvedSlot.startsMs + resolvedSlot.episode.durationMs) {
                     com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
                         "24/7 ${channel.name}: slot expired during resolution, tuning current episode"
                     )
@@ -1676,6 +1716,7 @@ class LiveTvPlaybackController @Inject constructor(
                 )
                 seriesPlayStartedAtMs = System.currentTimeMillis()
                 seriesPlayStartOffsetMs = resolvedSlot.offsetMs
+                activeSeriesLink = link
                 playResolved(
                     channel.copy(url = link.url, headers = link.headers),
                     fallback = fallback, fallbacks = fallbacks,
@@ -1859,6 +1900,8 @@ class LiveTvPlaybackController @Inject constructor(
         seriesPlayStartedAtMs = System.currentTimeMillis()
         seriesPlayStartOffsetMs = 0L
         customSeriesSkips = 0
+        resetSeriesRecovery()
+        activeSeriesLink = queued.link
         lastPosition = -1L
         lastBuffered = -1L
         lastProgressAt = android.os.SystemClock.elapsedRealtime()
@@ -1880,6 +1923,76 @@ class LiveTvPlaybackController @Inject constructor(
             }.getOrNull() ?: true
             if (generation == stalkerGeneration) prepareFollowingEpisodes(channel, schedule, slot, repo, preferSubtitled)
         }
+    }
+
+    /**
+     * The episode on now stopped (its server went quiet, or the link failed). Carries on from the same spot, like a
+     * real channel would: the same link is opened again first, then other sources for the episode. False when it never
+     * got going, it was as good as over, or nothing helped; the caller then does what it always did.
+     */
+    private fun recoverSeriesEpisode(reason: String, error: PlaybackException? = null): Boolean {
+        val series = activeSeriesChannel ?: return false
+        val p = _player ?: return false
+        val at = seriesPositionMs
+        if (!autoReconnect || appInBackground || at < 0L || currentChannel?.key != series.key ||
+            SeriesPlaybackPolicy.episodeEnding(at, seriesFileMs)
+        ) return false
+        val link = activeSeriesLink
+        val refused = error?.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+            error?.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+        val step = SeriesPlaybackPolicy.recovery(seriesRecoveryTries, refused || link == null || currentUrl == null)
+        val action = when (step) {
+            SeriesPlaybackPolicy.Recovery.SAME_LINK -> "reconnecting"
+            SeriesPlaybackPolicy.Recovery.OTHER_SOURCE -> "trying another source"
+            SeriesPlaybackPolicy.Recovery.GIVE_UP -> "nothing got it going again"
+        }
+        com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
+            "Series channel ${series.name}: stopped at ${at / 1000}s of ${seriesFileMs / 1000}s ($reason" +
+                "${error?.let { ", ${it.errorCodeName}" } ?: ""}, ${p.totalBufferedDuration / 1000}s ahead); $action"
+        )
+        if (step == SeriesPlaybackPolicy.Recovery.GIVE_UP) {
+            resetSeriesRecovery()
+            return false
+        }
+        seriesRecoveryTries++
+        seriesRecovering = true
+        seriesRecoveredAt = android.os.SystemClock.elapsedRealtime()
+        seriesQueueJob?.cancel()
+        queuedSeriesEpisode = null
+        reconnectJob?.cancel()
+        if (step == SeriesPlaybackPolicy.Recovery.SAME_LINK && link != null) {
+            seriesHasPlayed = false
+            _state.value = _state.value.copy(error = null, isBuffering = true)
+            p.stop()
+            leadSeekMs = 0L
+            p.setMediaSource(buildMediaSource(link.url, link.headers, isLive = false, subtitles = seriesSubtitles(link)))
+            p.prepare()
+            p.seekTo(at)
+            p.playWhenReady = true
+            startStallWatch()
+            return true
+        }
+        link?.let { stoppedSeriesUrls += it.url }
+        val attempt = seriesRecoveryTries
+        // The first other source straight away; after that, a moment for the connection to come back.
+        val wait = ((attempt - 2) * 2_000L).coerceAtLeast(0L)
+        _state.value = _state.value.copy(error = null, isBuffering = true)
+        reconnectJob = scope.launch {
+            delay(wait)
+            if (activeSeriesChannel?.key != series.key) return@launch
+            playSeries(series, fallback = null, fallbacks = emptyList(), reconnectAttempt = attempt, sourceLater = false, resumeAtMs = at)
+        }
+        return true
+    }
+
+    /** The episode is moving: remembers where, for [recoverSeriesEpisode]. */
+    private fun noteSeriesPlaying(p: ExoPlayer, positionMs: Long, now: Long) {
+        if (activeSeriesChannel?.key != currentChannel?.key || leadSeekMs > 0L) return
+        seriesPositionMs = positionMs
+        seriesFileMs = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        seriesHasPlayed = true
+        seriesRecovering = false
+        if (seriesRecoveryTries > 0 && now - seriesRecoveredAt >= SeriesPlaybackPolicy.RECOVERED_MS) seriesRecoveryTries = 0
     }
 
     /** How much of the episode on now is left on the playout clock (a lot when unknown). */
@@ -2412,7 +2525,8 @@ class LiveTvPlaybackController @Inject constructor(
                 // The file runs longer than its listed length: let it finish instead of cutting its ending off.
                 val playingOut = clockRolled && p.playWhenReady &&
                     ((ending && queued) || SeriesPlaybackPolicy.playOut(pos, duration))
-                if (clockRolled && !playingOut) {
+                // Getting a stopped episode going again: its length isn't known yet, so it isn't over either.
+                if (clockRolled && !playingOut && !seriesRecovering) {
                     com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
                         "Series channel ${series.name}: episode end reached (scheduled time over, pos=${pos / 1000}s dur=${duration / 1000}s nominal=${slot?.episode?.durationMs?.div(1000)}s); next episode"
                     )
@@ -2447,12 +2561,15 @@ class LiveTvPlaybackController @Inject constructor(
         val pos = p.currentPosition
         val moving = p.playbackState == Player.STATE_READY && p.isPlaying && pos != lastPosition
         lastPosition = pos
+        val onSeries = activeSeriesChannel != null && activeSeriesChannel?.key == ch.key
         // Still loading, with more of the stream arriving since the last check.
         val buffered = p.bufferedPosition
         val stillLoading = p.playbackState == Player.STATE_BUFFERING && lastBuffered >= 0 && buffered > lastBuffered
+        if ((lastBuffered >= 0 && buffered > lastBuffered) || moving) seriesDataAt = now
         lastBuffered = buffered
         if (moving) {
             lastProgressAt = now
+            if (onSeries) noteSeriesPlaying(p, pos, now)
             if (_state.value.catchupTitle != null) { archiveStarted = true; catchupRestarts = 0 }
             return
         }
@@ -2460,11 +2577,16 @@ class LiveTvPlaybackController @Inject constructor(
         // it's reloaded: a reload drops the connection, and Dispatcharr can then move to the
         // channel's next, lower-quality stream. Other channels reload on time, as before.
         if (stillLoading && slowStarter() && now - lastProgressAt < STALL_MS + SLOW_START_EXTRA_MS) return
-        if (now - lastProgressAt < STALL_MS || !autoReconnect) return
+        val limit = if (onSeries) {
+            SeriesPlaybackPolicy.stallLimit(
+                seriesHasPlayed, seriesRecovering && seriesRecoveryTries == 1, now - maxOf(seriesDataAt, lastProgressAt), STALL_MS
+            )
+        } else STALL_MS
+        if (now - lastProgressAt < limit || !autoReconnect) return
         lastProgressAt = now
         if (fastLive != null) { bufferFailed(); return }
-        // A series episode with under two minutes left and a dead stream: next episode, not a reload.
-        if (activeSeriesChannel?.key == ch.key) {
+        // A series episode: back to where it stopped (see recoverSeriesEpisode), not a live reload.
+        if (onSeries) {
             scheduleReconnect("24/7 episode stalled")
             return
         }
@@ -3912,6 +4034,7 @@ class LiveTvPlaybackController @Inject constructor(
     private var neverStartedCount = 0
 
     private fun scheduleReconnect(reason: String, error: PlaybackException? = null) {
+        if (_state.value.catchupTitle == null && recoverSeriesEpisode(reason, error)) return
         // A series episode with under two minutes left: skip the recovery fight, take the next episode.
         activeSeriesChannel?.takeIf { _state.value.catchupTitle == null }?.let { series ->
             if (seriesRemainingMs() <= SERIES_SKIP_REMAINING_MS) {

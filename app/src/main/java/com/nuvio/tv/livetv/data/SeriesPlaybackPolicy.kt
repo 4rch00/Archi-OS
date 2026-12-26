@@ -22,6 +22,34 @@ internal object SeriesPlaybackPolicy {
     /** The next episode is queued behind the one on now when this much of it is left. */
     const val QUEUE_LEAD_MS = 60_000L
 
+    /** An episode that was playing and has had no picture and no new data for this long has lost its source. */
+    const val STALL_MS = 6_000L
+
+    /** Reopening the same link gets this long to play again before another source is tried. */
+    const val RECONNECT_MS = 8_000L
+
+    /** Tries at the spot where an episode stopped: the same link first, then other sources. */
+    const val MAX_RECOVERY_TRIES = 4
+
+    /** Playing for this long after a recovery counts as recovered: a later stop starts over with the same link. */
+    const val RECOVERED_MS = 60_000L
+
+    enum class Recovery { SAME_LINK, OTHER_SOURCE, GIVE_UP }
+
+    /** What to do when an episode stops, after [tries] at this spot. A link the server [refused] isn't asked again. */
+    fun recovery(tries: Int, refused: Boolean): Recovery = when {
+        tries >= MAX_RECOVERY_TRIES -> Recovery.GIVE_UP
+        tries == 0 && !refused -> Recovery.SAME_LINK
+        else -> Recovery.OTHER_SOURCE
+    }
+
+    /** How long a stopped episode is waited for: longer while data still comes in or a link is only just opening. */
+    fun stallLimit(hasPlayed: Boolean, reconnecting: Boolean, dataIdleMs: Long, slowMs: Long): Long = when {
+        hasPlayed && dataIdleMs >= STALL_MS -> STALL_MS
+        reconnecting && dataIdleMs >= RECONNECT_MS -> RECONNECT_MS
+        else -> slowMs
+    }
+
     private fun remaining(positionMs: Long, durationMs: Long): Long? =
         if (durationMs <= 0L || positionMs < 0L || positionMs > durationMs + 1_000L) null else durationMs - positionMs
 

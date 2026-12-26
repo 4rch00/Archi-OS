@@ -351,7 +351,9 @@ object SeriesChannels {
         attempt: Int = 0,
         debridResolver: DirectDebridResolver? = null,
         subtitleRepository: com.nuvio.tv.domain.repository.SubtitleRepository? = null,
-        preferSubtitled: Boolean = true
+        preferSubtitled: Boolean = true,
+        /** Links that already stopped during this episode: used again only when there is nothing else. */
+        avoidUrls: Set<String> = emptySet()
     ): Link {
         val ref = decodeRef(channel.url)
         val customRef = decodeCustomRef(channel.url)
@@ -391,7 +393,7 @@ object SeriesChannels {
                     "Try again later, or open the series and check its streams play there."
             )
         }
-        val chosen = links[attempt.coerceAtLeast(0) % links.size]
+        val chosen = choose(links, attempt, avoidUrls)
         // The stream itself carries no subtitles: ask the user's subtitle add-ons for this
         // episode's, so the Subtitles menu has them wherever an add-on offers them. Playback
         // only waits briefly for them; a slow subtitle add-on must not hold up the channel.
@@ -419,6 +421,11 @@ object SeriesChannels {
         finalLink
         }
     }
+
+    /** The best link that hasn't stopped yet, or the [attempt]-th one when none did (or all did). */
+    internal fun choose(links: List<Link>, attempt: Int, avoidUrls: Set<String>): Link =
+        (if (avoidUrls.isEmpty()) null else links.firstOrNull { it.url !in avoidUrls })
+            ?: links[attempt.coerceAtLeast(0) % links.size]
 
     suspend fun playableLinks(
         groups: List<AddonStreams>,
