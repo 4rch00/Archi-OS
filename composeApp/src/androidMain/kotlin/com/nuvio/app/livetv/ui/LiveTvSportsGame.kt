@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -66,6 +67,7 @@ import com.nuvio.app.livetv.sports.Side
 import com.nuvio.app.livetv.sports.Sport
 import com.nuvio.app.livetv.sports.SportsCatalog
 import com.nuvio.app.livetv.sports.SportsEvent
+import com.nuvio.app.livetv.sports.SportsLanguage
 import com.nuvio.app.livetv.sports.SportsRepository
 import com.nuvio.app.livetv.sports.SportsVideo
 import com.nuvio.app.livetv.sports.StatLine
@@ -177,7 +179,13 @@ internal fun SportsGameScreen(
                                 )
                             }
                         } else {
-                            items(matches.take(12), key = { it.channel.key }) { m ->
+                            val rows = SportsLanguage.rows(matches.map { listOf(it) }).map { it.first() }.take(15)
+                            itemsIndexed(rows, key = { _, m -> m.channel.key }) { i, m ->
+                                // The language above its first channel, when there is more than one.
+                                val heading = SportsLanguage.heading(m)
+                                if ((i == 0 || SportsLanguage.heading(rows[i - 1]) != heading) && rows.any { SportsLanguage.heading(it) != heading }) {
+                                    Text(heading, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 6.dp))
+                                }
                                 ChannelRow(m, clock, ev.state, onWatch = { onWatch(m) }, onRecord = { onRecord(m) })
                             }
                         }

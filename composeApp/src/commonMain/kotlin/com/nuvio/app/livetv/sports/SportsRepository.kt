@@ -215,7 +215,7 @@ class SportsRepository(
         _matches,
         settings.map { it.channelRegion }.distinctUntilChanged()
     ) { m, region ->
-        if (region.isBlank()) m else m.mapValues { (_, list) -> ChannelRegions.regionFirst(list, region) }
+        if (region.isBlank()) m.mapValues { (_, list) -> SportsLanguage.germanFirst(list) } else m.mapValues { (_, list) -> ChannelRegions.regionFirst(list, region) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     /** Live TV's "Switch to a backup channel" setting: also covers moving to another channel showing the game. */
@@ -1518,7 +1518,7 @@ class SportsRepository(
 
     /** The channel to tune for a reminder or "watch now": the best match, if any. */
     fun bestChannel(eventId: String): ChannelMatch? =
-        _matches.value[eventId]?.let { ChannelRegions.regionFirst(it, settings.value.channelRegion) }?.firstOrNull()
+        _matches.value[eventId]?.let { if (settings.value.channelRegion.isBlank()) SportsLanguage.germanFirst(it) else ChannelRegions.regionFirst(it, settings.value.channelRegion) }?.firstOrNull()
 
     fun channelsForPicker(): List<LiveChannel> = channelStore.displayChannels.value
 
