@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -76,7 +77,7 @@ class StreamRepositoryImpl @Inject constructor(
     private val serverStreams: ServerStreams
 ) : StreamRepository {
     private val streamSearchSessions = StreamSearchSessionCache()
-    private val addonSlots = if (MemoryBudget.isLowRamTier) Semaphore(2) else null
+    private val addonSlots = if (MemoryBudget.isLowRamTier) Semaphore(3) else null
     private val localPluginSearchPaused = MutableStateFlow(false)
 
     override fun setLocalPluginSearchPaused(paused: Boolean) {
@@ -312,12 +313,9 @@ class StreamRepositoryImpl @Inject constructor(
                 // Launch addon jobs
                 streamAddons.forEach { addon ->
                     launch {
-                        var hasSlot = false
+                        // A slow addon gives its place to the next one after a moment and goes on by itself.
+                        val place = addonSlots?.lease(this, 3_000L)
                         try {
-                            addonSlots?.let {
-                                it.acquire()
-                                hasSlot = true
-                            }
                             val streamsResult = getStreamsFromAddon(addon, type, videoId)
                             when (streamsResult) {
                                 is NetworkResult.Success -> {
@@ -365,7 +363,7 @@ class StreamRepositoryImpl @Inject constructor(
                                 detail = e.message ?: context.getString(com.nuvio.tv.R.string.stream_error_detail_addon_request_failed)
                             )
                         } finally {
-                            if (hasSlot) addonSlots?.release()
+                            place?.complete()
                             if (completedJobs.incrementAndGet() >= totalJobs) {
                                 resultChannel.close()
                             }
@@ -453,7 +451,10 @@ class StreamRepositoryImpl @Inject constructor(
                 // Emit results as they arrive
                 for (result in resultChannel) {
                     val checkingResult = localDebridAvailabilityService.markChecking(listOf(result)).firstOrNull() ?: result
-                    val checkedResult = localDebridAvailabilityService.annotateCachedAvailability(listOf(checkingResult)).firstOrNull() ?: checkingResult
+                    val checkedResult = withTimeoutOrNull(8_000L) {
+                        // The results of the other sources wait behind this check, so it has a limit.
+                        localDebridAvailabilityService.annotateCachedAvailability(listOf(checkingResult)).firstOrNull()
+                    } ?: result
                     mergePresentedResult(accumulatedResults, checkedResult, debridSettings)
                     emit(NetworkResult.Success(accumulatedResults.toList()))
                     Log.d(TAG, "Emitted ${accumulatedResults.size} addon(s), latest: ${checkedResult.addonName} with ${checkedResult.streams.size} streams")
@@ -769,7 +770,19 @@ class StreamRepositoryImpl @Inject constructor(
         val addonName = addon.displayName
         val addonLogo = addon.logo
 
-        return when (val result = safeApiCall(context) { api.getStreams(streamUrl) }) {
+        val answer = try {
+            SourceGuard.run("addon:${addon.baseUrl}") {
+                safeApiCall(context) { api.getStreams(streamUrl) }.also {
+                    // No answer at all (not a refusal): the guard may try once more.
+                    if (it is NetworkResult.Error && it.code == null) throw java.io.IOException(it.message)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            NetworkResult.Error(e.message ?: context.getString(com.nuvio.tv.R.string.stream_error_detail_addon_request_failed))
+        }
+        return when (val result = answer) {
             is NetworkResult.Success -> {
                 val streams = result.data.streams?.map { 
                     it.toDomain(addonName, addonLogo) 

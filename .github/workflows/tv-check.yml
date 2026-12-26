@@ -78,7 +78,7 @@ jobs:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.id=google-mirror -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           chmod +x gradlew
-          ./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.games.*" --tests "*RecoverableStoreTest" --tests "*Sports*Test" --tests "*SideMenu*" --continue
+          ./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.games.*" --tests "*SourceGuardTest" --tests "*StreamRepositoryPluginIsolationTest" --tests "*StreamSearchSessionCacheTest" --tests "*StartupLoadingPolicyTest" --tests "*GuideColorsTest" --tests "*RecoverableStoreTest" --tests "*Sports*Test" --tests "*SideMenu*" --continue
 
       - name: What went wrong
         if: failure()

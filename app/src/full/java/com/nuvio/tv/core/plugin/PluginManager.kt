@@ -40,6 +40,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.nuvio.tv.data.repository.SourceGuard
+import com.nuvio.tv.data.repository.withLease
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.security.MessageDigest
@@ -61,7 +63,9 @@ private const val MAX_RESPONSE_SIZE = 5 * 1024 * 1024L
 // at 60s and returns partial links. This outer cap only fires if the runner hangs
 // outside of loadLinks (e.g. slow TMDB enrichment, slow search). Generous to avoid
 // cancelling the runner's coroutine before it can return accumulated links.
-private const val SCRAPER_TIMEOUT_MS = 120_000L
+private const val SCRAPER_TIMEOUT_MS = 60_000L
+// A plugin still busy after this no longer keeps the next one waiting.
+private const val SCRAPER_LEASE_MS = 8_000L
 private const val MANIFEST_SUFFIX = "/manifest.json"
 
 @Singleton
@@ -857,7 +861,7 @@ class PluginManager @Inject constructor(
         // Create new deferred
         return coroutineScope {
             val deferred = async {
-                scraperSemaphore.withPermit {
+                scraperSemaphore.withLease(SCRAPER_LEASE_MS) {
                     executeScraper(scraper, tmdbId, mediaType, season, episode)
                 }
             }
@@ -922,7 +926,9 @@ class PluginManager @Inject constructor(
             val settings = dataStore.getScraperSettings(scraper.id)
             
             Log.d(TAG, "Executing scraper: ${scraper.name}")
-            val results = withTimeoutOrNull(SCRAPER_TIMEOUT_MS) {
+            val source = "plugin:${scraper.id}"
+            val limit = SourceGuard.limit(source, SCRAPER_TIMEOUT_MS, 10_000L)
+            val results = withTimeoutOrNull(limit) {
                 // Run plugin JS on the dedicated low-priority pool so a buggy
                 // scraper can't burn cores at the expense of ExoPlayer / UI.
                 withContext(pluginDispatcher) {
@@ -939,10 +945,12 @@ class PluginManager @Inject constructor(
             }
 
             if (results == null) {
-                Log.w(TAG, "Scraper ${scraper.name} timed out after ${SCRAPER_TIMEOUT_MS}ms")
+                Log.w(TAG, "Scraper ${scraper.name} timed out after ${limit}ms")
+                SourceGuard.failed(source)
                 return emptyList()
             }
 
+            SourceGuard.answered(source)
             Log.d(TAG, "Scraper ${scraper.name} returned ${results.size} results")
             results.map { it.copy(provider = scraper.name) }
 
@@ -961,7 +969,9 @@ class PluginManager @Inject constructor(
     ): List<LocalScraperResult> {
         return try {
             Log.d(TAG, "Executing DEX scraper: ${scraper.name}")
-            val results = withTimeoutOrNull(SCRAPER_TIMEOUT_MS) {
+            val source = "plugin:${scraper.id}"
+            val limit = SourceGuard.limit(source, SCRAPER_TIMEOUT_MS, 10_000L)
+            val results = withTimeoutOrNull(limit) {
                 // DEX (.cs3) scrapers run arbitrary Kotlin from external repos.
                 // Wrap on the low-priority pool for the same reason as the JS
                 // path: keep their CPU footprint out of ExoPlayer's way.
@@ -970,9 +980,11 @@ class PluginManager @Inject constructor(
                 }
             }
             if (results == null) {
-                Log.w(TAG, "DEX scraper ${scraper.name} timed out after ${SCRAPER_TIMEOUT_MS}ms")
+                Log.w(TAG, "DEX scraper ${scraper.name} timed out after ${limit}ms")
+                SourceGuard.failed(source)
                 return emptyList()
             }
+            SourceGuard.answered(source)
             Log.d(TAG, "DEX scraper ${scraper.name} returned ${results.size} results")
             results.map { it.copy(provider = scraper.name) }
         } catch (e: Exception) {
