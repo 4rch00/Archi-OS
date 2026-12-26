@@ -315,6 +315,11 @@ fun main(args: Array<String>) {
                         .fillMaxSize()
                         .macosTitleBarDoubleClick(window = window, windowState = windowState),
                 ) {
+                    var showMenuEditor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    if (showMenuEditor) {
+                        com.nuvio.app.core.ui.CoverNativeVideo(covering = true)
+                        DesktopMenuDialog(DesktopMenu.entries, DesktopMenu::change) { showMenuEditor = false }
+                    }
                     ProvideDesktopWindowInsets(
                         isFullscreen = windowState.placement == WindowPlacement.Fullscreen,
                     ) {
@@ -324,6 +329,8 @@ fun main(args: Array<String>) {
                                     active = activeSection,
                                     open = { activeSection = it },
                                     close = { activeSection = null },
+                                    menu = DesktopMenu.shown,
+                                    editMenu = { showMenuEditor = true },
                                     openYouTubeVideo = { item: HomeYouTubeContinueWatchingItem ->
                                         youtubeInitialVideo = YouTubeVideoItem(
                                             videoId = item.videoId,

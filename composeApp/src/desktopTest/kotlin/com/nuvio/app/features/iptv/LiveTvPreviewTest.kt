@@ -135,6 +135,11 @@ class LiveTvPreviewTest {
     @Test fun withInfoAndGuide() = live("live-info-guide", "Favorites", IptvSettings(showLiveInfo = true, showLiveGuide = true, channelListSize = "small"))
 
     @Test
+    fun menuDialog() = draw("menu") {
+        com.nuvio.app.DesktopMenuDialog(com.nuvio.app.DesktopMenu.read("SPORTS,LIVE_TV,-YOUTUBE,MUSIC"), {}, {})
+    }
+
+    @Test
     fun favoritesEditor() = draw("favorites-editor") {
         IptvFavoritesDialog(channels, listOf("German", "Sports"), emptyMap(), channels.take(6), {}, {})
     }

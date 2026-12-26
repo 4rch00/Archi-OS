@@ -184,8 +184,8 @@ var seriesLoading by remember {
 var openMovieKey by rememberSaveable {
     mutableStateOf<String?>(null) }
 val openMovieState = openMovieKey?.let { key -> guide.movies.firstOrNull { it.key == key } }
-val collapsedIptvSources = remember {
-    mutableStateListOf<String>() }
+/** Where the guide's left column is. */
+var guidePlace by rememberSaveable { mutableStateOf(BrowserPlace.Start.save()) }
 val channelListState = rememberLazyListState()
 var search by rememberSaveable(initialSearch) {
     mutableStateOf(initialSearch.orEmpty()) }
@@ -824,10 +824,39 @@ fun playFromStart(channel: LiveChannel, program: EpgProgram) {
     )
     playbackError = null
 }
+fun renameGroup(title: String, name: String?) {
+    settings = settings.copy(
+        groupNames = if (name == null) settings.groupNames - title else settings.groupNames + (title to name),
+    )
+    IptvSettingsStore.save(settings)
+}
+/** Dragging a category in the list: its new place becomes "Your order", which the TVs share. */
+fun moveGroup(from: String, to: String) {
+    val titles = groups.filter { it != "Favorites" && it != "Recent" && it != "All" }.toMutableList()
+    val fromIndex = titles.indexOf(from)
+    val toIndex = titles.indexOf(to)
+    if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+        titles.removeAt(fromIndex)
+        titles.add(toIndex, from)
+        settings = settings.copy(groupSort = "custom", customGroupOrder = titles)
+        IptvSettingsStore.save(settings)
+    }
+}
+/** The left column, the same in Live TV and in the guide. */
+val browserItems = playlistRailItems(
+    groups = channelGroups,
+    sourceGroups = sourceGroups,
+    groupCounts = if (onDemand) emptyMap() else groupCounts,
+    groupCountsBySource = groupCountsBySource,
+    // The column opens a source as a step of its own, so nothing is folded away.
+    collapsedSources = emptyList(),
+)
 fun goTab(tab: String) {
     activeTab = tab
     if (tab == "guide" || tab == "live") onDemand = false
-    selectedGroup = if (tab == "live") startGroup() else "All"
+    // The guide shows the same column, so it opens on the same list.
+    selectedGroup = if (tab == "live" || tab == "guide") startGroup() else "All"
+    if (tab == "guide") guidePlace = (if (selectedGroup == "All") BrowserPlace.Start else BrowserPlace.Channels(null)).save()
     scope.launch {
         mainScroll.animateScrollTo(0) }
 }
@@ -912,22 +941,58 @@ HorizontalDivider(color = IptvBorderSoft)
 }
 Box(Modifier.weight(1f).fillMaxWidth()) {
     when (activeTab) {
-        "guide" -> IptvGuidePane(
+        "guide" -> {
+        val place = BrowserPlace.restore(guidePlace)
+        val sourceId = (place as? BrowserPlace.Channels)?.sourceId?.takeIf { search.isBlank() }
+        IptvGuidePane(
         modifier = Modifier.fillMaxSize(),
-        channels = filteredChannels,
+        channels = remember(filteredChannels, sourceId) {
+            if (sourceId == null) filteredChannels else filteredChannels.filter { it.sourceId == sourceId } },
         programs = shiftedPrograms,
-        groups = channelGroups,
-        sourceGroups = sourceGroups,
-        collapsedSources = collapsedIptvSources,
-        onToggleSource = {
-            sourceId ->
-            if (sourceId in collapsedIptvSources) collapsedIptvSources.remove(sourceId)
-            else collapsedIptvSources.add(sourceId)
+        browser = {
+            IptvChannelBrowser(
+                place = place,
+                onPlace = { guidePlace = it.save() },
+                items = browserItems,
+                sourceKinds = sources.associate { it.id to it.kind },
+                selectedGroup = selectedGroup,
+                channels = filteredChannels,
+                programs = shiftedPrograms,
+                selectedChannel = selected,
+                favorites = favorites,
+                now = now,
+                settings = settings,
+                loading = loading,
+                search = search,
+                width = ChannelListSize.of(settings.channelListSize).column,
+                onClearSearch = { search = "" },
+                onSelectGroup = { selectedGroup = it },
+                // The first click shows its programmes, the next one plays it.
+                onPlay = { channel ->
+                    if (selectedKey == channel.key) {
+                        play(channel)
+                        activeTab = "live"
+                    } else {
+                        selectedKey = channel.key
+                    }
+                },
+                onToggleFavorite = { channel ->
+                    persistFavorites(if (channel.key in favorites) favorites - channel.key else favorites + channel.key)
+                },
+                onEditFavorites = { showFavoritesEditor = true },
+                onRenameGroup = ::renameGroup,
+                onMoveGroup = ::moveGroup,
+                onAddSource = { kind ->
+                    newSourceKind = kind
+                    editingSource = null
+                    showAddSource = true
+                },
+                onAddonChannels = { showAddonChannels = true },
+                onRefreshSources = ::refreshSources,
+                folders = IptvSourceFolders.of(sources),
+                onManageSources = { showSources = true },
+            )
         },
-    groupCounts = groupCounts,
-    selectedGroup = selectedGroup,
-    onGroupSelect = {
-        selectedGroup = it },
     selectedChannel = selected,
     favorites = favorites,
     now = now,
@@ -969,6 +1034,7 @@ else if (selected != null) {
 }
 },
 )
+}
 "movies" -> {
     val open = openMovieState
     if (open != null) {
@@ -1168,14 +1234,7 @@ else -> {
     IptvLiveTab(
         channels = if (onDemand) filteredChannels else filteredChannels,
         programs = shiftedPrograms,
-        railItems = playlistRailItems(
-            groups = channelGroups,
-            sourceGroups = sourceGroups,
-            groupCounts = if (onDemand) emptyMap() else groupCounts,
-            groupCountsBySource = groupCountsBySource,
-            // The left column opens a source as a step of its own, so nothing is folded away.
-            collapsedSources = emptyList(),
-        ),
+        railItems = browserItems,
         selectedGroup = selectedGroup,
         selectedChannel = selected,
         selectedMovie = selectedMovie,
@@ -1214,24 +1273,8 @@ else -> {
         // rewrite the group filter: doing so made the reset effect discard the selection, which
         // is why clicking a channel appeared to do nothing.
         onSelectChannel = { channel -> selectedKey = channel.key },
-        onRenameGroup = { title, name ->
-            settings = settings.copy(
-                groupNames = if (name == null) settings.groupNames - title else settings.groupNames + (title to name),
-            )
-            IptvSettingsStore.save(settings)
-        },
-        // Dragging a category in the list: its new place becomes "Your order", which the TVs share.
-        onMoveGroup = { from, to ->
-            val titles = groups.filter { it != "Favorites" && it != "Recent" && it != "All" }.toMutableList()
-            val fromIndex = titles.indexOf(from)
-            val toIndex = titles.indexOf(to)
-            if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
-                titles.removeAt(fromIndex)
-                titles.add(toIndex, from)
-                settings = settings.copy(groupSort = "custom", customGroupOrder = titles)
-                IptvSettingsStore.save(settings)
-            }
-        },
+        onRenameGroup = ::renameGroup,
+        onMoveGroup = ::moveGroup,
         // A single click in the guide both selects the channel and starts it playing.
         onPlayChannel = { channel ->
             selectedKey = channel.key

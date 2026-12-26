@@ -203,45 +203,23 @@ internal fun MainTabsDestination(
         val extraItems = if (!isDesktop || sectionNavigation == null) {
             emptyList()
         } else {
-            listOf(
+            fun item(section: DesktopSection, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) =
                 DesktopSidebarExtraItem(
-                    label = "Live TV",
-                    icon = Icons.Filled.Tv,
-                    selected = activeSection == DesktopSection.LIVE_TV,
-                    onClick = { sectionNavigation.open(DesktopSection.LIVE_TV) },
-                ),
-                DesktopSidebarExtraItem(
-                    label = "Sports",
-                    icon = Icons.Filled.SportsSoccer,
-                    selected = activeSection == DesktopSection.SPORTS,
-                    onClick = { sectionNavigation.open(DesktopSection.SPORTS) },
-                ),
-                DesktopSidebarExtraItem(
-                    label = "OneTube",
-                    icon = Icons.Filled.PlayCircle,
-                    selected = activeSection == DesktopSection.YOUTUBE,
-                    onClick = { sectionNavigation.open(DesktopSection.YOUTUBE) },
-                    logo = Res.drawable.nuvio_one_logo_red,
-                ),
-                DesktopSidebarExtraItem(
-                    label = "Music",
-                    icon = Icons.Filled.MusicNote,
-                    selected = activeSection == DesktopSection.MUSIC,
-                    onClick = { sectionNavigation.open(DesktopSection.MUSIC) },
-                ),
-                // The Calendar is not shipped yet: it is still being brought up to the TV app's
-                // layout, so the section stays in the tree but has no way in from the menu.
-                if (DesktopSection.CALENDAR in DesktopShippedSections) {
-                    DesktopSidebarExtraItem(
-                        label = "Calendar",
-                        icon = Icons.Filled.DateRange,
-                        selected = activeSection == DesktopSection.CALENDAR,
-                        onClick = { sectionNavigation.open(DesktopSection.CALENDAR) },
-                    )
-                } else {
-                    null
-                },
-            ).filterNotNull()
+                    label = label,
+                    icon = icon,
+                    selected = activeSection == section,
+                    onClick = { sectionNavigation.open(section) },
+                    onLongClick = sectionNavigation.editMenu,
+                )
+            sectionNavigation.menu.map { section ->
+                when (section) {
+                    DesktopSection.LIVE_TV -> item(section, "Live TV", Icons.Filled.Tv)
+                    DesktopSection.SPORTS -> item(section, "Sports", Icons.Filled.SportsSoccer)
+                    DesktopSection.YOUTUBE -> item(section, "OneTube", Icons.Filled.PlayCircle).copy(logo = Res.drawable.nuvio_one_logo_red)
+                    DesktopSection.MUSIC -> item(section, "Music", Icons.Filled.MusicNote)
+                    DesktopSection.CALENDAR -> item(section, "Calendar", Icons.Filled.DateRange)
+                }
+            }
         }
         val floatingNavigationItems = buildList {
             add(

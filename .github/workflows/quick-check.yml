@@ -38,7 +38,7 @@ jobs:
           touch local.properties
           chmod +x gradlew
           xvfb-run -a ./gradlew :composeApp:desktopTest \
-            --tests "com.nuvio.app.features.iptv.*" --tests "com.nuvio.app.features.sports.*" \
+            --tests "com.nuvio.app.features.iptv.*" --tests "com.nuvio.app.features.sports.*" --tests "com.nuvio.app.DesktopMenuTest" \
             --continue --no-configuration-cache --no-daemon
 
       - name: What went wrong

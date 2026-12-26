@@ -208,6 +208,15 @@ internal fun LazyListScope.layoutSettingsContent(
                             isTablet = isTablet,
                             onClick = { showNavBarStyleSheet = true },
                         )
+                        com.nuvio.app.LocalDesktopSectionNavigation.current?.let { sections ->
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = "Menu items",
+                                description = "Sort or hide Live TV, Sports, OneTube and Music. Or hold one of them down in the menu.",
+                                isTablet = isTablet,
+                                onClick = sections.editMenu,
+                            )
+                        }
                     } else if (navBarStyleAvailable) {
                         if (liquidGlassNativeTabBarSupported) SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(

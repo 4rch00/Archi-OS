@@ -12,6 +12,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -753,6 +754,7 @@ internal data class DesktopSidebarExtraItem(
     val icon: ImageVector,
     val selected: Boolean,
     val onClick: () -> Unit,
+    val onLongClick: (() -> Unit)? = null,
     /** Full-colour logo drawn instead of the tinted [icon], e.g. OneTube's. */
     val logo: org.jetbrains.compose.resources.DrawableResource? = null,
 )
@@ -912,6 +914,7 @@ internal fun DesktopHoverSidebar(
                             onProfileStackVisibleChange(false)
                             extra.onClick()
                         },
+                        onLongClick = extra.onLongClick,
                     ) { color ->
                         val logo = extra.logo
                         if (logo != null) {
@@ -1014,6 +1017,8 @@ private fun DesktopSidebarItem(
     selected: Boolean,
     expanded: Boolean,
     onClick: () -> Unit,
+    /** Held down: opens the window for sorting and hiding. */
+    onLongClick: (() -> Unit)? = null,
     icon: @Composable (Color) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -1021,11 +1026,12 @@ private fun DesktopSidebarItem(
     val iconColor = if (selected) tokens.colors.onAccent else contentColor
 
     Surface(
-        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .height(DesktopSidebarItemHeight)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(onLongClick = onLongClick, onClick = onClick),
         color = Color.Transparent,
         shape = RoundedCornerShape(16.dp),
     ) {

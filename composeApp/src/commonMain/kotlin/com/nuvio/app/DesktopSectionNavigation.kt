@@ -35,6 +35,10 @@ internal class DesktopSectionNavigation(
     val content: @Composable (DesktopSection) -> Unit,
     val openYouTubeVideo: (HomeYouTubeContinueWatchingItem) -> Unit,
     val playLiveTvFavorite: (String) -> Unit,
+    /** The sections in the menu, in your order; hidden ones are missing. */
+    val menu: List<DesktopSection> = DesktopShippedSections.toList(),
+    /** Opens the window for sorting and hiding them. */
+    val editMenu: () -> Unit = {},
 )
 
 internal val LocalDesktopSectionNavigation = compositionLocalOf<DesktopSectionNavigation?> { null }

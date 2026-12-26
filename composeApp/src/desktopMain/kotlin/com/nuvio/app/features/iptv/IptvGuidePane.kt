@@ -79,13 +79,8 @@ internal fun IptvGuidePane(
     modifier: Modifier,
     channels: List<LiveChannel>,
     programs: Map<String, List<EpgProgram>>,
-    groups: List<String>,
-    sourceGroups: List<Pair<String, Pair<String, List<String>>>>,
-    collapsedSources: List<String>,
-    onToggleSource: (String) -> Unit,
-    groupCounts: Map<String, Int>,
-    selectedGroup: String,
-    onGroupSelect: (String) -> Unit,
+    /** The same left column as in Live TV. */
+    browser: @Composable () -> Unit,
     selectedChannel: LiveChannel?,
     favorites: Set<String>,
     now: Long,
@@ -122,129 +117,14 @@ internal fun IptvGuidePane(
     }
 
     val listState = rememberLazyListState()
-    val groupListState = rememberLazyListState()
-    var didInitialChannelScroll by remember { mutableStateOf(false) }
+    // A channel chosen on the left is brought into view here.
     LaunchedEffect(selectedChannel?.key, channels.size) {
-        if (didInitialChannelScroll || channels.isEmpty()) return@LaunchedEffect
         val index = channels.indexOfFirst { it.key == selectedChannel?.key }
-        if (index >= 0) {
-            listState.scrollToItem(index)
-            didInitialChannelScroll = true
-        }
+        if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollToItem(index)
     }
 
     Row(modifier) {
-        // ------------------------------------------------------------- groups
-        Column(
-            Modifier.width(224.dp).fillMaxHeight().background(IptvSidebar)
-                .padding(vertical = 12.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("GROUPS", fontSize = 10.sp, letterSpacing = 1.4.sp, color = IptvDim)
-                Spacer(Modifier.weight(1f))
-                if (settings.showGroupCounts) {
-                    Text("${channels.size}", fontSize = 10.sp, color = IptvDim)
-                }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                state = groupListState,
-                modifier = Modifier.fillMaxSize().padding(end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                val builtInGroups = groups.filter { it in setOf("Favorites", "Recent", "All") }
-                items(builtInGroups, key = { "builtin:$it" }) { group ->
-                    val active = group == selectedGroup
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (active) IptvAccent.copy(alpha = 0.14f) else Color.Transparent)
-                            .clickable { onGroupSelect(group) }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            group,
-                            fontSize = 13.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (active) IptvText else IptvText.copy(alpha = 0.78f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (settings.showGroupCounts) {
-                            groupCounts[group]?.let {
-                                Text("$it", fontSize = 11.sp, color = if (active) Color(0xFFFFB3C2) else IptvDim)
-                            }
-                        }
-                    }
-                }
-                sourceGroups.forEach { (sourceId, sourceInfo) ->
-                    val (sourceName, sourceGroupNames) = sourceInfo
-                    item(key = "source:$sourceId") {
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(7.dp))
-                                .clickable { onToggleSource(sourceId) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                if (sourceId in collapsedSources) "▸" else "▾",
-                                color = IptvAccent,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(end = 7.dp),
-                            )
-                            Text(
-                                sourceName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = IptvText.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (sourceId !in collapsedSources) {
-                        items(sourceGroupNames.filter { it in groups }, key = { "${sourceId}:$it" }) { group ->
-                            val active = group == selectedGroup
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .padding(start = 14.dp, end = 8.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (active) IptvAccent.copy(alpha = 0.14f) else Color.Transparent)
-                                    .clickable { onGroupSelect(group) }
-                                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    group,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (active) IptvText else IptvText.copy(alpha = 0.78f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (settings.showGroupCounts) {
-                                    groupCounts[group]?.let { Text("$it", fontSize = 10.sp, color = IptvDim) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            NuvioDesktopVerticalScrollbar(
-                state = groupListState,
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-            )
-            }
-        }
-
+        browser()
         Spacer(Modifier.width(1.dp).fillMaxHeight().background(IptvBorderSoft))
 
         // ---------------------------------------------------------------- grid
