@@ -734,6 +734,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                 if (host != null) ShowHost(host, if (tall) 128 else 200) else Clock(view, revealed, if (tall) 128 else 190)
             }
             val perRow = if (tall) 1 else 2
+            if (revealed && tall) NextIn(view, rounds, Modifier.fillMaxWidth())
             view.choices.chunked(perRow).forEachIndexed { row, part ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     part.forEachIndexed { column, text ->
@@ -744,9 +745,10 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Pill(if (revealed) "Weiter" else "Auflösen", strong = revealed, start = true, onClick = onNext)
+                Pill(if (revealed) "Überspringen" else "Auflösen", start = true, onClick = onNext)
                 Pill("Pause", onClick = onPause)
                 Pill("Runde abbrechen", onClick = onStop)
+                if (revealed && !tall) NextIn(view, rounds, Modifier.weight(1f))
             }
         }
     }
@@ -792,6 +794,26 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
 }
 
 /** The seconds left, in a ring that runs empty and beats at the end. */
+/** The game goes on by itself: how long until it does. */
+@Composable
+private fun NextIn(view: QuizView, rounds: Int, modifier: Modifier) {
+    var left by remember(view.round) { mutableStateOf(QuizGame.REVEAL_MS) }
+    LaunchedEffect(view.endsAt) {
+        while (true) {
+            left = view.left(System.currentTimeMillis())
+            delay(50)
+        }
+    }
+    Row(modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        ShowText(if (view.round + 1 < rounds) "Nächste Frage in ${(left + 999) / 1000}" else "Siegerehrung in ${(left + 999) / 1000}", 19, color = Soft)
+        Canvas(Modifier.weight(1f).height(8.dp)) {
+            val corner = androidx.compose.ui.geometry.CornerRadius(this.size.height / 2)
+            drawRoundRect(Raised, cornerRadius = corner)
+            drawRoundRect(Gold, size = Size(this.size.width * (left / QuizGame.REVEAL_MS.toFloat()).coerceIn(0f, 1f), this.size.height), cornerRadius = corner)
+        }
+    }
+}
+
 @Composable
 private fun Clock(view: QuizView, revealed: Boolean, size: Int) {
     var left by remember(view.round) { mutableStateOf(view.settings.seconds * 1000L) }
