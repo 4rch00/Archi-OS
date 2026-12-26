@@ -1,14 +1,14 @@
 <resources>
-    <string name="settings_mdb_ratings_credentials_required">Verbinden Sie MDBList im Tracking oder geben Sie einen API-Schlüssel ein, um Bewertungen abzurufen.</string>
-    <string name="settings_mdb_ratings_key_override_description">Ein API-Schlüssel überschreibt Ihr verbundenes Konto für Bewertungen. Löschen Sie es und speichern Sie es, um das verbundene Konto erneut zu verwenden.</string>
+    <string name="settings_mdb_ratings_credentials_required">Verbinde MDBList unter Tracking oder gib einen Schlüssel ein, um Bewertungen zu laden.</string>
+    <string name="settings_mdb_ratings_key_override_description">Ein Schlüssel geht deinem verbundenen Konto vor. Lösche ihn und speichere, um wieder das Konto zu nutzen.</string>
     <string name="settings_mdb_ratings_connected_account">Verbundenes Konto verwenden</string>
     <string name="tracking_source_mdblist">MDBList</string>
-    <string name="settings_mdblist_library_description">Watchlist und Ihre statischen Film- und Showlisten.</string>
+    <string name="settings_mdblist_library_description">Merkliste und deine eigenen Film- und Serienlisten.</string>
     <string name="settings_mdblist_progress_description">Angesehener Verlauf, Fortsetzungsfortschritt und Next Up ab MDBList.</string>
     <string name="library_mdblist_title">MDBList-Bibliothek</string>
-    <string name="library_mdblist_load_failed">Ihre MDBList-Bibliothek konnte nicht geladen werden</string>
-    <string name="library_mdblist_empty_title">Ihre MDBList-Bibliothek ist leer</string>
-    <string name="library_mdblist_empty_message">Fügen Sie Filme und Serien zu Ihrer Beobachtungsliste hinzu oder erstellen Sie eine statische Liste.</string>
+    <string name="library_mdblist_load_failed">Deine MDBList-Bibliothek konnte nicht geladen werden</string>
+    <string name="library_mdblist_empty_title">Deine MDBList-Bibliothek ist leer</string>
+    <string name="library_mdblist_empty_message">Setze Filme und Serien auf deine Merkliste oder erstelle eine eigene Liste.</string>
     <string name="settings_mdblist_connect">MDBList verbinden</string>
     <string name="settings_mdblist_connected_as">Verbunden als %1$s</string>
     <string name="settings_mdblist_connected_description">Gesehenen Verlauf und Wiedergabefortschritt geräteübergreifend synchronisieren</string>
@@ -19,7 +19,7 @@
     <string name="settings_mdblist_disconnect">MDBList trennen</string>
     <string name="settings_mdblist_missing_credentials">Die Verbindung MDBList ist in diesem Build nicht verfügbar.</string>
     <string name="settings_mdblist_sync_now">Jetzt synchronisieren</string>
-    <string name="settings_mdblist_visit">Besuchen Sie MDBList</string>
+    <string name="settings_mdblist_visit">MDBList öffnen</string>
     <string name="settings_mdblist_unavailable">Synchronisierung mit MDBList fehlgeschlagen. Bitte versuche es erneut.</string>
     <string name="settings_mdblist_rate_limited">Das Anforderungslimit von MDBList wurde erreicht. Die Synchronisierung wird fortgesetzt, nachdem das Limit zurückgesetzt wurde.</string>
     <string name="settings_mdblist_auth_expired">Dieser Code ist abgelaufen. Versuche es erneut, um einen neuen Code zu erhalten.</string>
@@ -49,6 +49,6 @@
     <string name="library_list_delete_failed">Liste konnte nicht gelöscht werden</string>
     <string name="library_list_link">Verbinden</string>
     <string name="library_list_friends">Freunde</string>
-    <string name="library_list_private_description">Nur Sie können diese Liste sehen.</string>
+    <string name="library_list_private_description">Nur du siehst diese Liste.</string>
     <string name="library_list_public_description">Jeder kann diese Liste sehen.</string>
 </resources>

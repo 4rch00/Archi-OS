@@ -21,9 +21,9 @@
     <string name="servers_enabled">Ermöglicht</string>
     <string name="servers_enabled_description">Diesen Server in den Startseiten-, Such- und Stream-Ergebnissen anzeigen.</string>
     <string name="servers_catalog_metadata">Addon-Metadaten verwenden</string>
-    <string name="servers_catalog_metadata_description">Titel werden mit den Details Ihrer Add-ons geöffnet und wie jeder andere Katalogtitel synchronisiert, wobei Wiedergabe- und Beobachtungsmarkierungen weiterhin an %1$s gesendet werden. Einige Titel stimmen möglicherweise nicht überein oder werden nicht abgespielt, wenn Ihre Add-Ons sie anders nummerieren oder identifizieren.</string>
+    <string name="servers_catalog_metadata_description">Titel öffnen sich mit den Angaben deiner Add-ons und werden wie alle anderen abgeglichen. Dein Stand geht weiter auch an %1$s. Manche Titel passen vielleicht nicht zusammen, wenn deine Add-ons sie anders nummerieren.</string>
     <string name="servers_import_watch_state">Überwachungsfortschritt importieren</string>
-    <string name="servers_import_watch_state_description">Fügen Sie Titel, die Sie in %1$s ansehen, zusammen mit den Markierungen für „Ansehen“ zu „Weiter ansehen“ hinzu. Die Wiedergabe wird in beiden Richtungen ab %1$s fortgesetzt.</string>
+    <string name="servers_import_watch_state_description">Zeigt Titel, die du in %1$s schaust, auch in „Weiterschauen“. Der Stand gilt hier und in %1$s.</string>
     <string name="servers_sign_in_again">Erneut anmelden</string>
     <string name="servers_remove">Server entfernen</string>
     <string name="servers_remove_confirm_title">Diesen Server entfernen?</string>
@@ -39,13 +39,13 @@
     <string name="servers_error_forbidden">Dieser Benutzer hat keinen Zugriff.</string>
     <string name="servers_error_failed">Es konnte keine Verbindung zum Server hergestellt werden.</string>
     <string name="home_empty_no_sources_title">Keine Inhaltsquellen</string>
-    <string name="home_empty_no_sources_message">Fügen Sie ein Add-on hinzu oder verbinden Sie einen Medienserver, um Kataloge auf Home anzuzeigen.</string>
+    <string name="home_empty_no_sources_message">Füge ein Add-on hinzu oder verbinde einen Medienserver, um hier Kataloge zu sehen.</string>
     <string name="servers_failure_auth">Melde dich in den Einstellungen erneut bei diesem Server an.</string>
     <string name="servers_failure_unreachable">Der Server ist nicht verfügbar.</string>
     <string name="servers_failure_not_found">Dieses Element ist auf dem Server nicht mehr verfügbar.</string>
-    <string name="search_empty_no_sources_message">Fügen Sie ein Add-on hinzu oder verbinden Sie einen Medienserver, um zu suchen.</string>
+    <string name="search_empty_no_sources_message">Füge ein Add-on hinzu oder verbinde einen Medienserver, um zu suchen.</string>
     <string name="servers_playback_failed">Die Wiedergabe vom Server konnte nicht gestartet werden.</string>
-    <string name="library_server_title_unsupported">Titel von Ihrem Medienserver können dieser Bibliothek nicht hinzugefügt werden. Aktivieren Sie hier Add-on-Metadaten für den Server verwenden, um sie zu speichern.</string>
+    <string name="library_server_title_unsupported">Titel von deinem Medienserver lassen sich dieser Bibliothek nicht hinzufügen. Schalte beim Server „Angaben aus Add-ons“ ein, um sie zu speichern.</string>
     <string name="library_source_servers">Server</string>
     <string name="library_servers_empty_title">Keine Bibliotheken ausgewählt</string>
     <string name="library_servers_empty_message">Wähle in den Einstellungen unter „Inhalte &amp; Entdecken“ und dann „Medienserver“ aus, welche Bibliotheken angezeigt werden sollen.</string>
@@ -56,7 +56,7 @@
     <string name="servers_play_method_direct_stream">Direkter Stream</string>
     <string name="servers_play_method_transcode">Transkodierung</string>
     <string name="servers_watched_failed">Der Überwachungsstatus auf dem Server konnte nicht aktualisiert werden.</string>
-    <string name="servers_resume_row">Schauen Sie weiter</string>
+    <string name="servers_resume_row">Weiterschauen</string>
     <string name="servers_failure_unsupported">Der Server unterstützt dieses Element nicht.</string>
-    <string name="servers_failure_incomplete">Ich überprüfe immer noch die Bibliothek dieses Servers. Versuchen Sie es gleich noch einmal.</string>
+    <string name="servers_failure_incomplete">Die Bibliothek dieses Servers wird noch geprüft. Versuche es gleich noch einmal.</string>
 </resources>

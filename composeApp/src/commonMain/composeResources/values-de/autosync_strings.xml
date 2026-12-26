@@ -6,7 +6,7 @@
     <string name="settings_playback_auto_sync_mode_passive">Auto-Sync-Suche: Schnell</string>
     <string name="settings_playback_auto_sync_mode_passive_description">Verwendet das erste starke Match früher. Es werden immer nur sichere Übereinstimmungen angewendet, wie bei „Truthough“.</string>
     <string name="settings_playback_auto_sync_tolerance">Auto-Sync-Toleranz: %1$s</string>
-    <string name="settings_playback_auto_sync_tolerance_description">Behalten Sie den ursprünglichen Untertitel-Timing bei, wenn die Synchronisierung ihn um nicht mehr als diesen Wert verschieben würde. Zum Ändern tippen.</string>
+    <string name="settings_playback_auto_sync_tolerance_description">Behält die ursprünglichen Untertitelzeiten, wenn der Abgleich sie höchstens so weit verschieben würde. Zum Ändern tippen.</string>
     <string name="settings_playback_auto_sync_tolerance_off">Aus</string>
     <string name="settings_playback_auto_sync_tolerance_value">%1$d ms</string>
 </resources>

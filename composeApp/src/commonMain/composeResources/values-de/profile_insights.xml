@@ -1,9 +1,9 @@
 <resources>
     <string name="compose_settings_page_profile">Profil</string>
     <string name="compose_settings_root_profile_title">Profil</string>
-    <string name="compose_settings_root_profile_description">Sehen Sie sich Aktivitäts-, Bibliotheks- und Geschmackseinblicke für das aktive Profil an</string>
+    <string name="compose_settings_root_profile_description">Was du schaust, sammelst und magst, für das aktive Profil</string>
     <string name="profile_insights_title">%1$s</string>
-    <string name="profile_insights_subtitle">Eine Momentaufnahme Ihrer Anzeigeaktivitäten und gespeicherten Inhalte</string>
+    <string name="profile_insights_subtitle">Was du schaust und gespeichert hast, auf einen Blick</string>
     <string name="profile_insights_switch_profile">Profil wechseln</string>
     <string name="profile_insights_edit_profile">Profil bearbeiten</string>
     <string name="profile_insights_section_overview">Überblick</string>
@@ -17,11 +17,11 @@
     <string name="profile_insights_stat_continue_caption">Derzeit in Bearbeitung befindliche Titel</string>
     <string name="profile_insights_stat_watched">Filme gesehen</string>
     <string name="profile_insights_stat_completed">Vollendet</string>
-    <string name="profile_insights_stat_completed_caption">Serie, die Sie bis zum Ende geschaut haben</string>
+    <string name="profile_insights_stat_completed_caption">Serien, die du zu Ende geschaut hast</string>
     <string name="profile_insights_stat_ongoing">Laufend</string>
-    <string name="profile_insights_stat_ongoing_caption">Serie, die Sie begonnen, aber noch nicht beendet haben</string>
+    <string name="profile_insights_stat_ongoing_caption">Serien, die du begonnen, aber noch nicht beendet hast</string>
     <string name="profile_insights_stat_library">Bibliothek</string>
-    <string name="profile_insights_stat_library_caption">In Ihrer Bibliothek gespeicherte Titel</string>
+    <string name="profile_insights_stat_library_caption">Titel in deiner Bibliothek</string>
     <string name="profile_insights_stat_time">Zeit ansehen</string>
     <string name="profile_insights_stat_time_caption">Ungefähre Zeit, ermittelt aus den Laufzeiten des Titels</string>
     <string name="profile_insights_stat_upcoming">Demnächst</string>
@@ -32,7 +32,7 @@
     <string name="profile_insights_hours">%1$d Std</string>
     <string name="profile_insights_minutes">%1$d Min.</string>
     <string name="profile_insights_taste_dna_title">Geschmacks-DNA</string>
-    <string name="profile_insights_taste_subtitle">Basierend auf den Genres und Inhaltstypen, die Sie gesehen haben</string>
+    <string name="profile_insights_taste_subtitle">Aus den Genres und Arten, die du gesehen hast</string>
     <string name="profile_insights_taste_empty">Lerne immer noch</string>
     <string name="profile_insights_taste_balance_title">Film- und Serienbalance</string>
     <string name="profile_insights_type_movie">Filme</string>
@@ -46,12 +46,12 @@
     <string name="profile_insights_genre_failures_single">1 Titel konnte Genres nicht laden</string>
     <string name="profile_insights_refresh">Aktualisieren</string>
     <string name="profile_insights_refreshing">Erfrischend…</string>
-    <string name="profile_insights_pull_to_refresh">Ziehen Sie nach unten, um Ihr Konto zu aktualisieren</string>
+    <string name="profile_insights_pull_to_refresh">Zieh nach unten, um dein Konto zu aktualisieren</string>
     <string name="profile_insights_updated_just_now">Gerade erst aktualisiert</string>
     <string name="profile_insights_updated_minutes">Vor %1$d Min. aktualisiert</string>
     <string name="profile_insights_updated_hours">Vor %1$d Stunden aktualisiert</string>
     <string name="profile_insights_updated_days">Vor %1$d d aktualisiert</string>
-    <string name="profile_insights_taste_balance_learning">Lernen Sie Ihren Geschmack kennen</string>
+    <string name="profile_insights_taste_balance_learning">Deinen Geschmack kennenlernen</string>
     <string name="profile_insights_taste_balance_movie">Filmneigung</string>
     <string name="profile_insights_taste_balance_series">Serienneigen</string>
     <string name="profile_insights_taste_balance_balanced">Ausgewogen</string>

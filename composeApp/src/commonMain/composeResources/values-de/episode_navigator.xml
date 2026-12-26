@@ -1,5 +1,5 @@
 <resources>
-    <string name="episode_navigator_search_hint">Suchen Sie nach Titel, Handlung oder Nummer</string>
+    <string name="episode_navigator_search_hint">Suche nach Titel, Handlung oder Nummer</string>
     <string name="episode_navigator_clear_search">Suche löschen</string>
     <string name="episode_navigator_go_to">Gehe zu</string>
     <string name="episode_navigator_sort">Sortieren</string>
@@ -8,7 +8,7 @@
     <string name="episode_navigator_go_to_title">Zur Folge springen</string>
     <string name="episode_navigator_episode_number">Episodennummer</string>
     <string name="episode_navigator_go">Gehen</string>
-    <string name="episode_navigator_go_to_help">Geben Sie eine Zahl ein oder wählen Sie unten eine aus. Unterstrichen = angesehen, umrandet = weiter oben.</string>
+    <string name="episode_navigator_go_to_help">Gib eine Nummer ein oder wähle unten eine. Unterstrichen = gesehen, umrandet = als Nächstes.</string>
     <string name="episode_navigator_out_of_range">%1$s hat Episoden %2$d–%3$d</string>
     <string name="episode_navigator_sort_title">Episoden sortieren</string>
     <string name="episode_navigator_sort_first_to_last">Folge: vom ersten bis zum letzten</string>

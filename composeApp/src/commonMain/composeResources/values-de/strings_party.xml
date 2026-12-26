@@ -9,7 +9,7 @@
     <string name="party_code_label">Parteicode</string>
     <string name="party_copy_invite">Einladung kopieren</string>
     <string name="party_invite_copied">Einladung kopiert</string>
-    <string name="party_invite_message">Nehmen Sie an meiner Nuvio-Uhrenparty mit dem Code %1$s\n%2$s teil.</string>
+    <string name="party_invite_message">Schau mit mir gemeinsam in Nuvio, mit dem Code %1$s\n%2$s</string>
     <string name="party_seats">%1$d von %2$d Sitzen</string>
     <string name="party_host">Gastgeber</string>
     <string name="party_you">Du</string>
@@ -20,7 +20,7 @@
     <string name="party_status_elsewhere">Ich schaue mir etwas anderes an</string>
     <string name="party_status_offline">Offline</string>
     <string name="party_remove_title">%1$s entfernen?</string>
-    <string name="party_remove_message">Sie können dieser Party nicht mehr beitreten.</string>
+    <string name="party_remove_message">Du kannst hier nicht mehr mitschauen.</string>
     <string name="party_leave">Party verlassen</string>
     <string name="party_end">Ende für alle</string>
     <string name="party_end_title">Die Uhrenparty beenden?</string>
@@ -44,10 +44,10 @@
     <string name="party_join_action">Verbinden</string>
     <string name="party_error_not_found">Mit diesem Code wurde keine Überwachungsgruppe gefunden.</string>
     <string name="party_error_full">Diese Uhrenparty ist voll.</string>
-    <string name="party_error_removed">Sie können dieser Uhrenparty nicht beitreten.</string>
+    <string name="party_error_removed">Du kannst hier nicht mitschauen.</string>
     <string name="party_error_ended">Diese Uhrenparty ist beendet.</string>
     <string name="party_error_rate_limited">Zu viele Versuche. Versuche es in ein paar Minuten erneut.</string>
-    <string name="party_error_network">Die Überwachungsgruppe konnte nicht erreicht werden. Überprüfen Sie Ihre Verbindung.</string>
+    <string name="party_error_network">Gemeinsames Schauen ist gerade nicht erreichbar. Prüfe deine Verbindung.</string>
     <string name="party_settings_description">Mit einem Party-Code Freunden beitreten</string>
     <string name="party_source">Quelle der Partei</string>
     <string name="party_episode_format">S%1$d E%2$d</string>
@@ -79,8 +79,8 @@
     <string name="party_chat_empty_message">Nur Personen in dieser Gruppe können den Chat sehen.</string>
     <string name="party_chat_placeholder">Nachricht</string>
     <string name="party_chat_send">Schicken</string>
-    <string name="party_chat_not_sent">Nicht gesendet. Tippen Sie, um es noch einmal zu versuchen</string>
+    <string name="party_chat_not_sent">Nicht gesendet. Tippe, um es noch einmal zu versuchen</string>
     <string name="party_chat_new_messages">Neue Nachrichten</string>
     <string name="party_companion_chatting_as">Chatten als %1$s</string>
-    <string name="party_companion_seat_left">Ihr anderes Gerät hat die Überwachungsparty verlassen.</string>
+    <string name="party_companion_seat_left">Dein anderes Gerät schaut nicht mehr mit.</string>
 </resources>
