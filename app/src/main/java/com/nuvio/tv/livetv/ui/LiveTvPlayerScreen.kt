@@ -1097,6 +1097,7 @@ fun LiveTvPlayerScreen(
                                 PanelControl.BACK -> if (archive) scrub(forward = false, repeat = 0, stepMs = 30_000L) else viewModel.playback.shiftSeekBy(-30_000)
                                 PanelControl.FORWARD -> if (archive) scrub(forward = true, repeat = 0, stepMs = 30_000L) else viewModel.playback.shiftSeekBy(30_000)
                                 PanelControl.PLAY -> viewModel.playback.togglePause()
+                                PanelControl.STOP -> { closeFull(); bannerVisible = false; onStop() }
                                 PanelControl.LIVE -> {
                                     if (playingRecording) onBack()
                                     else if (archive) current?.let { viewModel.backToLive(it) } else viewModel.playback.goLive()

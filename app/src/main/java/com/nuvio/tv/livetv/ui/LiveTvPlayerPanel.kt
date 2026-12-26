@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
@@ -75,7 +76,7 @@ internal enum class PanelMode { LIVE, CATCHUP, SHIFT }
  * the timeline, back 30, play/pause, forward 30 and the gear; the rest are kept for the keys
  * that still name them, and live in the gear panel.
  */
-internal enum class PanelControl { TIMELINE, BACK, PLAY, FORWARD, LIVE, CC, AUDIO, SIZE, SLEEP, GAME, PIN, BELL, BACKUPS, SPORTS, MORE, NEXT_EPISODE }
+internal enum class PanelControl { TIMELINE, BACK, PLAY, FORWARD, STOP, LIVE, CC, AUDIO, SIZE, SLEEP, GAME, PIN, BELL, BACKUPS, SPORTS, MORE, NEXT_EPISODE }
 
 /** Timeline: everything in wall-clock milliseconds. */
 internal data class PanelTimeline(
@@ -149,6 +150,8 @@ internal fun panelControls(mode: PanelMode, paused: Boolean, canSkip: Boolean, b
     if (transport && canSkip) add(PanelControl.BACK)
     add(PanelControl.PLAY)
     if (transport && canSkip) add(PanelControl.FORWARD)
+    // Ends the channel for good: Back leaves it running in the guide's preview.
+    add(PanelControl.STOP)
     // Sports: the game panel over the video (live table, events, stats), only while a live game is on.
     if (game) add(PanelControl.GAME)
     // Sports: pin the live game's score to the corner.
@@ -379,11 +382,12 @@ internal fun LiveTvPlayerPanel(
                         Spacer(Modifier.height(if (seekHint) 22.dp else 6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (full) {
-                                listOf(PanelControl.BACK, PanelControl.PLAY, PanelControl.FORWARD).filter { it in controls }.forEach { c ->
+                                listOf(PanelControl.BACK, PanelControl.PLAY, PanelControl.FORWARD, PanelControl.STOP).filter { it in controls }.forEach { c ->
                                     RoundButton(
                                         icon = when (c) {
                                             PanelControl.BACK -> Icons.Default.Replay30
                                             PanelControl.FORWARD -> Icons.Default.Forward30
+                                            PanelControl.STOP -> Icons.Default.Stop
                                             else -> if (paused) Icons.Default.PlayArrow else Icons.Default.Pause
                                         },
                                         focused = focused == c && !inRow,
