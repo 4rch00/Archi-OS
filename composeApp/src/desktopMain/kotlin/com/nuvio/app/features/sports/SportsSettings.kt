@@ -85,6 +85,14 @@ internal object SportsSettings {
         store.putString("enabledSports", valid.joinToString("\n"))
     }
 
+    /** Leagues switched off one by one inside a category that is on. */
+    fun hiddenLeagues(): Set<String> =
+        store.getString("hiddenLeagues").orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+    fun setHiddenLeagues(value: Set<String>) {
+        store.putString("hiddenLeagues", value.joinToString("\n"))
+    }
+
     fun reminders(): List<SportsReminder> = store.getString("reminders").orEmpty().lineSequence()
         .mapNotNull { line ->
             val p = line.split('\u001F', limit = 4)

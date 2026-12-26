@@ -140,7 +140,6 @@ internal fun SportsDesktopScreen(
     var dayIndex by remember { mutableStateOf(0) }
     var chip by remember { mutableStateOf("all") }
     var videoWindow by remember { mutableStateOf(true) }
-    var weekEvents by remember { mutableStateOf<List<SportsEvent>>(emptyList()) }
 
     LaunchedEffect(enabledSports) {
         if (sport.apiName !in enabledSports) {
@@ -188,9 +187,15 @@ internal fun SportsDesktopScreen(
     var inlinePlayerSlot by remember { mutableStateOf<Any?>(null) }
     var sportsRootBounds by remember { mutableStateOf<Rect?>(null) }
 
-    var dayEvents by remember { mutableStateOf<List<SportsEvent>>(emptyList()) }
+    var hiddenLeagues by remember { mutableStateOf(SportsSettings.hiddenLeagues()) }
+    var showCategories by remember { mutableStateOf(false) }
+    var onlySport by remember { mutableStateOf<String?>(null) }
+    /** The day's games by category, each shown as soon as it is there. */
+    var gamesBySport by remember { mutableStateOf<Map<String, List<SportsEvent>>>(emptyMap()) }
+    val dayEvents = remember(gamesBySport, enabledSports, hiddenLeagues) {
+        gamesBySport.filterKeys { it in enabledSports }.values.flatten().filter { it.leagueId !in hiddenLeagues }.distinctBy { it.id }
+    }
     var hubLoading by remember { mutableStateOf(false) }
-    var hubErrors by remember { mutableStateOf<List<String>>(emptyList()) }
 
     var league by remember { mutableStateOf<CuratedLeague?>(null) }
     var leaguePage by remember { mutableStateOf<LeaguePageData?>(null) }
@@ -244,39 +249,36 @@ internal fun SportsDesktopScreen(
 
     LaunchedEffect(Unit) { SportsDvrScheduler.start() }
 
+    suspend fun loadGames() {
+        hubLoading = true
+        val date = LocalDate.now().plusDays(dayIndex.toLong()).toString()
+        kotlinx.coroutines.coroutineScope {
+            visibleSports.forEach { own ->
+                launch {
+                    runCatching { SportsRepository.eventsForDay(own.apiName, date) }
+                        .onSuccess { found -> gamesBySport = gamesBySport + (own.apiName to found) }
+                }
+            }
+        }
+        hubLoading = false
+    }
+
     fun refreshHub() {
-        scope.launch {
-            hubLoading = true
-            hubErrors = emptyList()
-            val date = LocalDate.now().plusDays(dayIndex.toLong()).toString()
-            runCatching { SportsRepository.eventsForDay(sport.apiName, date) }
-                .onSuccess { dayEvents = it }
-                .onFailure { hubErrors = listOf(it.message ?: "Could not load today's matches.") }
-            hubLoading = false
-        }
+        scope.launch { loadGames() }
     }
 
-    LaunchedEffect(sport, dayIndex) { refreshHub() }
-
-    LaunchedEffect(sport) {
-        weekEvents = emptyList()
-        val collected = mutableListOf<SportsEvent>()
-        for (offset in 1..3) {
-            runCatching {
-                SportsRepository.eventsForDay(
-                    sport.apiName,
-                    LocalDate.now().plusDays(offset.toLong()).toString(),
-                )
-            }.getOrNull()?.let { collected += it }
-            weekEvents = collected.toList()
-        }
-    }
-
-    LaunchedEffect(autoRefreshMinutes, sport) {
-        if (autoRefreshMinutes <= 0) return@LaunchedEffect
+    LaunchedEffect(enabledSports, dayIndex) {
+        gamesBySport = emptyMap()
+        loadGames()
+        // Scores move while something is on; otherwise as often as chosen in the settings.
         while (true) {
-            kotlinx.coroutines.delay(autoRefreshMinutes * 60_000L)
-            refreshHub()
+            val live = dayIndex == 0 && gamesBySport.values.any { games -> games.any { it.isLive } }
+            if (!live && autoRefreshMinutes <= 0) {
+                delay(5 * 60_000L)
+                continue
+            }
+            delay(if (live) 60_000L else autoRefreshMinutes * 60_000L)
+            if (mode == SportsMode.HUB) loadGames()
         }
     }
 
@@ -295,17 +297,6 @@ internal fun SportsDesktopScreen(
             delay(60_000)
             eventData = runCatching { SportsRepository.eventPage(current.id) }
                 .getOrElse { EventPageData() }
-        }
-    }
-
-    LaunchedEffect(eventData?.event?.id, gameChannels.isNotEmpty()) {
-        val current = eventData?.event ?: return@LaunchedEffect
-        if (current.isLive) {
-            val matches = withContext(Dispatchers.Default) {
-                matchSportsChannels(current, gameChannels, iptvPrograms, System.currentTimeMillis(), limit = EventChannelLimit)
-            }
-            // A channel of this game that is already playing goes on.
-            if (matches.none { it.key == inlineChannel?.key }) inlineChannel = matches.firstOrNull()
         }
     }
 
@@ -422,42 +413,6 @@ internal fun SportsDesktopScreen(
     Box(Modifier.fillMaxSize().onGloballyPositioned { sportsRootBounds = it.boundsInRoot() }) {
     Surface(color = SportsBackground, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
-            SportsTopBar(
-                chip = if (mode == SportsMode.LISTINGS) "guide" else chip,
-                liveCount = dayEvents.count { it.isLive },
-                videoWindow = videoWindow,
-                onChip = { selected ->
-                    mode = SportsMode.HUB
-                    chip = selected
-                    myTeamsOnly = selected == "my"
-                },
-                onToggleVideo = { videoWindow = !videoWindow },
-                onSettings = { showSettings = true },
-                onWatchGuide = { mode = SportsMode.LISTINGS },
-                onBack = onBack,
-            )
-
-            // A game's page needs the height for its picture.
-            val gameOpen = mode == SportsMode.EVENT && multi == null && teamQuery.isBlank()
-            if (!gameOpen) Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                IconButton(onClick = { openMultiview() }) {
-                    Icon(
-                        imageVector = Icons.Filled.GridView,
-                        contentDescription = "Multiview",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            if (!gameOpen) SportsSearchBar(
-                query = teamQuery,
-                onQuery = { teamQuery = it },
-            )
-
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 if (multi != null) {
                     LiveMultiview(
@@ -482,34 +437,18 @@ internal fun SportsDesktopScreen(
                     )
                 } else {
                     when (mode) {
-                    SportsMode.HUB -> HubPane(
-                        sport = sport,
-                        sports = visibleSports,
-                        dayIndex = dayIndex,
+                    SportsMode.HUB -> GamesPane(
+                        day = dayIndex,
                         onDay = { dayIndex = it },
-                        onSport = { sport = it },
-                        chip = chip,
+                        sports = visibleSports,
+                        selected = onlySport?.takeIf { it in enabledSports },
+                        onSelect = { onlySport = it },
                         events = dayEvents,
-                        weekEvents = weekEvents,
                         loading = hubLoading,
-                        errors = hubErrors,
-                        pins = pins,
-                        channels = iptvChannels,
-                        programs = iptvPrograms,
-                        videoWindow = videoWindow,
                         hideScores = hideScores,
-                        onRefresh = ::refreshHub,
-                        onChooseLeagues = { chip = "tables" },
-                        onOpenLeague = ::openLeague,
-                        onOpenTeam = ::openTeam,
-                        onOpenEvent = ::openEvent,
-                        onWatch = onWatch,
-                        inlineChannel = inlineChannel,
-                        hideVideo = showSettings,
-                        // The game's own page has its channels beside it and the picture below.
-                        onPlayGame = { openEvent(it.id) },
-                        onPlayChannel = { inlineChannel = it },
-                        inlinePlayer = inlinePlayer,
+                        onOpen = ::openEvent,
+                        onCategories = { showCategories = true },
+                        onSettings = { showSettings = true },
                     )
 
                     SportsMode.LEAGUE -> LeaguePane(
@@ -702,9 +641,28 @@ internal fun SportsDesktopScreen(
 
     // The video windows sit above Compose, so they hide while a dialog is open over them.
     CoverNativeVideo(
-        covering = showSettings || channelFixEvent != null || recordEvent != null ||
+        covering = showSettings || showCategories || channelFixEvent != null || recordEvent != null ||
             dueReminder != null || switchCountdown != null,
     )
+    if (showCategories) {
+        SportsCategoriesDialog(
+            enabled = enabledSports,
+            hiddenLeagues = hiddenLeagues,
+            onSport = { name, on ->
+                // One stays on; an empty page would only look broken.
+                val next = if (on) enabledSports + name else enabledSports - name
+                if (next.isNotEmpty()) {
+                    enabledSports = next
+                    SportsSettings.setEnabledSports(next)
+                }
+            },
+            onLeague = { id, on ->
+                hiddenLeagues = if (on) hiddenLeagues - id else hiddenLeagues + id
+                SportsSettings.setHiddenLeagues(hiddenLeagues)
+            },
+            onDismiss = { showCategories = false },
+        )
+    }
     if (showSettings) {
         SportsSettingsDialog(
             hideScores = hideScores,
@@ -736,7 +694,7 @@ internal fun SportsDesktopScreen(
         while (true) {
             delay(15_000)
             val now = System.currentTimeMillis()
-            val knownEvents = (dayEvents + weekEvents + listOfNotNull(eventData?.event)).distinctBy { it.id }
+            val knownEvents = (dayEvents + listOfNotNull(eventData?.event)).distinctBy { it.id }
             reminders.firstOrNull { reminder ->
                 reminder.eventId !in handledReminderIds && now >= reminder.startMs - 15 * 60_000L &&
                     now < reminder.startMs + 10 * 60_000L
@@ -813,7 +771,7 @@ internal fun SportsDesktopScreen(
         )
     }
     dueReminder?.let { reminder ->
-        val event = (dayEvents + weekEvents + listOfNotNull(eventData?.event)).firstOrNull { it.id == reminder.eventId }
+        val event = (dayEvents + listOfNotNull(eventData?.event)).firstOrNull { it.id == reminder.eventId }
         AlertDialog(
             onDismissRequest = { dueReminder = null },
             title = { Text("Game reminder") },
@@ -2026,7 +1984,7 @@ private fun TeamBand(
 }
 
 @Composable
-private fun TeamMark(name: String?, badge: String?, color: Color, size: Dp) {
+internal fun TeamMark(name: String?, badge: String?, color: Color, size: Dp) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         if (badge.isNullOrBlank()) {
             Box(
@@ -3119,44 +3077,6 @@ internal fun EventPane(
                 EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
                     onToggleReminder, onToggleAutoSwitch, onRecord, onCancelRecord)
                 recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
-                val hasLeft = data != null && (data.stats.isNotEmpty() || data.quarters.isNotEmpty())
-                val hasRight = data != null && (data.scoring.isNotEmpty() || data.leaders.isNotEmpty())
-                if (data != null && (hasLeft || hasRight)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (hasLeft) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (data.stats.isNotEmpty()) {
-                                    SectionHeader("TEAM STATS", "${data.stats.size}")
-                                    TeamStatsPanel(event, data.stats)
-                                }
-                                if (data.quarters.isNotEmpty()) {
-                                    SectionHeader("BY QUARTER", "${data.quarters.size}")
-                                    QuarterTable(event, data.quarters)
-                                }
-                            }
-                        }
-                        if (hasRight) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (data.scoring.isNotEmpty()) {
-                                    SectionHeader("LATEST SCORING", "${data.scoring.size}")
-                                    ScoringPanel(data.scoring.takeLast(4).reversed())
-                                }
-                                if (data.leaders.isNotEmpty()) {
-                                    SectionHeader("TOP PERFORMERS", "${data.leaders.size}")
-                                    if (data.leaders.any { it.value != null || it.photoUrl != null }) {
-                                        TopPlayersPanel(data.leaders, data.standouts, event, onOpenTeam)
-                                    } else {
-                                        LeadersPanel(data.leaders.take(4))
-                                    }
-                                }
-                            }
-                        } else {
-                            // Keep stats in the left half; full-width rows put values
-                            // too far from their labels to read.
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
                 if (event?.isFinished == true) {
                     SectionHeader("HIGHLIGHTS", "${highlights.size}")
                     HighlightsPanel(highlights, highlightsLoading, onPlayHighlight)
@@ -3184,28 +3104,6 @@ internal fun EventPane(
                 EventGameActions(event, channels, reminder, recordingRequest, isRecording, remindersAutoSwitch,
                     onToggleReminder, onToggleAutoSwitch, onRecord, onCancelRecord)
                 recordingMessage?.let { Text(it, color = SportsMuted, fontSize = 11.sp) }
-                if (data != null) {
-                    if (data.quarters.isNotEmpty()) {
-                        SectionHeader("BY QUARTER", "${data.quarters.size}")
-                        QuarterTable(event, data.quarters)
-                    }
-                    if (data.stats.isNotEmpty()) {
-                        SectionHeader("TEAM STATS", "${data.stats.size}")
-                        TeamStatsPanel(event, data.stats)
-                    }
-                    if (data.scoring.isNotEmpty()) {
-                        SectionHeader("LATEST SCORING", "${data.scoring.size}")
-                        ScoringPanel(data.scoring.takeLast(4).reversed())
-                    }
-                    if (data.leaders.isNotEmpty()) {
-                        SectionHeader("TOP PERFORMERS", "${data.leaders.size}")
-                        if (data.leaders.any { it.value != null || it.photoUrl != null }) {
-                            TopPlayersPanel(data.leaders, data.standouts, event, onOpenTeam)
-                        } else {
-                            LeadersPanel(data.leaders.take(4))
-                        }
-                    }
-                }
                 if (event?.isFinished == true) {
                     SectionHeader("HIGHLIGHTS", "${highlights.size}")
                     HighlightsPanel(highlights, highlightsLoading, onPlayHighlight)

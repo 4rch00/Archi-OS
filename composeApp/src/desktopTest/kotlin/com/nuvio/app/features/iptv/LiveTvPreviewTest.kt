@@ -200,4 +200,21 @@ class LiveTvPreviewTest {
             onFixChannel = {}, onRecord = {}, onCancelRecord = {}, onPlayGame = {}, onBack = {}, onOpenTeam = {},
         ) { _, modifier -> Box(modifier.background(Color(0xFF1D3A4A))) }
     }
+
+    @Test
+    fun gamesOfTheDay() {
+        fun game(id: String, sport: String, league: String, home: String, away: String, state: String, status: String? = null, a: Int? = null, b: Int? = null, minutes: Long = 60) =
+            SportsEvent(id, leagueId = league, leagueName = league, sport = sport, title = "$home v $away", homeTeam = home, awayTeam = away, homeScore = a, awayScore = b,
+                status = status, state = state, timestamp = java.time.Instant.ofEpochMilli(now + minutes * 60_000).toString())
+        val games = listOf(
+            game("1", "Soccer", "4328", "Red Town", "Blue City", "in", "63'", 2, 1), game("2", "Soccer", "4328", "Harbour FC", "Old Mill", "in", "HT", 0, 0),
+            game("3", "Basketball", "nba", "River Hawks", "Night Owls", "in", "Q3 4:12", 71, 68),
+            game("4", "Soccer", "4331", "Green Valley", "Stone Bridge", "pre"), game("5", "Soccer", "4331", "North End", "Lakeside", "pre", minutes = 120),
+            game("6", "Soccer", "4331", "West Park", "East Gate", "pre", minutes = 180), game("7", "Ice Hockey", "nhl", "Polar Kings", "Ice Wolves", "pre", minutes = 200),
+            game("8", "Soccer", "4328", "Hilltop", "Seaside", "post", null, 3, 0, -200), game("9", "Soccer", "4328", "Kingsway", "Brookfield", "post", null, 1, 1, -200),
+        )
+        draw("sports-games") {
+            com.nuvio.app.features.sports.GamesPane(0, {}, com.nuvio.app.features.sports.SportsCatalog.sports, null, {}, games, false, false, {}, {}, {})
+        }
+    }
 }
