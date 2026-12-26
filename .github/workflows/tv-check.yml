@@ -67,7 +67,15 @@ jobs:
           fi
           cp local.properties local.dev.properties
 
+      # Robolectric fetches Android itself while testing; Maven Central often answers "too many requests".
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric
+
       - name: Test
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.id=google-mirror -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           chmod +x gradlew
           ./gradlew :app:testFullDebugUnitTest --tests "com.nuvio.tv.games.*" --tests "*RecoverableStoreTest" --tests "*Sports*Test" --tests "*SideMenu*" --continue
