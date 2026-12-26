@@ -462,8 +462,7 @@ LaunchedEffect(IptvSession.loadCount) {
         visibleChannels.firstOrNull()?.key
     }
 }
-if (selectedMovieKey !in visibleMovies.map {
-    it.key }) {
+if (visibleMovies.none { it.key == selectedMovieKey }) {
     selectedMovieKey = visibleMovies.firstOrNull()?.key
 }
 recordings = IptvRecorder.recordings()
@@ -472,8 +471,10 @@ LaunchedEffect(Unit) {
     var wasRecording = IptvRecorder.recording
     while (true) {
         delay(1_000)
-        now = System.currentTimeMillis()
         val isRecording = IptvRecorder.recording
+        // Every second only while the recording time runs; otherwise the page rests.
+        val time = System.currentTimeMillis()
+        if (isRecording || time - now >= 10_000L) now = time
         if (wasRecording && !isRecording) recordings = IptvRecorder.recordings()
         wasRecording = isRecording
     }
@@ -523,10 +524,8 @@ shiftedPrograms[channel.key]
 ?.takeIf {
     it.isNotBlank() }
 ?: channel.name
-val selected = visibleChannels.firstOrNull {
-    it.key == selectedKey }
-val selectedMovie = visibleMovies.firstOrNull {
-    it.key == selectedMovieKey }
+val selected = remember(visibleChannels, selectedKey) { visibleChannels.firstOrNull { it.key == selectedKey } }
+val selectedMovie = remember(visibleMovies, selectedMovieKey) { visibleMovies.firstOrNull { it.key == selectedMovieKey } }
 val programs = selected?.let {
     shiftedPrograms[it.key] }.orEmpty()
 val currentProgram = programs.firstOrNull {
@@ -843,14 +842,16 @@ fun moveGroup(from: String, to: String) {
     }
 }
 /** The left column, the same in Live TV and in the guide. */
-val browserItems = playlistRailItems(
-    groups = channelGroups,
-    sourceGroups = sourceGroups,
-    groupCounts = if (onDemand) emptyMap() else groupCounts,
-    groupCountsBySource = groupCountsBySource,
-    // The column opens a source as a step of its own, so nothing is folded away.
-    collapsedSources = emptyList(),
-)
+val browserItems = remember(channelGroups, sourceGroups, onDemand, groupCounts, groupCountsBySource) {
+    playlistRailItems(
+        groups = channelGroups,
+        sourceGroups = sourceGroups,
+        groupCounts = if (onDemand) emptyMap() else groupCounts,
+        groupCountsBySource = groupCountsBySource,
+        // The column opens a source as a step of its own, so nothing is folded away.
+        collapsedSources = emptyList(),
+    )
+}
 fun goTab(tab: String) {
     activeTab = tab
     if (tab == "guide" || tab == "live") onDemand = false

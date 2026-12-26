@@ -345,17 +345,15 @@ internal fun SportsDesktopScreen(
     }
 
     fun playGame(event: SportsEvent) {
-        val channel = matchSportsChannels(
-            event = event,
-            channels = gameChannels,
-            programs = iptvPrograms,
-            now = System.currentTimeMillis(),
-            limit = 1,
-        ).firstOrNull()
-        if (channel != null) {
-            inlineChannel = channel
-        } else {
-            onWatch(bestSportsWatchQuery(event, gameChannels, iptvPrograms))
+        scope.launch {
+            val channel = withContext(Dispatchers.Default) {
+                matchSportsChannels(event, gameChannels, iptvPrograms, System.currentTimeMillis(), limit = 1).firstOrNull()
+            }
+            if (channel != null) {
+                inlineChannel = channel
+            } else {
+                onWatch(withContext(Dispatchers.Default) { bestSportsWatchQuery(event, gameChannels, iptvPrograms) })
+            }
         }
     }
 
@@ -809,7 +807,7 @@ internal fun SportsDesktopScreen(
     recordEvent?.let { event ->
         SportsRecordDialog(
             event = event,
-            channels = matchSportsChannels(event, gameChannels, iptvPrograms) + gameChannels,
+            channels = remember(event.id, gameChannels) { matchSportsChannels(event, gameChannels, iptvPrograms) + gameChannels },
             onSchedule = { channel, minutes -> SportsDvrScheduler.schedule(event, channel, minutes) },
             onDismiss = { recordEvent = null },
         )
@@ -1283,8 +1281,9 @@ private fun SportsSidePanel(
     inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
 ) {
     val now = rememberNow()
-    val matched = remember(spotlight?.id, channels, programs, now / 30_000L) {
-        spotlight?.let { matchSportsChannels(it, channels, programs, now) }.orEmpty()
+    // Looking through every channel happens beside the page, never while it is drawn.
+    val matched by androidx.compose.runtime.produceState(emptyList<LiveChannel>(), spotlight?.id, channels, programs, now / 60_000L) {
+        value = withContext(Dispatchers.Default) { spotlight?.let { matchSportsChannels(it, channels, programs, now) }.orEmpty() }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
@@ -1844,6 +1843,11 @@ private fun EventGrid(
     onWatch: (SportsEvent) -> Unit,
     onOpen: (String) -> Unit,
 ) {
+    // Which live games have a channel. Until that is known a card offers to watch.
+    val live = events.filter { it.isLive }
+    val without by androidx.compose.runtime.produceState(emptySet<String>(), live.map { it.id }, channels, programs, now / 300_000L) {
+        value = withContext(Dispatchers.Default) { live.filter { matchSportsChannels(it, channels, programs, now, limit = 1).isEmpty() }.mapTo(HashSet()) { it.id } }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = (maxWidth / 420.dp).toInt().coerceIn(2, 4)
         val cardWidth = ((maxWidth - 10.dp * (columns - 1)) / columns).coerceAtMost(520.dp)
@@ -1858,7 +1862,7 @@ private fun EventGrid(
                             event = event,
                             hideScores = hideScores,
                             now = now,
-                            hasChannelMatch = !event.isLive || matchSportsChannels(event, channels, programs, now).isNotEmpty(),
+                            hasChannelMatch = event.id !in without,
                             modifier = Modifier.width(cardWidth),
                             onWatch = { onWatch(event) },
                             onClick = { onOpen(event.id) },

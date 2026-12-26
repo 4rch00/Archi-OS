@@ -182,9 +182,20 @@ private fun leagueTerms(leagueName: String?, sport: String?): List<String> {
     return (mapped + words + generic).distinct()
 }
 
+private val Marks = Regex("\\p{M}+")
+private val NotPlain = Regex("[^a-z0-9]+")
+
+/** The same channel names and programmes are compared with every game, so each text is prepared once. */
+private val prepared = java.util.concurrent.ConcurrentHashMap<String, String>()
+
 private fun normalise(value: String): String {
-    var out = Normalizer.normalize(value.lowercase(Locale.US), Normalizer.Form.NFD)
-    out = out.replace(Regex("\\p{M}+"), "")
-    out = out.replace(Regex("[^a-z0-9]+"), " ")
-    return out.trim()
+    if (value.isEmpty()) return ""
+    prepared[value]?.let { return it }
+    val lower = value.lowercase(Locale.US)
+    // Taking accents off is the slow part, and most names have none.
+    val plain = if (lower.all { it.code < 128 }) lower else Normalizer.normalize(lower, Normalizer.Form.NFD).replace(Marks, "")
+    val out = plain.replace(NotPlain, " ").trim()
+    if (prepared.size > 150_000) prepared.clear()
+    prepared[value] = out
+    return out
 }

@@ -33,7 +33,17 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
         private val Quality = Regex("""^\s*[(\[]?(4K|UHD|FHD|HD|SD)[)\]]?\s*[:|\-]\s*""", RegexOption.IGNORE_CASE)
         private val Words = Regex("""[^\p{L}]+""")
 
+        // Asked again on every update, always about the same few hundred channels.
+        private val known = java.util.concurrent.ConcurrentHashMap<String, SportsLanguage>()
+
         fun of(channel: LiveChannel): SportsLanguage {
+            val key = channel.name + "\n" + channel.group + "\n" + channel.sourceName
+            known[key]?.let { return it }
+            if (known.size > 4_000) known.clear()
+            return read(channel).also { known[key] = it }
+        }
+
+        private fun read(channel: LiveChannel): SportsLanguage {
             val name = channel.name.replace(Quality, "")
             // The channel's own mark says more than its group, and that more than the source.
             return marked(name) ?: named(name) ?: worded(name) ?: marked(channel.group) ?: worded(channel.group)
