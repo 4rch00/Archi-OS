@@ -20,6 +20,8 @@ import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.addPlatformDecoders
 import com.nuvio.app.core.ui.configurePlatformImageLoader
 import com.nuvio.app.core.ui.desktopUiScaleForWindow
+import com.nuvio.app.core.ui.PosterCacheStrategy
+import com.nuvio.app.core.ui.imageHttpClient
 import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.navigation.AppRoute
@@ -87,7 +89,8 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
                     add(SvgDecoder.Factory())
                     add(
                         coil3.network.ktor3.KtorNetworkFetcherFactory(
-                            cacheStrategy = { coil3.network.cachecontrol.CacheControlCacheStrategy() },
+                            httpClient = ::imageHttpClient,
+                            cacheStrategy = { PosterCacheStrategy() },
                         ),
                     )
                 }

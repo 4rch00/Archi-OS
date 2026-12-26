@@ -1,38 +1,50 @@
 package com.nuvio.app.features.home
 
-import com.nuvio.app.features.addons.ManagedAddon
-import com.nuvio.app.features.addons.AddonRepository
-import com.nuvio.app.features.addons.enabledAddons
-import com.nuvio.app.features.catalog.CatalogTarget
-import com.nuvio.app.features.catalog.CatalogPage
-import com.nuvio.app.features.catalog.fetchCatalogPage
-import com.nuvio.app.features.catalog.mergeCatalogItems
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.reapplyCustomPosterUrls
 import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.catalog.fetchCatalogPage
+import com.nuvio.app.features.catalog.mergeCatalogItems
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.CollectionSource
 import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.collection.findCollectionCatalog
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.isDesktop
+import kotlin.math.absoluteValue
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.math.absoluteValue
-import kotlin.random.Random
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 
 object HomeRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -49,6 +61,7 @@ object HomeRepository {
     private var collectionHeroRequestKey: String? = null
     private var lastPublishedCatalogHeroEmpty: Boolean = true
     private var lastErrorMessage: String? = null
+    private var loadedAt: Map<String, TimeMark> = emptyMap()
 
     fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
         val activeAddons = addons.enabledAddons()
@@ -84,58 +97,74 @@ object HomeRepository {
         activeJob?.cancel()
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         activeJob = scope.launch {
-            val prioritizedRequests = prioritizeDefinitions(
-                definitions = requests,
-                snapshot = HomeCatalogSettingsRepository.snapshot(),
-            )
-            val loadedSections = linkedMapOf<String, HomeCatalogSection>().apply {
-                putAll(cachedSections)
+            val profileId = ProfileRepository.activeProfileId
+            val settings = HomeCatalogSettingsRepository.snapshot()
+            val ordered = prioritizeDefinitions(definitions = requests, snapshot = settings)
+            if (cachedSections.isEmpty() && restoreRemembered(profileId, requests)) {
+                publishCurrentState(isLoading = true, requestKey = requestKey)
             }
-            var firstErrorMessage: String? = null
-            var batchIndex = 0
 
-            prioritizedRequests.chunked(HOME_CATALOG_FETCH_BATCH_SIZE).forEach { batch ->
-                if (activeRequestKey != requestKey) return@launch
-                val results = batch.map { request ->
-                    async {
-                        request to runCatching {
-                            request.toSection(forceRefresh = force)
+            // Rows that were loaded a moment ago stay as they are when another add-on answers.
+            val pending = ordered.filter { force || !isFresh(it.cacheKey) }
+            val lock = Mutex()
+            val changes = MutableStateFlow(0)
+            var firstErrorMessage: String? = null
+
+            suspend fun store(request: HomeCatalogDefinition, load: suspend () -> HomeCatalogSection) {
+                val result = runCatching { load() }
+                (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+                lock.withLock {
+                    if (activeRequestKey != requestKey) return
+                    result.onSuccess { section ->
+                        cachedSections = cachedSections + (request.cacheKey to section)
+                        loadedAt = loadedAt + (request.cacheKey to TimeSource.Monotonic.markNow())
+                    }.onFailure { error ->
+                        firstErrorMessage = firstErrorMessage ?: error.message
+                        lastErrorMessage = firstErrorMessage
+                    }
+                }
+                changes.update { it + 1 }
+            }
+
+            // Every row appears as soon as it is there, a slow add-on holds up nobody else.
+            val publisher = launch {
+                changes.collect { count ->
+                    if (count == 0) return@collect
+                    publishCurrentState(isLoading = true, requestKey = requestKey)
+                    delay(HOME_PUBLISH_PAUSE_MS)
+                }
+            }
+            val permits = Semaphore(HOME_CATALOG_PARALLEL_REQUESTS)
+            coroutineScope {
+                pending.forEach { request ->
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        permits.withPermit { store(request) { request.toSection(forceRefresh = force) } }
+                    }
+                }
+            }
+            if (isDesktop) {
+                // The wide rows of the desktop are filled up afterwards, row by row.
+                val morePermits = Semaphore(HOME_MORE_PARALLEL_REQUESTS)
+                coroutineScope {
+                    pending.forEach { request ->
+                        val section = cachedSections[request.cacheKey] ?: return@forEach
+                        if (!section.hasMore || request.serverConnectionId != null) return@forEach
+                        launch(start = CoroutineStart.UNDISPATCHED) {
+                            morePermits.withPermit { store(request) { request.fillUp(section, force) } }
                         }
                     }
-                }.awaitAll()
-
-                if (activeRequestKey != requestKey) return@launch
-
-                results.mapNotNull { (request, result) ->
-                    result.getOrNull()?.let { section -> request.cacheKey to section }
-                }.forEach { (cacheKey, section) ->
-                    loadedSections[cacheKey] = section
                 }
-                if (firstErrorMessage == null) {
-                    firstErrorMessage = results.firstNotNullOfOrNull { (_, result) ->
-                        result.exceptionOrNull()?.message
-                    }
-                }
-                cachedSections = loadedSections.toMap()
-                lastErrorMessage = firstErrorMessage
-                if (batchIndex == 0 || (batchIndex + 1) % HOME_CATALOG_PUBLISH_INTERVAL == 0) {
-                    publishCurrentState(
-                        isLoading = true,
-                        requestKey = requestKey,
-                    )
-                }
-                batchIndex++
             }
-
+            publisher.cancelAndJoin()
             if (activeRequestKey != requestKey) return@launch
 
-            cachedSections = loadedSections.toMap()
             lastErrorMessage = firstErrorMessage
             activeRequestKey = null
             publishCurrentState(
                 isLoading = false,
                 requestKey = requestKey,
             )
+            if (pending.isNotEmpty()) remember(profileId, ordered)
             ensureCollectionHeroFallback(
                 addons = activeAddons,
                 forceRefresh = force,
@@ -143,6 +172,89 @@ object HomeRepository {
                 requestKey = requestKey,
             )
         }
+    }
+
+    private fun isFresh(cacheKey: String): Boolean =
+        cacheKey in cachedSections && loadedAt[cacheKey]?.let { it.elapsedNow() < HOME_ROW_FRESH } == true
+
+    private fun restoreRemembered(profileId: Int, definitions: List<HomeCatalogDefinition>): Boolean {
+        val home = HomeMemory.load(profileId) ?: return false
+        val rows = home.rows.associateBy(RememberedRow::key)
+        cachedSections = definitions.mapNotNull { definition ->
+            val row = rows[definition.key] ?: return@mapNotNull null
+            definition.cacheKey to definition.section(row.items, row.availableItemCount, row.hasMore)
+        }.toMap()
+        if (cachedSections.isEmpty()) return false
+        if (home.hero.isNotEmpty()) _uiState.update { it.copy(heroItems = home.hero) }
+        return true
+    }
+
+    /** The banner for the next start is drawn now: always a new one, and nothing jumps while loading. */
+    private fun remember(profileId: Int, ordered: List<HomeCatalogDefinition>) {
+        val snapshot = HomeCatalogSettingsRepository.snapshot()
+        HomeMemory.save(
+            profileId,
+            RememberedHome(
+                rows = ordered.mapNotNull { definition ->
+                    val section = cachedSections[definition.cacheKey]?.takeIf { it.items.isNotEmpty() }
+                        ?: return@mapNotNull null
+                    RememberedRow(definition.key, section.items, section.availableItemCount, section.hasMore)
+                },
+                hero = heroPool(snapshot).shuffled().take(HOME_HERO_ITEM_LIMIT),
+            ),
+        )
+    }
+
+    private fun HomeCatalogDefinition.section(
+        items: List<MetaPreview>,
+        availableItemCount: Int,
+        hasMore: Boolean,
+    ): HomeCatalogSection = HomeCatalogSection(
+        key = key,
+        title = defaultTitle,
+        subtitle = addonName,
+        addonName = addonName,
+        target = serverConnectionId?.let { connectionId -> CatalogTarget.Server(connectionId, catalogId, type) }
+            ?: CatalogTarget.Addon(
+                manifestUrl = manifestUrl,
+                contentType = type,
+                catalogId = catalogId,
+                supportsPagination = supportsPagination,
+            ),
+        items = items,
+        availableItemCount = availableItemCount,
+        hasMore = hasMore,
+    )
+
+    private fun heroPool(snapshot: HomeCatalogSettingsSnapshot): List<MetaPreview> {
+        if (!snapshot.heroEnabled) return emptyList()
+        val todayIsoDate = if (snapshot.hideUnreleasedContent) CurrentDateProvider.todayIsoDate() else null
+        val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
+        return currentDefinitions
+            .filter { definition -> snapshot.preferences[definition.key]?.heroSourceEnabled != false }
+            .mapNotNull { definition -> cachedSections[definition.cacheKey] }
+            .flatMap { section ->
+                val shown = section.copy(items = section.items.reapplyCustomPosterUrls(pattern))
+                (if (todayIsoDate == null) shown else shown.filterReleasedItems(todayIsoDate)).items
+            }
+            .distinctBy { item -> "${item.type}:${item.id}" }
+    }
+
+    /** Titles that are already on show stay, only gaps are filled. */
+    private fun heroItems(
+        snapshot: HomeCatalogSettingsSnapshot,
+        requestKey: String?,
+        isLoading: Boolean,
+    ): List<MetaPreview> {
+        val pool = heroPool(snapshot)
+        if (pool.isEmpty()) return emptyList()
+        val byKey = pool.associateBy(MetaPreview::stableKey)
+        val kept = _uiState.value.heroItems.mapNotNull { shown ->
+            byKey[shown.stableKey()] ?: shown.takeIf { isLoading }
+        }
+        if (kept.size >= HOME_HERO_ITEM_LIMIT) return kept
+        val random = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
+        return (kept + pool.shuffled(random)).distinctBy(MetaPreview::stableKey).take(HOME_HERO_ITEM_LIMIT)
     }
 
     fun applyCurrentSettings() {
@@ -171,6 +283,7 @@ object HomeRepository {
         collectionHeroRequestKey = null
         lastPublishedCatalogHeroEmpty = true
         lastErrorMessage = null
+        loadedAt = emptyMap()
         _uiState.value = HomeUiState()
     }
 
@@ -205,19 +318,7 @@ object HomeRepository {
                 )
             }
 
-        val catalogHeroItems = if (snapshot.heroEnabled) {
-            val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
-                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
-                .map { section -> section.withPosterOverlay().withReleaseFilter() }
-                .flatMap { section -> section.items }
-                .distinctBy { item -> "${item.type}:${item.id}" }
-                .shuffled(heroRandom)
-                .take(HOME_HERO_ITEM_LIMIT)
-        } else {
-            emptyList()
-        }
+        val catalogHeroItems = if (snapshot.heroEnabled) heroItems(snapshot, requestKey, isLoading) else emptyList()
         lastPublishedCatalogHeroEmpty = snapshot.heroEnabled && catalogHeroItems.isEmpty()
         val heroItems = if (snapshot.heroEnabled) {
             catalogHeroItems.ifEmpty { cachedCollectionHeroItems }
@@ -235,62 +336,36 @@ object HomeRepository {
     }
 
     private suspend fun HomeCatalogDefinition.toSection(forceRefresh: Boolean): HomeCatalogSection {
-        serverConnectionId?.let { connectionId -> return toServerSection(connectionId) }
-        CustomPosterUrlRepository.ensureLoaded()
-        val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
-        val page = if (isDesktop) {
-            fetchDesktopHomePreview(forceRefresh)
-        } else {
-            fetchCatalogPage(
-                manifestUrl = manifestUrl,
-                type = type,
-                catalogId = catalogId,
-                maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT,
-                forceRefresh = forceRefresh,
-            )
+        serverConnectionId?.let { connectionId ->
+            val target = CatalogTarget.Server(connectionId, catalogId, type)
+            val page = ServerCatalog.page(target, skip = 0, limit = HOME_CATALOG_PREVIEW_FETCH_LIMIT)
+            return section(page.items, page.rawItemCount, hasMore = page.nextSkip != null)
         }
-        val items = if (pattern.isNotBlank()) page.items.withCustomPosterUrls(pattern) else page.items
-        if (items.isEmpty()) {
-            return HomeCatalogSection(
-                key = key,
-                title = defaultTitle,
-                subtitle = addonName,
-                addonName = addonName,
-                target = CatalogTarget.Addon(
-                    manifestUrl = manifestUrl,
-                    contentType = type,
-                    catalogId = catalogId,
-                    supportsPagination = supportsPagination,
-                ),
-                items = emptyList(),
-                availableItemCount = 0,
-                hasMore = false,
-            )
-        }
-
-        return HomeCatalogSection(
-            key = key,
-            title = defaultTitle,
-            subtitle = addonName,
-            addonName = addonName,
-            target = CatalogTarget.Addon(
-                manifestUrl = manifestUrl,
-                contentType = type,
-                catalogId = catalogId,
-                supportsPagination = supportsPagination,
-            ),
-            items = items,
+        val page = fetchCatalogPage(
+            manifestUrl = manifestUrl,
+            type = type,
+            catalogId = catalogId,
+            maxItems = if (isDesktop) DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT else HOME_CATALOG_PREVIEW_FETCH_LIMIT,
+            forceRefresh = forceRefresh,
+        )
+        return section(
+            items = page.items.withHomePosters(),
             availableItemCount = page.rawItemCount,
             hasMore = supportsPagination && page.nextSkip != null,
         )
     }
 
-    private suspend fun HomeCatalogDefinition.fetchDesktopHomePreview(forceRefresh: Boolean): CatalogPage {
-        var items = emptyList<MetaPreview>()
-        var rawItemCount = 0
-        var nextSkip: Int? = null
-        var pagesFetched = 0
-        do {
+    private suspend fun HomeCatalogDefinition.fillUp(
+        section: HomeCatalogSection,
+        forceRefresh: Boolean,
+    ): HomeCatalogSection {
+        var items = section.items
+        var nextSkip: Int? = section.availableItemCount
+        var pagesFetched = 1
+        while (
+            nextSkip != null && items.size < DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT &&
+            pagesFetched < DESKTOP_HOME_CATALOG_PREVIEW_MAX_PAGES
+        ) {
             val page = fetchCatalogPage(
                 manifestUrl = manifestUrl,
                 type = type,
@@ -299,34 +374,21 @@ object HomeRepository {
                 maxItems = DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT - items.size,
                 forceRefresh = forceRefresh,
             )
-            items = mergeCatalogItems(items, page.items)
-            rawItemCount += page.rawItemCount
+            items = mergeCatalogItems(items, page.items.withHomePosters())
             nextSkip = page.nextSkip
             pagesFetched++
-        } while (
-            supportsPagination && nextSkip != null && items.size < DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT &&
-            pagesFetched < DESKTOP_HOME_CATALOG_PREVIEW_MAX_PAGES
-        )
-        return CatalogPage(
+        }
+        return section(
             items = items.take(DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT),
-            rawItemCount = rawItemCount,
-            nextSkip = nextSkip,
+            availableItemCount = nextSkip ?: items.size,
+            hasMore = nextSkip != null,
         )
     }
 
-    private suspend fun HomeCatalogDefinition.toServerSection(connectionId: String): HomeCatalogSection {
-        val target = CatalogTarget.Server(connectionId, catalogId, type)
-        val page = ServerCatalog.page(target, skip = 0, limit = HOME_CATALOG_PREVIEW_FETCH_LIMIT)
-        return HomeCatalogSection(
-            key = key,
-            title = defaultTitle,
-            subtitle = addonName,
-            addonName = addonName,
-            target = target,
-            items = page.items,
-            availableItemCount = page.rawItemCount,
-            hasMore = page.nextSkip != null,
-        )
+    private fun List<MetaPreview>.withHomePosters(): List<MetaPreview> {
+        CustomPosterUrlRepository.ensureLoaded()
+        val pattern = CustomPosterUrlRepository.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.HOME)
+        return if (pattern.isNotBlank()) withCustomPosterUrls(pattern) else this
     }
 
     private fun ensureCollectionHeroFallback(
@@ -493,11 +555,13 @@ object HomeRepository {
 private const val HOME_HERO_ITEM_LIMIT = 8
 private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
-private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
+private const val HOME_CATALOG_PARALLEL_REQUESTS = 8
+private const val HOME_MORE_PARALLEL_REQUESTS = 4
+private const val HOME_PUBLISH_PAUSE_MS = 200L
+private val HOME_ROW_FRESH = 10.minutes
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
 private const val DESKTOP_HOME_CATALOG_PREVIEW_FETCH_LIMIT = 64
 private const val DESKTOP_HOME_CATALOG_PREVIEW_MAX_PAGES = 4
-private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
 
 private fun prioritizeDefinitions(
     definitions: List<HomeCatalogDefinition>,
@@ -506,13 +570,13 @@ private fun prioritizeDefinitions(
     val orderedDefinitions = definitions.sortedBy { definition ->
         snapshot.preferences[definition.key]?.order ?: Int.MAX_VALUE
     }
-    val (priority, remainder) = orderedDefinitions.partition { definition ->
+    fun rank(definition: HomeCatalogDefinition): Int {
         val preference = snapshot.preferences[definition.key]
-        if (preference == null) {
-            true
-        } else {
-            preference.enabled || (snapshot.heroEnabled && preference.heroSourceEnabled)
+        return when {
+            preference == null || preference.enabled -> 0
+            snapshot.heroEnabled && preference.heroSourceEnabled -> 1
+            else -> 2
         }
     }
-    return priority + remainder
+    return orderedDefinitions.sortedBy(::rank)
 }
