@@ -62,6 +62,8 @@ class LiveTvPlayerAction(
     val onChannels: (() -> Unit)? = null,
     val onSleep: (() -> Unit)? = null,
     val onRewind: (() -> Unit)? = null,
+    /** Ends the channel and leaves the player. */
+    val onStop: (() -> Unit)? = null,
 )
 
 /** "Go live" while watching behind live (a paused channel's buffer); null otherwise. */

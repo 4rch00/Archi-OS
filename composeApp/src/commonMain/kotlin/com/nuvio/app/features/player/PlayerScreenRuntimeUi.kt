@@ -451,6 +451,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     com.nuvio.app.features.livetv.LiveTvHost.rewind?.invoke(channelKey)
                     Unit
                 }) else null,
+                onStop = { requestPlayerExit() },
             )
         } else null
         androidx.compose.runtime.CompositionLocalProvider(

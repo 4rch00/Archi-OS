@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Replay5
@@ -901,6 +902,11 @@ private fun CenterControls(
         ) {
             if (live != null) Icon(Icons.Rounded.SkipNext, null, tint = Color.White, modifier = Modifier.size(metrics.playIconSize))
             else SkipStepIcon(seconds = skipForwardSeconds, forward = true, size = metrics.playIconSize)
+        }
+        live?.onStop?.let { stop ->
+            SideControlButton(contentDescription = "Stop", metrics = metrics, onClick = stop) {
+                Icon(Icons.Rounded.Stop, null, tint = Color.White, modifier = Modifier.size(metrics.playIconSize))
+            }
         }
     }
 }
