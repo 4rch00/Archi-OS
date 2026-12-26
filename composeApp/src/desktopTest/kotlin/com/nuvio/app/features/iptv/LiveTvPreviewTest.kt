@@ -141,6 +141,16 @@ class LiveTvPreviewTest {
         com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
+    /** The same on a phone held upright, where its owner plays along. */
+    private fun quizTall(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name, 640, 1380) {
+        CompositionLocalProvider(com.nuvio.app.features.games.LocalTallStage provides true) {
+            com.nuvio.app.features.games.QuizStage(
+                view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, {}, {}, {}, {}, {}, {}, {},
+                self = view.players.firstOrNull { view.phase != com.nuvio.app.features.games.QuizPhase.LOBBY },
+            )
+        }
+    }
+
     @Test
     fun quizPages() {
         val people = listOf("Anna", "Ben", "Mia", "Lukas").mapIndexed { i, n ->
@@ -148,14 +158,18 @@ class LiveTvPreviewTest {
         }
         val lobby = com.nuvio.app.features.games.QuizView(players = people, settings = com.nuvio.app.features.games.QuizSettings(teams = true))
         quiz("quiz-lobby", lobby)
+        quizTall("phone-quiz-lobby", lobby)
         val asked = com.nuvio.app.features.games.QuizView(
             com.nuvio.app.features.games.QuizPhase.QUESTION, players = people, round = 3, question = "Welcher See teilt sich auf Österreich und Ungarn auf?",
             category = "Österreich", choices = listOf("Attersee", "Neusiedler See", "Bodensee", "Wörthersee"), endsAt = System.currentTimeMillis() + 15_000,
         )
         quiz("quiz-ready", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.READY, double = true))
         quiz("quiz-question", asked)
+        quizTall("phone-quiz-question", asked)
         quiz("quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))
+        quizTall("phone-quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))
         quiz("quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
+        quizTall("phone-quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
     }
 
     @Test

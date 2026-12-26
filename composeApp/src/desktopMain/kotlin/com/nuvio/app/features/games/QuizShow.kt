@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,16 +53,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
@@ -80,14 +85,18 @@ private val AnswerColors = listOf(Color(0xFF2F6FD6), Color(0xFFC98A12), Color(0x
 private val TeamNames = listOf("Team Gold", "Team Weiß")
 private val GoldBrush = Brush.verticalGradient(listOf(Color(0xFFFFD77D), Color(0xFFF0AB2E)))
 
-/** The games' home and everything in it, laid out for 1600 x 900 and fitted to the screen as a whole. */
+/** A phone held upright: everything stands in one column, and whoever holds it can play along on it. */
+internal val LocalTallStage = staticCompositionLocalOf { false }
+
+/** The games' home and everything in it, laid out for 1600 x 900 (640 wide when upright) and fitted to the screen as a whole. */
 @Composable
 internal fun GamesStage(topPadding: Dp? = null) {
     var open by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Stage).padding(top = topPadding ?: 0.dp)) {
         val density = LocalDensity.current
-        val factor = minOf(maxWidth / 1600.dp, maxHeight / 900.dp).coerceIn(0.3f, 2.2f)
-        CompositionLocalProvider(LocalDensity provides Density(density.density * factor, 1f)) {
+        val tall = maxHeight > maxWidth
+        val factor = if (tall) (maxWidth / 640.dp).coerceIn(0.3f, 1.6f) else minOf(maxWidth / 1600.dp, maxHeight / 900.dp).coerceIn(0.3f, 2.2f)
+        CompositionLocalProvider(LocalDensity provides Density(density.density * factor, 1f), LocalTallStage provides tall) {
             if (open) QuizHost(onClose = { open = false }) else GamesHome { open = true }
         }
     }
@@ -97,7 +106,7 @@ internal fun GamesStage(topPadding: Dp? = null) {
 internal fun GamesHome(onQuiz: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         StageLights(moving = true)
-        Column(Modifier.fillMaxSize().padding(56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
+        Column(Modifier.fillMaxSize().padding(if (LocalTallStage.current) 32.dp else 56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
             Column {
                 ShowText("Games", 48, weight = FontWeight.Bold)
                 ShowText("Der große Bildschirm zeigt das Spiel, eure Handys sind die Steuerung.", 21, color = Soft)
@@ -130,6 +139,8 @@ private fun ShowTitle(size: Int, align: TextAlign = TextAlign.Start) {
 private fun QuizHost(onClose: () -> Unit) {
     var view by remember { mutableStateOf(QuizView()) }
     var sound by remember { mutableStateOf(true) }
+    /** Whoever holds the phone that runs the game. */
+    var self by remember { mutableStateOf<String?>(null) }
     val game = remember { QuizGame(onChange = { view = it }) }
     val server = remember { runCatching { QuizServer(game).start() }.getOrNull() }
     val address = remember(server) { server?.address }
@@ -168,6 +179,8 @@ private fun QuizHost(onClose: () -> Unit) {
         view = view, rounds = game.rounds, address = address, sound = sound, onSound = { sound = !sound },
         onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
         onTeam = game::changeTeam, onRemove = game::remove, onClose = onClose,
+        self = view.players.firstOrNull { it.id == self }, onJoin = { self = game.join(it) },
+        onAnswer = { choice -> self?.let { game.answer(it, view.round, choice) } },
     )
 }
 
@@ -185,14 +198,17 @@ internal fun QuizStage(
     onTeam: (String) -> Unit,
     onRemove: (String) -> Unit,
     onClose: () -> Unit,
+    self: QuizPlayer? = null,
+    onJoin: (String) -> Unit = {},
+    onAnswer: (Int) -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize().background(Stage)) {
         // The lights stand still while people read and think.
         StageLights(moving = view.phase != QuizPhase.QUESTION)
         when (view.phase) {
-            QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, onSettings, onStart, onTeam, onRemove, onClose)
+            QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, onSettings, onStart, onTeam, onRemove, onClose, self, onJoin)
             QuizPhase.READY -> Announcement(view, rounds)
-            QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onNext, onLobby)
+            QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onNext, onLobby, self, onAnswer)
             QuizPhase.END -> Podium(view, onStart, onLobby, onClose)
         }
     }
@@ -287,7 +303,6 @@ private fun Avatar(player: QuizPlayer, size: Int, ring: Color = Gold.copy(alpha 
 
 /* ---------------------------------------------------------------- lobby */
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Lobby(
     view: QuizView,
@@ -299,70 +314,120 @@ private fun Lobby(
     onTeam: (String) -> Unit,
     onRemove: (String) -> Unit,
     onClose: () -> Unit,
+    self: QuizPlayer?,
+    onJoin: (String) -> Unit,
 ) {
-    val s = view.settings
+    if (LocalTallStage.current) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { JoinCode(address, 300) }
+                if (self == null) SelfJoin(onJoin)
+                LobbySettings(view, onSettings, onTeam, onRemove)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StartPill(view, onStart)
+                Spacer(Modifier.weight(1f))
+                Pill(if (sound) "Ton an" else "Ton aus", onClick = onSound)
+                Pill("Schließen", onClick = onClose)
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 44.dp), horizontalArrangement = Arrangement.spacedBy(52.dp)) {
         Column(
             Modifier.width(440.dp).fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-        ) {
-            ShowTitle(64, TextAlign.Center)
-            if (address == null) {
-                ShowText("Das Quiz konnte im Netzwerk nicht starten. Schließ es und versuch es noch einmal.", 20, color = Soft, align = TextAlign.Center)
-            } else {
-                Box(Modifier.size(356.dp).background(GoldBrush, RoundedCornerShape(26.dp)).padding(10.dp)) { QuizCode(address, Modifier) }
-                ShowText("Scannen und mitspielen!", 25, weight = FontWeight.Bold)
-                ShowText(address.removePrefix("http://"), 21, color = Gold, weight = FontWeight.SemiBold)
-                ShowText(QuizWifiHint, 15, color = Soft, align = TextAlign.Center)
-            }
-        }
+        ) { JoinCode(address, 356) }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.alpha(if (view.players.isEmpty()) 0.4f else 1f)) {
-                    Pill("Los geht's!", strong = true, large = true, start = true) { if (view.players.isNotEmpty()) onStart() }
-                }
+                StartPill(view, onStart)
                 Spacer(Modifier.weight(1f))
                 Pill(if (sound) "Ton an" else "Ton aus", onClick = onSound)
                 Pill("Schließen", onClick = onClose)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Block(if (view.players.isEmpty()) "Wer traut sich?" else "${view.players.size} auf der Bühne") {
-                    if (view.players.isEmpty()) {
-                        ShowText("Scannt den Code und gebt euren Namen ein. Jeder bekommt ein eigenes Tier.", 20, color = Soft)
-                    } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            view.players.forEach { player ->
-                                Column(
-                                    Modifier.popIn(player.id).width(150.dp).background(Panel, RoundedCornerShape(22.dp)).padding(vertical = 14.dp, horizontal = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Avatar(player, 76)
-                                    ShowText(player.name, 20, weight = FontWeight.Bold, lines = 1)
-                                    if (s.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light) { onTeam(player.id) }
-                                    ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
-                                }
-                            }
-                        }
+                LobbySettings(view, onSettings, onTeam, onRemove)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartPill(view: QuizView, onStart: () -> Unit) {
+    Box(Modifier.alpha(if (view.players.isEmpty()) 0.4f else 1f)) {
+        Pill("Los geht's!", strong = true, large = true, start = true) { if (view.players.isNotEmpty()) onStart() }
+    }
+}
+
+@Composable
+private fun JoinCode(address: String?, size: Int) {
+    ShowTitle(64, TextAlign.Center)
+    if (address == null) {
+        ShowText("Das Quiz konnte im Netzwerk nicht starten. Schließ es und versuch es noch einmal.", 20, color = Soft, align = TextAlign.Center)
+    } else {
+        Box(Modifier.size(size.dp).background(GoldBrush, RoundedCornerShape(26.dp)).padding(10.dp)) { QuizCode(address, Modifier) }
+        ShowText("Scannen und mitspielen!", 25, weight = FontWeight.Bold)
+        ShowText(address.removePrefix("http://"), 21, color = Gold, weight = FontWeight.SemiBold)
+        ShowText(QuizWifiHint, 16, color = Soft, align = TextAlign.Center)
+    }
+}
+
+/** For whoever holds the phone the game runs on. */
+@Composable
+private fun SelfJoin(onJoin: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    Block("Auf diesem Handy mitspielen") {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f).background(Raised, CircleShape).padding(horizontal = 24.dp, vertical = 15.dp)) {
+                if (name.isEmpty()) ShowText("Dein Name", 22, color = Soft)
+                BasicTextField(
+                    name, { name = it.take(QuizGame.MAX_NAME) }, Modifier.fillMaxWidth(), singleLine = true,
+                    textStyle = TextStyle(color = Light, fontSize = 22.sp), cursorBrush = SolidColor(Gold),
+                )
+            }
+            Pill("Mitspielen", strong = true) { if (name.isNotBlank()) onJoin(name) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LobbySettings(view: QuizView, onSettings: (QuizSettings) -> Unit, onTeam: (String) -> Unit, onRemove: (String) -> Unit) {
+    val s = view.settings
+    Block(if (view.players.isEmpty()) "Wer traut sich?" else "${view.players.size} auf der Bühne") {
+        if (view.players.isEmpty()) {
+            ShowText("Scannt den Code und gebt euren Namen ein. Jeder bekommt ein eigenes Tier.", 20, color = Soft)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                view.players.forEach { player ->
+                    Column(
+                        Modifier.popIn(player.id).width(150.dp).background(Panel, RoundedCornerShape(22.dp)).padding(vertical = 14.dp, horizontal = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Avatar(player, 76)
+                        ShowText(player.name, 20, weight = FontWeight.Bold, lines = 1)
+                        if (s.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light) { onTeam(player.id) }
+                        ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
                     }
                 }
-                Block("Spielart") {
-                    Choices(listOf(false to "Jeder gegen jeden", true to "Zwei Teams"), s.teams) { onSettings(s.copy(teams = it)) }
-                    if (s.teams) ShowText(QuizTeamHint, 16, color = Soft)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                    Block("Fragen") { Choices(listOf(5, 10, 15, 20).map { it to "$it" }, s.rounds) { onSettings(s.copy(rounds = it)) } }
-                    Block("Sekunden pro Frage") { Choices(listOf(10, 20, 30).map { it to "$it" }, s.seconds) { onSettings(s.copy(seconds = it)) } }
-                }
-                Block("Kategorien") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Pill("Alle", s.categories.isEmpty()) { onSettings(s.copy(categories = emptySet())) }
-                        QuizQuestions.categories.forEach { category ->
-                            val on = category in s.categories
-                            Pill(category, on) { onSettings(s.copy(categories = if (on) s.categories - category else s.categories + category)) }
-                        }
-                    }
-                }
+            }
+        }
+    }
+    Block("Spielart") {
+        Choices(listOf(false to "Jeder gegen jeden", true to "Zwei Teams"), s.teams) { onSettings(s.copy(teams = it)) }
+        if (s.teams) ShowText(QuizTeamHint, 16, color = Soft)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Block("Fragen") { Choices(listOf(5, 10, 15, 20).map { it to "$it" }, s.rounds) { onSettings(s.copy(rounds = it)) } }
+        Block("Sekunden pro Frage") { Choices(listOf(10, 20, 30).map { it to "$it" }, s.seconds) { onSettings(s.copy(seconds = it)) } }
+    }
+    Block("Kategorien") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Pill("Alle", s.categories.isEmpty()) { onSettings(s.copy(categories = emptySet())) }
+            QuizQuestions.categories.forEach { category ->
+                val on = category in s.categories
+                Pill(category, on) { onSettings(s.copy(categories = if (on) s.categories - category else s.categories + category)) }
             }
         }
     }
@@ -374,7 +439,7 @@ private fun Lobby(
 private fun Announcement(view: QuizView, rounds: Int) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
         ShowText("Frage ${view.round + 1} von $rounds", 34, Modifier.popIn("n${view.round}"), color = Soft, weight = FontWeight.SemiBold)
-        ShowText(view.category, 104, Modifier.popIn("c${view.round}", 3), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+        ShowText(view.category, if (LocalTallStage.current) 62 else 104, Modifier.popIn("c${view.round}", 3), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
         if (view.double) {
             ShowText(
                 "Letzte Frage: Sie zählt doppelt!", 34,
@@ -385,25 +450,29 @@ private fun Announcement(view: QuizView, rounds: Int) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Question(view: QuizView, rounds: Int, onNext: () -> Unit, onStop: () -> Unit) {
+private fun Question(view: QuizView, rounds: Int, onNext: () -> Unit, onStop: () -> Unit, self: QuizPlayer?, onAnswer: (Int) -> Unit) {
     val revealed = view.phase == QuizPhase.REVEAL
-    Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 44.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    val tall = LocalTallStage.current
+    val main: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(if (tall) 16.dp else 20.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ShowText("Frage ${view.round + 1} von $rounds", 24, weight = FontWeight.Bold)
                 ShowText(view.category, 24, color = Gold, weight = FontWeight.SemiBold)
                 if (view.double) ShowText("zählt doppelt", 19, Modifier.background(GoldBrush, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
             }
-            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                ShowText(view.question, if (view.question.length > 70) 46 else 54, Modifier.weight(1f).popIn("q${view.round}"), weight = FontWeight.Bold)
-                Clock(view, revealed)
+            Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
+                ShowText(view.question, if (tall) 34 else if (view.question.length > 70) 46 else 54, Modifier.weight(1f).popIn("q${view.round}"), weight = FontWeight.Bold)
+                Clock(view, revealed, if (tall) 128 else 190)
             }
-            view.choices.chunked(2).forEachIndexed { row, pair ->
+            val perRow = if (tall) 1 else 2
+            view.choices.chunked(perRow).forEachIndexed { row, part ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    pair.forEachIndexed { column, text ->
-                        val index = row * 2 + column
-                        Answer(view, index, text, revealed, Modifier.weight(1f).popIn("a${view.round}", index + 2))
+                    part.forEachIndexed { column, text ->
+                        val index = row * perRow + column
+                        val open = self != null && self.choice == null && !revealed
+                        Answer(view, index, text, revealed, self?.choice == index, if (open) ({ onAnswer(index) }) else null, Modifier.weight(1f).popIn("a${view.round}", index + 2))
                     }
                 }
             }
@@ -412,28 +481,39 @@ private fun Question(view: QuizView, rounds: Int, onNext: () -> Unit, onStop: ()
                 Pill("Runde abbrechen", onClick = onStop)
             }
         }
-        Ranking(view, revealed, Modifier.width(370.dp).fillMaxHeight())
+    }
+    if (tall) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            main(Modifier.fillMaxWidth())
+            Ranking(view, revealed, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 44.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+            main(Modifier.weight(1f).fillMaxHeight())
+            Ranking(view, revealed, Modifier.width(370.dp).fillMaxHeight())
+        }
     }
     if (revealed && view.players.any { it.choice == view.rightChoice }) Confetti("r${view.round}")
 }
 
 @Composable
-private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, modifier: Modifier) {
+private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, own: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
+    val tall = LocalTallStage.current
     val right = revealed && index == view.rightChoice
     val scale by animateFloatAsState(if (right) 1.04f else 1f, spring(0.45f, Spring.StiffnessLow), label = "right")
     val fade by animateFloatAsState(if (revealed && !right) 0.25f else 1f, tween(350), label = "wrong")
     val color = AnswerColors[index]
     Row(
-        modifier.scale(scale).alpha(fade).heightIn(min = 124.dp)
+        modifier.scale(scale).alpha(fade).then(if (onClick != null) Modifier.press(RoundedCornerShape(26.dp), onClick = onClick) else Modifier).heightIn(min = if (tall) 92.dp else 124.dp)
             .background(Brush.verticalGradient(listOf(color, color.copy(red = color.red * 0.72f, green = color.green * 0.72f, blue = color.blue * 0.72f))), RoundedCornerShape(26.dp))
-            .border(if (right) 6.dp else 2.dp, if (right) Gold else Color(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(horizontal = 24.dp, vertical = 16.dp),
+            .border(if (right || own) 6.dp else 2.dp, if (right) Gold else if (own) Light else Color(0x33FFFFFF), RoundedCornerShape(26.dp)).padding(horizontal = 24.dp, vertical = if (tall) 10.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Box(Modifier.size(60.dp).background(Color(0x40000000), CircleShape), contentAlignment = Alignment.Center) {
             ShowText("ABCD"[index].toString(), 30, color = Color.White, weight = FontWeight.Black)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ShowText(text, 32, color = Color.White, weight = FontWeight.Bold)
+            ShowText(text, if (tall) 27 else 32, color = Color.White, weight = FontWeight.Bold)
             // Who chose this one.
             if (revealed) {
                 val chosen = view.players.filter { it.choice == index }
@@ -445,7 +525,7 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
 
 /** The seconds left, in a ring that runs empty and beats at the end. */
 @Composable
-private fun Clock(view: QuizView, revealed: Boolean) {
+private fun Clock(view: QuizView, revealed: Boolean, size: Int) {
     var left by remember(view.round) { mutableStateOf(view.settings.seconds * 1000L) }
     LaunchedEffect(view.round, revealed) {
         while (!revealed) {
@@ -456,13 +536,14 @@ private fun Clock(view: QuizView, revealed: Boolean) {
     val hot = left <= 5_000 && !revealed
     val beat = if (hot) 1f + 0.10f * ((left % 1000) / 1000f) else 1f
     val part = (left / (view.settings.seconds * 1000f)).coerceIn(0f, 1f)
-    Box(Modifier.size(190.dp).scale(beat).alpha(if (revealed) 0.25f else 1f), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).scale(beat).alpha(if (revealed) 0.25f else 1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(10.dp)) {
+            val ring = this.size.minDimension * 0.09f
             drawCircle(Color(0xAA17140E))
-            drawArc(Raised, 0f, 360f, false, style = Stroke(16f))
-            drawArc(if (hot) Red else Gold, -90f, 360f * part, false, style = Stroke(16f, cap = StrokeCap.Round))
+            drawArc(Raised, 0f, 360f, false, style = Stroke(ring))
+            drawArc(if (hot) Red else Gold, -90f, 360f * part, false, style = Stroke(ring, cap = StrokeCap.Round))
         }
-        ShowText("${(left + 999) / 1000}", 68, color = if (hot) Red else Light, weight = FontWeight.Black, align = TextAlign.Center)
+        ShowText("${(left + 999) / 1000}", (size * 0.36f).toInt(), color = if (hot) Red else Light, weight = FontWeight.Black, align = TextAlign.Center)
     }
 }
 
@@ -501,18 +582,20 @@ private fun Ranking(view: QuizView, revealed: Boolean, modifier: Modifier) {
 
 /* ---------------------------------------------------------------- the end */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Podium(view: QuizView, onAgain: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit) {
     val ranking = view.ranking
-    Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
+    val tall = LocalTallStage.current
+    Column(Modifier.fillMaxSize().padding(horizontal = if (tall) 28.dp else 56.dp, vertical = 44.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         val title = if (view.settings.teams) {
             val (a, b) = view.teamScore(0) to view.teamScore(1)
             if (a == b) "Unentschieden!" else "${TeamNames[if (a > b) 0 else 1]} gewinnt!"
         } else {
             ranking.firstOrNull()?.let { "${it.name} gewinnt!" } ?: "Fertig!"
         }
-        ShowText(title, 74, Modifier.popIn("title", 14), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        ShowText(title, if (tall) 52 else 74, Modifier.popIn("title", 14), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (tall) 10.dp else 20.dp)) {
             // Second, first, third: the winner stands in the middle and comes last.
             listOf(Triple(1, 0.58f, 700L), Triple(0, 0.80f, 1_300L), Triple(2, 0.42f, 100L)).forEach { (place, height, wait) ->
                 val player = ranking.getOrNull(place) ?: return@forEach
@@ -521,12 +604,12 @@ private fun Podium(view: QuizView, onAgain: () -> Unit, onLobby: () -> Unit, onC
                     delay(wait)
                     rise.animateTo(1f, spring(0.7f, Spring.StiffnessLow))
                 }
-                Column(Modifier.width(290.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                Column(Modifier.width(if (tall) 186.dp else 290.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                     Column(Modifier.alpha(rise.value.coerceIn(0f, 1f)), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (place == 0) ShowText("👑", 52)
                         Avatar(player, if (place == 0) 118 else 92, Gold)
-                        ShowText(player.name, 31, weight = FontWeight.Bold, lines = 1)
-                        ShowText("${player.score} Punkte · ${player.right} richtig", 18, color = Soft)
+                        ShowText(player.name, if (tall) 24 else 31, weight = FontWeight.Bold, lines = 1)
+                        ShowText("${player.score} Punkte" + (if (tall) "\n" else " · ") + "${player.right} richtig", 18, color = Soft, align = TextAlign.Center)
                     }
                     Spacer(Modifier.height(12.dp))
                     Box(
@@ -540,7 +623,7 @@ private fun Podium(view: QuizView, onAgain: () -> Unit, onLobby: () -> Unit, onC
         if (ranking.size > 3) {
             ShowText(ranking.drop(3).mapIndexed { i, p -> "${i + 4}. ${p.avatar} ${p.name}  ${p.score}" }.joinToString("      "), 21, color = Soft, align = TextAlign.Center)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Noch eine Runde", strong = true, large = true, start = true, onClick = onAgain)
             Pill("Einstellungen", large = true, onClick = onLobby)
             Pill("Schließen", large = true, onClick = onClose)
