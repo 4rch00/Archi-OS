@@ -102,6 +102,9 @@ object PlayerStreamsRepository {
         )
     }
 
+    /** Whether the episode panel's list is about [videoId] (and not one the viewer opened meanwhile). */
+    fun holdsEpisode(videoId: String): Boolean = episodeStreamsRequestKey?.contains("::$videoId::") == true
+
     fun stopSourcesLoading() {
         PluginRepository.setLocalPluginSearchPaused(true)
         cancelSourceJob()
