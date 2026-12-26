@@ -362,7 +362,7 @@
     <string name="compose_search_empty_no_results_title">Keine Ergebnisse gefunden</string>
     <string name="compose_search_empty_no_search_catalogs_message">Deine installierten Addons bieten keine Katalogsuche an.</string>
     <string name="compose_search_empty_no_search_catalogs_title">Keine durchsuchbaren Kataloge</string>
-    <string name="compose_search_placeholder">Filme, Serien suchen...</string>
+    <string name="compose_search_placeholder">Titel oder „Krimi 90er“</string>
     <string name="compose_search_recent_searches">Letzte Suchen</string>
     <string name="compose_search_remove_recent_search">Letzte Suche entfernen</string>
     <string name="compose_settings_category_about">Über</string>
@@ -2799,4 +2799,14 @@
     <string name="servers_resume_row">Weiterschauen</string>
     <string name="servers_failure_unsupported">Der Server unterstützt dieses Element nicht.</string>
     <string name="servers_failure_incomplete">Die Bibliothek dieses Servers wird noch geprüft. Versuche es gleich noch einmal.</string>
+    <string name="search_area_all">Alles</string>
+    <string name="search_area_movies">Filme</string>
+    <string name="search_area_series">Serien</string>
+    <string name="search_area_channels">Sender</string>
+    <string name="search_year">Jahr</string>
+    <string name="search_year_exact">Genau</string>
+    <string name="search_year_range">Von – bis</string>
+    <string name="search_year_from">Von</string>
+    <string name="search_year_to">Bis</string>
+    <string name="search_year_any">Jedes Jahr</string>
 </resources>

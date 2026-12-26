@@ -136,6 +136,7 @@ fun SearchScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var filter by remember { mutableStateOf(SearchFilter()) }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
     val discoverInFocus by remember(query, listState) {
@@ -161,7 +162,7 @@ fun SearchScreen(
         SearchRepository.refreshDiscover(addonsUiState.addons)
     }
 
-    ScreenActivityEffect(query, addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent) { screenActive ->
+    ScreenActivityEffect(query, filter, addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
@@ -172,6 +173,7 @@ fun SearchScreen(
             lastRequestedQuery = normalizedQuery
             SearchRepository.search(
                 query = normalizedQuery,
+                filter = filter,
                 addons = addonsUiState.addons,
             )
         }
@@ -223,6 +225,7 @@ fun SearchScreen(
                 } else {
                     SearchRepository.search(
                         query = normalizedQuery,
+                        filter = filter,
                         addons = addonsUiState.addons,
                         forceRefresh = true,
                     )
@@ -311,6 +314,13 @@ fun SearchScreen(
                             },
                         )
                     }
+                    if (query.isNotBlank()) {
+                        SearchFilterBar(
+                            filter = filter,
+                            onFilterChange = { filter = it },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                        )
+                    }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
                 }
             }
@@ -385,6 +395,7 @@ fun SearchScreen(
                                         } else {
                                             SearchRepository.search(
                                                 query = normalizedQuery,
+                                                filter = filter,
                                                 addons = addonsUiState.addons,
                                                 forceRefresh = true,
                                             )
