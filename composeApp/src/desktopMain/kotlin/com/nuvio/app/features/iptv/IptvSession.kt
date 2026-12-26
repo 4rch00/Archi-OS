@@ -215,7 +215,9 @@ internal object IptvSession {
             if (sourcesVersion != startedAt) return
             // Removed while this was loading: theirs go, the others did not have to be read again.
             val kept = left()
-            val loaded = leftOver?.let { everything.only(it) } ?: everything
+            // Only sources with the same address as before: a changed one must not bring its old channels back.
+            val same = keysOf(kept).filter { (id, key) -> loadedFrom[id] == key }.keys
+            val loaded = (leftOver?.let { everything.only(it) } ?: everything).withSilentSourcesFrom(previous, same)
             // The data is as old as its oldest part, so "update every x hours" still holds.
             val loadedAt = oldest?.takeIf { it > 0L } ?: System.currentTimeMillis()
             val keepPrevious = previous.channels.isNotEmpty() &&
@@ -400,5 +402,22 @@ internal object IptvSession {
         val fromMs: Long,
         val untilMs: Long,
         val key: String,
+    )
+}
+
+/** A source that did not answer keeps the channels it had, and all others still get their new ones. */
+internal fun IptvGuide.withSilentSourcesFrom(previous: IptvGuide, sources: Set<String>): IptvGuide {
+    if (errors.isEmpty()) return this
+    val here = channels.mapTo(HashSet()) { it.sourceId }
+    val old = previous.channels.filter { it.sourceId in sources && it.sourceId !in here }
+    if (old.isEmpty()) return this
+    val silent = old.mapTo(HashSet()) { it.sourceId }
+    val keys = old.mapTo(HashSet()) { it.key }
+    return copy(
+        channels = (channels + old).sortedWith(compareBy(LiveChannel::sourceName, LiveChannel::group, LiveChannel::number)),
+        programs = previous.programs.filterKeys { it in keys } + programs,
+        movies = (movies.filterNot { it.sourceId in silent } + previous.movies.filter { it.sourceId in silent })
+            .sortedWith(compareBy(VodItem::sourceName, VodItem::group, VodItem::name)),
+        guideChannelNames = previous.guideChannelNames + guideChannelNames,
     )
 }

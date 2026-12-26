@@ -10,6 +10,21 @@ import kotlin.test.assertTrue
 
 class IptvSessionTest {
     @Test
+    fun aProviderThatDoesNotAnswerKeepsItsChannels() {
+        fun channel(source: String, name: String) = LiveChannel(
+            key = "$source:$name", sourceId = source, sourceName = source, name = name, tvgId = null, tvgName = null, logo = null,
+            group = "G", number = 1, url = "http://example.com/$name", headers = emptyMap(), catchup = null, drm = null,
+        )
+        val before = IptvGuide(channels = listOf(channel("a", "One"), channel("b", "Two"), channel("c", "Three")))
+        val now = IptvGuide(channels = listOf(channel("a", "New")), errors = listOf("b: Timed out"))
+        fun names(guide: IptvGuide) = guide.channels.map { it.name }
+
+        // "c" has another address by now, so its old channels stay away.
+        assertEquals(listOf("New", "Two"), names(now.withSilentSourcesFrom(before, setOf("a", "b"))))
+        assertEquals(listOf("New"), names(now.copy(errors = emptyList()).withSilentSourcesFrom(before, setOf("a", "b"))))
+    }
+
+    @Test
     fun freshDataIsReusedWithoutReloading() = runBlocking {
         val dir = Files.createTempDirectory("nuvio-iptv-session-")
         System.setProperty("nuvio.iptv.storageDir", dir.toString())
