@@ -225,7 +225,7 @@ internal fun SportsCategoriesDialog(
     var open by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Card,
+        containerColor = Color(0xFF1A1B1F),
         title = { Text("Categories", color = Bright) },
         text = {
             Column(Modifier.width(440.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
