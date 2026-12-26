@@ -104,6 +104,7 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             "resume" -> game.resume()
             "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
+            "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
             "teams" -> game.change(s.copy(teams = value == "1"))
             "category" -> if (value.isEmpty()) game.change(s.copy(categories = emptySet())) else if (value in QuizQuestions.categories) {
                 game.change(s.copy(categories = if (value in s.categories) s.categories - value else s.categories + value))
@@ -147,6 +148,7 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                     put("people", JsonArray(v.players.map { p -> JsonArray(listOf(p.name, p.avatar, "${p.team}", if (p.away) "1" else "", if (p.id == id) "1" else "").map(::JsonPrimitive)) }))
                     put("roundsSet", v.settings.rounds)
                     put("seconds", v.settings.seconds)
+                    put("level", v.settings.level)
                     put("categories", JsonArray(QuizQuestions.categories.map(::JsonPrimitive)))
                     put("chosen", JsonArray(v.settings.categories.map(::JsonPrimitive)))
                 }

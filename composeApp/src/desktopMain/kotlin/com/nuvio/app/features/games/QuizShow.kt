@@ -116,9 +116,14 @@ internal class QuizRoom(memory: QuizMemory) {
     var view by mutableStateOf(QuizView())
         private set
     var sound by mutableStateOf(true)
+    var music by mutableStateOf(memory.get("music") != "off")
     /** Whoever holds the phone that runs the game. */
     var self by mutableStateOf<String?>(null)
-    val game = QuizGame(onChange = { view = it })
+    val game = QuizGame(
+        seen = memory.get("seen").orEmpty().split(' ').filter { it.isNotEmpty() },
+        onSeen = { memory.put("seen", it.takeLast(1_500).joinToString(" ")) },
+        onChange = { view = it },
+    )
     // Always the same address, so a page still open on a phone finds its way back, also another day.
     private val code = memory.get("room")?.takeIf { Regex("[a-z0-9]{5}").matches(it) } ?: QuizServer.newCode().also { memory.put("room", it) }
     val server: QuizServer? = runCatching { QuizServer(game, code).start() }.getOrNull()
@@ -195,10 +200,27 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     LaunchedEffect(count) { if (count > 0 && view.phase == QuizPhase.LOBBY) play(QuizSound.JOIN) }
     LaunchedEffect(answered) { if (answered > 0 && view.phase == QuizPhase.QUESTION) play(QuizSound.LOCK) }
 
+    // The music runs faster in the last seconds of a question.
+    var hurry by remember(view.round, view.phase) { mutableStateOf(false) }
+    LaunchedEffect(view.round, view.phase, view.paused) {
+        if (view.phase != QuizPhase.QUESTION || view.paused) return@LaunchedEffect
+        delay((room.view.left(System.currentTimeMillis()) - 7_000).coerceAtLeast(0))
+        hurry = true
+    }
+    QuizMusicLoop(
+        when {
+            !room.music || view.paused -> null
+            view.phase == QuizPhase.LOBBY && view.players.isNotEmpty() -> QuizMusic.LOBBY
+            view.phase == QuizPhase.QUESTION -> if (hurry) QuizMusic.HURRY else QuizMusic.THINK
+            else -> null
+        },
+    )
+
     // Back: out of a round to the lobby, out of the lobby to the games.
     QuizBack { if (view.phase == QuizPhase.LOBBY) onClose() else game.lobby() }
     QuizStage(
-        view = view, rounds = game.rounds, address = address, sound = room.sound, onSound = { room.sound = !room.sound },
+        view = view, rounds = game.rounds, address = address, sound = room.sound, onSound = { room.sound = !room.sound }, music = room.music,
+        onMusic = { room.music = !room.music; memory.put("music", if (room.music) "on" else "off") },
         onPause = game::pause, onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
         onTeam = game::changeTeam, onRemove = game::remove, onClose = onClose,
         self = view.players.firstOrNull { it.id == room.self },
@@ -214,6 +236,8 @@ internal fun QuizStage(
     address: String?,
     sound: Boolean,
     onSound: () -> Unit,
+    music: Boolean,
+    onMusic: () -> Unit,
     onPause: () -> Unit,
     onSettings: (QuizSettings) -> Unit,
     onStart: () -> Unit,
@@ -231,7 +255,7 @@ internal fun QuizStage(
         // The lights stand still while people read and think.
         StageLights(moving = view.phase != QuizPhase.QUESTION)
         if (view.paused) Pause(view, onNext, onLobby) else when (view.phase) {
-            QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin)
+            QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, music, onMusic, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin)
             QuizPhase.READY -> Announcement(view, rounds)
             QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onPause, onNext, onLobby, self, onAnswer)
             QuizPhase.END -> Podium(view, onStart, onLobby, onClose)
@@ -330,12 +354,15 @@ private fun Avatar(player: QuizPlayer, size: Int, ring: Color = Gold.copy(alpha 
 
 /* ---------------------------------------------------------------- lobby */
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Lobby(
     view: QuizView,
     address: String?,
     sound: Boolean,
     onSound: () -> Unit,
+    music: Boolean,
+    onMusic: () -> Unit,
     onSettings: (QuizSettings) -> Unit,
     onStart: () -> Unit,
     onTeam: (String) -> Unit,
@@ -352,10 +379,10 @@ private fun Lobby(
                 if (self == null) SelfJoin(ownName, onJoin)
                 LobbySettings(view, self, onSettings, onTeam, onRemove)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 StartPill(view, onStart)
-                Spacer(Modifier.weight(1f))
                 Pill(if (sound) "Ton an" else "Ton aus", onClick = onSound)
+                Pill(if (music) "Musik an" else "Musik aus", onClick = onMusic)
                 Pill("Schließen", onClick = onClose)
             }
         }
@@ -372,6 +399,7 @@ private fun Lobby(
                 StartPill(view, onStart)
                 Spacer(Modifier.weight(1f))
                 Pill(if (sound) "Ton an" else "Ton aus", onClick = onSound)
+                Pill(if (music) "Musik an" else "Musik aus", onClick = onMusic)
                 Pill("Schließen", onClick = onClose)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -423,9 +451,6 @@ private fun SelfJoin(ownName: String, onJoin: (String) -> Unit) {
 @Composable
 private fun LobbySettings(view: QuizView, self: QuizPlayer?, onSettings: (QuizSettings) -> Unit, onTeam: (String) -> Unit, onRemove: (String) -> Unit) {
     val s = view.settings
-    val leader = view.players.firstOrNull { it.id == view.leader }
-    // Only the leader sets the game up, on the phone; this screen just shows it.
-    val free = leader == null || leader.id == self?.id
     Block(if (view.players.isEmpty()) "Wer traut sich?" else "${view.players.size} auf der Bühne") {
         if (view.players.isEmpty()) {
             ShowText("Scannt den Code und gebt euren Namen ein. Jeder bekommt ein eigenes Tier.", 20, color = Soft)
@@ -439,23 +464,13 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, onSettings: (QuizSe
                         Avatar(player, 76)
                         ShowText(player.name, 20, weight = FontWeight.Bold, lines = 1)
                         if (player.id == view.leader) ShowText("👑 Spielleiter", 15, color = Gold, weight = FontWeight.SemiBold)
-                        if (s.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light, if (free) ({ onTeam(player.id) }) else null)
+                        if (s.teams) Tag(TeamNames[player.team], if (player.team == 0) Gold else Light) { onTeam(player.id) }
                         if (player.away) ShowText("nicht verbunden", 14, color = Soft)
-                        if (free && player.id != self?.id) ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
+                        if (player.id != self?.id) ShowText("Entfernen", 14, Modifier.press(CircleShape) { onRemove(player.id) }.padding(horizontal = 8.dp, vertical = 3.dp), color = Soft)
                     }
                 }
             }
         }
-    }
-    if (!free) {
-        Block("Spiel") {
-            ShowText(
-                listOf(if (s.teams) "Zwei Teams" else "Jeder gegen jeden", "${s.rounds} Fragen", "${s.seconds} Sekunden pro Frage", if (s.categories.isEmpty()) "Alle Kategorien" else s.categories.joinToString(", ")).joinToString("  ·  "),
-                24, weight = FontWeight.SemiBold,
-            )
-            ShowText("${leader?.name} ist Spielleiter und stellt das am Handy ein.", 19, color = Soft)
-        }
-        return
     }
     Block("Spielart") {
         Choices(listOf(false to "Jeder gegen jeden", true to "Zwei Teams"), s.teams) { onSettings(s.copy(teams = it)) }
@@ -464,6 +479,9 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, onSettings: (QuizSe
     FlowRow(horizontalArrangement = Arrangement.spacedBy(48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Block("Fragen") { Choices(listOf(5, 10, 15, 20).map { it to "$it" }, s.rounds) { onSettings(s.copy(rounds = it)) } }
         Block("Sekunden pro Frage") { Choices(listOf(10, 20, 30).map { it to "$it" }, s.seconds) { onSettings(s.copy(seconds = it)) } }
+    }
+    Block("Schwierigkeit") {
+        Choices(listOf("Gemischt", "Leicht", "Mittel", "Schwer").mapIndexed { i, name -> i to name }, s.level) { onSettings(s.copy(level = it)) }
     }
     Block("Kategorien") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -711,8 +729,8 @@ private fun <T> Choices(options: List<Pair<T, String>>, selected: T, onChoose: (
 }
 
 @Composable
-private fun Tag(label: String, color: Color, onClick: (() -> Unit)?) {
-    ShowText(label, 15, (if (onClick != null) Modifier.press(CircleShape, onClick = onClick) else Modifier).background(color, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
+private fun Tag(label: String, color: Color, onClick: () -> Unit) {
+    ShowText(label, 15, Modifier.press(CircleShape, onClick = onClick).background(color, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
 }
 
 @Composable

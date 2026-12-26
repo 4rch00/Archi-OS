@@ -93,3 +93,31 @@ private object DesktopQuizMemory : QuizMemory {
         }
     }
 }
+
+/** Plays [music] over and over; another one or null ends it. */
+@Composable
+internal fun QuizMusicLoop(music: QuizMusic?) {
+    androidx.compose.runtime.DisposableEffect(music) {
+        val running = java.util.concurrent.atomic.AtomicBoolean(music != null)
+        if (music != null) thread(isDaemon = true, name = "quiz-music") {
+            runCatching {
+                val samples = music.samples
+                val bytes = ByteArray(samples.size * 2) { i -> (samples[i / 2].toInt() shr (if (i % 2 == 0) 0 else 8)).toByte() }
+                AudioSystem.getSourceDataLine(AudioFormat(QuizSound.RATE.toFloat(), 16, 1, true, false)).use { line ->
+                    val part = QuizSound.RATE / 5
+                    line.open(line.format, part * 2)
+                    line.start()
+                    var at = 0
+                    while (running.get()) {
+                        val count = minOf(part, bytes.size - at)
+                        line.write(bytes, at, count)
+                        at = (at + count) % bytes.size
+                    }
+                    line.stop()
+                    line.flush()
+                }
+            }
+        }
+        onDispose { running.set(false) }
+    }
+}
