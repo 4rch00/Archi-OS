@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alucard, drawn for Archi OS. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="56dp"
+    android:viewportWidth="100"
+    android:viewportHeight="56">
+    <group android:translateX="50.0" android:translateY="28.0">
+        <group android:scaleX="1.0" android:scaleY="1.0">
+            <path android:pathData="M0 -8l-7 -9 -2 11Q-26 -24 -48 -14Q-38 -8 -38 4Q-28 -2 -22 7Q-13 2 -8 14Q0 24 8 14Q13 2 22 7Q28 -2 38 4Q38 -8 48 -14Q26 -24 9 -6l-2 -11z" android:fillColor="#FF5A5A64" />
+            <path android:pathData="M-6.0,1.0a2.0,2.0 0 1,0 4.0,0a2.0,2.0 0 1,0 -4.0,0z" android:fillColor="#FFF2F2F2" />
+            <path android:pathData="M2.0,1.0a2.0,2.0 0 1,0 4.0,0a2.0,2.0 0 1,0 -4.0,0z" android:fillColor="#FFF2F2F2" />
+            <path android:pathData="M-3 7l1.4 4 1.4-4zM.2 7l1.4 4 1.4-4z" android:fillColor="#FFF2F2F2" />
+        </group>
+    </group>
+</vector>

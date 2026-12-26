@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.AlucardBehindLogo
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -130,10 +131,9 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = if (isTablet) 20.dp else 16.dp),
         ) {
-            MemberBrandWordmark(
-                height = if (isTablet) 72.dp else 64.dp,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            AlucardBehindLogo(modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                MemberBrandWordmark(height = if (isTablet) 72.dp else 64.dp)
+            }
             androidx.compose.foundation.layout.Spacer(
                 modifier = Modifier.height(if (isTablet) 10.dp else 8.dp),
             )

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alucard, drawn for Archi OS. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="150dp"
+    android:viewportWidth="120"
+    android:viewportHeight="150">
+    <path android:pathData="M12.5,0.0h95.0a2.5,2.5 0 0 1 2.5,2.5v0.0a2.5,2.5 0 0 1 -2.5,2.5h-95.0a2.5,2.5 0 0 1 -2.5,-2.5v-0.0a2.5,2.5 0 0 1 2.5,-2.5z" android:fillColor="#FF8A8A90" />
+    <group android:translateX="60.0" android:translateY="96.0" android:scaleX="1.0" android:scaleY="-1.0">
+        <path android:pathData="M-26 30L-50 14Q-44 60 -46 92Q-34 84 -23 92Q-12 84 0 92Q12 84 23 92Q34 84 46 92Q44 60 50 14L26 30z" android:fillColor="#FF33333A" />
+        <path android:pathData="M-20 34h40l4 48h-48z" android:fillColor="#FF0B0B0C" />
+        <path android:pathData="M-26 30L-50 14L-40 48L-16 36zM26 30L50 14L40 48L16 36z" android:fillColor="#FF5A5A64" />
+        <path android:pathData="M0 40l-10 -6v12zM0 40l10 -6v12z" android:fillColor="#FFC8323C" />
+        <path android:pathData="M-33 -6l-11 -9 5 19zM33 -6l11 -9 -5 19z" android:fillColor="#FFF2F2F2" />
+        <path android:pathData="M-4.0,-30.0h8.0a30.0,30.0 0 0 1 30.0,30.0v2.0a30.0,30.0 0 0 1 -30.0,30.0h-8.0a30.0,30.0 0 0 1 -30.0,-30.0v-2.0a30.0,30.0 0 0 1 30.0,-30.0z" android:fillColor="#FFF2F2F2" />
+        <path android:pathData="M-34 -2C-36 -38 -14 -42 0 -42S36 -38 34 -2C30 -14 20 -20 11 -20L0 -9L-11 -20C-20 -20 -30 -14 -34 -2z" android:fillColor="#FF45454D" />
+        <path android:pathData="M-18 4q5 5 10 0M8 4q5 5 10 0" android:strokeColor="#FF0B0B0C" android:strokeWidth="2.6" android:strokeLineCap="round" />
+    </group>
+</vector>
