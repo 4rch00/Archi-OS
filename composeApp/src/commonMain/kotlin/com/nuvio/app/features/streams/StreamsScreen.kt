@@ -763,7 +763,10 @@ internal fun StreamList(
 
             !hasAnyStreams && !uiState.isAnyLoading -> {
                 item {
-                    EmptyStateBlock(reason = uiState.emptyStateReason)
+                    Column {
+                        EmptyStateBlock(reason = uiState.emptyStateReason)
+                        NoStreamHelp(groups = uiState.groups)
+                    }
                 }
             }
 
@@ -792,7 +795,10 @@ internal fun StreamList(
                     }
                 }
                 item {
-                    Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(80.dp)))
+                    Column {
+                        WrongTitleHelp()
+                        Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(80.dp)))
+                    }
                 }
             }
         }
