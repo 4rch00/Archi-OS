@@ -131,11 +131,18 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                 .padding(horizontal = 20.dp, vertical = if (isTablet) 20.dp else 16.dp),
         ) {
             MemberBrandWordmark(
-                height = if (isTablet) 30.dp else 26.dp,
+                height = if (isTablet) 72.dp else 64.dp,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             androidx.compose.foundation.layout.Spacer(
                 modifier = Modifier.height(if (isTablet) 10.dp else 8.dp),
+            )
+            Text(
+                text = "I love my Bubu ❤️",
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(Res.string.compose_about_made_with),

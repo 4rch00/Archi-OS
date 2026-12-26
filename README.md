@@ -137,6 +137,7 @@ Archi OS exists thanks to the work of others.
 
 <br>
 
-<sub>[GNU General Public License v3.0](./LICENSE), like the original projects. Modified since December 2026; the commit history lists every change.</sub>
+<sub>[GNU General Public License v3.0](./LICENSE), like the original projects. Modified since December 2026; the commit history lists every change.<br>
+Built with a little help from Claude.</sub>
 
 </div>

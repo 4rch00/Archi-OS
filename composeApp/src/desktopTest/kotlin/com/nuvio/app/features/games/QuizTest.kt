@@ -174,6 +174,11 @@ class QuizTest {
         time += 60_000
         listOf(anna, ben, mia).forEach { game.seen(it) }
         game.tick()
+        assertTrue(game.view.paused, "everyone gets a moment to look up")
+        assertEquals(3, game.view.countdown(time))
+        assertFalse(game.answer(ben, 0, game.rightNow()))
+        time += QuizGame.COUNTDOWN_MS
+        game.tick()
         assertFalse(game.view.paused)
         assertEquals(left, game.view.left(time))
         assertEquals(anna, game.view.leader)
@@ -184,11 +189,61 @@ class QuizTest {
         game.tick()
         assertTrue(game.view.paused)
         game.resume()
-        game.tick()
-        assertFalse(game.view.paused)
+        game.resume()
+        assertFalse(game.view.paused, "asked twice: at once")
         game.answer(anna, 0, 0)
         game.answer(ben, 0, 0)
         assertEquals(QuizPhase.REVEAL, game.view.phase)
+    }
+
+    @Test
+    fun aClosedPageStopsTheGameAtOnceAndItsPlaceComesBack() {
+        val game = game()
+        val server = QuizServer(game, now = { time })
+        try {
+            val anna = "a".repeat(24)
+            val ben = "b".repeat(24)
+            game.join("Anna", anna)
+            game.join("Ben", ben)
+            game.start()
+            game.next()
+            game.away(ben)
+            assertTrue(game.view.paused)
+            assertEquals(listOf("Ben"), game.view.missing.map { it.name })
+            // Another browser on the same phone: the name brings the place back.
+            assertEquals("d".repeat(24), game.join("Ben", "d".repeat(24)))
+            game.tick()
+            assertEquals(3, game.view.countdown(time))
+            // Gone again during the countdown: it waits again.
+            game.away("d".repeat(24))
+            assertEquals(null, game.view.goesOnAt)
+            game.seen("d".repeat(24))
+            game.tick()
+            time += QuizGame.COUNTDOWN_MS
+            game.seen(anna)
+            game.seen("d".repeat(24))
+            game.tick()
+            assertFalse(game.view.paused)
+            // Everyone may pause; the same person or the leader goes on.
+            assertTrue(server.control("d".repeat(24), "pause", ""))
+            assertEquals("d".repeat(24), game.view.pausedBy)
+            time += QuizGame.COUNTDOWN_MS
+            game.seen(anna)
+            game.seen("d".repeat(24))
+            game.tick()
+            assertTrue(game.view.paused, "it does not go on by itself")
+            assertTrue(server.control("d".repeat(24), "resume", ""))
+            game.resume()
+            // Whoever leaves does not hold up the others and keeps the points.
+            game.answer(anna, 0, game.rightNow())
+            assertTrue(server.control("d".repeat(24), "leave", ""))
+            assertEquals(QuizPhase.REVEAL, game.view.phase)
+            assertEquals(2, game.view.players.size)
+            game.tick()
+            assertFalse(game.view.paused)
+        } finally {
+            server.stop()
+        }
     }
 
     @Test

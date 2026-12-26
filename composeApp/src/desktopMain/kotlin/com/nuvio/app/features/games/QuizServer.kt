@@ -79,6 +79,11 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                 val ok = control(fields["id"].orEmpty(), fields["do"].orEmpty(), fields["value"].orEmpty())
                 reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
             }
+            // The page was closed or put away; it says so itself, so the game stops at once.
+            method == "POST" && path[1] == "bye" -> {
+                game.away(fields["id"].orEmpty())
+                reply(client, 200, "text/plain", "")
+            }
             path[1] == "state" -> {
                 val id = fields["id"].orEmpty()
                 if (game.view.players.any { it.id == id }) game.seen(id)
@@ -88,10 +93,16 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
         }
     }
 
-    /** The leader's phone sets the game up; from any other phone nothing happens. */
+    /** The leader's phone sets the game up; everyone else may stop it for a moment and leave. */
     internal fun control(id: String, what: String, value: String): Boolean {
         val v = game.view
-        if (id.isEmpty() || v.leader != id) return false
+        if (v.players.none { it.id == id }) return false
+        when {
+            what == "pause" -> return true.also { game.pause(id) }
+            what == "leave" -> return true.also { game.leave(id) }
+            what == "resume" && v.pausedBy == id -> return true.also { game.resume() }
+        }
+        if (v.leader != id) return false
         val s = v.settings
         // Other people are named, their ids stay secret.
         fun person() = v.players.firstOrNull { it.name == value }?.id
@@ -100,7 +111,6 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             "next" -> game.next()
             "lobby" -> game.lobby()
             "finish" -> game.finish()
-            "pause" -> game.pause()
             "resume" -> game.resume()
             "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
@@ -132,6 +142,9 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             put("players", v.players.size)
             put("left", v.left(now()))
             put("paused", v.paused)
+            put("goesOn", v.countdown(now()) ?: 0)
+            put("pausedBy", v.players.firstOrNull { it.id == v.pausedBy }?.name.orEmpty())
+            put("mine", v.pausedBy != null && v.pausedBy == id)
             put("missing", JsonArray(v.missing.map { JsonPrimitive(it.name) }))
             put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
             put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
