@@ -115,8 +115,8 @@ class QuizTest {
     fun aPhoneKeepsItsPlace() {
         val game = game()
         val phone = "a".repeat(24)
-        assertEquals(phone, game.join("Anna", phone, "🐼"))
-        assertEquals("🐼", game.view.players.single().avatar)
+        assertEquals(phone, game.join("Anna", phone, "🥔"))
+        assertEquals("🥔", game.view.players.single().avatar)
         assertEquals(phone, game.join("Anna", phone))
         assertEquals(1, game.view.players.size)
         game.start()
@@ -343,5 +343,100 @@ class QuizTest {
             game.next()
         }
         assertEquals(families.size, families.toSet().size)
+    }
+
+    @Test
+    fun byTimeTheRoundEndsWithOneLastQuestionAndPausesDoNotCount() {
+        val game = game()
+        val id = assertNotNull(game.join("Anna"))
+        game.change(QuizSettings(minutes = 10))
+        game.start()
+        assertEquals(0, game.rounds)
+        game.next()
+        game.pause()
+        time += 11 * 60_000L
+        game.resume()
+        game.resume()
+        game.answer(id, 0, game.rightNow())
+        game.next()
+        assertFalse(game.view.double, "the pause was counted")
+        time += 11 * 60_000L
+        game.next()
+        game.next()
+        game.next()
+        assertTrue(game.view.double)
+        game.next()
+        game.next()
+        game.next()
+        assertEquals(QuizPhase.END, game.view.phase)
+        assertTrue(game.view.complete)
+    }
+
+    @Test
+    fun theClosestGuessGetsTheMost() {
+        val numbers = listOf(QuizEstimate("Wie viele?", 100, "Stück"))
+        val game = QuizGame({ time }, Random(1), questions, numbers)
+        val (a, b, c) = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+        game.change(QuizSettings(rounds = 8, estimates = true))
+        game.start()
+        repeat(4) { repeat(3) { game.next() } }
+        assertNotNull(game.view.estimate)
+        game.next()
+        assertFalse(game.answer(a, 4, 0))
+        assertTrue(game.guess(a, 4, 100))
+        assertFalse(game.guess(a, 4, 90), "a second guess was taken")
+        assertTrue(game.guess(b, 4, 120))
+        assertTrue(game.guess(c, 4, 80))
+        assertEquals(QuizPhase.REVEAL, game.view.phase)
+        assertEquals(listOf(1300, 700, 700), game.view.players.map { it.lastPoints })
+        assertEquals(listOf(1, 0, 0), game.view.players.map { it.right })
+        assertEquals("12.756 km", QuizEstimate("", 12_756, "km").written(12_756))
+        assertEquals("1912", QuizEstimate("", 1912, "").written(1912))
+        assertEquals(QuizEstimates.all.size, QuizEstimates.all.map { it.text }.toSet().size)
+    }
+
+    @Test
+    fun theBombBlowsUpAndNeverTakesMoreThanThereIs() {
+        val game = game()
+        val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+        game.change(QuizSettings(rounds = 8, bomb = true))
+        game.start()
+        var booms = 0
+        while (game.view.phase != QuizPhase.END) {
+            val holder = assertNotNull(game.view.bomb)
+            game.next()
+            // Whoever has it knows the answer, so it always moves on.
+            ids.forEach { game.answer(it, game.view.round, if (it == holder) game.rightNow() else (game.rightNow() + 1) % 4) }
+            assertEquals(QuizPhase.REVEAL, game.view.phase)
+            val boom = game.view.boom
+            if (boom == null) assertTrue(game.view.bomb != holder) else booms++
+            assertTrue(boom != holder)
+            assertTrue(game.view.players.all { it.score >= 0 })
+            game.next()
+        }
+        assertTrue(booms >= 1)
+    }
+
+    @Test
+    fun theBoardKeepsTheBestTenOfFairRounds() {
+        val memory = object : QuizMemory {
+            val kept = HashMap<String, String>()
+            override fun get(key: String) = kept[key]
+            override fun put(key: String, value: String) { kept[key] = value }
+        }
+        val board = QuizBoard(memory)
+        fun played(points: Int, settings: QuizSettings = QuizSettings(minutes = 10), complete: Boolean = true) = QuizView(
+            phase = QuizPhase.END, settings = settings, round = 19, complete = complete,
+            players = listOf(QuizPlayer("x", "Anna|B", 0, score = points, right = 15, avatar = "🧛")),
+        )
+        repeat(12) { board.add(played((it + 1) * 100), "26.12.2026") }
+        assertEquals(10, board.top(10).size)
+        assertEquals(1200, board.top(10).first().points)
+        assertEquals("Anna|B", board.top(10).first().name)
+        assertEquals(75, board.top(10).first().rate)
+        assertTrue(board.add(played(50)).isEmpty())
+        assertTrue(board.add(played(9_000, complete = false)).isEmpty())
+        assertTrue(board.add(played(9_000, QuizSettings(minutes = 10, level = 1))).isEmpty())
+        assertTrue(board.top(20).isEmpty())
     }
 }

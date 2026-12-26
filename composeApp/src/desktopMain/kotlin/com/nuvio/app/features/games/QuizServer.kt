@@ -75,6 +75,10 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                 val ok = game.answer(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1)
                 reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
             }
+            method == "POST" && path[1] == "guess" -> {
+                val ok = game.guess(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1)
+                reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
+            }
             method == "POST" && path[1] == "control" -> {
                 val ok = control(fields["id"].orEmpty(), fields["do"].orEmpty(), fields["value"].orEmpty())
                 reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
@@ -112,7 +116,10 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             "lobby" -> game.lobby()
             "finish" -> game.finish()
             "resume" -> game.resume()
-            "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
+            "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it, minutes = 0)) }
+            "minutes" -> value.toIntOrNull()?.takeIf { it in QuizBoard.MINUTES }?.let { game.change(s.copy(minutes = it)) }
+            "estimates" -> game.change(s.copy(estimates = value == "1"))
+            "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
             "tone" -> value.toIntOrNull()?.takeIf { it in 0..QuizTone.entries.size }?.let { game.change(s.copy(tone = QuizTone.entries.getOrNull(it))) }
@@ -152,11 +159,20 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("choices", JsonArray(v.choices.map(::JsonPrimitive)))
             }
+            put("estimate", v.estimate != null)
+            put("minutesLeft", if (v.settings.minutes > 0) (v.playLeft(now()) + 59_999) / 60_000 else -1L)
+            put("bomb", v.bomb != null && v.bomb == id)
+            put("bombName", v.players.firstOrNull { it.id == v.bomb }?.name.orEmpty())
+            put("boom", v.players.firstOrNull { it.id == v.boom }?.name.orEmpty())
+            if (v.phase == QuizPhase.LOBBY) {
+                put("faces", JsonArray(QuizFaces.all.map { f -> JsonArray(listOf(f, QuizFaces.title(f), if (v.players.any { it.avatar == f && it.id != id }) "1" else "").map(::JsonPrimitive)) }))
+            }
             put("category", v.category)
             put("double", v.double)
             if (v.phase == QuizPhase.LOBBY || v.phase == QuizPhase.READY && v.round == 0) put("rules", JsonArray(game.rules.map(::JsonPrimitive)))
             if (v.phase == QuizPhase.REVEAL) {
                 put("next", game.upNext)
+                v.estimate?.let { put("solution", it.written(it.number)) }
                 put("remark", v.remarks[id].orEmpty())
             }
             if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
@@ -166,6 +182,9 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                     put("people", JsonArray(v.players.map { p -> JsonArray(listOf(p.name, p.avatar, "${p.team}", if (p.away) "1" else "", if (p.id == id) "1" else "").map(::JsonPrimitive)) }))
                     put("roundsSet", v.settings.rounds)
                     put("seconds", v.settings.seconds)
+                    put("minutes", v.settings.minutes)
+                    put("estimates", v.settings.estimates)
+                    put("bombs", v.settings.bomb)
                     put("level", v.settings.level)
                     put("tone", v.settings.tone?.ordinal ?: QuizTone.entries.size)
                     put("categories", JsonArray(QuizQuestions.categories.map(::JsonPrimitive)))
@@ -180,7 +199,10 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                 put("score", me.score)
                 put("choice", me.choice ?: -1)
                 // Whether it was right shows only together with everyone else's.
-                put("gained", if (v.phase == QuizPhase.QUESTION) 0 else me.lastPoints)
+                put("gained", if (v.phase == QuizPhase.QUESTION) 0 else me.lastPoints + me.lost)
+                put("lost", me.lost)
+                put("title", QuizFaces.title(me.avatar))
+                v.estimate?.let { e -> me.guess?.let { put("guess", e.written(it)) } }
                 put("score", if (v.phase == QuizPhase.QUESTION) me.score - me.lastPoints else me.score)
                 put("rank", v.ranking.indexOfFirst { it.id == id } + 1)
             }
