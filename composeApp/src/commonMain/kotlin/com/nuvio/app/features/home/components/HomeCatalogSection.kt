@@ -1,5 +1,10 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.features.home.showsChannels
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +30,8 @@ fun HomeCatalogRowSection(
     onViewAllClick: (() -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    editable: Boolean = false,
+    onCustomize: (() -> Unit)? = null,
 ) {
     if (sectionPadding != null) {
         HomeCatalogRowSectionContent(
@@ -37,6 +44,8 @@ fun HomeCatalogRowSection(
             onViewAllClick = onViewAllClick,
             onPosterClick = onPosterClick,
             onPosterLongClick = onPosterLongClick,
+            editable = editable,
+            onCustomize = onCustomize,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -50,6 +59,8 @@ fun HomeCatalogRowSection(
                 onViewAllClick = onViewAllClick,
                 onPosterClick = onPosterClick,
                 onPosterLongClick = onPosterLongClick,
+                editable = editable,
+                onCustomize = onCustomize,
             )
         }
     }
@@ -66,8 +77,12 @@ private fun HomeCatalogRowSectionContent(
     onViewAllClick: (() -> Unit)?,
     onPosterClick: ((MetaPreview) -> Unit)?,
     onPosterLongClick: ((MetaPreview) -> Unit)?,
+    editable: Boolean,
+    onCustomize: (() -> Unit)?,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
+    val showsChannels = remember(section) { section.showsChannels() }
+    var menuOpen by remember { mutableStateOf(false) }
 
     NuvioShelfSection(
         title = section.title,
@@ -76,9 +91,32 @@ private fun HomeCatalogRowSectionContent(
         headerHorizontalPadding = sectionPadding,
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         onViewAllClick = onViewAllClick,
+        onTitleClick = onViewAllClick,
+        onTitleLongClick = { menuOpen = true }.takeIf { editable },
+        headerActions = if (editable) {
+            {
+                HomeRowMenu(
+                    rowKey = section.key,
+                    title = section.title,
+                    open = menuOpen,
+                    onOpenChange = { menuOpen = it },
+                    onCustomize = onCustomize,
+                )
+            }
+        } else {
+            null
+        },
         viewAllPillSize = NuvioViewAllPillSize.Compact,
         key = { item -> item.stableKey() },
     ) { item ->
+        if (showsChannels) {
+            ChannelCard(
+                channel = item,
+                onClick = onPosterClick?.let { { it(item) } },
+                onLongClick = onPosterLongClick?.let { { it(item) } },
+            )
+            return@NuvioShelfSection
+        }
         HomePosterCard(
             item = item,
             useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,

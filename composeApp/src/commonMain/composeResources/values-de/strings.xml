@@ -4144,4 +4144,16 @@
     <string name="music_discover_release_radar">Neue Veröffentlichungen</string>
     <string name="music_discover_fans_also_like">Fans hören auch</string>
     <string name="music_discover_refreshing">Empfehlungen werden aktualisiert…</string>
+    <string name="home_row_options">Reihe bearbeiten</string>
+    <string name="home_row_hide">Ausblenden</string>
+    <string name="home_row_to_top">Ganz nach oben</string>
+    <string name="home_row_up">Nach oben</string>
+    <string name="home_row_down">Nach unten</string>
+    <string name="home_row_customize">Startseite anpassen</string>
+    <string name="home_row_hidden">„%1$s“ ist ausgeblendet</string>
+    <string name="home_row_undo">Rückgängig</string>
+    <string name="new_source_rows_title">Was soll auf die Startseite?</string>
+    <string name="new_source_rows_hint">%1$s ist dabei. Alles andere findest du über die Suche.</string>
+    <string name="new_source_all">Alle</string>
+    <string name="new_source_none">Keine</string>
 </resources>

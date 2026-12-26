@@ -1,5 +1,8 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.features.home.suggestedHomeRows
+import com.nuvio.app.features.home.homeRowKeys
+import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +97,8 @@ internal fun AddonsSettingsPageContent(
     var addonUrl by rememberSaveable { mutableStateOf("") }
     var formMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var installModalState by remember { mutableStateOf<AddonInstallModalState?>(null) }
+    var newSource by remember { mutableStateOf<AddonManifest?>(null) }
+    newSource?.let { manifest -> NewSourceRowsDialog(manifest = manifest, onDone = { newSource = null }) }
     var addonPendingDeletionUrl by rememberSaveable { mutableStateOf<String?>(null) }
     val enterAddonUrlMessage = stringResource(Res.string.addons_error_enter_url)
     val usePersonalMediaCopy = AppFeaturePolicy.personalMediaAddonCopyEnabled
@@ -130,7 +135,17 @@ internal fun AddonsSettingsPageContent(
                     installModalState = when (result) {
                         is AddAddonResult.Success -> {
                             addonUrl = ""
-                            AddonInstallModalState.Success(result.manifest.name)
+                            if (result.manifest.homeRowKeys().size > 1) {
+                                HomeCatalogSettingsRepository.setRowsShown(
+                                    result.manifest.homeRowKeys().associate { (key, _) ->
+                                        key to (key in result.manifest.suggestedHomeRows())
+                                    },
+                                )
+                                newSource = result.manifest
+                                null
+                            } else {
+                                AddonInstallModalState.Success(result.manifest.name)
+                            }
                         }
 
                         is AddAddonResult.TrackingConsentRequired -> {

@@ -528,12 +528,30 @@ fun NuvioToastHost(
                 tonalElevation = tokens.elevation.raised,
                 shadowElevation = tokens.elevation.overlay,
             ) {
-                Text(
-                    text = currentToast.message,
-                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textPrimary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = currentToast.message,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.colors.textPrimary,
+                    )
+                    val action = currentToast.onAction
+                    if (currentToast.actionLabel != null && action != null) {
+                        Text(
+                            text = currentToast.actionLabel,
+                            modifier = Modifier
+                                .clickable {
+                                    action()
+                                    NuvioToastController.dismiss(currentToast.id)
+                                }
+                                .padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tokens.colors.textPrimary,
+                        )
+                    }
+                }
             }
         }
     }
@@ -543,6 +561,8 @@ data class NuvioToastMessage(
     val id: Long,
     val message: String,
     val durationMillis: Long,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null,
 )
 
 object NuvioToastController {
@@ -553,12 +573,16 @@ object NuvioToastController {
     fun show(
         message: String,
         durationMillis: Long = 2500L,
+        actionLabel: String? = null,
+        onAction: (() -> Unit)? = null,
     ) {
         nextToastId += 1L
         _currentToast.value = NuvioToastMessage(
             id = nextToastId,
             message = message,
             durationMillis = durationMillis,
+            actionLabel = actionLabel,
+            onAction = onAction,
         )
     }
 

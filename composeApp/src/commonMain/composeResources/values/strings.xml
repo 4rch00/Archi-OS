@@ -4427,4 +4427,16 @@
     <string name="curio_level_title_9">Couch legend</string>
     <string name="settings_curio_title">Curio</string>
     <string name="settings_curio_root_description">Curio rows on Home, and how trailers play</string>
+    <string name="home_row_options">Row options</string>
+    <string name="home_row_hide">Hide</string>
+    <string name="home_row_to_top">To the top</string>
+    <string name="home_row_up">Move up</string>
+    <string name="home_row_down">Move down</string>
+    <string name="home_row_customize">Customize start page</string>
+    <string name="home_row_hidden">“%1$s” is hidden</string>
+    <string name="home_row_undo">Undo</string>
+    <string name="new_source_rows_title">What should be on the start page?</string>
+    <string name="new_source_rows_hint">%1$s has been added. You will find everything else in Search.</string>
+    <string name="new_source_all">All</string>
+    <string name="new_source_none">None</string>
 </resources>
