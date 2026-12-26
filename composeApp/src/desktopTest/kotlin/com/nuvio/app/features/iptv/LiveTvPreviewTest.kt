@@ -141,6 +141,8 @@ class LiveTvPreviewTest {
 
     @Test
     fun gamePage() = draw("sports-game") {
+        listOf(IptvStreamCheck.Level.GOOD to 1080, IptvStreamCheck.Level.FAIR to null, IptvStreamCheck.Level.DEAD to null, IptvStreamCheck.Level.GOOD to null)
+            .forEachIndexed { i, (level, height) -> IptvStreamCheck.results["pl2:${listOf(5, 0, 1, 2)[i]}"] = IptvStreamCheck.Health(level, 500, height, now) }
         EventPane(
             data = EventPageData(
                 SportsEvent(

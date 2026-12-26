@@ -92,6 +92,7 @@ import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.CoverNativeVideo
 import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.iptv.EpgProgram
+import com.nuvio.app.features.iptv.IptvStreamCheck
 import com.nuvio.app.features.iptv.IptvSession
 import com.nuvio.app.features.iptv.LiveMultiview
 import com.nuvio.app.features.iptv.PlaybackTarget
@@ -167,6 +168,18 @@ internal fun SportsDesktopScreen(
         (iptvChannels + addonGameChannels).distinctBy(SportsAddonGames::sameGameKey)
     }
     var inlineChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    // When a channel breaks off, the next one offered for the same game takes over.
+    var offeredChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    var broken by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var switchNotice by remember { mutableStateOf<String?>(null) }
+    fun onBroken(channel: LiveChannel) {
+        if (inlineChannel?.key != channel.key || offeredChannels.none { it.key == channel.key }) return
+        IptvStreamCheck.noteBreak(channel.key)
+        broken = broken + channel.key
+        val next = offeredChannels.firstOrNull { it.key !in broken && IptvStreamCheck.known(it.key)?.level != IptvStreamCheck.Level.DEAD }
+        switchNotice = if (next == null) "${channel.name} broke off, and there is no other working channel." else "${channel.name} broke off. Now on ${next.name}."
+        if (next != null) inlineChannel = next
+    }
     // Multiview: four tiles, one per slot; an empty slot is a tile still waiting for a channel.
     var multiview by remember { mutableStateOf<List<PlaybackTarget?>?>(null) }
     // The single inline player is drawn at the root over the measured video slot (or fills the
@@ -553,13 +566,18 @@ internal fun SportsDesktopScreen(
                         channels = gameChannels,
                         programs = iptvPrograms,
                         channelsLoading = IptvSession.loading,
-                        onPlayChannel = { inlineChannel = it },
+                        onPlayChannel = {
+                            broken = emptySet()
+                            switchNotice = null
+                            inlineChannel = it
+                        },
+                        onOffered = { offeredChannels = it },
                         inlineChannel = inlineChannel,
                         hideVideo = showSettings,
                         reminder = eventData?.event?.let { current -> reminders.firstOrNull { it.eventId == current.id } },
                         recordingRequest = eventData?.event?.let { SportsDvrScheduler.requestFor(it.id) },
                         isRecording = eventData?.event?.let { SportsDvrScheduler.activeEventId == it.id && com.nuvio.app.features.iptv.IptvRecorder.recording } == true,
-                        recordingMessage = SportsDvrScheduler.message,
+                        recordingMessage = switchNotice ?: SportsDvrScheduler.message,
                         remindersAutoSwitch = SportsSettings.remindersAutoSwitch(),
                         onToggleReminder = { current -> reminders = SportsSettings.toggleReminder(current) },
                         onToggleAutoSwitch = { current, enabled ->
@@ -651,6 +669,7 @@ internal fun SportsDesktopScreen(
             SportsInlinePlayer(
                 fullscreenChannel,
                 onClose = { inlineChannel = null },
+                onBroken = { onBroken(fullscreenChannel) },
                 modifier = Modifier
                     .offset(
                         x = with(density) { (target.left - root.left).toDp() },
@@ -1462,8 +1481,12 @@ private fun SportsSidePanel(
 }
 
 @Composable
-private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, modifier: Modifier = Modifier) {
+private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBroken: () -> Unit, modifier: Modifier = Modifier) {
     val latestClose by androidx.compose.runtime.rememberUpdatedState(onClose)
+    val latestBroken by androidx.compose.runtime.rememberUpdatedState(onBroken)
+    /** Tried once more before giving the channel up. */
+    var attempt by remember(channel.key) { mutableStateOf(0) }
+    var failed by remember(channel.key) { mutableStateOf(0) }
     val platformDensity = LocalNuvioPlatformDensity.current
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val host = remember(channel.key) { NativePlayerHost() }
@@ -1510,7 +1533,12 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, modifi
         }
     }
 
-    LaunchedEffect(controller, streamUrl) {
+    LaunchedEffect(failed) {
+        if (failed == 0) return@LaunchedEffect
+        delay(2_000)
+        if (attempt == 0) attempt = 1 else latestBroken()
+    }
+    LaunchedEffect(controller, streamUrl, attempt) {
         if (streamUrl.isBlank()) return@LaunchedEffect
         // YouTube adaptive streams starve as one long mpv download; the trailer player feeds
         // them through the local ranged proxy instead. Non-YouTube URLs pass through unchanged.
@@ -1530,6 +1558,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, modifi
                 com.nuvio.app.features.youtube.OneTubeDebugLog.line(
                     "sportsInlinePlayer error channel=${channel.key} url=${streamUrl.take(90)} error=$message",
                 )
+                if (message != null && channel.sourceId != SportsHighlights.SOURCE_ID) failed += 1
             },
         )
     }
@@ -2954,6 +2983,8 @@ internal fun EventPane(
     programs: Map<String, List<EpgProgram>>,
     channelsLoading: Boolean,
     onPlayChannel: (LiveChannel) -> Unit,
+    /** The channels offered for this game, in the order shown. */
+    onOffered: (List<LiveChannel>) -> Unit = {},
     inlineChannel: LiveChannel?,
     hideVideo: Boolean,
     reminder: SportsReminder?,
@@ -3000,6 +3031,20 @@ internal fun EventPane(
         }
     }
 
+    // The first of every language are tried in the background, then the list is put in order once.
+    var checkedOrder by remember(event?.id) { mutableStateOf<List<LiveChannel>?>(null) }
+    val soon = event != null && !event.isFinished && (event.isLive || (event.startEpochMs ?: Long.MAX_VALUE) - now < 60 * 60_000L)
+    LaunchedEffect(event?.id, soon, matched?.map { it.key }, inlineChannel?.key) {
+        val found = matched.orEmpty()
+        if (!soon || found.isEmpty()) return@LaunchedEffect
+        // The channel that was just started gets its connection first.
+        delay(4_000)
+        IptvStreamCheck.run(SportsLanguage.sections(found).flatMap { it.second.take(8) }.take(24), inlineChannel)
+        checkedOrder = SportsLanguage.sections(found).flatMap { IptvStreamCheck.sorted(it.second) }
+    }
+    val offered = checkedOrder?.takeIf { order -> order.size == matched?.size && matched?.all { it in order } == true } ?: matched
+    LaunchedEffect(offered) { onOffered(offered.orEmpty()) }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 1050.dp
         if (wide) {
@@ -3026,7 +3071,7 @@ internal fun EventPane(
                         )
                     }
                     EventChannelsPanel(
-                        event, matched, programs, now, inlineChannel, channelsLoading, channels.isNotEmpty(),
+                        event, offered, programs, now, inlineChannel, channelsLoading, channels.isNotEmpty(),
                         onPlayChannel, onFixChannel, onPlayGame, Modifier.width(listWidth).fillMaxHeight(),
                     )
                 }
@@ -3091,7 +3136,7 @@ internal fun EventPane(
                 EventTopRow(event, loading, onBack)
                 EventScoreCard(event, hideScores, homeColor, awayColor, onOpenTeam = onOpenTeam)
                 EventChannelsPanel(
-                    event, matched, programs, now, inlineChannel, channelsLoading, channels.isNotEmpty(),
+                    event, offered, programs, now, inlineChannel, channelsLoading, channels.isNotEmpty(),
                     onPlayChannel, onFixChannel, onPlayGame, Modifier.fillMaxWidth().height(340.dp),
                 )
                 EventVideoPanel(event, inlineChannel, hideVideo, onPlayGame, inlinePlayer = inlinePlayer)
@@ -3183,6 +3228,27 @@ internal fun sportsProgramLine(channelName: String, title: String?): String? {
     fun plain(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
     val shown = title?.trim()?.takeIf { it.isNotBlank() } ?: return null
     return shown.takeIf { plain(it) != plain(channelName) && plain(sportsChannelLabel(it)) != plain(sportsChannelLabel(channelName)) }
+}
+
+/** What the background try found: a dot that says how well the channel runs. */
+@Composable
+private fun StreamSign(key: String) {
+    val health = IptvStreamCheck.results[key]
+    when {
+        IptvStreamCheck.running[key] == true ->
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = SportsMuted, strokeWidth = 1.5.dp)
+        health != null -> {
+            val (color, label) = when (health.level) {
+                IptvStreamCheck.Level.GOOD -> Color(0xFF5BD08A) to "Good"
+                IptvStreamCheck.Level.FAIR -> Color(0xFFE7B955) to "Fair"
+                IptvStreamCheck.Level.DEAD -> Color(0xFFE5636F) to "Offline"
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(999.dp)).background(color))
+                Text(if (health.level == IptvStreamCheck.Level.GOOD && health.height != null) "${health.height}p" else label, fontSize = 11.5.sp, color = SportsMuted)
+            }
+        }
+    }
 }
 
 /** The channels showing this game. One click plays it in the picture below. */
@@ -3296,7 +3362,7 @@ private fun EventChannelsPanel(
                         (channel.quality ?: com.nuvio.app.features.iptv.qualityOf(channel.name))?.let {
                             SportsBadge(it, Color(0x1FFFFFFF), SportsMuted)
                         }
-                        if (on) Text("Playing", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SportsAccent)
+                        if (on) Text("Playing", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White) else StreamSign(channel.key)
                     }
                 }
             }
