@@ -3,9 +3,7 @@ package com.nuvio.app.features.search
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.async
-import nuvio.composeapp.generated.resources.search_area_series
-import nuvio.composeapp.generated.resources.search_area_movies
-import nuvio.composeapp.generated.resources.search_area_channels
+import nuvio.composeapp.generated.resources.*
 import kotlinx.coroutines.coroutineScope
 import com.nuvio.app.features.home.isChannelType
 import co.touchlab.kermit.Logger
