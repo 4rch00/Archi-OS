@@ -78,7 +78,7 @@ internal fun GamesHome(onQuiz: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AnswerColors.forEach { Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(it)) }
             }
-            Text("Archi Quiz", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Light)
+            Text("Archi’s Quiz Time", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Light)
             Text(
                 "${QuizQuestions.all.size} Fragen aus ${QuizQuestions.categories.size} Kategorien. Wer schnell und richtig antwortet, bekommt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute.",
                 fontSize = 15.sp, lineHeight = 22.sp, color = Soft,
@@ -161,7 +161,7 @@ private fun Lobby(
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Archi Quiz", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Light, modifier = Modifier.weight(1f))
+                Text("Archi’s Quiz Time", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Light, modifier = Modifier.weight(1f))
                 Pill("Schließen", onClick = onClose)
             }
             Block(if (view.players.isEmpty()) "Noch niemand da" else "${view.players.size} dabei") {

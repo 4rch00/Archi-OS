@@ -85,7 +85,7 @@ class QuizTest {
             fun post(path: String, body: String): JsonObject = Json.parseToJsonElement(
                 http.send(HttpRequest.newBuilder(URI("$base/$path")).POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()).body(),
             ).jsonObject
-            assertTrue("Archi Quiz" in get(base).body())
+            assertTrue("Archi’s Quiz Time" in get(base).body())
             assertTrue("\\/+\$/" in get(base).body(), "the page's script was changed by mistake")
             assertEquals(404, get("http://127.0.0.1:${server.port}/wrong").statusCode())
             val id = post("join", "name=J%C3%B6rg+%3Cb%3E").getValue("id").jsonPrimitive.content

@@ -5,7 +5,7 @@ internal object QuizPage {
     val html: String = """<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0b0b0d"><title>Archi Quiz</title>
+<meta name="theme-color" content="#0b0b0d"><title>Archi’s Quiz Time</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}body{margin:0;background:#0b0b0d;color:#f5f5f7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
@@ -23,7 +23,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:16px;color:#fff;paddi
 .c0{background:#3e6fb0}.c1{background:#a97a22}.c2{background:#38805a}.c3{background:#b0484f}.dim{opacity:.22}.pick{outline:4px solid #fff}
 .big{font-size:54px;font-weight:800}
 </style></head><body>
-<header><span id="who">Archi Quiz</span><span id="pts"></span></header><div id="bar"><i></i></div><main id="m"></main>
+<header><span id="who">Archi’s Quiz Time</span><span id="pts"></span></header><div id="bar"><i></i></div><main id="m"></main>
 <script>
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
 let id='',shown='',endAt=0,total=1,picked=-1,fails=0;
@@ -39,7 +39,7 @@ function join(){
   try{const r=await post('join',{name:i.value});if(r.id){id=r.id;try{sessionStorage.setItem('q'+base,id)}catch(e){}shown='';tick()}else say.textContent='Die Runde ist leider voll.'}
   catch(e){say.textContent='Keine Verbindung. Bist du im selben WLAN?'}b.disabled=false};
  i.onkeydown=e=>{if(e.key==='Enter')b.click()};
- show(el('h1','Archi Quiz'),say,i,b)}
+ show(el('h1','Archi’s Quiz Time'),say,i,b)}
 function ask(s){
  const g=el('div',null,'g');picked=s.choice;
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
@@ -47,7 +47,7 @@ function ask(s){
    post('answer',{id,round:s.round,choice:n}).catch(()=>{})};g.append(b)});
  show(el('h2',s.question),g)}
 function draw(s){
- if(!s.known){if(shown!=='join'){shown='join';who.textContent='Archi Quiz';pts.textContent='';bar.style.visibility='hidden';join()}return}
+ if(!s.known){if(shown!=='join'){shown='join';who.textContent='Archi’s Quiz Time';pts.textContent='';bar.style.visibility='hidden';join()}return}
  who.textContent=s.name+(s.teams?(s.team?' · Team Weiß':' · Team Grau'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
  endAt=performance.now()+s.left;total=s.total;bar.style.visibility=s.phase==='QUESTION'?'visible':'hidden';
  const key=s.phase+s.round;if(key===shown)return;shown=key;
