@@ -10,4 +10,12 @@ internal actual object AppFileCache {
     actual fun write(path: String, payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = "app_file_cache:$path")
     }
+
+    actual fun clear() {
+        val defaults = NSUserDefaults.standardUserDefaults
+        defaults.dictionaryRepresentation().keys
+            .mapNotNull { it as? String }
+            .filter { it.startsWith("app_file_cache:") }
+            .forEach(defaults::removeObjectForKey)
+    }
 }

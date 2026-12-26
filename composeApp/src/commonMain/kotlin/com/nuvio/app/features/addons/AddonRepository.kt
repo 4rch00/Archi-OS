@@ -456,7 +456,7 @@ object AddonRepository {
                         AddonManifestParser.parse(
                             manifestUrl = manifestUrl,
                             payload = payload,
-                        )
+                        ).also { ManifestMemory.save(manifestUrl, payload) }
                     }
                 }
 
@@ -599,6 +599,7 @@ private fun ManagedAddon?.toPendingAddon(
     when {
         this == null -> ManagedAddon(
             manifestUrl = manifestUrl,
+            manifest = ManifestMemory.load(manifestUrl),
             isRefreshing = enabled ?: true,
             userSetName = userSetName,
             enabled = enabled ?: true,

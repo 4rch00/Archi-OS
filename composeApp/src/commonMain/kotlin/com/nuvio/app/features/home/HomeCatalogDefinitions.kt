@@ -102,8 +102,11 @@ private class CatalogDescriptorSignature {
     fun addAddon(addon: ManagedAddon) {
         add(addon.userSetName)
         add(addon.enabled)
-        add(addon.isRefreshing)
-        add(addon.errorMessage)
+        // Once its catalogs are known, a check in the background changes nothing here.
+        if (addon.manifest == null) {
+            add(addon.isRefreshing)
+            add(addon.errorMessage)
+        }
         add(addon.manifestUrl)
     }
 

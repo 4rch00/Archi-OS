@@ -3,7 +3,10 @@ package com.nuvio.app.features.home
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.details.MetaExternalRating
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
+@Serializable
 data class MetaPreview(
     val id: String,
     val type: String,
@@ -26,7 +29,7 @@ data class MetaPreview(
     val status: String? = null,
     val ageRating: String? = null,
     val language: String? = null,
-    val externalRatings: List<MetaExternalRating> = emptyList(),
+    @Transient val externalRatings: List<MetaExternalRating> = emptyList(),
 )
 
 fun MetaPreview.stableKey(): String = "$type:$id"

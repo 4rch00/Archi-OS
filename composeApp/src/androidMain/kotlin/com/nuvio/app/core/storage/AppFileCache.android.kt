@@ -30,4 +30,8 @@ internal actual object AppFileCache {
             temporary.delete()
         }
     }
+
+    actual fun clear() {
+        root?.deleteRecursively()
+    }
 }
