@@ -64,7 +64,7 @@ internal fun livePlayerControlsState(
  * The video surface for the Live tab, plus the idle state shown when nothing is playing.
  *
  * Kept out of `IptvDesktopScreen` so the tab body stays readable; the player is recreated
- * whenever the target URL or retry counter changes, which is what makes reconnect work.
+ * whenever the retry counter changes, which is what makes reconnect work.
  */
 @Composable
 internal fun IptvPlayerSurface(
@@ -84,7 +84,9 @@ internal fun IptvPlayerSurface(
 ) {
     val target = playing
     if (target != null) {
-        key(target.url, playRetry) {
+        // Another channel goes into the same player; only a reconnect starts a fresh one.
+        key(playRetry) {
+            androidx.compose.runtime.CompositionLocalProvider(com.nuvio.app.features.player.LocalKeepPlayerWindow provides true) {
             PlatformPlayerSurface(
                 sourceUrl = target.url,
                 sourceHeaders = target.headers,
@@ -116,6 +118,7 @@ internal fun IptvPlayerSurface(
                 onSnapshot = {},
                 onError = onReconnect,
             )
+            }
         }
         return
     }

@@ -84,7 +84,7 @@ class QuizTest {
     @Test
     fun aPhoneCanPlayAndNeverSeesTheAnswerEarly() {
         val game = game()
-        val server = QuizServer(game) { time }.start()
+        val server = QuizServer(game, now = { time }).start()
         try {
             val base = "http://127.0.0.1:${server.port}/${server.code}"
             val http = HttpClient.newHttpClient()
@@ -109,5 +109,47 @@ class QuizTest {
         } finally {
             server.stop()
         }
+    }
+
+    @Test
+    fun aPhoneKeepsItsPlace() {
+        val game = game()
+        val phone = "a".repeat(24)
+        assertEquals(phone, game.join("Anna", phone, "🐼"))
+        assertEquals("🐼", game.view.players.single().avatar)
+        assertEquals(phone, game.join("Anna", phone))
+        assertEquals(1, game.view.players.size)
+        game.start()
+        game.next()
+        game.answer(phone, 0, game.rightNow())
+        // Another phone with the same name is someone else, as long as the first one is there.
+        val other = "b".repeat(24)
+        game.join("Anna", other)
+        assertEquals(listOf("Anna", "Anna 2"), game.view.players.map { it.name })
+        game.remove(other)
+        assertTrue(game.wasRemoved(other))
+        // The first phone is gone and forgot who it was: the name brings the place and the points back.
+        time += QuizGame.AWAY_MS + 1
+        game.tick()
+        assertTrue(game.view.players.single().away)
+        val again = "c".repeat(24)
+        assertEquals(again, game.join("anna", again))
+        assertEquals(1000, game.view.players.single().score)
+        assertFalse(game.view.players.single().away)
+    }
+
+    @Test
+    fun nobodyWaitsForAPhoneThatIsGone() {
+        val game = game()
+        val gone = "a".repeat(24)
+        val here = "b".repeat(24)
+        game.join("Weg", gone)
+        game.join("Da", here)
+        time += QuizGame.AWAY_MS + 1
+        game.seen(here)
+        game.start()
+        game.next()
+        game.answer(here, 0, game.rightNow())
+        assertEquals(QuizPhase.REVEAL, game.view.phase)
     }
 }

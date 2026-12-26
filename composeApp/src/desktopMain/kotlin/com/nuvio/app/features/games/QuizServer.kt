@@ -18,8 +18,7 @@ import kotlinx.serialization.json.put
  * The phones' side of the quiz: one page and three small questions to it, only in the home network
  * and only while the quiz is open. The room's code is part of the address.
  */
-internal class QuizServer(private val game: QuizGame, private val now: () -> Long = System::currentTimeMillis) {
-    val code: String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
+internal class QuizServer(private val game: QuizGame, val code: String = newCode(), private val now: () -> Long = System::currentTimeMillis) {
     private val socket: ServerSocket = PORTS.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
     private val workers = Executors.newFixedThreadPool(24) { Thread(it, "quiz").apply { isDaemon = true } }
 
@@ -69,14 +68,18 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
             path[0] != code -> reply(client, 404, "text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal.")
             path.size == 1 -> reply(client, 200, "text/html", QuizPage.html)
             method == "POST" && path[1] == "join" -> {
-                val id = game.join(fields["name"].orEmpty())
+                val id = game.join(fields["name"].orEmpty(), fields["key"].orEmpty(), fields["avatar"].orEmpty())
                 reply(client, 200, "application/json", buildJsonObject { put("id", id?.let(::JsonPrimitive) ?: JsonNull) }.toString())
             }
             method == "POST" && path[1] == "answer" -> {
                 val ok = game.answer(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1)
                 reply(client, 200, "application/json", buildJsonObject { put("ok", ok) }.toString())
             }
-            path[1] == "state" -> reply(client, 200, "application/json", state(fields["id"].orEmpty()))
+            path[1] == "state" -> {
+                val id = fields["id"].orEmpty()
+                if (game.view.players.any { it.id == id }) game.seen(id)
+                reply(client, 200, "application/json", state(id))
+            }
             else -> reply(client, 404, "text/plain", "")
         }
     }
@@ -88,6 +91,7 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
         return buildJsonObject {
             put("phase", v.phase.name)
             put("known", me != null)
+            put("removed", game.wasRemoved(id))
             put("round", v.round)
             put("rounds", game.rounds)
             put("teams", v.settings.teams)
@@ -134,6 +138,7 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
     companion object {
         private val PORTS = listOf(8787, 8788, 8789)
         private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
+        fun newCode(): String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
         private val Virtual = Regex("virtual|vmware|hyper-v|vethernet|docker|wsl|vpn|tap|tun|wireguard|tailscale|zerotier|loopback", RegexOption.IGNORE_CASE)
 
         /** This computer's address in the home network, not the one of a VPN or a virtual machine. */

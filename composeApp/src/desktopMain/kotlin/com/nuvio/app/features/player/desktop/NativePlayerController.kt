@@ -104,6 +104,9 @@ internal class NativePlayerController(
 
     @Volatile
     private var handle: Long = 0L
+    /** The handle that is set up completely; only then can it be given another stream. */
+    @Volatile
+    private var configuredHandle: Long = 0L
     private var upscalerIsAnime = false
     private var appliedUpscalerKey: String? = null
 
@@ -201,6 +204,68 @@ internal class NativePlayerController(
             attachPending()
         }
     }
+
+    /**
+     * Another channel in the player that is already there: window and controls stay, only the stream
+     * changes. False when that is not possible (none is running yet, or a protected stream); then
+     * [attach] has to do it.
+     */
+    fun switchSource(
+        sourceUrl: String,
+        sourceHeaders: Map<String, String>,
+        sourceAudioUrl: String? = null,
+        decoderPriority: Int,
+        nvidiaRtxSuperResolutionEnabled: Boolean,
+        nvidiaRtxHdrEnabled: Boolean = false,
+        onError: (String?) -> Unit,
+    ): Boolean {
+        val headers = sourceHeaders.toHeaderLines()
+        val current = synchronized(lifecycleLock) {
+            val before = pendingSource
+            if (releaseRequested || terminalReleaseFailure != null || handle == 0L || configuredHandle != handle || before == null) return false
+            if ((headers + before.headerLines).any { it.startsWith("X-Nuvio-Cenc-Key", ignoreCase = true) } || sourceUrl.startsWith("file:", ignoreCase = true)) return false
+            if (before.decoderPriority != decoderPriority || before.nvidiaRtxSuperResolutionEnabled != nvidiaRtxSuperResolutionEnabled || before.nvidiaRtxHdrEnabled != nvidiaRtxHdrEnabled) return false
+            pendingSource = PendingSource(
+                sourceUrl = sourceUrl,
+                sourceAudioUrl = sourceAudioUrl,
+                headerLines = headers,
+                playWhenReady = true,
+                initialPositionMs = 0L,
+                decoderPriority = decoderPriority,
+                nvidiaRtxSuperResolutionEnabled = nvidiaRtxSuperResolutionEnabled,
+                nvidiaRtxHdrEnabled = nvidiaRtxHdrEnabled,
+                onError = onError,
+            )
+            handle
+        }
+        MediaKeyRouter.register(this)
+        log.d { "switch handle=$current source=${sourceUrl.toPlaybackLogKey()}" }
+        controlsExecutor.execute {
+            // Leaving the page meanwhile ends the player; it must not be asked for anything then.
+            if (handle != current) return@execute
+            runCatching {
+                NativePlayerBridge.setStringProperty(current, "http-header-fields", headers.joinToString(",") { it.replace("\\", "\\\\").replace(",", "\\,") })
+                NativePlayerBridge.swapSource(current, sourceUrl, sourceAudioUrl.orEmpty(), 0L, true)
+            }.onFailure { error ->
+                log.w(error) { "switch failed" }
+                SwingUtilities.invokeLater { onError(error.message) }
+            }
+        }
+        return true
+    }
+
+    /** What the running stream is doing: null while there is no player yet. */
+    fun streamState(): StreamState? {
+        val current = handle.takeIf { it != 0L } ?: return null
+        fun property(name: String) = runCatching { NativePlayerBridge.stringProperty(current, name) }.getOrDefault("")
+        return when {
+            property("idle-active") == "yes" || property("eof-reached") == "yes" -> StreamState.GAVE_UP
+            property("width").toIntOrNull().let { it != null && it > 0 } -> StreamState.PICTURE
+            else -> StreamState.OPENING
+        }
+    }
+
+    enum class StreamState { OPENING, PICTURE, GAVE_UP }
 
     private fun attachPending() {
         val pending = pendingSource ?: return
@@ -400,6 +465,7 @@ internal class NativePlayerController(
                             "attach created handle=$created source=${resolvedSource.toPlaybackLogKey()} " +
                                 "initialPositionMs=${pending.initialPositionMs}"
                         }
+                        configuredHandle = created
                         DesktopPlayerPictureInPicture.onSurfaceCreated(this)
                         applyRememberedVolume()
                         applyRememberedAudioFilter()

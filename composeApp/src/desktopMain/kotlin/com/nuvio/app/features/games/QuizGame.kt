@@ -24,6 +24,8 @@ internal data class QuizPlayer(
     /** Right answers in a row. */
     val streak: Int = 0,
     val avatar: String = "",
+    /** The phone has not been heard of for a while; the place stays. */
+    val away: Boolean = false,
 )
 
 /** What everyone sees at one moment. */
@@ -67,22 +69,64 @@ internal class QuizGame(
         onChange(next)
     }
 
-    /** The new player's id, or null when the name is empty or the room is full. */
+    /**
+     * The player's id, or null when the name is empty or the room is full. [key] is the phone's own
+     * lasting id: the same phone always gets its own place back. A phone that forgot its id gets the
+     * place back by the name, once that place's phone is gone.
+     */
     @Synchronized
-    fun join(name: String): String? {
+    fun join(name: String, key: String = "", avatar: String = ""): String? {
         val clean = name.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ").take(MAX_NAME)
-        if (clean.isEmpty() || view.players.size >= MAX_PLAYERS) return null
-        var unique = clean
-        var n = 2
-        while (view.players.any { it.name.equals(unique, ignoreCase = true) }) unique = "${clean.take(MAX_NAME - 2)} ${n++}"
-        val id = (1..20).map { ID_CHARS[java.security.SecureRandom().nextInt(ID_CHARS.length)] }.joinToString("")
+        if (clean.isEmpty()) return null
+        val id = key.takeIf { Key.matches(it) } ?: (1..20).map { ID_CHARS[java.security.SecureRandom().nextInt(ID_CHARS.length)] }.joinToString("")
+        removed -= id
+        fun unique(others: List<QuizPlayer>): String {
+            var unique = clean
+            var n = 2
+            while (others.any { it.name.equals(unique, ignoreCase = true) }) unique = "${clean.take(MAX_NAME - 2)} ${n++}"
+            return unique
+        }
+        if (view.players.any { it.id == id }) {
+            set(view.copy(players = view.players.map { p -> if (p.id == id) p.copy(name = unique(view.players.filter { it.id != id })) else p }))
+            seen(id)
+            return id
+        }
+        val left = view.players.firstOrNull { it.name.equals(clean, ignoreCase = true) && gone(it.id) }
+        if (left != null) {
+            lastSeen -= left.id
+            set(view.copy(players = view.players.map { if (it.id == left.id) it.copy(id = id, away = false) else it }))
+            seen(id, key)
+            return id
+        }
+        if (view.players.size >= MAX_PLAYERS) return null
         val team = if (view.players.count { it.team == 0 } <= view.players.count { it.team == 1 }) 0 else 1
-        set(view.copy(players = view.players + QuizPlayer(id, unique, team, avatar = AVATARS.firstOrNull { a -> view.players.none { it.avatar == a } } ?: AVATARS[0])))
+        val free = AVATARS.filter { a -> view.players.none { it.avatar == a } }
+        set(view.copy(players = view.players + QuizPlayer(id, unique(view.players), team, avatar = avatar.takeIf { it in free } ?: free.firstOrNull() ?: AVATARS[0])))
+        seen(id, key)
         return id
     }
 
+    /** When each phone last asked; whoever plays on the host's own screen is never in here. */
+    private val lastSeen = HashMap<String, Long>()
+    private val removed = HashSet<String>()
+
     @Synchronized
-    fun remove(id: String) = set(view.copy(players = view.players.filterNot { it.id == id }))
+    fun seen(id: String, key: String = id) {
+        if (key.isNotEmpty()) lastSeen[id] = now()
+    }
+
+    private fun gone(id: String): Boolean = lastSeen[id]?.let { now() - it > AWAY_MS } == true
+
+    /** Taken out by the host: that phone does not come back by itself. */
+    @Synchronized
+    fun wasRemoved(id: String): Boolean = id in removed
+
+    @Synchronized
+    fun remove(id: String) {
+        removed += id
+        lastSeen -= id
+        set(view.copy(players = view.players.filterNot { it.id == id }))
+    }
 
     @Synchronized
     fun changeTeam(id: String) = set(view.copy(players = view.players.map { if (it.id == id) it.copy(team = 1 - it.team) else it }))
@@ -140,7 +184,7 @@ internal class QuizGame(
                 },
             ),
         )
-        if (view.players.all { it.choice != null }) reveal()
+        if (view.players.all { it.choice != null || gone(it.id) }) reveal()
         return true
     }
 
@@ -155,6 +199,7 @@ internal class QuizGame(
     /** Called a few times a second. */
     @Synchronized
     fun tick() {
+        if (view.players.any { it.away != gone(it.id) }) set(view.copy(players = view.players.map { it.copy(away = gone(it.id)) }))
         if (now() < view.endsAt) return
         when (view.phase) {
             QuizPhase.READY -> open()
@@ -185,6 +230,8 @@ internal class QuizGame(
         const val REVEAL_MS = 9_000L
         const val READY_MS = 3_200L
         val AVATARS = listOf("🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐵", "🐯", "🐧", "🦉", "🐲", "🐨", "🐷", "🐰", "🐺", "🐻")
+        const val AWAY_MS = 6_000L
+        private val Key = Regex("[a-z0-9]{16,40}")
         private const val ID_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
     }
 }

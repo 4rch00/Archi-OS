@@ -49,6 +49,9 @@ import com.nuvio.app.features.autosync.withAutoSyncMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
+/** On for live channels: another address is played by the same player instead of a new one. */
+internal val LocalKeepPlayerWindow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 actual fun PlatformPlayerSurface(
     sourceUrl: String,
@@ -256,7 +259,9 @@ private fun NativePlayerSurface(
         )
     }
 
-    DisposableEffect(controller, sourceAvailable, sourceUrl, playbackHeaders) {
+    // Zapping: the next channel comes into this same player, so it ends only with the page.
+    val keepWindow = LocalKeepPlayerWindow.current
+    DisposableEffect(controller, if (keepWindow) Unit else listOf(sourceAvailable, sourceUrl, playbackHeaders)) {
         onDispose {
             // The floating window keeps this player running after the page is left.
             if (!DesktopPlayerPictureInPicture.keepsController()) controller.dispose()
@@ -292,6 +297,19 @@ private fun NativePlayerSurface(
             return@LaunchedEffect
         }
         delay(16L)
+        if (keepWindow && playWhenReady && initialPositionMs <= 0L && controller.switchSource(
+                sourceUrl = sourceUrl,
+                sourceHeaders = playbackHeaders,
+                sourceAudioUrl = sourceAudioUrl,
+                decoderPriority = decoderPriority,
+                nvidiaRtxSuperResolutionEnabled = nvidiaRtxSuperResolutionEnabled,
+                nvidiaRtxHdrEnabled = nvidiaRtxHdrEnabled,
+                onError = { message -> latestOnError.value(message) },
+            )
+        ) {
+            onControllerReady(readyController)
+            return@LaunchedEffect
+        }
         controller.attach(
             sourceUrl = sourceUrl,
             sourceHeaders = playbackHeaders,

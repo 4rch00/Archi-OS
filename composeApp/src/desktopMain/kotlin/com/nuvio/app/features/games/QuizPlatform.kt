@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -13,6 +14,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.features.youtube.MusicQrCode
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Properties
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import kotlin.concurrent.thread
@@ -56,6 +60,36 @@ internal fun playSound(sound: QuizSound) {
                 line.write(bytes, 0, bytes.size)
                 line.drain()
             }
+        }
+    }
+}
+
+/** A small file beside the Live TV settings. */
+@Composable
+internal fun rememberQuizMemory(): QuizMemory = remember { DesktopQuizMemory }
+
+private object DesktopQuizMemory : QuizMemory {
+    private val file: Path by lazy {
+        val home = Path.of(System.getProperty("user.home").orEmpty())
+        val folder = if (System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) {
+            (System.getenv("APPDATA")?.takeIf { it.isNotBlank() }?.let { Path.of(it) } ?: home.resolve("AppData/Roaming")).resolve("ArchisOS Games")
+        } else {
+            home.resolve(".config/archi-os-games")
+        }
+        folder.resolve("quiz.properties")
+    }
+
+    private fun read() = Properties().apply {
+        runCatching { if (Files.isRegularFile(file)) Files.newBufferedReader(file).use(::load) }
+    }
+
+    override fun get(key: String): String? = read().getProperty(key)
+
+    override fun put(key: String, value: String) {
+        runCatching {
+            Files.createDirectories(file.parent)
+            val all = read().apply { setProperty(key, value) }
+            Files.newBufferedWriter(file).use { all.store(it, null) }
         }
     }
 }

@@ -2023,7 +2023,9 @@ public:
             pendingExtraAudioTracks.clear();
             long long safeStart = startMs < 0 ? 0 : startMs;
             char startBuffer[64];
-            std::snprintf(startBuffer, sizeof(startBuffer), "start=%.3f", (double)safeStart / 1000.0);
+            // From the beginning means where the stream starts by itself: a live one at its newest part.
+            if (safeStart == 0) std::snprintf(startBuffer, sizeof(startBuffer), "start=none");
+            else std::snprintf(startBuffer, sizeof(startBuffer), "start=%.3f", (double)safeStart / 1000.0);
             const char *command[] = {"loadfile", url.c_str(), "replace", "-1", startBuffer, nullptr};
             mpvApi().command(mpv, command);
             pendingAudioUrl = audioUrl;

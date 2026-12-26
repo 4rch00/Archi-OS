@@ -666,9 +666,8 @@ internal fun SportsDesktopScreen(
         val target = if (playerFullscreen) root else inlinePlayerBounds
         if (root != null && target != null) {
             val density = LocalDensity.current
-            // A player of its own for every channel: the video window on the page is made only once
-            // per player, so another channel in the same one would stay invisible.
-            androidx.compose.runtime.key(fullscreenChannel.key) {
+            // One player for every channel tried here: another one goes into the same picture.
+            run {
                 SportsInlinePlayer(
                     fullscreenChannel,
                     onClose = { inlineChannel = null },
@@ -1493,7 +1492,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
     var failed by remember(channel.key) { mutableStateOf(0) }
     val platformDensity = LocalNuvioPlatformDensity.current
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
-    val host = remember(channel.key) { NativePlayerHost() }
+    val host = remember { NativePlayerHost() }
     val controller = remember(host) { NativePlayerController(host) }
     val playerFullscreen = DesktopPlayerFullscreen.active
 
@@ -1517,7 +1516,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
         )
         onDispose { controller.dispose() }
     }
-    LaunchedEffect(controller, playerFullscreen) {
+    LaunchedEffect(controller, playerFullscreen, channel.key) {
         // Keep the controls' fullscreen icon in step with the video fullscreen.
         controller.updateControls(
             com.nuvio.app.features.iptv.livePlayerControlsState(
@@ -1534,15 +1533,16 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
     LaunchedEffect(channel.key) {
         if (streamUrl.isBlank()) {
             streamUrl = runCatching { com.nuvio.app.features.iptv.IptvStreamLinks.resolve(channel) }.getOrNull().orEmpty()
+            if (streamUrl.isBlank()) latestBroken()
         }
     }
 
-    LaunchedEffect(failed) {
+    LaunchedEffect(channel.key, failed) {
         if (failed == 0) return@LaunchedEffect
         delay(2_000)
         if (attempt == 0) attempt = 1 else latestBroken()
     }
-    LaunchedEffect(controller, streamUrl, attempt) {
+    LaunchedEffect(controller, channel.key, streamUrl, attempt) {
         if (streamUrl.isBlank()) return@LaunchedEffect
         // YouTube adaptive streams starve as one long mpv download; the trailer player feeds
         // them through the local ranged proxy instead. Non-YouTube URLs pass through unchanged.
@@ -1550,7 +1550,22 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
         val proxiedAudioUrl = channel.audioUrl?.let {
             com.nuvio.app.features.youtube.YouTubeStreamProxy.wrap(it, channel.headers) ?: it
         }
-        controller.attach(
+        val onError: (String?) -> Unit = { message ->
+            com.nuvio.app.features.youtube.OneTubeDebugLog.line(
+                "sportsInlinePlayer error channel=${channel.key} url=${streamUrl.take(90)} error=$message",
+            )
+            if (message != null && channel.sourceId != SportsHighlights.SOURCE_ID) failed += 1
+        }
+        // The first try goes into the player that is already there, the second one starts afresh.
+        val switched = attempt == 0 && controller.switchSource(
+            sourceUrl = proxiedVideoUrl,
+            sourceHeaders = channel.headers,
+            sourceAudioUrl = proxiedAudioUrl,
+            decoderPriority = playerSettings.decoderPriority,
+            nvidiaRtxSuperResolutionEnabled = playerSettings.nvidiaRtxSuperResolutionEnabled,
+            onError = onError,
+        )
+        if (!switched) controller.attach(
             sourceUrl = proxiedVideoUrl,
             sourceHeaders = channel.headers,
             sourceAudioUrl = proxiedAudioUrl,
@@ -1558,18 +1573,36 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
             initialPositionMs = 0L,
             decoderPriority = playerSettings.decoderPriority,
             nvidiaRtxSuperResolutionEnabled = playerSettings.nvidiaRtxSuperResolutionEnabled,
-            onError = { message ->
-                com.nuvio.app.features.youtube.OneTubeDebugLog.line(
-                    "sportsInlinePlayer error channel=${channel.key} url=${streamUrl.take(90)} error=$message",
-                )
-                if (message != null && channel.sourceId != SportsHighlights.SOURCE_ID) failed += 1
-            },
+            onError = onError,
         )
+        // A dead stream says nothing by itself: no picture after a while counts as broken.
+        if (channel.sourceId == SportsHighlights.SOURCE_ID) return@LaunchedEffect
+        delay(3_000)
+        var gaveUp = 0
+        var waited = 0
+        var picture = false
+        while (true) {
+            when (withContext(Dispatchers.IO) { controller.streamState() }) {
+                NativePlayerController.StreamState.PICTURE -> {
+                    picture = true
+                    gaveUp = 0
+                }
+                NativePlayerController.StreamState.GAVE_UP -> if (++gaveUp >= 2) {
+                    failed += 1
+                    return@LaunchedEffect
+                }
+                else -> if (!picture && ++waited >= 18) {
+                    latestBroken()
+                    return@LaunchedEffect
+                }
+            }
+            delay(if (picture && gaveUp == 0) 3_000 else 1_000)
+        }
     }
 
     // Diagnostics: a highlight that stays black prints why here (no handle yet, still loading,
     // playing at some size, or shrunk to 1dp behind a cover) instead of failing silently.
-    LaunchedEffect(controller, streamUrl) {
+    LaunchedEffect(controller, channel.key, streamUrl) {
         com.nuvio.app.features.youtube.OneTubeDebugLog.line(
             "sportsInlinePlayer attach channel=${channel.key} url=${streamUrl.take(90)} " +
                 "cover=${com.nuvio.app.core.ui.NativeVideoCover.active} " +
