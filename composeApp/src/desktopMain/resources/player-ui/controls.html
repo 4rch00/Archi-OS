@@ -115,6 +115,9 @@
     <symbol id="icon-info" viewBox="0 0 24 24">
       <path d="M11 7h2v2h-2V7Zm0 4h2v6h-2v-6Zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8Z"/>
     </symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M4 7h9v-2h2v6h-2v-2H4zM17 7h3v2h-3zM4 15h3v-2h2v6h-2v-2H4zM11 15h9v2h-9z"/>
+    </symbol>
     <symbol id="icon-sync" viewBox="0 0 24 24">
       <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8Zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3Z"/>
     </symbol>
@@ -336,6 +339,12 @@
         <div class="track-panel audio-rail-panel">
           <div class="track-header" id="qualityPanelTitle">Quality</div>
           <div class="track-list" id="qualityOptionList"></div>
+        </div>
+      </section>
+      <section class="modal-layer track-bar-layer" id="trackBarModal" aria-label="Audio and subtitles" hidden>
+        <div class="track-bar" id="trackBar">
+          <div class="track-bar-row" id="trackBarAudio"></div>
+          <div class="track-bar-row" id="trackBarSubtitles"></div>
         </div>
       </section>
       <section class="modal-layer player-rail-modal" id="audioModal" aria-label="Audio tracks" hidden>

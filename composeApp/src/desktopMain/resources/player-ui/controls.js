@@ -93,6 +93,11 @@ const chaptersCloseButton = document.getElementById("chaptersCloseButton");
 const chapterList = document.getElementById("chapterList");
 const audioModal = document.getElementById("audioModal");
 const subtitleModal = document.getElementById("subtitleModal");
+const trackBarModal = document.getElementById("trackBarModal");
+const trackBarRows = {
+  audio: document.getElementById("trackBarAudio"),
+  subtitles: document.getElementById("trackBarSubtitles"),
+};
 const speedModal = document.getElementById("speedModal");
 const speedOptionList = document.getElementById("speedOptionList");
 const qualityModal = document.getElementById("qualityModal");
@@ -1042,6 +1047,7 @@ const rangePositionMs = () => {
 };
 
 const modalByName = {
+  tracks: trackBarModal,
   audio: audioModal,
   subtitles: subtitleModal,
   speed: speedModal,
@@ -1233,6 +1239,121 @@ const renderQualityOptionList = () => {
     row.appendChild(buildCheckIcon());
     qualityOptionList.appendChild(row);
   });
+};
+
+// One word per track: the language, and only where two share it something that tells them apart.
+const shortTrackNames = tracks => {
+  const names = tracks.map(track => {
+    const language = normalizedLanguageCode(track.language);
+    return language && language !== "und" ? displayLanguageName(language) : "";
+  });
+  return tracks.map((track, index) => {
+    const label = String(track.label || "").trim();
+    if (!names[index]) return label || `Track ${Number(track.index || 0) + 1}`;
+    if (names.filter(name => name === names[index]).length === 1) return names[index];
+    let english = "";
+    try { english = new Intl.DisplayNames(["en"], { type: "language" }).of(normalizedLanguageCode(track.language)); } catch (_) {}
+    if (label && ![names[index].toLowerCase(), String(english).toLowerCase()].includes(label.toLowerCase())) return `${names[index]} (${label})`;
+    const count = names.slice(0, index + 1).filter(name => name === names[index]).length;
+    return count > 1 ? `${names[index]} ${count}` : names[index];
+  });
+};
+
+const renderTrackBarRow = (row, title, items, openDetails) => {
+  const focused = row.contains(document.activeElement)
+    ? Array.from(row.querySelectorAll("button")).indexOf(document.activeElement)
+    : -1;
+  const scrolled = row.querySelector(".track-bar-items")?.scrollLeft || 0;
+  row.textContent = "";
+  const name = document.createElement("span");
+  name.className = "track-bar-name";
+  name.textContent = title;
+  const list = document.createElement("div");
+  list.className = "track-bar-items";
+  items.forEach(item => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = item.label;
+    button.classList.toggle("selected", Boolean(item.selected));
+    button.setAttribute("aria-pressed", String(Boolean(item.selected)));
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      item.choose();
+      list.querySelectorAll("button").forEach(other => other.classList.toggle("selected", other === button));
+    });
+    list.appendChild(button);
+  });
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "track-bar-more";
+  more.setAttribute("aria-label", title);
+  more.innerHTML = '<svg aria-hidden="true"><use href="#icon-more"></use></svg>';
+  more.addEventListener("click", event => {
+    event.stopPropagation();
+    openPlayerModal(openDetails);
+  });
+  row.append(name, list, more);
+  list.scrollLeft = scrolled;
+  if (focused >= 0) row.querySelectorAll("button")[focused]?.focus();
+};
+
+const renderTrackBar = () => {
+  const progress = seek.getBoundingClientRect();
+  trackBarModal.style.setProperty("--track-bar-bottom", `${Math.max(16, window.innerHeight - progress.top + 14)}px`);
+  const tracks = normalizeTracks(state.audioTracks);
+  const names = shortTrackNames(tracks);
+  renderTrackBarRow(trackBarRows.audio, state.audioTracksPanelTitle || "Audio", tracks.map((track, index) => ({
+    label: names[index],
+    selected: track.selected,
+    choose: () => send("selectAudioTrack", trackIdValue(track)),
+  })), "audio");
+
+  const options = subtitleSelectionOptions();
+  const chosen = selectedSubtitleOption(options);
+  const current = chosen ? chosen.languageKey : "__off__";
+  const languages = subtitleLanguages();
+  const off = languages.find(item => item.key === "__off__");
+  const subtitles = [{
+    label: off ? off.label : (state.noneLabel || "Off"),
+    selected: current === "__off__",
+    choose: () => send("selectBuiltInSubtitleTrack", -1),
+  }];
+  languages.filter(item => item.key !== "__off__").forEach(item => {
+    const first = options.find(option => option.languageKey === item.key);
+    if (!first) return;
+    subtitles.push({
+      label: item.label,
+      selected: item.key === current,
+      choose: () => {
+        showHiddenSubtitles();
+        send(first.kind === "builtIn" ? "selectBuiltInSubtitleTrack" : "selectAddonSubtitle", first.index);
+      },
+    });
+  });
+  renderTrackBarRow(trackBarRows.subtitles, state.subtitlesPanelTitle || "Subtitles", subtitles, "subtitles");
+};
+
+const openTrackBar = row => {
+  openPlayerModal("tracks");
+  const start = trackBarRows[row].querySelector("button.selected") || trackBarRows[row].querySelector("button");
+  window.requestAnimationFrame(() => {
+    start?.focus({ preventScroll: true });
+    start?.scrollIntoView({ block: "nearest", inline: "center" });
+  });
+};
+
+const moveInTrackBar = code => {
+  const rows = [trackBarRows.audio, trackBarRows.subtitles];
+  const rowIndex = Math.max(0, rows.findIndex(row => row.contains(document.activeElement)));
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[code];
+  if (step) {
+    const buttons = Array.from(rows[rowIndex].querySelectorAll("button"));
+    const next = buttons.indexOf(document.activeElement) + step;
+    buttons[Math.min(buttons.length - 1, Math.max(0, next))]?.focus();
+    return;
+  }
+  const target = rows[code === "ArrowUp" ? 0 : 1];
+  if (target !== rows[rowIndex]) (target.querySelector("button.selected") || target.querySelector("button"))?.focus();
 };
 
 const renderAudioTrackList = () => {
@@ -2456,6 +2577,7 @@ const renderChapterMarks = () => {
 };
 
 const renderActiveModal = (modalOpened = false) => {
+  if (activeModal === "tracks") renderTrackBar();
   if (activeModal === "audio") renderAudioTrackList();
   if (activeModal === "subtitles") renderSubtitleModal();
   if (activeModal === "speed") renderSpeedOptionList();
@@ -2821,6 +2943,7 @@ const renderChrome = () => {
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
   root.classList.toggle("modal-open", Boolean(activeModal));
   root.classList.toggle("info-open", activeModal === "streamInfo");
+  root.classList.toggle("tracks-open", activeModal === "tracks");
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
   syncHiddenCursor();
   const showOpening = renderOpeningOverlay(showError);
@@ -3279,11 +3402,11 @@ document.querySelectorAll("[data-command]").forEach(button => {
       return;
     }
     if (command === "audio") {
-      openPlayerModal("audio");
+      openTrackBar("audio");
       return;
     }
     if (command === "subtitles") {
-      openPlayerModal("subtitles");
+      openTrackBar("subtitles");
       return;
     }
     if (command === "speed") {
@@ -3771,6 +3894,7 @@ window.playerUpdate = update => {
   }
   renderChrome();
   if ((audioTracksChanged && activeModal === "audio") ||
+      ((audioTracksChanged || subtitleTracksChanged) && activeModal === "tracks") ||
       (subtitleTracksChanged && activeModal === "subtitles") ||
       (nativeIsPlaying && activeModal === "chapters")) {
     renderActiveModal();
@@ -4265,6 +4389,12 @@ document.addEventListener("keydown", event => {
     return;
   }
 
+  if (activeModal === "tracks" && event.code.startsWith("Arrow")) {
+    event.preventDefault();
+    moveInTrackBar(event.code);
+    return;
+  }
+
   if ((activeModal === "episodes" || activeModal === "sources") && (event.code === "ArrowLeft" || event.code === "ArrowRight")) {
     const chips = Array.from(document.querySelectorAll('.filter-chip:not([hidden])')).filter(el => el.offsetWidth > 0 || el.offsetHeight > 0);
     if (chips.length > 0) {
@@ -4377,14 +4507,14 @@ document.addEventListener("keydown", event => {
 
   if (event.code === "KeyA") {
     event.preventDefault();
-    if (activeModal === "audio") closePlayerModal(true);
-    else openPlayerModal("audio");
+    if (activeModal === "audio" || activeModal === "tracks") closePlayerModal(true);
+    else openTrackBar("audio");
     return;
   }
   if (event.code === "KeyS") {
     event.preventDefault();
-    if (activeModal === "subtitles") closePlayerModal(true);
-    else openPlayerModal("subtitles");
+    if (activeModal === "subtitles" || activeModal === "tracks") closePlayerModal(true);
+    else openTrackBar("subtitles");
     return;
   }
   if (event.code === "KeyE") {

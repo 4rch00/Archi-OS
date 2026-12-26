@@ -2113,6 +2113,102 @@ button:disabled {
   pointer-events: none;
 }
 
+/* The small bar above the buttons: sound and subtitles side by side, the picture stays free. */
+.modal-layer.track-bar-layer {
+  place-items: end start;
+  padding: 0 24px var(--track-bar-bottom, 110px);
+  background-color: transparent;
+}
+
+.player.tracks-open .metadata {
+  opacity: 0;
+}
+
+.track-bar {
+  max-width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 22px;
+  background: rgba(20, 21, 23, .94);
+  transform: translateY(10px);
+  transition: transform var(--motion-panel) var(--ease-out);
+}
+
+.modal-layer.modal-visible .track-bar {
+  transform: none;
+}
+
+.track-bar-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.track-bar-name {
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 0 10px;
+  color: rgba(255, 255, 255, .55);
+  font-size: 14px;
+}
+
+.track-bar-items {
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.track-bar-items::-webkit-scrollbar {
+  display: none;
+}
+
+.track-bar button {
+  flex: 0 0 auto;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 19px;
+  background: transparent;
+  color: rgba(255, 255, 255, .86);
+  font: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.track-bar button:hover,
+.track-bar button:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, .14);
+}
+
+.track-bar button.selected {
+  background: #f2f2f2;
+  color: #141517;
+}
+
+.track-bar button.selected:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .5);
+}
+
+.track-bar .track-bar-more {
+  width: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+}
+
+.track-bar-more svg {
+  width: 20px;
+  height: 20px;
+}
+
 .track-panel {
   width: min(90vw, 420px);
   max-height: min(90vh, 600px);

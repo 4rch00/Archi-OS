@@ -301,7 +301,7 @@
     <string name="compose_nav_profile">Profil</string>
     <string name="compose_nav_search">Suche</string>
     <string name="compose_nav_settings">Einstellungen</string>
-    <string name="compose_player_audio_tracks">Tonspuren</string>
+    <string name="compose_player_audio_tracks">Ton</string>
     <string name="compose_player_audio">Audio</string>
     <string name="compose_player_built_in">Integriert</string>
     <string name="compose_player_bottom_offset">Unterer Versatz</string>
@@ -318,7 +318,7 @@
     <string name="compose_player_no_audio_tracks_available">Keine Tonspuren verfügbar</string>
     <string name="compose_player_no_episodes_available">Keine Episoden verfügbar</string>
     <string name="compose_player_no_streams_found">Keine Streams gefunden</string>
-    <string name="compose_player_none">Keine</string>
+    <string name="compose_player_none">Aus</string>
     <string name="compose_player_outline">Umriss</string>
     <string name="compose_player_panel_episodes">Episoden</string>
     <string name="compose_player_panel_sources">Quellen</string>

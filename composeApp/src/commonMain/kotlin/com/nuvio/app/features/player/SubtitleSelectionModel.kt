@@ -108,7 +108,9 @@ internal fun buildSubtitleSelectionOptions(
         .map(SubtitleSelectionOption::Addon)
         .filter { seenAddonIds.add(it.id) }
 
-    return builtInOptions + addonOptions
+    // Forced ones only translate signs: they come after everything that is a full subtitle.
+    val (forced, full) = builtInOptions.partition { it.track.isForced }
+    return full + addonOptions + forced
 }
 
 internal fun subtitleOptionsRailEmptyContent(
