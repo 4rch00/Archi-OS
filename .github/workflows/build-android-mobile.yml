@@ -46,6 +46,8 @@ jobs:
       # Account sign-in and sync use the official Nuvio server. Its address and publishable
       # client key are read from the discovery document Nuvio serves to clients. Not a secret.
       - name: Configure the app
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
           set -euo pipefail
           doc="$(curl -fsS --retry 3 --max-time 30 https://api.nuvio.tv/.well-known/nuvio)"
@@ -61,6 +63,13 @@ jobs:
           INTRODB_API_URL=https://api.introdb.app/
           EOF
           sed -i "s/^CURRENT_PROJECT_VERSION=.*/CURRENT_PROJECT_VERSION=$(( 17400 + GITHUB_RUN_NUMBER ))/" iosApp/Configuration/Version.xcconfig
+          # Metadata and Curio read from TMDB; without a key they stay empty.
+          tmdb="$(tr -d '[:space:]' <<<"$TMDB_API_KEY")"
+          if [[ "$tmdb" =~ ^[0-9a-f]{32}$ ]]; then
+            printf 'TMDB_API_KEY=%s\n' "$tmdb" >> local.properties
+          else
+            echo "::warning::No valid TMDB_API_KEY secret (32 characters, 0-9 and a-f): Curio and extra metadata stay empty."
+          fi
 
       # With the secrets every build updates the one before. Without them each build gets a
       # throwaway key: fine for trying it, but the old version must be uninstalled first.
