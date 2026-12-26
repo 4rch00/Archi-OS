@@ -138,13 +138,25 @@ internal fun PluginRuntimeResult.toStreamItem(
     )
 }
 
+/** 2160p first. Read from the name and description, as sources write it there. */
+internal fun StreamItem.qualityRank(): Int {
+    val text = "${name.orEmpty()} ${description.orEmpty()}".uppercase()
+    return when {
+        "2160" in text || "4K" in text || "UHD" in text -> 5
+        "1440" in text -> 4
+        "1080" in text || "FHD" in text -> 3
+        "720" in text -> 2
+        "480" in text || "360" in text || "CAM" in text -> 0
+        else -> 1
+    }
+}
+
+/** Best picture first, then by source, so a list does not jump around by the alphabet. */
 internal fun List<StreamItem>.sortedForGroupedDisplay(): List<StreamItem> =
     sortedWith(
-        compareBy<StreamItem>(
-            { it.sourceName.orEmpty().lowercase() },
-            { it.streamLabel.lowercase() },
-            { it.streamSubtitle.orEmpty().lowercase() },
-        ),
+        compareByDescending<StreamItem> { it.qualityRank() }
+            .thenBy { it.sourceName.orEmpty().lowercase() }
+            .thenBy { it.streamLabel.lowercase() },
     )
 
 private fun String.fallbackRepositoryLabel(): String {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import com.nuvio.app.features.streams.SourceGuard
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -31,7 +32,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.generic_unknown
 import org.jetbrains.compose.resources.getString
 
-internal const val PLUGIN_TIMEOUT_MS = 60_000L
+internal const val PLUGIN_TIMEOUT_MS = 45_000L
 internal const val MAX_CONCURRENT_PLUGINS = 4
 
 internal object PluginRuntime {
@@ -60,7 +61,7 @@ internal object PluginRuntime {
         )
 
         runCatching {
-            withTimeout(PLUGIN_TIMEOUT_MS) {
+            guarded(scraperId) {
                 executePluginInternal(
                     code = code,
                     tmdbId = tmdbId,
@@ -129,6 +130,18 @@ internal object PluginRuntime {
                 InAppLogger.warn("Plugins/Runtime", "Settings layout failed scraper=$scraperId error=${InAppLogger.throwableSummary(e)}")
                 null
             }
+        }
+    }
+
+    /** Its own time, and a short one after several failures in a row; see [SourceGuard]. */
+    private suspend fun <T> guarded(scraperId: String, block: suspend () -> T): T {
+        val source = "plugin:$scraperId"
+        try {
+            return withTimeout(SourceGuard.limit(source, PLUGIN_TIMEOUT_MS, 10_000L)) { block() }.also { SourceGuard.answered(source) }
+        } catch (error: Throwable) {
+            // A search that was called off says nothing about the plugin.
+            if (error is kotlinx.coroutines.TimeoutCancellationException || error !is kotlinx.coroutines.CancellationException) SourceGuard.failed(source)
+            throw error
         }
     }
 
