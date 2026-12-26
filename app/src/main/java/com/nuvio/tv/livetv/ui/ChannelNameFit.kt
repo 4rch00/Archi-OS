@@ -8,8 +8,8 @@ internal fun wholeNameSize(name: String, width: Float, base: Float, smallest: Fl
     val longestWord = name.split(' ').maxOf { it.length }
     var size = base
     while (size > smallest) {
-        val perLine = width / (size * 0.58f)
-        if (longestWord <= perLine && name.length <= perLine * 1.75f) return size
+        val perLine = width / (size * 0.54f)
+        if (longestWord <= perLine && name.length <= perLine * 1.8f) return size
         size -= 0.5f
     }
     return smallest
