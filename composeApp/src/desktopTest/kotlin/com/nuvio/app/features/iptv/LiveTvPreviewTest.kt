@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -21,6 +22,12 @@ import java.nio.file.Files
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.EncodedImageFormat
 
 /**
  * Draws the Live TV pages with made-up channels, so a change can be looked at without installing the
@@ -59,8 +66,9 @@ class LiveTvPreviewTest {
         PlaylistRailItem.Playlist("ad", "Add-on list", 25, false), PlaylistRailItem.Category("ad", "Mixed", 25),
     )
 
-    private fun draw(name: String, width: Int = 1600, height: Int = 900, content: @Composable () -> Unit) {
-        val scene = ImageComposeScene(width, height, Density(1f)) {
+    // Everything of the scene runs in this one event loop, as it does on the app's window thread.
+    private fun draw(name: String, width: Int = 1600, height: Int = 900, content: @Composable () -> Unit) = runBlocking {
+        val scene = ImageComposeScene(width, height, Density(1f), coroutineContext = coroutineContext + Job(coroutineContext.job)) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
                     Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) { content() }
@@ -71,16 +79,17 @@ class LiveTvPreviewTest {
             // Some frames, so effects and animations are done.
             repeat(30) {
                 scene.render(it * 50_000_000L)
-                Thread.sleep(50)
-                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                delay(40)
+                Snapshot.sendApplyNotifications()
             }
-            val picture = scene.render(2_000_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 82)!!.bytes
+            val picture = scene.render(2_000_000_000L).encodeToData(EncodedImageFormat.JPEG, 82)!!.bytes
             val file = File("build/previews/$name.jpg")
             file.parentFile.mkdirs()
             file.writeBytes(picture)
             assertTrue(picture.size > 5_000)
         } finally {
             scene.close()
+            coroutineContext.cancelChildren()
         }
     }
 
