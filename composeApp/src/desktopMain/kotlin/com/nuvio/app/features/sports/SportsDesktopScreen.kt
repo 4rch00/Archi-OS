@@ -2992,7 +2992,11 @@ internal fun EventPane(
     LaunchedEffect(event, channels, programs, now / 60_000L, hideVideo) {
         val current = event ?: return@LaunchedEffect
         matched = withContext(Dispatchers.Default) {
-            runCatching { matchSportsChannels(current, channels, programs, now, limit = EventChannelLimit) }.getOrDefault(emptyList())
+            runCatching {
+                // More than are shown, so German ones further down are not cut off.
+                SportsLanguage.sections(matchSportsChannels(current, channels, programs, now, limit = 400))
+                    .flatMap { (_, own) -> own.take(EventChannelLimit) }
+            }.getOrDefault(emptyList())
         }
     }
 
@@ -3241,24 +3245,21 @@ private fun EventChannelsPanel(
             }
             return@Column
         }
-        // One section per source, the one with the best match first.
-        val sources = remember(matched) { matched.groupBy { it.sourceId }.values.toList() }
+        // One section per language, German always first; every channel says which source it is from.
+        val languages = remember(matched) { SportsLanguage.sections(matched) }
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            sources.forEachIndexed { index, own ->
-                item(key = "source:${own.first().sourceId}") {
+            languages.forEachIndexed { index, (language, own) ->
+                item(key = "language:$language") {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = if (index == 0) 6.dp else 16.dp, bottom = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            own.first().sourceName.ifBlank { "Live TV" },
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SportsMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            language.label,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (language == SportsLanguage.GERMAN) Color.White else SportsMuted,
                         )
                         Text("${own.size}", fontSize = 11.5.sp, color = SportsDim)
                         Box(Modifier.weight(1f).height(1.dp).background(SportsBorder))
@@ -3284,7 +3285,8 @@ private fun EventChannelsPanel(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                sportsProgramLine(channel.name, title) ?: channel.group.ifBlank { "Live TV" },
+                                listOfNotNull(channel.sourceName.ifBlank { null }, sportsProgramLine(channel.name, title) ?: channel.group.ifBlank { null })
+                                    .joinToString("  ·  "),
                                 fontSize = 12.sp,
                                 color = SportsMuted,
                                 maxLines = 1,

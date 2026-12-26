@@ -750,6 +750,15 @@ fun play(channel: LiveChannel, byItself: Boolean = false) {
         IptvSettingsStore.save(settings)
     }
 }
+/** Ends the picture and frees the connection to the provider; the channel stays selected. */
+fun stopPlaying() {
+    autoPlayed = true
+    playing = null
+    replaying = null
+    reconnecting = false
+    playbackError = null
+    if (DesktopPlayerFullscreen.active) DesktopPlayerFullscreen.exit()
+}
 LaunchedEffect(activeTab, visibleChannels) {
     if (autoPlayed || activeTab != "live" || !settings.autoPlayLastChannel || onDemand) return@LaunchedEffect
     if (playing != null || multiview != null || favoriteChannelRequest != null || !initialSearch.isNullOrBlank()) return@LaunchedEffect
@@ -1194,6 +1203,7 @@ else -> {
         },
         onAddonChannels = { showAddonChannels = true },
         onRefreshSource = ::refreshSource,
+        onStopPlaying = if (playing != null) ::stopPlaying else null,
         recording = recording,
         recordedSeconds = recordedSeconds,
         recordingError = IptvRecorder.error,
@@ -1354,6 +1364,7 @@ else -> {
                     playbackError = message
                 }
             },
+            onStop = ::stopPlaying,
             onPickChannel = { selected?.let { play(it) } },
             onPlayerControlsEvent = { type, value ->
                 DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)

@@ -65,6 +65,10 @@ internal fun matchSportsChannels(
             if (epgHaystack.contains(term)) score += 2
         }
         if (score == 0) return@mapNotNull null
+        // Of two channels that both name a team, the German one is started.
+        if ((named(nameOnly, homeTerms + awayTerms) || named(epgHaystack, homeTerms + awayTerms)) &&
+            SportsLanguage.of(channel) == SportsLanguage.GERMAN
+        ) score += 25
         // Settings: preferred channel groups go to the top; the chosen region's
         // channels come before other regions'.
         if (preferredGroups.isNotEmpty() && preferredGroups.any { channel.group.lowercase().contains(it) }) score += 20

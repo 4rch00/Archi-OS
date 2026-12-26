@@ -59,7 +59,7 @@ class LiveTvPreviewTest {
     }
     /** The same game on several channels of two sources, named the way playlists do. */
     private val gameChannels = channels + listOf(
-        "UK| RED TOWN TV HEVC", "UK| RED TOWN TV SD", "(FHD) : RED TOWN 2", "(HD) : RED TOWN NEWS HQ", "RED TOWN PLUS 4K", "Red Town Radio",
+        "UK| RED TOWN TV HEVC", "UK| RED TOWN TV SD", "(FHD) : RED TOWN 2", "(HD) : RED TOWN NEWS HQ", "RED TOWN PLUS 4K", "DE| RED TOWN SPORT 1 HD",
     ).mapIndexed { i, name ->
         channels[0].copy(key = "pl2:$i", sourceId = "pl2", sourceName = "Portal", name = name, group = "UK| SPORTS", number = i + 1)
     }
@@ -112,6 +112,7 @@ class LiveTvPreviewTest {
                 onPlayChannel = {}, onToggleFavorite = {}, onEditFavorites = {}, onSelectGroup = {}, onRenameGroup = { _, _ -> },
                 onMoveGroup = { _, _ -> }, onManageSources = {}, onStopRecording = {}, onStartRecording = {}, onRecordOnce = {},
                 onRecordSeries = {}, onScheduleProgram = { _, _ -> }, onWatchFromStart = {}, onReplay = { _, _ -> }, livePlaying = true,
+                onStopPlaying = {},
             ) { modifier -> Box(modifier.background(Color(0xFF1D3A4A))) }
         }
 

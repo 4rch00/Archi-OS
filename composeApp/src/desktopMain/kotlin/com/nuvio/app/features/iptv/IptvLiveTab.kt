@@ -112,6 +112,8 @@ internal fun IptvLiveTab(
     onManageSources: () -> Unit,
     onStopRecording: () -> Unit,
     onStartRecording: () -> Unit,
+    /** Ends the channel that is playing; null when nothing is. */
+    onStopPlaying: (() -> Unit)? = null,
     // Schedules the programme on now, once or as a series.
     onRecordOnce: () -> Unit,
     onRecordSeries: () -> Unit,
@@ -257,6 +259,7 @@ internal fun IptvLiveTab(
                         settings = settings,
                         onSettings = onSettings,
                         onRecord = { if (recording) onStopRecording() else onStartRecording() },
+                        onStop = onStopPlaying,
                     )
                 }
                 if (!fullscreen && guideShown) {
@@ -315,6 +318,7 @@ private fun NowBar(
     settings: IptvSettings,
     onSettings: (IptvSettings) -> Unit,
     onRecord: () -> Unit,
+    onStop: (() -> Unit)?,
 ) {
     val name = if (onDemand) movie?.name else channel?.name
     Row(
@@ -359,8 +363,9 @@ private fun NowBar(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onStop != null) BarButton("■  Stop", false, onClick = onStop)
             if (!onDemand && channel != null) {
-                BarButton(if (recording) "Stop" else "Record", active = recording, dot = true, onClick = onRecord)
+                BarButton(if (recording) "Stop recording" else "Record", active = recording, dot = true, onClick = onRecord)
             }
             BarButton("Info", settings.showLiveInfo) { onSettings(settings.copy(showLiveInfo = !settings.showLiveInfo)) }
             if (!onDemand) {
