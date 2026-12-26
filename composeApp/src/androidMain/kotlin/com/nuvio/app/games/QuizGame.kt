@@ -114,10 +114,10 @@ internal class QuizGame(
     private val now: () -> Long = System::currentTimeMillis,
     private val random: Random = Random.Default,
     private val questions: List<QuizQuestion> = QuizQuestions.all,
-    private val estimates: List<QuizEstimate> = QuizEstimates.all,
     /** Questions this device has already asked, also on other evenings, oldest first. */
     seen: List<String> = emptyList(),
     private val onSeen: (List<String>) -> Unit = {},
+    private val estimates: List<QuizEstimate> = QuizEstimates.all,
     private val onChange: (QuizView) -> Unit = {},
 ) {
     var view = QuizView()
