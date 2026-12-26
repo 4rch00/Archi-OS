@@ -265,7 +265,7 @@ internal class PlayerScreenRuntime(
     var nextEpisodeAutoPlayJob by mutableStateOf<Job?>(null)
     var nextEpisodeAutoPlayAutomatic by mutableStateOf(false)
     var nextEpisodePreloadJob by mutableStateOf<Job?>(null)
-    var nextEpisodePreloadTriggered by mutableStateOf(false)
+    var nextEpisodePreloadedFor by mutableStateOf<String?>(null)
     var consecutiveAutoPlayCount by mutableStateOf(0)
     var stillWatchingCountdown by mutableStateOf<Int?>(null)
     var stillWatchingJob by mutableStateOf<Job?>(null)

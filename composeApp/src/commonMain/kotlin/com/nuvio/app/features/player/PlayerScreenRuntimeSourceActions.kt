@@ -640,7 +640,6 @@ internal fun PlayerScreenRuntime.playProviderNextEpisode(next: com.nuvio.app.fea
 
 internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
-    nextEpisodePreloadTriggered = false
     // A provider series episode carries its own next episode; there is no add-on to search.
     val providerNext = args.providerNextEpisode
     if (providerNext != null && nextEpisodeInfo?.videoId == providerNext.url) {
@@ -657,6 +656,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
             ))
     if (!isCurrentRequest()) return
     nextEpisodeAutoPlayAutomatic = automatic
+    cancelNextEpisodePreload()
 
     scope.launchPlayerNextEpisodeAutoPlay(
         previousJob = nextEpisodeAutoPlayJob,
@@ -666,7 +666,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         parentMetaType = parentMetaType,
         contentType = contentType,
         settings = playerSettingsUiState,
-        currentStreamBingeGroup = currentStreamBingeGroup,
+        selection = nextEpisodeSelection(),
         onDownloadedEpisodeSelected = { item, episode ->
             if (isCurrentRequest()) switchToDownloadedEpisode(item, episode, isAutoPlay = automatic)
         },
