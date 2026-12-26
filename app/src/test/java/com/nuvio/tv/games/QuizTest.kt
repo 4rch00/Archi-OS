@@ -71,7 +71,7 @@ class QuizTest {
     @Test
     fun aPhoneCanPlayAndNeverSeesTheAnswerEarly() {
         val game = game()
-        val server = QuizServer(game) { time }.start()
+        val server = QuizServer(game, now = { time }).start()
         try {
             val base = "http://127.0.0.1:${server.port}/${server.code}"
             fun get(url: String) = java.net.URL(url).readText()
@@ -89,6 +89,109 @@ class QuizTest {
             assertFalse(org.json.JSONObject(get("$base/state?id=$id")).has("right"))
             assertTrue(post("answer", "id=$id&round=0&choice=${game.rightNow()}").getBoolean("ok"))
             assertEquals(game.rightNow(), org.json.JSONObject(get("$base/state?id=$id")).getInt("right"))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun aPhoneKeepsItsPlace() {
+        val game = game()
+        val phone = "a".repeat(24)
+        assertEquals(phone, game.join("Anna", phone, "🐼"))
+        assertEquals("🐼", game.view.players.single().avatar)
+        assertEquals(phone, game.join("Anna", phone))
+        assertEquals(1, game.view.players.size)
+        game.start()
+        game.next()
+        game.answer(phone, 0, game.rightNow())
+        // Another phone with the same name is someone else, as long as the first one is there.
+        val other = "b".repeat(24)
+        game.join("Anna", other)
+        assertEquals(listOf("Anna", "Anna 2"), game.view.players.map { it.name })
+        game.remove(other)
+        assertTrue(game.wasRemoved(other))
+        // The first phone is gone and forgot who it was: the name brings the place and the points back.
+        time += QuizGame.AWAY_MS + 1
+        game.tick()
+        assertTrue(game.view.players.single().away)
+        val again = "c".repeat(24)
+        assertEquals(again, game.join("anna", again))
+        assertEquals(1000, game.view.players.single().score)
+        assertFalse(game.view.players.single().away)
+    }
+
+    @Test
+    fun nobodyWaitsForAPhoneThatIsGone() {
+        val game = game()
+        val gone = "a".repeat(24)
+        val here = "b".repeat(24)
+        game.join("Weg", gone)
+        game.join("Da", here)
+        time += QuizGame.AWAY_MS + 1
+        game.seen(here)
+        game.start()
+        game.next()
+        game.answer(here, 0, game.rightNow())
+        assertEquals(QuizPhase.REVEAL, game.view.phase)
+    }
+
+    @Test
+    fun aMissingPhoneStopsTheGameForEveryone() {
+        val game = game()
+        val anna = "a".repeat(24)
+        val ben = "b".repeat(24)
+        val mia = "c".repeat(24)
+        listOf("Anna" to anna, "Ben" to ben, "Mia" to mia).forEach { (name, key) -> game.join(name, key) }
+        assertEquals(anna, game.view.leader)
+        game.start()
+        game.next()
+        time += QuizGame.AWAY_MS + 1
+        game.seen(ben)
+        game.seen(mia)
+        game.tick()
+        assertTrue(game.view.paused)
+        assertEquals("the next one leads meanwhile", ben, game.view.leader)
+        assertFalse(game.answer(ben, 0, game.rightNow()))
+        val left = game.view.left(time)
+        time += 60_000
+        listOf(anna, ben, mia).forEach { game.seen(it) }
+        game.tick()
+        assertFalse(game.view.paused)
+        assertEquals(left, game.view.left(time))
+        assertEquals(anna, game.view.leader)
+        // Without the one who does not come back.
+        time += QuizGame.AWAY_MS + 1
+        game.seen(anna)
+        game.seen(ben)
+        game.tick()
+        assertTrue(game.view.paused)
+        game.resume()
+        game.tick()
+        assertFalse(game.view.paused)
+        game.answer(anna, 0, 0)
+        game.answer(ben, 0, 0)
+        assertEquals(QuizPhase.REVEAL, game.view.phase)
+    }
+
+    @Test
+    fun onlyTheLeaderSetsTheGameUp() {
+        val game = game()
+        val server = QuizServer(game, now = { time })
+        try {
+            val anna = "a".repeat(24)
+            val ben = "b".repeat(24)
+            game.join("Anna", anna)
+            game.join("Ben", ben)
+            assertFalse(server.control(ben, "rounds", "5"))
+            assertEquals(10, game.view.settings.rounds)
+            assertTrue(server.control(anna, "rounds", "5"))
+            assertEquals(5, game.view.settings.rounds)
+            assertTrue(server.control(anna, "lead", "Ben"))
+            assertFalse(server.control(anna, "start", ""))
+            assertTrue(server.control(ben, "start", ""))
+            assertEquals(QuizPhase.READY, game.view.phase)
+            assertFalse(ben in server.state(anna))
         } finally {
             server.stop()
         }

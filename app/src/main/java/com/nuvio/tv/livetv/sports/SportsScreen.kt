@@ -2159,7 +2159,9 @@ private fun GamePage(
     val showChecks = settings.autoCheckChannels || manuallyChecked
     // Each actual provider/copy is playable. Verified working sources lead, unavailable ones trail.
     val displayRows = remember(shownRows, showChecks, settings.bestChannelFirst, channelChecks, channelSort) {
-        sportsGameChannelRows(shownRows, channelChecks, showChecks, settings.bestChannelFirst, channelSort)
+        val rows = sportsGameChannelRows(shownRows, channelChecks, showChecks, settings.bestChannelFirst, channelSort)
+        // Your own order (Channel Order) stays as you set it.
+        if (separateFeeds) rows else SportsLanguage.rows(rows)
     }
     // BEST: the working channel with the biggest, smoothest picture, when the list's channels differ.
     val bestKey = remember(displayRows, channelChecks, showChecks) {
@@ -2411,6 +2413,12 @@ private fun GamePage(
                     itemsIndexed(displayRows, key = { _, g -> g.first().channel.key }) { i, g ->
                         val m = g[0]
                         val probe = channelChecks[m.channel.key]
+                        // The language above its first channel, when there is more than one.
+                        val heading = SportsLanguage.heading(m)
+                        Column {
+                        if (!separateFeeds && (i == 0 || SportsLanguage.heading(displayRows[i - 1][0]) != heading) &&
+                            displayRows.any { SportsLanguage.heading(it[0]) != heading }
+                        ) LiveText(heading, color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = if (i == 0) 0.dp else 6.dp, bottom = 5.dp))
                         SportsChannelRow(
                             m = m,
                             finished = ev.state == GameState.POST,
@@ -2437,6 +2445,7 @@ private fun GamePage(
                             starting = startingKey == m.channel.key,
                             onClick = { playAfterChecks(m.channel.key) { onChoose(m) } }
                         )
+                        }
                     }
                     if (regionChoice.isNotBlank() && !noneInRegion && elsewhere > 0) item(key = "other-regions") {
                         SportsAction(

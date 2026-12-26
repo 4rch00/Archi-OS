@@ -15,8 +15,7 @@ import org.json.JSONObject
  * The phones' side of the quiz: one page and three small questions to it, only in the home network
  * and only while the quiz is open. The room's code is part of the address.
  */
-internal class QuizServer(private val game: QuizGame, private val now: () -> Long = System::currentTimeMillis) {
-    val code: String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
+internal class QuizServer(private val game: QuizGame, val code: String = newCode(), private val now: () -> Long = System::currentTimeMillis) {
     private val socket: ServerSocket = PORTS.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
     private val workers = Executors.newFixedThreadPool(24) { Thread(it, "quiz").apply { isDaemon = true } }
 
@@ -75,16 +74,51 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
             path[0] != code -> reply(client, 404, "text/plain", "Dieses Spiel gibt es nicht (mehr). Scann den QR-Code noch einmal.")
             path.size == 1 -> reply(client, 200, "text/html", QuizPage.html)
             method == "POST" && path[1] == "join" -> {
-                val id = game.join(fields["name"].orEmpty())
+                val id = game.join(fields["name"].orEmpty(), fields["key"].orEmpty(), fields["avatar"].orEmpty())
                 reply(client, 200, "application/json", JSONObject().put("id", id ?: JSONObject.NULL).toString())
             }
             method == "POST" && path[1] == "answer" -> {
                 val ok = game.answer(fields["id"].orEmpty(), fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1)
                 reply(client, 200, "application/json", JSONObject().put("ok", ok).toString())
             }
-            path[1] == "state" -> reply(client, 200, "application/json", state(fields["id"].orEmpty()))
+            method == "POST" && path[1] == "control" -> {
+                val ok = control(fields["id"].orEmpty(), fields["do"].orEmpty(), fields["value"].orEmpty())
+                reply(client, 200, "application/json", JSONObject().put("ok", ok).toString())
+            }
+            path[1] == "state" -> {
+                val id = fields["id"].orEmpty()
+                if (game.view.players.any { it.id == id }) game.seen(id)
+                reply(client, 200, "application/json", state(id))
+            }
             else -> reply(client, 404, "text/plain", "")
         }
+    }
+
+    /** The leader's phone sets the game up; from any other phone nothing happens. */
+    internal fun control(id: String, what: String, value: String): Boolean {
+        val v = game.view
+        if (id.isEmpty() || v.leader != id) return false
+        val s = v.settings
+        // Other people are named, their ids stay secret.
+        fun person() = v.players.firstOrNull { it.name == value }?.id
+        when (what) {
+            "start" -> game.start()
+            "next" -> game.next()
+            "lobby" -> game.lobby()
+            "pause" -> game.pause()
+            "resume" -> game.resume()
+            "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
+            "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
+            "teams" -> game.change(s.copy(teams = value == "1"))
+            "category" -> if (value.isEmpty()) game.change(s.copy(categories = emptySet())) else if (value in QuizQuestions.categories) {
+                game.change(s.copy(categories = if (value in s.categories) s.categories - value else s.categories + value))
+            }
+            "team" -> person()?.let(game::changeTeam)
+            "lead" -> person()?.let(game::lead)
+            "remove" -> person()?.takeIf { it != id }?.let(game::remove)
+            else -> return false
+        }
+        return true
     }
 
     /** What one phone may know: the right answer only once the question is over, nobody else's id. */
@@ -94,19 +128,34 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
         return JSONObject().apply {
             put("phase", v.phase.name)
             put("known", me != null)
+            put("removed", game.wasRemoved(id))
             put("round", v.round)
             put("rounds", game.rounds)
             put("teams", v.settings.teams)
             put("players", v.players.size)
-            put("left", (v.endsAt - now()).coerceAtLeast(0))
+            put("left", v.left(now()))
+            put("paused", v.paused)
+            put("missing", JSONArray(v.missing.map { it.name }))
+            put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
             put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
-            if (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL) {
+            // Nobody gets more time to think while the game stands still.
+            if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("question", v.question)
                 put("choices", JSONArray(v.choices))
             }
             put("category", v.category)
             put("double", v.double)
             if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
+            if (me != null && v.leader == id) {
+                put("leader", true)
+                if (v.phase == QuizPhase.LOBBY) {
+                    put("people", JSONArray(v.players.map { p -> JSONArray(listOf(p.name, p.avatar, "${p.team}", if (p.away) "1" else "", if (p.id == id) "1" else "")) }))
+                    put("roundsSet", v.settings.rounds)
+                    put("seconds", v.settings.seconds)
+                    put("categories", JSONArray(QuizQuestions.categories))
+                    put("chosen", JSONArray(v.settings.categories))
+                }
+            }
             if (me != null) {
                 put("name", me.name)
                 put("avatar", me.avatar)
@@ -138,8 +187,11 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
     }
 
     companion object {
+        val ROUNDS = listOf(5, 10, 15, 20)
+        val SECONDS = listOf(10, 20, 30)
         private val PORTS = listOf(8787, 8788, 8789)
         private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
+        fun newCode(): String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
         private val Virtual = Regex("virtual|vmware|hyper-v|vethernet|docker|wsl|vpn|tap|tun|wireguard|tailscale|zerotier|loopback", RegexOption.IGNORE_CASE)
 
         /** This device's address in the home network, not the one of a VPN or a virtual machine. */

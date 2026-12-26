@@ -629,7 +629,7 @@ class SportsRepository @Inject constructor(
     ) { visible, region, sort, addon ->
         if (sort.enabled) return@combine rankGameMatches(visible, region, sort, addon)
         lastRankedMatches = null
-        val m = if (region.isBlank()) visible else visible.mapValues { (_, list) -> ChannelRegions.regionFirst(list, region) }
+        val m = if (region.isBlank()) visible.mapValues { (_, list) -> SportsLanguage.germanFirst(list) } else visible.mapValues { (_, list) -> ChannelRegions.regionFirst(list, region) }
         // Streams from your sports addons (HighFly…) go after your own channels.
         if (addon.isEmpty()) m else {
             val out = HashMap(m)
@@ -4189,7 +4189,7 @@ class SportsRepository @Inject constructor(
                 it.channel.sourceId != SportsAddonSource.SOURCE_ID && (!requireSure || it.sure)
             }
         }
-        return visiblePlaylistMatches.value[eventId]?.let { ChannelRegions.regionFirst(it, settings.channelRegion) }
+        return visiblePlaylistMatches.value[eventId]?.let { if (settings.channelRegion.isBlank()) SportsLanguage.germanFirst(it) else ChannelRegions.regionFirst(it, settings.channelRegion) }
             ?.firstOrNull()?.takeIf { !requireSure || it.sure }
     }
 

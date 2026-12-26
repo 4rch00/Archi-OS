@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +92,18 @@ internal fun playSound(sound: QuizSound) {
             } finally {
                 track.release()
             }
+        }
+    }
+}
+
+@Composable
+internal fun rememberQuizMemory(): QuizMemory {
+    val context = LocalContext.current.applicationContext
+    return remember(context) {
+        val store = context.getSharedPreferences("archi_quiz", android.content.Context.MODE_PRIVATE)
+        object : QuizMemory {
+            override fun get(key: String): String? = store.getString(key, null)
+            override fun put(key: String, value: String) = store.edit().putString(key, value).apply()
         }
     }
 }
