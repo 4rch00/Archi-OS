@@ -57,6 +57,12 @@ class LiveTvPreviewTest {
             EpgProgram(now + 1_200_000, now + 4_800_000, "What comes next"),
         )
     }
+    /** The same game on several channels of two sources, named the way playlists do. */
+    private val gameChannels = channels + listOf(
+        "UK| RED TOWN TV HEVC", "UK| RED TOWN TV SD", "(FHD) : RED TOWN 2", "(HD) : RED TOWN NEWS HQ", "RED TOWN PLUS 4K", "Red Town Radio",
+    ).mapIndexed { i, name ->
+        channels[0].copy(key = "pl2:$i", sourceId = "pl2", sourceName = "Portal", name = name, group = "UK| SPORTS", number = i + 1)
+    }
     private val rail = listOf(
         PlaylistRailItem.BuiltIn("Favorites", 6), PlaylistRailItem.BuiltIn("Recent", 4), PlaylistRailItem.BuiltIn("All", 12),
         PlaylistRailItem.Playlist("pl1", "My list", 12, false),
@@ -128,7 +134,7 @@ class LiveTvPreviewTest {
                     homeColor = "B3202A", awayColor = "1F4FA8", homeScore = 2, awayScore = 1, status = "63'", state = "in", venue = "Test Park",
                 ),
             ),
-            loading = false, hideScores = false, channels = channels, programs = programs, channelsLoading = false, onPlayChannel = {},
+            loading = false, hideScores = false, channels = gameChannels, programs = programs, channelsLoading = false, onPlayChannel = {},
             inlineChannel = channels[4], hideVideo = false, reminder = null, recordingRequest = null, isRecording = false,
             recordingMessage = null, remindersAutoSwitch = false, onToggleReminder = {}, onToggleAutoSwitch = { _, _ -> },
             onFixChannel = {}, onRecord = {}, onCancelRecord = {}, onPlayGame = {}, onBack = {}, onOpenTeam = {},
