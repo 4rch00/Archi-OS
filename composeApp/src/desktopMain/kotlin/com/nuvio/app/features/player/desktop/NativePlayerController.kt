@@ -1696,6 +1696,8 @@ private fun PlayerControlsState.toControlsJson(
         append(',')
         appendJsonField("isLiveStream", isLiveStream)
         append(',')
+        appendJsonField("stopLabel", stopLabel)
+        append(',')
         appendJsonField("volumeLevel", volumeLevel)
         append(',')
         appendJsonField("subtitlesLabel", subtitlesLabel)

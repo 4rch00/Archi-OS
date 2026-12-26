@@ -44,6 +44,7 @@ internal fun livePlayerControlsState(
         hideBackButton = !closable,
         controlsFullscreen = controlsFullscreen,
         isLiveStream = !isArchive,
+        stopLabel = if (closable) "Stop" else "",
         title = title,
         pipLabel = "Picture in picture",
         pipPlaceholderTitle = "Playing in picture in picture",
@@ -114,7 +115,14 @@ internal fun IptvPlayerSurface(
                     else -> PlayerResizeMode.Fit
                 },
                 onControllerReady = onLivePlayerReady,
-                onPlayerControlsEvent = onPlayerControlsEvent,
+                onPlayerControlsEvent = { type, value ->
+                    if (type == "stop") {
+                        onStop()
+                        true
+                    } else {
+                        onPlayerControlsEvent(type, value)
+                    }
+                },
                 onSnapshot = {},
                 onError = onReconnect,
             )

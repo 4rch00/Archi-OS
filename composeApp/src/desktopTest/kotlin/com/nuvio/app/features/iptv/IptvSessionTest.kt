@@ -90,10 +90,7 @@ class IptvSessionTest {
         fun names() = IptvSession.guide.channels.map { it.name }.toSet()
         fun list(id: String, name: String): IptvSource {
             val file = dir.resolve("$id.m3u")
-            Files.writeString(file, "#EXTM3U
-#EXTINF:-1 group-title="G",$name
-http://example.com/$id.m3u8
-")
+            Files.writeString(file, "#EXTM3U\n#EXTINF:-1 group-title=\"G\",$name\nhttp://example.com/$id.m3u8\n")
             return IptvSource(id, id, file.toUri().toString())
         }
         try {

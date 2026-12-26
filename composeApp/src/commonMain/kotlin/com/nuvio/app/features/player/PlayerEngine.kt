@@ -142,6 +142,8 @@ data class PlayerControlsState(
     val controlsFullscreen: Boolean? = null,
     /** A live TV channel: it has no title, so subtitle add-ons have nothing to fetch for it. */
     val isLiveStream: Boolean = false,
+    /** Not empty: the controls have a button that ends the channel, sent as the event "stop". */
+    val stopLabel: String = "",
     /** The title is anime; the desktop anime upscaler's "Anime only" setting uses it. */
     val isAnimeContent: Boolean = false,
     val title: String = "",

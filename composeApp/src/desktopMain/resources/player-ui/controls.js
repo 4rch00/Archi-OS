@@ -2857,6 +2857,8 @@ const renderChrome = () => {
     castButton.setAttribute("aria-label", castLabel);
     castButton.setAttribute("title", castLabel);
   }
+  setVisible(document.getElementById("stopButton"), Boolean(state.stopLabel));
+  setActionButtonLabel("stop", state.stopLabel || "Stop");
   const showBuffering = Boolean(!showError && state.isLoading && !activeModal && !showOpening);
   bufferingStatus.classList.toggle("visible", showBuffering);
   bufferingStatus.setAttribute("aria-hidden", showBuffering ? "false" : "true");

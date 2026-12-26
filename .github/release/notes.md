@@ -10,8 +10,9 @@ A quick one after the second game night: far fewer repeats, and somebody to laug
 - **Turn sports and leagues on or off,** so you only see what you follow. The statistics are gone.
 - Android TV and phone get the same page next.
 
-### Live TV (Windows)
-- **Removing a source reads nothing again.** Its channels go at once and all others stay as they are. The same when you turn a list off.
+### Live TV
+- **A stop button in the player** next to play and pause, on all three apps.
+- **Windows: removing a source reads nothing again.** Its channels go at once and all others stay as they are. The same when you turn a list off.
 
 ### Android TV
 - **Less storage:** on TVs with little space the caches for pictures, data and music stay much smaller.
