@@ -1,6 +1,11 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -138,12 +143,37 @@ internal fun PlayerScreenModalHosts(
         )
     }
 
+    // Sound and subtitles in one small bar; the full lists only when asked for.
+    var trackDetails by remember { mutableStateOf<TrackKind?>(null) }
+    val trackMenuOpen = showAudioModal || showSubtitleModal
+    val closeTrackMenu = {
+        onAudioModalDismissed()
+        onSubtitleModalDismissed()
+    }
+    LaunchedEffect(trackMenuOpen) { if (!trackMenuOpen) trackDetails = null }
+    TrackBar(
+        visible = trackMenuOpen && trackDetails == null,
+        audioTracks = audioTracks,
+        selectedAudioIndex = selectedAudioIndex,
+        onAudioSelected = onAudioTrackSelected,
+        subtitleTracks = subtitleTracks,
+        selectedSubtitleIndex = selectedSubtitleIndex,
+        addonSubtitles = addonSubtitles,
+        selectedAddonSubtitle = selectedAddonSubtitle ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId),
+        preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
+        secondaryPreferredSubtitleLanguage = playerSettings.secondaryPreferredSubtitleLanguage,
+        onSubtitleTrackSelected = onBuiltInSubtitleTrackSelected,
+        onAddonSubtitleSelected = onAddonSubtitleSelected,
+        onDetails = { trackDetails = it },
+        onDismiss = closeTrackMenu,
+    )
+
     AudioTrackModal(
-        visible = showAudioModal,
+        visible = trackMenuOpen && trackDetails == TrackKind.AUDIO,
         audioTracks = audioTracks,
         selectedIndex = selectedAudioIndex,
         onTrackSelected = onAudioTrackSelected,
-        onDismiss = onAudioModalDismissed,
+        onDismiss = closeTrackMenu,
         showAudioDelay = showAudioDelay,
         audioDelayMs = audioDelayMs,
         onAudioDelayChanged = onAudioDelayChanged,
@@ -158,7 +188,7 @@ internal fun PlayerScreenModalHosts(
     )
 
     SubtitleModal(
-        visible = showSubtitleModal,
+        visible = trackMenuOpen && trackDetails == TrackKind.SUBTITLES,
         subtitleTracks = subtitleTracks,
         selectedSubtitleIndex = selectedSubtitleIndex,
         addonSubtitles = addonSubtitles,
@@ -180,7 +210,7 @@ internal fun PlayerScreenModalHosts(
         onAutoSyncCapture = onAutoSyncCapture,
         onAutoSyncCueSelected = onAutoSyncCueSelected,
         onAutoSyncReload = onAutoSyncReload,
-        onDismiss = onSubtitleModalDismissed,
+        onDismiss = closeTrackMenu,
     )
 
     IosVideoSettingsModal(
