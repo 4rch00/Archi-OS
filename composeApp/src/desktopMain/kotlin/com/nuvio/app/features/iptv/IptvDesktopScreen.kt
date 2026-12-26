@@ -1731,7 +1731,8 @@ private fun IptvChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }}
 /**
  * A magnifier that opens into a search field. It starts open when there is already a query,
- * closes again when the field is left empty, and the × clears the query and closes it.
+ * closes again when the field is left empty, and the × clears the query and closes it. Clicking
+ * a result leaves the query, so the next result can be tried.
  */
 @Composable
 private fun HeaderSearch(
@@ -1743,6 +1744,7 @@ private fun HeaderSearch(
     var expanded by remember { mutableStateOf(value.isNotEmpty()) }
     var hadFocus by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    val currentValue by androidx.compose.runtime.rememberUpdatedState(value)
     val searchScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(expanded) {
@@ -1803,13 +1805,11 @@ private fun HeaderSearch(
                                 if (state.isFocused) {
                                     hadFocus = true
                                 } else if (hadFocus) {
-                                    // Leaving the field (clicking a channel or anywhere else) closes
-                                    // it and clears the query. The short delay lets a click that
-                                    // started on a channel finish before the list changes under it.
+                                    // Leaving the field empty closes it. The short delay lets a click
+                                    // on the × or the magnifier finish first.
                                     searchScope.launch {
                                         kotlinx.coroutines.delay(150)
-                                        if (!focused) {
-                                            onValueChange("")
+                                        if (!focused && currentValue.isBlank()) {
                                             expanded = false
                                         }
                                     }
