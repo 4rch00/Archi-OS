@@ -121,5 +121,5 @@ internal object ServerStreams {
     private fun groupId(connectionId: String) = "$GROUP_PREFIX$connectionId"
 
     private const val GROUP_PREFIX = "server:"
-    private const val ON_DEMAND_ID = "ondemand"
+    internal const val ON_DEMAND_ID = "ondemand"
 }

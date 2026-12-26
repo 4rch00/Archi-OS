@@ -4,6 +4,7 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.debrid.DebridStreamMetadata
+import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.LanguageMarks
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
@@ -54,8 +55,8 @@ internal object NextEpisodeCheck {
     suspend fun reachable(stream: StreamItem): Boolean {
         val url = stream.playableDirectUrl ?: return true
         if (!url.startsWith("http", ignoreCase = true) || "://127.0.0.1" in url || "://localhost" in url) return true
-        // Your own server answers for itself.
-        if (stream.serverTarget != null) return true
+        // Many TV providers allow one connection, and the running episode has it.
+        if (stream.addonId == ServerStreams.ON_DEMAND_ID || stream.serverTarget != null) return true
         repeat(2) { attempt ->
             if (attempt > 0) delay(2_000)
             val answer = try {
