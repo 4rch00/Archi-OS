@@ -415,6 +415,7 @@ jobs:
           pattern: release-*
           path: files
           merge-multiple: true
+      # GitHub refuses the tag when a workflow file changed on the branch meanwhile: do not push such a change during a release.
       - name: Create the release
         run: |
           (cd files && sha256sum * | tee ../SHA256SUMS.txt)
