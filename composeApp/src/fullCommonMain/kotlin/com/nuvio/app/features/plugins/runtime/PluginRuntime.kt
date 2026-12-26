@@ -24,6 +24,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import com.nuvio.app.features.streams.SourceGuard
+import com.nuvio.app.features.streams.withLease
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -38,7 +40,9 @@ import nuvio.composeapp.generated.resources.generic_unknown
 import org.jetbrains.compose.resources.getString
 
 internal const val MAX_CONCURRENT_PLUGINS = 10
-internal const val PLUGIN_TIMEOUT_MS = 60_000L
+internal const val PLUGIN_TIMEOUT_MS = 45_000L
+/** A plugin that is still busy after this no longer keeps the next one waiting. */
+private const val PLUGIN_LEASE_MS = 8_000L
 
 internal object PluginRuntime {
     private val json = Json { ignoreUnknownKeys = true }
@@ -64,9 +68,9 @@ internal object PluginRuntime {
                 json.decodeFromString<Map<String, JsonElement>>(scraperSettingsJson)
             }.getOrElse { emptyMap() }
 
-            return scraperSemaphore.withPermit {
+            return scraperSemaphore.withLease(PLUGIN_LEASE_MS) {
                 withContext(pluginDispatcher) {
-                    withTimeout(PLUGIN_TIMEOUT_MS) {
+                    guarded(scraperId) {
                         executePluginInternal(
                             code = code,
                             tmdbId = tmdbId,
@@ -118,6 +122,18 @@ internal object PluginRuntime {
                     null
                 }
             }
+        }
+    }
+
+    /** Its own time, and a short one after several failures in a row; see [SourceGuard]. */
+    private suspend fun <T> guarded(scraperId: String, block: suspend () -> T): T {
+        val source = "plugin:$scraperId"
+        try {
+            return withTimeout(SourceGuard.limit(source, PLUGIN_TIMEOUT_MS, 10_000L)) { block() }.also { SourceGuard.answered(source) }
+        } catch (error: Throwable) {
+            // A search that was called off says nothing about the plugin.
+            if (error is kotlinx.coroutines.TimeoutCancellationException || error !is kotlinx.coroutines.CancellationException) SourceGuard.failed(source)
+            throw error
         }
     }
 

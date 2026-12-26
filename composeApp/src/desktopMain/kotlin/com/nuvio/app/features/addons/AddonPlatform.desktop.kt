@@ -4,6 +4,7 @@ import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.network.DesktopIPv4FirstDns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -45,7 +46,8 @@ internal actual object AddonStorage {
 
 internal val desktopHttpClient = OkHttpClient.Builder()
     .dns(DesktopIPv4FirstDns())
-    .connectTimeout(60, TimeUnit.SECONDS)
+    .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 128; maxRequestsPerHost = 16 })
+    .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
     .followRedirects(true)
@@ -116,7 +118,7 @@ actual suspend fun httpRequestRaw(
     }
     val request = buildDesktopRequest(method, url, headers, body, bodyBytes)
 
-    client.newCall(request).execute().use { response ->
+    client.newCall(request).answer { response ->
         RawHttpResponse(
             status = response.code,
             statusText = response.message,
@@ -131,6 +133,17 @@ actual suspend fun httpRequestRaw(
     }
 }
 
+/** Sends the call without blocking a thread; when the caller gives up, the connection is dropped at once. */
+private suspend fun <T> okhttp3.Call.answer(read: (okhttp3.Response) -> T): T = suspendCancellableCoroutine { waiting ->
+    waiting.invokeOnCancellation { cancel() }
+    enqueue(object : okhttp3.Callback {
+        override fun onFailure(call: okhttp3.Call, e: java.io.IOException) = waiting.resumeWith(Result.failure(e))
+
+        override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) =
+            waiting.resumeWith(runCatching { response.use(read) })
+    })
+}
+
 private suspend fun executeTextRequest(
     method: String,
     url: String,
@@ -138,7 +151,7 @@ private suspend fun executeTextRequest(
     body: String = "",
 ): String = withContext(Dispatchers.IO) {
     val request = buildDesktopRequest(method, url, headers, body)
-    desktopHttpClient.newCall(request).execute().use { response ->
+    desktopHttpClient.newCall(request).answer { response ->
         val payload = readResponseBody(response.body)
         if (!response.isSuccessful) {
             error(runBlocking { getString(Res.string.network_request_failed_http, response.code) })

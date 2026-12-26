@@ -73,6 +73,7 @@ internal class StreamSearchTargets(
  */
 internal object StreamSearchSessions {
     private const val COMPLETED_TTL_MS = 15 * 60 * 1_000L
+    private const val INCOMPLETE_TTL_MS = 60 * 1_000L
     private const val MAX_SESSIONS = 12
 
     private val log = Logger.withTag("StreamSearchSessions")
@@ -89,6 +90,7 @@ internal object StreamSearchSessions {
         val progress = MutableStateFlow(Progress())
         var job: Job? = null
         var completedAtMs: Long? = null
+        var keepMs = COMPLETED_TTL_MS
         var invalidated = false
     }
 
@@ -174,6 +176,14 @@ internal object StreamSearchSessions {
                     is StreamLoadCompletion.PluginScraper -> completion.streams.isNotEmpty()
                 }
             }
+            // With a source missing, the next look asks again soon instead of living with the gap.
+            val gaps = session.progress.value.completions.any { completion ->
+                when (completion) {
+                    is StreamLoadCompletion.Addon -> completion.group.error != null
+                    is StreamLoadCompletion.PluginScraper -> completion.error != null
+                }
+            }
+            if (gaps) session.keepMs = INCOMPLETE_TTL_MS
             if (hasResults) session.completedAtMs = epochMs() else sessions.remove(key)
         }
     }
@@ -184,7 +194,7 @@ internal object StreamSearchSessions {
         while (iterator.hasNext()) {
             val session = iterator.next().value
             val completedAt = session.completedAtMs ?: continue
-            if (now - completedAt >= COMPLETED_TTL_MS) {
+            if (now - completedAt >= session.keepMs) {
                 iterator.remove()
                 session.cancel()
             }
@@ -242,7 +252,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
             )
             log.d { "Fetching streams from: $url" }
             val group = runCatchingUnlessCancelled {
-                val payload = fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                val payload = SourceGuard.run(addon.addonId) { fetchAddonResponseText(url = url, forceRefresh = forceRefresh) }
                 StreamParser.parse(
                     payload = payload,
                     addonName = addon.addonName,
