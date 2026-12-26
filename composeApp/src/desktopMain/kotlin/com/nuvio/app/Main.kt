@@ -134,6 +134,7 @@ fun main(args: Array<String>) {
                 "youtube" -> DesktopSection.YOUTUBE
                 "live", "livetv", "live_tv" -> DesktopSection.LIVE_TV
                 "sports" -> DesktopSection.SPORTS
+                "games" -> DesktopSection.GAMES
                 else -> null
             }
         }
@@ -374,6 +375,7 @@ fun main(args: Array<String>) {
                                                     initialVideo = youtubeInitialVideo,
                                                     onInitialVideoHandled = { youtubeInitialVideo = null },
                                                 )
+                                            DesktopSection.GAMES -> com.nuvio.app.features.games.GamesDesktopScreen()
                                             DesktopSection.CALENDAR -> {
                                                 val guide = IptvSession.guide
                                                 CalendarDesktopScreen(

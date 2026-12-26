@@ -134,6 +134,26 @@ class LiveTvPreviewTest {
     @Test fun startPage() = live("live-start", "All")
     @Test fun withInfoAndGuide() = live("live-info-guide", "Favorites", IptvSettings(showLiveInfo = true, showLiveGuide = true, channelListSize = "small"))
 
+    private fun quiz(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name) {
+        com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun quizPages() {
+        val people = listOf("Anna", "Ben", "Mia", "Lukas").mapIndexed { i, n ->
+            com.nuvio.app.features.games.QuizPlayer("$i", n, i % 2, 3200 - i * 450, if (i < 2) 800 - i * 90 else 0, i % 3, 4 - i / 2)
+        }
+        val lobby = com.nuvio.app.features.games.QuizView(players = people, settings = com.nuvio.app.features.games.QuizSettings(teams = true))
+        quiz("quiz-lobby", lobby)
+        val asked = com.nuvio.app.features.games.QuizView(
+            com.nuvio.app.features.games.QuizPhase.QUESTION, players = people, round = 3, question = "Welcher See teilt sich auf Österreich und Ungarn auf?",
+            category = "Österreich", choices = listOf("Attersee", "Neusiedler See", "Bodensee", "Wörthersee"), endsAt = System.currentTimeMillis() + 15_000,
+        )
+        quiz("quiz-question", asked)
+        quiz("quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))
+        quiz("quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
+    }
+
     @Test
     fun menuDialog() = draw("menu") {
         com.nuvio.app.DesktopMenuDialog(com.nuvio.app.DesktopMenu.read("SPORTS,LIVE_TV,-YOUTUBE,MUSIC"), {}, {})

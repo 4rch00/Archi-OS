@@ -125,6 +125,7 @@ private fun label(section: DesktopSection) = when (section) {
     DesktopSection.SPORTS -> "Sports"
     DesktopSection.YOUTUBE -> "OneTube"
     DesktopSection.MUSIC -> "Music"
+    DesktopSection.GAMES -> "Games"
     DesktopSection.CALENDAR -> "Calendar"
 }
 

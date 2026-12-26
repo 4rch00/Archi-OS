@@ -11,6 +11,7 @@ internal enum class DesktopSection {
     SPORTS,
     YOUTUBE,
     MUSIC,
+    GAMES,
     CALENDAR,
 }
 
@@ -26,6 +27,7 @@ internal val DesktopShippedSections: Set<DesktopSection> = setOf(
     DesktopSection.SPORTS,
     DesktopSection.YOUTUBE,
     DesktopSection.MUSIC,
+    DesktopSection.GAMES,
 )
 
 internal class DesktopSectionNavigation(

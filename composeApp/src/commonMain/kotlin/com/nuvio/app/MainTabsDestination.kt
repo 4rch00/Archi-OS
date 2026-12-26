@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Scaffold
@@ -217,6 +218,7 @@ internal fun MainTabsDestination(
                     DesktopSection.SPORTS -> item(section, "Sports", Icons.Filled.SportsSoccer)
                     DesktopSection.YOUTUBE -> item(section, "OneTube", Icons.Filled.PlayCircle).copy(logo = Res.drawable.nuvio_one_logo_red)
                     DesktopSection.MUSIC -> item(section, "Music", Icons.Filled.MusicNote)
+                    DesktopSection.GAMES -> item(section, "Games", Icons.Filled.SportsEsports)
                     DesktopSection.CALENDAR -> item(section, "Calendar", Icons.Filled.DateRange)
                 }
             }
