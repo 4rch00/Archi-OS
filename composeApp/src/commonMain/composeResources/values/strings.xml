@@ -2710,4 +2710,33 @@
     <string name="stream_help_twins_none">No other entry with this name was found.</string>
     <string name="stream_help_searching">Looking for the same title in your other catalogues …</string>
     <string name="stream_help_wrong_title">Is this the wrong film?</string>
+    <string name="sports_title">Sports</string>
+    <string name="sports_live_now">Live now</string>
+    <string name="sports_coming_up">Coming up</string>
+    <string name="sports_finished">Finished</string>
+    <string name="sports_yesterday">Yesterday</string>
+    <string name="sports_today">Today</string>
+    <string name="sports_tomorrow">Tomorrow</string>
+    <string name="sports_show_hide">Show and hide</string>
+    <string name="sports_settings">Sports settings</string>
+    <string name="sports_all">All</string>
+    <string name="sports_looking">Looking for games…</string>
+    <string name="sports_none_on">Every sport is hidden. Switch some on under “Show and hide”.</string>
+    <string name="sports_no_games">No games on this day.</string>
+    <string name="sports_soon">Soon</string>
+    <!-- In the order of SportsCatalog.sports. -->
+    <string-array name="sport_titles">
+        <item>Football</item>
+        <item>Basketball</item>
+        <item>American football</item>
+        <item>Baseball</item>
+        <item>Ice hockey</item>
+        <item>Fighting</item>
+        <item>Wrestling</item>
+        <item>Motorsport</item>
+        <item>Tennis</item>
+        <item>Golf</item>
+        <item>Cricket</item>
+        <item>Cycling</item>
+    </string-array>
 </resources>

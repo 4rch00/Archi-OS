@@ -59,6 +59,10 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.stringResource
 
 private val Card = Color(0x12FFFFFF)
 private val CardHover = Color(0x20FFFFFF)
@@ -67,7 +71,9 @@ private val Quiet = Color(0xFF9A9AA2)
 private val LiveRed = Color(0xFFFF4D5E)
 
 /** What is on a day, in the order one looks for it. */
-internal enum class GameState(val title: String) { LIVE("Live now"), NEXT("Coming up"), OVER("Finished") }
+internal enum class GameState(val title: StringResource) {
+    LIVE(Res.string.sports_live_now), NEXT(Res.string.sports_coming_up), OVER(Res.string.sports_finished)
+}
 
 internal fun gameSections(events: List<SportsEvent>): List<Pair<GameState, List<Pair<String, List<SportsEvent>>>>> =
     events.groupBy { if (it.isLive) GameState.LIVE else if (it.isFinished) GameState.OVER else GameState.NEXT }.toSortedMap().map { (state, own) ->
@@ -99,9 +105,9 @@ internal fun GamesPane(
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Sports", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Bright)
+            Text(stringResource(Res.string.sports_title), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Bright)
             Row(Modifier.clip(CircleShape).background(Card).padding(4.dp)) {
-                listOf(-1 to "Yesterday", 0 to "Today", 1 to "Tomorrow").forEach { (offset, label) ->
+                listOf(-1 to Res.string.sports_yesterday, 0 to Res.string.sports_today, 1 to Res.string.sports_tomorrow).forEach { (offset, label) ->
                     val on = day == offset
                     Text(
                         label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color(0xFF101012) else Quiet,
@@ -116,9 +122,9 @@ internal fun GamesPane(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(Icons.Filled.Tune, contentDescription = null, tint = Bright, modifier = Modifier.size(16.dp))
-                Text("Categories", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Bright)
+                Text(stringResource(Res.string.sports_show_hide), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Bright)
             }
-            IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Sports settings", tint = Quiet, modifier = Modifier.size(19.dp)) }
+            IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.sports_settings), tint = Quiet, modifier = Modifier.size(19.dp)) }
         }
         val present = sports.filter { sport -> events.any { it.sport == sport.apiName } }
         if (present.size > 1) {
@@ -126,7 +132,7 @@ internal fun GamesPane(
                 (listOf(null) + present).forEach { sport ->
                     val on = selected == sport?.apiName
                     Text(
-                        sport?.let { "${it.icon}  ${it.label}" } ?: "All",
+                        sport?.let { "${it.icon}  ${sportTitle(it)}" } ?: stringResource(Res.string.sports_all),
                         fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Bright else Quiet,
                         modifier = Modifier.clip(CircleShape).background(if (on) Color(0x2EFFFFFF) else Color.Transparent)
                             .border(1.dp, if (on) Color(0xFF4A4A52) else Color(0xFF26262A), CircleShape)
@@ -140,7 +146,7 @@ internal fun GamesPane(
         if (sections.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    if (loading) "Looking for games…" else if (sports.isEmpty()) "No category is switched on. Choose some under Categories." else "No games in your categories on this day.",
+                    stringResource(if (loading) Res.string.sports_looking else if (sports.isEmpty()) Res.string.sports_none_on else Res.string.sports_no_games),
                     fontSize = 15.sp, color = Quiet,
                 )
             }
@@ -157,7 +163,7 @@ internal fun GamesPane(
                 item(key = "state:$state", span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         if (state == GameState.LIVE) Box(Modifier.size(9.dp).background(LiveRed, CircleShape))
-                        Text(state.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bright)
+                        Text(stringResource(state.title), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bright)
                     }
                 }
                 leagues.forEach { (league, games) ->
@@ -197,8 +203,8 @@ private fun GameTile(event: SportsEvent, hideScores: Boolean, onOpen: () -> Unit
             val start = event.startEpochMs?.let { Clock.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
             when {
                 event.isLive -> Text(event.status?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 7 } ?: "Live", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = LiveRed, maxLines = 1)
-                event.isFinished -> Text("Ended", fontSize = 12.5.sp, color = Quiet)
-                else -> Text(start ?: "Soon", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Bright)
+                event.isFinished -> Text(stringResource(Res.string.sports_finished), fontSize = 12.5.sp, color = Quiet)
+                else -> Text(start ?: stringResource(Res.string.sports_soon), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Bright)
             }
         }
     }
@@ -213,6 +219,10 @@ private fun TeamLine(name: String, badge: String?, score: Int?, ahead: Boolean) 
     }
 }
 
+@Composable
+internal fun sportTitle(sport: SportCategory): String =
+    stringArrayResource(Res.array.sport_titles).getOrElse(SportsCatalog.sports.indexOf(sport)) { sport.label }
+
 /** Which sports are shown and, one step further, which of their leagues. */
 @Composable
 internal fun SportsCategoriesDialog(
@@ -226,13 +236,13 @@ internal fun SportsCategoriesDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF1A1B1F),
-        title = { Text("Categories", color = Bright) },
+        title = { Text(stringResource(Res.string.sports_show_hide), color = Bright) },
         text = {
             Column(Modifier.width(440.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 SportsCatalog.sports.forEach { sport ->
                     val on = sport.apiName in enabled
                     val leagues = SportsCatalog.leaguesForSport(sport.apiName)
-                    ToggleRow("${sport.icon}  ${sport.label}", on, 15.5f, leading = {
+                    ToggleRow("${sport.icon}  ${sportTitle(sport)}", on, 15.5f, leading = {
                         val folded = open != sport.apiName
                         if (leagues.size > 1) Icon(if (folded) Icons.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Quiet, modifier = Modifier.size(20.dp))
                         else Spacer(Modifier.size(20.dp))
@@ -243,7 +253,7 @@ internal fun SportsCategoriesDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = Bright) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_done), color = Bright) } },
     )
 }
 

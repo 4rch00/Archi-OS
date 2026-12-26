@@ -2817,4 +2817,33 @@
     <string name="stream_help_twins_none">Unter diesem Namen gibt es keinen anderen Eintrag.</string>
     <string name="stream_help_searching">Suche denselben Titel in deinen anderen Katalogen …</string>
     <string name="stream_help_wrong_title">Ist das der falsche Titel?</string>
+    <string name="sports_title">Sport</string>
+    <string name="sports_live_now">Jetzt live</string>
+    <string name="sports_coming_up">Kommt noch</string>
+    <string name="sports_finished">Vorbei</string>
+    <string name="sports_yesterday">Gestern</string>
+    <string name="sports_today">Heute</string>
+    <string name="sports_tomorrow">Morgen</string>
+    <string name="sports_show_hide">Ein- und ausblenden</string>
+    <string name="sports_settings">Sport-Einstellungen</string>
+    <string name="sports_all">Alle</string>
+    <string name="sports_looking">Spiele werden geladen …</string>
+    <string name="sports_none_on">Alle Sportarten sind ausgeblendet. Unter „Ein- und ausblenden“ schaltest du sie wieder ein.</string>
+    <string name="sports_no_games">An diesem Tag gibt es keine Spiele.</string>
+    <string name="sports_soon">Bald</string>
+    <!-- In the order of SportsCatalog.sports. -->
+    <string-array name="sport_titles">
+        <item>Fußball</item>
+        <item>Basketball</item>
+        <item>American Football</item>
+        <item>Baseball</item>
+        <item>Eishockey</item>
+        <item>Kampfsport</item>
+        <item>Wrestling</item>
+        <item>Motorsport</item>
+        <item>Tennis</item>
+        <item>Golf</item>
+        <item>Cricket</item>
+        <item>Radsport</item>
+    </string-array>
 </resources>
