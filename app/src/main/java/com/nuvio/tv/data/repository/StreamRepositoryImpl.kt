@@ -448,13 +448,31 @@ class StreamRepositoryImpl @Inject constructor(
                     }
                 }
 
-                // Emit results as they arrive
-                for (result in resultChannel) {
-                    val checkingResult = localDebridAvailabilityService.markChecking(listOf(result)).firstOrNull() ?: result
-                    val checkedResult = withTimeoutOrNull(8_000L) {
-                        // The results of the other sources wait behind this check, so it has a limit.
-                        localDebridAvailabilityService.annotateCachedAvailability(listOf(checkingResult)).firstOrNull()
-                    } ?: result
+                // Every source shows as soon as it answers. The availability check runs beside it and
+                // updates its group later, so one slow check holds up nobody else.
+                val updates = Channel<AddonStreams>(Channel.UNLIMITED)
+                launch {
+                    coroutineScope {
+                        for (result in resultChannel) {
+                            val checking = localDebridAvailabilityService.markChecking(listOf(result)).firstOrNull() ?: result
+                            updates.send(checking)
+                            if (checking == result) continue
+                            launch {
+                                val checked = try {
+                                    withTimeoutOrNull(8_000L) {
+                                        localDebridAvailabilityService.annotateCachedAvailability(listOf(checking)).firstOrNull()
+                                    }
+                                } catch (e: Exception) {
+                                    if (e is CancellationException) throw e
+                                    null
+                                }
+                                updates.send(checked ?: result)
+                            }
+                        }
+                    }
+                    updates.close()
+                }
+                for (checkedResult in updates) {
                     mergePresentedResult(accumulatedResults, checkedResult, debridSettings)
                     emit(NetworkResult.Success(accumulatedResults.toList()))
                     Log.d(TAG, "Emitted ${accumulatedResults.size} addon(s), latest: ${checkedResult.addonName} with ${checkedResult.streams.size} streams")
