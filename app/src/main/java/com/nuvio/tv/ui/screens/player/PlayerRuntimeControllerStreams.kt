@@ -2131,9 +2131,8 @@ internal suspend fun PlayerRuntimeController.resolveDirectDebridStreamIfNeeded(
 }
 
 /**
- * Starts fetching addon streams for the next episode in the background.
- * Results are stored in [StreamSearchSessionCache] so that the subsequent
- * [playNextEpisode] call hits the cache and plays instantly.
+ * Some minutes ahead: finds the next episode's source, tries it and, if it does not answer, looks
+ * for another one. The results stay in [StreamSearchSessionCache], so [playNextEpisode] starts at once.
  */
 internal fun PlayerRuntimeController.preloadNextEpisodeSources() {
     if (nextEpisodePreloadTriggered) return
@@ -2141,28 +2140,56 @@ internal fun PlayerRuntimeController.preloadNextEpisodeSources() {
     val type = contentType ?: return
     val nextInfo = _uiState.value.nextEpisode ?: return
     if (!nextInfo.hasAired) return
-    // Provider-only On Demand episodes resolve straight from the provider in playNextEpisode.
-    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) {
-        nextEpisodePreloadTriggered = true
-        return
-    }
-
     nextEpisodePreloadTriggered = true
+    // Provider-only On Demand episodes resolve straight from the provider in playNextEpisode.
+    if (com.nuvio.tv.livetv.ondemand.VodHomeIds.isOnDemandContentId(contentId)) return
     nextEpisodePreloadJob?.cancel()
     nextEpisodePreloadJob = scope.launch {
-        Log.d(PlayerRuntimeController.TAG, "Preloading sources for next episode: S${nextVideo.season}E${nextVideo.episode}")
-        // The plugin-only modes continue a plugin series. After an addon stream they would
-        // narrow the search and keep it from being reused by the episode picker.
-        val continuingPlugin = scraperIdFromPluginBingeGroup(currentStreamBingeGroup) != null
-        streamRepository.getStreamsFromAllAddons(
-            type = type,
-            videoId = nextVideo.id,
-            season = nextVideo.season,
-            episode = nextVideo.episode,
-            priorityBingeGroup = currentStreamBingeGroup,
-            preferredPluginOnly = continuingPlugin,
-            continuePluginOnly = continuingPlugin
-        ).collect { /* results cached by StreamSearchSessionCache */ }
+        try {
+            secureNextEpisode(type, nextVideo)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(PlayerRuntimeController.TAG, "Securing the next episode failed: ${error.message}")
+        }
+    }
+}
+
+private suspend fun PlayerRuntimeController.secureNextEpisode(type: String, nextVideo: Video) {
+    NextEpisodeCheck.forget()
+    val selection = nextEpisodeSelection(playerSettingsDataStore.playerSettings.first(), nextVideo, type)
+    // The plugin-only modes continue a plugin series. After an addon stream they would
+    // narrow the search and keep it from being reused by the episode picker.
+    val continuingPlugin = scraperIdFromPluginBingeGroup(currentStreamBingeGroup) != null
+    for (round in 0 until SECURE_ROUNDS) {
+        delay(round * SECURE_PAUSE_MS)
+        var found: List<AddonStreams> = emptyList()
+        withTimeoutOrNull(SECURE_SEARCH_MS) {
+            streamRepository.getStreamsFromAllAddons(
+                type = type,
+                videoId = nextVideo.id,
+                season = nextVideo.season,
+                episode = nextVideo.episode,
+                forceRefresh = round > 0,
+                priorityBingeGroup = currentStreamBingeGroup,
+                preferredPluginOnly = continuingPlugin,
+                continuePluginOnly = continuingPlugin
+            ).collect { result -> if (result is NetworkResult.Success) found = result.data }
+        }
+        val any = found.any { it.streams.isNotEmpty() }
+        if (selection.manual && any) return
+        var tried = 0
+        while (tried < SECURE_SOURCES) {
+            val candidate = (selection.pickSameRelease(found) ?: selection.pickSameFile(found) ?: selection.pick(found))
+                ?.takeUnless(NextEpisodeCheck::knownDead) ?: break
+            tried++
+            val playable = if (candidate.isUsenet()) candidate
+                else resolveDirectDebridStreamIfNeeded(candidate, nextVideo.season, nextVideo.episode)
+            if (playable != null && NextEpisodeCheck.reachable(context, playable)) return
+            NextEpisodeCheck.markDead(candidate)
+        }
+        // Sources there, but none of the kind you want: asking again would not change that.
+        if (tried == 0 && any) return
     }
 }
 
@@ -2179,7 +2206,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
     }
     val nextVideo = nextEpisodeVideo ?: return
     val type = contentType ?: return
-    nextEpisodePreloadTriggered = false
+    cancelNextEpisodePreload()
 
     val state = _uiState.value
     val nextInfo = state.nextEpisode ?: return
@@ -2227,18 +2254,8 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             } else {
                 playerSettingsDataStore.playerSettings.first()
             }
-            val shouldAutoSelectInManualMode =
-                playerSettings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL &&
-                    (
-                        playerSettings.streamAutoPlayNextEpisodeEnabled ||
-                            playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode
-                        )
-            val bingeGroupOnlyManualMode =
-                shouldAutoSelectInManualMode &&
-                    (!playerSettings.streamAutoPlayNextEpisodeEnabled ||
-                        !playerSettings.streamAutoPlayNextEpisodeFallbackEnabled) &&
-                    playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode
-            if (playerSettings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL && !shouldAutoSelectInManualMode) {
+            val selection = nextEpisodeSelection(playerSettings, nextVideo, type)
+            if (selection.manual) {
                 _uiState.update {
                     it.copy(
                         postPlayMode = null,
@@ -2249,35 +2266,6 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 return@launch
             }
 
-            val installedAddons = streamAddonsFor(nextVideo.id)
-            val installedAddonOrder = installedAddons.map { it.displayName }
-            val sourceOrder = streamSourceOrder(installedAddons)
-            val preferredServerNames = serverStreams.preferredSourceNames(type, nextVideo.id)
-            val effectiveMode = if (shouldAutoSelectInManualMode) {
-                StreamAutoPlayMode.FIRST_STREAM
-            } else {
-                playerSettings.streamAutoPlayMode
-            }
-            val effectiveSource = if (shouldAutoSelectInManualMode) {
-                StreamAutoPlaySource.ALL_SOURCES
-            } else {
-                playerSettings.streamAutoPlaySource
-            }
-            val effectiveSelectedAddons = if (shouldAutoSelectInManualMode) {
-                emptySet()
-            } else {
-                playerSettings.streamAutoPlaySelectedAddons
-            }
-            val effectiveSelectedPlugins = if (shouldAutoSelectInManualMode) {
-                emptySet()
-            } else {
-                playerSettings.streamAutoPlaySelectedPlugins
-            }
-            val effectiveRegex = if (shouldAutoSelectInManualMode) {
-                ""
-            } else {
-                playerSettings.streamAutoPlayRegex
-            }
             var selectedStream: Stream? = null
             var lastSuccessData: List<AddonStreams>? = null
             var autoSelectTriggered = false
@@ -2286,100 +2274,6 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             // Completed as soon as a stream is selected or the addon search
             // finishes, so the waiting code below resumes without polling.
             val searchSettled = CompletableDeferred<Unit>()
-
-            fun trySelectStream(data: List<AddonStreams>): Stream? {
-                val orderedStreams = StreamAutoPlaySelector.orderAddonStreams(
-                    data.withoutAddonsWhenContinuingPlugin(currentStreamBingeGroup),
-                    sourceOrder,
-                    preferredServerNames
-                )
-                val allStreams = orderedStreams.flatMap { it.streams }
-                return StreamAutoPlaySelector.selectAutoPlayStream(
-                    streams = allStreams,
-                    mode = effectiveMode,
-                    regexPattern = effectiveRegex,
-                    source = effectiveSource,
-                    installedAddonNames = installedAddonOrder.toSet(),
-                    selectedAddons = effectiveSelectedAddons,
-                    selectedPlugins = effectiveSelectedPlugins,
-                    preferredBingeGroup = if (playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) {
-                        currentStreamBingeGroup
-                    } else {
-                        null
-                    },
-                    preferBingeGroupInSelection = playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode,
-                    bingeGroupOnly = bingeGroupOnlyManualMode,
-                    qualityRules = playerSettings.streamQualityRules,
-                    lowQualityGroups = playerSettings.streamLowQualityGroups
-                )
-            }
-
-            fun tryBingeGroupOnly(data: List<AddonStreams>): Stream? {
-                if (currentStreamBingeGroup == null || !playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode) return null
-                val orderedStreams = StreamAutoPlaySelector.orderAddonStreams(
-                    data.withoutAddonsWhenContinuingPlugin(currentStreamBingeGroup),
-                    sourceOrder,
-                    preferredServerNames
-                )
-                val allStreams = orderedStreams.flatMap { it.streams }
-                // Early: binge group + filename match (most precise)
-                val nextFilename = com.nuvio.tv.core.player.FilenameEpisodeMatcher.buildNextFilename(
-                    filename = currentFilename.orEmpty(),
-                    currentSeason = _uiState.value.currentSeason,
-                    currentEpisode = _uiState.value.currentEpisode ?: 0,
-                    nextSeason = nextVideo.season,
-                    nextEpisode = nextVideo.episode ?: 0
-                ) ?: currentFilename?.takeIf { it.isNotBlank() }
-                if (nextFilename != null) {
-                    val bingeAndFilename = StreamAutoPlaySelector.selectEarlyBingeGroupMatch(
-                        allStreams.filter { stream ->
-                            !stream.isExternal() &&
-                                com.nuvio.tv.core.player.FilenameEpisodeMatcher.matches(
-                                    stream.behaviorHints?.filename, nextFilename
-                                )
-                        },
-                        currentStreamBingeGroup.orEmpty()
-                    )
-                    if (bingeAndFilename != null) return bingeAndFilename
-                }
-                // Early fallback: binge group alone
-                return StreamAutoPlaySelector.selectAutoPlayStream(
-                    streams = allStreams,
-                    mode = effectiveMode,
-                    regexPattern = effectiveRegex,
-                    source = effectiveSource,
-                    installedAddonNames = installedAddonOrder.toSet(),
-                    selectedAddons = effectiveSelectedAddons,
-                    selectedPlugins = effectiveSelectedPlugins,
-                    preferredBingeGroup = currentStreamBingeGroup,
-                    preferBingeGroupInSelection = true,
-                    bingeGroupOnly = true,
-                    qualityRules = playerSettings.streamQualityRules,
-                    lowQualityGroups = playerSettings.streamLowQualityGroups
-                )
-            }
-
-            fun tryFilenameOnly(data: List<AddonStreams>): Stream? {
-                val nextFilename = com.nuvio.tv.core.player.FilenameEpisodeMatcher.buildNextFilename(
-                    filename = currentFilename.orEmpty(),
-                    currentSeason = _uiState.value.currentSeason,
-                    currentEpisode = _uiState.value.currentEpisode ?: 0,
-                    nextSeason = nextVideo.season,
-                    nextEpisode = nextVideo.episode ?: 0
-                ) ?: currentFilename?.takeIf { it.isNotBlank() }
-                    ?: return null
-                val orderedStreams = StreamAutoPlaySelector.orderAddonStreams(
-                    data.withoutAddonsWhenContinuingPlugin(currentStreamBingeGroup),
-                    sourceOrder,
-                    preferredServerNames
-                )
-                return orderedStreams.flatMap { it.streams }.firstOrNull { stream ->
-                    !stream.isExternal() &&
-                        com.nuvio.tv.core.player.FilenameEpisodeMatcher.matches(
-                            stream.behaviorHints?.filename, nextFilename
-                        )
-                }
-            }
 
             fun recordSelection(candidate: Stream) {
                 autoSelectTriggered = true
@@ -2415,9 +2309,9 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                             lastSuccessData = result.data
                             if (!autoSelectTriggered) {
                                 val candidate = when {
-                                    timeoutElapsed -> trySelectStream(result.data)
+                                    timeoutElapsed -> selection.pick(result.data)
                                     playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode ->
-                                        tryBingeGroupOnly(result.data)
+                                        selection.pickSameRelease(result.data)
                                     else -> null
                                 }
                                 if (candidate != null) recordSelection(candidate)
@@ -2430,7 +2324,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 // Every addon has responded: take whatever matched, then settle so
                 // the waiting code below resumes even if nothing was selected.
                 if (!autoSelectTriggered) {
-                    lastSuccessData?.let { data -> trySelectStream(data)?.let { recordSelection(it) } }
+                    lastSuccessData?.let { data -> selection.pick(data)?.let { recordSelection(it) } }
                 }
                 searchSettled.complete(Unit)
             }
@@ -2442,19 +2336,19 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 timeoutElapsed = true
                 if (!autoSelectTriggered) {
                     // Filename match before full select — same release, any binge group.
-                    lastSuccessData?.let { tryFilenameOnly(it)?.let { s -> recordSelection(s) } }
+                    lastSuccessData?.let { selection.pickSameFile(it)?.let { s -> recordSelection(s) } }
                 }
                 if (!autoSelectTriggered) {
                     val data = lastSuccessData
                     if (data != null) {
-                        trySelectStream(data)?.let { recordSelection(it) }
+                        selection.pick(data)?.let { recordSelection(it) }
                     } else {
                         withTimeoutOrNull(timeoutMs) { searchSettled.await() }
                         if (!autoSelectTriggered) {
-                            lastSuccessData?.let { tryFilenameOnly(it)?.let { s -> recordSelection(s) } }
+                            lastSuccessData?.let { selection.pickSameFile(it)?.let { s -> recordSelection(s) } }
                         }
                         if (!autoSelectTriggered) {
-                            lastSuccessData?.let { trySelectStream(it)?.let { s -> recordSelection(s) } }
+                            lastSuccessData?.let { selection.pick(it)?.let { s -> recordSelection(s) } }
                         }
                     }
                 }
@@ -2463,19 +2357,19 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 timeoutElapsed = true
                 withTimeoutOrNull(NEXT_EPISODE_HARD_TIMEOUT_MS) { searchSettled.await() }
                 if (!autoSelectTriggered) {
-                    lastSuccessData?.let { tryFilenameOnly(it)?.let { s -> recordSelection(s) } }
+                    lastSuccessData?.let { selection.pickSameFile(it)?.let { s -> recordSelection(s) } }
                 }
                 if (!autoSelectTriggered) {
-                    lastSuccessData?.let { data -> trySelectStream(data)?.let { recordSelection(it) } }
+                    lastSuccessData?.let { data -> selection.pick(data)?.let { recordSelection(it) } }
                 }
                 innerJob.cancel()
             } else {
                 withTimeoutOrNull(NEXT_EPISODE_HARD_TIMEOUT_MS) { searchSettled.await() }
                 if (!autoSelectTriggered) {
-                    lastSuccessData?.let { tryFilenameOnly(it)?.let { s -> recordSelection(s) } }
+                    lastSuccessData?.let { selection.pickSameFile(it)?.let { s -> recordSelection(s) } }
                 }
                 if (!autoSelectTriggered) {
-                    lastSuccessData?.let { data -> trySelectStream(data)?.let { recordSelection(it) } }
+                    lastSuccessData?.let { data -> selection.pick(data)?.let { recordSelection(it) } }
                 }
                 innerJob.cancel()
             }
@@ -2515,7 +2409,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                     stream = streamToPlay,
                     forcedTargetVideo = nextVideo,
                     isAutoPlay = !userInitiated,
-                    fallbackStreams = StreamAutoPlaySelector.orderAddonStreams(lastSuccessData.orEmpty(), sourceOrder).flatMap { it.streams },
+                    fallbackStreams = StreamAutoPlaySelector.orderAddonStreams(lastSuccessData.orEmpty(), selection.sourceOrder).flatMap { it.streams },
                     // Auto source selection picked it whether or not the user asked for the episode.
                     autoSelection = SourceFallbackHandoff.TriedSources(
                         keys = resolveRun.triedKeys,
@@ -2756,7 +2650,7 @@ private fun PlayerRuntimeController.playNextCloudLibraryFile(
     }
 }
 
-private fun List<AddonStreams>.withoutAddonsWhenContinuingPlugin(bingeGroup: String?): List<AddonStreams> {
+internal fun List<AddonStreams>.withoutAddonsWhenContinuingPlugin(bingeGroup: String?): List<AddonStreams> {
     if (scraperIdFromPluginBingeGroup(bingeGroup) == null) return this
     return mapNotNull { group ->
         val streams = group.streams.filter { stream ->
@@ -2766,3 +2660,7 @@ private fun List<AddonStreams>.withoutAddonsWhenContinuingPlugin(bingeGroup: Str
     }
 }
 
+private const val SECURE_ROUNDS = 3
+private const val SECURE_SOURCES = 4
+private const val SECURE_PAUSE_MS = 20_000L
+private const val SECURE_SEARCH_MS = 60_000L

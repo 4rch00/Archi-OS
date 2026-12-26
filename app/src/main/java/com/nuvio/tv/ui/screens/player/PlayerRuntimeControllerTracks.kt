@@ -1134,12 +1134,10 @@ internal fun PlayerRuntimeController.applyPersistedTrackPreference(
         pendingEngineSwitchTrackPreference = null
     }
     val usingSwitchPending = switchPending != null
-    val subtitlesOffInSettings =
-        _uiState.value.subtitleStyle.preferredLanguage.trim().equals("none", ignoreCase = true)
+    // Subtitles are off unless asked for; what the viewer picked for this series still counts.
     val dropRememberedSubtitle = switchPending == null && !isUserExplicitSubtitleSelection &&
-        (subtitlesOffInSettings ||
-            (com.nuvio.tv.youtube.YouTubeProgress.isYouTubeId(contentId) &&
-                !com.nuvio.tv.youtube.YouTubeSettings.autoSubtitles(context)))
+        com.nuvio.tv.youtube.YouTubeProgress.isYouTubeId(contentId) &&
+        !com.nuvio.tv.youtube.YouTubeSettings.autoSubtitles(context)
     val pendingCandidate = (switchPending?.preference ?: persistedTrackPreference)?.let { preference ->
         if (dropRememberedSubtitle) preference.copy(subtitle = null) else preference
     }

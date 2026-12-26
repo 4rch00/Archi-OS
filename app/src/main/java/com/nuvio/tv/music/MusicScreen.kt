@@ -56,7 +56,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -221,16 +220,12 @@ fun MusicScreen(
         gemini.withoutDisliked(dislikedKeys)
     }
     val openPlaylist = visiblePlaylists.firstOrNull { it.id == openPlaylistId }
-    val view = LocalView.current
 
     // A TV treats a paused video surface as idle and starts its screensaver. Keep the window
     // awake while music is actually playing (or between tracks), while a party is waiting for
     // guests, and let it sleep again when playback stops or the Music section is left.
     val keepAwake = playback.isPlaying || playback.isBuffering || party.running
-    DisposableEffect(keepAwake) {
-        view.keepScreenOn = keepAwake
-        onDispose { view.keepScreenOn = false }
-    }
+    com.nuvio.tv.livetv.ui.KeepScreenAwake(keepAwake)
 
     // Leaving the Music section stops the audio unless "Keep music playing" is on.
     DisposableEffect(Unit) {

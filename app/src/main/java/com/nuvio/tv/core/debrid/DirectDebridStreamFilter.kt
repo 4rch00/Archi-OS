@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.debrid
 
+import com.nuvio.tv.core.player.LanguageMarks
 import com.nuvio.tv.domain.model.DebridSettings
 import com.nuvio.tv.domain.model.DebridStreamAudioChannel
 import com.nuvio.tv.domain.model.DebridStreamAudioTag
@@ -73,9 +74,6 @@ object DirectDebridStreamFilter {
         DebridStreamLanguage.ZH to listOf("chinese"),
         DebridStreamLanguage.HE to listOf("heb", "hebrew")
     )
-    private val languageRegexes = DebridStreamLanguage.entries.map { language ->
-        language to languageRegex(listOf(language.code) + languageAliases[language].orEmpty())
-    }
 
     fun filterInstant(streams: List<Stream>, settings: DebridSettings? = null): List<Stream> {
         val instantStreams = streams
@@ -367,8 +365,8 @@ object DirectDebridStreamFilter {
         val audioChannels = streamAudioChannels(parsed?.channels.orEmpty(), searchText)
         val encode = streamEncode(parsed?.codec, searchText)
         val languages = parsed?.languages.orEmpty().mapNotNull { languageFor(it) }.ifEmpty {
-            val languageText = languageSearchText(stream)
-            languageRegexes.filter { (_, regex) -> regex.containsMatchIn(languageText) }.map { it.first }
+            val marks = languageMarks(stream)
+            DebridStreamLanguage.entries.filter { it.code in marks }
         }
         val releaseGroup = parsed?.group?.takeIf { it.isNotBlank() }?.trim() ?: releaseGroupOf(stream)
         return StreamFacts(
@@ -557,9 +555,6 @@ object DirectDebridStreamFilter {
     private fun resolutionRegex(vararg tokens: String): Regex =
         Regex("(^|[^a-z0-9])(${tokens.joinToString("|")})([^a-z0-9]|\$)")
 
-    private fun languageRegex(tokens: List<String>): Regex =
-        Regex("(^|[^a-z0-9])(${tokens.joinToString("|") { Regex.escape(it) }})([^a-z0-9]|\$)")
-
     /** The receiver must already be lowercase: every caller builds its text with lowercase(). */
     private fun String.hasToken(token: String): Boolean {
         val regex = tokenRegexCache.getOrPut(token) {
@@ -616,21 +611,27 @@ object DirectDebridStreamFilter {
     // Removes the media title from each text before languages are matched, so title words
     // ("The French Dispatch", "The Italian Job") are not read as the stream language. Only the
     // first match per text is removed: a release name repeats the title only as a language word.
-    private fun languageSearchText(stream: Stream): String {
+    /** The languages [stream] says it has; [title] is taken out first, so "The Italian Job" is not Italian. */
+    fun languageMarks(stream: Stream, title: String? = null): Set<String> {
+        val parsed = stream.clientResolve?.stream?.raw?.parsed?.languages.orEmpty().mapNotNull { languageFor(it)?.code }
+        return parsed.toSet().ifEmpty { LanguageMarks.of(languageTexts(stream, title)) }
+    }
+
+    private fun languageTexts(stream: Stream, title: String? = null): List<String> {
         val resolve = stream.clientResolve
-        val titleRegexes = listOfNotNull(resolve?.stream?.raw?.parsed?.parsedTitle, resolve?.title)
+        val titleRegexes = listOfNotNull(resolve?.stream?.raw?.parsed?.parsedTitle, resolve?.title, title)
             .mapNotNull { titleRegex(it) }
             .distinctBy { it.pattern }
             .sortedByDescending { it.pattern.length }
-        return streamTexts(stream).joinToString(" ") { text ->
-            titleRegexes.fold(text.lowercase()) { remaining, regex -> regex.replaceFirst(remaining, " ") }
+        return streamTexts(stream).map { text ->
+            titleRegexes.fold(text) { remaining, regex -> regex.replaceFirst(remaining, " ") }
         }
     }
 
     private fun titleRegex(title: String): Regex? {
         val words = title.lowercase().split(nonAlphanumericRunRegex).filter { it.isNotEmpty() }
         if (words.isEmpty()) return null
-        return Regex("(^|[^a-z0-9])${words.joinToString("[^a-z0-9]+")}(?=[^a-z0-9]|\$)")
+        return Regex("(^|[^a-z0-9])${words.joinToString("[^a-z0-9]+")}(?=[^a-z0-9]|\$)", RegexOption.IGNORE_CASE)
     }
 
     private fun sourceName(stream: Stream): String {

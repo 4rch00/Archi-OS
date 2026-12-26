@@ -1723,7 +1723,9 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             // full screen); the idle slideshow came up in the middle of watching TV.
                             val liveTvPlaying by com.nuvio.tv.livetv.player.LiveWatching.active.collectAsState()
                             // Watching counts as activity: the idle wait starts over when it stops.
-                            LaunchedEffect(liveTvPlaying) { ambientIdleController.onInteraction() }
+                            // The same for every screen that asks to stay awake (the quiz, where only the phones are touched).
+                            val keptAwake by com.nuvio.tv.livetv.ui.ScreenAwake.held.collectAsState()
+                            LaunchedEffect(liveTvPlaying, keptAwake) { ambientIdleController.onInteraction() }
                             val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
                             // Music playing in the background keeps the screensaver off, like a video does.
                             val musicState by com.nuvio.tv.music.MusicPlayer.state.collectAsState()
@@ -1738,7 +1740,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                     currentRoute != Screen.SportsMultiview.route &&
                                     autoNextOverlay == null &&
                                     !isTrailerPlaying &&
-                                    liveTvPlaying == null,
+                                    liveTvPlaying == null &&
+                                    !keptAwake,
                                 musicActive = musicActive,
                                 onShown = { trailerPlayerPool.stop() }
                             )

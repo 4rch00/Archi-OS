@@ -666,8 +666,7 @@ class PlayerRuntimeController(
         PlayerSettings.DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS
     internal var streamAutoPlayNextEpisodeEnabledSetting: Boolean = false
     internal var streamAutoPlayPreferBingeGroupForNextEpisodeSetting: Boolean = false
-    internal var streamAutoPlayTimeoutSecondsSetting: Int = 10
-    internal var preloadNextEpisodeSourcesSetting: Boolean = false
+    internal var preloadNextEpisodeSourcesSetting: Boolean = true
     internal var nextEpisodeThresholdModeSetting: NextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE
     internal var nextEpisodeThresholdPercentSetting: Float = 98f
     internal var nextEpisodeThresholdMinutesBeforeEndSetting: Float = 2f

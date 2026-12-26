@@ -4,6 +4,8 @@ import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Keeps the TV awake (no screen saver) while [on]. Every screen that plays video asks through
@@ -24,14 +26,22 @@ internal fun KeepScreenAwake(on: Boolean) {
 
 internal object ScreenAwake {
     private var holders = 0
+    private val _held = MutableStateFlow(false)
+
+    /** Somebody wants the screen on: the app's own slideshow stays away as well. */
+    val held: StateFlow<Boolean> = _held
 
     fun acquire(view: View) {
         holders++
         view.keepScreenOn = true
+        _held.value = true
     }
 
     fun release(view: View) {
         holders = (holders - 1).coerceAtLeast(0)
-        if (holders == 0) view.keepScreenOn = false
+        if (holders == 0) {
+            view.keepScreenOn = false
+            _held.value = false
+        }
     }
 }
