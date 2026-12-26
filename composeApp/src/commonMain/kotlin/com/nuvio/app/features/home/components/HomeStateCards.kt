@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.foundation.layout.padding
+import com.nuvio.app.core.ui.AlucardAsleep
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +21,7 @@ fun HomeEmptyStateCard(
     onActionClick: (() -> Unit)? = null,
 ) {
     NuvioSurfaceCard(modifier = modifier) {
+        AlucardAsleep(modifier = Modifier.padding(bottom = 12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,

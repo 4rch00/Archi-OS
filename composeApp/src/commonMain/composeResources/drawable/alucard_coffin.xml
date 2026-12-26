@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alucard, drawn for Archi OS. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="180dp"
+    android:viewportWidth="160"
+    android:viewportHeight="180">
+    <path android:pathData="M45 4h70l40 58-26 114H31L5 62z" android:fillColor="#FF2A2A2E" android:strokeColor="#FF45454D" android:strokeWidth="3" />
+    <group android:translateX="80.0" android:translateY="80.0">
+        <path android:pathData="M-33 -6l-11 -9 5 19zM33 -6l11 -9 -5 19z" android:fillColor="#FFF2F2F2" />
+        <path android:pathData="M-4.0,-30.0h8.0a30.0,30.0 0 0 1 30.0,30.0v2.0a30.0,30.0 0 0 1 -30.0,30.0h-8.0a30.0,30.0 0 0 1 -30.0,-30.0v-2.0a30.0,30.0 0 0 1 30.0,-30.0z" android:fillColor="#FFF2F2F2" />
+        <path android:pathData="M-34 -2C-36 -38 -14 -42 0 -42S36 -38 34 -2C30 -14 20 -20 11 -20L0 -9L-11 -20C-20 -20 -30 -14 -34 -2z" android:fillColor="#FF45454D" />
+        <path android:pathData="M-18 4q5 5 10 0M8 4q5 5 10 0" android:strokeColor="#FF0B0B0C" android:strokeWidth="2.6" android:strokeLineCap="round" />
+    </group>
+    <path android:pathData="M12 110h136l-19 66H31z" android:fillColor="#FF1C1C20" />
+</vector>
