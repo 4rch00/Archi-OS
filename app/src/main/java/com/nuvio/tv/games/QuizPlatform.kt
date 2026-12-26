@@ -1,0 +1,96 @@
+package com.nuvio.tv.games
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import com.nuvio.tv.core.qr.QrCodeGenerator
+import kotlin.concurrent.thread
+import kotlinx.coroutines.delay
+
+/** What differs between the TV and the PC; the show itself is the same file in both apps. */
+internal const val QuizWifiHint = "Geht die Seite nicht auf? Das Handy muss im selben WLAN sein wie der Fernseher, nicht im Gäste-WLAN."
+internal const val QuizTeamHint = "OK auf dem Team neben einem Namen wechselt es."
+
+@Composable
+internal fun ShowText(
+    text: String,
+    size: Int,
+    modifier: Modifier = Modifier,
+    color: Color = Color(0xFFF5F5F7),
+    weight: FontWeight = FontWeight.Normal,
+    align: TextAlign = TextAlign.Start,
+    lines: Int = Int.MAX_VALUE,
+) {
+    Text(text, modifier, color = color, fontSize = size.sp, lineHeight = (size * 1.28f).sp, fontWeight = weight, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+}
+
+/** Clickable with the remote: a white ring shows where you are. [start]: the remote begins here. */
+@Composable
+internal fun Modifier.press(shape: Shape, start: Boolean = false, onClick: () -> Unit): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(start) {
+        if (!start) return@LaunchedEffect
+        delay(80)
+        runCatching { requester.requestFocus() }
+    }
+    return this.focusRequester(requester).onFocusChanged { focused = it.isFocused }
+        .border(4.dp, if (focused) Color.White else Color.Transparent, shape).padding(8.dp)
+        .clip(shape).clickable(onClick = onClick)
+}
+
+@Composable
+internal fun QuizCode(address: String, modifier: Modifier) {
+    val code = remember(address) { QrCodeGenerator.generate(address, 640, 2).asImageBitmap() }
+    Image(code, contentDescription = "QR-Code", modifier = modifier.fillMaxSize())
+}
+
+@Composable
+internal fun QuizBack(onBack: () -> Unit) = BackHandler(onBack = onBack)
+
+internal fun playSound(sound: QuizSound) {
+    thread(isDaemon = true, name = "quiz-sound") {
+        runCatching {
+            val samples = sound.samples
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                .setAudioFormat(
+                    AudioFormat.Builder().setSampleRate(QuizSound.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                )
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(samples.size * 2).build()
+            try {
+                track.write(samples, 0, samples.size)
+                track.play()
+                Thread.sleep(samples.size * 1000L / QuizSound.RATE + 120)
+            } finally {
+                track.release()
+            }
+        }
+    }
+}

@@ -99,14 +99,18 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
             put("teams", v.settings.teams)
             put("players", v.players.size)
             put("left", (v.endsAt - now()).coerceAtLeast(0))
-            put("total", v.settings.seconds * 1000L)
+            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
             if (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL) {
                 put("question", v.question)
                 put("choices", JSONArray(v.choices))
             }
+            put("category", v.category)
+            put("double", v.double)
             if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
             if (me != null) {
                 put("name", me.name)
+                put("avatar", me.avatar)
+                put("streak", if (v.phase == QuizPhase.QUESTION) 0 else me.streak)
                 put("team", me.team)
                 put("score", me.score)
                 put("choice", me.choice ?: -1)

@@ -32,6 +32,9 @@ class QuizTest {
         assertEquals(listOf("Anna", "Anna 2", "Ben"), game.view.players.map { it.name })
         assertNull(game.join("   "))
         game.start()
+        assertEquals(QuizPhase.READY, game.view.phase)
+        time += QuizGame.READY_MS
+        game.tick()
         assertTrue(game.answer(a, 0, game.rightNow()))
         assertFalse("a second answer was taken", game.answer(a, 0, 0))
         time += 10_000
@@ -54,6 +57,7 @@ class QuizTest {
         game.change(QuizSettings(rounds = 5))
         game.start()
         repeat(5) {
+            game.next()
             game.answer(id, it, game.rightNow())
             assertEquals(QuizPhase.REVEAL, game.view.phase)
             game.next()
@@ -61,7 +65,7 @@ class QuizTest {
         assertEquals(QuizPhase.END, game.view.phase)
         game.start()
         assertEquals(0, game.view.players.single().score)
-        assertEquals(QuizPhase.QUESTION, game.view.phase)
+        assertEquals(QuizPhase.READY, game.view.phase)
     }
 
     @Test
@@ -81,6 +85,7 @@ class QuizTest {
             val id = post("join", "name=J%C3%B6rg").getString("id")
             assertEquals("Jörg", game.view.players.single().name)
             game.start()
+            game.next()
             assertFalse(org.json.JSONObject(get("$base/state?id=$id")).has("right"))
             assertTrue(post("answer", "id=$id&round=0&choice=${game.rightNow()}").getBoolean("ok"))
             assertEquals(game.rightNow(), org.json.JSONObject(get("$base/state?id=$id")).getInt("right"))
