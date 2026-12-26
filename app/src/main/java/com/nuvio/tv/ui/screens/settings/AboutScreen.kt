@@ -122,8 +122,15 @@ fun AboutSettingsContent(
                             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
 
                             MemberBrandWordmark(
-                                height = 40.dp,
+                                height = 72.dp,
                                 contentDescription = stringResource(R.string.cd_nuvio_logo)
+                            )
+
+                            Text(
+                                text = "I love my Bubu ❤️",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = NuvioTheme.colors.TextPrimary,
+                                textAlign = TextAlign.Center
                             )
 
                             Text(

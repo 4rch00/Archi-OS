@@ -238,7 +238,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         said = room.said.takeIf { view.settings.tone != null }, voice = room.voice,
         onVoice = { room.voice = !room.voice; memory.put("voice", if (room.voice) "on" else "off") },
         onMusic = { room.music = !room.music; memory.put("music", if (room.music) "on" else "off") },
-        onPause = game::pause, onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
+        onPause = { game.pause() }, onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
         onTeam = game::changeTeam, onRemove = game::remove, onClose = onClose,
         self = view.players.firstOrNull { it.id == room.self },
         ownName = memory.get("name").orEmpty(), onJoin = { memory.put("name", it.trim()); room.self = game.join(it) },
@@ -274,7 +274,7 @@ internal fun QuizStage(
     Box(Modifier.fillMaxSize().background(Stage)) {
         // The lights stand still while people read and think.
         StageLights(moving = view.phase != QuizPhase.QUESTION)
-        if (view.paused) Pause(view, said, onNext, onLobby) else when (view.phase) {
+        if (view.paused) Pause(view, address, said, onNext, onLobby) else when (view.phase) {
             QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, music, onMusic, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin, said, voice, onVoice)
             QuizPhase.READY -> Announcement(view, rounds, said)
             QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onPause, onNext, onLobby, self, onAnswer, said)
@@ -681,15 +681,39 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, said: String?, voic
 
 /** Everything stands still, and the question is covered, so nobody gets more time to think. */
 @Composable
-private fun Pause(view: QuizView, said: String?, onResume: () -> Unit, onStop: () -> Unit) {
+private fun Pause(view: QuizView, address: String?, said: String?, onResume: () -> Unit, onStop: () -> Unit) {
     val tall = LocalTallStage.current
     val names = view.missing.joinToString(", ") { it.name }
     Column(Modifier.fillMaxSize().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically)) {
+        if (view.goesOnAt != null) {
+            // Read by the clock, so the number changes without the game having to do anything.
+            var count by remember { mutableStateOf(view.countdown(System.currentTimeMillis()) ?: 0) }
+            LaunchedEffect(view.goesOnAt) {
+                while (true) {
+                    count = view.countdown(System.currentTimeMillis()) ?: 0
+                    delay(100)
+                }
+            }
+            ShowText("Alle da!", if (tall) 40 else 52, color = Light, weight = FontWeight.Bold)
+            ShowText("$count", if (tall) 150 else 220, Modifier.popIn("go$count"), color = Gold, weight = FontWeight.Black)
+            return@Column
+        }
         ShowText("Pause", if (tall) 72 else 96, color = Gold, weight = FontWeight.Black)
         if (names.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { view.missing.take(5).forEach { Avatar(it, 92) } }
             ShowText("Wir warten auf $names. Sobald alle zurück sind, geht es weiter.", 28, color = Light, align = TextAlign.Center)
-            if (said != null) HostSays(said, 130)
+            if (address != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Box(Modifier.size((if (tall) 170 else 210).dp).background(GoldBrush, RoundedCornerShape(26.dp)).padding(10.dp)) { QuizCode(address, Modifier) }
+                    ShowText("Schnell zurück: Code scannen.\nPlatz und Punkte bleiben.", if (tall) 22 else 28, color = Light, weight = FontWeight.SemiBold)
+                }
+            }
+            if (said != null) HostSays(said, 100)
+        } else {
+            view.players.firstOrNull { it.id == view.pausedBy }?.let { who ->
+                Avatar(who, 92)
+                ShowText("${who.name} hat angehalten.", 28, color = Light, align = TextAlign.Center)
+            }
         }
         Pill(if (names.isEmpty()) "Weiter" else "Ohne $names weitermachen", strong = true, large = true, start = true, onClick = onResume)
         Pill("Runde abbrechen", onClick = onStop)
