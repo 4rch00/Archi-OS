@@ -342,6 +342,7 @@ private fun SidebarNavigationItem(
 
     Card(
         onClick = onClick,
+        onLongClick = { com.nuvio.tv.ui.screens.settings.SideMenuEditor.open = true },
         modifier = modifier
             .graphicsLayer {
                 scaleX = itemScale

@@ -311,15 +311,16 @@ object SideMenuPages {
     const val MUSIC = "music"
     const val CURIO = "curio"
     const val GAMES = "games"
+    const val MY_TV = "mytv"
 
     val DEFAULT_ORDER = listOf(
-        HOME, DISCOVER, SEARCH, LIBRARY, CURIO, CALENDAR, LIVE_TV, SPORTS, ON_DEMAND, RECORDINGS, YOUTUBE, MUSIC, GAMES
+        HOME, DISCOVER, SEARCH, LIBRARY, CURIO, CALENDAR, LIVE_TV, SPORTS, ON_DEMAND, RECORDINGS, YOUTUBE, MUSIC, GAMES, MY_TV
     )
 
     val NAMES = mapOf(
         HOME to "Home", SEARCH to "Search", LIBRARY to "Library", CALENDAR to "Calendar", LIVE_TV to "Live TV",
         SPORTS to "Sports", ON_DEMAND to "On Demand", DISCOVER to "Discover", RECORDINGS to "Recordings",
-        YOUTUBE to "OneTube", MUSIC to "Music", CURIO to "Curio", GAMES to "Games"
+        YOUTUBE to "OneTube", MUSIC to "Music", CURIO to "Curio", GAMES to "Games", MY_TV to "My TV"
     )
 
     /** The order as saved, with any page it doesn't mention in its usual place. */

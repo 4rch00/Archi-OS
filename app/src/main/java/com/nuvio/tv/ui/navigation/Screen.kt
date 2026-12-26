@@ -201,6 +201,8 @@ sealed class Screen(val route: String) {
     data object Music : Screen("music")
     /** Archi OS: party games with the phones as controllers. */
     data object Games : Screen("games")
+    /** Archi OS: the television's own inputs and the installed apps. */
+    data object MyTv : Screen("mytv")
     /** Curio: local discovery, ranked from this profile's own watch history. */
     data object Curio : Screen("curio")
     /** Curio: watch time, Taste DNA and the viewing level, opened from Curio's header. */

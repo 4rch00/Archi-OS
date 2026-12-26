@@ -166,6 +166,7 @@ fun SideMenuSettingsContent(initialFocusRequester: FocusRequester? = null) {
             "YouTube Music browsing, playback, lyrics, downloads, library and party",
             id !in hidden
         ) { setHidden(id, id !in hidden) }
+        SideMenuPages.MY_TV -> PageRow("My TV", "The TV's own inputs (HDMI, antenna) and the installed apps", id !in hidden) { setHidden(id, id !in hidden) }
         SideMenuPages.GAMES -> PageRow("Games", "Party games on the TV, with everyone's phone as the controller", id !in hidden) { setHidden(id, id !in hidden) }
         else -> PageRow(id, "", true) {}
     }

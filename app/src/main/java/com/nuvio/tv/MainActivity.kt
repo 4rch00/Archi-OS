@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -1535,6 +1536,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             add(Screen.YouTube.route)
                             add(Screen.Music.route)
                             add(Screen.Games.route)
+                            add(Screen.MyTv.route)
                             add(Screen.Calendar.route)
                             add(Screen.Search.route)
                             add(Screen.Library.route)
@@ -1593,6 +1595,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             // Menu & Features can switch them off and move them like the rest.
                             pages.YOUTUBE -> if (id !in hiddenPages) DrawerItem(route = Screen.YouTube.route, label = "OneTube", icon = Icons.Default.PlayCircle, sectionStart = true) else null
                             pages.MUSIC -> if (id !in hiddenPages) DrawerItem(route = Screen.Music.route, label = strNavMusic, icon = Icons.Default.LibraryMusic) else null
+                            pages.MY_TV -> if (id !in hiddenPages) DrawerItem(route = Screen.MyTv.route, label = "My TV", icon = Icons.Default.Tv) else null
                             pages.GAMES -> if (id !in hiddenPages) DrawerItem(route = Screen.Games.route, label = "Games", icon = Icons.Default.SportsEsports) else null
                             // Curio: its own section, and Home rows can be shown independently.
                             pages.CURIO -> if (id !in hiddenPages) DrawerItem(route = Screen.Curio.route, label = "Curio", icon = Icons.Default.AutoAwesome, sectionStart = true) else null
@@ -1735,6 +1738,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                     )
                                 }
                             }
+
+                            com.nuvio.tv.ui.screens.settings.SideMenuEditorDialog()
 
                             val autoNextOverlay by externalPlaybackTracker.autoNextOverlay.collectAsState()
                             autoNextOverlay?.let { ov ->
@@ -2631,6 +2636,7 @@ private fun LegacySidebarButton(
 
     Card(
         onClick = onClick,
+        onLongClick = { com.nuvio.tv.ui.screens.settings.SideMenuEditor.open = true },
         modifier = modifier
             // Live TV fork: slimmer items, so every page fits in the one menu.
             .height(42.dp)

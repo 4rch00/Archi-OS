@@ -2362,6 +2362,7 @@ private fun PlaybackNavHost(
             }
         }
 
+        composable(Screen.MyTv.route) { com.nuvio.tv.mytv.MyTvScreen() }
         composable(Screen.Games.route) { com.nuvio.tv.games.GamesScreen() }
 
         composable(Screen.Curio.route) {

@@ -8,6 +8,18 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Archi OS: the installed apps on the My TV page. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.tv.TvInputService" />
+        </intent>
         <!-- Optional VLC engine add-on packages (visible on Android 11+). -->
         <package android:name="app.onetube.tv.vlc" />
         <package android:name="app.onetube.tv.vlc.test" />
