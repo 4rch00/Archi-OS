@@ -39,6 +39,9 @@ internal class QuizMaster(private val random: Random = Random.Default) {
     fun afterQuestion(before: QuizView?, view: QuizView, tone: QuizTone): String? {
         val people = view.players.filter { !it.out }
         if (people.isEmpty()) return null
+        fun pick(lines: List<String>, name: String) = lines[random.nextInt(lines.size)].replace("{a}", name)
+        people.firstOrNull { it.id == view.boom }?.let { return pick(BoomLines.getValue(tone), it.name) }
+        if (view.estimate != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { pick(GuessLines.getValue(tone), it.name) }
         val right = view.rightChoice?.let { view.choices.getOrNull(it) }.orEmpty()
         val hit = people.filter { it.choice == view.rightChoice }
         val missed = people.filter { it.choice != null && it.choice != view.rightChoice }
@@ -70,6 +73,17 @@ internal class QuizMaster(private val random: Random = Random.Default) {
     }
 
     companion object {
+        private val BoomLines = mapOf(
+            QuizTone.NICE to listOf("Bumm! Kopf hoch, {a}, das holst du wieder auf.", "Oje, {a}, die Bombe war schneller."),
+            QuizTone.CHEEKY to listOf("Bumm! {a}, die Frisur sitzt jetzt anders.", "{a}, das war kein Weckerticken.", "Und da geht sie hoch. {a} riecht ein bisschen verbrannt."),
+            QuizTone.MERCILESS to listOf("Bumm! Endlich strahlt {a} auch einmal.", "Von {a} ist noch ein Schuh da. Der wusste mehr."),
+        )
+        private val GuessLines = mapOf(
+            QuizTone.NICE to listOf("Gut geschätzt, {a}!", "{a} hat ein feines Gefühl für Zahlen."),
+            QuizTone.CHEEKY to listOf("{a} war am nächsten dran. Der Rest hat gewürfelt.", "{a}, gib zu, das war Glück!", "Bei {a} sitzt sogar das Bauchgefühl."),
+            QuizTone.MERCILESS to listOf("{a} war am nächsten dran. Bei den anderen hoffe ich, dass sie keine Rechnungen schreiben.", "Nur {a} hat geschätzt. Der Rest hat Telefonnummern getippt.", "{a} gewinnt. Auch ein kaputter Taschenrechner hat gute Tage."),
+        )
+
         val Lines: Map<QuizTone, Map<QuizMoment, List<String>>> = mapOf(
             QuizTone.NICE to mapOf(
                 QuizMoment.JOIN to listOf("Willkommen, {a}!", "Schön, dass du da bist, {a}.", "{a} ist dabei. Jetzt wird es spannend!"),
