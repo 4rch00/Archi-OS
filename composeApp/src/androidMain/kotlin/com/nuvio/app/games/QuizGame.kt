@@ -238,6 +238,20 @@ internal class QuizGame(
     /** The announcement is over: the answers appear and the clock runs. */
     private fun open() = set(view.copy(phase = QuizPhase.QUESTION, endsAt = now() + view.settings.seconds * 1000L))
 
+    /** The game in a few sentences, for the phones while everyone waits. */
+    val rules: List<String> get() = listOf(
+        "Die Frage steht auf dem großen Bildschirm, am Handy tippst du die Antwort an.",
+        "Du hast ${view.settings.seconds} Sekunden. Je schneller du richtig liegst, desto mehr Punkte.",
+        "Mehrere Richtige in Folge bringen Bonus, die letzte Frage zählt doppelt.",
+    ) + if (view.settings.teams) listOf("Im Team zählt der Schnitt aller Punkte.") else emptyList()
+
+    /** What comes after this question. */
+    @get:Synchronized
+    val upNext: String get() {
+        val next = deck.getOrNull(view.round + 1) ?: return "Gleich kommt die Siegerehrung."
+        return if (view.round + 1 == deck.lastIndex) "Als Nächstes: die letzte Frage. Sie zählt doppelt!" else "Als Nächstes: ${next.category}"
+    }
+
     val rounds: Int get() = if (deck.isEmpty()) view.settings.rounds else deck.size
 
     /** The first answer counts. */

@@ -147,6 +147,8 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             }
             put("category", v.category)
             put("double", v.double)
+            if (v.phase == QuizPhase.LOBBY || v.phase == QuizPhase.READY && v.round == 0) put("rules", JSONArray(game.rules))
+            if (v.phase == QuizPhase.REVEAL) put("next", game.upNext)
             if (v.phase == QuizPhase.REVEAL) put("right", v.rightChoice ?: -1)
             if (me != null && v.leader == id) {
                 put("leader", true)
