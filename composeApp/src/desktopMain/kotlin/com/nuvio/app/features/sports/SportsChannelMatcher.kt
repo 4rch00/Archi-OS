@@ -63,7 +63,7 @@ internal fun matchSportsChannels(
         }
         leagueTerms.forEach { term ->
             // The league itself says more than a network that also shows other things.
-            val league = if (term in leagueKey) 3 else 1
+            val league = if (term in leagueKey) 2 else 1
             if (channelHaystack.hasTerm(term)) score += league
             if (epgHaystack.hasTerm(term)) score += league + 1
         }
