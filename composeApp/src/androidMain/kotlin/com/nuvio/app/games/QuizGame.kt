@@ -52,7 +52,14 @@ internal data class QuizView(
     val leader: String? = null,
     /** Since when everything stands still. */
     val pausedAt: Long? = null,
+    /** What the host writes to single phones about this answer, by player. */
+    val remarks: Map<String, String> = emptyMap(),
 ) {
+    /** Several people, and every single one was wrong. */
+    val nobodyKnew: Boolean get() = rightChoice != null && players.count { !it.out } > 1 && players.none { !it.out && it.choice == rightChoice }
+    /** How long the answer stays; longer when everyone has something to read. */
+    val revealMs: Long get() = if (nobodyKnew && remarks.isNotEmpty()) QuizGame.REVEAL_LONG_MS else QuizGame.REVEAL_MS
+
     val paused: Boolean get() = pausedAt != null
     val playing: Boolean get() = phase == QuizPhase.READY || phase == QuizPhase.QUESTION || phase == QuizPhase.REVEAL
     /** Who the others are waiting for. */
@@ -216,7 +223,7 @@ internal class QuizGame(
         val choices = (q.wrong + q.right).shuffled(random)
         set(
             view.copy(
-                phase = QuizPhase.READY, double = deck.size > 1 && index == deck.lastIndex, round = index, question = q.text, category = q.category, choices = choices, rightChoice = null,
+                phase = QuizPhase.READY, double = deck.size > 1 && index == deck.lastIndex, round = index, question = q.text, category = q.category, choices = choices, rightChoice = null, remarks = emptyMap(),
                 endsAt = now() + READY_MS, players = view.players.map { it.copy(choice = null, lastPoints = 0) },
             ),
         )
@@ -278,13 +285,17 @@ internal class QuizGame(
         return true
     }
 
-    private fun reveal() = set(
-        view.copy(
+    private val writer = QuizMaster()
+
+    private fun reveal() {
+        val over = view.copy(
             // Who did not answer loses the streak.
             players = view.players.map { if (it.choice == null) it.copy(streak = 0) else it },
-            phase = QuizPhase.REVEAL, rightChoice = view.choices.indexOf(deck[view.round].right), endsAt = now() + REVEAL_MS,
-        ),
-    )
+            phase = QuizPhase.REVEAL, rightChoice = view.choices.indexOf(deck[view.round].right),
+        )
+        val told = over.copy(remarks = over.settings.tone?.let { writer.remarks(over, it) }.orEmpty())
+        set(told.copy(endsAt = now() + told.revealMs))
+    }
 
     /** Called a few times a second. */
     @Synchronized
@@ -336,6 +347,7 @@ internal class QuizGame(
         const val MAX_PLAYERS = 16
         const val MAX_NAME = 14
         const val REVEAL_MS = 7_000L
+        const val REVEAL_LONG_MS = 11_000L
         const val READY_MS = 3_200L
         val AVATARS = listOf("🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐵", "🐯", "🐧", "🦉", "🐲", "🐨", "🐷", "🐰", "🐺", "🐻")
         const val AWAY_MS = 6_000L
