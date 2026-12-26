@@ -650,7 +650,8 @@ internal fun SportsDesktopScreen(
             val density = LocalDensity.current
             SportsInlinePlayer(
                 fullscreenChannel,
-                Modifier
+                onClose = { inlineChannel = null },
+                modifier = Modifier
                     .offset(
                         x = with(density) { (target.left - root.left).toDp() },
                         y = with(density) { (target.top - root.top).toDp() },
@@ -1461,7 +1462,8 @@ private fun SportsSidePanel(
 }
 
 @Composable
-private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifier) {
+private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val latestClose by androidx.compose.runtime.rememberUpdatedState(onClose)
     val platformDensity = LocalNuvioPlatformDensity.current
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val host = remember(channel.key) { NativePlayerHost() }
@@ -1471,7 +1473,15 @@ private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifi
     DisposableEffect(controller) {
         // The player's own fullscreen button, double-click and F11 drive the video fullscreen.
         controller.setControlCallbacks(
-            onAction = { false },
+            onAction = { action ->
+                if (action == com.nuvio.app.features.player.PlayerControlsAction.Back) {
+                    // × leaves full screen first, then closes the picture.
+                    if (DesktopPlayerFullscreen.active) DesktopPlayerFullscreen.exit() else latestClose()
+                    true
+                } else {
+                    false
+                }
+            },
             onEvent = { type, value ->
                 DesktopPlayerFullscreen.handlePlayerControlsEvent(type, value)
             },
@@ -1482,7 +1492,14 @@ private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifi
     }
     LaunchedEffect(controller, playerFullscreen) {
         // Keep the controls' fullscreen icon in step with the video fullscreen.
-        controller.updateControls(PlayerControlsState(controlsFullscreen = playerFullscreen))
+        controller.updateControls(
+            com.nuvio.app.features.iptv.livePlayerControlsState(
+                title = channel.name,
+                isArchive = channel.sourceId == SportsHighlights.SOURCE_ID,
+                controlsFullscreen = playerFullscreen,
+                closable = true,
+            ).copy(pipLabel = ""),
+        )
     }
 
     // An addon channel has no link until it is opened: ask its addon for the stream first.
@@ -1538,9 +1555,11 @@ private fun SportsInlinePlayer(channel: LiveChannel, modifier: Modifier = Modifi
         }
     }
 
-    CompositionLocalProvider(LocalDensity provides platformDensity) {
+    // Place and size come in the page's own scale; only the video window inside uses the screen's.
+    // Measured in the wrong one, the picture sat beside its place and too small.
+    androidx.compose.foundation.layout.Box(modifier.background(Color.Black)) {
         // Covered by a menu or dialog: keep the video out of the way (see NativeVideoCover).
-        androidx.compose.foundation.layout.Box(modifier.background(Color.Black)) {
+        CompositionLocalProvider(LocalDensity provides platformDensity) {
             SwingPanel(
                 factory = { host },
                 modifier = if (com.nuvio.app.core.ui.NativeVideoCover.active) {

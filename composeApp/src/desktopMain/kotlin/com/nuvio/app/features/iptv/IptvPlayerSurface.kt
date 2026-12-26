@@ -37,9 +37,11 @@ internal fun livePlayerControlsState(
     title: String,
     isArchive: Boolean,
     controlsFullscreen: Boolean? = null,
+    /** Shows the × that closes the picture. */
+    closable: Boolean = false,
 ): PlayerControlsState =
     PlayerControlsState(
-        hideBackButton = true,
+        hideBackButton = !closable,
         controlsFullscreen = controlsFullscreen,
         isLiveStream = !isArchive,
         title = title,
@@ -47,6 +49,15 @@ internal fun livePlayerControlsState(
         pipPlaceholderTitle = "Playing in picture in picture",
         pipRestoreLabel = "Back to the player",
         pipWindowTitle = title,
+        // Light grey on black, like the pages around the picture.
+        themeAccentColor = "#ececee",
+        themeAccentStrongColor = "#ffffff",
+        themeOnAccentColor = "#101012",
+        themeFocusColor = "#ffffff",
+        themeSelectedSurfaceColor = "#2e2e33",
+        themeSelectedSurfaceHoverColor = "#3a3a40",
+        themeSelectedRingColor = "rgba(255, 255, 255, .35)",
+        themeSurfaceElevatedColor = "#17171a",
     )
 
 /**

@@ -29,6 +29,9 @@ internal fun matchSportsChannels(
         .flatMap { teamTerms(it) }
         .distinct()
     val leagueTerms = leagueTerms(event.leagueName, event.sport)
+    val homeTerms = event.homeTeam?.let(::teamTerms).orEmpty()
+    val awayTerms = event.awayTeam?.let(::teamTerms).orEmpty()
+    fun named(text: String, terms: List<String>) = terms.any { " $text ".contains(" $it ") }
     val preferredGroups = SportsSettings.preferredGroups().map { it.lowercase() }
     val regionTags = SportsChannelRegions.firstOrNull { it.first == SportsSettings.channelRegion() }?.second.orEmpty()
     val otherTags = SportsChannelRegions.flatMap { it.second }.toSet() - regionTags.toSet()
@@ -45,7 +48,14 @@ internal fun matchSportsChannels(
         } else {
             ""
         }
+        // "Man City vs Everton" is a channel for one certain game: another one than Everton's today.
+        val nameOnly = normalise(channel.name)
+        val bothInName = named(nameOnly, homeTerms) && named(nameOnly, awayTerms)
+        if (isOneGame(channel.name) && homeTerms.isNotEmpty() && awayTerms.isNotEmpty() && !bothInName) return@mapNotNull null
         var score = 0
+        // Both teams together say more than any other sign.
+        if (bothInName) score += 40
+        if (named(epgHaystack, homeTerms) && named(epgHaystack, awayTerms)) score += 30
         teamTerms.forEach { term ->
             if (channelHaystack.contains(term)) score += 3
             if (epgHaystack.contains(term)) score += 5
@@ -70,6 +80,11 @@ internal fun matchSportsChannels(
         .toList()
     return listOfNotNull(picked).plus(automatic).take(limit)
 }
+
+private val OneGame = Regex("""\S\s+(vs?\.?|@)\s+\S""", RegexOption.IGNORE_CASE)
+
+/** Whether a channel's name is a pairing ("A vs B", "A v B", "A @ B"). */
+internal fun isOneGame(name: String): Boolean = OneGame.containsMatchIn(name)
 
 private val teamStopWords = setOf(
     "the", "fc", "afc", "cf", "ac", "sc", "bk", "if", "ik", "sk", "club",
