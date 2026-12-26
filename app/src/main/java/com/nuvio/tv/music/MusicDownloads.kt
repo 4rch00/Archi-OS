@@ -108,7 +108,7 @@ data class MusicDownloadsState(
 object MusicDownloads {
     private const val CHANNEL_ID = "music_downloads"
     private const val CACHE_FOLDER = "NuvioDownloads"
-    private const val STREAM_CACHE_BYTES = 512L * 1024 * 1024
+    private const val STREAM_CACHE_MB = 512
     private const val DEFAULT_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
@@ -142,7 +142,7 @@ object MusicDownloads {
         // Downloads stay until they are removed; streamed songs have a store of their own with a size limit.
         val simpleCache = SimpleCache(dir, NoOpCacheEvictor())
         val db = StandaloneDatabaseProvider(app)
-        MusicSongCache.open(app, db, STREAM_CACHE_BYTES, downloadUpstreamFactory())
+        MusicSongCache.open(app, db, com.nuvio.tv.core.storage.DiskBudget.bytes(app, STREAM_CACHE_MB, 100), downloadUpstreamFactory())
         val downloadManager = DownloadManager(
             app,
             db,
