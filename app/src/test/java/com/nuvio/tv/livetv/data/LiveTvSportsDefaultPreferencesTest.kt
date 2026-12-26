@@ -58,13 +58,13 @@ class LiveTvSportsDefaultPreferencesTest {
     }
 
     @Test
-    fun `fresh install defaults Sports off and saves that choice`() = runBlocking {
+    fun `fresh install shows Sports and saves that choice`() = runBlocking {
         val preferences = LiveTvPreferences(context, profileManager)
 
-        assertFalse(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
+        assertTrue(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
 
         val saved = awaitSavedSports(preferences)
-        assertFalse(SportsSettings.fromJson(saved).showInSidebar)
+        assertTrue(SportsSettings.fromJson(saved).showInSidebar)
     }
 
     @Test
@@ -87,24 +87,24 @@ class LiveTvSportsDefaultPreferencesTest {
     }
 
     @Test
-    fun `turning Sports on during first start is not overwritten by the default`() = runBlocking {
+    fun `turning Sports off during first start is not overwritten by the default`() = runBlocking {
         val preferences = LiveTvPreferences(context, profileManager)
 
-        preferences.editSportsSettings { SportsSettings.fromJson(it).copy(showInSidebar = true).toJson() }
+        preferences.editSportsSettings { SportsSettings.fromJson(it).copy(showInSidebar = false).toJson() }
 
-        assertTrue(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
-        assertTrue(SportsSettings.fromJson(awaitSavedSports(preferences)).showInSidebar)
+        assertFalse(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
+        assertFalse(SportsSettings.fromJson(awaitSavedSports(preferences)).showInSidebar)
     }
 
     @Test
     fun `clearing account data resets Sports to the new-install default`() = runBlocking {
         val preferences = LiveTvPreferences(context, profileManager)
-        preferences.editSportsSettings { SportsSettings.fromJson(it).copy(showInSidebar = true).toJson() }
-        assertTrue(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
+        preferences.editSportsSettings { SportsSettings.fromJson(it).copy(showInSidebar = false).toJson() }
+        assertFalse(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
 
         preferences.clearAccountData()
 
-        assertFalse(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
+        assertTrue(SportsSettings.fromJson(preferences.sportsSettingsJson.first()).showInSidebar)
     }
 
     private suspend fun awaitSavedSports(preferences: LiveTvPreferences): String {

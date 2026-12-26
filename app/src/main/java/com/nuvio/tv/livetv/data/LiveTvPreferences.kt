@@ -146,13 +146,13 @@ class LiveTvPreferences @Inject constructor(
     }
 
     /**
-     * Sports used to default to on, so an existing Live TV store with no saved Sports choice must
-     * keep it on. Only a fresh install starts with Sports off. Checked before DataStore is opened.
+     * Archi OS shows Sports from the start, on a fresh install too (Nuvio One hides it there).
+     * Checked before DataStore is opened.
      */
     private val freshInstallAtStartup: Boolean =
         !context.preferencesDataStoreFile("live_tv").exists()
     private val newInstallSportsJson: String =
-        SportsSettings(showInSidebar = false).toJson()
+        SportsSettings(showInSidebar = true).toJson()
     private val legacyInstallSportsJson: String =
         SportsSettings(showInSidebar = true).toJson()
 
@@ -757,8 +757,7 @@ class LiveTvPreferences @Inject constructor(
     }
 
     /**
-     * Save the initial Sports choice once: on keeps the legacy on default, off for a fresh
-     * install. Explicit saved choices are never touched, including one made during first start.
+     * Save the initial Sports choice (on) once. Explicit saved choices are never touched, including one made during first start.
      */
     private suspend fun seedInitialSportsSettings() {
         val initial = if (freshInstallAtStartup) newInstallSportsJson else legacyInstallSportsJson
