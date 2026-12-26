@@ -49,4 +49,21 @@ class SportsChannelLabelTest {
         assertEquals(listOf("s:3", "s:4"), sections[0].second.map { it.key })
         assertEquals(listOf("s:0", "s:1"), sections[1].second.map { it.key })
     }
+
+    @Test
+    fun theSourceSaysWhereAChannelComesFrom() {
+        fun language(name: String, group: String, source: String = "List") =
+            SportsLanguage.of(LiveChannel("s:1", "s", source, name, null, null, null, group, 1, "http://x/1", emptyMap(), null, null))
+        assertEquals(SportsLanguage.GERMAN, language("SKY SPORT PREMIER LEAGUE", "Tutti", "Addon • Germany"))
+        assertEquals(SportsLanguage.ITALIAN, language("SKY SPORT BUNDESLIGA", "Tutti", "Addon • Italy"))
+        assertEquals(SportsLanguage.GERMAN, language("SKY SPORTS F1", "DE | SPORT"))
+        assertEquals(SportsLanguage.GERMAN, language("SPORT 2", "Sport [DE]"))
+        assertEquals(SportsLanguage.GERMAN, language("ESPN Highlights", "\uD83C\uDDE6\uD83C\uDDF9 Sport"))
+        assertEquals(SportsLanguage.ENGLISH, language("DAZN 1", "UK SPORT", "Addon • Germany"))
+        // The mark in front of the name is certain.
+        assertEquals(SportsLanguage.GERMAN, language("DE: SKY SPORT 2", "UK SPORT"))
+        // Nothing but the name: as before.
+        assertEquals(SportsLanguage.GERMAN, language("Sky Sport Bundesliga 1", "Sports"))
+        assertEquals(SportsLanguage.OTHER, language("DAZN 1", "Sports"))
+    }
 }

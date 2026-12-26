@@ -8,8 +8,8 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
     GERMAN(
         "German",
         setOf("de", "ger", "deu", "at", "aut", "ch", "dach"),
-        setOf("german", "germany", "deutsch", "deutschland", "austria", "österreich", "schweiz", "bundesliga"),
-        listOf("sky sport austria", "sky sport bundesliga", "orf ", "servustv", "sport1", "sportdigital", "magenta sport", "magentasport", "zdf", "ard ", "prosieben"),
+        setOf("german", "germany", "deutsch", "deutschland", "austria", "österreich", "oesterreich", "schweiz", "switzerland", "deutsche", "allemagne", "germania", "alemania"),
+        listOf("sky sport austria", "sky sport bundesliga", "orf ", "servustv", "sport1", "sportdigital", "magenta sport", "magentasport", "zdf", "ard ", "prosieben", "bundesliga"),
     ),
     ENGLISH(
         "English",
@@ -31,6 +31,7 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
         private val Front = Regex("""^\W*([A-Za-z]{2,5})\s*[|:\]\)\-•▎┃]""")
         private val Back = Regex("""[\s|(\[]([A-Z]{2,3})[)\]]?\s*$""")
         private val Quality = Regex("""^\s*[(\[]?(4K|UHD|FHD|HD|SD)[)\]]?\s*[:|\-]\s*""", RegexOption.IGNORE_CASE)
+        private val Parts = Regex("""[|:\[\]()•·/–-]""")
         private val Words = Regex("""[^\p{L}]+""")
 
         // Asked again on every update, always about the same few hundred channels.
@@ -45,9 +46,28 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
 
         private fun read(channel: LiveChannel): SportsLanguage {
             val name = channel.name.replace(Quality, "")
-            // The channel's own mark says more than its group, and that more than the source.
-            return marked(name) ?: named(name) ?: worded(name) ?: marked(channel.group) ?: worded(channel.group)
-                ?: worded(channel.sourceName) ?: OTHER
+            // "DE: Name" is certain. Otherwise the group and the source say where a channel comes from; its bare
+            // name comes last, as "Sky Sport" and the like exist in several countries.
+            return front(name) ?: country(channel.group) ?: country(channel.sourceName)
+                ?: marked(name) ?: named(name) ?: worded(name) ?: OTHER
+        }
+
+        private fun mark(text: String): SportsLanguage? = text.lowercase().let { mark -> entries.firstOrNull { mark in it.marks } }
+
+        private fun front(name: String): SportsLanguage? = flag(name) ?: Front.find(name)?.groupValues?.get(1)?.let(::mark)
+
+        /** A country in a group or source: "Germany", "DE | Sport", "Sport [DE]", "DE Sport" or a flag. */
+        private fun country(text: String): SportsLanguage? =
+            worded(text) ?: flag(text)
+                ?: text.split(Parts).firstNotNullOfOrNull { part -> part.trim().takeIf { it.length in 2..5 }?.let(::mark) }
+                ?: text.trim().substringBefore(' ').takeIf { it.length in 2..3 && it == it.uppercase() }?.let(::mark)
+
+        /** A flag is two special letters: the country's code. */
+        private fun flag(text: String): SportsLanguage? {
+            val at = text.indexOf('\uD83C')
+            if (at < 0 || at + 3 >= text.length || text[at + 2] != '\uD83C') return null
+            val letters = listOf(text[at + 1], text[at + 3]).map { it.code - 0xDDE6 }
+            return if (letters.all { it in 0..25 }) mark(letters.joinToString("") { ('a' + it).toString() }) else null
         }
 
         private fun marked(text: String): SportsLanguage? =
