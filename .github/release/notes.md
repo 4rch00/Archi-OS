@@ -1,18 +1,18 @@
-Calmer, quicker, and harder to get stuck.
+The next episode is ready, and nothing is switched on that you did not ask for.
 
-### Films and series
-- **One slow source no longer holds up the others.** Each has its own time, a short hiccup is tried again once, and what keeps failing gets less time for a while. Nothing is switched off.
-- **Missing sources are asked again soon,** instead of staying away for a quarter of an hour.
-- **Best quality first** in the results of plugins (Windows and phone).
+### New look
+- **Archi OS is now written 4RCHI0S,** with a new icon and a new start-up animation. It installs over the old version; everything stays as it was.
 
-### Sports
-- **A channel that keeps hanging makes way for the next one of the game,** the same language first on Windows. It counts as hanging when it stands still for 10 seconds, or three times in a minute.
+### Sound and subtitles
+- **One small bar above the buttons,** sound and subtitles side by side; the picture stays free. Size, colour and delay are behind the button at its end.
+- **Subtitles stay off until you choose them.** What you picked for a series still counts for its next episode.
+- **Languages are read strictly.** Words of a title ("It", "La Casa de Papel") no longer count as a language, and a source in another language is no longer picked before one that fits.
 
-### Live TV guide
-- **Slim, clean rows,** and the channel's name is always there in full.
+### Next episode
+- **Found and tried a few minutes ahead.** If its source does not answer, the connection is checked, the add-on is asked again and another source takes its place.
 
-### Android TV
-- **A new start-up animation,** shorter, and drawn so that a busy app cannot make it stutter.
+### Quiz
+- **No slideshow or screen saver** in the middle of a round.
 
 The quiz is still in German only.
 

@@ -1,7 +1,6 @@
 package com.nuvio.app
 
 import nuvio.composeapp.generated.resources.nuvio_one_wordmark
-import nuvio.composeapp.generated.resources.nuvio_one_logo
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -704,21 +703,12 @@ internal fun AppLoadingContent(
                 com.nuvio.app.features.settings.AppIconRepository.state
             }.collectAsStateWithLifecycle()
             if (iconState.selected == com.nuvio.app.features.settings.AppIconOption.ORIGINAL) {
-                // Nuvio One lockup: the circular logo beside the "nuvio one" wordmark.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.foundation.Image(
-                        painter = painterResource(Res.drawable.nuvio_one_logo),
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    androidx.compose.foundation.Image(
-                        painter = painterResource(Res.drawable.nuvio_one_wordmark),
-                        contentDescription = stringResource(Res.string.app_brand_name),
-                        modifier = Modifier.height(48.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    )
-                }
+                androidx.compose.foundation.Image(
+                    painter = painterResource(Res.drawable.nuvio_one_wordmark),
+                    contentDescription = stringResource(Res.string.app_brand_name),
+                    modifier = Modifier.height(88.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
             } else {
                 AppBrandWordmark(
                     contentDescription = stringResource(Res.string.app_brand_name),

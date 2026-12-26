@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/banner.svg" width="100%" alt="Archi OS: movies, series, Live TV, sports and music. One app. Every screen.">
+<img src="docs/brand/banner.svg" width="100%" alt="4RCHI0S by Archi: movies, series, Live TV, sports and music. One app. Every screen.">
 
 <br><br>
 
@@ -12,7 +12,7 @@
 
 ### Movies, Live TV, sports, music and game night. Made for being together.
 
-Archi OS is for the sofa: with friends, with your partner, with the family.<br>
+**4RCHI0S** (say "Archi OS") is for the sofa: with friends, with your partner, with the family.<br>
 It is a hobby project, made just for fun. I build it in my free time, and I'm open to ideas:<br>
 if something is missing or could be nicer, [tell me](../../issues).
 
@@ -132,7 +132,8 @@ Archi OS exists thanks to the work of others.
 
 [Nuvio One Desktop](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One) and [Nuvio One M](https://github.com/zoga2o3-ops/Nuvio-One-M) by zoga2o3-ops, the apps this fork is based on<br>
 [Nuvio](https://github.com/NuvioMedia) by NuvioMedia, the foundation of all of them<br>
-[NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of Live TV and Sports in Nuvio One
+[NuvioPlusIPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian, the origin of Live TV and Sports in Nuvio One<br>
+[Major Mono](https://github.com/googlefonts/majormono), the letters of the logo (SIL Open Font License)
 
 <br>
 

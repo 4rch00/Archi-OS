@@ -1771,7 +1771,7 @@ private fun LiveTvBrand(modifier: Modifier = Modifier) {
         )
         Column {
             Text("Live TV", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
-            Text("ARCHI OS", fontSize = 9.sp, letterSpacing = 1.5.sp, color = IptvDim)
+            Text("4RCHI0S", fontSize = 9.sp, letterSpacing = 1.5.sp, color = IptvDim)
         }
 }}
 @Composable

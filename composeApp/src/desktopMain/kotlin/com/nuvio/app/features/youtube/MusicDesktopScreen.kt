@@ -1184,7 +1184,7 @@ private fun MusicSidebar(
                 modifier = Modifier.size(34.dp),
             )
             Column {
-                Text("NUVIO ONE", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("4RCHI0S", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                 Text("MUSIC", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = MusicAccent)
             }
         }
