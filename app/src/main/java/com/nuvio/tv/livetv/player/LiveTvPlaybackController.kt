@@ -1315,7 +1315,7 @@ class LiveTvPlaybackController @Inject constructor(
         formatGuess = 0
         triedBackups.clear()
         triedBackupUrls.clear()
-        recentStalls.clear()
+        clearStalls()
         fallbackUrls.clear()
         decoderFallback.reset()
         neverStartedCount = 0
@@ -2133,7 +2133,7 @@ class LiveTvPlaybackController @Inject constructor(
         // Something chosen to play (back from the background through a launcher row, say):
         // that wins over picking up what was on before.
         resumeAfterBackground = null
-        if (previousChannelKey != channel.key) recentStalls.clear()
+        if (previousChannelKey != channel.key) clearStalls()
         shiftStartPending = false
         savedRecordingId = null
         savedRecordingPlaylist = null
@@ -2562,6 +2562,11 @@ class LiveTvPlaybackController @Inject constructor(
         val moving = p.playbackState == Player.STATE_READY && p.isPlaying && pos != lastPosition
         lastPosition = pos
         val onSeries = activeSeriesChannel != null && activeSeriesChannel?.key == ch.key
+        val standing = p.playbackState == Player.STATE_BUFFERING && !awaitingFrame
+        if (!onSeries && _state.value.catchupTitle == null && hangs.note(standing, now)) {
+            hangs = StallWatch()
+            if (tryChannelBackup(ch, "kept hanging", allowStationBackup = false)) return
+        }
         // Still loading, with more of the stream arriving since the last check.
         val buffered = p.bufferedPosition
         val stillLoading = p.playbackState == Player.STATE_BUFFERING && lastBuffered >= 0 && buffered > lastBuffered
@@ -3998,6 +4003,13 @@ class LiveTvPlaybackController @Inject constructor(
     private var switchingToBackup = false
     /** When the channel playing froze recently (not counting it never starting). */
     private val recentStalls = ArrayDeque<Long>()
+    /** A live game has other channels at hand, so it does not wait for a complete standstill. */
+    private var hangs = StallWatch()
+
+    private fun clearStalls() {
+        recentStalls.clear()
+        hangs = StallWatch()
+    }
 
     private fun tryChannelBackup(ch: LiveChannel, why: String, allowStationBackup: Boolean = true): Boolean {
         // Station names are not episode identities. A series must retry its own sources.
