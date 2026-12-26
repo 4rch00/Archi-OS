@@ -94,9 +94,11 @@ internal fun otherSpellings(words: String): List<String> = listOf(
     words.replace(Regex("[-_.:]"), " ").replace(Regex("\\s+"), " ").trim(),
 ).filter { it != words && it.isNotBlank() }.distinct()
 
+private val fourDigits = Regex("\\d{4}")
+
 internal fun MetaPreview.startYear(): Int? =
     listOf(releaseInfo, rawReleaseDate).firstNotNullOfOrNull { text ->
-        text?.let { Regex("\\d{4}").find(it)?.value?.toInt() }
+        text?.let { fourDigits.find(it)?.value?.toInt() }
     }
 
 internal fun MetaPreview.fits(filter: SearchFilter): Boolean {
@@ -113,11 +115,13 @@ internal fun MetaPreview.fits(filter: SearchFilter): Boolean {
     return year != null && year in years || years.first == years.last && name.contains(years.first.toString())
 }
 
+private val notLetters = Regex("[^\\p{L}\\p{N}]+")
+
 private fun String.plain(): String =
     lowercase()
         .replace("ä", "a").replace("ö", "o").replace("ü", "u").replace("ß", "ss")
         .replace("ae", "a").replace("oe", "o").replace("ue", "u")
-        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .replace(notLetters, " ")
         .trim()
 
 /** 0 is the very title that was typed, higher numbers fit less. */
@@ -141,7 +145,9 @@ internal fun titleDistance(title: String, words: String): Int {
 internal fun List<MetaPreview>.bestFirst(words: String): List<MetaPreview> =
     distinctBy { "${it.type.lowercase()}:${it.id}" }
         .distinctBy { item -> item.startYear()?.let { "${item.type.lowercase()}:${item.name.plain()}:$it" } ?: item.id }
-        .sortedBy { titleDistance(it.name, words) }
+        .map { it to titleDistance(it.name, words) }
+        .sortedBy { it.second }
+        .map { it.first }
 
 /** Other entries of a title: the same kind and name with another number, as add-ons often use their own. */
 internal fun List<MetaPreview>.sameTitleElsewhere(title: String, type: String, id: String): List<MetaPreview> {
