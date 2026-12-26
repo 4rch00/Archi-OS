@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"Đoạn mô tả chương trình"</string>
     <string name="iptv_settings_channel_rows">"Hàng kênh"</string>
     <string name="iptv_settings_show_channel_names">"Hiện tên kênh"</string>
-    <string name="iptv_settings_two_line_channel_names">"Tên kênh hai dòng"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Tên dài xuống dòng thứ hai, nên chi tiết như HD, FHD hoặc 4K ở cuối vẫn thấy được"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Tắt: chỉ số và logo, chừa nhiều chỗ hơn cho lịch"</string>
     <string name="iptv_settings_show_channel_numbers">"Hiện số kênh"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Số ở trước mỗi kênh"</string>

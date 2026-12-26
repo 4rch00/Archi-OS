@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"Text o pořadu"</string>
     <string name="iptv_settings_channel_rows">"Řádky kanálů"</string>
     <string name="iptv_settings_show_channel_names">"Zobrazit názvy kanálů"</string>
-    <string name="iptv_settings_two_line_channel_names">"Názvy kanálů na dva řádky"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Dlouhé názvy se zalomí na druhý řádek, takže údaje jako HD, FHD nebo 4K na konci zůstanou vidět"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Vypnuto: jen čísla a loga, což nechá víc místa pro program"</string>
     <string name="iptv_settings_show_channel_numbers">"Zobrazit čísla kanálů"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Číslo před každým kanálem"</string>

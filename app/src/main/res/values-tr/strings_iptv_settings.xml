@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"Program hakkındaki metin"</string>
     <string name="iptv_settings_channel_rows">"Kanal satırları"</string>
     <string name="iptv_settings_show_channel_names">"Kanal adlarını göster"</string>
-    <string name="iptv_settings_two_line_channel_names">"İki satırlı kanal adları"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Uzun adlar ikinci satıra geçer, böylece sondaki HD, FHD veya 4K gibi ayrıntılar görünür kalır"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Kapalı: yalnızca numaralar ve logolar; yayın akışına daha çok yer kalır"</string>
     <string name="iptv_settings_show_channel_numbers">"Kanal numaralarını göster"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Her kanalın önündeki numara"</string>

@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"النص الذي يصف البرنامج"</string>
     <string name="iptv_settings_channel_rows">"صفوف القنوات"</string>
     <string name="iptv_settings_show_channel_names">"إظهار أسماء القنوات"</string>
-    <string name="iptv_settings_two_line_channel_names">"أسماء قنوات على سطرين"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"تلتف الأسماء الطويلة إلى سطر ثانٍ، فتبقى تفاصيل مثل HD أو FHD أو 4K في النهاية ظاهرة"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"عند الإيقاف: أرقام وشعارات فقط، ما يترك مساحة أكبر للجدول"</string>
     <string name="iptv_settings_show_channel_numbers">"إظهار أرقام القنوات"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"الرقم أمام كل قناة"</string>

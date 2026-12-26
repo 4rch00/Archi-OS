@@ -81,7 +81,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -184,7 +183,6 @@ import com.nuvio.tv.data.local.ThemeDataStore
 import com.nuvio.tv.data.repository.MemberAccessRepository
 import com.nuvio.tv.data.remote.supabase.AvatarRepository
 import com.nuvio.tv.domain.model.AppFont
-import com.nuvio.tv.domain.model.AppIconOption
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.AuthState
@@ -384,13 +382,6 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
     private val trackingAddonConsentController: TrackingAddonConsentController by lazy { mainEntryPoint().trackingAddonConsentController() }
     private val appIconManager: com.nuvio.tv.launcher.AppIconManager by lazy { mainEntryPoint().appIconManager() }
 
-    /** Snapshot of the effective launcher color, taken once per launch for the startup splash. */
-    private val launchSplashIconOption: AppIconOption by lazy {
-        runCatching { appIconManager.state.value.selected }.getOrDefault(AppIconOption.ORIGINAL)
-    }
-
-    @Volatile
-    private var uiSoundPreferencesLoaded = false
     private var startupOverlayBlocksNavigation = false
     private val startupWorkToken = Any()
     private var pendingLauncherRows: kotlinx.coroutines.Job? = null
@@ -497,23 +488,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             }
         }
         lifecycleScope.launch { runCatching { com.nuvio.tv.livetv.startup.LiveTvPreload.start(this@MainActivity) } }
-        // Resolve and normalize launcher component entries at startup, and snapshot the
-        // effective icon choice once for this launch's Four Corners splash.
-        runCatching { launchSplashIconOption }
-        // Warm the static animation geometry, tinted wordmark and glow masks off the UI thread.
-        runCatching {
-            val option = launchSplashIconOption
-            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.Default) {
-                runCatching {
-                    if (!profileManager.startupSplashEnabled.value ||
-                        com.nuvio.tv.ui.components.splashReducedMotionOn(applicationContext)) return@launch
-                    com.nuvio.tv.ui.components.fourcorners.FourCornersSplashAssets.prewarm(
-                        applicationContext,
-                        option
-                    )
-                }
-            }
-        }
+        // Resolve and normalize launcher component entries at startup.
+        runCatching { appIconManager.state.value }
         // Navigation sounds: load the chosen sound once, then keep the player's enabled/volume in
         // step with settings. The key handler only ever reads those two fields.
         runCatching {
@@ -528,7 +504,6 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         .collect { (on, choice, volumePercent) ->
                             com.nuvio.tv.core.sound.UiSoundPlayer.enabled = on
                             com.nuvio.tv.core.sound.UiSoundPlayer.volume = volumePercent / 100f
-                            uiSoundPreferencesLoaded = true
                             com.nuvio.tv.core.sound.UiSoundPlayer.setSound(
                                 this@MainActivity,
                                 com.nuvio.tv.core.sound.UiSound.fromId(choice),
@@ -623,21 +598,11 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
         setContent {
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
             var startupSession by remember { mutableIntStateOf(0) }
-            // One-shot Four Corners timing survives recomposition/configuration changes without replay.
-            var splashAnimationStartNanos by rememberSaveable { mutableLongStateOf(0L) }
-            var splashAudioStarted by rememberSaveable { mutableStateOf(false) }
             // One brand reveal per launcher start. Direct playback and deep links keep their fast path.
             var launchAnimationPending by rememberSaveable {
                 mutableStateOf((intent?.action == Intent.ACTION_MAIN || intent?.action == null) &&
                     intent?.data == null && launchContentId == null && launchVideoId == null &&
                     profileManager.startupSplashEnabled.value)
-            }
-            val splashExternalPlaybackActive = remember {
-                {
-                    trailerPlayerPool.isTrailerPlaying.value ||
-                        com.nuvio.tv.music.MusicPlayer.state.value.let { it.isPlaying || it.isBuffering } ||
-                        com.nuvio.tv.livetv.player.LiveWatching.active.value != null
-                }
             }
             // Triggered immediately on profile click (before system confirms selection).
             var splashTriggered by remember { mutableStateOf(false) }
@@ -1789,13 +1754,10 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             startupLoadingState.complete = true
                         }
                     }
-                    LaunchedEffect(startupSplashEnabled, launchAnimationPending, splashAnimationStartNanos) {
-                        if (!startupSplashEnabled) launchAnimationPending = false
-                        if (launchAnimationPending && splashAnimationStartNanos == 0L) {
-                            // A stalled asset load must not lock the user out. No timeout once playing.
-                            kotlinx.coroutines.delay(6000L)
-                            if (splashAnimationStartNanos == 0L) launchAnimationPending = false
-                        }
+                    LaunchedEffect(startupSplashEnabled) {
+                        // The animation takes under a second; whatever happens, it never locks anyone out.
+                        if (startupSplashEnabled) kotlinx.coroutines.delay(4_000L)
+                        launchAnimationPending = false
                     }
                     val showSplash = shouldShowStartupSplash(
                         enabled = startupSplashEnabled,
@@ -1840,24 +1802,10 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     }
                     if (showSplash || overlayVisible) {
                         com.nuvio.tv.ui.components.StartupSplashScreen(
-                            profileColorHex = splashBackground.profileColorHex,
                             profileBackgroundUrl = splashBackground.backgroundUrl,
                             backgroundCacheKey = splashBackground.backgroundCacheKey,
-                            skipGradient = splashBackground.skipGradient,
-                            brandWordmarkRes = splashBackground.brandWordmarkRes,
-                            iconOption = launchSplashIconOption,
-                            renderInWindow = windowIntro,
-                            animationStartNanos = splashAnimationStartNanos,
-                            onFirstFrame = { nanos ->
-                                if (splashAnimationStartNanos == 0L) splashAnimationStartNanos = nanos
-                            },
+                            animate = launchAnimationPending,
                             onAnimationFinished = { launchAnimationPending = false },
-                            animationActive = showSplash,
-                            // The Archi OS animation is silent.
-                            playAudio = false,
-                            onAudioConsumed = { splashAudioStarted = true },
-                            soundPreferencesLoaded = { uiSoundPreferencesLoaded },
-                            externalPlaybackActive = splashExternalPlaybackActive,
                             modifier = if (showSplash) Modifier else Modifier.graphicsLayer {
                                 val opacity = splashOpacity.value
                                 alpha = opacity

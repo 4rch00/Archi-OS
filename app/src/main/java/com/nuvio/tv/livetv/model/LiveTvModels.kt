@@ -644,8 +644,6 @@ data class LiveSubtitleAppearance(
 data class LiveTvSettings(
     val showInSidebar: Boolean = true,
     val showChannelNames: Boolean = true,
-    /** Long channel names wrap onto a second line in the guide instead of being cut off. */
-    val twoLineChannelNames: Boolean = false,
     val showChannelNumbers: Boolean = true,
     /** A red outline around the channel you're watching, in the guide's channel list. */
     val markPlayingChannel: Boolean = true,

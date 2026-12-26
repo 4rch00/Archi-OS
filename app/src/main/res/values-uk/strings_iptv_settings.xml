@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"Текст про передачу"</string>
     <string name="iptv_settings_channel_rows">"Рядки каналів"</string>
     <string name="iptv_settings_show_channel_names">"Показувати назви каналів"</string>
-    <string name="iptv_settings_two_line_channel_names">"Назви каналів у два рядки"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Довгі назви переносяться на другий рядок, тож HD, FHD чи 4K у кінці лишаються видимими"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Вимкнено: лише номери й логотипи, більше місця для програми"</string>
     <string name="iptv_settings_show_channel_numbers">"Показувати номери каналів"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Номер перед кожним каналом"</string>

@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"Teks tentang acara"</string>
     <string name="iptv_settings_channel_rows">"Baris Saluran"</string>
     <string name="iptv_settings_show_channel_names">"Tampilkan Nama Saluran"</string>
-    <string name="iptv_settings_two_line_channel_names">"Nama Saluran Dua Baris"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Nama panjang dilanjutkan ke baris kedua, sehingga detail seperti HD, FHD, atau 4K di akhir tetap terlihat"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Nonaktif: hanya nomor dan logo, menyisakan lebih banyak ruang untuk jadwal"</string>
     <string name="iptv_settings_show_channel_numbers">"Tampilkan Nomor Saluran"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Nomor di depan setiap saluran"</string>

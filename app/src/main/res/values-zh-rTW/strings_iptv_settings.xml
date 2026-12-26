@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"關於節目的文字"</string>
     <string name="iptv_settings_channel_rows">"頻道行"</string>
     <string name="iptv_settings_show_channel_names">"顯示頻道名稱"</string>
-    <string name="iptv_settings_two_line_channel_names">"頻道名稱兩行顯示"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"長名稱換到第二行，使結尾的 HD、FHD 或 4K 等資訊保持可見"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"關閉：僅顯示編號和臺標，為節目表留出更多空間"</string>
     <string name="iptv_settings_show_channel_numbers">"顯示頻道編號"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"每個頻道前的編號"</string>

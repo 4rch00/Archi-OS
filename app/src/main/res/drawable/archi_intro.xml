@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two walls of the mark come together, then the name appears. Android plays this on its
+     drawing thread, so it stays smooth while the app is still busy starting. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="416dp" android:height="104dp"
+            android:viewportWidth="416" android:viewportHeight="104">
+            <group android:translateX="0">
+                <group android:name="light">
+                    <path android:name="light_wall" android:fillAlpha="0" android:fillColor="#FFECECEA" android:pathData="M41,12h18L31,88H13z" />
+                </group>
+                <group android:name="grey">
+                    <path android:name="grey_wall" android:fillAlpha="0" android:fillColor="#FF8C8C8A" android:pathData="M59,12 L87,88H69L50,36.43z" />
+                </group>
+            </group>
+            <group android:translateX="126" android:translateY="10">
+                <group android:name="name">
+                    <path android:name="word" android:fillAlpha="0" android:fillColor="#FFECECEA" android:pathData="M0.4 60 17.76 16.41H27.17L44.47 60H36.06L22.44 22.77L8.81 60ZM10.76 47.17V40.83H34.07V47.17Z M48.15 60V27.3H55.35V34.5L55.06 33.61Q56.57 30.06 59.43 28.3Q62.28 26.54 65.49 26.54Q66.4 26.54 67.32 26.69Q68.24 26.84 69.1 27.2L68.42 33.78Q66.57 33.24 64.82 33.24Q63.51 33.24 61.93 33.71Q60.35 34.18 58.92 35.45Q57.5 36.72 56.58 39.09Q55.66 41.46 55.66 45.25V60Z M88.06 60.77Q83.11 60.77 79.51 58.68Q75.9 56.59 73.95 52.75Q72 48.9 72 43.64Q72 38.37 73.95 34.54Q75.89 30.7 79.49 28.62Q83.09 26.54 88.03 26.54Q91.65 26.54 94.67 27.85Q97.69 29.16 99.81 31.7Q101.92 34.24 102.77 37.93L95.52 39.57Q94.8 35.96 92.87 34.1Q90.95 32.25 88.01 32.25Q84.01 32.25 81.97 35.33Q79.94 38.4 79.94 43.7Q79.94 49.02 81.97 52.03Q83.99 55.05 88.02 55.05Q90.9 55.05 92.82 53.33Q94.75 51.62 95.58 48.2L102.66 49.7Q101.99 52.49 100.6 54.56Q99.2 56.63 97.26 58.01Q95.31 59.39 92.97 60.08Q90.63 60.77 88.06 60.77Z M108.13 60V14.59H115.63V34.98L115.1 33.64Q116.5 30.41 119.27 28.47Q122.04 26.54 126.01 26.54Q129.67 26.54 132.12 28.19Q134.58 29.85 135.83 32.83Q137.08 35.81 137.08 39.82V60H129.58V40.62Q129.58 36.56 128.33 34.46Q127.07 32.36 123.74 32.36Q119.93 32.36 117.78 35.17Q115.63 37.99 115.63 43.63V60Z M143.43 60V27.3H150.93V60ZM147.18 22.79Q144.84 22.79 143.36 21.31Q141.88 19.83 141.88 17.49Q141.88 15.13 143.36 13.66Q144.84 12.19 147.18 12.19Q149.54 12.19 151.01 13.66Q152.48 15.13 152.48 17.49Q152.48 19.83 151.01 21.31Q149.54 22.79 147.18 22.79Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="light_wall">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="0" android:duration="260" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="light">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:valueFrom="-16" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="0" android:duration="480" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="grey_wall">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="60" android:duration="260" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="grey">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:valueFrom="16" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="0" android:duration="480" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="word">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                    android:startOffset="380" android:duration="360" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="name">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateX" android:valueFrom="-10" android:valueTo="0" android:valueType="floatType"
+                    android:startOffset="380" android:duration="420" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

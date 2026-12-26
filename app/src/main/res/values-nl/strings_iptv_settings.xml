@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"De tekst over het programma"</string>
     <string name="iptv_settings_channel_rows">"Zenderrijen"</string>
     <string name="iptv_settings_show_channel_names">"Zendernamen tonen"</string>
-    <string name="iptv_settings_two_line_channel_names">"Zendernamen op twee regels"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Lange namen lopen door op een tweede regel, zodat details als HD, FHD of 4K aan het eind zichtbaar blijven"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Uit: alleen nummers en logo’s, wat meer ruimte laat voor de programmering"</string>
     <string name="iptv_settings_show_channel_numbers">"Zendernummers tonen"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Het nummer voor elke zender"</string>

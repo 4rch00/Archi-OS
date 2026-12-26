@@ -2122,7 +2122,6 @@ private fun LiveTvGuideScreenBody(
                                             reorderMode = reorderActive,
                                             nameFocused = (index == row && gridFocused && nameFocus) ||
                                                 (reorderActive && reorderKey == null && index == row),
-                                            quality = if (settings.showQualityBadges) user.channelQuality[ch.key] else null,
                                             reminderStarts = reminderStartsByChannel[ch.key].orEmpty(),
                                             recordingSpan = recordingUntil[ch.key],
                                             scheduledStarts = scheduledStarts[ch.key].orEmpty(),
@@ -3106,7 +3105,7 @@ private fun channelColumnWidth(s: LiveTvSettings): Dp {
     var w = 16.dp
     if (s.showChannelNumbers) w += 52.dp * k
     if (s.showChannelLogos) w += 72.dp * k
-    if (s.showChannelNames) w += 150.dp * k
+    if (s.showChannelNames) w += 158.dp * k
     return w.coerceAtLeast(80.dp)
 }
 
@@ -3416,8 +3415,6 @@ private fun GuideRow(
     reorderMode: Boolean = false,
     /** "Browse by channel name": this row's channel name has the highlight. */
     nameFocused: Boolean = false,
-    /** Picture quality seen when this channel last played ("4K", "FHD", "HD", "SD"). */
-    quality: String? = null,
     /** Start times of this channel's shows you've set a reminder for. */
     reminderStarts: Set<Long> = emptySet(),
     /** Being recorded: from when to when (shows in this span get a red REC dot). */
@@ -3441,8 +3438,7 @@ private fun GuideRow(
         // The channel cell is never highlighted; the program under the cursor is.
         // …except while it's being moved with Reorder channels.
         val channelFocused = moving || nameFocused
-        // The channel that's playing: a red outline around its channel cell (not the shows).
-        // (A glow drawn behind the see-through cell showed as darker boxes inside it.)
+        // The channel that's playing: a quiet surface behind its channel cell (not the shows).
         val playingMark = isPlaying && settings.markPlayingChannel && !reorderMode && !moving && !nameFocused
         // The channel picked up to move: its own color (gold), apart from the highlight.
         val cell = if (moving) LiveCellColors(NuvioTheme.colors.Rating, NuvioTheme.colors.Rating, Color.Black)
@@ -3453,12 +3449,11 @@ private fun GuideRow(
                 .fillMaxHeight()
                 .padding(end = 6.dp)
                 .glassTile(
-                    cell.background,
-                    if (playingMark) NuvioTheme.colors.Error else if (cell.border == Color.Transparent) GuideGlassEdge else cell.border,
+                    // The channel stands free on the page; only the playing or highlighted one has a surface.
+                    if (channelFocused) cell.background else if (playingMark) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+                    cell.border,
                     cellShape,
-                    // Same as the group tiles: thin, and thicker only when highlighted (the red
-                    // playing outline stays thick so it can still be seen).
-                    edgeWidth = if (channelFocused || playingMark) 2.dp else 1.dp
+                    edgeWidth = if (channelFocused) 2.dp else 0.dp
                 )
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -3485,46 +3480,21 @@ private fun GuideRow(
                 Spacer(Modifier.width(8.dp))
             }
             if (settings.showChannelNames) {
-                val twoLines = settings.twoLineChannelNames
+                // Beside the number, logo, star and margins.
+                val room = channelColWidth.value - 34f - (if (settings.showChannelNumbers) gdp(9f * numberDigits + 10f).value else 0f) -
+                    (if (settings.showChannelLogos) rowHeight.value - 4f else 0f)
+                val size = wholeNameSize(channelName, room, gsp(14f).value)
                 LiveText(
                     channelName,
                     modifier = Modifier.weight(1f),
                     color = cell.text,
-                    size = gsp(14f),
-                    weight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
-                    // "Two-line channel names": a long name wraps onto a second line instead of
-                    // being cut off (no scrolling then, both lines already show).
-                    maxLines = if (twoLines) 2 else 1,
-                    lineHeight = if (twoLines) gsp(16f) else androidx.compose.ui.unit.TextUnit.Unspecified,
-                    // The row you're on scrolls a long name (also when the name itself has the highlight).
-                    marquee = !twoLines && (focusColumn != null || nameFocused || moving)
+                    size = size.sp,
+                    weight = if (isPlaying) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 3,
+                    lineHeight = (size * 1.12f).sp
                 )
             } else {
                 Spacer(Modifier.weight(1f))
-            }
-            // Quality badge, from the last time this channel played. (Not while managing
-            // visibility, so the eye at the end always has room.)
-            if (quality != null && !reorderMode && !moving && visible == null) {
-                LiveText(
-                    quality,
-                    modifier = Modifier
-                        .border(1.dp, if (channelFocused) cell.text else NuvioTheme.colors.TextTertiary, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 3.dp),
-                    color = if (channelFocused) cell.text else NuvioTheme.colors.TextSecondary,
-                    size = gsp(9f),
-                    weight = FontWeight.Bold
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            // Catch-up available on this channel (not while managing visibility, like quality).
-            if (channel.catchup != null && !reorderMode && !moving && visible == null) {
-                Icon(
-                    imageVector = Icons.Default.History,
-                    contentDescription = "Catch-up",
-                    tint = if (channelFocused) cell.text else NuvioTheme.colors.TextSecondary,
-                    modifier = Modifier.size(gdp(14f))
-                )
-                Spacer(Modifier.width(3.dp))
             }
             if (isFavorite && !reorderMode && !moving) {
                 Icon(
@@ -5432,8 +5402,8 @@ private fun guideRowHeight(s: LiveTvSettings): Dp {
         "XLARGE" -> if (s.showProgramTimes) 76.dp else 56.dp
         else -> if (s.showProgramTimes) 52.dp else 38.dp
     }
-    // Two-line channel names need room for two lines of the name.
-    if (!s.twoLineChannelNames || !s.showChannelNames) return h
+    // Room for the whole name on two lines.
+    if (!s.showChannelNames) return h
     val twoLineMin = when (s.effectiveGuideSize) {
         "COMPACT" -> 40.dp
         "LARGE" -> 50.dp

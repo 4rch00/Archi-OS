@@ -231,8 +231,6 @@
     <string name="iptv_settings_the_text_about_the_show">"Der Text zur Sendung"</string>
     <string name="iptv_settings_channel_rows">"Senderzeilen"</string>
     <string name="iptv_settings_show_channel_names">"Sendernamen anzeigen"</string>
-    <string name="iptv_settings_two_line_channel_names">"Zweizeilige Sendernamen"</string>
-    <string name="iptv_settings_two_line_channel_names_desc">"Lange Namen laufen in eine zweite Zeile um, sodass Angaben wie HD, FHD oder 4K am Ende sichtbar bleiben"</string>
     <string name="iptv_settings_off_just_numbers_and_logos_which_leaves_more">"Aus: nur Nummern und Logos, das lässt mehr Platz für das Programm"</string>
     <string name="iptv_settings_show_channel_numbers">"Sendernummern anzeigen"</string>
     <string name="iptv_settings_the_number_in_front_of_each_channel">"Die Nummer vor jedem Sender"</string>
