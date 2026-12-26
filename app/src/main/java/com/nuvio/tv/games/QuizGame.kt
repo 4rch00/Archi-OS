@@ -390,7 +390,7 @@ internal class QuizGame(
         const val REVEAL_MS = 7_000L
         const val REVEAL_LONG_MS = 11_000L
         const val READY_MS = 3_200L
-        val AVATARS = listOf("🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐵", "🐯", "🐧", "🦉", "🐲", "🐨", "🐷", "🐰", "🐺", "🐻")
+        val AVATARS = listOf("🧛", "🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐵", "🐯", "🐧", "🦉", "🐲", "🐨", "🐷", "🐰", "🐺", "🐻")
         const val AWAY_MS = 4_000L
         const val COUNTDOWN_MS = 3_000L
         private val Key = Regex("[a-z0-9]{16,40}")
