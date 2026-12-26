@@ -70,6 +70,9 @@ import kotlin.math.roundToInt
 internal sealed interface BrowserPlace {
     data object Start : BrowserPlace
 
+    /** An add-on's lists. */
+    data class Folder(val key: String) : BrowserPlace
+
     data class Groups(val sourceId: String) : BrowserPlace
 
     /** The channels of the selected group; [sourceId] limits them to one source (null: all of them). */
@@ -78,15 +81,24 @@ internal sealed interface BrowserPlace {
     /** As text, so the place survives leaving the page. */
     fun save(): String = when (this) {
         Start -> "start"
+        is Folder -> "folder:$key"
         is Groups -> "groups:$sourceId"
         is Channels -> "channels:${sourceId.orEmpty()}"
     }
 
     companion object {
         fun restore(text: String): BrowserPlace = when {
+            text.startsWith("folder:") -> Folder(text.removePrefix("folder:"))
             text.startsWith("groups:") -> Groups(text.removePrefix("groups:"))
             text.startsWith("channels:") -> Channels(text.removePrefix("channels:").ifBlank { null })
             else -> Start
+        }
+
+        /** One step back from a source: to its add-on's lists when there are several, else to the start. */
+        fun above(sourceId: String, items: List<PlaylistRailItem>, folders: List<SourceFolder>): BrowserPlace {
+            val folder = folders.firstOrNull { f -> f.lists.any { it.sourceId == sourceId } } ?: return Start
+            val loaded = items.count { item -> item is PlaylistRailItem.Playlist && folder.lists.any { it.sourceId == item.sourceId } }
+            return if (loaded > 1) Folder(folder.key) else Start
         }
 
         /** Opening a source: straight to its channels when there is only one group to choose from. */
@@ -141,7 +153,8 @@ internal fun IptvChannelBrowser(
     onMoveGroup: (String, String) -> Unit,
     onAddSource: (String) -> Unit,
     onAddonChannels: () -> Unit,
-    onRefreshSource: (String) -> Unit,
+    onRefreshSources: (Set<String>) -> Unit,
+    folders: List<SourceFolder>,
     onManageSources: () -> Unit,
 ) {
     fun open(sourceId: String?, group: String) {
@@ -179,7 +192,8 @@ internal fun IptvChannelBrowser(
                             searching -> onClearSearch()
                             sourceId == null -> onPlace(BrowserPlace.Start)
                             else -> onPlace(
-                                BrowserPlace.ofSource(sourceId, items).first.takeIf { it is BrowserPlace.Groups } ?: BrowserPlace.Start,
+                                BrowserPlace.ofSource(sourceId, items).first.takeIf { it is BrowserPlace.Groups }
+                                    ?: BrowserPlace.above(sourceId, items, folders),
                             )
                         }
                     },
@@ -219,7 +233,7 @@ internal fun IptvChannelBrowser(
                 BrowserHeader(
                     title = source?.name ?: "Loading",
                     subtitle = "${groups.size} groups",
-                    onBack = { onPlace(BrowserPlace.Start) },
+                    onBack = { onPlace(BrowserPlace.above(place.sourceId, items, folders)) },
                 ) {
                     if (editing) {
                         TextButton(onClick = { editing = false }) { Text("Done", fontSize = 12.sp, color = IptvText) }
@@ -240,6 +254,35 @@ internal fun IptvChannelBrowser(
                 )
             }
 
+            place is BrowserPlace.Folder -> {
+                val folder = folders.firstOrNull { it.key == place.key }
+                val counts = items.filterIsInstance<PlaylistRailItem.Playlist>().associate { it.sourceId to it.count }
+                val lists = folder?.lists.orEmpty().filter { it.sourceId in counts }
+                LaunchedEffect(lists.isEmpty(), loading) { if (lists.isEmpty() && !loading) onPlace(BrowserPlace.Start) }
+                BrowserHeader(
+                    title = folder?.name ?: "Loading",
+                    subtitle = "${lists.size} lists",
+                    onBack = { onPlace(BrowserPlace.Start) },
+                ) {}
+                ScrollList(Modifier.weight(1f)) { state ->
+                    LazyColumn(
+                        state = state,
+                        modifier = Modifier.fillMaxSize().padding(start = 8.dp, end = 12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+                    ) {
+                        items(lists, key = { it.sourceId }) { list ->
+                            StepRow(label = list.label, count = counts[list.sourceId].takeIf { settings.showGroupCounts }, onClick = {
+                                val (next, group) = BrowserPlace.ofSource(list.sourceId, items)
+                                group?.let(onSelectGroup)
+                                onPlace(next)
+                            }) {
+                                SourceRefreshButton(setOf(list.sourceId), list.label) { onRefreshSources(setOf(list.sourceId)) }
+                            }
+                        }
+                    }
+                }
+            }
+
             else -> StartList(
                 items = items,
                 sourceKinds = sourceKinds,
@@ -254,7 +297,9 @@ internal fun IptvChannelBrowser(
                 onEditFavorites = onEditFavorites,
                 onAddSource = onAddSource,
                 onAddonChannels = onAddonChannels,
-                onRefreshSource = onRefreshSource,
+                onRefreshSources = onRefreshSources,
+                folders = folders,
+                onFolder = { onPlace(BrowserPlace.Folder(it)) },
                 onManageSources = onManageSources,
                 modifier = Modifier.weight(1f),
             )
@@ -275,7 +320,9 @@ private fun StartList(
     onEditFavorites: () -> Unit,
     onAddSource: (String) -> Unit,
     onAddonChannels: () -> Unit,
-    onRefreshSource: (String) -> Unit,
+    onRefreshSources: (Set<String>) -> Unit,
+    folders: List<SourceFolder>,
+    onFolder: (String) -> Unit,
     onManageSources: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -330,15 +377,21 @@ private fun StartList(
                     },
                     count = source.count.takeIf { showCounts },
                     onClick = { onSource(source.sourceId) },
-                ) { SourceRefreshButton(source.sourceId, source.name) { onRefreshSource(source.sourceId) } }
+                ) { SourceRefreshButton(setOf(source.sourceId), source.name) { onRefreshSources(setOf(source.sourceId)) } }
             }
             item(key = "addons") {
                 SectionHeader("FROM ADD-ONS") { HeaderButton("Choose", onAddonChannels) }
             }
-            items(addons, key = { it.key }) { source ->
-                StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) }) {
-                    SourceRefreshButton(source.sourceId, source.name) { onRefreshSource(source.sourceId) }
-                }
+            // Every add-on once; its lists are one step further.
+            items(folders.filter { f -> f.lists.any { list -> addons.any { it.sourceId == list.sourceId } } }, key = { "folder:${it.key}" }) { folder ->
+                val own = addons.filter { source -> folder.lists.any { it.sourceId == source.sourceId } }
+                val ids = own.mapTo(HashSet()) { it.sourceId }
+                StepRow(
+                    label = folder.name,
+                    detail = if (own.size == 1) folder.lists.firstOrNull { it.sourceId == own.first().sourceId }?.label else "${own.size} lists",
+                    count = own.sumOf { it.count }.takeIf { showCounts },
+                    onClick = { if (own.size == 1) onSource(own.first().sourceId) else onFolder(folder.key) },
+                ) { SourceRefreshButton(ids, folder.name) { onRefreshSources(ids) } }
             }
             if (addons.isEmpty()) {
                 item(key = "no-addons") {
@@ -741,10 +794,10 @@ private fun BrowserHeader(title: String, subtitle: String, onBack: () -> Unit, a
     }
 }
 
-/** Reads this one source again; turns while it is being read. */
+/** Reads these sources again; turns while they are being read. */
 @Composable
-internal fun SourceRefreshButton(sourceId: String, name: String, onClick: () -> Unit) {
-    if (sourceId in IptvSession.loadingSources) {
+internal fun SourceRefreshButton(ids: Set<String>, name: String, onClick: () -> Unit) {
+    if (ids.any { it in IptvSession.loadingSources }) {
         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(15.dp), color = IptvMuted, strokeWidth = 2.dp)
         }

@@ -143,14 +143,14 @@ internal object IptvSession {
         }
     }
 
-    /** Reads one source again; the others stay as they are. */
-    fun refreshSource(allSources: List<IptvSource>, sourceId: String) {
+    /** Reads these sources again; the others stay as they are. */
+    fun refreshSources(allSources: List<IptvSource>, ids: Set<String>) {
         val sources = allSources.filter { it.enabled }
-        if (loading || sources.none { it.id == sourceId }) return
+        if (loading || sources.none { it.id in ids }) return
         val window = guideWindow()
         loading = true
         loadJob = scope.launch {
-            val others = sources.filter { it.id != sourceId }
+            val others = sources.filter { it.id !in ids }
             carried = Carried(guide, keysOf(others), lastLoadedAt, window.key, addonsOnly = false)
             loadNetwork(sources, window)
         }

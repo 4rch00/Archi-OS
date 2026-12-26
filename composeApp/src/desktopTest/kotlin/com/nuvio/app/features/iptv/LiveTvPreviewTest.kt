@@ -99,6 +99,19 @@ class LiveTvPreviewTest {
         }
     }
 
+    private val demoSources = listOf(
+        IptvSource("pl1", "My list", "https://lists.example/my.m3u"),
+        IptvSource("pl2", "Portal", "http://portal.example/c/", kind = "stalker", username = "00:1A:79:00:00:01"),
+        IptvSource("ad", "Sports Streams · Live Now", "https://sports.example/a/manifest.json", kind = "addon"),
+    ) + listOf("Champions League", "German Bundesliga", "Europa League", "La Liga", "Conference League").mapIndexed { i, name ->
+        IptvSource("ad$i", "Sports Streams · $name", "https://sports.example/a/manifest.json", kind = "addon", enabled = i != 3)
+    } + (1..6).map { IptvSource("x$it", "Add-on $it · TV", "https://addon$it.example/manifest.json", kind = "addon") }
+
+    @Test
+    fun sourcesDialog() = draw("sources") {
+        IptvSourcesDialog(demoSources, {}, {}, {}, { _, _ -> }, {}, {}, {}, initiallyOpen = setOf(IptvSourceFolders.of(demoSources).first().key))
+    }
+
     private fun live(name: String, group: String, settings: IptvSettings = IptvSettings(), search: String = "", height: Int = 900) =
         draw(name, height = height) {
             IptvLiveTab(
@@ -112,7 +125,7 @@ class LiveTvPreviewTest {
                 onPlayChannel = {}, onToggleFavorite = {}, onEditFavorites = {}, onSelectGroup = {}, onRenameGroup = { _, _ -> },
                 onMoveGroup = { _, _ -> }, onManageSources = {}, onStopRecording = {}, onStartRecording = {}, onRecordOnce = {},
                 onRecordSeries = {}, onScheduleProgram = { _, _ -> }, onWatchFromStart = {}, onReplay = { _, _ -> }, livePlaying = true,
-                onStopPlaying = {},
+                onStopPlaying = {}, folders = IptvSourceFolders.of(demoSources),
             ) { modifier -> Box(modifier.background(Color(0xFF1D3A4A))) }
         }
 

@@ -68,7 +68,7 @@ class IptvSessionTest {
             assertEquals(setOf("One", "Second"), names())
 
             write(two, "Second list, newer")
-            IptvSession.refreshSource(listOf(a, b), "a")
+            IptvSession.refreshSources(listOf(a, b), setOf("a"))
             loaded()
             assertEquals(setOf("Changed", "Second"), names())
 

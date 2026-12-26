@@ -374,7 +374,7 @@ fun saveFavoriteOrder(keys: List<String>) {
     val own = LinkedHashSet(keys + ownFavorites.filter { it !in byKey })
     saveFavorites(own, tv)
 }
-fun refreshSource(sourceId: String) = IptvSession.refreshSource(sources.toList(), sourceId)
+fun refreshSources(ids: Set<String>) = IptvSession.refreshSources(sources.toList(), ids)
 fun refresh() {
     IptvSession.refresh(sources.toList().filter { it.enabled })
 }
@@ -1202,7 +1202,8 @@ else -> {
             showAddSource = true
         },
         onAddonChannels = { showAddonChannels = true },
-        onRefreshSource = ::refreshSource,
+        onRefreshSources = ::refreshSources,
+        folders = remember(sources.toList()) { IptvSourceFolders.of(sources) },
         onStopPlaying = if (playing != null) ::stopPlaying else null,
         recording = recording,
         recordedSeconds = recordedSeconds,
@@ -1523,11 +1524,11 @@ if (showAddonChannels) {
     )
 }
 if (showSources) {
-    SourcesDialog(
-    onRefresh = { refreshSource(it.id) },
+    IptvSourcesDialog(
     sources = sources.toList(),
     onDismiss = {
         showSources = false },
+    onRefresh = ::refreshSources,
     onEdit = {
         source ->
         showSources = false
@@ -1535,15 +1536,19 @@ if (showSources) {
         showAddSource = true
     },
 onRemove = {
-    source ->
-    sources.remove(source)
+    gone ->
+    val ids = gone.mapTo(HashSet()) { it.id }
+    sources.removeAll { it.id in ids }
     IptvSourceStore.save(sources)
     refresh()
 },
-// An add-on list is switched on or off here, the same as in the add-on channels dialog.
-onToggleAddon = { source, on ->
-    val index = sources.indexOfFirst { it.id == source.id }
-    if (index >= 0) sources[index] = sources[index].copy(enabled = on, enabledAt = System.currentTimeMillis())
+onToggle = { lists, on ->
+    val ids = lists.mapTo(HashSet()) { it.id }
+    sources.indices.forEach { index ->
+        if (sources[index].id in ids && sources[index].enabled != on) {
+            sources[index] = sources[index].copy(enabled = on, enabledAt = System.currentTimeMillis())
+        }
+    }
     IptvSourceStore.save(sources)
     refresh()
 },
@@ -2741,74 +2746,6 @@ private fun RecordingRow(path: Path, onPlay: () -> Unit, onDelete: () -> Unit) {
         Text("Delete", fontSize = 12.sp, color = IptvMuted) }
 }}
 
-@Composable
-private fun SourcesDialog(
-onRefresh: (IptvSource) -> Unit,
-sources: List<IptvSource>,
-onDismiss: () -> Unit,
-onEdit: (IptvSource) -> Unit,
-onRemove: (IptvSource) -> Unit,
-onToggleAddon: (IptvSource, Boolean) -> Unit,
-onAdd: () -> Unit,
-onAddonChannels: () -> Unit,) {
-    AlertDialog(
-    onDismissRequest = onDismiss,
-    title = {
-        Text("Sources") },
-    text = {
-        Column(Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (sources.isEmpty()) {
-                Text("No sources yet.", color = IptvMuted, fontSize = 12.5.sp)
-            }
-        else {
-            sources.forEach {
-                source ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(source.name, fontSize = 13.sp, maxLines = 1)
-                        Text(
-                        when (source.kind) {
-                            "xtream" -> "Xtream Codes · ${source.url}"
-                            "stalker" -> "Stalker portal · ${source.url}"
-                            else -> source.url
-                        },
-                        fontSize = 10.5.sp,
-                        color = IptvDim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                if (source.enabled) SourceRefreshButton(source.id, source.name) { onRefresh(source) }
-                // An add-on list's address and catalog come from the add-on, so it is switched on or off here, not edited.
-                if (source.kind == "addon") {
-                    androidx.compose.material3.Checkbox(
-                        checked = source.enabled,
-                        onCheckedChange = { onToggleAddon(source, it) },
-                    )
-                } else {
-                    TextButton(onClick = {
-                        onEdit(source) }) {
-                        Text("Edit", fontSize = 12.sp) }
-                }
-                TextButton(onClick = {
-                    onRemove(source) }) {
-                    Text("Remove", fontSize = 12.sp) }
-            }
-    }
-}
-}
-},
-confirmButton = {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onAddonChannels) {
-            Text("Addon channels") }
-        Button(onClick = onAdd) {
-            Text("Add source") }
-    } },
-dismissButton = {
-    TextButton(onClick = onDismiss) {
-        Text("Close") } },
-)}
 /** Turn installed addons' live catalogs on or off as Live TV sources. */
 @Composable
 private fun AddonChannelsDialog(
