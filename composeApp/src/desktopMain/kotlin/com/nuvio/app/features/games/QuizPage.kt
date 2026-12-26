@@ -22,6 +22,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:16px;color:#fff;paddi
 h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-start;padding-top:10px}main.top p{text-align:left}
 .man{display:flex;align-items:center;gap:8px;text-align:left;background:#17140ecc;border-radius:14px;padding:8px 12px;font-weight:700}.man span{flex:1;overflow-wrap:anywhere}.man button{background:#2a251b;font-size:14px;padding:9px 11px;border-radius:10px}.man.off{opacity:.5}
 .main{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05;font-size:19px;padding:17px}
+.duo{display:flex;justify-content:center;gap:10px}
 .link{background:none;color:#ffc857;font-size:16px}
 .g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:430px}
 .g button{font-size:18px;min-height:110px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
@@ -59,6 +60,9 @@ let clip;const wake=()=>{if(!clip){clip=el('video');clip.setAttribute('playsinli
 document.addEventListener('click',wake);
 const act=(what,value='')=>{post('control',{id,do:what,value}).then(tick).catch(()=>{})};
 const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
+// Ending the round takes a second tap, so nobody does it by accident.
+const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');b.sure=1;b.textContent='Wirklich beenden?';setTimeout(()=>{b.sure=0;b.textContent='Runde beenden'},3000)},'link');return b};
+const duo=(...b)=>{const r=el('div',null,'duo');r.append(...b);return r};
 const row=(...b)=>{const r=el('div',null,'row');r.append(...b);return r};
 function lead(s){
  const pick=(what,list,now,unit)=>row(...list.map(n=>btn(n+(unit||''),()=>act(what,n),n===now?'on':'')));
@@ -75,7 +79,7 @@ function ask(s){
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
   b.onclick=()=>{if(picked>=0)return;picked=n;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
    post('answer',{id,round:s.round,choice:n}).catch(()=>{})};g.append(b)});
- show(el('h2',s.question),g,s.leader?btn('Pause',()=>act('pause'),'link'):'')}
+ show(el('h2',s.question),g,s.leader?duo(btn('Pause',()=>act('pause'),'link'),stop()):'')}
 function draw(s){
  if(editing)return;
  if(!s.known){
@@ -88,13 +92,13 @@ function draw(s){
  if(s.paused){hot=false;bar.style.visibility='hidden'}
  const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.seconds,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName:'');if(key===shown)return;shown=key;
  if(s.paused){const names=s.missing.join(', ');show(el('div','⏸️','big pop'),el('h1','Pause'),el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.leader?'Du hast angehalten.':'Der Spielleiter hat angehalten.'),
-  s.leader?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'')}
+  s.leader?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'')}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
  else if(s.phase==='LOBBY'){const c=el('button','Name ändern','link');c.onclick=()=>{editing=true;join()};show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),c)}
  else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+' von '+s.rounds),el('h1',s.category,'gold pop'),el('p',s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'));
  else if(s.phase==='QUESTION')ask(s);
  else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':'😬'),'big pop'),el('h1',ok?'Richtig! +'+s.gained:(s.choice<0?'Zu langsam':'Leider falsch')),
-  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),el('p','Frage '+(s.round+1)+' von '+s.rounds),s.leader?btn('Weiter',()=>act('next'),'main'):'')}
+  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),el('p','Frage '+(s.round+1)+' von '+s.rounds),...(s.leader?[btn('Weiter',()=>act('next'),'main'),stop()]:[]))}
  else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}
 async function tick(){
  try{const r=await fetch(base+'/state?id='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok)throw 0;draw(await r.json());fails=0}

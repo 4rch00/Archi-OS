@@ -208,6 +208,9 @@ class QuizTest {
             assertFalse(server.control(anna, "start", ""))
             assertTrue(server.control(ben, "start", ""))
             assertEquals(QuizPhase.READY, game.view.phase)
+            assertFalse(server.control(anna, "finish", ""))
+            assertTrue(server.control(ben, "finish", ""))
+            assertEquals(QuizPhase.END, game.view.phase)
             assertFalse(ben in server.state(anna), "a phone was told someone else's id")
         } finally {
             server.stop()

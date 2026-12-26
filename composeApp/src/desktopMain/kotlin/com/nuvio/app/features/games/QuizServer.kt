@@ -99,6 +99,7 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             "start" -> game.start()
             "next" -> game.next()
             "lobby" -> game.lobby()
+            "finish" -> game.finish()
             "pause" -> game.pause()
             "resume" -> game.resume()
             "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
