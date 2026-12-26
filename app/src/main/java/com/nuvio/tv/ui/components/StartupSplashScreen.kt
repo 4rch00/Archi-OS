@@ -70,7 +70,7 @@ fun StartupSplashScreen(
     Box(modifier.fillMaxSize().background(SplashBlack), contentAlignment = Alignment.Center) {
         if (!profileBackgroundUrl.isNullOrBlank()) ProfileBackgroundImage(profileBackgroundUrl, backgroundCacheKey)
         AndroidView(
-            modifier = Modifier.size(width = 416.dp, height = 104.dp).semantics { contentDescription = LiveTvBranding.APP_NAME },
+            modifier = Modifier.size(width = 440.dp, height = 99.dp).semantics { contentDescription = LiveTvBranding.APP_NAME },
             factory = { host ->
                 ImageView(host).apply {
                     setImageResource(if (moving) R.drawable.archi_intro else R.drawable.archi_logo)
