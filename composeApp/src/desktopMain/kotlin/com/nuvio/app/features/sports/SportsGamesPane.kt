@@ -196,7 +196,7 @@ private fun GameTile(event: SportsEvent, hideScores: Boolean, onOpen: () -> Unit
         Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
             val start = event.startEpochMs?.let { Clock.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
             when {
-                event.isLive -> Text(event.status?.takeIf { it.length <= 9 } ?: "Live", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = LiveRed, maxLines = 1)
+                event.isLive -> Text(event.status?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 7 } ?: "Live", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = LiveRed, maxLines = 1)
                 event.isFinished -> Text("Ended", fontSize = 12.5.sp, color = Quiet)
                 else -> Text(start ?: "Soon", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Bright)
             }

@@ -10,17 +10,17 @@ class SportsDesktopScreenTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun hubShowsTopBarAndSportBars() {
+    fun thePageShowsTheDayAndTheCategories() {
         compose.setContent { NuvioTheme { SportsDesktopScreen(onBack = {}, onWatch = {}) } }
-        compose.onNodeWithText("Sports").assertExists()
-        compose.onNodeWithText("All Events", substring = true).assertExists()
-        compose.onNodeWithText("Tables", substring = true).assertExists()
-        compose.onNodeWithText("Today").assertExists()
+        listOf("Sports", "Yesterday", "Today", "Tomorrow", "Categories").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test
-    fun teamSearchBarIsVisible() {
-        compose.setContent { NuvioTheme { SportsDesktopScreen(onBack = {}, onWatch = {}) } }
-        compose.onNodeWithText("Search teams", substring = true).assertExists()
+    fun liveGamesComeFirstAndBigLeaguesBeforeOthers() {
+        fun game(id: String, league: String, state: String) =
+            SportsEvent(id, leagueId = league, leagueName = "L $league", sport = "Soccer", title = id, homeTeam = "A$id", awayTeam = "B$id", state = state)
+        val sections = gameSections(listOf(game("1", "x", "post"), game("2", "x", "in"), game("3", "4328", "in"), game("4", "4331", "pre")))
+        kotlin.test.assertEquals(listOf(GameState.LIVE, GameState.NEXT, GameState.OVER), sections.map { it.first })
+        kotlin.test.assertEquals(listOf("Premier League", "L x"), sections[0].second.map { it.first })
     }
 }
