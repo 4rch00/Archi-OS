@@ -273,6 +273,14 @@ internal class QuizGame(
         }
     }
 
+    /** Ends the round early; the points so far decide. */
+    @Synchronized
+    fun finish() {
+        if (!view.playing) return
+        pausedByHand = false
+        set(view.copy(phase = QuizPhase.END, pausedAt = null))
+    }
+
     /** Back to the lobby with the same people. */
     @Synchronized
     fun lobby() {
