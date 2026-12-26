@@ -57,8 +57,7 @@ If a phone drops out, the game waits, and everyone keeps their place and points
 <img src="docs/brand/quiz-lobby.jpg" width="396" alt="The lobby with the code to scan and four players">
 <img src="docs/brand/quiz-winner.jpg" width="396" alt="The winners' podium with confetti">
 
-<sub>**The quiz is in German only for now.** More languages and more games are coming, next up: **Stadt, Land, Fluss**.<br>
-Games are part of the next version, 0.3.0. The Windows [test build](../../actions/workflows/build-custom-windows.yml) already has them (GitHub sign-in needed).</sub>
+<sub>**The quiz is in German only for now.** More languages and more games are coming, next up: **Stadt, Land, Fluss**.</sub>
 
 <br>
 
@@ -91,8 +90,6 @@ This is what I changed or added on top.
 | **Fast channel lists** | Add-on lists need far fewer requests | 0.2 |
 | **Safe after a power cut** (Android) | Live TV settings keep a copy and repair themselves | 0.2.3 |
 | **One look** | The same quiet black and grey on every screen | 0.2 |
-
-<sub>0.3.0 is the next version. Until it is out, the downloads above are 0.2.3.</sub>
 
 <br>
 
