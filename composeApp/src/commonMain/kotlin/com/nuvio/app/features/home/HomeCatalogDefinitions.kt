@@ -51,7 +51,7 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
             .filter { catalog -> catalog.extra.none { it.isRequired } }
             .map { catalog ->
                 HomeCatalogDefinition(
-                    key = "${manifest.id}:${catalog.type}:${catalog.id}",
+                    key = homeRowKey(manifest.id, catalog),
                     defaultTitle = runBlocking {
                         getString(
                             Res.string.home_catalog_default_title,
@@ -151,3 +151,21 @@ private class CatalogDescriptorSignature {
 }
 
 internal fun String.displayLabel(): String = localizedMediaTypeLabel(this)
+
+internal fun homeRowKey(addonId: String, catalog: AddonCatalog): String = "$addonId:${catalog.type}:${catalog.id}"
+
+/** The catalogs of an add-on that can stand on the start page, with the key of their row. */
+internal fun AddonManifest.homeRowKeys(): List<Pair<String, AddonCatalog>> =
+    catalogs
+        .filter { catalog -> catalog.extra.none { it.isRequired } }
+        .map { catalog -> homeRowKey(id, catalog) to catalog }
+        .distinctBy { (key, _) -> key }
+
+/** A calm start for a new source: its first rows, no TV channels. */
+internal fun AddonManifest.suggestedHomeRows(): Set<String> =
+    homeRowKeys()
+        .filterNot { (_, catalog) -> isChannelType(catalog.type) }
+        .take(SUGGESTED_HOME_ROWS)
+        .mapTo(mutableSetOf()) { (key, _) -> key }
+
+private const val SUGGESTED_HOME_ROWS = 3

@@ -260,6 +260,38 @@ object HomeCatalogSettingsRepository {
         }
     }
 
+    /** One place up or down among the rows that are really on show. */
+    fun moveVisible(key: String, direction: Int) {
+        ensureLoaded()
+        val keys = allOrderedKeys()
+        val from = keys.indexOf(key)
+        if (from < 0) return
+        val steps = if (direction < 0) (from - 1 downTo 0) else (from + 1..keys.lastIndex)
+        val to = steps.firstOrNull { preferences[keys[it]]?.enabled != false } ?: return
+        moveByIndex(from, to)
+    }
+
+    fun moveToTop(key: String) {
+        ensureLoaded()
+        val keys = allOrderedKeys()
+        val pinned = collectionDefinitions.filter { it.isPinnedToTop }.mapTo(mutableSetOf()) { it.key }
+        moveByIndex(keys.indexOf(key), keys.indexOfFirst { it !in pinned })
+    }
+
+    /** Works before the rows of a new source are known, so they never flash up on the start page. */
+    fun setRowsShown(rows: Map<String, Boolean>) {
+        ensureLoaded()
+        var nextOrder = (preferences.values.maxOfOrNull { it.order } ?: -1) + 1
+        preferences = preferences + rows.map { (key, shown) ->
+            key to (preferences[key]?.copy(enabled = shown)
+                ?: StoredHomeCatalogPreference(key = key, enabled = shown, heroSourceEnabled = false, order = nextOrder++))
+        }
+        publish()
+        persist()
+        HomeRepository.applyCurrentSettings()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
     fun setEnabled(key: String, enabled: Boolean) {
         updatePreference(key) { preference ->
             preference.copy(enabled = enabled)
@@ -367,13 +399,14 @@ object HomeCatalogSettingsRepository {
         val normalized = current
             .filterKeys { it !in knownKeys }
             .toMutableMap()
+        val channelKeys = definitions.filter { isChannelType(it.type) }.mapTo(mutableSetOf()) { it.key }
         var enabledHeroSourceCount = 0
         orderedEntries.forEach { entry ->
             val stored = current[entry.key]
             val heroSourceEnabled = if (entry.isCollection) {
                 false
             } else {
-                (stored?.heroSourceEnabled ?: true) &&
+                (stored?.heroSourceEnabled ?: (entry.key !in channelKeys)) &&
                     enabledHeroSourceCount < HERO_SOURCE_SELECTION_LIMIT
             }
             if (heroSourceEnabled) {
@@ -382,7 +415,8 @@ object HomeCatalogSettingsRepository {
             normalized[entry.key] = StoredHomeCatalogPreference(
                 key = entry.key,
                 customTitle = stored?.customTitle.orEmpty(),
-                enabled = stored?.enabled ?: true,
+                // New TV channels stay in Live TV until somebody wants them on the start page.
+                enabled = stored?.enabled ?: (entry.key !in channelKeys),
                 heroSourceEnabled = heroSourceEnabled,
                 order = stored?.order ?: nextOrder++,
             )
