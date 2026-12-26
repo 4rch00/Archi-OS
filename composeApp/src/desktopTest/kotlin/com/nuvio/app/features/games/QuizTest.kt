@@ -375,7 +375,7 @@ class QuizTest {
     @Test
     fun theClosestGuessGetsTheMost() {
         val numbers = listOf(QuizEstimate("Wie viele?", 100, "Stück"))
-        val game = QuizGame({ time }, Random(1), questions, numbers)
+        val game = QuizGame({ time }, Random(1), questions, estimates = numbers)
         val (a, b, c) = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
         game.change(QuizSettings(rounds = 8, estimates = true))
         game.start()

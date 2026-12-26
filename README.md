@@ -51,6 +51,9 @@ Scan the code and play. Nobody has to install anything, and iPhones can join too
 
 Up to 16 people, everyone for themselves or in two teams<br>
 Over 1,000 questions in 10 categories and three levels, with bonus points for speed and for a streak<br>
+Play a set number of questions, or 10, 20 or 45 minutes with a **board of the best ten**<br>
+Numbers to guess, and a **bomb** that goes round if you dare<br>
+24 faces to choose from, from Count Alucard to Chicken Norris<br>
 One of you is the host and sets everything up on the phone<br>
 If a phone drops out, the game waits, and everyone keeps their place and points
 
