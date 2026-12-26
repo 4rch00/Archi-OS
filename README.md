@@ -10,10 +10,11 @@
 
 <br>
 
-### A hobby project, made just for fun
+### Movies, Live TV, sports, music and game night. Made for being together.
 
-I build Archi OS in my free time, for myself and my friends.<br>
-I'm open to ideas: if something is missing or could be nicer, [tell me](../../issues).
+Archi OS is for the sofa: with friends, with your partner, with the family.<br>
+It is a hobby project, made just for fun. I build it in my free time, and I'm open to ideas:<br>
+if something is missing or could be nicer, [tell me](../../issues).
 
 <br>
 
@@ -41,27 +42,57 @@ Archi OS installs next to Nuvio One, so you can keep both.
 
 <br>
 
+## Game night
+
+<img src="docs/brand/quiz-question.jpg" width="800" alt="Archi's Quiz Time: a question with four answers, the clock and the scores">
+
+**Archi’s Quiz Time.** The big screen runs the show, your phones are the buzzers.<br>
+Scan the code and play. Nobody has to install anything, and iPhones can join too.
+
+Up to 16 people, everyone for themselves or in two teams<br>
+134 questions in 10 categories, with bonus points for speed and for a streak<br>
+One of you is the host and sets everything up on the phone<br>
+If a phone drops out, the game waits, and everyone keeps their place and points
+
+<img src="docs/brand/quiz-lobby.jpg" width="396" alt="The lobby with the code to scan and four players">
+<img src="docs/brand/quiz-winner.jpg" width="396" alt="The winners' podium with confetti">
+
+<sub>**The quiz is in German only for now.** More languages and more games are coming, next up: **Stadt, Land, Fluss**.<br>
+Games are part of the next version, 0.3.0. The Windows [test build](../../actions/workflows/build-custom-windows.yml) already has them (GitHub sign-in needed).</sub>
+
+<br>
+
 ## Features
 
+<img src="docs/brand/card-games.svg" width="262" alt="Games: party games on the big screen, your phones are the buzzers">
 <img src="docs/brand/card-film.svg" width="262" alt="Movies and series: your add-ons, collections and watch progress">
 <img src="docs/brand/card-live.svg" width="262" alt="Live TV: guide, catch-up, recording and multiview">
 <img src="docs/brand/card-sport.svg" width="262" alt="Sports: scores, tables, your teams and where to watch">
 <img src="docs/brand/card-music.svg" width="262" alt="Music: lyrics and playlists, streamed or your own">
-<img src="docs/brand/card-star.svg" width="262" alt="Favorites: your channels first, in your own order">
 <img src="docs/brand/card-sync.svg" width="262" alt="One account: your Nuvio sign-in on every screen, or none">
 
-<details>
-<summary><b>What Archi OS adds to Nuvio One</b></summary>
 <br>
 
-| | |
-|:---:|:---:|
-| **Fast channel lists** | Add-on lists need far fewer requests. On Windows they appear while they load and are there right away at the next start. |
-| **Favorites editor** (Windows) | Pick many channels at once, search all groups, drag them into order. Every channel has a star. |
-| **Spotify playlists** (Windows) | Can be imported from their link again. |
-| **One look** | The same quiet black and grey on all three, with a start-up animation on TV and phones. |
+## What is different here?
 
-</details>
+Archi OS is built on [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), a great app that already does a lot.<br>
+This is what I changed or added on top.
+
+| | Archi OS | Since |
+|:---:|:---:|:---:|
+| **Games** | Party games for everyone in the room, played with the phones | 0.3.0 |
+| **The game you want to watch** | Channels sorted by language, German first. On Windows they are checked in the background, and a channel that breaks off is replaced by the next one. | 0.3.0 |
+| **Changing channels** (Windows, phones) | The picture stays where it is, only the channel changes | 0.3.0 |
+| **Live TV on Windows** | Rebuilt: sources, groups and channels in one column, the same in the guide | 0.3.0 |
+| **Your sources** (Windows) | A new source loads alone, the others stay as they are. Each has its own refresh button. | 0.3.0 |
+| **Favorites** (Windows) | Add whole groups or many channels at once, drag them into order, with own lists for each profile | 0.3.0 |
+| **My TV** (Android TV) | The TV's own inputs and apps on one page | 0.3.0 |
+| **Your menu** | Hold a section in the menu to move or hide it (Windows, Android TV) | 0.3.0 |
+| **Fast channel lists** | Add-on lists need far fewer requests | 0.2 |
+| **Safe after a power cut** (Android) | Live TV settings keep a copy and repair themselves | 0.2.3 |
+| **One look** | The same quiet black and grey on every screen | 0.2 |
+
+<sub>0.3.0 is the next version. Until it is out, the downloads above are 0.2.3.</sub>
 
 <br>
 
@@ -70,6 +101,9 @@ Archi OS installs next to Nuvio One, so you can keep both.
 **Does it come with channels or films?**<br>
 No. Archi OS is a player. It does not include, host or provide any media. You are responsible<br>
 for the sources you add and for having the right to use them.
+
+**Do my friends need the app to play along?**<br>
+No. They scan the code, and the game opens in the browser. All phones have to be in the same Wi-Fi.
 
 **Is this an official Nuvio app?**<br>
 No. It is an unofficial, personal fork, not affiliated with or endorsed by Nuvio One or Nuvio.<br>
