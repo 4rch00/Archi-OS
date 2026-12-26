@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,7 +105,6 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.CatalogRowSection
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.ErrorState
-import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.domain.model.DiscoverLocation
@@ -116,12 +114,12 @@ import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 
 /** Skeleton rows shown while a search is pending, matching the two mobile renders. */
 private const val SEARCH_SKELETON_ROW_COUNT = 2
+private const val LOAD_MORE_BEFORE_END = 5
 
 private val NAVIGATION_KEYS = setOf(
     KeyEvent.KEYCODE_DPAD_UP,
@@ -138,7 +136,6 @@ private val NAVIGATION_KEYS = setOf(
 fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
-    onNavigateToSeeAll: (catalogId: String, addonId: String, type: String) -> Unit = { _, _, _ -> },
     onOpenDiscover: () -> Unit = {},
     onOpenLiveTv: () -> Unit = {},
     // Live TV fork: your provider's On Demand titles (the On Demand row).
@@ -339,18 +336,29 @@ fun SearchScreen(
     // Live TV fork: what this search shows (by where it was opened from: the guide and On Demand
     // as set in Live TV settings; from anywhere else, everything).
     val searchScope = com.nuvio.tv.livetv.ui.rememberSearchScope()
+    var searchArea by rememberSaveable { mutableStateOf(SearchArea.All) }
+    var chosenYears by rememberSaveable { mutableStateOf<List<Int>?>(null) }
+    val searchWish = remember(trimmedSubmittedQuery) {
+        readSearchWish(trimmedSubmittedQuery, java.time.Year.now().value)
+    }
+    val wantedWords = remember(trimmedSubmittedQuery) { searchWords(trimmedSubmittedQuery) }
+    // A year in the typed text counts like a chosen one.
+    val searchFilter = remember(searchArea, chosenYears, searchWish) {
+        SearchFilter(searchArea, chosenYears?.let { it.first()..it.last() } ?: searchWish.years)
+    }
+    val filterFocusRequester = remember { FocusRequester() }
     // Live TV fork: matching IPTV channels and programmes.
     val liveTvResults = com.nuvio.tv.livetv.ui.rememberLiveTvSearchResults(
-        query = trimmedSubmittedQuery,
+        query = wantedWords,
         onOpened = onOpenLiveTv,
-        enabled = searchScope.live
+        enabled = searchScope.live && (searchArea == SearchArea.All || searchArea == SearchArea.Channels)
     )
     val liveTvRowFocusRequester = remember { FocusRequester() }
     val hasLiveTvResults = trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH && liveTvResults.hits.isNotEmpty()
     // Live TV fork: your provider's own movies and series (also ones none of your addons have).
     val onDemandResults = com.nuvio.tv.livetv.ondemand.rememberOnDemandSearchResults(
-        query = trimmedSubmittedQuery,
-        enabled = searchScope.onDemand
+        query = wantedWords,
+        enabled = searchScope.onDemand && searchArea != SearchArea.Channels
     )
     val onDemandRowFocusRequester = remember { FocusRequester() }
     val hasOnDemandResults = trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH && onDemandResults.items.isNotEmpty()
@@ -383,12 +391,6 @@ fun SearchScreen(
         viewModel.hasSavedSearchFocus = true
     }
 
-    // Clean up stale keys when the catalog rows change.
-    val visibleRowKeys = remember(uiState.catalogRows) {
-        uiState.catalogRows.mapTo(mutableSetOf()) {
-            it.stableKey()
-        }
-    }
     // Stable list of non-empty catalog rows — mirrors ClassicHomeContent's
     // visibleHomeRows pattern so the LazyColumn receives a remember'd list.
     // Live TV fork: every search shows everything (Live TV, movies and series), wherever it
@@ -404,9 +406,16 @@ fun SearchScreen(
         })
         true
     }
-    val visibleCatalogRows = remember(uiState.catalogRows, searchScope.catalog) {
-        if (!searchScope.catalog) emptyList() else uiState.catalogRows.filter { it.items.isNotEmpty() }
+    val visibleCatalogRows = remember(uiState.catalogRows, searchScope.catalog, wantedWords, searchFilter) {
+        if (!searchScope.catalog) emptyList() else searchSections(
+            rows = uiState.catalogRows,
+            // The titles of a genre stay in the order of the add-on.
+            words = wantedWords.takeIf { searchWish.genre == null && searchWish.words.isNotBlank() }.orEmpty(),
+            filter = searchFilter
+        )
     }
+    // Clean up stale keys when the rows change.
+    val visibleRowKeys = remember(visibleCatalogRows) { visibleCatalogRows.mapTo(mutableSetOf()) { it.stableKey() } }
     // Live TV fork: the sections in the order set in Live TV settings (Search & Streams), only
     // the ones with results. Down from the field goes to the first; Up from each to the one above.
     val presentSections = searchScope.order.filter { kind ->
@@ -416,6 +425,7 @@ fun SearchScreen(
             else -> visibleCatalogRows.isNotEmpty()
         }
     }
+    val showsFilter = searchScope.catalog && trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH
     fun sectionEntry(kind: String): FocusRequester? = when (kind) {
         "live" -> liveTvRowFocusRequester
         "ondemand" -> onDemandRowFocusRequester
@@ -424,7 +434,7 @@ fun SearchScreen(
     /** What Up from a section's first row goes to: the section above it, or the search field. */
     fun sectionUp(kind: String): FocusRequester? {
         val i = presentSections.indexOf(kind)
-        if (i <= 0) return lastInputFocusRequester
+        if (i <= 0) return if (showsFilter) filterFocusRequester else lastInputFocusRequester
         // Below the addon rows: plain Up reaches their last row.
         return sectionEntry(presentSections[i - 1])
     }
@@ -464,14 +474,11 @@ fun SearchScreen(
         isDiscoverMode,
         uiState.discoverResults,
         trimmedSubmittedQuery,
-        uiState.catalogRows
+        visibleCatalogRows
     ) {
-        if (isDiscoverMode) {
-            false
-        } else {
+        !isDiscoverMode &&
             trimmedSubmittedQuery.length >= MIN_SEARCH_QUERY_LENGTH &&
-                uiState.catalogRows.any { it.items.isNotEmpty() }
-        }
+            visibleCatalogRows.isNotEmpty()
     }
     val submitCurrentQuery: (String) -> Unit = { submittedQuery ->
         viewModel.onEvent(SearchEvent.SubmitSearch)
@@ -701,6 +708,16 @@ fun SearchScreen(
             searchRowStates.values.toList().forEach { it.scrollToItem(0) }
         }
 
+        val moveToResults: () -> Unit = {
+            // Going down to the results is the user's confirmation that this search was useful,
+            // even before a particular card opens.
+            viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
+            // To the first section in the set order (Live TV or On Demand when they come first;
+            // otherwise the rows of the add-ons).
+            val firstEntry = presentSections.firstOrNull()?.let { sectionEntry(it) }
+            focusResults = firstEntry == null || runCatching { firstEntry.requestFocus() }.isFailure
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -717,7 +734,7 @@ fun SearchScreen(
                 SearchInputField(
                     modifier = Modifier.onFocusChanged { inputRowHasFocus = it.hasFocus },
                     query = uiState.query,
-                    canMoveToResults = (canMoveToResults && searchScope.catalog) || hasForkResults,
+                    canMoveToResults = showsFilter || canMoveToResults || hasForkResults,
                     voiceFocusRequester = if (isVoiceSearchAvailable) voiceFocusRequester else null,
                     searchFocusRequester = searchFocusRequester,
                     onSearchFieldFocusChanged = { focused ->
@@ -734,17 +751,7 @@ fun SearchScreen(
                     voiceRmsLevel = voiceRmsLevel,
                     onVoiceSearch = launchVoiceSearch,
                     onMoveToResults = {
-                        // D-pad down from the text field is the user's confirmation that the
-                        // live-search results are useful, even before a particular card opens.
-                        viewModel.onEvent(SearchEvent.RememberSearchFromTextInput)
-                        // Live TV fork: to the first section in the set order (Live TV or On Demand
-                        // when they come first; otherwise the addon rows, as usual).
-                        val firstEntry = presentSections.firstOrNull()?.let { sectionEntry(it) }
-                        if (firstEntry != null && runCatching { firstEntry.requestFocus() }.isSuccess) {
-                            focusResults = false
-                        } else {
-                            focusResults = true
-                        }
+                        if (!showsFilter || runCatching { filterFocusRequester.requestFocus() }.isFailure) moveToResults()
                     },
                     onOpenDiscover = {
                         // Arm the restore so coming back lands on this button rather than the
@@ -758,6 +765,31 @@ fun SearchScreen(
                     clearHistoryFocusRequester = if (showRecentSearches) recentClearHistoryFocusRequester else null,
                     isScreenActive = isScreenActive
                 )
+            }
+
+            if (showsFilter) {
+                item(key = "search_filter") {
+                    SearchFilterBar(
+                        filter = searchFilter,
+                        onFilterChange = { chosen ->
+                            searchArea = chosen.area
+                            if (chosen.years != searchFilter.years) {
+                                chosenYears = chosen.years?.let { listOf(it.first, it.last) }
+                                // "Any year" also takes back the year that was typed.
+                                if (chosen.years == null && searchWish.years != null) {
+                                    viewModel.onEvent(SearchEvent.QueryChanged(wantedWords))
+                                }
+                            }
+                        },
+                        entryFocusRequester = filterFocusRequester,
+                        upFocusRequester = lastInputFocusRequester,
+                        onMoveDown = {
+                            val hasResults = canMoveToResults || hasForkResults
+                            if (hasResults) moveToResults()
+                            hasResults
+                        }
+                    )
+                }
             }
 
             if (isDiscoverMode) {
@@ -921,8 +953,8 @@ fun SearchScreen(
                         liveTvResults.hits.isEmpty() && onDemandResults.items.isEmpty() && onDemandResults.searching -> {
                         item {
                             EmptyScreenState(
-                                title = "Still searching…",
-                                subtitle = "Looking through your On Demand movies and series",
+                                title = stringResource(R.string.search_still_title),
+                                subtitle = stringResource(R.string.search_still_subtitle),
                                 icon = Icons.Default.Search
                             )
                         }
@@ -949,9 +981,8 @@ fun SearchScreen(
                             contentType = { _, _ -> "catalog_row" }
                         ) { index, catalogRow ->
                             val catalogKey = catalogRow.stableKey()
-                            val isPlaceholder = catalogRow.isLoading &&
-                                catalogRow.items.firstOrNull()?.id?.startsWith("__placeholder_") == true
-                            val hasEnoughForSeeAll = !isPlaceholder && catalogRow.items.size >= 15
+                            val areaTitle = searchAreaTitle(SearchArea.valueOf(catalogRow.catalogId))
+                            val titledRow = remember(catalogRow, areaTitle) { catalogRow.copy(catalogName = areaTitle) }
 
                             val listState = searchRowStates.getOrPut(catalogKey) {
                                 val saved = viewModel.savedRowScrollPositions[catalogKey]
@@ -964,12 +995,12 @@ fun SearchScreen(
                             val entryFocusRequester = searchRowEntryFocusRequesters.getOrPut(catalogKey) { FocusRequester() }
 
                             CatalogRowSection(
-                                catalogRow = catalogRow,
+                                catalogRow = titledRow,
                                 posterCardStyle = posterCardStyle,
-                                showSeeAll = hasEnoughForSeeAll,
+                                showSeeAll = false,
                                 showPosterLabels = uiState.posterLabelsEnabled,
-                                showAddonName = uiState.catalogAddonNameEnabled,
-                                showCatalogTypeSuffix = uiState.catalogTypeSuffixEnabled,
+                                showAddonName = false,
+                                showCatalogTypeSuffix = false,
                                 enableRowFocusRestorer = true,
                                 rowFocusRequester = rowFocusRequester,
                                 entryFocusRequester = entryFocusRequester,
@@ -1018,8 +1049,17 @@ fun SearchScreen(
                                         viewModel.prefetchMetaOnFocus(item.id, item.rawType)
                                     }
                                     lastFocusedRowKey = catalogKey
+                                    if (itemIndex >= catalogRow.items.size - LOAD_MORE_BEFORE_END) {
+                                        uiState.catalogRows
+                                            .filter { it.hasMore && !it.isLoading && searchAreaOf(it.apiType).name == catalogRow.catalogId }
+                                            .forEach {
+                                                viewModel.onEvent(
+                                                    SearchEvent.LoadMoreCatalog(it.catalogId, it.addonId, it.apiType)
+                                                )
+                                            }
+                                    }
                                 },
-                                onItemClick = { id, type, addonBaseUrl ->
+                                onItemClick = { id, type, _ ->
                                     lastFocusedRowKey = catalogKey
                                     saveSearchFocusForDetail(catalogKey)
                                     val clickedItem = catalogRow.items.firstOrNull { it.id == id }
@@ -1027,18 +1067,11 @@ fun SearchScreen(
                                         ?: clickedItem?.backdropUrl
                                     HeroBackdropState.update(backdrop)
                                     hideSearchKeyboard()
-                                    onNavigateToDetail(id, type, addonBaseUrl)
+                                    onNavigateToDetail(id, type, clickedItem?.sourceAddonBaseUrl.orEmpty())
                                 },
-                                onItemLongPress = { item, addonBaseUrl ->
+                                onItemLongPress = { item, _ ->
                                     posterOptionsRowKey = catalogKey
-                                    viewModel.posterOptions.show(item, addonBaseUrl)
-                                },
-                                onSeeAll = {
-                                    onNavigateToSeeAll(
-                                        catalogRow.catalogId,
-                                        catalogRow.addonId,
-                                        catalogRow.apiType
-                                    )
+                                    viewModel.posterOptions.show(item, item.sourceAddonBaseUrl.orEmpty())
                                 }
                             )
                         }

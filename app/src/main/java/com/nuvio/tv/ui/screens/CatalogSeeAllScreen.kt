@@ -60,8 +60,6 @@ import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.screens.home.HomeEvent
 import com.nuvio.tv.ui.screens.home.HomeViewModel
-import com.nuvio.tv.ui.screens.search.SearchEvent
-import com.nuvio.tv.ui.screens.search.SearchViewModel
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.legacyKey
 import com.nuvio.tv.domain.model.stableItemKeys
@@ -77,14 +75,13 @@ fun CatalogSeeAllScreen(
     catalogId: String,
     addonId: String,
     type: String,
-    searchViewModel: SearchViewModel? = null,
     serverCatalog: ServerCatalogViewModel? = null,
     viewModel: HomeViewModel = hiltViewModel(),
     posterOptionsViewModel: com.nuvio.tv.ui.components.posteroptions.PosterOptionsViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
     onBackPress: () -> Unit
 ) {
-    val posterOptionsController = searchViewModel?.posterOptions ?: posterOptionsViewModel.controller
+    val posterOptionsController = posterOptionsViewModel.controller
     val uiState by viewModel.uiState.collectAsState()
     val fullCatalogRows by viewModel.fullCatalogRows.collectAsState()
     val computedHeightDp = (uiState.posterCardWidthDp * 1.5f).roundToInt()
@@ -98,30 +95,17 @@ fun CatalogSeeAllScreen(
 
     BackHandler { onBackPress() }
 
-    val isSearchMode = searchViewModel != null
     val catalogKey = catalogRowLegacyKey(addonId, type, catalogId)
 
-    // In search mode, get the catalog row from SearchViewModel's existing results.
-    // Otherwise fall back to HomeViewModel's fullCatalogRows (home screen catalogs).
-    val searchUiState = searchViewModel?.uiState?.collectAsState()
-    val searchWatchedMovieIds = searchViewModel?.watchedMovieIds?.collectAsState()
-    val searchWatchedSeriesIds = searchViewModel?.watchedSeriesIds?.collectAsState()
-    val searchCatalogRow = searchUiState?.value?.catalogRows?.find {
-        it.legacyKey() == catalogKey
-    }
     val homeCatalogRow = fullCatalogRows.find {
         it.legacyKey() == catalogKey
     }
     val serverRow = serverCatalog?.row?.collectAsState()
     val serverFailed = serverCatalog?.failed?.collectAsState()
-    val catalogRow = when {
-        serverCatalog != null -> serverRow?.value
-        isSearchMode -> searchCatalogRow
-        else -> homeCatalogRow
-    }
+    val catalogRow = if (serverCatalog != null) serverRow?.value else homeCatalogRow
 
-    LaunchedEffect(catalogKey, isSearchMode, catalogRow != null) {
-        if (!isSearchMode && serverCatalog == null && catalogRow == null) {
+    LaunchedEffect(catalogKey, catalogRow != null) {
+        if (serverCatalog == null && catalogRow == null) {
             viewModel.requestLazyCatalogLoad(catalogKey)
         }
     }
@@ -156,10 +140,6 @@ fun CatalogSeeAllScreen(
                     if (row != null && row.hasMore && !row.isLoading) {
                         if (serverCatalog != null) {
                             serverCatalog.loadMore()
-                        } else if (isSearchMode) {
-                            searchViewModel.onEvent(
-                                SearchEvent.LoadMoreCatalog(row.catalogId, row.addonId, row.apiType)
-                            )
                         } else {
                             viewModel.onEvent(
                                 HomeEvent.OnLoadMoreCatalog(row.catalogId, row.addonId, row.apiType)
@@ -256,15 +236,9 @@ fun CatalogSeeAllScreen(
                         items = catalogRow.items,
                         key = { index, _ -> seeAllItemKeys.getOrElse(index) { "${catalogRow.stableKey()}_$index" } }
                     ) { index, item ->
-                        val isWatched = if (isSearchMode) {
-                            val isSeries = item.apiType.equals("series", ignoreCase = true) || item.apiType.equals("tv", ignoreCase = true)
-                            if (isSeries) item.id in (searchWatchedSeriesIds?.value ?: emptySet())
-                            else item.id in (searchWatchedMovieIds?.value ?: emptySet())
-                        } else {
-                            uiState.movieWatchedStatus[
-                                com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
-                            ] == true
-                        }
+                        val isWatched = uiState.movieWatchedStatus[
+                            com.nuvio.tv.ui.screens.home.homeItemStatusKey(item.id, item.apiType)
+                        ] == true
                         val itemFocusKey = catalogItemFocusKey(item)
                         GridContentCard(
                             item = item,

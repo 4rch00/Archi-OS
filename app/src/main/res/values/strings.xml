@@ -4064,4 +4064,17 @@
     <string name="home_row_down">Move down</string>
     <string name="home_row_hidden">“%1$s” is hidden. Reorder Home Catalogs brings it back.</string>
     <string name="addon_install_success_rows">Installed %1$s. %2$d of its %3$d rows are on the start page.</string>
+    <string name="search_area_all">Everything</string>
+    <string name="search_area_movies">Movies</string>
+    <string name="search_area_series">Series</string>
+    <string name="search_area_channels">Channels</string>
+    <string name="search_year">Year</string>
+    <string name="search_year_exact">Exactly</string>
+    <string name="search_year_range">From – to</string>
+    <string name="search_year_from">From</string>
+    <string name="search_year_to">To</string>
+    <string name="search_year_any">Any year</string>
+    <string name="search_year_show">Show</string>
+    <string name="search_still_title">Still searching…</string>
+    <string name="search_still_subtitle">Looking through your On Demand movies and series</string>
 </resources>

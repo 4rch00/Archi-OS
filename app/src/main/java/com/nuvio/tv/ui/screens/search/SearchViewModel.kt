@@ -579,6 +579,7 @@ class SearchViewModel @Inject constructor(
             if (generation != searchGeneration || activeSearchQuery != query) return@launch
 
             val searchTargets = buildSearchTargets(addons)
+            val genreTargets = buildGenreTargets(addons, readSearchWish(query, LocalDate.now().year))
 
             // Same query against the same catalogs, and that run either finished or is still
             // arriving, so there is nothing new to fetch. Without this, pressing Done after live
@@ -611,7 +612,7 @@ class SearchViewModel @Inject constructor(
             // results and the placeholders below, which is the flash this screen used to show.
             _uiState.update { it.copy(isSearching = true, error = null, installedAddons = addons) }
 
-            if (searchTargets.isEmpty()) {
+            if (searchTargets.isEmpty() && genreTargets.isEmpty()) {
                 _uiState.update {
                     it.copy(
                         isSearching = false,
@@ -687,10 +688,13 @@ class SearchViewModel @Inject constructor(
                 if (showingRealRows) state else state.copy(catalogRows = placeholderRows)
             }
 
+            val words = mapOf("search" to searchWords(query))
             val jobs = searchTargets.map { (addon, catalog) ->
-                launch {
-                    loadCatalog(addon, catalog, query, generation)
-                }
+                launch { loadCatalog(addon, catalog, words, query, generation) }
+            } + genreTargets.map { (addon, catalog, genre) ->
+                val extraArgs = mapOf("genre" to genre)
+                catalogOrder.add(searchRowKey(addon, catalog, extraArgs))
+                launch { loadCatalog(addon, catalog, extraArgs, query, generation) }
             }
             pendingCatalogResponses = jobs.size
             activeSearchJobs = jobs
@@ -724,6 +728,7 @@ class SearchViewModel @Inject constructor(
     private suspend fun loadCatalog(
         addon: Addon,
         catalog: CatalogDescriptor,
+        extraArgs: Map<String, String>,
         query: String,
         generation: Long
     ) {
@@ -738,19 +743,14 @@ class SearchViewModel @Inject constructor(
             type = catalog.apiType,
             skip = 0,
             skipStep = skipStep,
-            extraArgs = mapOf("search" to query),
+            extraArgs = extraArgs,
             supportsSkip = supportsSkip,
             posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
         ).collect { result ->
             when (result) {
                 is NetworkResult.Success -> {
                     if (!isCurrentSearch(generation, query)) return@collect
-                    val key = catalogKey(
-                        addonId = addon.id,
-                        addonBaseUrl = addon.baseUrl,
-                        type = catalog.apiType,
-                        catalogId = catalog.id
-                    )
+                    val key = searchRowKey(addon, catalog, extraArgs)
                     catalogsMap[key] = result.data
                     pendingCatalogResponses = (pendingCatalogResponses - 1).coerceAtLeast(0)
                     scheduleCatalogRowsUpdate()
@@ -782,12 +782,9 @@ class SearchViewModel @Inject constructor(
      */
     private fun loadMoreCatalogItems(catalogId: String, addonId: String, type: String) {
         val (key, currentRow) = catalogsMap.entries.firstOrNull { (_, row) ->
-            row.addonId == addonId && row.apiType == type && row.catalogId == catalogId
+            row.addonId == addonId && row.apiType == type && row.catalogId == catalogId &&
+                row.hasMore && !row.isLoading
         }?.let { it.key to it.value } ?: return
-
-        if (currentRow.isLoading || !currentRow.hasMore) {
-            return
-        }
 
         val generation = searchGeneration
         val query = uiState.value.submittedQuery.trim()
@@ -815,7 +812,7 @@ class SearchViewModel @Inject constructor(
                 type = currentRow.apiType,
                 skip = nextSkip,
                 skipStep = currentRow.skipStep,
-                extraArgs = mapOf("search" to query),
+                extraArgs = currentRow.extraArgs.ifEmpty { mapOf("search" to searchWords(query)) },
                 supportsSkip = currentRow.supportsSkip,
                 posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
             ).collect { result ->
@@ -1178,6 +1175,25 @@ class SearchViewModel @Inject constructor(
 
         return allSearchTargets
     }
+
+    /** "Krimi" also opens the add-ons' own crime lists, and "90er" alone their lists by year. */
+    private fun buildGenreTargets(
+        addons: List<Addon>,
+        wish: SearchWish
+    ): List<Triple<Addon, CatalogDescriptor, String>> = addons.flatMap { addon ->
+        addon.catalogs
+            .filter { catalog -> catalog.extra.none { it.isRequired && !it.name.equals("genre", ignoreCase = true) } }
+            .flatMap { catalog ->
+                val options = catalog.extra
+                    .firstOrNull { it.name.equals("genre", ignoreCase = true) }?.options.orEmpty()
+                wish.listsAmong(options).map { Triple(addon, catalog, it) }
+            }
+    }
+
+    /** One catalog can answer twice: for the words, and for the genre they name. */
+    private fun searchRowKey(addon: Addon, catalog: CatalogDescriptor, extraArgs: Map<String, String>): String =
+        catalogKey(addon.id, addon.baseUrl, catalog.apiType, catalog.id) +
+            extraArgs["genre"]?.let { "|$it" }.orEmpty()
 
     /**
      * A catalog is only searchable if a search is all it needs. One that also requires something we

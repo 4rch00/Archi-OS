@@ -4265,4 +4265,17 @@
     <string name="music_sync_copy_body">%1$d Lieder wurden hier ohne YouTube-Konto gespeichert. Du kannst sie auch diesem Konto hinzufügen.</string>
     <string name="music_sync_copy_yes">Hinzufügen</string>
     <string name="music_sync_copy_no">Getrennt lassen</string>
+    <string name="search_area_all">Alles</string>
+    <string name="search_area_movies">Filme</string>
+    <string name="search_area_series">Serien</string>
+    <string name="search_area_channels">Sender</string>
+    <string name="search_year">Jahr</string>
+    <string name="search_year_exact">Genau</string>
+    <string name="search_year_range">Von – bis</string>
+    <string name="search_year_from">Von</string>
+    <string name="search_year_to">Bis</string>
+    <string name="search_year_any">Jedes Jahr</string>
+    <string name="search_year_show">Anzeigen</string>
+    <string name="search_still_title">Ich suche noch …</string>
+    <string name="search_still_subtitle">Die Filme und Serien deines Anbieters werden durchsucht</string>
 </resources>

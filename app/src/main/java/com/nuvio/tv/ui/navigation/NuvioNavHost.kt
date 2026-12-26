@@ -2167,11 +2167,6 @@ private fun PlaybackNavHost(
                         )
                     )
                 },
-                onNavigateToSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(
-                        Screen.CatalogSeeAll.createRoute(catalogId, addonId, type, fromSearch = true)
-                    )
-                },
                 onOpenDiscover = { navController.navigate(Screen.Discover.route) }
             )
         }
@@ -2900,33 +2895,17 @@ private fun PlaybackNavHost(
             arguments = listOf(
                 navArgument("catalogId") { type = NavType.StringType },
                 navArgument("addonId") { type = NavType.StringType },
-                navArgument("type") { type = NavType.StringType },
-                navArgument("fromSearch") {
-                    type = NavType.BoolType
-                    defaultValue = false
-                }
+                navArgument("type") { type = NavType.StringType }
             )
         ) { backStackEntry ->
             val catalogId = backStackEntry.arguments?.getString("catalogId") ?: ""
             val addonId = backStackEntry.arguments?.getString("addonId") ?: ""
             val type = backStackEntry.arguments?.getString("type") ?: ""
-            val fromSearch = backStackEntry.arguments?.getBoolean("fromSearch") ?: false
-            if (ServerCatalog.isServerAddonId(addonId) && !fromSearch) {
+            if (ServerCatalog.isServerAddonId(addonId)) {
                 ServerCatalogDestination(navController, backStackEntry)
                 return@composable
             }
 
-            // When coming from search, get the SearchViewModel from the Search back stack entry
-            // so we share the same data (existing results + pagination)
-            val searchBackStackEntry = androidx.compose.runtime.remember(fromSearch) {
-                if (fromSearch) {
-                    try { navController.getBackStackEntry(Screen.Search.route) } catch (_: Exception) { null }
-                } else null
-            }
-            val searchViewModel: com.nuvio.tv.ui.screens.search.SearchViewModel? =
-                if (searchBackStackEntry != null) {
-                    androidx.hilt.navigation.compose.hiltViewModel<com.nuvio.tv.ui.screens.search.SearchViewModel>(searchBackStackEntry)
-                } else null
             val homeBackStackEntry = androidx.compose.runtime.remember {
                 try { navController.getBackStackEntry(Screen.Home.route) } catch (_: Exception) { null }
             }
@@ -2941,7 +2920,6 @@ private fun PlaybackNavHost(
                 catalogId = catalogId,
                 addonId = addonId,
                 type = type,
-                searchViewModel = searchViewModel,
                 viewModel = homeViewModel,
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     navController.navigate(Screen.Detail.createRoute(itemId, itemType, addonBaseUrl))

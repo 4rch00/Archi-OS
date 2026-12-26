@@ -11,6 +11,10 @@ internal const val MIN_SEARCH_QUERY_LENGTH = 2
 internal fun submittedSearchQuery(rawQuery: String): String =
     rawQuery.trim().takeIf { it.length >= MIN_SEARCH_QUERY_LENGTH }.orEmpty()
 
+/** What add-ons, channels and libraries are asked for: "Matrix 1999" looks for "Matrix", the year only sorts out. */
+internal fun searchWords(query: String): String =
+    readSearchWish(query, java.time.Year.now().value).words.takeIf { it.length >= MIN_SEARCH_QUERY_LENGTH } ?: query.trim()
+
 internal fun shouldShowDiscoverInSearch(
     discoverLocation: DiscoverLocation,
     query: String,
