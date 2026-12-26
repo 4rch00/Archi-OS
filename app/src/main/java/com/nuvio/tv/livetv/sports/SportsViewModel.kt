@@ -343,12 +343,6 @@ class SportsViewModel @Inject constructor(
     /** Tunes Live TV to the channel (the screen then opens it full screen). */
     fun watchChannel(ch: LiveChannel) = watch(asMatch(ch))
 
-    /** Nothing followed yet and Pick Your Teams never seen: it opens by itself. */
-    suspend fun isFirstVisit(): Boolean {
-        val f = SportsFollows.fromJson(livePrefs.sportsMineJson.first())
-        return !f.setUp && f.isEmpty
-    }
-
     /**
      * Records [ev] on [m]'s channel: from 5 minutes before the start (or Live TV's own "record
      * early", if that's more) for [minutes] from the start, plus Live TV's "record late".

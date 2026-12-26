@@ -81,6 +81,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.SettingsInputAntenna
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.ui.platform.LocalConfiguration
@@ -421,7 +422,7 @@ fun SportsScreen(
     LaunchedEffect(Unit) {
         // Back from watching a game: the highlight goes back on it.
         SportsLaunch.takeFocusEvent()?.let { if (openId == null) { returnTo = it; rowsReturning = true } }
-        if (SportsLaunch.takeOpenPicker() || viewModel.isFirstVisit()) picker = true
+        if (SportsLaunch.takeOpenPicker()) picker = true
     }
 
     val autoplayPickSource = stringResource(R.string.iptv_sports_autoplay_pick_source)
@@ -1143,21 +1144,13 @@ private fun SportsHub(
         }
     }
 
-    // All Events: a bar above the games says how many leagues show (and how many you've hidden);
-    // OK on it opens the list to turn leagues on and off.
+    // The button at the top: which sports and leagues show.
     var leaguesOpen by remember { mutableStateOf(false) }
     var leaguesClosed by remember { mutableIntStateOf(0) }
-    val leaguesBarReq = remember { FocusRequester() }
-    val leaguesLine = remember(settings, follows) {
-        val mine = viewModel.repo.followedLeagueIds(follows)
-        val region = SportsCatalog.regionOf(settings)
-        val on = viewModel.repo.activeLeagues(settings, follows).size
-        val off = SportsCatalog.all.count { region in it.regions && !SportsCatalog.shown(it, settings) && it.id !in mine }
-        (if (on == 1) "Showing 1 league" else "Showing $on leagues") + (if (off > 0) "  ·  $off hidden" else "")
-    }
+    val leaguesReq = remember { FocusRequester() }
     LaunchedEffect(leaguesClosed) {
         if (leaguesClosed == 0) return@LaunchedEffect
-        requestSportsFocus(leaguesBarReq)
+        requestSportsFocus(leaguesReq)
     }
 
     val windowInUse by viewModel.windowInUse.collectAsStateWithLifecycle()
@@ -1314,6 +1307,10 @@ private fun SportsHub(
                     viewModel.repo.updateSettings { it.copy(hideScores = !it.hideScores) }
                 }
                 FilterIcon("", "Multiview", false, labelPadding = labelPadding, vector = Icons.Outlined.GridView, labelOnFocus = true, onClick = onOpenMultiview)
+                FilterIcon(
+                    "", stringResource(R.string.sports_show_hide), false, Modifier.focusRequester(leaguesReq),
+                    labelPadding = labelPadding, vector = Icons.Outlined.Tune, labelOnFocus = true
+                ) { leaguesOpen = true }
                 if (rowsPage) {
                     FilterIcon("", "Follow Teams & Leagues", false, labelPadding = labelPadding, vector = Icons.Outlined.Edit, labelOnFocus = true, onClick = onPick)
                 }
@@ -1362,9 +1359,6 @@ private fun SportsHub(
             onOpenHold = onOpenHold,
             onQuickWatch = onQuickWatch,
             onPlay = onPlay,
-            leaguesLine = if (effectiveChip == CHIP_ALL && leagueView == null) leaguesLine else null,
-            leaguesBarReq = leaguesBarReq,
-            onChooseLeagues = { leaguesOpen = true },
             networkTiles = networkTiles,
             onPlayNetwork = ::playNetwork,
             onNetworkOptions = { t -> if (t.lead != null) networkMenu = t else playNetwork(t) }
@@ -1601,10 +1595,6 @@ private fun GameList(
     onQuickWatch: (SportsEvent) -> Unit,
     /** OK on a game card: play its first channel (or open the page when it has none). */
     onPlay: (SportsEvent) -> Unit,
-    /** All Events only: the "Choose Leagues" bar above the games (null: no bar). */
-    leaguesLine: String? = null,
-    leaguesBarReq: FocusRequester? = null,
-    onChooseLeagues: () -> Unit = {},
     /** A league page: that league's own channels, shown above its games. */
     networkTiles: List<NetworkTile> = emptyList(),
     onPlayNetwork: (NetworkTile) -> Unit = {},
@@ -1621,9 +1611,6 @@ private fun GameList(
         contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = SportsSpace.RowPad, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(SportsSpace.Card)
     ) {
-        if (leaguesLine != null) item(key = "leagues_bar") {
-            LeaguesBar(leaguesLine, if (leaguesBarReq != null) Modifier.focusRequester(leaguesBarReq) else Modifier, onClick = onChooseLeagues)
-        }
         if (networkTiles.isNotEmpty()) {
             item(key = "networks_label") { SectionHeader("CHANNELS", count = networkTiles.size, countNoun = "channel") }
             // One full-width row per network, the shape of a Coming Up game: a whole row is the
@@ -1729,33 +1716,7 @@ private fun GameList(
     }
 }
 
-/** All Events: how many leagues show, and the way into the list that turns them on and off. */
-@Composable
-private fun LeaguesBar(line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(SportsLook.SmallShape)
-            .background(if (focused) NuvioTheme.colors.FocusBackground.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.05f))
-            .border(if (focused) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), SportsLook.SmallShape)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .height(SportsSpace.Control)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        LiveText(line, color = SportsLook.Dim, size = 12.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        LiveText("Edit League List  ›", color = Color.White, size = 13.sp, weight = FontWeight.Bold)
-    }
-}
-
-/**
- * The leagues on All Events, grouped by sport (each group closed to begin with) with a search box
- * on top. OK on a sport opens or closes it; OK on a league turns it on or off. Searching opens
- * every sport that has a match. The order never changes while the list is open, so a league
- * doesn't jump away from the highlight when you press OK.
- */
+/** Every sport with an on/off switch; Right opens its leagues, each with its own. */
 @Composable
 private fun LeaguesPicker(
     settings: SportsSettings,
@@ -1765,70 +1726,38 @@ private fun LeaguesPicker(
     onDismiss: () -> Unit
 ) {
     val first = remember { FocusRequester() }
-    val field = remember { FocusRequester() }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    var query by remember { mutableStateOf("") }
-    var open by remember { mutableStateOf(emptySet<Sport>()) }
-    val groups = remember {
-        val all = SportsCatalog.ordered(settings)
-        Sport.entries.mapNotNull { s -> all.filter { it.sport == s }.takeIf { it.isNotEmpty() }?.let { s to it } }
-    }
-    val q = query.trim().lowercase()
-    val searching = q.isNotEmpty()
-    val shown = if (!searching) groups else groups.mapNotNull { (s, list) ->
-        val hits = if (s.label.lowercase().contains(q)) list else list.filter { it.name.lowercase().contains(q) || it.short.lowercase().contains(q) }
-        if (hits.isEmpty()) null else s to hits
-    }
-    SportsDialog(onDismiss = onDismiss, width = 620.dp) {
-        LiveText("Edit League List", size = 18.sp, weight = FontWeight.Bold)
-        LiveText("Remove leagues you never want to see. They stay gone until you add them back. Leagues you follow always show. OK turns a league on or off or opens a sport; Right on a sport: Turn all on / off.", color = SportsLook.Dim, size = 12.sp, maxLines = 3)
-        Spacer(Modifier.height(8.dp))
-        LiveTextField(
-            value = query, onValueChange = { query = it }, hint = "Search leagues", focusRequester = field,
-            onDone = { keyboard?.hide(); runCatching { first.requestFocus() } }
-        )
-        Spacer(Modifier.height(8.dp))
-        // Everything at once (or, with a search typed, just the leagues it found).
-        val scope = shown.flatMap { it.second }
-        val switchable = scope.count { it.id !in followed }
-        val kept = scope.size - switchable
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SportsAction(if (searching) "Turn these on" else "Turn all on", onClick = { onSetAll(scope, true) })
-            SportsAction(if (searching) "Turn these off" else "Turn all off", onClick = { onSetAll(scope, false) })
-            if (kept > 0) LiveText("$kept you follow stay on", color = SportsLook.Dim, size = 11.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        if (searching && shown.isEmpty()) LiveText("No leagues match that search.", color = SportsLook.Dim, size = 12.sp)
-        LazyColumn(Modifier.heightIn(max = 300.dp).keepFocusWhileHeld(horizontal = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            shown.forEachIndexed { gi, (sport, list) ->
-                val isOpen = searching || sport in open
-                item(key = "g_${sport.name}") {
-                    val total = groups.first { it.first == sport }.second
-                    val on = total.count { it.id in followed || SportsCatalog.shown(it, settings) }
-                    // Any league here that can be turned on and isn't: the button turns them on; otherwise it turns them off.
-                    val someOff = list.any { it.id !in followed && !SportsCatalog.shown(it, settings) }
+    var open by remember { mutableStateOf<Sport?>(null) }
+    // Built once, so nothing jumps away from the highlight while it is switched.
+    val groups = remember { SportsCatalog.ordered(settings).groupBy { it.sport }.toList() }
+    val onWord = stringResource(R.string.sports_shown)
+    val offWord = stringResource(R.string.sports_hidden)
+    val leaguesWord = stringResource(R.string.sports_leagues)
+    val followingWord = stringResource(R.string.sports_following)
+    SportsDialog(onDismiss = onDismiss, width = 560.dp) {
+        LiveText(stringResource(R.string.sports_show_hide), size = 18.sp, weight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(Modifier.heightIn(max = 400.dp).keepFocusWhileHeld(horizontal = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            groups.forEachIndexed { index, (sport, leagues) ->
+                item(key = "sport_${sport.name}") {
+                    val on = leagues.any { it.id in followed || SportsCatalog.shown(it, settings) }
                     SportsMenuRow(
-                        label = (if (isOpen) "▾   " else "▸   ") + "${sport.icon}  ${sport.label}",
-                        detail = if (searching) "${list.size} found" else "$on of ${total.size} on",
-                        modifier = if (gi == 0) Modifier.focusRequester(first) else Modifier,
-                        action = if (someOff) "Turn all on" else "Turn all off",
-                        onAction = { onSetAll(list, someOff) },
-                        onClick = { if (!searching) open = if (sport in open) open - sport else open + sport }
+                        label = "${if (on) "✓" else "\u2003"}  ${sport.icon}  ${sportTitle(sport)}",
+                        detail = if (on) onWord else offWord,
+                        modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
+                        action = leaguesWord.takeIf { leagues.size > 1 },
+                        onAction = { open = sport.takeIf { open != it } },
+                        onClick = { onSetAll(if (on) leagues else SportsCatalog.usualLeagues(leagues, settings), !on) }
                     )
                 }
-                if (isOpen) {
-                    items(list, key = { it.id }) { l ->
-                        val mine = l.id in followed
-                        val on = mine || SportsCatalog.shown(l, settings)
+                if (open == sport) {
+                    items(leagues, key = { it.id }) { league ->
+                        val mine = league.id in followed
+                        val on = mine || SportsCatalog.shown(league, settings)
                         SportsMenuRow(
-                            label = (if (on) "✓   " else "      ") + l.name,
-                            detail = when {
-                                mine -> "Following"
-                                l.guideOnly -> "From your guide"
-                                else -> null
-                            },
-                            modifier = Modifier.padding(start = 22.dp),
-                            onClick = { if (!mine) onToggle(l) }
+                            label = "${if (on) "✓" else "\u2003"}  ${league.name}",
+                            detail = if (mine) followingWord else if (on) onWord else offWord,
+                            modifier = Modifier.padding(start = 34.dp),
+                            onClick = { if (!mine) onToggle(league) }
                         )
                     }
                 }
@@ -1836,6 +1765,12 @@ private fun LeaguesPicker(
         }
     }
     LaunchedEffect(Unit) { requestSportsFocus(first) }
+}
+
+@Composable
+internal fun sportTitle(sport: Sport): String {
+    val titles = androidx.compose.ui.res.stringArrayResource(R.array.sport_titles)
+    return titles.getOrElse(sport.ordinal) { sport.label }
 }
 
 /**

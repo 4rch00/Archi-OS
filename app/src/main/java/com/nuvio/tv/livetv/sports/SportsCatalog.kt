@@ -563,12 +563,17 @@ object SportsCatalog {
         return out
     }
 
+    /** What comes back when a sport is switched on again: the region's leagues, or all when it has none. */
+    fun usualLeagues(leagues: List<League>, s: SportsSettings): List<League> =
+        leagues.filter { regionOf(s) in it.regions }.ifEmpty { leagues }
+
     /** Leagues in the order the region cares about them. */
     fun ordered(s: SportsSettings): List<League> {
         val region = regionOf(s)
         val first: List<Sport> = when (region) {
             "UK", "IE" -> listOf(Sport.FOOTBALL, Sport.RUGBY, Sport.CRICKET, Sport.DARTS, Sport.SNOOKER, Sport.RACING, Sport.FIGHTING, Sport.WRESTLING, Sport.GOLF, Sport.TENNIS)
             "AU" -> listOf(Sport.AUSSIE_RULES, Sport.RUGBY, Sport.CRICKET, Sport.FOOTBALL, Sport.BASKETBALL)
+            "OTHER" -> listOf(Sport.FOOTBALL, Sport.RACING, Sport.TENNIS, Sport.HOCKEY, Sport.BASKETBALL, Sport.HANDBALL, Sport.FIGHTING, Sport.DARTS)
             "CA" -> listOf(Sport.HOCKEY, Sport.AMERICAN_FOOTBALL, Sport.BASKETBALL, Sport.BASEBALL)
             else -> listOf(Sport.AMERICAN_FOOTBALL, Sport.BASKETBALL, Sport.BASEBALL, Sport.HOCKEY, Sport.FOOTBALL)
         }

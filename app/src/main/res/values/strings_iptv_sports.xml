@@ -131,4 +131,33 @@
     <string name="iptv_sports_search_hint">"Search teams and leagues"</string>
     <string name="iptv_sports_person_hint">"A player, driver, fighter or team"</string>
     <string name="iptv_sports_last_met">"Last met %1$s"</string>
+    <string name="sports_show_hide">Show and hide</string>
+    <string name="sports_shown">Shown</string>
+    <string name="sports_hidden">Hidden</string>
+    <string name="sports_leagues">Leagues</string>
+    <string name="sports_following">Following</string>
+    <!-- In the order of the Sport list in SportsModels.kt. -->
+    <string-array name="sport_titles">
+        <item>American football</item>
+        <item>Basketball</item>
+        <item>Ice hockey</item>
+        <item>Baseball</item>
+        <item>Football</item>
+        <item>Rugby</item>
+        <item>Fighting</item>
+        <item>Motorsport</item>
+        <item>Golf</item>
+        <item>Tennis</item>
+        <item>Cricket</item>
+        <item>Darts</item>
+        <item>Snooker</item>
+        <item>Wrestling</item>
+        <item>Aussie rules</item>
+        <item>Volleyball</item>
+        <item>Lacrosse</item>
+        <item>Gaelic games</item>
+        <item>Netball</item>
+        <item>Handball</item>
+        <item>More sports</item>
+    </string-array>
 </resources>

@@ -130,4 +130,33 @@
     <string name="iptv_sports_from_addons">"VON DEINEN ADD-ONS"</string>
     <string name="iptv_sports_finding_highlights">"Highlights werden gesucht?"</string>
     <string name="iptv_sports_no_official_highlights">"Noch keine offiziellen Highlights f?r dieses Spiel."</string>
+    <string name="sports_show_hide">Ein- und ausblenden</string>
+    <string name="sports_shown">Sichtbar</string>
+    <string name="sports_hidden">Aus</string>
+    <string name="sports_leagues">Ligen</string>
+    <string name="sports_following">Folgst du</string>
+    <!-- In the order of the Sport list in SportsModels.kt. -->
+    <string-array name="sport_titles">
+        <item>American Football</item>
+        <item>Basketball</item>
+        <item>Eishockey</item>
+        <item>Baseball</item>
+        <item>Fußball</item>
+        <item>Rugby</item>
+        <item>Kampfsport</item>
+        <item>Motorsport</item>
+        <item>Golf</item>
+        <item>Tennis</item>
+        <item>Cricket</item>
+        <item>Darts</item>
+        <item>Snooker</item>
+        <item>Wrestling</item>
+        <item>Australian Football</item>
+        <item>Volleyball</item>
+        <item>Lacrosse</item>
+        <item>Gaelic Games</item>
+        <item>Netball</item>
+        <item>Handball</item>
+        <item>Weitere Sportarten</item>
+    </string-array>
 </resources>
