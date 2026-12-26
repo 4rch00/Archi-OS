@@ -33,7 +33,11 @@ class UpdateRepository @Inject constructor(
         return runCatching {
             // Windows, TV and phone share one repository, so the newest release need not hold a TV
             // APK: look through the list on every channel. The selector drops pre-releases on Stable.
-            val response = gitHubReleaseApi.getArchiReleases()
+            val list = gitHubReleaseApi.getArchiReleases()
+            // GitHub answers 60 of these an hour per internet connection, for all apps on it together.
+            val response = if (list.code() == 403 || list.code() == 429) {
+                runCatching { gitHubReleaseApi.getArchiReleaseFile() }.getOrNull()?.takeIf { it.isSuccessful } ?: list
+            } else list
             if (!response.isSuccessful) error("GitHub API error: ${response.code()}")
             val releases = response.body() ?: error("Empty GitHub release response")
             val releaseWithAsset = ReleaseSelector

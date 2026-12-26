@@ -3,7 +3,6 @@ package com.nuvio.tv.livetv.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -157,19 +156,13 @@ class LiveTvPreferences @Inject constructor(
     private val legacyInstallSportsJson: String =
         SportsSettings(showInSidebar = true).toJson()
 
-    private val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(
-        scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-        produceFile = { context.preferencesDataStoreFile("live_tv") }
-    )
+    private val store: DataStore<Preferences> = recoverablePreferencesStore(context, "live_tv")
 
     /**
      * Small, frequently written, this-TV-only data (quality badges, On Demand import times),
      * kept apart so saving it doesn't rewrite and re-read the main settings every time.
      */
-    private val deviceStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
-        scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-        produceFile = { context.preferencesDataStoreFile("live_tv_device") }
-    )
+    private val deviceStore: DataStore<Preferences> = recoverablePreferencesStore(context, "live_tv_device")
 
     /** Writes that must survive the screen that started them (see [saveGroupOrder]). */
     private val writeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -698,6 +691,7 @@ class LiveTvPreferences @Inject constructor(
             }
             deviceStore.edit { it.clear() }
             withContext(Dispatchers.IO) {
+                deleteSettingsCopies(context)
                 val filesDir = context.filesDir
                 File(filesDir, "livetv").deleteRecursively()
                 // Saved-copy merge state from the old account must not shape the next one's setup.
