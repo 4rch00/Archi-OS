@@ -142,7 +142,7 @@
     <string name="iptv_gg_poster">"Poster"</string>
     <string name="iptv_gg_poster_hint">"Aus: Senderlogo"</string>
     <string name="iptv_gg_channel">"Sendername &amp; Logo"</string>
-    <string name="iptv_gg_tags">"Tags"</string>
+    <string name="iptv_gg_tags">Schlagwörter</string>
     <string name="iptv_gg_tags_hint">"Live, Catch-up"</string>
     <string name="iptv_gg_start_end">"Start- und Endzeit"</string>
     <string name="iptv_gg_time_left">"Restzeit"</string>
@@ -150,7 +150,7 @@
     <string name="iptv_gg_category">"Kategorie"</string>
     <string name="iptv_gg_playlist">"Wiedergabelistenname"</string>
     <string name="iptv_gg_progress">"Fortschrittsbalken"</string>
-    <string name="iptv_gg_layout">"Layout"</string>
+    <string name="iptv_gg_layout">Layout</string>
     <string name="iptv_gg_preview">"Vorschaufenster"</string>
     <string name="iptv_gg_preview_hint">"Kleines Live-Video"</string>
     <string name="iptv_gg_smaller_top">"Kleinerer Kopfbereich"</string>
@@ -159,7 +159,7 @@
     <string name="iptv_gg_background">"Hintergrundfarbe"</string>
     <string name="iptv_gg_background_hint">"Hinter Übersicht und Sport"</string>
     <string name="iptv_gg_all_settings">"Alle Live-TV-Einstellungen"</string>
-    <string name="iptv_gg_multiview">"Multiview"</string>
+    <string name="iptv_gg_multiview">Mehrfachansicht</string>
     <string name="iptv_ge_add_named">"„%1$s“ hinzufügen zu…"</string>
     <string name="iptv_ge_switch_copy">"Zu dieser Kopie wechseln"</string>
     <string name="iptv_ge_watching">"Wird angesehen"</string>

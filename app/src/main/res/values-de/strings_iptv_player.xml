@@ -53,7 +53,7 @@
     <string name="iptv_gear_part_channel">"Sendername &amp; Logo"</string>
     <string name="iptv_gear_part_group">"Gruppenname"</string>
     <string name="iptv_gear_part_group_hint">"Auf der Leiste und in den Sicherungslisten"</string>
-    <string name="iptv_gear_part_tags">"Tags"</string>
+    <string name="iptv_gear_part_tags">Schlagwörter</string>
     <string name="iptv_gear_part_tags_hint">"Live, Qualität, Ton, Catch-up"</string>
     <string name="iptv_gear_part_description">"Beschreibung"</string>
     <string name="iptv_gear_part_progress">"Fortschrittsbalken"</string>

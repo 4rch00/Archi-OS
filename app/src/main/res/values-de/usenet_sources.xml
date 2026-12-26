@@ -34,7 +34,7 @@
     <string name="usenet_fetch_limit_description">Ergebnisse, die pro Suchanfrage von diesem Indexer vor dem Filtern abgerufen werden. Unbegrenzt liest jede verfügbare Seite und kann länger dauern und mehr API-Anfragen verbrauchen. Hydra zählt als ein Indexer.</string>
     <string name="usenet_fetch_default">Globale Einstellung verwenden</string>
     <string name="usenet_fetch_unlimited">Unbegrenzt</string>
-    <string name="usenet_indexer_results_auto">Auto (%1$d)</string>
+    <string name="usenet_indexer_results_auto">Automatisch (%1$d)</string>
     <string name="usenet_no_limit">Kein Limit</string>
     <string name="usenet_exclude_low_quality">CAM-, Telesync- und Screener-Releases ausschließen</string>
     <string name="usenet_exclude_full_disc">Vollständige Blu-ray- und DVD-Discs ausschließen</string>
@@ -46,7 +46,7 @@
     <string name="usenet_provider_password">Passwort</string>
     <string name="usenet_provider_connections">Verbindungskontingent</string>
     <string name="usenet_provider_invalid">Name, Host, Port (1–65535), Zugangsdaten und Verbindungen (1–4096) prüfen.</string>
-    <string name="usenet_indexer_url">URL</string>
+    <string name="usenet_indexer_url">Adresse</string>
     <string name="usenet_indexer_api_path">API-Pfad</string>
     <string name="usenet_indexer_key">API-Schlüssel</string>
     <string name="usenet_indexer_invalid">Name, gültige HTTP- oder HTTPS-URL und einen API-Pfad wie /api eingeben.</string>
@@ -153,11 +153,11 @@
     <string name="usenet_progressive_results_description">Aus: Die Liste erscheint, sobald alle Indexer geantwortet haben oder nach 5 Sekunden, falls einer langsam ist, und füllt sich von dort aus auf. An: Sie wächst und ändert die Reihenfolge, sobald ein Indexer antwortet.</string>
     <string name="usenet_available_first">Verfügbare Releases zuerst anzeigen</string>
     <string name="usenet_available_first_description">Als VERFÜGBAR markierte Releases, die kürzlich mit deinen Anbietern abgespielt wurden, hier oder in einer anderen Episode desselben Pakets. An: Sie werden unabhängig von der Sortierung zuerst aufgeführt, und der Fallback erreicht sie zuerst. Aus: Sie behalten ihren Platz.</string>
-    <string name="usenet_section_search">Search results</string>
+    <string name="usenet_section_search">Suchergebnisse</string>
     <string name="usenet_section_search_desc">Filter für Sortierung, Qualität, Größe und Alter</string>
     <string name="usenet_section_playback">Wiedergabe und Engine</string>
     <string name="usenet_section_playback_desc">Fallback, fehlende Artikel, Start und Verbindungen</string>
-    <string name="usenet_section_diagnostics">Diagnostics</string>
+    <string name="usenet_section_diagnostics">Diagnose</string>
     <string name="usenet_section_diagnostics_desc">Startzeiten und Quellenstatistiken</string>
     <string name="usenet_stats_period">Statistikzeitraum</string>
     <string name="usenet_stats_period_desc">Die Tage, die für die folgenden Quellenstatistiken gezählt werden</string>

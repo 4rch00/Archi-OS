@@ -105,11 +105,11 @@
     <string name="remote_button_ok">"OK"</string>
     <string name="remote_button_back">Zurück</string>
     <string name="remote_button_menu">Menü</string>
-    <string name="remote_button_info">Info</string>
+    <string name="remote_button_info">Infos</string>
     <string name="remote_button_guide">"Programmführer"</string>
     <string name="remote_button_play_pause">Wiedergabe / Pause</string>
     <string name="remote_button_play">Abspielen</string>
-    <string name="remote_button_pause">Pause</string>
+    <string name="remote_button_pause">Pausieren</string>
     <string name="remote_button_stop">Stopp</string>
     <string name="remote_button_rewind">Zurückspulen</string>
     <string name="remote_button_fast_forward">Vorspulen</string>
@@ -167,7 +167,7 @@
     <string name="remote_action_play_pause_help">Pausiert die laufende Wiedergabe oder setzt sie fort. Bei Live-TV müssen Pause/Zurückspulen verfügbar sein.</string>
     <string name="remote_action_play">Abspielen</string>
     <string name="remote_action_play_help">Startet das Video oder setzt es fort.</string>
-    <string name="remote_action_pause">Pause</string>
+    <string name="remote_action_pause">Pausieren</string>
     <string name="remote_action_pause_help">Pausiert das Video. Bei Live-TV müssen Pause/Zurückspulen verfügbar sein.</string>
     <string name="remote_action_next_chapter">Nächstes Kapitel</string>
     <string name="remote_action_next_chapter_help">Springt zum nächsten Kapitel, wenn das Video Kapitel hat.</string>

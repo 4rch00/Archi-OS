@@ -17,7 +17,7 @@
     <string name="iptv_mv_loading_games">"Spiele werden geladen."</string>
     <string name="iptv_mv_loading_games_help">"Aktuelle Spiele abrufen und deren Kanäle finden. Das erste Mal kann einen Moment dauern."</string>
     <string name="iptv_mv_no_live_games">"Keine Live-Spiele verfügbar"</string>
-    <string name="iptv_mv_no_live_games_help">"Ihre Sportspiele werden hier angezeigt, wenn sie live sind oder kurz vor dem Start stehen."</string>
+    <string name="iptv_mv_no_live_games_help">"Deine Sportspiele erscheinen hier, wenn sie live sind oder bald beginnen."</string>
     <string name="iptv_mv_no_available_channels">"Keine verfügbaren Kanäle. Fügen Sie in den Live-TV-Einstellungen eine Wiedergabeliste hinzu."</string>
     <string name="iptv_mv_no_matching_channels">"Keine passenden Kanäle."</string>
     <string name="iptv_mv_best_match">"BESTES SPIEL"</string>
@@ -48,7 +48,7 @@
     <string name="iptv_mv_queue_already">"Bereits in Multiview (%1$d von %2$d)."</string>
     <string name="iptv_mv_queue_added">"Zu Multiview hinzugefügt (%1$d von %2$d). Öffnen Sie Multiview in der oberen Zeile des Leitfadens."</string>
     <string name="iptv_mv_pane">"Bereich %1$d"</string>
-    <string name="iptv_mv_layout">"Layout"</string>
+    <string name="iptv_mv_layout">Layout</string>
     <string name="iptv_mv_ok_apply_back">"OK: übernehmen · Zurück: schließen"</string>
     <string name="iptv_mv_sound">"KLANG"</string>
     <string name="iptv_mv_current">"AKTUELL"</string>

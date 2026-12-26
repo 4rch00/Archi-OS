@@ -23,7 +23,7 @@
     <string name="iptv_od_fix_scope">Poster, Bilder und Details sowie was sich öffnet</string>
     <string name="iptv_od_all_playlists">Alle Playlists</string>
     <string name="iptv_od_show_from">ON DEMAND ANZEIGEN AUS</string>
-    <string name="iptv_od_playlist">Playlist</string>
+    <string name="iptv_od_playlist">"Playlist"</string>
     <string name="iptv_od_pl_hidden">Für dieses Profil ausgeblendet</string>
     <string name="iptv_od_pl_both">Filme &amp; Serien</string>
     <string name="iptv_od_pl_movies">Nur Filme</string>

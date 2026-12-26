@@ -6,7 +6,7 @@
     <string name="onetube_tab_playlists">Wiedergabelisten</string>
     <string name="onetube_tab_live">Live</string>
     <string name="onetube_tab_music">Musik</string>
-    <string name="onetube_tab_gaming">Gaming</string>
+    <string name="onetube_tab_gaming">Spiele</string>
     <string name="onetube_tab_news">Nachrichten</string>
     <string name="onetube_tab_sports">Sport</string>
     <string name="onetube_tab_shorts">Shorts</string>
@@ -28,14 +28,14 @@
     <string name="onetube_settings_playback">Wiedergabe</string>
     <string name="onetube_settings_feeds">Feeds</string>
     <string name="onetube_settings_tabs">Tabs</string>
-    <string name="onetube_settings_sponsorblock">SponsorBlock</string>
+    <string name="onetube_settings_sponsorblock">"SponsorBlock"</string>
     <string name="onetube_settings_title">OneTube-Einstellungen</string>
     <string name="onetube_send_debug_report">Debug-Bericht senden</string>
     <string name="onetube_pinned">Angepinnt</string>
     <string name="onetube_posters_per_row">Poster pro Reihe</string>
     <string name="onetube_top_live_games">Top Live-Spiele</string>
     <string name="onetube_check_connection">Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
-    <string name="onetube_try_again">Versuchen Sie es erneut</string>
+    <string name="onetube_try_again">Erneut versuchen</string>
     <string name="onetube_home_picked">Startseite ist für dich ausgewählt</string>
     <string name="onetube_home_picked_sub">OneTube füllt es erst aus, wenn Sie sich anmelden. Probieren Sie oben Live, Musik oder Gaming aus oder melden Sie sich an.</string>
     <string name="onetube_nothing_here">Hier ist noch nichts</string>
@@ -103,7 +103,7 @@
     <string name="onetube_related_suggestions">Verwandte Videos und Vorschläge</string>
     <string name="onetube_no_recommendations">Keine Empfehlungen verfügbar.</string>
     <string name="onetube_sort_by">Sortieren nach</string>
-    <string name="onetube_top">Top</string>
+    <string name="onetube_top">Spitze</string>
     <string name="onetube_newest">Neueste</string>
     <string name="onetube_switch_hint">◀ ▶ zum Umschalten</string>
     <string name="onetube_live_chat">Live-Chat</string>
@@ -128,7 +128,7 @@
     <string name="onetube_colour_white">Weiß</string>
     <string name="onetube_colour_light_grey">Hellgrau</string>
     <string name="onetube_colour_yellow">Gelb</string>
-    <string name="onetube_colour_cyan">Cyan</string>
+    <string name="onetube_colour_cyan">Türkis</string>
     <string name="onetube_colour_green">Grün</string>
     <string name="onetube_colour_red">Rot</string>
     <string name="onetube_done">Fertig</string>
@@ -187,7 +187,7 @@
     <string name="onetube_restart">Neu starten</string>
     <string name="onetube_up_previous">Hoch: vorheriges</string>
     <string name="onetube_down_next">Runter: nächstes</string>
-    <string name="onetube_key_space">Space</string>
+    <string name="onetube_key_space">Weltraum</string>
     <string name="onetube_key_clear">Löschen</string>
     <string name="onetube_use_tv_keyboard">TV-Tastatur verwenden</string>
     <string name="onetube_no_recent_searches">Noch nichts gesucht. Tippe etwas ein, um Videos und Kanäle zu finden.</string>

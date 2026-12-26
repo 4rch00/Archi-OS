@@ -6,7 +6,7 @@
     <string name="music_tab_local">Lokal</string>
     <string name="music_tab_search">Suche</string>
     <string name="music_sidebar_webdav">WebDAV</string>
-    <string name="music_sidebar_party">Party</string>
+    <string name="music_sidebar_party">Gemeinsam schauen</string>
     <string name="music_sidebar_integrations">Integrationen</string>
     <string name="music_sidebar_settings">Einstellungen</string>
     <string name="music_section_jump_back_in">Weitermachen</string>
@@ -85,7 +85,7 @@
     <string name="music_p2_download_rest">Rest herunterladen</string>
     <string name="music_p2_download_this_track">Diesen Titel herunterladen</string>
     <string name="music_p2_downloaded">Heruntergeladen</string>
-    <string name="music_p2_drive">Drive</string>
+    <string name="music_p2_drive">Unterwegs</string>
     <string name="music_p2_duration">Dauer</string>
     <string name="music_p2_exit_canvas">Leinwand verlassen</string>
     <string name="music_p2_featured">Empfohlen</string>
@@ -94,7 +94,7 @@
     <string name="music_p2_format">Format</string>
     <string name="music_p2_google_drive_connected">Google Drive verbunden</string>
     <string name="music_p2_google_sign_in_qr_code">Google Anmeldecode QR</string>
-    <string name="music_p2_info">Info</string>
+    <string name="music_p2_info">Infos</string>
     <string name="music_p2_like">Gefällt mir</string>
     <string name="music_p2_liked">Gefällt mir</string>
     <string name="music_p2_liked_on_this_device">Hat mir auf diesem Gerät gefallen</string>
@@ -128,12 +128,12 @@
     <string name="music_p2_open_artist">Offener Künstler</string>
     <string name="music_p2_open_first">Zuerst öffnen</string>
     <string name="music_p2_open_the_address_in_a">Öffnen Sie die Adresse in einem Browser im selben Wi-Fi- oder Ethernet-Netzwerk.</string>
-    <string name="music_p2_pause">Pause</string>
+    <string name="music_p2_pause">Pausieren</string>
     <string name="music_p2_pause_all">Alles pausieren</string>
     <string name="music_p2_play_a_track_to_see">Spielen Sie einen Titel ab, um dessen Text zu sehen.</string>
     <string name="music_p2_playing_from_nuvio_music">SPIELEN VON NUVIO MUSIC</string>
     <string name="music_p2_playing_from_this_device">WIEDERGABE VON DIESEM GERÄT</string>
-    <string name="music_p2_playlists_from_your_youtube_music">Hier werden Playlists von Ihrem YouTube Music-Konto angezeigt.</string>
+    <string name="music_p2_playlists_from_your_youtube_music">Hier werden Playlists aus deinem YouTube Music-Konto angezeigt.</string>
     <string name="music_p2_plug_in_a_usb_drive">Schließen Sie ein USB-Laufwerk mit Audiodateien an und drücken Sie dann auf „Scannen“.</string>
     <string name="music_p2_popular">Beliebt</string>
     <string name="music_p2_preparing">Wird vorbereitet…</string>
@@ -161,7 +161,7 @@
     <string name="music_p2_shuffle">Zufallswiedergabe</string>
     <string name="music_p2_shuffle_on">Zufallswiedergabe an</string>
     <string name="music_p2_sign_in_to_youtube_music">Melden Sie sich bei YouTube Music an</string>
-    <string name="music_p2_single">Single</string>
+    <string name="music_p2_single">Einzel</string>
     <string name="music_p2_songs_you_like_on_youtube">Songs, die Ihnen auf YouTube Music gefallen, werden hier angezeigt.</string>
     <string name="music_p2_songs_you_like_will_appear">Songs, die Ihnen gefallen, werden hier angezeigt.</string>
     <string name="music_p2_source">Quelle</string>
@@ -574,7 +574,7 @@
     <string name="music_gemini_top_artists">"Top-Künstler"</string>
     <string name="music_gemini_liked">"Gefällt-mir-Songs"</string>
     <string name="music_gemini_recents">"Zuletzt gespielt"</string>
-    <string name="music_gemini_playlists">"Playlists"</string>
+    <string name="music_gemini_playlists">"Wiedergabelisten"</string>
     <string name="music_gemini_note">"Vorschläge werden mit YouTube Music abgeglichen. Die Wiedergabe nutzt weiterhin zuerst deine Add-ons, dann YouTube."</string>
     <string name="music_gemini_no_key">"Füge einen Gemini-Schlüssel hinzu, um Vorschläge für dieses Profil zu aktivieren."</string>
     <string name="music_gemini_picks_title">"Von Gemini ausgewählt"</string>

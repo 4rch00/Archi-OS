@@ -8,10 +8,10 @@
     <string name="iptv_settings_guide">"Programmführer"</string>
     <string name="iptv_settings_picture_sound_pausing_and_recording">"Bild, Ton, Pausieren und Aufnehmen"</string>
     <string name="iptv_settings_playback">"Wiedergabe"</string>
-    <string name="iptv_settings_on_demand">"On Demand"</string>
+    <string name="iptv_settings_on_demand">On Demand</string>
     <string name="iptv_settings_movies_and_shows_from_your_provider">"Filme und Serien von deinem Anbieter"</string>
     <string name="iptv_settings_how_live_tv_shows_up_in_the_rest">"Wie Live-TV im Rest von Archi OS erscheint"</string>
-    <string name="iptv_settings_integration">"Integration"</string>
+    <string name="iptv_settings_integration">Verbindung</string>
     <string name="iptv_settings_always">"Immer"</string>
     <string name="iptv_settings_with_player_controls">"Mit den Player-Steuerelementen"</string>
     <string name="iptv_settings_never">"Nie"</string>
@@ -64,7 +64,7 @@
     <string name="iptv_settings_this_tv_stops_syncing_your_backup_stays_in">"Dieser Fernseher synchronisiert nicht mehr. Deine Sicherung bleibt in deinem Google Drive."</string>
     <string name="iptv_settings_disconnect">"Trennen"</string>
     <string name="iptv_settings_playlists_guides">"Playlists &amp; Programmführer"</string>
-    <string name="iptv_settings_playlists">"Playlists"</string>
+    <string name="iptv_settings_playlists">"Wiedergabelisten"</string>
     <string name="iptv_settings_add_from_your_phone">"Vom Handy hinzufügen"</string>
     <string name="iptv_settings_scan_a_qr_code_then_paste_your_playlist">"Scanne einen QR-Code und füge dann deinen Playlist-Link, Xtream-Login oder EPG-Link auf dem Handy ein, statt ihn mit der Fernbedienung zu tippen"</string>
     <string name="iptv_settings_stalker">" (Stalker)"</string>
@@ -159,7 +159,7 @@
     <string name="iptv_settings_group_order">"Gruppenreihenfolge"</string>
     <string name="iptv_settings_how_the_group_list_is_sorted_your_order">"Wie die Gruppenliste sortiert ist. Deine Reihenfolge folgt „Gruppen neu anordnen“; alles, was du nicht verschoben hast, bleibt in Playlist-Reihenfolge."</string>
     <string name="iptv_settings_playlist_order">"Playlist-Reihenfolge"</string>
-    <string name="iptv_settings_name_a_z">"Name (A–Z)"</string>
+    <string name="iptv_settings_name_a_z">Name (A bis Z)</string>
     <string name="iptv_settings_your_order">"Deine Reihenfolge"</string>
     <string name="iptv_settings_channels_in_a_group">"Sender in einer Gruppe"</string>
     <string name="iptv_settings_channel_order">"Senderreihenfolge"</string>
@@ -403,7 +403,7 @@
     <string name="iptv_settings_your_provider_s_own_movies_and_series">"Die eigenen Filme und Serien deines Anbieters"</string>
     <string name="iptv_settings_search_from_on_demand_shows">"Suche in On Demand zeigt"</string>
     <string name="iptv_settings_streams_list">"Streamliste"</string>
-    <string name="iptv_settings_on_demand_in_streams">"On Demand in Streams"</string>
+    <string name="iptv_settings_on_demand_in_streams">On Demand bei den Quellen</string>
     <string name="iptv_settings_your_provider_s_copy_offered_with_your_addon">"Die Kopie deines Anbieters, angeboten neben den Streams deiner Addons für Filme und Episoden"</string>
     <string name="iptv_settings_on_demand_tab_position">"Position des On-Demand-Tabs"</string>
     <string name="iptv_settings_where_its_tab_goes_in_the_stream_list">"Wo sein Tab in der Streamliste steht, von links nach rechts nach „Alle“"</string>
@@ -484,7 +484,7 @@
     <string name="iptv_settings_logos_prefer_logos_from_epg">"Logos: Logos aus dem EPG bevorzugen"</string>
     <string name="iptv_settings_logos_prefer_logos_from_playlist">"Logos: Logos aus der Playlist bevorzugen"</string>
     <string name="iptv_settings_stream_format">"Streamformat: "</string>
-    <string name="iptv_settings_auto">"Auto"</string>
+    <string name="iptv_settings_auto">Automatisch</string>
     <string name="iptv_settings_as_in_playlist">"Wie in der Playlist"</string>
     <string name="iptv_settings_move_up">"Nach oben"</string>
     <string name="iptv_settings_move_down">"Nach unten"</string>
@@ -591,7 +591,7 @@
     <string name="iptv_settings_your_tv">"deinen Fernseher"</string>
     <string name="iptv_settings_xtream_login_1_s">"Xtream-Login „%1$s“"</string>
     <string name="iptv_settings_tv_guide_1_s">"TV-Programm „%1$s“"</string>
-    <string name="iptv_settings_playlist">"Playlist"</string>
+    <string name="iptv_settings_playlist">"Wiedergabeliste"</string>
     <string name="iptv_settings_1_s_guide">"Programmführer %1$s"</string>
     <string name="iptv_settings_playlist_1_s">"Playlist „%1$s“"</string>
     <string name="iptv_settings_added_1_s_it_s_loading_on_your">"%1$s hinzugefügt. Es lädt gerade auf deinem Fernseher. Du kannst noch etwas hinzufügen."</string>

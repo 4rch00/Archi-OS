@@ -10,7 +10,7 @@
     <string name="party_experimental">Watch-Partys sind experimentell und funktionieren möglicherweise nicht wie erwartet.</string>
     <string name="party_code_label">Party-Code</string>
     <string name="party_seats">%1$d von %2$d Plätzen</string>
-    <string name="party_host">Host</string>
+    <string name="party_host">Gastgeber</string>
     <string name="party_you">Du</string>
     <string name="party_status_ready">Schaut</string>
     <string name="party_status_buffering">Puffert</string>
