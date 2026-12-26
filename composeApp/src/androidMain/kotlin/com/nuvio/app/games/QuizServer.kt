@@ -143,7 +143,6 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
-                put("question", v.question)
                 put("choices", JSONArray(v.choices))
             }
             put("category", v.category)

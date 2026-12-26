@@ -321,7 +321,7 @@ internal class QuizGame(
     companion object {
         const val MAX_PLAYERS = 16
         const val MAX_NAME = 14
-        const val REVEAL_MS = 9_000L
+        const val REVEAL_MS = 7_000L
         const val READY_MS = 3_200L
         val AVATARS = listOf("🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐵", "🐯", "🐧", "🦉", "🐲", "🐨", "🐷", "🐰", "🐺", "🐻")
         const val AWAY_MS = 6_000L
