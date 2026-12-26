@@ -111,6 +111,7 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
             "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it)) }
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
+            "tone" -> value.toIntOrNull()?.takeIf { it in 0..QuizTone.entries.size }?.let { game.change(s.copy(tone = QuizTone.entries.getOrNull(it))) }
             "teams" -> game.change(s.copy(teams = value == "1"))
             "category" -> if (value.isEmpty()) game.change(s.copy(categories = emptySet())) else if (value in QuizQuestions.categories) {
                 game.change(s.copy(categories = if (value in s.categories) s.categories - value else s.categories + value))
@@ -155,6 +156,7 @@ internal class QuizServer(private val game: QuizGame, val code: String = newCode
                     put("roundsSet", v.settings.rounds)
                     put("seconds", v.settings.seconds)
                     put("level", v.settings.level)
+                    put("tone", v.settings.tone?.ordinal ?: QuizTone.entries.size)
                     put("categories", JSONArray(QuizQuestions.categories))
                     put("chosen", JSONArray(v.settings.categories))
                 }

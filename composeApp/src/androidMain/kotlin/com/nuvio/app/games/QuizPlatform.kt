@@ -140,3 +140,46 @@ internal fun QuizMusicLoop(music: QuizMusic?) {
         }
     }
 }
+
+/** Reads the host's lines aloud with the device's German voice; without one the line on the screen is enough. */
+@Composable
+internal fun rememberQuizVoice(): (String) -> Unit {
+    val context = LocalContext.current.applicationContext
+    val voice = remember(context) { DeviceVoice(context) }
+    androidx.compose.runtime.DisposableEffect(voice) { onDispose { voice.close() } }
+    return voice::say
+}
+
+private class DeviceVoice(context: android.content.Context) {
+    private var ready = false
+    private var waiting: String? = null
+    private var speech: android.speech.tts.TextToSpeech? = null
+
+    init {
+        speech = runCatching {
+            android.speech.tts.TextToSpeech(context) { status ->
+                val engine = speech
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && engine != null) {
+                    ready = runCatching { engine.setLanguage(java.util.Locale.GERMANY) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE }.getOrDefault(false)
+                    runCatching { engine.setPitch(0.82f) }
+                    waiting?.let(::say)
+                }
+                waiting = null
+            }
+        }.getOrNull()
+    }
+
+    fun say(text: String) {
+        if (!ready) {
+            waiting = text
+            return
+        }
+        runCatching { speech?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "quiz") }
+    }
+
+    fun close() {
+        ready = false
+        runCatching { speech?.shutdown() }
+        speech = null
+    }
+}
