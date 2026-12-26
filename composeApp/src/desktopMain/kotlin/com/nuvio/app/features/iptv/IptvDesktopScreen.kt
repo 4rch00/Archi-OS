@@ -378,6 +378,8 @@ fun refreshSources(ids: Set<String>) = IptvSession.refreshSources(sources.toList
 fun refresh() {
     IptvSession.refresh(sources.toList().filter { it.enabled })
 }
+/** Reads only what is not here yet: after removing a source or turning it off, that is nothing. */
+fun readMissing() = IptvSession.ensureLoaded(sources.toList().filter { it.enabled }, Long.MAX_VALUE)
 // A synced copy from another device was written here: show it.
 var syncedGuides by remember {
     mutableStateOf(IptvGuideSourceStore.load()) }
@@ -392,7 +394,7 @@ LaunchedEffect(com.nuvio.app.features.iptv.sync.LiveTvSyncLocal.appliedCount) {
         sources.clear()
         sources.addAll(freshSources)
         syncedGuides = freshGuides
-        refresh()
+        readMissing()
     }
 }
 LiveTvCloudPromptHost()
@@ -1562,7 +1564,7 @@ if (showAddonChannels) {
                 )
             }
             IptvSourceStore.save(sources)
-            refresh()
+            readMissing()
         },
         onDismiss = { showAddonChannels = false },
     )
@@ -1584,7 +1586,7 @@ onRemove = {
     val ids = gone.mapTo(HashSet()) { it.id }
     sources.removeAll { it.id in ids }
     IptvSourceStore.save(sources)
-    refresh()
+    readMissing()
 },
 onToggle = { lists, on ->
     val ids = lists.mapTo(HashSet()) { it.id }
@@ -1594,7 +1596,7 @@ onToggle = { lists, on ->
         }
     }
     IptvSourceStore.save(sources)
-    refresh()
+    readMissing()
 },
 onAdd = {
     showSources = false

@@ -1,22 +1,20 @@
-Thanks for the first feedback from game night!
+A quick one after the second game night: far fewer repeats, and somebody to laugh at you.
 
 ### Archi’s Quiz Time
-- **Three levels:** easy, medium, hard, or everything mixed.
-- **Almost twice as many questions,** now over 250. Your device remembers which ones you had, also on other evenings, so they do not come back until all others were asked.
-- **Background music** while you wait and think. It speeds up when time runs out, and you can turn it off.
-- **Settings work on the big screen again,** for everyone at the remote or mouse, as well as on the host's phone.
-- The host can end a round early on the phone.
+- **Over 1,000 questions,** four times as many as before. A round no longer asks the same kind of question twice while there are others.
+- **A host.** A showman in a velvet jacket, very fond of himself, comments on every answer with black humour. Choose nice, cheeky or merciless, or send him home.
+- **He talks,** if your device has a German voice. Otherwise you read what he says. You can turn the voice off.
 
-### Faster
-- **Windows, Sports:** finding the channels for the live games no longer blocks the page.
-- **Windows, Live TV:** the page rests while nothing changes, instead of being worked out again every second.
-- **All apps:** calmer drawing in the quiz.
+### Sports (Windows)
+- **A new, simple page:** yesterday, today and tomorrow, with what is live on top. Channels are looked up only when you open a game.
+- **Turn sports and leagues on or off,** so you only see what you follow. The statistics are gone.
+- Android TV and phone get the same page next.
 
-### Sports
-- **The right language.** A channel's language is now read from its mark ("DE:"), its group and its source ("Germany"), and only then from its name. German channels come first again.
+### Live TV (Windows)
+- **Removing a source reads nothing again.** Its channels go at once and all others stay as they are. The same when you turn a list off.
 
 ### Android TV
-- From Nuvio One 1.2.0-beta.7.6: 24/7 channels recover by themselves when they get stuck.
+- **Less storage:** on TVs with little space the caches for pictures, data and music stay much smaller.
 
 The quiz is still in German only.
 
@@ -24,7 +22,7 @@ The quiz is still in German only.
 | Device | File |
 |---|---|
 | Windows 10 or 11 | `Archi-OS-Windows-x64.msi` |
-| Android TV, Fire TV | `Archi-OS-TV-universal.apk` |
+| Android TV, Fire TV | `Archi-OS-TV-armeabi-v7a.apk` for most TVs and sticks, smallest<br>`Archi-OS-TV-universal.apk` if it does not install |
 | Android phone or tablet | `Archi-OS-Mobile-arm64-v8a.apk` (very old devices: `armeabi-v7a`) |
 
 Install it over the version you have; your settings stay.

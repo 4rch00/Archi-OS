@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -444,7 +445,7 @@ private fun Bubble(line: String, size: Int, modifier: Modifier = Modifier) {
     )
 }
 
-/** The host: a skeleton in a top hat and a golden bow tie. His jaw moves while he talks. */
+/** The host. His jaw and his eyebrow move while he talks. */
 @Composable
 private fun ShowHost(line: String, size: Int) {
     val talk = remember(line) { Animatable(0f) }
@@ -456,40 +457,70 @@ private fun ShowHost(line: String, size: Int) {
         talk.animateTo(0f, tween(150))
     }
     Canvas(Modifier.size(size.dp).popIn("host")) {
-        val u = this.size.minDimension / 100f
-        fun at(x: Float, y: Float) = Offset(x * u, y * u)
-        val bone = Color(0xFFF3EBD9)
-        val dark = Color(0xFF16130D)
         val jaw = talk.value * 5f
-        // Shoulders and collar.
-        drawRoundRect(dark, at(14f, 86f), Size(72 * u, 30 * u), androidx.compose.ui.geometry.CornerRadius(16 * u))
-        drawPath(Path().apply { moveTo(40 * u, 86 * u); lineTo(60 * u, 86 * u); lineTo(50 * u, 100 * u); close() }, bone)
-        // Jaw below, skull above it.
-        drawRoundRect(bone, at(35f, 64f + jaw), Size(30 * u, 17 * u), androidx.compose.ui.geometry.CornerRadius(7 * u))
-        drawOval(bone, at(24f, 26f), Size(52 * u, 46 * u))
-        drawRoundRect(dark, at(37f, 67f), Size(26 * u, (3f + jaw) * u), androidx.compose.ui.geometry.CornerRadius(2 * u))
-        for (i in 0..4) drawRoundRect(bone, at(38f + i * 5f, 65.5f), Size(4 * u, 4 * u), androidx.compose.ui.geometry.CornerRadius(1 * u))
-        // Eyes with a golden spark, and the nose.
-        listOf(38f, 62f).forEach { x ->
-            drawCircle(dark, 8.2f * u, at(x, 49f))
-            drawCircle(Gold, (2.2f + talk.value) * u, at(x + 1.5f, 48f))
+        scale(this.size.minDimension / 100f, pivot = Offset.Zero) {
+            HostArt.below.forEach { drawPath(it.path, it.color) }
+            drawPath(hostPath("M27 22 L73 22 L73 52 C73 62 66 ${72 + jaw} 58 ${73 + jaw} L42 ${73 + jaw} C34 ${72 + jaw} 27 62 27 52 Z"), HostArt.skin)
+            HostArt.face.forEach { drawPath(it.path, it.color) }
+            drawPath(hostPath("M38 60 L64 60 C64 ${66 + jaw} 58 ${68 + jaw} 51 ${68 + jaw} C44 ${68 + jaw} 38 ${66 + jaw} 38 60 Z"), HostArt.mouth)
+            HostArt.above.forEach { drawPath(it.path, it.color) }
+            // One raised eyebrow, and a shine on the hair.
+            drawLine(HostArt.hair, Offset(33f, 37.5f), Offset(46f, 37f), 3f, StrokeCap.Round)
+            drawLine(HostArt.hair, Offset(54f, 34f - talk.value), Offset(67f, 30.5f - talk.value * 2f), 3f, StrokeCap.Round)
+            drawPath(HostArt.shine, Color(0xFF8A6A55), style = Stroke(2.2f, cap = StrokeCap.Round))
         }
-        drawPath(Path().apply { moveTo(50 * u, 55 * u); lineTo(46.5f * u, 61 * u); lineTo(53.5f * u, 61 * u); close() }, dark)
-        // One raised eyebrow.
-        drawLine(dark, at(30f, 39f), at(44f, 41f), 2.6f * u, StrokeCap.Round)
-        drawLine(dark, at(56f, 38f), at(70f, 33f), 2.6f * u, StrokeCap.Round)
-        // Top hat with a golden band.
-        drawRoundRect(dark, at(29f, 0f), Size(42 * u, 30 * u), androidx.compose.ui.geometry.CornerRadius(5 * u))
-        drawRect(Gold, at(29f, 20f), Size(42 * u, 6 * u))
-        drawRoundRect(dark, at(17f, 26f), Size(66 * u, 6 * u), androidx.compose.ui.geometry.CornerRadius(3 * u))
-        // Bow tie.
-        val tie = Path().apply {
-            moveTo(50 * u, 88 * u); lineTo(36 * u, 81 * u); lineTo(36 * u, 95 * u); close()
-            moveTo(50 * u, 88 * u); lineTo(64 * u, 81 * u); lineTo(64 * u, 95 * u); close()
-        }
-        drawPath(tie, Gold)
-        drawCircle(Color(0xFFE09A20), 3.2f * u, at(50f, 88f))
     }
+}
+
+private fun hostPath(data: String): Path = androidx.compose.ui.graphics.vector.PathParser().parsePathString(data).toPath()
+
+/** The host: a showman in a velvet jacket who thinks a lot of himself. Drawn on a field of 100 by 100. */
+private object HostArt {
+    class Part(val path: Path, val color: Color)
+
+    val skin = Color(0xFFE8AD7E)
+    val hair = Color(0xFF2B1D16)
+    val mouth = Color(0xFF4A1218)
+    private val shade = Color(0xFFC98A5E)
+    private val lapel = Color(0xFF2A0A13)
+
+    private fun part(color: Color, data: String) = Part(hostPath(data), color)
+    private fun oval(color: Color, x: Float, y: Float, rx: Float, ry: Float) =
+        Part(Path().apply { addOval(androidx.compose.ui.geometry.Rect(x - rx, y - ry, x + rx, y + ry)) }, color)
+
+    val shine = hostPath("M38 17 C46 12 58 12 66 19")
+
+    /** Jacket, shirt, neck and ears. */
+    val below = listOf(
+        part(Color(0xFF7A1730), "M4 100 C4 84 14 80 36 76 L64 76 C86 80 96 84 96 100 Z"),
+        part(Color(0xFFF7F3E8), "M37 75 L63 75 L50 100 Z"),
+        part(lapel, "M37 75 L30 82 L38 86 L48 100 L50 100 L40 78 Z"),
+        part(lapel, "M63 75 L70 82 L62 86 L52 100 L50 100 L60 78 Z"),
+        part(shade, "M41 62 L59 62 L61 78 L50 84 L39 78 Z"),
+        oval(Color(0xFFD99A6C), 26.5f, 45f, 4f, 6f),
+        oval(Color(0xFFD99A6C), 73.5f, 45f, 4f, 6f),
+    )
+
+    /** Hair, eyes and nose. */
+    val face = listOf(
+        part(hair, "M25 44 C22 22 32 8 54 8 C72 8 79 22 75 44 L71 44 L71 34 C70 27 66 25 60 25 C50 26 42 24 36 21 C33 26 30 30 29 36 L29 44 Z"),
+        oval(Color.White, 40f, 44f, 6f, 4.6f),
+        oval(Color.White, 60f, 44f, 6f, 4.6f),
+        oval(hair, 42f, 44.6f, 2.7f, 2.7f),
+        oval(hair, 62f, 44.6f, 2.7f, 2.7f),
+        part(shade, "M33.5 43.5 C34 38 46 38 46.5 43.5 Z"),
+        part(shade, "M53.5 42.5 C54 38 66 38 66.5 42.5 Z"),
+        part(shade, "M50 44 L46 54 L54 54 Z"),
+    )
+
+    /** Teeth with a golden one, moustache and bow tie. */
+    val above = listOf(
+        part(Color.White, "M39.5 60 L62.5 60 L61 63.6 L41 63.6 Z"),
+        part(Gold, "M54 60 L58 60 L58 63.6 L54 63.6 Z"),
+        part(hair, "M50 56 C44 53 38 57 32 62 C40 63 46 62 50 59.5 C54 62 60 63 68 62 C62 57 56 53 50 56 Z"),
+        part(Gold, "M50 80 L37 74 L37 87 Z M50 80 L63 74 L63 87 Z"),
+        oval(Color(0xFFE09A20), 50f, 80.5f, 3f, 3f),
+    )
 }
 
 /* ---------------------------------------------------------------- lobby */

@@ -50,7 +50,7 @@ Archi OS installs next to Nuvio One, so you can keep both.
 Scan the code and play. Nobody has to install anything, and iPhones can join too.
 
 Up to 16 people, everyone for themselves or in two teams<br>
-Over 250 questions in 10 categories and three levels, with bonus points for speed and for a streak<br>
+Over 1,000 questions in 10 categories and three levels, with bonus points for speed and for a streak<br>
 One of you is the host and sets everything up on the phone<br>
 If a phone drops out, the game waits, and everyone keeps their place and points
 

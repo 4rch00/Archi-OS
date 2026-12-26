@@ -81,4 +81,49 @@ class IptvSessionTest {
             dir.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun removingASourceReadsNothingAgain() = runBlocking {
+        val dir = Files.createTempDirectory("nuvio-iptv-removed-")
+        System.setProperty("nuvio.iptv.storageDir", dir.toString())
+        suspend fun loaded() = withTimeout(20_000) { while (IptvSession.loading || !IptvSession.hasData) delay(30) }
+        fun names() = IptvSession.guide.channels.map { it.name }.toSet()
+        fun list(id: String, name: String): IptvSource {
+            val file = dir.resolve("$id.m3u")
+            Files.writeString(file, "#EXTM3U
+#EXTINF:-1 group-title="G",$name
+http://example.com/$id.m3u8
+")
+            return IptvSource(id, id, file.toUri().toString())
+        }
+        try {
+            val a = list("a", "One")
+            val b = list("b", "Two")
+            val c = list("c", "Three")
+            IptvSourceStore.save(listOf(a, b, c))
+            IptvSession.invalidate()
+            IptvSession.refresh(listOf(a, b, c))
+            loaded()
+            assertEquals(setOf("One", "Two", "Three"), names())
+
+            // The others would show their new content if they were read again.
+            list("a", "One, newer")
+            IptvSourceStore.save(listOf(a, c))
+            assertEquals(setOf("One", "Three"), names())
+            assertTrue(IptvSession.hasData && !IptvSession.loading)
+            IptvSession.ensureLoaded(listOf(a, c), Long.MAX_VALUE)
+            assertTrue(!IptvSession.loading, "removing a source started a load")
+
+            // Removed while the lists are being read: that load goes on and leaves it out.
+            IptvSession.refresh(listOf(a, c))
+            IptvSourceStore.save(listOf(a))
+            IptvSession.ensureLoaded(listOf(a), Long.MAX_VALUE)
+            loaded()
+            assertEquals(setOf("One, newer"), names())
+        } finally {
+            IptvSession.invalidate()
+            System.clearProperty("nuvio.iptv.storageDir")
+            dir.toFile().deleteRecursively()
+        }
+    }
 }
