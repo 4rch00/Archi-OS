@@ -14,6 +14,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
+import com.nuvio.app.core.ui.graphiteBackdrop
 import com.nuvio.app.features.sports.EventPageData
 import com.nuvio.app.features.sports.EventPane
 import com.nuvio.app.features.sports.SportsEvent
@@ -77,7 +78,7 @@ class LiveTvPreviewTest {
         val scene = ImageComposeScene(width, height, Density(1f), coroutineContext = coroutineContext + Job(coroutineContext.job)) {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) { content() }
+                    Box(Modifier.fillMaxSize().graphiteBackdrop()) { content() }
                 }
             }
         }

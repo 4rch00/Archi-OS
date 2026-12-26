@@ -83,7 +83,7 @@ internal fun epgSlotState(program: EpgProgram, now: Long): EpgSlotState = when {
 
 /** Background per state: past recedes into the panel, live is emphasised, future is neutral. */
 private fun EpgSlotState.background(): Brush = when (this) {
-    EpgSlotState.PAST -> Brush.linearGradient(listOf(Color(0xFF0C0C11), Color(0xFF0A0A0E)))
+    EpgSlotState.PAST -> Brush.linearGradient(listOf(Color(0x0AFFFFFF), Color(0x05FFFFFF)))
     EpgSlotState.LIVE -> Brush.linearGradient(
         listOf(IptvAccent.copy(alpha = 0.20f), IptvAccent.copy(alpha = 0.06f)),
     )
@@ -305,7 +305,7 @@ private fun EpgChannelCell(
                 when {
                     selected -> Color(0xFF20202C)
                     hovered -> Color(0xFF16161E)
-                    else -> Color(0xFF0B0B0F)
+                    else -> Color(0x26000000)
                 },
             )
             .then(
@@ -510,7 +510,7 @@ internal fun EpgTimeRuler(
     val totalWidth = with(density) { geometry.totalWidthPx.toDp() }
     val nowPx = geometry.xOf(now)
 
-    Row(Modifier.fillMaxWidth().height(EpgLiveLayout.RulerRowHeight).background(Color(0xFF0B0B0F))) {
+    Row(Modifier.fillMaxWidth().height(EpgLiveLayout.RulerRowHeight).background(Color(0x40000000))) {
         Row(
             Modifier.width(channelColumnWidth).fillMaxHeight().padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,

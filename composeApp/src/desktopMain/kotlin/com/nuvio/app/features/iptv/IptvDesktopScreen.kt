@@ -93,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.graphiteBackdrop
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.secondaryClickAt
@@ -885,7 +886,7 @@ if (playerFullscreen && multiFull != null) {
     }
 return
 }
-Surface(color = IptvBackground, contentColor = IptvText) {
+Surface(Modifier.fillMaxSize().graphiteBackdrop(), color = Color.Transparent, contentColor = IptvText) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Column(
         Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp).pointerInput(Unit) {
@@ -1627,7 +1628,7 @@ onSettings: () -> Unit,) {
     "series" to "Series",
     "recordings" to "Recordings",
     )
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFF050507))) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0x33000000))) {
         val headerWidth = maxWidth
         // Five tabs fit beside the search field; the Calendar moved to its own section.
         val compactHeader = headerWidth < 1440.dp
@@ -2441,7 +2442,7 @@ player: @Composable (Modifier) -> Unit,) {
     Column(
     Modifier.fillMaxWidth()
     .clip(RoundedCornerShape(16.dp))
-    .background(Color(0xFF0B0B0F))
+    .background(Color(0x14FFFFFF))
     .border(1.dp, IptvBorderSoft, RoundedCornerShape(16.dp)),
     ) {
         Row(

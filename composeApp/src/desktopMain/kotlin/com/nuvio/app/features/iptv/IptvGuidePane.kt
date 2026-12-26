@@ -141,7 +141,7 @@ internal fun IptvGuidePane(
             }
 
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xFF0B0B0F))) {
+                Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0x40000000))) {
                     Row(
                         Modifier.width(guideChannelColumn).fillMaxHeight().padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +318,7 @@ private fun GuideRow(
     ) {
         Row(
             Modifier.width(guideChannelColumn).fillMaxHeight()
-                .background(if (selected) Color(0xFF15151D) else Color(0xFF0B0B0F))
+                .background(if (selected) Color(0xFF15151D) else Color(0x26000000))
                 .clickable(onClick = onSelect)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

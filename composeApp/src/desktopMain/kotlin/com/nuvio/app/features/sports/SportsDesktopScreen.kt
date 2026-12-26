@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.graphiteBackdrop
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
@@ -114,7 +115,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val SportsBackground: Color get() = SectionPalette.background
 private val SportsPanel: Color get() = SectionPalette.surface
 private val SportsPanelRaised: Color get() = SectionPalette.raised
 private val SportsBorder: Color get() = SectionPalette.border
@@ -411,7 +411,7 @@ internal fun SportsDesktopScreen(
 
     val multi = multiview
     Box(Modifier.fillMaxSize().onGloballyPositioned { sportsRootBounds = it.boundsInRoot() }) {
-    Surface(color = SportsBackground, contentColor = Color.White) {
+    Surface(Modifier.fillMaxSize().graphiteBackdrop(), color = Color.Transparent, contentColor = Color.White) {
         Column(Modifier.fillMaxSize().padding(top = topChromePadding ?: 0.dp)) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 if (multi != null) {
@@ -837,7 +837,7 @@ private fun SportsRail(
     onListings: () -> Unit,
     onBack: () -> Unit,
 ) {
-    Column(Modifier.width(224.dp).fillMaxHeight().background(Color(0xFF0A0A0E))) {
+    Column(Modifier.width(224.dp).fillMaxHeight().background(Color(0x2E000000))) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -933,7 +933,7 @@ private fun SportsTopBar(
     onBack: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF050507))
+        Modifier.fillMaxWidth().height(64.dp).background(Color(0x33000000))
             .padding(start = 12.dp, end = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1599,7 +1599,7 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
 @Composable
 private fun SportsSearchBar(query: String, onQuery: (String) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFF08080C)).padding(horizontal = 24.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().background(Color(0x33000000)).padding(horizontal = 24.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

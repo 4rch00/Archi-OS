@@ -13,6 +13,7 @@ A quick one after the second game night: far fewer repeats, and somebody to laug
 - Android TV and phone get the same page next.
 
 ### Live TV
+- **No more plain black.** Live TV and Sports stand on soft graphite with a quiet light (Windows and phone).
 - **A stop button in the player** next to play and pause, on all three apps.
 - **Windows: removing a source reads nothing again.** Its channels go at once and all others stay as they are. The same when you turn a list off.
 

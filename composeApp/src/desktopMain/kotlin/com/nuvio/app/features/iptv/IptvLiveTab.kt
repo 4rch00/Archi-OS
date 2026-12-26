@@ -1100,7 +1100,6 @@ private fun EpgToolbar(
     var expanded by remember { mutableStateOf(false) }
     var dayExpanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().height(40.dp).background(IptvSidebar)) {
-        Spacer(Modifier.width(channelColumnWidth).fillMaxHeight().background(IptvSidebar))
         Row(
             Modifier.fillMaxWidth().padding(start = channelColumnWidth, end = 12.dp).fillMaxHeight(),
             verticalAlignment = Alignment.CenterVertically,

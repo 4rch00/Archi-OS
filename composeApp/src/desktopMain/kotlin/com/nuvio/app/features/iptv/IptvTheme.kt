@@ -5,7 +5,8 @@ import com.nuvio.app.core.ui.SectionPalette
 import androidx.compose.ui.graphics.Color
 
 internal val IptvBackground: Color get() = SectionPalette.background
-internal val IptvSidebar: Color get() = SectionPalette.background
+/** Clear: the page behind it shows through. */
+internal val IptvSidebar: Color = Color(0x2E000000)
 internal val IptvPanel: Color get() = SectionPalette.surface
 internal val IptvRaised: Color get() = SectionPalette.raised
 internal val IptvBorder: Color get() = SectionPalette.border
