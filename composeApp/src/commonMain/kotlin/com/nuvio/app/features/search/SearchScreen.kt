@@ -164,7 +164,7 @@ fun SearchScreen(
             lastRequestedQuery = null
             SearchRepository.clear()
         } else {
-            delay(350)
+            delay(200)
             lastRequestedQuery = normalizedQuery
             SearchRepository.search(
                 query = normalizedQuery,
@@ -367,7 +367,8 @@ fun SearchScreen(
                     val normalizedQuery = query.trim()
                     val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
                     when {
-                        isWaitingForSearch -> {
+                        // What was found before stays while somebody goes on typing.
+                    isWaitingForSearch && uiState.sections.isEmpty() -> {
                             items(2) {
                                 HomeSkeletonRow(
                                     modifier = Modifier.padding(horizontal = homeSectionPadding),

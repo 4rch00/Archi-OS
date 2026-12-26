@@ -167,7 +167,7 @@ object SearchRepository {
         }
 
         activeJob?.cancel()
-        _uiState.value = SearchUiState(isLoading = true)
+        _uiState.value = SearchUiState(isLoading = true, sections = _uiState.value.sections)
 
         activeJob = scope.launch {
             // First what was meant, then other spellings, at last the plain text with its number.
@@ -234,7 +234,9 @@ object SearchRepository {
         val answers = Channel<Pair<Int, Result<List<MetaPreview>>>>(Channel.UNLIMITED)
         loaders.forEachIndexed { index, load ->
             launch {
-                val answer = runCatching { load() }
+                val answer = runCatching {
+                    withTimeoutOrNull(LOOK_UP_TIMEOUT_MS) { load() } ?: error("timeout")
+                }
                 (answer.exceptionOrNull() as? CancellationException)?.let { throw it }
                 answers.send(index to answer)
             }
