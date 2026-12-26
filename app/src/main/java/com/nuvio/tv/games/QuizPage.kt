@@ -81,7 +81,7 @@ function ask(s){
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
   b.onclick=()=>{if(picked>=0)return;picked=n;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
    post('answer',{id,round:s.round,choice:n}).catch(()=>{})};g.append(b)});
- show(el('h2',s.question),g,s.leader?duo(btn('Pause',()=>act('pause'),'link'),stop()):'')}
+ show(el('p','Die Frage steht auf dem großen Bildschirm.'),g,s.leader?duo(btn('Pause',()=>act('pause'),'link'),stop()):'')}
 function draw(s){
  if(editing)return;
  if(!s.known){
