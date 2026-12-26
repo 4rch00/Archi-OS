@@ -406,7 +406,8 @@ private fun QuizHostTalk(room: QuizRoom) {
             }
             QuizPhase.REVEAL -> {
                 delay(700)
-                say(room.master.afterQuestion(before?.withoutNewPoints(), room.view, tone))
+                val line = room.master.afterQuestion(before?.withoutNewPoints(), room.view, tone)
+                say(if (line != null && room.view.nobodyKnew) "$line Schaut aufs Handy, ich habe jedem geschrieben." else line)
             }
             QuizPhase.END -> {
                 delay(2_200)
@@ -797,7 +798,7 @@ private fun Answer(view: QuizView, index: Int, text: String, revealed: Boolean, 
 /** The game goes on by itself: how long until it does. */
 @Composable
 private fun NextIn(view: QuizView, rounds: Int, modifier: Modifier) {
-    var left by remember(view.round) { mutableStateOf(QuizGame.REVEAL_MS) }
+    var left by remember(view.round) { mutableStateOf(view.revealMs) }
     LaunchedEffect(view.endsAt) {
         while (true) {
             left = view.left(System.currentTimeMillis())
@@ -809,7 +810,7 @@ private fun NextIn(view: QuizView, rounds: Int, modifier: Modifier) {
         Canvas(Modifier.weight(1f).height(8.dp)) {
             val corner = androidx.compose.ui.geometry.CornerRadius(this.size.height / 2)
             drawRoundRect(Raised, cornerRadius = corner)
-            drawRoundRect(Gold, size = Size(this.size.width * (left / QuizGame.REVEAL_MS.toFloat()).coerceIn(0f, 1f), this.size.height), cornerRadius = corner)
+            drawRoundRect(Gold, size = Size(this.size.width * (left / view.revealMs.toFloat()).coerceIn(0f, 1f), this.size.height), cornerRadius = corner)
         }
     }
 }

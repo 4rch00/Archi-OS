@@ -45,7 +45,7 @@ class QuizTest {
         game.tick()
         assertEquals(QuizPhase.REVEAL, game.view.phase)
         assertEquals(listOf(1000, 750, 0), game.view.players.map { it.score })
-        time += QuizGame.REVEAL_MS
+        time += game.view.revealMs
         game.tick()
         assertEquals(1, game.view.round)
     }
@@ -249,6 +249,10 @@ class QuizTest {
         val people = listOf(QuizPlayer("1", "Anna", 0, 1000, 1000, 1, 1, 1), QuizPlayer("2", "Ben", 1, 0, 0, 2), QuizPlayer("3", "Mia", 0, 0, 0, null))
         val over = QuizView(QuizPhase.REVEAL, players = people, choices = listOf("a", "b", "c", "d"), rightChoice = 1, question = "?")
         assertTrue("Anna" in master.afterQuestion(over.withoutNewPoints(), over, QuizTone.CHEEKY)!!)
+        // Everyone wrong: each phone gets a line of its own.
+        val none = over.copy(players = people.map { it.copy(choice = 2) })
+        QuizTone.entries.forEach { tone -> assertEquals(3, master.remarks(none, tone).values.toSet().size) }
+        assertTrue(none.nobodyKnew && !over.nobodyKnew)
         // Nobody is left to talk about.
         assertNull(master.afterQuestion(null, over.copy(players = emptyList()), QuizTone.NICE))
     }

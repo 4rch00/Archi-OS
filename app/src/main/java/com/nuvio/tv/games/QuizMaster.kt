@@ -5,8 +5,8 @@ import kotlin.random.Random
 /** How the show's host talks. */
 internal enum class QuizTone(val label: String) { NICE("Brav"), CHEEKY("Frech"), MERCILESS("Gnadenlos") }
 
-/** What the host reacts to. */
-internal enum class QuizMoment { JOIN, START, LAST_QUESTION, ALL_RIGHT, ALL_WRONG, ONLY_ONE_RIGHT, WRONG, SLOW, STREAK, NEW_LEADER, LAST_PLACE, PAUSE, BACK, WINNER, LOSER }
+/** What the host reacts to. PERSONAL goes to one phone only. */
+internal enum class QuizMoment { JOIN, START, LAST_QUESTION, ALL_RIGHT, ALL_WRONG, ONLY_ONE_RIGHT, WRONG, SLOW, STREAK, PRAISE, PERSONAL, NEW_LEADER, LAST_PLACE, PAUSE, BACK, WINNER, LOSER }
 
 /**
  * The host's lines. He teases about answers, speed and places in the table, never about looks,
@@ -23,6 +23,16 @@ internal class QuizMaster(private val random: Random = Random.Default) {
         lately += chosen
         while (lately.size > 40) lately.removeFirst()
         return chosen.replace("{a}", a).replace("{b}", b).replace("{r}", right)
+    }
+
+    /**
+     * What single phones get to read: when everyone was wrong, each one something of their own;
+     * otherwise now and then a dubious compliment for a right answer.
+     */
+    fun remarks(view: QuizView, tone: QuizTone): Map<String, String> {
+        val people = view.players.filter { !it.out }
+        if (view.nobodyKnew) return people.associate { it.id to line(QuizMoment.PERSONAL, tone, it.name) }
+        return people.filter { it.choice == view.rightChoice && random.nextInt(3) == 0 }.associate { it.id to line(QuizMoment.PRAISE, tone, it.name) }
     }
 
     /** What is worth saying about a question that was just answered; the rarest thing wins. */
@@ -47,6 +57,8 @@ internal class QuizMaster(private val random: Random = Random.Default) {
         }
         val (moment, name) = when {
             options.isNotEmpty() -> options[random.nextInt(options.size)]
+            // Now and then a kind word, or what he takes for one.
+            hit.isNotEmpty() && random.nextInt(3) == 0 -> QuizMoment.PRAISE to one(hit)
             slow.isNotEmpty() && random.nextBoolean() -> QuizMoment.SLOW to one(slow)
             missed.isNotEmpty() && (last !in missed || random.nextInt(3) > 0) -> QuizMoment.WRONG to one(missed)
             people.size > 2 && view.round >= 2 -> QuizMoment.LAST_PLACE to last.name
@@ -68,6 +80,22 @@ internal class QuizMaster(private val random: Random = Random.Default) {
                 QuizMoment.ONLY_ONE_RIGHT to listOf("Nur {a} wusste es. Bravo!", "{a} ganz allein, stark!"),
                 QuizMoment.WRONG to listOf("Knapp daneben, {a}!", "Kopf hoch, {a}, das wird noch.", "Guter Versuch, {a}."),
                 QuizMoment.SLOW to listOf("{a}, beim nächsten Mal einfach trauen!", "Die Zeit war zu kurz, {a}."),
+                QuizMoment.PRAISE to listOf(
+                    "{a}, das war stark!",
+                    "Bravo, {a}! Genau so.",
+                    "{a} weiß Bescheid. Respekt!",
+                    "Sehr schön, {a}, weiter so!",
+                ),
+                QuizMoment.PERSONAL to listOf(
+                    "Beim nächsten Mal klappt es bestimmt!",
+                    "Mutig geantwortet, das zählt auch.",
+                    "Niemand weiß alles. Heute gilt das für alle hier.",
+                    "Kopf hoch, die Punkte laufen nicht weg.",
+                    "Fast! Also fast fast.",
+                    "Aus Fehlern lernt man. Du bist auf einem guten Weg.",
+                    "Das war eine gemeine Frage, ehrlich.",
+                    "Du hast sehr elegant danebengetippt.",
+                ),
                 QuizMoment.STREAK to listOf("{a} hat einen richtigen Lauf!", "{a} ist nicht zu stoppen!"),
                 QuizMoment.NEW_LEADER to listOf("{a} übernimmt die Führung!", "Wechsel an der Spitze: {a}!"),
                 QuizMoment.LAST_PLACE to listOf("{a}, noch ist alles drin!", "{a} holt gleich auf, das spüre ich."),
@@ -107,6 +135,33 @@ internal class QuizMaster(private val random: Random = Random.Default) {
                 QuizMoment.SLOW to listOf(
                     "{a} denkt noch. Wir schicken dann eine Karte.", "{a}, das Handy war das Ding in deiner Hand.", "Zeit um. {a} auch.",
                     "{a} hat sicherheitshalber gar nichts gesagt. Klug.",
+                ),
+                QuizMoment.PRAISE to listOf(
+                    "{a} richtig. Auch ein blindes Huhn trinkt mal einen Korn.",
+                    "Gut gemacht, {a}. Schreib es auf, sonst glaubt es dir keiner.",
+                    "{a} wusste es wirklich. Ich muss mich kurz setzen.",
+                    "Respekt, {a}. Ganz kleiner, aber immerhin.",
+                    "Richtig, {a}. Und jetzt nicht übermütig werden, wir kennen dich.",
+                    "{a}, das war klug. Ist alles in Ordnung bei dir?",
+                    "Schau an, {a}. Unter der Frisur wohnt ja doch jemand.",
+                ),
+                QuizMoment.PERSONAL to listOf(
+                    "Dein Bauchgefühl hat Hausverbot.",
+                    "Du hast nicht geraten, du hast gewürfelt. Und verloren.",
+                    "Wenn Raten ein Sport wäre, wärst du verletzt.",
+                    "Dein Wissen ist im Flugmodus.",
+                    "Das WLAN ist stark. Die Verbindung nach oben eher nicht.",
+                    "Du bist der Grund, warum es Antwortmöglichkeiten gibt.",
+                    "Vier Antworten, und du findest zielsicher den Müll.",
+                    "Dein Joker wäre auch falsch gelegen.",
+                    "Google kennt dich schon mit Vornamen, oder?",
+                    "Für diese Antwort gibt es einen Pokal. Aus Pappe.",
+                    "Ich hätte dir helfen können. War mir aber zu lustig.",
+                    "Dein Daumen war schnell. Der Rest kommt nach.",
+                    "Du verwechselst Selbstbewusstsein mit Wissen. Passiert.",
+                    "Schule war bei dir eher so ein Treffpunkt, gell?",
+                    "Falsch, aber mit Haltung. Fast schon Kunst.",
+                    "Nicht weinen. Das Display ist teuer.",
                 ),
                 QuizMoment.STREAK to listOf(
                     "{a} hat einen Lauf. Jemand sollte das Licht ausschalten.", "Schon wieder {a}. Langsam wird es unsympathisch.", "{a} hört einfach nicht auf. Hat {a} kein Zuhause?",
@@ -155,6 +210,33 @@ internal class QuizMaster(private val random: Random = Random.Default) {
                 ),
                 QuizMoment.SLOW to listOf(
                     "{a}, wir haben den Puls gefühlt. Nichts.", "{a} antwortet nicht. Todeszeitpunkt notiert.", "{a} wollte noch etwas sagen. Das wollten viele.", "Langsamer als {a} ist nur die Post aus dem Jenseits.",
+                ),
+                QuizMoment.PRAISE to listOf(
+                    "{a} richtig. Der Leichenbeschauer spricht von einem Wunder.",
+                    "Richtig, {a}. Auch eine kaputte Uhr hat ihre zwei Minuten.",
+                    "{a}, sehr gut. Damit hast du dein Wissen für dieses Jahr verbraucht.",
+                    "Applaus für {a}. Leise bitte, wir wollen niemanden ermutigen.",
+                    "{a} lag richtig. Ich nehme eine Beleidigung zurück. Eine.",
+                    "Stark, {a}. Das kommt in die Grabrede, da ist noch viel Platz.",
+                    "{a} glänzt. Bei dieser Dunkelheit reicht dafür ein Streichholz.",
+                ),
+                QuizMoment.PERSONAL to listOf(
+                    "Dein Wissen ruht in Frieden. Es war ein kurzes Leben.",
+                    "Ich habe Grabsteine gesehen, die mehr zu sagen hatten.",
+                    "Deine Gehirnzellen haben Fahrgemeinschaft. Zu zweit.",
+                    "Wäre Ahnungslosigkeit eine Religion, du wärst der Papst.",
+                    "Du hast 25 Prozent Chance und machst null daraus. Das ist Talent.",
+                    "Dein letzter kluger Gedanke wird übrigens vermisst gemeldet.",
+                    "Selbst die Autokorrektur hat bei dir aufgegeben.",
+                    "Man sagt, jeder kann irgendetwas. Wir suchen bei dir weiter.",
+                    "Diese Antwort wird obduziert.",
+                    "Deine Lehrer hatten recht. Alle.",
+                    "Das Licht brennt, aber der Vermieter hat schon gekündigt.",
+                    "Du bist nicht dumm. Du hast nur Pech beim Denken.",
+                    "Schweigen wäre Gold gewesen. Das hier ist Sondermüll.",
+                    "Mit dir im Team verliert man sogar gegen sich selbst.",
+                    "Die gute Nachricht: Tiefer geht es nicht. Die schlechte: Du hast einen Spaten.",
+                    "Für diese Antwort entschuldigt sich sogar dein Handy.",
                 ),
                 QuizMoment.STREAK to listOf(
                     "{a} trifft schon wieder. Kein Freundeskreis, aber viel Wissen.", "{a} räumt ab. Die anderen werden später abgeholt.", "Noch eine richtige für {a}. So klingt ein einsames Hobby.",

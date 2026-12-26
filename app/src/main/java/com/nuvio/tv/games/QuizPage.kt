@@ -23,7 +23,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 .man{display:flex;align-items:center;gap:8px;text-align:left;background:#17140ecc;border-radius:14px;padding:8px 12px;font-weight:700}.man span{flex:1;overflow-wrap:anywhere}.man button{background:#2a251b;font-size:14px;padding:9px 11px;border-radius:10px}.man.off{opacity:.5}
 .main{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05;font-size:19px;padding:17px}
 .duo{display:flex;justify-content:center;gap:10px}
-.tip{color:#f4f4f6;font-weight:600}.rules{background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.rules h3{margin:0 0 6px}.rules p{margin:6px 0;font-size:15px}
+.tip{color:#f4f4f6;font-weight:600}.say{background:#f7f3e8;color:#241a05;font-weight:700;font-size:19px;border-radius:18px;padding:14px 18px;text-wrap:balance}.rules{background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.rules h3{margin:0 0 6px}.rules p{margin:6px 0;font-size:15px}
 .link{background:none;color:#ffc857;font-size:16px}
 .g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:430px}
 .g button{font-size:18px;min-height:110px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
@@ -103,7 +103,7 @@ function draw(s){
  else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+' von '+s.rounds),el('h1',s.category,'gold pop'),el('p',s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK,'tip'));
  else if(s.phase==='QUESTION')ask(s);
  else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':'😬'),'big pop'),el('h1',ok?'Richtig! +'+s.gained:(s.choice<0?'Zu langsam':'Leider falsch')),
-  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),stop()]:[]))}
+  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),stop()]:[]))}
  else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}
 async function tick(){
  try{const r=await fetch(base+'/state?id='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok)throw 0;draw(await r.json());fails=0}
