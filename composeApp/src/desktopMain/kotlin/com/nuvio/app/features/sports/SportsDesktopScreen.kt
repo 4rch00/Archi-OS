@@ -2927,7 +2927,7 @@ private fun FixSportsChannelDialog(
 }
 
 @Composable
-private fun EventPane(
+internal fun EventPane(
     data: EventPageData?,
     loading: Boolean,
     hideScores: Boolean,

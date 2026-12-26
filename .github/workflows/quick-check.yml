@@ -1,0 +1,52 @@
+name: Quick check
+
+# Compiles the desktop app, runs the Live TV and Sports tests and draws the pages with made-up
+# channels, without building an installer.
+on:
+  push:
+    branches: [my-nuvio]
+    paths: ['composeApp/src/**', '.github/workflows/quick-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests and pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux build dependencies
+        run: bash ./scripts/linux/install-desktop-build-dependencies.sh fakeroot
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Test
+        run: |
+          touch local.properties
+          chmod +x gradlew
+          xvfb-run -a ./gradlew :composeApp:desktopTest \
+            --tests "com.nuvio.app.features.iptv.*" --tests "com.nuvio.app.features.sports.*" \
+            --continue --no-configuration-cache --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: previews
+          path: |
+            composeApp/build/previews/*.png
+            composeApp/build/reports/tests/desktopTest/**
+          if-no-files-found: warn
+          retention-days: 5

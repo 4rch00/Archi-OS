@@ -1,0 +1,127 @@
+package com.nuvio.app.features.iptv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import com.nuvio.app.features.sports.EventPageData
+import com.nuvio.app.features.sports.EventPane
+import com.nuvio.app.features.sports.SportsEvent
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Draws the Live TV pages with made-up channels, so a change can be looked at without installing the
+ * app. The pictures end up in composeApp/build/previews.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+class LiveTvPreviewTest {
+    @BeforeTest
+    fun setUp() {
+        System.setProperty("nuvio.iptv.storageDir", Files.createTempDirectory("live-preview").toString())
+    }
+
+    private val now = 1_798_290_000_000L
+    private val names = listOf(
+        "Channel One HD", "Nature World", "City News 24", "Movie House", "Sport Live 1 HD", "Sport Live 2 HD",
+        "Kids Corner", "Music Box", "History Today", "Travel & Food", "Late Night Cinema with a rather long name", "Science Hour",
+    )
+    private val channels = names.mapIndexed { i, name ->
+        LiveChannel(
+            "pl1:$i", "pl1", "My list", name, "id$i", name, null, if (i in 4..5) "Sports" else "German", i + 1,
+            "http://example.invalid/$i", emptyMap(), null, null,
+        )
+    }
+    private val programs = channels.take(10).associate {
+        it.key to listOf(
+            EpgProgram(now - 1_500_000, now + 1_200_000, if (it.group == "Sports") "Football: Red Town vs Blue City" else "The evening programme"),
+            EpgProgram(now + 1_200_000, now + 4_800_000, "What comes next"),
+        )
+    }
+    private val rail = listOf(
+        PlaylistRailItem.BuiltIn("Favorites", 6), PlaylistRailItem.BuiltIn("Recent", 4), PlaylistRailItem.BuiltIn("All", 12),
+        PlaylistRailItem.Playlist("pl1", "My list", 12, false),
+        PlaylistRailItem.Category("pl1", "German", 10), PlaylistRailItem.Category("pl1", "Sports", 2),
+        PlaylistRailItem.Playlist("pl2", "Portal", 840, false),
+        PlaylistRailItem.Category("pl2", "News", 40), PlaylistRailItem.Category("pl2", "Movies", 800),
+        PlaylistRailItem.Playlist("ad", "Add-on list", 25, false), PlaylistRailItem.Category("ad", "Mixed", 25),
+    )
+
+    private fun draw(name: String, width: Int = 1600, height: Int = 900, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene(width, height, Density(1f)) {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                CompositionLocalProvider(LocalContentColor provides Color.White) {
+                    Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D))) { content() }
+                }
+            }
+        }
+        try {
+            // Some frames, so effects and animations are done.
+            repeat(30) {
+                scene.render(it * 50_000_000L)
+                Thread.sleep(15)
+            }
+            val png = scene.render(2_000_000_000L).encodeToData()!!.bytes
+            val file = File("build/previews/$name.png")
+            file.parentFile.mkdirs()
+            file.writeBytes(png)
+            assertTrue(png.size > 5_000)
+        } finally {
+            scene.close()
+        }
+    }
+
+    private fun live(name: String, group: String, settings: IptvSettings = IptvSettings(), search: String = "", height: Int = 900) =
+        draw(name, height = height) {
+            IptvLiveTab(
+                channels = channels, programs = programs, railItems = rail, selectedGroup = group,
+                selectedChannel = channels[4], selectedMovie = null, onDemand = false,
+                currentProgram = programs.getValue("pl1:4")[0], nextProgram = programs.getValue("pl1:4")[1],
+                now = now, favorites = setOf("pl1:0", "pl1:4"), timeFormat = { "20:15" }, settings = settings,
+                sourceKinds = mapOf("pl1" to "m3u", "pl2" to "stalker", "ad" to "addon"), loading = false, search = search,
+                recording = false, recordedSeconds = 0, recordingError = null, recordingIsHls = false, playbackError = null,
+                onClearSearch = {}, onSettings = {}, onAddSource = {}, onAddonChannels = {}, onSelectChannel = {},
+                onPlayChannel = {}, onToggleFavorite = {}, onEditFavorites = {}, onSelectGroup = {}, onRenameGroup = { _, _ -> },
+                onMoveGroup = { _, _ -> }, onManageSources = {}, onStopRecording = {}, onStartRecording = {}, onRecordOnce = {},
+                onRecordSeries = {}, onScheduleProgram = { _, _ -> }, onWatchFromStart = {}, onReplay = { _, _ -> }, livePlaying = true,
+            ) { modifier -> Box(modifier.background(Color(0xFF1D3A4A))) }
+        }
+
+    @Test fun channelList() = live("live-channels", "Favorites")
+    @Test fun channelListLarge() = live("live-channels-large", "Favorites", IptvSettings(channelListSize = "large"))
+    @Test fun startPage() = live("live-start", "All")
+    @Test fun withInfoAndGuide() = live("live-info-guide", "Favorites", IptvSettings(showLiveInfo = true, showLiveGuide = true, channelListSize = "small"))
+
+    @Test
+    fun favoritesEditor() = draw("favorites-editor") {
+        IptvFavoritesDialog(channels, listOf("German", "Sports"), emptyMap(), channels.take(6), {}, {})
+    }
+
+    @Test
+    fun gamePage() = draw("sports-game") {
+        EventPane(
+            data = EventPageData(
+                SportsEvent(
+                    "e1", leagueName = "Test League", title = "Red Town vs Blue City", homeTeam = "Red Town", awayTeam = "Blue City",
+                    homeColor = "B3202A", awayColor = "1F4FA8", homeScore = 2, awayScore = 1, status = "63'", state = "in", venue = "Test Park",
+                ),
+            ),
+            loading = false, hideScores = false, channels = channels, programs = programs, channelsLoading = false, onPlayChannel = {},
+            inlineChannel = channels[4], hideVideo = false, reminder = null, recordingRequest = null, isRecording = false,
+            recordingMessage = null, remindersAutoSwitch = false, onToggleReminder = {}, onToggleAutoSwitch = { _, _ -> },
+            onFixChannel = {}, onRecord = {}, onCancelRecord = {}, onPlayGame = {}, onBack = {}, onOpenTeam = {},
+        ) { _, modifier -> Box(modifier.background(Color(0xFF1D3A4A))) }
+    }
+}
