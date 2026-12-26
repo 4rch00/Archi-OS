@@ -73,11 +73,11 @@ class LiveTvPreviewTest {
                 scene.render(it * 50_000_000L)
                 Thread.sleep(15)
             }
-            val png = scene.render(2_000_000_000L).encodeToData()!!.bytes
-            val file = File("build/previews/$name.png")
+            val picture = scene.render(2_000_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 82)!!.bytes
+            val file = File("build/previews/$name.jpg")
             file.parentFile.mkdirs()
-            file.writeBytes(png)
-            assertTrue(png.size > 5_000)
+            file.writeBytes(picture)
+            assertTrue(picture.size > 5_000)
         } finally {
             scene.close()
         }

@@ -22,6 +22,11 @@ class IptvDesktopScreenTest {
             Files.writeString(playlist, "#EXTM3U\n#EXTINF:-1 tvg-id=\"demo\" group-title=\"Demo\",Demo Channel\nfile:///tmp/demo.m3u8\n")
             IptvSourceStore.save(listOf(IptvSource("demo", "Local test", playlist.toUri().toString())))
             compose.setContent { NuvioTheme { IptvDesktopScreen(onBack = {}) } }
+            // Without favourites Live TV opens on the sources.
+            compose.waitUntil(timeoutMillis = 20_000) {
+                compose.onAllNodesWithText("All channels").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodesWithText("All channels")[0].performClick()
             compose.waitUntil(timeoutMillis = 20_000) {
                 compose.onAllNodesWithText("Demo Channel").fetchSemanticsNodes().isNotEmpty()
             }
@@ -52,6 +57,11 @@ class IptvDesktopScreenTest {
             )
             IptvSourceStore.save(listOf(IptvSource("demo", "Local test", playlist.toUri().toString())))
             compose.setContent { NuvioTheme { IptvDesktopScreen(onBack = {}) } }
+            // Without favourites Live TV opens on the sources.
+            compose.waitUntil(timeoutMillis = 20_000) {
+                compose.onAllNodesWithText("All channels").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodesWithText("All channels")[0].performClick()
             compose.waitUntil(timeoutMillis = 20_000) {
                 compose.onAllNodesWithText("Live News").fetchSemanticsNodes().isNotEmpty()
             }

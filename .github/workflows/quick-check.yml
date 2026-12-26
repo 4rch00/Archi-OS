@@ -41,12 +41,13 @@ jobs:
             --tests "com.nuvio.app.features.iptv.*" --tests "com.nuvio.app.features.sports.*" \
             --continue --no-configuration-cache --no-daemon
 
-      - uses: actions/upload-artifact@v7
+      # As text in the log, small enough to be read back from there.
+      - name: Pictures
         if: always()
-        with:
-          name: previews
-          path: |
-            composeApp/build/previews/*.png
-            composeApp/build/reports/tests/desktopTest/**
-          if-no-files-found: warn
-          retention-days: 5
+        run: |
+          for f in composeApp/build/previews/*.jpg; do
+            [[ -f "$f" ]] || continue
+            echo "PICTURE $(basename "$f")"
+            base64 -w 4000 "$f" | sed 's/^/PIC:/'
+          done
+          echo "PICTURE end"
