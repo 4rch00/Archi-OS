@@ -1,24 +1,18 @@
-A quick one after the second game night: far fewer repeats, and somebody to laugh at you.
+Calmer, quicker, and harder to get stuck.
 
-### Archi’s Quiz Time
-- **Over 1,000 questions,** four times as many as before. A round no longer asks the same kind of question twice while there are others.
-- **A host.** A showman in a velvet jacket, very fond of himself, comments on every answer with black humour. Choose nice, cheeky or merciless, or send him home.
-- **The game goes on by itself.** A bar shows how long until the next question. The question is only on the big screen; the phones show the answers, explain the game and say what comes next.
-- **Everyone wrong?** Then each phone gets an insult of its own. For a right answer there is a poisoned compliment now and then.
-- **He talks,** if your device has a German voice. Otherwise you read what he says. You can turn the voice off.
+### Films and series
+- **One slow source no longer holds up the others.** Each has its own time, a short hiccup is tried again once, and what keeps failing gets less time for a while. Nothing is switched off.
+- **Missing sources are asked again soon,** instead of staying away for a quarter of an hour.
+- **Best quality first** in the results of plugins (Windows and phone).
 
-### Sports (Windows)
-- **A new, simple page:** yesterday, today and tomorrow, with what is live on top. Channels are looked up only when you open a game.
-- **Turn sports and leagues on or off,** so you only see what you follow. The statistics are gone.
-- Android TV and phone get the same page next.
+### Sports
+- **A channel that keeps hanging makes way for the next one of the game,** the same language first on Windows. It counts as hanging when it stands still for 10 seconds, or three times in a minute.
 
-### Live TV
-- **No more plain black.** Live TV and Sports stand on soft graphite with a quiet light (Windows and phone).
-- **A stop button in the player** next to play and pause, on all three apps.
-- **Windows: removing a source reads nothing again.** Its channels go at once and all others stay as they are. The same when you turn a list off.
+### Live TV guide
+- **Slim, clean rows,** and the channel's name is always there in full.
 
 ### Android TV
-- **Less storage:** on TVs with little space the caches for pictures, data and music stay much smaller.
+- **A new start-up animation,** shorter, and drawn so that a busy app cannot make it stutter.
 
 The quiz is still in German only.
 
