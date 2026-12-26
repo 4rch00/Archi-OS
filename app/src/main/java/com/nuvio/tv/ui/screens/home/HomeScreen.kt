@@ -518,6 +518,11 @@ fun HomeScreen(
         }
 
         val startupAuthNotice = uiState.startupAuthNotice
+        if (hasCatalogContent) {
+            com.nuvio.tv.ui.components.HomeClock(
+                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 40.dp)
+            )
+        }
         if (startupAuthNotice != null) {
             Box(
                 modifier = Modifier
