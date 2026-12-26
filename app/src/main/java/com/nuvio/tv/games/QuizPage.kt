@@ -50,7 +50,7 @@ function ask(s){
  show(el('h2',s.question),g)}
 function draw(s){
  if(!s.known){if(shown!=='join'){shown='join';who.textContent='Archi’s Quiz Time';pts.textContent='';bar.style.visibility='hidden';join()}return}
- who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Grau'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
+ who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Gold'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
  endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION';bar.style.visibility=s.phase==='QUESTION'?'visible':'hidden';
  const key=s.phase+s.round;if(key===shown)return;shown=key;
  if(s.phase==='LOBBY')show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p','Gleich geht es los. Schau auf den großen Bildschirm.'));
