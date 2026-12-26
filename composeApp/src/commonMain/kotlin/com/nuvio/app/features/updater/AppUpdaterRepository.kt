@@ -36,6 +36,8 @@ internal const val GITHUB_API_BASE = "https://api.github.com"
 internal const val APK_PREFIX = "Archi-OS-Mobile-"
 /** By the repository's number, which stays the same when the repository is renamed. */
 internal const val GITHUB_RELEASES_REPO = "repositories/1511286193"
+/** The newest release in the same form, as a file on the release itself: without GitHub's limit of requests per hour. */
+internal const val ARCHI_RELEASE_FILE = "https://github.com/4rch00/Archi-OS/releases/latest/download/releases.json"
 internal const val GITHUB_OWNER = "4rch00"
 internal const val GITHUB_REPO = "Archi-OS"
 
@@ -46,7 +48,7 @@ internal object AppUpdaterRepository {
     }
 
     suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
-        val response = httpRequestRaw(
+        val list = httpRequestRaw(
             method = "GET",
             url = "$GITHUB_API_BASE/$GITHUB_RELEASES_REPO/${releasePath(channel)}",
             headers = mapOf(
@@ -55,6 +57,19 @@ internal object AppUpdaterRepository {
             ),
             body = "",
         )
+        // GitHub answers 60 of these an hour per internet connection, for all apps on it together.
+        val response = if (list.status == 403 || list.status == 429) {
+            runCatching {
+                httpRequestRaw(
+                    method = "GET",
+                    url = ARCHI_RELEASE_FILE,
+                    headers = mapOf("User-Agent" to "NuvioMobile"),
+                    body = "",
+                )
+            }.getOrNull()?.takeIf { it.status in 200..299 } ?: list
+        } else {
+            list
+        }
         currentCoroutineContext().ensureActive()
         if (response.status == 404) throw NoChannelReleaseException()
         if (response.status !in 200..299) {

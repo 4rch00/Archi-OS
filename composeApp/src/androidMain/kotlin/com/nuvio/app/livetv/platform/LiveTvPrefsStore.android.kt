@@ -1,7 +1,6 @@
 package com.nuvio.app.livetv.platform
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -9,11 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nuvio.app.music.MusicPrefs
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -29,11 +24,7 @@ actual fun liveTvPrefsDataStore(name: String): LiveTvPrefsDataStore =
         stores.getOrPut(name) {
             val context = MusicPrefs.applicationContext()
                 ?: error("Live TV preferences requested before the Android application started")
-            val store = PreferenceDataStoreFactory.create(
-                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-                produceFile = { context.preferencesDataStoreFile(name) }
-            )
-            AndroidLiveTvPrefsDataStore(store)
+            AndroidLiveTvPrefsDataStore(recoverablePreferencesStore(context, name))
         }
     }
 

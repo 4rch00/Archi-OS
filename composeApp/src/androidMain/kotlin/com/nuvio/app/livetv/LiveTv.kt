@@ -49,6 +49,7 @@ class LiveTv private constructor(context: Context) {
         runCatching { prefs.playlists.first().forEach { repository.removePlaylist(it.id) } }
         runCatching { prefs.epgSources.first().forEach { repository.removeEpg(it.id) } }
         runCatching { prefs.clearAll() }
+        com.nuvio.app.livetv.platform.deleteSettingsCopies(appContext)
         runCatching { guideDb.clear() }
         runCatching { com.nuvio.app.livetv.ondemand.VodResume.clear() }
         // With no playlists left, an On Demand refresh drops every title it held.
