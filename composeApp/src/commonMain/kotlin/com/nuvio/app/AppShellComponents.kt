@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.SidebarClock
 import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -847,6 +848,14 @@ internal fun DesktopHoverSidebar(
                         .padding(top = profileStackTop)
                         .width(DesktopSidebarExpandedContentWidth)
                         .zIndex(NuvioTokens.Z.sheet),
+                )
+            }
+
+            // Only where the menu leaves room for it.
+            if (centeredNavTop > DesktopSidebarItemHeight && !profileStackVisible) {
+                SidebarClock(
+                    showDate = true,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
                 )
             }
 
