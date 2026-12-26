@@ -10,6 +10,8 @@ internal data class QuizSettings(
     val teams: Boolean = false,
     /** Empty: all of them. */
     val categories: Set<String> = emptySet(),
+    /** 0 mixed, 1 easy, 2 medium, 3 hard. */
+    val level: Int = 0,
 )
 
 internal data class QuizPlayer(
@@ -70,12 +72,15 @@ internal class QuizGame(
     private val now: () -> Long = System::currentTimeMillis,
     private val random: Random = Random.Default,
     private val questions: List<QuizQuestion> = QuizQuestions.all,
+    /** Questions this device has already asked, also on other evenings, oldest first. */
+    seen: List<String> = emptyList(),
+    private val onSeen: (List<String>) -> Unit = {},
     private val onChange: (QuizView) -> Unit = {},
 ) {
     var view = QuizView()
         private set
     private var deck: List<QuizQuestion> = emptyList()
-    private val used = HashSet<String>()
+    private val used = LinkedHashSet(seen)
 
     private var chosenLeader: String? = null
 
@@ -185,17 +190,23 @@ internal class QuizGame(
     @Synchronized
     fun start() {
         if (view.players.isEmpty() || (view.phase != QuizPhase.LOBBY && view.phase != QuizPhase.END)) return
-        val fitting = questions.filter { view.settings.categories.isEmpty() || it.category in view.settings.categories }
-        // Questions already seen this evening come back only when there are no others left.
-        if (fitting.count { it.text !in used } < view.settings.rounds) used.removeAll(fitting.map { it.text }.toSet())
-        deck = fitting.filter { it.text !in used }.shuffled(random).take(view.settings.rounds)
+        val wanted = view.settings
+        val inCategory = questions.filter { wanted.categories.isEmpty() || it.category in wanted.categories }
+        val exact = inCategory.filter { wanted.level == 0 || it.level == wanted.level }
+        // Too few of that level in the chosen categories: the nearest ones fill up.
+        val fitting = if (exact.size >= wanted.rounds) exact else inCategory
+        // Questions already asked come back only when there are no others left.
+        if (fitting.count { mark(it) !in used } < wanted.rounds) used.removeAll(fitting.map(::mark).toSet())
+        deck = fitting.filter { mark(it) !in used }.shuffled(random)
+            .sortedBy { if (wanted.level == 0) 0 else kotlin.math.abs(it.level - wanted.level) }.take(wanted.rounds).shuffled(random)
         set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, away = gone(it.id), out = gone(it.id)) }))
         ask(0)
     }
 
     private fun ask(index: Int) {
         val q = deck[index]
-        used += q.text
+        used += mark(q)
+        onSeen(used.toList())
         val choices = (q.wrong + q.right).shuffled(random)
         set(
             view.copy(
@@ -204,6 +215,9 @@ internal class QuizGame(
             ),
         )
     }
+
+    /** Short, so that many fit into the app's memory. */
+    private fun mark(q: QuizQuestion) = Integer.toHexString(q.text.hashCode())
 
     /** The announcement is over: the answers appear and the clock runs. */
     private fun open() = set(view.copy(phase = QuizPhase.QUESTION, endsAt = now() + view.settings.seconds * 1000L))

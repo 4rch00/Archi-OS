@@ -107,3 +107,47 @@ internal fun rememberQuizMemory(): QuizMemory {
         }
     }
 }
+
+/** Plays [music] over and over; another one or null ends it. Silent while the app is in the background. */
+@Composable
+internal fun QuizMusicLoop(music: QuizMusic?) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(music, owner) {
+        if (music == null) return@DisposableEffect onDispose { }
+        val lock = Any()
+        var track: AudioTrack? = null
+        var wanted = false
+        var over = false
+        fun follow() = synchronized(lock) {
+            runCatching { if (over || !wanted) track?.pause() else track?.play() }
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { source, _ ->
+            wanted = source.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            follow()
+        }
+        owner.lifecycle.addObserver(observer)
+        thread(isDaemon = true, name = "quiz-music") {
+            runCatching {
+                val samples = music.samples
+                val made = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(
+                        AudioFormat.Builder().setSampleRate(QuizSound.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                    )
+                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(samples.size * 2).build()
+                made.write(samples, 0, samples.size)
+                made.setLoopPoints(0, samples.size, -1)
+                synchronized(lock) { if (over) made.release() else track = made }
+                follow()
+            }
+        }
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            synchronized(lock) {
+                over = true
+                runCatching { track?.release() }
+                track = null
+            }
+        }
+    }
+}

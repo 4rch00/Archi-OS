@@ -199,4 +199,38 @@ class QuizTest {
             server.stop()
         }
     }
+
+    @Test
+    fun theLevelIsKeptAndQuestionsDoNotComeBack() {
+        QuizQuestions.categories.forEach { name -> (1..3).forEach { level -> assertTrue(QuizQuestions.all.any { it.category == name && it.level == level }) } }
+        val seen = ArrayList<String>()
+        fun evening(): List<String> {
+            val asked = ArrayList<String>()
+            val game = QuizGame({ time }, Random(3), QuizQuestions.all, seen.toList(), { seen.clear(); seen.addAll(it) })
+            val id = game.join("Anna")!!
+            game.change(QuizSettings(rounds = 20, level = 3))
+            game.start()
+            while (game.view.phase != QuizPhase.END) {
+                if (game.view.phase == QuizPhase.QUESTION) {
+                    asked += game.view.question
+                    game.answer(id, game.view.round, 0)
+                }
+                game.next()
+            }
+            return asked
+        }
+        val first = evening()
+        val second = evening()
+        assertEquals(20, first.size)
+        assertTrue((first + second).all { text -> QuizQuestions.all.first { it.text == text }.level == 3 })
+        assertTrue(first.none { it in second })
+    }
+
+    @Test
+    fun theMusicIsThereAndQuiet() {
+        QuizMusic.entries.forEach { music ->
+            val loudest = music.samples.maxOf { kotlin.math.abs(it.toInt()) }
+            assertTrue(loudest in 3_000..8_000)
+        }
+    }
 }
