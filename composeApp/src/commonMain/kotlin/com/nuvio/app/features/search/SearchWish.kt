@@ -142,3 +142,15 @@ internal fun List<MetaPreview>.bestFirst(words: String): List<MetaPreview> =
     distinctBy { "${it.type.lowercase()}:${it.id}" }
         .distinctBy { item -> item.startYear()?.let { "${item.type.lowercase()}:${item.name.plain()}:$it" } ?: item.id }
         .sortedBy { titleDistance(it.name, words) }
+
+/** Other entries of a title: the same kind and name with another number, as add-ons often use their own. */
+internal fun List<MetaPreview>.sameTitleElsewhere(title: String, type: String, id: String): List<MetaPreview> {
+    val isMovie = type.equals("movie", ignoreCase = true)
+    return filter { item ->
+        item.id != id && item.type.equals("movie", ignoreCase = true) == isMovie &&
+            !isChannelType(item.type) && titleDistance(item.name, title) <= SAME_TITLE_DISTANCE
+    }.bestFirst(title).take(MAX_TWINS)
+}
+
+private const val SAME_TITLE_DISTANCE = 3
+private const val MAX_TWINS = 12

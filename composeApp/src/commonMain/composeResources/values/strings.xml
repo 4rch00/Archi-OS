@@ -2702,4 +2702,12 @@
     <string name="search_year_from">From</string>
     <string name="search_year_to">To</string>
     <string name="search_year_any">Any year</string>
+    <string name="stream_help_why">Why is that?</string>
+    <string name="stream_help_answered">Has answered, but does not have this title.</string>
+    <string name="stream_help_failed">Cannot be reached right now or takes too long.</string>
+    <string name="stream_help_not_meant">Not meant for this kind of title.</string>
+    <string name="stream_help_twins">Also here under another entry</string>
+    <string name="stream_help_twins_none">No other entry with this name was found.</string>
+    <string name="stream_help_searching">Looking for the same title in your other catalogues …</string>
+    <string name="stream_help_wrong_title">Is this the wrong film?</string>
 </resources>

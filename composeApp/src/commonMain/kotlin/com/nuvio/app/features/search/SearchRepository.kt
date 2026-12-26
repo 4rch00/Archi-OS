@@ -1,5 +1,8 @@
 package com.nuvio.app.features.search
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import nuvio.composeapp.generated.resources.search_area_series
 import nuvio.composeapp.generated.resources.search_area_movies
 import nuvio.composeapp.generated.resources.search_area_channels
@@ -180,6 +183,7 @@ object SearchRepository {
                     words = attempt.words,
                     genre = attempt.genre,
                     filter = filter.copy(years = attempt.years),
+                    onProgress = { _uiState.value = SearchUiState(isLoading = true, sections = it) },
                 )
                 if (outcome.sections.isNotEmpty()) break
             }
@@ -198,6 +202,22 @@ object SearchRepository {
         }
     }
 
+    /** Looks a title up in all catalogues without touching the search page. */
+    internal suspend fun lookUp(title: String, addons: List<ManagedAddon>): List<MetaPreview> {
+        val catalogs = buildSearchRequests(addons.enabledAddons().filter { it.manifest != null }, title.trim())
+        return coroutineScope {
+            catalogs.map { request ->
+                async {
+                    withTimeoutOrNull(LOOK_UP_TIMEOUT_MS) {
+                        runCatching { request.load(forceRefresh = false) }
+                            .onFailure { if (it is CancellationException) throw it }
+                            .getOrNull()
+                    }.orEmpty()
+                }
+            }.awaitAll().flatten()
+        }
+    }
+
     private class SearchOutcome(
         val sections: List<HomeCatalogSection> = emptyList(),
         /** Set only when every single source failed. */
@@ -209,6 +229,7 @@ object SearchRepository {
         words: String,
         genre: SearchGenre?,
         filter: SearchFilter,
+        onProgress: (List<HomeCatalogSection>) -> Unit,
     ): SearchOutcome = coroutineScope {
         val answers = Channel<Pair<Int, Result<List<MetaPreview>>>>(Channel.UNLIMITED)
         loaders.forEachIndexed { index, load ->
@@ -227,7 +248,7 @@ object SearchRepository {
             val next = searchSections(found.toList().filterNotNull().flatten(), words.takeIf { genre == null }.orEmpty(), filter)
             if (next != sections) {
                 sections = next
-                _uiState.value = SearchUiState(isLoading = true, sections = next)
+                onProgress(next)
             }
         }
         SearchOutcome(
@@ -318,6 +339,7 @@ object SearchRepository {
         return withCustomPosterUrls(posters.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.SEARCH))
     }
 
+    private const val LOOK_UP_TIMEOUT_MS = 12_000L
     private const val MAX_SEARCH_RESULTS = 60
     private const val MAX_GENRE_PAGES = 5
     private const val ENOUGH_GENRE_RESULTS = 40

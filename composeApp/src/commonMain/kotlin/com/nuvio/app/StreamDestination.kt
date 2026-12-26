@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.streams.StreamHelp
+import com.nuvio.app.features.streams.LocalStreamHelp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -808,6 +810,24 @@ internal fun StreamDestination(
 
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
+            LocalStreamHelp provides remember(launch, effectiveVideoId) {
+                StreamHelp(
+                    title = launch.title,
+                    type = launch.parentMetaType ?: launch.type,
+                    metaId = launch.parentMetaId ?: effectiveVideoId,
+                    onRetry = {
+                        StreamsRepository.reload(
+                            type = launch.type,
+                            videoId = effectiveVideoId,
+                            parentMetaId = launch.parentMetaId ?: effectiveVideoId,
+                            season = launch.seasonNumber,
+                            episode = launch.episodeNumber,
+                            manualSelection = launch.manualSelection,
+                        )
+                    },
+                    onOpenTitle = navController::openPreview,
+                )
+            },
             LocalStreamHighlight provides streamHighlight,
             LocalSharedStream provides sharedStream,
         ) {

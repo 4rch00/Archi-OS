@@ -2809,4 +2809,12 @@
     <string name="search_year_from">Von</string>
     <string name="search_year_to">Bis</string>
     <string name="search_year_any">Jedes Jahr</string>
+    <string name="stream_help_why">Woran liegt es?</string>
+    <string name="stream_help_answered">Hat geantwortet, hat diesen Titel aber nicht.</string>
+    <string name="stream_help_failed">Ist gerade nicht erreichbar oder braucht zu lange.</string>
+    <string name="stream_help_not_meant">Ist für diese Art von Titel nicht gedacht.</string>
+    <string name="stream_help_twins">Gibt es auch unter diesem Eintrag</string>
+    <string name="stream_help_twins_none">Unter diesem Namen gibt es keinen anderen Eintrag.</string>
+    <string name="stream_help_searching">Suche denselben Titel in deinen anderen Katalogen …</string>
+    <string name="stream_help_wrong_title">Ist das der falsche Titel?</string>
 </resources>
