@@ -35,7 +35,7 @@ h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-
 <header><span id="who">Archi’s Quiz Time</span><span id="pts"></span></header><div id="bar"><i></i></div><main id="m"></main>
 <script>
 const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
-let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false;
+let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false,left=false,pend=null;
 // This phone's own lasting id, name and animal: it takes its place again by itself, also another day.
 const load=k=>{try{return localStorage.getItem('quiz-'+k)||''}catch(e){return ''}},save=(k,v)=>{try{localStorage.setItem('quiz-'+k,v)}catch(e){}};
 id=load('id');name=load('name');avatar=load('avatar');
@@ -43,17 +43,21 @@ if(!/^[a-z0-9]{16,40}${"$"}/.test(id)){id=[...crypto.getRandomValues(new Uint8Ar
 const enter=n=>post('join',{name:n,key:id,avatar}).then(r=>{if(!r.id)return false;name=n;save('name',n);return true});
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const show=(...n)=>{m.className='';m.replaceChildren(...n)};
-const post=(p,d)=>fetch(base+'/'+p,{method:'POST',body:new URLSearchParams(d)}).then(r=>r.json());
-function join(){
- const back=editing;
- const i=el('input');i.maxLength=14;i.value=name;i.placeholder='Dein Name';i.autocomplete='off';
+// No request may hang: after two and a half seconds without an answer the next one goes out.
+const ask1=(u,o)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);return fetch(base+'/'+u,{...o,signal:c.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).finally(()=>clearTimeout(t))};
+const post=(p,d)=>ask1(p,{method:'POST',body:new URLSearchParams(d)});
+function join(gone){
+ const back=editing,typed=m.querySelector('input')?.value;
+ const i=el('input');i.maxLength=14;i.value=typed||name;i.placeholder='Dein Name';i.autocomplete='off';
  const b=el('button','Mitspielen');b.id='go';
  const say=el('p','Gib deinen Namen ein und schau dann auf den großen Bildschirm.');
  b.onclick=async()=>{if(!i.value.trim())return i.focus();b.disabled=true;
   try{if(await enter(i.value.trim())){editing=false;shown='';tick()}else say.textContent='Die Runde ist leider voll.'}
   catch(e){say.textContent='Keine Verbindung. Bist du im selben WLAN?'}b.disabled=false};
  i.onkeydown=e=>{if(e.key==='Enter')b.click()};
- show(el('div','🎤','big pop'),el('h1','Archi’s Quiz Time','gold'),say,i,b);
+ // Someone is missing: one tap takes the place back, with all points, also in another browser.
+ const mine=(gone||[]).map(n=>btn('Ich bin '+n,()=>enter(n).then(()=>{shown='';tick()}).catch(()=>{}),'main'));
+ show(el('div','🎤','big pop'),el('h1','Archi’s Quiz Time','gold'),...(mine.length?[el('p','Warst du gerade noch dabei?'),...mine,el('p','Oder neu einsteigen:')]:[say]),i,b);
  if(back){const c=el('button','Abbrechen','link');c.onclick=()=>{editing=false;shown='';tick()};m.append(c)}}
 // Phones that fall asleep would stop the game for everyone: a silent clip keeps the screen on from the first tap.
 let clip;const wake=()=>{if(!clip){clip=el('video');clip.setAttribute('playsinline','');clip.loop=true;clip.style.cssText='position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none';
@@ -63,6 +67,8 @@ const act=(what,value='')=>{post('control',{id,do:what,value}).then(tick).catch(
 const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
 // Ending the round takes a second tap, so nobody does it by accident.
 const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');b.sure=1;b.textContent='Wirklich beenden?';setTimeout(()=>{b.sure=0;b.textContent='Runde beenden'},3000)},'link');return b};
+const quit=()=>{const b=btn('Ich höre auf',()=>{if(b.sure){left=true;return act('leave')}b.sure=1;b.textContent='Wirklich aufhören?';setTimeout(()=>{b.sure=0;b.textContent='Ich höre auf'},3000)},'link');return b};
+const hold=()=>btn('Pause',()=>act('pause'),'link');
 const duo=(...b)=>{const r=el('div',null,'duo');r.append(...b);return r};
 const row=(...b)=>{const r=el('div',null,'row');r.append(...b);return r};
 function lead(s){
@@ -80,35 +86,50 @@ function lead(s){
 const LOOK='👀 Schau auf den großen Bildschirm!',SENT='✅ Antwort ist drin. Schau auf den großen Bildschirm!';
 const rules=s=>{const r=el('div',null,'rules');r.append(el('h3','So geht’s'),...(s.rules||[]).map(t=>el('p',t)));return r};
 function ask(s){
- const g=el('div',null,'g'),tip=el('p',s.choice>=0?SENT:LOOK,'tip');picked=s.choice;
+ const g=el('div',null,'g'),tip=el('p',s.choice>=0?SENT:LOOK,'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT;
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
   b.onclick=()=>{if(picked>=0)return;picked=n;tip.textContent=SENT;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
-   post('answer',{id,round:s.round,choice:n}).catch(()=>{})};g.append(b)});
- show(tip,g,s.leader?duo(btn('Pause',()=>act('pause'),'link'),stop()):'')}
+   pend={round:s.round,choice:n};send()};g.append(b)});
+ show(tip,g,duo(hold(),s.leader?stop():''))}
+// The answer goes out again until the big screen has it: a short hiccup must not cost anyone the points.
+const send=()=>{if(pend)post('answer',{id,...pend}).catch(()=>{})};
 function draw(s){
  if(editing)return;
  if(!s.known){
   // Known from before: straight in again, unless the host took this phone out.
   if(name&&!asked&&!s.removed){asked=true;enter(name).then(()=>{shown='';tick()}).catch(()=>{asked=false});return}
-  if(shown!=='join'){shown='join';who.textContent='Archi’s Quiz Time';pts.textContent='';bar.style.visibility='hidden';join()}return}
+  const gone=s.paused?s.missing:[],k='join'+gone;
+  if(shown!==k){shown=k;who.textContent='Archi’s Quiz Time';pts.textContent='';bar.style.visibility='hidden';join(gone)}return}
+ if(s.phase==='LOBBY'||s.phase==='END')pend=null;
+ if(s.phase==='QUESTION'&&!s.paused&&s.choice<0&&pend&&pend.round===s.round)send();
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
  who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Gold'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
  endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION';bar.style.visibility=s.phase==='QUESTION'?'visible':'hidden';
  if(s.paused){hot=false;bar.style.visibility='hidden'}
- const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
- if(s.paused){const names=s.missing.join(', ');show(el('div','⏸️','big pop'),el('h1','Pause'),el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.leader?'Du hast angehalten.':'Der Spielleiter hat angehalten.'),
-  s.leader?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'')}
+ const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
+ if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'),el('p',LOOK,'tip'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
+  el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Am großen Bildschirm wurde angehalten.'),
+  s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
  else if(s.phase==='LOBBY'){const c=el('button','Name ändern','link');c.onclick=()=>{editing=true;join()};show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),c)}
  else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+' von '+s.rounds),el('h1',s.category,'gold pop'),el('p',s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK,'tip'));
  else if(s.phase==='QUESTION')ask(s);
  else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':'😬'),'big pop'),el('h1',ok?'Richtig! +'+s.gained:(s.choice<0?'Zu langsam':'Leider falsch')),
-  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),stop()]:[]))}
+  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}
+const gone=()=>{shown='left';bar.style.visibility='hidden';pts.textContent='';show(el('div','👋','big pop'),el('h1','Bis bald!'),el('p','Die anderen spielen ohne dich weiter. Deine Punkte bleiben.'),btn('Doch wieder mitspielen',()=>{left=false;shown='';tick()},'main'))};
+let busy=false,again=0;
 async function tick(){
- try{const r=await fetch(base+'/state?id='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok)throw 0;draw(await r.json());fails=0}
- catch(e){if(++fails===6){shown='off';bar.style.visibility='hidden';show(el('h1','Verbindung weg'),el('p','Ist das Quiz noch offen und dein Handy im selben WLAN? Es geht von selbst weiter, dein Platz bleibt. Klappt es nicht, scann den Code noch einmal.'))}}}
-setInterval(tick,600);tick();document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+ if(left)return shown==='left'?0:gone();
+ // A page nobody looks at counts as gone, so it does not ask either.
+ if(busy||document.hidden)return;busy=true;clearTimeout(again);
+ try{draw(await ask1('state?id='+encodeURIComponent(id)));fails=0}
+ catch(e){if(++fails===4){shown='off';bar.style.visibility='hidden';show(el('h1','Verbindung weg'),el('p','Das Spiel wartet auf dich. Ist dein Handy im selben WLAN? Es geht von selbst weiter, dein Platz und deine Punkte bleiben. Klappt es nicht, scann den Code am großen Bildschirm.'),btn('Neu verbinden',()=>location.reload(),'main'))}}
+ busy=false;again=setTimeout(tick,fails?350:550)}
+// Put away or closed: the game stops at once and not only when this phone has been silent for a while.
+const bye=()=>{if(!left)navigator.sendBeacon(base+'/bye',new URLSearchParams({id}))};
+document.addEventListener('visibilitychange',()=>document.hidden?bye():tick());addEventListener('pagehide',bye);addEventListener('pageshow',tick);addEventListener('online',tick);
+tick();
 (function f(){bar.classList.toggle('hot',hot&&endAt-performance.now()<5000);bar.firstChild.style.width=Math.max(0,Math.min(100,(endAt-performance.now())/total*100))+'%';requestAnimationFrame(f)})();
 </script></body></html>"""
 }
