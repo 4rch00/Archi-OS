@@ -8,11 +8,15 @@ internal data class QuizQuestion(
     val wrong: List<String>,
     /** 1 easy, 2 medium, 3 hard. */
     val level: Int = 1,
+    /** Questions of one kind ("the capital of …"); a round does not ask the same kind again and again. */
+    val family: String = "",
 )
 
 /** Archi OS' own questions: category | level | question | right answer | three wrong ones. */
 internal object QuizQuestions {
-    val all: List<QuizQuestion> by lazy {
+    val all: List<QuizQuestion> by lazy { written + QuizFacts.questions }
+
+    private val written: List<QuizQuestion> by lazy {
         Text.trim().lines().map { line ->
             val p = line.trim().split('|')
             QuizQuestion(p[0], p[2], p[3], p.drop(4), p[1].toInt())

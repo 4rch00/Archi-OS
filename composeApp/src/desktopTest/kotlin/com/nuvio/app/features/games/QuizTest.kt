@@ -269,4 +269,20 @@ class QuizTest {
         // Nobody is left to talk about.
         assertNull(master.afterQuestion(null, over.copy(players = emptyList()), QuizTone.NICE))
     }
+
+    @Test
+    fun aRoundIsVariedAndTheStockIsLarge() {
+        assertTrue(QuizQuestions.all.size > 1_000)
+        val game = QuizGame({ time }, Random(9), QuizQuestions.all)
+        val id = game.join("Anna")!!
+        game.change(QuizSettings(rounds = 20))
+        game.start()
+        val families = ArrayList<String>()
+        while (game.view.phase != QuizPhase.END) {
+            if (game.view.phase == QuizPhase.QUESTION) QuizQuestions.all.first { it.text == game.view.question }.let { if (it.family.isNotEmpty()) families += it.category + it.family }
+            game.answer(id, game.view.round, 0)
+            game.next()
+        }
+        assertEquals(families.size, families.toSet().size)
+    }
 }

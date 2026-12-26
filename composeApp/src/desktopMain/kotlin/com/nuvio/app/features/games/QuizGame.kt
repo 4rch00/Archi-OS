@@ -202,8 +202,9 @@ internal class QuizGame(
         val fitting = if (exact.size >= wanted.rounds) exact else inCategory
         // Questions already asked come back only when there are no others left.
         if (fitting.count { mark(it) !in used } < wanted.rounds) used.removeAll(fitting.map(::mark).toSet())
-        deck = fitting.filter { mark(it) !in used }.shuffled(random)
-            .sortedBy { if (wanted.level == 0) 0 else kotlin.math.abs(it.level - wanted.level) }.take(wanted.rounds).shuffled(random)
+        val open = fitting.filter { mark(it) !in used }.shuffled(random)
+            .sortedBy { if (wanted.level == 0) 0 else kotlin.math.abs(it.level - wanted.level) }
+        deck = varied(open, wanted.rounds).shuffled(random)
         set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, away = gone(it.id), out = gone(it.id)) }))
         ask(0)
     }
@@ -219,6 +220,16 @@ internal class QuizGame(
                 endsAt = now() + READY_MS, players = view.players.map { it.copy(choice = null, lastPoints = 0) },
             ),
         )
+    }
+
+    /** Takes questions of different kinds first, and a second one of a kind only when nothing else is left. */
+    private fun varied(open: List<QuizQuestion>, count: Int): List<QuizQuestion> {
+        val times = HashMap<String, Int>()
+        return open.map { q ->
+            val family = q.family.ifEmpty { return@map 0 to q }
+            val turn = times.merge(q.category + family, 1, Int::plus)!! - 1
+            turn to q
+        }.sortedBy { it.first }.map { it.second }.take(count)
     }
 
     /** Short, so that many fit into the app's memory. */
