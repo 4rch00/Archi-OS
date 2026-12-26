@@ -71,7 +71,8 @@ class LiveTvPreviewTest {
             // Some frames, so effects and animations are done.
             repeat(30) {
                 scene.render(it * 50_000_000L)
-                Thread.sleep(15)
+                Thread.sleep(50)
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             }
             val picture = scene.render(2_000_000_000L).encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 82)!!.bytes
             val file = File("build/previews/$name.jpg")
