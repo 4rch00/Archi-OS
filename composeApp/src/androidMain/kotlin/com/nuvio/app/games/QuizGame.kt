@@ -14,6 +14,12 @@ internal data class QuizSettings(
     val level: Int = 0,
     /** How the show's host talks; null: there is none. */
     val tone: QuizTone? = QuizTone.CHEEKY,
+    /** Play for so many minutes instead of a number of questions; 0: by questions. */
+    val minutes: Int = 0,
+    /** Every fifth question is a number to guess. */
+    val estimates: Boolean = false,
+    /** A bomb goes round and blows up on somebody. */
+    val bomb: Boolean = false,
 )
 
 internal data class QuizPlayer(
@@ -30,6 +36,10 @@ internal data class QuizPlayer(
     val avatar: String = "",
     /** The phone has not been heard of for a while; the place stays. */
     val away: Boolean = false,
+    /** The number this player guessed. */
+    val guess: Long? = null,
+    /** What the bomb took away with this question. */
+    val lost: Int = 0,
     /** Gone, and the others play on without waiting. */
     val out: Boolean = false,
 )
@@ -58,7 +68,20 @@ internal data class QuizView(
     val goesOnAt: Long? = null,
     /** What the host writes to single phones about this answer, by player. */
     val remarks: Map<String, String> = emptyMap(),
+    /** This question asks for a number; there is nothing to choose from. */
+    val estimate: QuizEstimate? = null,
+    /** When the playing time is over; the question after that is the last. */
+    val playUntil: Long = 0L,
+    /** Played to its end and not stopped before. */
+    val complete: Boolean = false,
+    /** Who has the bomb. */
+    val bomb: String? = null,
+    /** On whom it just blew up. */
+    val boom: String? = null,
 ) {
+    /** Time left to play, when it goes by time. */
+    fun playLeft(now: Long): Long = (playUntil - (pausedAt ?: now)).coerceAtLeast(0)
+
     /** Several people, and every single one was wrong. */
     val nobodyKnew: Boolean get() = rightChoice != null && players.count { !it.out } > 1 && players.none { !it.out && it.choice == rightChoice }
     /** How long the answer stays; longer when everyone has something to read. */
@@ -91,6 +114,7 @@ internal class QuizGame(
     private val now: () -> Long = System::currentTimeMillis,
     private val random: Random = Random.Default,
     private val questions: List<QuizQuestion> = QuizQuestions.all,
+    private val estimates: List<QuizEstimate> = QuizEstimates.all,
     /** Questions this device has already asked, also on other evenings, oldest first. */
     seen: List<String> = emptyList(),
     private val onSeen: (List<String>) -> Unit = {},
@@ -141,7 +165,7 @@ internal class QuizGame(
     /** From where it stood: everyone has exactly the time that was left. */
     private fun goOn() {
         val since = view.pausedAt ?: return
-        set(view.copy(pausedAt = null, goesOnAt = null, endsAt = view.endsAt + (now() - since)))
+        set(view.copy(pausedAt = null, goesOnAt = null, endsAt = view.endsAt + (now() - since), playUntil = view.playUntil + (now() - since)))
         if (view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
     }
 
@@ -165,7 +189,9 @@ internal class QuizGame(
             return unique
         }
         if (view.players.any { it.id == id }) {
-            set(view.copy(players = view.players.map { p -> if (p.id == id) p.copy(name = unique(view.players.filter { it.id != id })) else p }))
+            val others = view.players.filter { it.id != id }
+            val free = avatar in AVATARS && others.none { it.avatar == avatar }
+            set(view.copy(players = view.players.map { p -> if (p.id == id) p.copy(name = unique(others), avatar = if (free) avatar else p.avatar) else p }))
             seen(id)
             return id
         }
@@ -238,27 +264,81 @@ internal class QuizGame(
         val wanted = view.settings
         val inCategory = questions.filter { wanted.categories.isEmpty() || it.category in wanted.categories }
         val exact = inCategory.filter { wanted.level == 0 || it.level == wanted.level }
+        // By time nobody knows how many it will be: enough for the fastest.
+        val count = if (wanted.minutes > 0) minOf(wanted.minutes * PER_MINUTE, inCategory.size) else wanted.rounds
         // Too few of that level in the chosen categories: the nearest ones fill up.
-        val fitting = if (exact.size >= wanted.rounds) exact else inCategory
+        val fitting = if (exact.size >= count) exact else inCategory
         // Questions already asked come back only when there are no others left.
-        if (fitting.count { mark(it) !in used } < wanted.rounds) used.removeAll(fitting.map(::mark).toSet())
+        if (fitting.count { mark(it) !in used } < count) used.removeAll(fitting.map(::mark).toSet())
         val open = fitting.filter { mark(it) !in used }.shuffled(random)
             .sortedBy { if (wanted.level == 0) 0 else kotlin.math.abs(it.level - wanted.level) }
-        deck = varied(open, wanted.rounds).shuffled(random)
-        set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, away = gone(it.id), out = gone(it.id)) }))
+        deck = varied(open, count).shuffled(random)
+        guesses = if (wanted.estimates) freshEstimates() else emptyList()
+        fuse = 0
+        set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, guess = null, lost = 0, away = gone(it.id), out = gone(it.id)) }, playUntil = now() + wanted.minutes * 60_000L, complete = false, bomb = null, boom = null))
         ask(0)
     }
 
+    private var guesses: List<QuizEstimate> = emptyList()
+
+    /** The next number to guess for this place in the round, if it is one. */
+    private fun estimateAt(index: Int): QuizEstimate? =
+        if ((index + 1) % ESTIMATE_EVERY == 0) guesses.getOrNull(index / ESTIMATE_EVERY) else null
+
+    private fun freshEstimates(): List<QuizEstimate> {
+        fun mark(e: QuizEstimate) = Integer.toHexString(e.text.hashCode())
+        if (estimates.count { mark(it) !in used } < ESTIMATES_WANTED) used.removeAll(estimates.map(::mark).toSet())
+        return estimates.filter { mark(it) !in used }.shuffled(random)
+    }
+
+    /** By time: the time is up, so this one is the last. */
+    private fun isLast(index: Int): Boolean =
+        index == deck.lastIndex && deck.size > 1 || view.settings.minutes > 0 && index > 0 && now() >= view.playUntil
+
     private fun ask(index: Int) {
+        val last = isLast(index)
+        val number = if (last) null else estimateAt(index)
         val q = deck[index]
-        used += mark(q)
+        used += if (number != null) Integer.toHexString(number.text.hashCode()) else mark(q)
         onSeen(used.toList())
-        val choices = (q.wrong + q.right).shuffled(random)
+        val choices = if (number != null) emptyList() else (q.wrong + q.right).shuffled(random)
+        if (view.settings.bomb && view.bomb == null) light()
         set(
             view.copy(
-                phase = QuizPhase.READY, double = deck.size > 1 && index == deck.lastIndex, round = index, question = q.text, category = q.category, choices = choices, rightChoice = null, remarks = emptyMap(),
-                endsAt = now() + READY_MS, players = view.players.map { it.copy(choice = null, lastPoints = 0) },
+                phase = QuizPhase.READY, double = last, round = index, question = number?.text ?: q.text, category = if (number != null) ESTIMATE_TITLE else q.category,
+                choices = choices, estimate = number, rightChoice = null, remarks = emptyMap(), boom = null,
+                endsAt = now() + READY_MS, players = view.players.map { it.copy(choice = null, guess = null, lastPoints = 0, lost = 0) },
             ),
+        )
+    }
+
+    /** Questions until the bomb blows up; nobody is told. */
+    private var fuse = 0
+
+    private fun light() {
+        val who = view.players.filter { !it.out }
+        if (who.size < 2) return
+        fuse = 2 + random.nextInt(3)
+        view = view.copy(bomb = who[random.nextInt(who.size)].id)
+    }
+
+    /** Right answer: the bomb moves on to someone who was wrong, or to the slowest. Then the fuse burns down a bit. */
+    private fun QuizView.afterBomb(): QuizView {
+        val holder = players.firstOrNull { it.id == bomb } ?: return this
+        val others = players.filter { it.id != holder.id && !it.out }
+        val wrong = others.filter { it.choice != rightChoice }
+        val next = when {
+            holder.choice != rightChoice && !holder.out || others.isEmpty() -> holder
+            wrong.isNotEmpty() -> wrong[random.nextInt(wrong.size)]
+            else -> others.minBy { it.lastPoints }
+        }
+        if (--fuse > 0) return copy(bomb = next.id)
+        return copy(
+            bomb = null, boom = next.id,
+            players = players.map {
+                val lost = minOf(BOMB, it.score)
+                if (it.id != next.id) it else it.copy(score = it.score - lost, lastPoints = it.lastPoints - lost, lost = lost)
+            },
         )
     }
 
@@ -283,16 +363,25 @@ internal class QuizGame(
         "Die Frage steht auf dem großen Bildschirm, am Handy tippst du die Antwort an.",
         "Du hast ${view.settings.seconds} Sekunden. Je schneller du richtig liegst, desto mehr Punkte.",
         "Mehrere Richtige in Folge bringen Bonus, die letzte Frage zählt doppelt.",
-    ) + if (view.settings.teams) listOf("Im Team zählt der Schnitt aller Punkte.") else emptyList()
+    ) + listOfNotNull(
+        "Gespielt wird ${view.settings.minutes} Minuten. Die besten zehn kommen auf die Bestenliste.".takeIf { QuizBoard.counts(view.settings) },
+        "Bei Schätzfragen tippst du eine Zahl ein. Wer am nächsten dran ist, bekommt am meisten.".takeIf { view.settings.estimates },
+        "💣 Wer die Bombe hat, muss richtig antworten, dann wandert sie weiter. Geht sie hoch, sind $BOMB Punkte weg.".takeIf { view.settings.bomb },
+        "Im Team zählt der Schnitt aller Punkte.".takeIf { view.settings.teams },
+    )
 
     /** What comes after this question. */
     @get:Synchronized
     val upNext: String get() {
-        val next = deck.getOrNull(view.round + 1) ?: return "Gleich kommt die Siegerehrung."
-        return if (view.round + 1 == deck.lastIndex) "Als Nächstes: die letzte Frage. Sie zählt doppelt!" else "Als Nächstes: ${next.category}"
+        val next = deck.getOrNull(view.round + 1).takeIf { !overAfterThis } ?: return "Gleich kommt die Siegerehrung."
+        return if (isLast(view.round + 1)) "Als Nächstes: die letzte Frage. Sie zählt doppelt!"
+        else "Als Nächstes: ${if (estimateAt(view.round + 1) != null) ESTIMATE_TITLE else next.category}"
     }
 
-    val rounds: Int get() = if (deck.isEmpty()) view.settings.rounds else deck.size
+    private val overAfterThis: Boolean get() = view.double || view.round + 1 >= deck.size
+
+    /** 0 when it goes by time: nobody knows how many it will be. */
+    val rounds: Int get() = if (view.settings.minutes > 0) 0 else if (deck.isEmpty()) view.settings.rounds else deck.size
 
     /** The first answer counts. */
     @Synchronized
@@ -318,14 +407,47 @@ internal class QuizGame(
         return true
     }
 
+    /** A guess counts like an answer; how good it was shows when everyone's is in. */
+    @Synchronized
+    fun guess(id: String, round: Int, number: Long): Boolean {
+        val v = view
+        if (v.estimate == null || v.paused || v.phase != QuizPhase.QUESTION || v.round != round || number !in 0..MAX_GUESS || now() > v.endsAt) return false
+        val player = v.players.firstOrNull { it.id == id } ?: return false
+        if (player.guess != null) return false
+        set(v.copy(players = v.players.map { if (it.id == id) it.copy(guess = number, choice = GUESSED) else it }))
+        if (everyoneAnswered()) reveal()
+        return true
+    }
+
+    /** The closest one was "right"; the others get less the further down they are. */
+    private fun QuizView.withGuesses(number: Long): QuizView {
+        fun off(p: QuizPlayer) = p.guess?.let { kotlin.math.abs(it - number) }
+        val order = players.mapNotNull(::off).distinct().sorted()
+        return copy(
+            rightChoice = CLOSEST,
+            players = players.map { p ->
+                val far = off(p) ?: return@map p.copy(streak = 0)
+                val place = order.indexOf(far)
+                val points = GUESS_POINTS.getOrElse(place) { GUESS_POINTS.last() } + if (far == 0L) EXACT else 0
+                val won = place == 0
+                p.copy(
+                    choice = if (won) CLOSEST else GUESSED, lastPoints = points, score = p.score + points,
+                    right = p.right + if (won) 1 else 0, streak = if (won) p.streak + 1 else p.streak,
+                )
+            },
+        )
+    }
+
     private val writer = QuizMaster()
 
     private fun reveal() {
-        val over = view.copy(
+        val number = view.estimate
+        val counted = if (number != null) view.withGuesses(number.number) else view.copy(
             // Who did not answer loses the streak.
             players = view.players.map { if (it.choice == null) it.copy(streak = 0) else it },
-            phase = QuizPhase.REVEAL, rightChoice = view.choices.indexOf(deck[view.round].right),
+            rightChoice = view.choices.indexOf(deck[view.round].right),
         )
+        val over = counted.copy(phase = QuizPhase.REVEAL).afterBomb()
         val told = over.copy(remarks = over.settings.tone?.let { writer.remarks(over, it) }.orEmpty())
         set(told.copy(endsAt = now() + told.revealMs))
     }
@@ -364,7 +486,7 @@ internal class QuizGame(
         when (view.phase) {
             QuizPhase.READY -> open()
             QuizPhase.QUESTION -> reveal()
-            QuizPhase.REVEAL -> if (view.round + 1 < deck.size) ask(view.round + 1) else set(view.copy(phase = QuizPhase.END))
+            QuizPhase.REVEAL -> if (!overAfterThis) ask(view.round + 1) else set(view.copy(phase = QuizPhase.END, complete = true))
             else -> Unit
         }
     }
@@ -381,7 +503,7 @@ internal class QuizGame(
     @Synchronized
     fun lobby() {
         pausedByHand = false
-        set(QuizView(settings = view.settings, players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, out = false) }))
+        set(QuizView(settings = view.settings, players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, guess = null, lost = 0, out = false) }))
     }
 
     companion object {
@@ -390,7 +512,19 @@ internal class QuizGame(
         const val REVEAL_MS = 7_000L
         const val REVEAL_LONG_MS = 11_000L
         const val READY_MS = 3_200L
-        val AVATARS = listOf("🧛", "🦊", "🐼", "🦁", "🐸", "🐙", "🦄", "🐵", "🐯", "🐧", "🦉", "🐲", "🐨", "🐷", "🐰", "🐺", "🐻")
+        val AVATARS = QuizFaces.all
+        const val ESTIMATE_TITLE = "Schätzfrage"
+        const val BOMB = 1_000
+        /** More questions than anyone gets through in a minute. */
+        private const val PER_MINUTE = 6
+        private const val ESTIMATE_EVERY = 5
+        private const val ESTIMATES_WANTED = 8
+        const val MAX_GUESS = 999_999_999L
+        private val GUESS_POINTS = listOf(1_000, 700, 500, 350, 200, 100)
+        private const val EXACT = 300
+        /** In place of a chosen answer: the closest guess, and all others. */
+        private const val CLOSEST = 0
+        private const val GUESSED = 1
         const val AWAY_MS = 4_000L
         const val COUNTDOWN_MS = 3_000L
         private val Key = Regex("[a-z0-9]{16,40}")
