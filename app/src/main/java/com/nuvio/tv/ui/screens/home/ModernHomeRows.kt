@@ -658,6 +658,7 @@ internal fun ModernRowSection(
             derivedStateOf { rowListState.isScrollInProgress }
         }
         val currentRowState = rememberUpdatedState(row)
+        val rowActions = LocalHomeRowActions.current
         val loadMoreCatalogId = row.catalogId
         val loadMoreAddonId = row.addonId
         val loadMoreApiType = row.apiType
@@ -700,6 +701,7 @@ internal fun ModernRowSection(
                         val lastRequestedTotal = loadMoreRequestedTotals[rowState.key]
                         if (rowState.hasMore &&
                             !rowState.isLoading &&
+                            rowState.items.list.size < HOME_ROW_MAX_ITEMS &&
                             lastRequestedTotal != total
                         ) {
                             loadMoreRequestedTotals[rowState.key] = total
@@ -1027,6 +1029,7 @@ internal fun ModernRowSection(
                             val onLongPress: () -> Unit = when {
                                 payload is ModernPayload.Catalog && metaPreview != null -> remember(metaPreview, payload.addonBaseUrl) {
                                     {
+                                        rowActions?.pressedRow = currentRowState.value
                                         onCatalogItemLongPress(metaPreview, payload.addonBaseUrl)
                                         Unit
                                     }
@@ -1092,6 +1095,20 @@ internal fun ModernRowSection(
                                 enrichedPreviews = enrichedPreviews
                             )
                             } // Box
+                        }
+                    }
+                }
+                if (rowActions != null && row.opensCatalog()) {
+                    item(key = "${row.key}__all", contentType = "see_all") {
+                        val metrics = row.items.list.first().catalogCardMetrics(
+                            useLandscapePosters = useLandscapePosters,
+                            portraitCardWidth = portraitCatalogCardWidth,
+                            portraitCardHeight = portraitCatalogCardHeight,
+                            landscapeCardWidth = landscapeCatalogCardWidth,
+                            landscapeCardHeight = landscapeCatalogCardHeight
+                        )
+                        SeeAllRowTile(metrics.width, metrics.height, posterCardCornerRadius) {
+                            rowActions.openAll(currentRowState.value)
                         }
                     }
                 }
@@ -1229,9 +1246,10 @@ private fun ModernCarouselCard(
         isFocused -> payload.focusGifUrl
         else -> null
     }
+    val isChannel = item.isChannel()
     val imageContentScale = when (item.payload) {
         is ModernPayload.CollectionFolder -> ContentScale.FillBounds
-        else -> ContentScale.Crop
+        else -> if (isChannel) ContentScale.Fit else ContentScale.Crop
     }
     val maxRequestCardWidth = if (focusedPosterBackdropExpandEnabled) {
         maxOf(cardWidth, expandedCardWidth)
@@ -1458,7 +1476,7 @@ private fun ModernCarouselCard(
                                 }
                             } ?: artworkListener,
                             contentDescription = item.title,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().padding(if (isChannel) 10.dp else 0.dp),
                             placeholder = backgroundPainter,
                             error = backgroundPainter,
                             fallback = backgroundPainter,
@@ -1539,7 +1557,7 @@ private fun ModernCarouselCard(
                         contentScale = ContentScale.Fit,
                         alignment = Alignment.CenterStart
                     )
-                } else if ((useLandscapeOverlayTreatment || isBackdropExpanded) && !isCollectionFolder && !(useLandscapeAsExpanded && !trailerFirstFrameRendered) && (effectiveIgnoreLandscapePoster || item.metaPreview?.landscapePoster.isNullOrBlank() || customPosterLoadFailed)) {
+                } else if ((useLandscapeOverlayTreatment || isBackdropExpanded) && !isCollectionFolder && !isChannel && !(useLandscapeAsExpanded && !trailerFirstFrameRendered) && (effectiveIgnoreLandscapePoster || item.metaPreview?.landscapePoster.isNullOrBlank() || customPosterLoadFailed)) {
                     Text(
                         text = item.title,
                         style = titleStyle.copy(
@@ -1566,7 +1584,7 @@ private fun ModernCarouselCard(
             }
         }
 
-        if (showLabels && !isBackdropExpanded && item.title.isNotBlank()) {
+        if ((showLabels || isChannel) && !isBackdropExpanded && item.title.isNotBlank()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1578,7 +1596,7 @@ private fun ModernCarouselCard(
                         textDirection = item.title.contentTextDirection()
                     ),
                     color = NuvioTheme.colors.TextPrimary,
-                    maxLines = 1,
+                    maxLines = if (isChannel) 3 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 item.subtitle?.takeIf { it.isNotBlank() }?.let { subtitle ->

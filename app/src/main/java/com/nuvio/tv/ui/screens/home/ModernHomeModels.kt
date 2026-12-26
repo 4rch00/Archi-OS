@@ -255,6 +255,10 @@ private fun ModernCarouselItem.unscaledCatalogCardMetrics(
     landscapeCardWidth: androidx.compose.ui.unit.Dp,
     landscapeCardHeight: androidx.compose.ui.unit.Dp
 ): ModernCatalogCardMetrics {
+    if (isChannel()) {
+        val height = portraitCardHeight * 0.4f
+        return ModernCatalogCardMetrics(width = height * (16f / 9f), height = height)
+    }
     // Collection folders define their own tile shape — never override with
     // the global landscape-posters toggle.
     if (useLandscapePosters && payload !is ModernPayload.CollectionFolder) {

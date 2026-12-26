@@ -231,6 +231,8 @@ fun HomeScreen(
             if (!homeVodActions.seeAll(addonId)) onNavigateToCatalogSeeAll(catalogId, addonId, type)
         }
     }
+    val rowActions = remember(onNavigateToCatalogSeeAllStable) { HomeRowActions(onNavigateToCatalogSeeAllStable) }
+    var rowOptionsTarget by remember { mutableStateOf<HeroCarouselRow?>(null) }
     val onNavigateToFolderDetailStable = remember(onNavigateToFolderDetail) { onNavigateToFolderDetail }
     val onRemoveContinueWatchingStable = remember(viewModel) {
         { contentId: String, season: Int?, episode: Int?, isNextUp: Boolean ->
@@ -485,18 +487,20 @@ fun HomeScreen(
                                     onCatalogItemLongPress = onCatalogItemLongPress
                                 )
 
-                                HomeLayout.MODERN -> ModernHomeRoute(
-                                    viewModel = viewModel,
-                                    uiState = uiState,
-                                    onNavigateToDetail = onNavigateToDetailStable,
-                                    onContinueWatchingClick = onContinueWatchingClickStable,
-                                    onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
-                                    onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
-                                    showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
-                                    onNavigateToFolderDetail = onNavigateToFolderDetailStable,
-                                    isCatalogItemWatched = isCatalogItemWatched,
-                                    onCatalogItemLongPress = onCatalogItemLongPress
-                                )
+                                HomeLayout.MODERN -> CompositionLocalProvider(LocalHomeRowActions provides rowActions) {
+                                    HomeLayout.MODERN -> ModernHomeRoute(
+                                        viewModel = viewModel,
+                                        uiState = uiState,
+                                        onNavigateToDetail = onNavigateToDetailStable,
+                                        onContinueWatchingClick = onContinueWatchingClickStable,
+                                        onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginningStable,
+                                        onContinueWatchingPlayManually = onContinueWatchingPlayManuallyStable,
+                                        showContinueWatchingManualPlayOption = effectiveAutoplayEnabled,
+                                        onNavigateToFolderDetail = onNavigateToFolderDetailStable,
+                                        isCatalogItemWatched = isCatalogItemWatched,
+                                        onCatalogItemLongPress = onCatalogItemLongPress
+                                    )
+                                HomeLayout.MODERN -> }
                             }
                         }
                     }
@@ -550,7 +554,17 @@ fun HomeScreen(
             showManageLists = uiState.librarySourceMode != LibrarySourceMode.LOCAL,
             isWatched = movieWatchedStatus[statusKey] == true,
             isWatchedPending = statusKey in uiState.movieWatchedPending,
-            onDismiss = { posterOptionsTarget = null },
+            onDismiss = {
+                rowActions.pressedRow = null
+                posterOptionsTarget = null
+            },
+            onRowOptions = rowActions.pressedRow?.takeIf { it.catalogId != null }?.let { row ->
+                {
+                    rowActions.pressedRow = null
+                    posterOptionsTarget = null
+                    rowOptionsTarget = row
+                }
+            },
             onDetails = {
                 onNavigateToDetail(item.id, item.apiType, selectedPoster.addonBaseUrl)
                 posterOptionsTarget = null
@@ -613,6 +627,28 @@ fun HomeScreen(
                     hostScope.launch { runCatching { store.react(rateKey, reaction) } }
                 }
             }
+        )
+    }
+
+    rowOptionsTarget?.let { row ->
+        val editor = remember(context) { HomeRowEditor(context) }
+        val shownRows by viewModel.modernHomePresentation.collectAsState()
+        fun run(action: suspend () -> Unit) {
+            rowOptionsTarget = null
+            hostScope.launch { action() }
+        }
+        HomeRowOptionsDialog(
+            title = row.title,
+            onDismiss = { rowOptionsTarget = null },
+            onOpenAll = {
+                rowOptionsTarget = null
+                rowActions.openAll(row)
+            },
+            onHide = { run { editor.hide(row) } },
+            onMove = { direction ->
+                val order = synchronized(viewModel.catalogStateLock) { viewModel.catalogOrder.toList() }
+                run { editor.move(row, direction, order, shownRows.rows.list) }
+            },
         )
     }
 
@@ -992,6 +1028,7 @@ private fun HomePosterOptionsDialog(
     isWatchedPending: Boolean,
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
+    onRowOptions: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onToggleLibrary: () -> Unit,
     onToggleWatched: () -> Unit,
@@ -1095,6 +1132,8 @@ private fun HomePosterOptionsDialog(
                 }
             )
         }
+
+        if (onRowOptions != null) RowOption(stringResource(R.string.home_row_options), onClick = onRowOptions)
     }
 }
 

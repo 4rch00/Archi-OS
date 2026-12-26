@@ -4056,4 +4056,12 @@
     <string name="music_following">Following</string>
     <string name="music_menu_play_all">Play all</string>
     <string name="music_menu_add_all_queue">Add all to queue</string>
+    <string name="home_row_options">This row …</string>
+    <string name="home_row_open_all">Open the whole catalogue</string>
+    <string name="home_row_hide">Hide</string>
+    <string name="home_row_to_top">To the top</string>
+    <string name="home_row_up">Move up</string>
+    <string name="home_row_down">Move down</string>
+    <string name="home_row_hidden">“%1$s” is hidden. Reorder Home Catalogs brings it back.</string>
+    <string name="addon_install_success_rows">Installed %1$s. %2$d of its %3$d rows are on the start page.</string>
 </resources>

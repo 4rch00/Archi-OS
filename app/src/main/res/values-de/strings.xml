@@ -4028,4 +4028,12 @@
     <string name="music_following">Gefolgt</string>
     <string name="music_menu_play_all">Alle abspielen</string>
     <string name="music_menu_add_all_queue">Alle zur Warteschlange hinzufügen</string>
+    <string name="home_row_options">Diese Reihe …</string>
+    <string name="home_row_open_all">Ganzen Katalog öffnen</string>
+    <string name="home_row_hide">Ausblenden</string>
+    <string name="home_row_to_top">Ganz nach oben</string>
+    <string name="home_row_up">Nach oben</string>
+    <string name="home_row_down">Nach unten</string>
+    <string name="home_row_hidden">„%1$s“ ist ausgeblendet. In den Einstellungen unter „Kataloge auf der Startseite neu anordnen“ holst du die Reihe zurück.</string>
+    <string name="addon_install_success_rows">%1$s ist dabei. %2$d von %3$d Reihen stehen auf der Startseite.</string>
 </resources>
