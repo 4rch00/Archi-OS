@@ -305,7 +305,7 @@ private fun StartList(
                 }
             }
             item(key = "own") {
-                SectionHeader("MY SOURCES") { SmallIcon(Icons.Filled.Add, "Add a source") { choosing = !choosing } }
+                SectionHeader("MY SOURCES") { if (own.isNotEmpty()) HeaderButton(if (choosing) "Close" else "+ Add") { choosing = !choosing } }
             }
             if (choosing || (own.isEmpty() && !loading)) {
                 item(key = "add") {
@@ -317,10 +317,19 @@ private fun StartList(
                 }
             }
             items(own, key = { it.key }) { source ->
-                StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) })
+                StepRow(
+                    label = source.name,
+                    detail = when (sourceKinds[source.sourceId]) {
+                        "xtream" -> "Xtream Codes"
+                        "stalker" -> "Stalker portal"
+                        else -> "M3U playlist"
+                    },
+                    count = source.count.takeIf { showCounts },
+                    onClick = { onSource(source.sourceId) },
+                )
             }
             item(key = "addons") {
-                SectionHeader("FROM ADD-ONS") { SmallIcon(Icons.Filled.Add, "Choose add-on channels", onAddonChannels) }
+                SectionHeader("FROM ADD-ONS") { HeaderButton("Choose", onAddonChannels) }
             }
             items(addons, key = { it.key }) { source ->
                 StepRow(label = source.name, count = source.count.takeIf { showCounts }, onClick = { onSource(source.sourceId) })
@@ -354,6 +363,18 @@ private fun SectionHeader(title: String, action: @Composable () -> Unit) {
 }
 
 @Composable
+private fun HeaderButton(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = IptvText,
+        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(IptvPanel).clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
 private fun AddSourceRow(title: String, detail: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -379,12 +400,13 @@ private fun StepRow(
     icon: ImageVector? = null,
     iconTint: Color = IptvMuted,
     modifier: Modifier = Modifier,
+    detail: String? = null,
     extra: @Composable RowScope.() -> Unit = {},
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Row(
-        modifier.fillMaxWidth().height(46.dp)
+        modifier.fillMaxWidth().height(if (detail == null) 46.dp else 54.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (hovered) RowHover else if (active) RowActive else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -395,15 +417,17 @@ private fun StepRow(
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
         }
-        Text(
-            label,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = IptvText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = IptvText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail != null) Text(detail, fontSize = 11.sp, color = IptvDim, maxLines = 1)
+        }
         if (count != null) Text(countLabel(count), fontSize = 11.5.sp, color = IptvDim, modifier = Modifier.padding(horizontal = 6.dp))
         extra()
         Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = IptvDim, modifier = Modifier.size(18.dp))

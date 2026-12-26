@@ -41,6 +41,10 @@ jobs:
             --tests "com.nuvio.app.features.iptv.*" --tests "com.nuvio.app.features.sports.*" \
             --continue --no-configuration-cache --no-daemon
 
+      - name: What went wrong
+        if: failure()
+        run: grep -rlE "<(failure|error)" composeApp/build/test-results/desktopTest | xargs -r grep -hE -A25 "<(failure|error)|Suppressed:|Caused by" | cut -c1-300 | head -150 || true
+
       # As text in the log, small enough to be read back from there.
       - name: Pictures
         if: always()

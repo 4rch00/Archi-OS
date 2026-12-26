@@ -33,7 +33,7 @@ class LiveTvPreviewTest {
         System.setProperty("nuvio.iptv.storageDir", Files.createTempDirectory("live-preview").toString())
     }
 
-    private val now = 1_798_290_000_000L
+    private val now = System.currentTimeMillis()
     private val names = listOf(
         "Channel One HD", "Nature World", "City News 24", "Movie House", "Sport Live 1 HD", "Sport Live 2 HD",
         "Kids Corner", "Music Box", "History Today", "Travel & Food", "Late Night Cinema with a rather long name", "Science Hour",

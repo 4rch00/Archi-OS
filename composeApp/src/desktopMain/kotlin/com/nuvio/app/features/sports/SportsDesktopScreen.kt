@@ -2973,7 +2973,7 @@ internal fun EventPane(
     LaunchedEffect(event, channels, programs, now / 60_000L, hideVideo) {
         val current = event ?: return@LaunchedEffect
         matched = withContext(Dispatchers.Default) {
-            matchSportsChannels(current, channels, programs, now, limit = EventChannelLimit)
+            runCatching { matchSportsChannels(current, channels, programs, now, limit = EventChannelLimit) }.getOrDefault(emptyList())
         }
     }
 
