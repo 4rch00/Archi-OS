@@ -110,7 +110,7 @@ internal fun GamesPane(
                 listOf(-1 to Res.string.sports_yesterday, 0 to Res.string.sports_today, 1 to Res.string.sports_tomorrow).forEach { (offset, label) ->
                     val on = day == offset
                     Text(
-                        label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color(0xFF101012) else Quiet,
+                        stringResource(label), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color(0xFF101012) else Quiet,
                         modifier = Modifier.clip(CircleShape).background(if (on) Bright else Color.Transparent).clickable { onDay(offset) }.padding(horizontal = 16.dp, vertical = 7.dp),
                     )
                 }
