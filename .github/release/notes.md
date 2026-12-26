@@ -3,7 +3,7 @@ A quick one after the second game night: far fewer repeats, and somebody to laug
 ### Archi’s Quiz Time
 - **Over 1,000 questions,** four times as many as before. A round no longer asks the same kind of question twice while there are others.
 - **A host.** A showman in a velvet jacket, very fond of himself, comments on every answer with black humour. Choose nice, cheeky or merciless, or send him home.
-- **The game goes on by itself.** A bar shows how long until the next question. The question is only on the big screen, the phones show the answers.
+- **The game goes on by itself.** A bar shows how long until the next question. The question is only on the big screen; the phones show the answers, explain the game and say what comes next.
 - **He talks,** if your device has a German voice. Otherwise you read what he says. You can turn the voice off.
 
 ### Sports (Windows)
