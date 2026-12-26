@@ -33,12 +33,13 @@ internal enum class SportsLanguage(val label: String, val marks: Set<String>, va
         private val Words = Regex("""[^\p{L}]+""")
 
         // Asked again for every game on every update, always about the same few hundred channels.
-        private var known: Map<String, SportsLanguage> = emptyMap()
+        private val known = java.util.concurrent.ConcurrentHashMap<String, SportsLanguage>()
 
         fun of(channel: LiveChannel): SportsLanguage {
             val key = channel.name + "\n" + channel.group + "\n" + channel.sourceName
             known[key]?.let { return it }
-            return read(channel).also { found -> known = (if (known.size > 4_000) emptyMap() else known) + (key to found) }
+            if (known.size > 4_000) known.clear()
+            return read(channel).also { known[key] = it }
         }
 
         private fun read(channel: LiveChannel): SportsLanguage {

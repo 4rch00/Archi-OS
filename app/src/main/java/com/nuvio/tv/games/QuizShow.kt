@@ -244,13 +244,15 @@ internal fun QuizStage(
 /** Spotlights from above, a lit floor and a row of bulbs along the top. */
 @Composable
 private fun StageLights(moving: Boolean) {
-    val time = if (moving) {
-        val transition = rememberInfiniteTransition(label = "lights")
-        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(9_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "sweep").value
+    // Read only while drawing: the lights move without anything else on the page being worked out again.
+    val sweep = if (moving) {
+        rememberInfiniteTransition(label = "lights")
+            .animateFloat(0f, 1f, infiniteRepeatable(tween(9_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "sweep")
     } else {
-        0.5f
+        null
     }
     Canvas(Modifier.fillMaxSize()) {
+        val time = sweep?.value ?: 0.5f
         drawRect(Brush.radialGradient(listOf(Color(0xFF3D2E10), Color(0x003D2E10)), Offset(size.width / 2, size.height * 1.05f), size.width * 0.62f))
         listOf(0.08f to 16f, 0.36f to -10f, 0.64f to 10f, 0.92f to -16f).forEachIndexed { i, (x, angle) ->
             val swing = (time - 0.5f) * (if (i % 2 == 0) 26f else -26f)
