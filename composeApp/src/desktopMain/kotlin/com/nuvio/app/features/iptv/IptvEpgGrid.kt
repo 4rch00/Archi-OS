@@ -87,7 +87,7 @@ private fun EpgSlotState.background(): Brush = when (this) {
     EpgSlotState.LIVE -> Brush.linearGradient(
         listOf(IptvAccent.copy(alpha = 0.20f), IptvAccent.copy(alpha = 0.06f)),
     )
-    EpgSlotState.FUTURE -> Brush.linearGradient(listOf(IptvPanel, IptvPanel))
+    EpgSlotState.FUTURE -> Brush.linearGradient(listOf(Color(0x12FFFFFF), Color(0x12FFFFFF)))
 }
 
 private fun EpgSlotState.titleColor(): Color = when (this) {

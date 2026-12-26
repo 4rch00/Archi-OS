@@ -60,8 +60,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val Card = Color(0xFF151517)
-private val CardHover = Color(0xFF212124)
+private val Card = Color(0x12FFFFFF)
+private val CardHover = Color(0x20FFFFFF)
 private val Bright = Color(0xFFF3F3F5)
 private val Quiet = Color(0xFF9A9AA2)
 private val LiveRed = Color(0xFFFF4D5E)
@@ -128,7 +128,7 @@ internal fun GamesPane(
                     Text(
                         sport?.let { "${it.icon}  ${it.label}" } ?: "All",
                         fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Bright else Quiet,
-                        modifier = Modifier.clip(CircleShape).background(if (on) Color(0xFF2C2C31) else Color.Transparent)
+                        modifier = Modifier.clip(CircleShape).background(if (on) Color(0x2EFFFFFF) else Color.Transparent)
                             .border(1.dp, if (on) Color(0xFF4A4A52) else Color(0xFF26262A), CircleShape)
                             .clickable { onSelect(sport?.apiName) }.padding(horizontal = 15.dp, vertical = 8.dp),
                     )
@@ -192,7 +192,7 @@ private fun GameTile(event: SportsEvent, hideScores: Boolean, onOpen: () -> Unit
         } else {
             Text(event.title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Bright, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.width(1.dp).fillMaxHeight(0.55f).background(Color(0xFF2B2B30)))
+        Box(Modifier.width(1.dp).fillMaxHeight(0.55f).background(Color(0x1FFFFFFF)))
         Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
             val start = event.startEpochMs?.let { Clock.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) }
             when {
