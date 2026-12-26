@@ -98,7 +98,7 @@ internal sealed interface BrowserPlace {
 }
 
 /** How large the channels are shown ("channel_list_size"). */
-internal enum class ChannelListSize(val id: String, val label: String, val row: Dp, val name: Float, val column: Dp) {
+internal enum class ChannelListSize(val id: String, val label: String, val row: Dp, val text: Float, val column: Dp) {
     SMALL("small", "S", 52.dp, 12.5f, 290.dp),
     MEDIUM("medium", "M", 68.dp, 14f, 340.dp),
     LARGE("large", "L", 88.dp, 16.5f, 410.dp);
@@ -604,11 +604,11 @@ private fun ChannelListRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (settings.showChannelNumbers && channel.number > 0) {
-                    Text("${channel.number}", fontSize = (size.name - 2.5f).sp, color = IptvDim, maxLines = 1)
+                    Text("${channel.number}", fontSize = (size.text - 2.5f).sp, color = IptvDim, maxLines = 1)
                 }
                 Text(
                     channel.name,
-                    fontSize = size.name.sp,
+                    fontSize = size.text.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = IptvText,
                     maxLines = if (program == null) 2 else 1,
@@ -624,7 +624,7 @@ private fun ChannelListRow(
             if (program != null) {
                 Text(
                     program.title,
-                    fontSize = (size.name - 2f).sp,
+                    fontSize = (size.text - 2f).sp,
                     color = IptvMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

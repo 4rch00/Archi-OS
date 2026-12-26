@@ -1234,17 +1234,6 @@ else -> {
             onDemand = false
             selectedGroup = group
         },
-        // A playlist header just expands or collapses; it does not filter. Selecting it used to
-        // scope the list to that playlist, which emptied the grid whenever two playlists shared
-        // a category name.
-        onSelectSource = { sourceId ->
-            if (sourceId in collapsedIptvSources) collapsedIptvSources.remove(sourceId)
-            else collapsedIptvSources.add(sourceId)
-        },
-        onToggleSource = { sourceId ->
-            if (sourceId in collapsedIptvSources) collapsedIptvSources.remove(sourceId)
-            else collapsedIptvSources.add(sourceId)
-        },
         onManageSources = { showSources = true },
         onStopRecording = {
             IptvRecorder.stop()
@@ -1255,12 +1244,14 @@ else -> {
                 IptvRecorder.stop()
                 recordings = IptvRecorder.recordings()
             } else if (selected != null) {
-                IptvRecorder.start(
-                    name = recordingTitle(selected),
-                    url = selected.url,
-                    headers = selected.headers,
-                    channelName = selected.name,
-                )
+                scope.launch {
+                    IptvRecorder.start(
+                        name = recordingTitle(selected),
+                        url = IptvStreamLinks.toRecord(selected.url, selected.key),
+                        headers = selected.headers,
+                        channelName = selected.name,
+                    )
+                }
             }
         },
         // Scheduling goes through the plan store, which the scheduler fires when the programme
