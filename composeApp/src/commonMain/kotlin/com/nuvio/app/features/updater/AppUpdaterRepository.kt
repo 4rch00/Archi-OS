@@ -65,7 +65,7 @@ internal object AppUpdaterRepository {
 
     suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
         val source = AppUpdaterPlatform.releaseSource
-        val response = httpRequestRaw(
+        val list = httpRequestRaw(
             method = "GET",
             url = "https://api.github.com/${source.path}/${releasePath(channel)}",
             headers = mapOf(
@@ -74,6 +74,21 @@ internal object AppUpdaterRepository {
             ),
             body = "",
         )
+        // GitHub answers 60 of these an hour per internet connection, for all apps on it together. The
+        // newest release also carries the same information as a file, which has no such limit.
+        val file = if (list.status == 403 || list.status == 429) {
+            runCatching {
+                httpRequestRaw(
+                    method = "GET",
+                    url = "https://github.com/${source.owner}/${source.repo}/releases/latest/download/releases.json",
+                    headers = mapOf("User-Agent" to source.userAgent),
+                    body = "",
+                )
+            }.getOrNull()?.takeIf { it.status in 200..299 }
+        } else {
+            null
+        }
+        val response = file ?: list
         currentCoroutineContext().ensureActive()
         if (response.status == 404) throw NoChannelReleaseException()
         if (response.status !in 200..299) {
@@ -81,7 +96,8 @@ internal object AppUpdaterRepository {
         }
         selectUpdate(
             responseBody = response.body,
-            channel = channel,
+            // The file is a list on every channel; only "Stable" expects a single release.
+            channel = if (file != null && channel == UpdateChannel.STABLE) UpdateChannel.BETA else channel,
             supportedAbis = AppUpdaterPlatform.getSupportedAbis(),
             selector = AppUpdaterPlatform.assetSelector,
         )

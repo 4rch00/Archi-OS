@@ -1,4 +1,8 @@
-Archi OS is now available for Windows, Android TV and Android phones. All three apps share one version from here on.
+### Android TV and phones
+- **Safe after a power cut.** If the Live TV settings file was damaged while the device lost power, the app could close at every start. It now keeps a copy of these settings and puts it back.
+
+### All apps
+- **Updates keep working when GitHub is busy.** GitHub allows only 60 requests an hour per internet connection. When that is used up ("API error 403"), the apps now find the new version another way.
 
 ### Which file?
 | Device | File |
@@ -7,18 +11,8 @@ Archi OS is now available for Windows, Android TV and Android phones. All three 
 | Android TV, Fire TV | `Archi-OS-TV-universal.apk` |
 | Android phone or tablet | `Archi-OS-Mobile-arm64-v8a.apk` (very old devices: `armeabi-v7a`) |
 
-### New on Android TV and phones
-- **First release** with its own name, icon and start-up animation. Archi OS installs next to Nuvio One.
-- **Live TV loads faster.** Channel lists from add-ons need far fewer requests.
-- **Updates in the app.** From this version on, the apps find new versions themselves.
+Install it over the version you have; your settings stay.
 
-### Windows
-- No changes to the app since 0.2.0.
-
-### Good to know
-- This is a beta. The Android apps have hardly been tested on real devices yet, so please report what does not work.
-- If you installed an Android **test build**, uninstall it once before you install this version.
-- Android asks you to allow installing from your browser or file manager. Windows may show "Unknown publisher": choose **More info > Run anyway** if you downloaded it here.
-- Trakt, Simkl and Google Drive are not set up in this version yet.
+**The app already closes right at the start?** Clear its data once in the Android settings (Apps > Archi OS > Clear data) and sign in again. If you use sync, your sources and favorites come back from your account.
 
 Archi OS is an unofficial fork of Nuvio One. It contains no channels, films or playlists.

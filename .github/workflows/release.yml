@@ -391,5 +391,29 @@ jobs:
       - name: Create the release
         run: |
           (cd files && sha256sum * | tee ../SHA256SUMS.txt)
-          gh release create "$VERSION" files/* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+          # The apps read this when GitHub's list of releases answers "too many requests".
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          version, repo = os.environ["VERSION"], os.environ["GITHUB_REPOSITORY"]
+          page = f"https://github.com/{repo}/releases"
+          release = {
+              "tag_name": version,
+              "name": f"Archi OS {version} (Beta)",
+              "body": pathlib.Path(".github/release/notes.md").read_text(encoding="utf-8"),
+              "draft": False,
+              "prerelease": False,
+              "html_url": f"{page}/tag/{version}",
+              "assets": [
+                  {
+                      "name": f.name,
+                      "browser_download_url": f"{page}/download/{version}/{f.name}",
+                      "size": f.stat().st_size,
+                      "digest": "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest(),
+                  }
+                  for f in sorted(pathlib.Path("files").iterdir())
+              ],
+          }
+          pathlib.Path("releases.json").write_text(json.dumps([release], indent=1), encoding="utf-8")
+          PY
+          gh release create "$VERSION" files/* SHA256SUMS.txt releases.json --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Archi OS $VERSION (Beta)" --notes-file .github/release/notes.md --latest
