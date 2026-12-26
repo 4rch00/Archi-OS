@@ -206,6 +206,7 @@ class LiveTvPreferences @Inject constructor(
         val autoPlayLast = booleanPreferencesKey("auto_play_last")
         val rememberGroup = booleanPreferencesKey("remember_group")
         val fullscreenOnSelect = booleanPreferencesKey("fullscreen_on_select")
+        val fullscreenOnSelectChosen = booleanPreferencesKey("fullscreen_on_select_chosen")
         val bannerSeconds = intPreferencesKey("banner_seconds")
         val playlistRefresh = intPreferencesKey("playlist_refresh_hours")
         val epgRefresh = intPreferencesKey("epg_refresh_hours")
@@ -932,7 +933,9 @@ class LiveTvPreferences @Inject constructor(
             zapMode = p[Keys.zapMode]?.let { runCatching { ZapMode.valueOf(it) }.getOrNull() } ?: d.zapMode,
             autoPlayLastChannel = p[Keys.autoPlayLast] ?: d.autoPlayLastChannel,
             rememberLastGroup = p[Keys.rememberGroup] ?: d.rememberLastGroup,
-            openFullscreenOnSelect = p[Keys.fullscreenOnSelect] ?: d.openFullscreenOnSelect,
+            // Every save wrote the old default too, so it only counts once saved with the new one.
+            openFullscreenOnSelect = p[Keys.fullscreenOnSelect]
+                ?.takeIf { p[Keys.fullscreenOnSelectChosen] == true } ?: d.openFullscreenOnSelect,
             infoBannerSeconds = p[Keys.bannerSeconds] ?: d.infoBannerSeconds,
             playlistRefreshHours = p[Keys.playlistRefresh] ?: d.playlistRefreshHours,
             epgRefreshHours = p[Keys.epgRefresh] ?: d.epgRefreshHours,
@@ -1476,6 +1479,7 @@ class LiveTvPreferences @Inject constructor(
         p[Keys.autoPlayLast] = s.autoPlayLastChannel
         p[Keys.rememberGroup] = s.rememberLastGroup
         p[Keys.fullscreenOnSelect] = s.openFullscreenOnSelect
+        p[Keys.fullscreenOnSelectChosen] = true
         p[Keys.bannerSeconds] = s.infoBannerSeconds
         p[Keys.playlistRefresh] = s.playlistRefreshHours
         p[Keys.epgRefresh] = s.epgRefreshHours

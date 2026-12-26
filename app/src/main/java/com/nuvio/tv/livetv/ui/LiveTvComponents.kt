@@ -733,7 +733,11 @@ internal fun LivePlayerSurface(
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            (LayoutInflater.from(ctx).inflate(layout, null) as LiveTvPlayerView).also { viewRef = it }
+            (LayoutInflater.from(ctx).inflate(layout, null) as LiveTvPlayerView).also {
+                // The last picture stays until the next channel shows its first one, no black in between.
+                it.setKeepContentOnPlayerReset(true)
+                viewRef = it
+            }
         },
         update = { view ->
             if (view.player !== player) {
