@@ -99,8 +99,9 @@ fun LiveTvGuideGrid(
     val past = pastHours.coerceAtLeast(1)
     val spanHours = past + FUTURE_HOURS
     val hourWidth = if (tablet) 300.dp else 230.dp
-    val labelWidth = if (tablet) 176.dp else if (wide) 140.dp else 84.dp
-    val showName = tablet || wide
+    val labelWidth = if (tablet) 190.dp else if (wide) 156.dp else 104.dp
+    // On a phone the name stands below the picture: there is no room beside it.
+    val beside = tablet || wide
     val rowHeight = when (LiveTvDisplay.guideSize) { "COMPACT" -> 62.dp; "LARGE" -> 88.dp; "XLARGE" -> 104.dp; else -> 74.dp }
     val totalWidth = hourWidth * spanHours
     // Fixed when the guide opens, on a half-hour mark. It opens with "now" near the left edge;
@@ -170,7 +171,7 @@ fun LiveTvGuideGrid(
                     labelWidth = labelWidth,
                     rowHeight = rowHeight,
                     totalWidth = totalWidth,
-                    showName = showName,
+                    beside = beside,
                     scroll = scroll,
                     onPlay = { onPlay(channel) },
                     onProgram = { selected = channel to it },
@@ -234,6 +235,22 @@ fun LiveTvGuideGrid(
     }
 }
 
+/** The channel's logo, free on the page; without one its name alone is enough. */
+@Composable
+private fun GuideLogo(channel: LiveChannel, modifier: Modifier) {
+    if (!channel.logo.isNullOrBlank()) AsyncImage(
+        model = channel.logo, contentDescription = null, contentScale = ContentScale.Fit,
+        alignment = Alignment.CenterStart, modifier = modifier,
+    )
+}
+
+/** The whole name, never cut off. */
+@Composable
+private fun GuideName(name: String, width: Float, base: Float, modifier: Modifier) {
+    val size = wholeNameSize(name, width, base)
+    Text(name, modifier = modifier, fontSize = size.sp, lineHeight = (size * 1.15f).sp, maxLines = 3)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GuideRow(
@@ -246,7 +263,7 @@ private fun GuideRow(
     labelWidth: Dp,
     rowHeight: Dp,
     totalWidth: Dp,
-    showName: Boolean,
+    beside: Boolean,
     scroll: androidx.compose.foundation.ScrollState,
     onPlay: () -> Unit,
     onProgram: (EpgProgram) -> Unit,
@@ -255,30 +272,16 @@ private fun GuideRow(
     val timeFormat = remember { SimpleDateFormat(if (LiveTvDisplay.use24Hour) "HH:mm" else "h:mm a", Locale.getDefault()) }
     val density = LocalDensity.current
     Row(Modifier.fillMaxWidth().height(rowHeight)) {
-        Row(
-            Modifier.width(labelWidth).fillMaxHeight().clickable(onClick = onPlay).padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(width = 52.dp, height = 40.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF26262B)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!channel.logo.isNullOrBlank()) {
-                    AsyncImage(
-                        model = channel.logo, contentDescription = channel.name, contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(4.dp),
-                    )
-                } else {
-                    Text(channel.name.take(2).uppercase(), fontSize = 13.sp, color = Color(0xFFB0B0B0))
-                }
+        val cell = Modifier.width(labelWidth).fillMaxHeight().clickable(onClick = onPlay).padding(horizontal = 8.dp, vertical = 4.dp)
+        if (beside) {
+            Row(cell, verticalAlignment = Alignment.CenterVertically) {
+                GuideLogo(channel, Modifier.size(width = 44.dp, height = 32.dp))
+                GuideName(channel.name, labelWidth.value - 70f, 13f, Modifier.padding(start = 10.dp))
             }
-            if (showName) {
-                Text(
-                    channel.name,
-                    modifier = Modifier.padding(start = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
+        } else {
+            Column(cell, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                GuideLogo(channel, Modifier.size(width = 40.dp, height = 22.dp))
+                GuideName(channel.name, labelWidth.value - 18f, 12f, Modifier.padding(top = 3.dp))
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll)) {
