@@ -28,7 +28,7 @@ class IptvStalkerTest {
         val answer = IptvStalker.parse(
             """{"js":{"data":[{"id":"7","name":"One","number":"3","cmd":"ffrt http://localhost/ch/7_","tv_genre_id":"2","logo":"one.png"},{"id":"8","name":"","cmd":"x"}]}}""",
         ) as JsonObject
-        val source = IptvSource("s1", "Portal", "http://p.example/c/", true, "stalker", "00:1A:79:00:00:01", "")
+        val source = IptvSource("s1", "Portal", "http://p.example/c/", kind = "stalker", username = "00:1A:79:00:00:01")
         val channel = IptvStalker.channels(source, mapOf("2" to "News"), answer["data"] as JsonArray).single()
         assertEquals("One" to "News", channel.name to channel.group)
         assertEquals(3, channel.number)
