@@ -24,7 +24,8 @@ internal class QuizServer(private val game: QuizGame, private val now: () -> Lon
     private val workers = Executors.newFixedThreadPool(24) { Thread(it, "quiz").apply { isDaemon = true } }
 
     val port: Int get() = socket.localPort
-    val address: String get() = "http://${lanAddress()}:$port/$code"
+    /** Looked up once: asking for the network adapters takes a while on some computers. */
+    val address: String by lazy { "http://${lanAddress()}:$port/$code" }
 
     fun start(): QuizServer {
         Thread({
