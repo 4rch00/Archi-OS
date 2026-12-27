@@ -95,6 +95,7 @@ class LiveTv private constructor(context: Context) {
         }
         // A Google account that's connected: check Drive for a newer setup, and back up changes.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { kotlinx.coroutines.delay(5_000); runCatching { driveSync } }
+        com.nuvio.app.core.sync.AppOnScreen.onMobileData = { com.nuvio.app.livetv.player.OnlineWatch.metered(context) }
         // The Nuvio account's saved setup: restored on a new device and kept up to date.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { kotlinx.coroutines.delay(6_000); runCatching { cloudSync } }
         // Scheduled recordings get their alarms set as soon as Live TV is touched.

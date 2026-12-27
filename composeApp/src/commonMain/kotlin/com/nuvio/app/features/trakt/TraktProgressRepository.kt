@@ -113,6 +113,7 @@ object TraktProgressRepository {
         scope.launch {
             while (true) {
                 delay(refreshIntervalMs)
+                com.nuvio.app.core.sync.AppOnScreen.wait()
                 TraktAuthRepository.ensureLoaded()
                 TraktSettingsRepository.ensureLoaded()
                 if (!shouldUseTraktProgress(

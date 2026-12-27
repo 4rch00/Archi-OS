@@ -1013,10 +1013,13 @@ private fun ExoPlayerSurface(
 
                 // A Live TV channel that drops is tried again a few times before it's given up on.
                 if (com.nuvio.app.livetv.player.LiveTvReconnect.canRetry(sourceUrl)) {
-                    val wait = com.nuvio.app.livetv.player.LiveTvReconnect.nextDelayMs()
-                    Log.w(TAG, "Live TV stream dropped (${error.errorCodeName}); trying again in ${wait} ms")
+                    com.nuvio.app.livetv.player.LiveTvBackup.dropped()
+                    // Without a network the channel is not at fault: nothing is counted, and it goes on the moment the network is back.
+                    val offline = !com.nuvio.app.livetv.player.OnlineWatch.online(context)
+                    val wait = if (offline) 0L else com.nuvio.app.livetv.player.LiveTvReconnect.nextDelayMs()
+                    Log.w(TAG, "Live TV stream dropped (${error.errorCodeName}); " + if (offline) "waiting for the network" else "trying again in ${wait} ms")
                     coroutineScope.launch {
-                        kotlinx.coroutines.delay(wait)
+                        if (offline) com.nuvio.app.livetv.player.OnlineWatch.awaitNetwork(context) else kotlinx.coroutines.delay(wait)
                         exoPlayer.prepare()
                         exoPlayer.playWhenReady = true
                     }
@@ -1035,6 +1038,7 @@ private fun ExoPlayerSurface(
                 if (playbackState == Player.STATE_READY) {
                     com.nuvio.app.livetv.player.LiveTvReconnect.playing()
                     com.nuvio.app.livetv.player.LiveTvBackup.reset()
+                    if (com.nuvio.app.livetv.player.LiveTvReconnect.isLive(sourceUrl)) com.nuvio.app.livetv.player.LiveTvBackup.running(context)
                 }
                 val stateName = when (playbackState) {
                     Player.STATE_IDLE -> "IDLE"

@@ -84,10 +84,10 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 import org.jetbrains.compose.resources.getString
-private val CardBg = Color(0xFF1B1B1F)
+private val CardBg = Color(0xFF1C1C1F)
 private val Accent = Color(0xFFE53935)
 private val AwayBar = Color(0xFFE53935)
-private val HomeBar = Color(0xFF3A6EA5)
+private val HomeBar = Color(0xFF8A8A92)
 
 /** A game's page: the scoreboard, your channels, the latest scoring and the team stats. */
 @Composable
@@ -462,7 +462,7 @@ private fun MiniTable(head: List<String>, rows: List<TableRow>) {
         rows.forEach { r ->
             Row(
                 Modifier.fillMaxWidth().padding(top = 5.dp)
-                    .then(if (r.mine) Modifier.background(Color(0x22FFC107)) else Modifier),
+                    .then(if (r.mine) Modifier.background(Color(0x22FFCE54)) else Modifier),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(r.pos, Modifier.width(22.dp), style = MaterialTheme.typography.labelSmall)
@@ -604,7 +604,7 @@ private fun statusLine(ev: SportsEvent): String = when (ev.state) {
 // ---- team colours
 
 private fun bandColor(c: Color): Color =
-    lerp(c, Color(0xFF0B0E14), if (c.luminance() > 0.5f) 0.5f else if (c.luminance() > 0.25f) 0.25f else 0.08f)
+    lerp(c, Color(0xFF0B0B0C), if (c.luminance() > 0.5f) 0.5f else if (c.luminance() > 0.25f) 0.25f else 0.08f)
 
 private fun bandBase(team: TeamInfo?): Color = bandBase(team?.color, team?.altColor)
 
@@ -616,7 +616,7 @@ private fun bandBase(color: Long?, altColor: Long?): Color {
         main.luminance() > 0.62f && alt != null && alt.luminance() < 0.62f -> alt
         else -> main
     }
-    val base = pick ?: Color(0xFF3A4150)
+    val base = pick ?: Color(0xFF3A3A40)
     return if (base.luminance() < 0.04f && alt != null && alt.luminance() > base.luminance() + 0.05f) alt else base
 }
 

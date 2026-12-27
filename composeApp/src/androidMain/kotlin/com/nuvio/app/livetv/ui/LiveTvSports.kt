@@ -73,7 +73,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
 
-private val CardBg = Color(0xFF1B1B1F)
+private val CardBg = Color(0xFF1C1C1F)
 private val Accent = Color(0xFFE53935)
 
 /** Sports: today's games with scores, and which of your channels show each one. */
@@ -517,7 +517,7 @@ private fun SportsSearch(repo: SportsRepository) {
                             Modifier.weight(1f).padding(start = 12.dp),
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        Text(if (followed) "★" else "☆", color = if (followed) Color(0xFFFFC107) else LocalContentColor.current)
+                        Text(if (followed) "★" else "☆", color = if (followed) Color(0xFFFFCE54) else LocalContentColor.current)
                     }
                 }
             }

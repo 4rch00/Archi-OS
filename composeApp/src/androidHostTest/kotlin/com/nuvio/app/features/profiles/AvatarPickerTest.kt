@@ -35,10 +35,10 @@ class AvatarPickerTest {
     @Test
     fun rowsFillTheWidthAcrossDensitiesAndLayoutDirections() {
         val sizes = listOf(
-            GridSize(333, 3f, 5),
-            GridSize(360, 2.625f, 5),
-            GridSize(280, 2f, 4),
-            GridSize(600, 1.25f, 8),
+            GridSize(333, 3f, 3),
+            GridSize(360, 2.625f, 3),
+            GridSize(280, 2f, 3),
+            GridSize(600, 1.25f, 6),
         )
         val configuration = mutableStateOf(sizes.first())
         val direction = mutableStateOf(LayoutDirection.Ltr)

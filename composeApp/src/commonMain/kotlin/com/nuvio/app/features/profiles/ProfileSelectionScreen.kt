@@ -25,47 +25,35 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioToastHost
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
-import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.settings.AppBrandWordmark
 import com.nuvio.app.features.settings.SupporterBadgeIfPresent
 import kotlinx.coroutines.CancellationException
@@ -189,10 +177,17 @@ fun ProfileSelectionScreen(
             .fillMaxSize(),
     ) {
         val isTabletLayout = maxWidth >= 768.dp
+        // Who stands in the light: whoever was here last.
+        val first = profileState.profiles.indexOfFirst { it.profileIndex == (activeProfileIndex ?: profileState.activeProfile?.profileIndex) }.coerceAtLeast(0)
+        val inLight = first
+        val count = profileState.profiles.size + 1
+        val cardWidth = if (isTabletLayout) ((maxWidth - 64.dp - 20.dp * (count - 1)) / count).coerceIn(124.dp, 196.dp)
+            else ((maxWidth - 48.dp - 16.dp) / 2).coerceIn(120.dp, 190.dp)
         ProfileBackgroundBackdrop(
             profile = backgroundProfile,
             modifier = Modifier.fillMaxSize(),
         )
+        ProfileStageLight(profileState.profiles.getOrNull(inLight)?.name.orEmpty())
 
         run {
             Column(
@@ -279,15 +274,17 @@ fun ProfileSelectionScreen(
                                         isEditMode = isEditMode,
                                         animDelay = currentIndex * 80,
                                         enabled = interactionEnabled,
-                                        onClick = { tapCenter ->
-                                            onProfileClick(profile, tapCenter)
-                                        },
+                                        onClick = { tapCenter -> onProfileClick(profile, tapCenter) },
+                                        lit = currentIndex == inLight,
+                                        peeking = currentIndex == inLight,
+                                        width = cardWidth,
                                     )
                                 } else {
                                     AddProfileCard(
                                         animDelay = currentIndex * 80,
                                         enabled = interactionEnabled,
                                         onClick = onAddProfile,
+                                        width = cardWidth,
                                     )
                                 }
                             }
@@ -302,7 +299,7 @@ fun ProfileSelectionScreen(
                         var index = 0
                         while (index < items) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 for (col in 0..1) {
@@ -315,21 +312,23 @@ fun ProfileSelectionScreen(
                                                 isEditMode = isEditMode,
                                                 animDelay = currentIndex * 80,
                                                 enabled = interactionEnabled,
-                                                onClick = { tapCenter ->
-                                                    onProfileClick(profile, tapCenter)
-                                                },
+                                                onClick = { tapCenter -> onProfileClick(profile, tapCenter) },
+                                                lit = currentIndex == inLight,
+                                                peeking = currentIndex == inLight,
+                                                width = cardWidth,
                                             )
                                         } else {
                                             AddProfileCard(
                                                 animDelay = currentIndex * 80,
                                                 enabled = interactionEnabled,
                                                 onClick = onAddProfile,
+                                                width = cardWidth,
                                             )
                                         }
                                         index++
                                     } else {
                                         if (profiles.isNotEmpty()) {
-                                            Spacer(modifier = Modifier.width(150.dp))
+                                            Spacer(modifier = Modifier.width(cardWidth))
                                         }
                                     }
                                 }
@@ -385,6 +384,7 @@ fun ProfileSelectionScreen(
                     )
                 }
 
+                AlucardAtTheDoor(Modifier.graphicsLayer { alpha = manageAlpha.value }.padding(top = 22.dp))
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 32.dp))
               }
             }
@@ -425,6 +425,9 @@ private fun ProfileAvatarCard(
     animDelay: Int,
     enabled: Boolean,
     onClick: (Offset) -> Unit,
+    lit: Boolean,
+    peeking: Boolean,
+    width: androidx.compose.ui.unit.Dp,
 ) {
     val avatarColor = remember(profile.avatarColorHex) {
         parseHexColor(profile.avatarColorHex)
@@ -459,14 +462,13 @@ private fun ProfileAvatarCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(150.dp)
+            .width(width)
             .graphicsLayer {
                 alpha = animAlpha.value
                 scaleX = animScale.value * pressScale
                 scaleY = animScale.value * pressScale
                 translationY = animOffset.value
             }
-            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -483,122 +485,19 @@ private fun ProfileAvatarCard(
             .semantics {
                 role = Role.Button
             }
-            .padding(8.dp),
+            .padding(4.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(110.dp)
-                .onGloballyPositioned { coordinates ->
-                    avatarCenterInWindow = coordinates.positionInWindow() + Offset(
-                        coordinates.size.width / 2f,
-                        coordinates.size.height / 2f,
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatarImageUrl != null) {
-                val bgColor = avatarItem?.bgColor?.let { parseHexColor(it) } ?: avatarColor
-                Box(
-                    modifier = Modifier
-                        .size(110.dp)
-                        .clip(CircleShape)
-                        .background(bgColor.copy(alpha = 0.2f)),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (avatarItem != null) {
-                            avatarItem.bgColor?.let { parseHexColor(it) } ?: avatarColor
-                        } else {
-                            avatarColor.copy(alpha = 0.15f)
-                        },
-                    )
-                    .then(
-                        if (avatarImageUrl == null) Modifier.border(2.dp, avatarColor.copy(alpha = 0.4f), CircleShape)
-                        else Modifier,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (avatarImageUrl != null) {
-                    NuvioAsyncImage(
-                        imageUrl = avatarImageUrl,
-                        contentDescription = avatarItem?.displayName ?: profile.name,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        animateIfPossible = true,
-                    )
-                } else if (profile.name.isNotBlank()) {
-                    Text(
-                        text = profile.name.take(1).uppercase(),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp),
-                        color = avatarColor,
-                        fontWeight = FontWeight.Bold,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = avatarColor,
-                        modifier = Modifier.size(46.dp),
-                    )
-                }
-            }
-
-            if (isEditMode) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-
-            if (profile.pinEnabled && !isEditMode) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = stringResource(Res.string.profile_locked_accessibility),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = profile.name.ifBlank {
-                stringResource(Res.string.profile_label_number, profile.profileIndex)
+        ProfilePortrait(
+            name = profile.name.ifBlank { stringResource(Res.string.profile_label_number, profile.profileIndex) },
+            imageUrl = avatarImageUrl,
+            color = avatarItem?.bgColor?.let { parseHexColor(it) } ?: avatarColor,
+            lit = lit,
+            locked = profile.pinEnabled,
+            editing = isEditMode,
+            peeking = peeking,
+            modifier = Modifier.fillMaxWidth().onGloballyPositioned { coordinates ->
+                avatarCenterInWindow = coordinates.positionInWindow() + Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
             },
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -608,6 +507,7 @@ private fun AddProfileCard(
     animDelay: Int,
     enabled: Boolean,
     onClick: () -> Unit,
+    width: androidx.compose.ui.unit.Dp,
 ) {
     val animAlpha = remember { Animatable(0f) }
     val animScale = remember { Animatable(0.85f) }
@@ -627,55 +527,21 @@ private fun AddProfileCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(150.dp)
+            .width(width)
             .graphicsLayer {
                 alpha = animAlpha.value
                 scaleX = animScale.value * pressScale
                 scaleY = animScale.value * pressScale
                 translationY = animOffset.value
             }
-            .clip(RoundedCornerShape(20.dp))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(8.dp),
+            .padding(4.dp),
     ) {
-        Box(
-            modifier = Modifier.size(110.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    .border(
-                        2.dp,
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = stringResource(Res.string.compose_profile_add_profile),
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
+        NewProfilePortrait(stringResource(Res.string.compose_profile_add_profile), lit = isPressed, modifier = Modifier.fillMaxWidth())
     }
 }

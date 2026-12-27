@@ -12,22 +12,32 @@ internal object QuizFacts {
         }
     }
 
-    val questions: List<QuizQuestion> by lazy {
+    /** The built-in facts and, once they are there, those from the internet. */
+    val tables: List<Table> get() = own + QuizOnline.tables
+
+    fun questions(tables: List<Table>): List<QuizQuestion> =
         tables.flatMap { table ->
             // The same wrong answers on every device and every day: a question is one question.
             val random = kotlin.random.Random(table.ask.hashCode())
-            fun make(ask: String, own: List<Pair<String, String>>, family: String) = own.map { (key, value) ->
-                QuizQuestion(
-                    table.category, ask.replace("%", key), value,
-                    own.map { it.second }.distinct().filter { it != value }.shuffled(random).take(3), table.level, family,
-                )
+            fun make(ask: String, own: List<Pair<String, String>>, family: String): List<QuizQuestion> {
+                val values = own.map { it.second }.distinct()
+                return own.map { (key, value) -> QuizQuestion(table.category, ask.replace("%", key), value, others(values, value, random), table.level, family) }
             }
             make(table.ask, table.pairs, table.family) +
                 table.back?.let { back -> make(back, table.pairs.map { (a, b) -> b to a }, table.family) }.orEmpty()
         }
+
+    /** Three wrong ones; for a year such as could be right, not one from another century. */
+    private fun others(values: List<String>, right: String, random: kotlin.random.Random): List<String> {
+        val number = right.toIntOrNull()
+        if (number != null) values.filter { it != right && it.toIntOrNull()?.let { n -> kotlin.math.abs(n - number) in 1..25 } == true }.let { if (it.size >= 3) return it.shuffled(random).take(3) }
+        val found = LinkedHashSet<String>()
+        if (values.size > 12) while (found.size < 3) values[random.nextInt(values.size)].let { if (it != right) found += it }
+        else found += values.filter { it != right }.shuffled(random).take(3)
+        return found.toList()
     }
 
-    private val tables = listOf(
+    private val own = listOf(
         Table("Geografie", 1, "Hauptstadt", "Was ist die Hauptstadt von %?", "Zu welchem Land gehört die Hauptstadt %?",
             "Deutschland=Berlin; Frankreich=Paris; Spanien=Madrid; Griechenland=Athen; Russland=Moskau; Polen=Warschau; Ungarn=Budapest; Kroatien=Zagreb; Schweden=Stockholm; Dänemark=Kopenhagen; Belgien=Brüssel; Irland=Dublin; Japan=Tokio; China=Peking; Ägypten=Kairo"),
         Table("Geografie", 2, "Hauptstadt", "Was ist die Hauptstadt von %?", "Welches Land hat die Hauptstadt %?",
@@ -112,6 +122,15 @@ internal object QuizFacts {
             "Jack Sparrow=Johnny Depp; Iron Man=Robert Downey Jr.; Rocky=Sylvester Stallone; Forrest Gump=Tom Hanks; Neo in „Matrix“=Keanu Reeves; Indiana Jones=Harrison Ford; Hannibal Lecter in „Das Schweigen der Lämmer“=Anthony Hopkins; Wolverine in „X-Men“=Hugh Jackman; Ripley in „Alien“=Sigourney Weaver; John McClane in „Stirb langsam“=Bruce Willis; Maximus in „Gladiator“=Russell Crowe; Katniss in „Die Tribute von Panem“=Jennifer Lawrence; den Joker in „The Dark Knight“=Heath Ledger; Vivian in „Pretty Woman“=Julia Roberts; Hermine in „Harry Potter“=Emma Watson; Jack in „Titanic“=Leonardo DiCaprio; Sisi in den Filmen der 1950er=Romy Schneider"),
         Table("Film & Serien", 3, "Filmjahr", "In welchem Jahr kam „%“ in den USA ins Kino?", null,
             "Pulp Fiction=1994; Matrix=1999; Avatar=2009; Jurassic Park=1993; Zurück in die Zukunft=1985; Der weiße Hai=1975; Alien=1979; Shrek=2001; Findet Nemo=2003; The Avengers=2012; Barbie=2023; Joker=2019; Der Pate=1972; Casablanca=1942; Ghostbusters=1984; Terminator=1984; Rocky=1976"),
+
+        Table("Film & Serien", 2, "Emoji", "Emoji-Rätsel: Welcher Film ist das?  %", null,
+            "🦁👑=Der König der Löwen; 🚢🧊💔=Titanic; 🦈🏖️😱=Der weiße Hai; 👻🔫🚫=Ghostbusters; 🦖🏝️🚙=Jurassic Park; 🐟🔍🌊=Findet Nemo; ⏰🚗⚡=Zurück in die Zukunft; 🧙💍🌋=Der Herr der Ringe; 🎈🏠👴=Oben; 🐀👨‍🍳🍲=Ratatouille; 🍫🏃🪶=Forrest Gump; 🤖🌱🚀=WALL·E; ❄️👭⛄=Die Eiskönigin; 🥊🏆🥩=Rocky; 🕷️👨🏙️=Spider-Man; 👽🚲🌕=E.T.; 💃🍉🕺=Dirty Dancing; 🧸🤠🚀=Toy Story; 🐼🥋🥟=Kung Fu Panda; 🏠👦🎄=Kevin – Allein zu Haus"),
+        Table("Film & Serien", 2, "Emoji", "Emoji-Rätsel: Welches Märchen ist das?  %", null,
+            "👧🐺👵=Rotkäppchen; 👸🍎🪞=Schneewittchen; 👦👧🍭🏠=Hänsel und Gretel; 👠🎃🕛=Aschenputtel; 🐸👸💋=Der Froschkönig; 🏰💇‍♀️🪜=Rapunzel; 🐺🐐🐐=Der Wolf und die sieben Geißlein; 😴👸🌹=Dornröschen; 🐱👢🎩=Der gestiefelte Kater; 🫏🐶🐱🐔=Die Bremer Stadtmusikanten"),
+        Table("Allgemein", 1, "Marke", "Wofür ist die Marke % vor allem bekannt?", null,
+            "Manner=Waffeln; Swarovski=Kristalle; KTM=Motorräder; Almdudler=Kräuterlimonade; IKEA=Möbel; Rolex=Uhren; LEGO=Bausteine; Michelin=Reifen; Steinway=Klaviere; Lufthansa=Flüge; Faber-Castell=Stifte; Haribo=Gummibärchen; Miele=Haushaltsgeräte; Stihl=Motorsägen; Leica=Kameras; Zippo=Feuerzeuge; Birkenstock=Sandalen; Tupperware=Plastikdosen; Barilla=Nudeln; Atomic=Ski"),
+        Table("Sport", 2, "Verein", "Aus welchem Land kommt der Fußballverein %?", null,
+            "Real Madrid=Spanien; Juventus=Italien; Ajax=Niederlande; Benfica=Portugal; Celtic=Schottland; Galatasaray=Türkei; Sturm Graz=Österreich; Young Boys=Schweiz; Olympiakos=Griechenland; Dinamo Zagreb=Kroatien; Slavia Prag=Tschechien; Boca Juniors=Argentinien; Flamengo=Brasilien; Schachtar Donezk=Ukraine; Roter Stern=Serbien; Olympique Lyon=Frankreich; RSC Anderlecht=Belgien; FC Liverpool=England; Borussia Dortmund=Deutschland; LA Galaxy=USA"),
 
         Table("Technik & Games", 2, "Spielefirma", "Welche Firma steckt hinter „%“?", null,
             "Super Mario=Nintendo; Minecraft=Mojang; World of Warcraft=Blizzard; Half-Life=Valve; Grand Theft Auto=Rockstar Games; Assassin's Creed=Ubisoft; League of Legends=Riot Games; Die Sims=Electronic Arts; Resident Evil=Capcom; The Witcher 3=CD Projekt; Final Fantasy=Square Enix; Among Us=Innersloth; The Last of Us=Naughty Dog; Pac-Man=Namco; Elden Ring=FromSoftware; Skyrim=Bethesda; Candy Crush=King; Clash of Clans=Supercell"),

@@ -64,11 +64,13 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
     val at = people.indexOfFirst { it.id == hot.holder }.coerceAtLeast(0)
     val holder = people.getOrNull(at) ?: return
     val own = self?.id == hot.holder && hot.stage == HotStage.RUN
-    Column(Modifier.fillMaxSize().padding(if (tall) 24.dp else 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxSize().padding(if (tall) 24.dp else 40.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+    if (!tall && view.settings.tone != null) StandingHost(said, Modifier.width(320.dp).fillMaxHeight())
+    Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ShowText(if (hot.stage == HotStage.BOOM) "Bumm!" else "Die Bombe!", if (tall) 54 else 72, Modifier.popIn("t${hot.stage == HotStage.BOOM}"), color = if (hot.stage == HotStage.BOOM) Red else Gold, weight = FontWeight.Black)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val face = if (people.size > 10) 84 else if (tall) 100 else 116
-            val across = (maxWidth.value / 2 - face * 0.8f).coerceAtMost(if (tall) 250f else 560f)
+            val across = (maxWidth.value / 2 - face * 0.8f).coerceAtMost(if (tall) 250f else 480f)
             val down = maxHeight.value / 2 - face * 0.85f
             fun place(i: Int) = (2 * PI * i / people.size - PI / 2).let { Offset((cos(it) * across).toFloat(), (sin(it) * down).toFloat()) }
             people.forEachIndexed { i, player ->
@@ -86,7 +88,7 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
             val y by animateFloatAsState(spot.y * 0.60f, spring(0.55f, Spring.StiffnessLow), label = "y")
             if (hot.stage != HotStage.BOOM) Bomb(hot.stage == HotStage.RUN, Modifier.offset(x.dp, y.dp).size(if (tall) 110.dp else 140.dp))
             else Blast("${view.round}", Modifier.fillMaxSize())
-            Column(Modifier.width(if (tall) 330.dp else 620.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.width(if (tall) 330.dp else 560.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when {
                     own && self != null -> {
                         ShowText(if (hot.solved) "Wem wirfst du sie zu?" else hot.task.text, if (tall) 26 else 34, weight = FontWeight.Bold, align = TextAlign.Center)
@@ -101,7 +103,8 @@ internal fun HotPotato(view: QuizView, hot: HotBomb, said: String?, self: QuizPl
                 }
             }
         }
-        if (said != null) HostSays(said, if (tall) 190 else 240)
+        if (tall && said != null) HostSays(said, 190)
+    }
     }
 }
 
@@ -180,8 +183,9 @@ internal fun CastleWalk(view: QuizView, castle: Castle, rules: List<String>, sai
                         }
                     } else ShowText("Tiefer hinein oder raus mit der Beute? Entscheidet geheim am Handy!", if (tall) 26 else 36, weight = FontWeight.Bold, align = TextAlign.Center)
                     ShowText("Im nächsten Raum: ${castle.worth(castle.room + 1)} Punkte für jeden. Oder Alucard …", if (tall) 20 else 26, color = Soft, align = TextAlign.Center)
-                    TimeLeft(view, Modifier.fillMaxWidth(if (tall) 1f else 0.7f))
+                    TimeLeft(view, QuizGame.CHOOSE_MS, Modifier.fillMaxWidth(if (tall) 1f else 0.7f))
                     Loot(view, castle)
+                    if (!tall && view.settings.tone != null && view.players.size <= 8) ShowHost(null, Modifier.height(230.dp).width(159.dp))
                 }
                 CastleStage.DONE -> {
                     ShowText("Alle sind wieder draußen", if (tall) 32 else 44, Modifier.popIn("done"), weight = FontWeight.Black)
@@ -206,13 +210,13 @@ internal fun CastleWalk(view: QuizView, castle: Castle, rules: List<String>, sai
                 main(Modifier.weight(1f).fillMaxWidth())
                 Pill("Überspringen", start = true, onClick = onNext)
             }
-            Ranking(view, true, Modifier.width(370.dp).fillMaxHeight())
+            SideRanking(view, true)
         }
     }
 }
 
 @Composable
-private fun Person(player: QuizPlayer, text: String, color: Color, modifier: Modifier = Modifier) {
+internal fun Person(player: QuizPlayer, text: String, color: Color, modifier: Modifier = Modifier) {
     Row(modifier.background(Panel, CircleShape).padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Avatar(player, 52)
         Column {
@@ -235,8 +239,8 @@ private fun Loot(view: QuizView, castle: Castle) {
 }
 
 @Composable
-private fun TimeLeft(view: QuizView, modifier: Modifier) {
-    var left by remember(view.endsAt) { mutableStateOf(QuizGame.CHOOSE_MS) }
+internal fun TimeLeft(view: QuizView, total: Long, modifier: Modifier) {
+    var left by remember(view.endsAt) { mutableStateOf(total) }
     LaunchedEffect(view.endsAt) {
         while (true) {
             left = view.left(System.currentTimeMillis())
@@ -246,7 +250,7 @@ private fun TimeLeft(view: QuizView, modifier: Modifier) {
     Canvas(modifier.height(12.dp)) {
         val corner = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
         drawRoundRect(Raised, cornerRadius = corner)
-        drawRoundRect(if (left < 4_000) Red else Gold, size = Size(size.width * (left / QuizGame.CHOOSE_MS.toFloat()).coerceIn(0f, 1f), size.height), cornerRadius = corner)
+        drawRoundRect(if (left < 4_000) Red else Gold, size = Size(size.width * (left / total.toFloat()).coerceIn(0f, 1f), size.height), cornerRadius = corner)
     }
 }
 

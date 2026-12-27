@@ -91,6 +91,7 @@ internal fun rememberQuizMemory(): QuizMemory {
     return remember(context) {
         val store = context.getSharedPreferences("archi_quiz", android.content.Context.MODE_PRIVATE)
         object : QuizMemory {
+            override val folder: java.io.File? get() = context.filesDir
             override fun get(key: String): String? = store.getString(key, null)
             override fun put(key: String, value: String) = store.edit().putString(key, value).apply()
         }
@@ -150,6 +151,9 @@ internal fun rememberQuizVoice(): (String) -> Unit {
     return voice::say
 }
 
+/** How Google, Samsung and others mark the voices of men. */
+private val MEN = listOf("-deb-", "-deg-", "SMTm", "#male", "-male")
+
 private class DeviceVoice(context: android.content.Context) {
     private var ready = false
     private var waiting: String? = null
@@ -161,7 +165,12 @@ private class DeviceVoice(context: android.content.Context) {
                 val engine = speech
                 if (status == android.speech.tts.TextToSpeech.SUCCESS && engine != null) {
                     ready = runCatching { engine.setLanguage(java.util.Locale.GERMANY) >= android.speech.tts.TextToSpeech.LANG_AVAILABLE }.getOrDefault(false)
-                    runCatching { engine.setPitch(0.82f) }
+                    // He is a man: the names tell which voices are; without one the voice there is gets lower.
+                    val man = runCatching {
+                        engine.voices.orEmpty().filter { v -> v.locale.language == "de" && MEN.any { it in v.name } && "notInstalled" !in v.features.orEmpty() }
+                            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { -it.quality })).firstOrNull()?.also { engine.voice = it }
+                    }.getOrNull()
+                    runCatching { engine.setPitch(if (man != null) 0.92f else 0.66f) }
                     waiting?.let(::say)
                 }
                 waiting = null

@@ -72,7 +72,7 @@ internal object HotTasks {
 
 internal enum class CastleStage { INTRO, SHOW, CHOOSE, DONE }
 
-internal enum class CastleFind(val icon: String) { TREASURE("💰"), MOON("🌕"), MIRROR("🪞"), ALUCARD("🧛"), CHAMBER("👑") }
+internal enum class CastleFind(val icon: String) { TREASURE("💰"), MOON("🌙"), MIRROR("🪞"), ALUCARD("🧛"), CHAMBER("👑") }
 
 /**
  * The finale. Everybody walks through the castle together and decides in secret after every room: out with the
@@ -96,6 +96,8 @@ internal data class Castle(
     val left: Set<String> = emptySet(),
     /** Won or lost in here all in all. */
     val gain: Map<String, Int> = emptyMap(),
+    /** Whoever led into the castle gets away with a black eye once. */
+    val shield: String? = null,
 ) {
     fun worth(room: Int): Int = if (room >= ROOMS) unit * 10 else unit * room
 

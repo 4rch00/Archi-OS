@@ -155,6 +155,7 @@ class LiveTvCloudSync(
         scope.launch {
             while (isActive) {
                 delay(60 * 60_000L)
+                com.nuvio.app.core.sync.AppOnScreen.wait()
                 if (isOn()) syncNow()
             }
         }
@@ -472,8 +473,9 @@ class LiveTvCloudSync(
                         saved(uid, remote.data)
                         return news
                     }
+                    val seen = sha(prefs.exportForSyncJson().toString())
                     when (val result = put(remote.revision, merged)) {
-                        is Put.Saved -> { saved(uid, merged); return news }
+                        is Put.Saved -> { saved(uid, merged, removedHere, seen); return news }
                         Put.Conflict -> Unit // another device saved first: look again
                         else -> return putText(result)
                     }
@@ -483,7 +485,7 @@ class LiveTvCloudSync(
                     if (!prefs.syncHasSourcesJson(local)) return null
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when (val result = put(savedRevision, local)) {
-                        is Put.Saved -> { saved(uid, local); return null }
+                        is Put.Saved -> { saved(uid, local, removedHere, sha(local.toString())); return null }
                         Put.Conflict -> Unit
                         else -> return putText(result)
                     }
@@ -539,12 +541,16 @@ class LiveTvCloudSync(
     }
 
     /** Remembers what both sides now agree on: the starting point for the next combine. */
-    private suspend fun saved(uid: String, data: JsonObject) {
-        val removedHere = prefs.removedSourceIds()
+    /**
+     * [removed] and [seen]: what was removed and how this setup looked when it was sent. What changed
+     * while sending still has to go, and a source removed meanwhile must not come back.
+     */
+    private suspend fun saved(uid: String, data: JsonObject, removed: Set<String>? = null, seen: String? = null) {
+        val removedHere = removed ?: prefs.removedSourceIds()
         writeBase(data)
         store.putString(KEY_BASE_USER, uid)
         store.putLong(KEY_LAST_SYNC, nowMs())
-        store.putString(KEY_LOCAL_HASH, sha(prefs.exportForSyncJson().toString()))
+        store.putString(KEY_LOCAL_HASH, seen ?: sha(prefs.exportForSyncJson().toString()))
         if (removedHere.isNotEmpty()) prefs.forgetRemovedSources(removedHere)
     }
 

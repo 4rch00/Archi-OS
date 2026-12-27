@@ -43,6 +43,7 @@ object MemberAccessRepository {
         scope.launch {
             while (true) {
                 delay(VerificationIntervalMs)
+                com.nuvio.app.core.sync.AppOnScreen.wait()
                 refreshIfStale()
             }
         }

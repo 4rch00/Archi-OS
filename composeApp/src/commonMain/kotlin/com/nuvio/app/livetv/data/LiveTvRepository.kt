@@ -193,6 +193,9 @@ class LiveTvRepository(
             // until the box restarted or someone pressed Update now.
             while (true) {
                 delay(STALE_CHECK_MS)
+                com.nuvio.app.core.sync.AppOnScreen.wait()
+                // Playlists and guides can be big: on mobile data only when Live TV is opened or asked for.
+                if (com.nuvio.app.core.sync.AppOnScreen.onMobileData()) continue
                 runCatching { refreshStale() }.onFailure { InAppLogger.warn(TAG, "Update check failed: ${it.message}") }
             }
         }

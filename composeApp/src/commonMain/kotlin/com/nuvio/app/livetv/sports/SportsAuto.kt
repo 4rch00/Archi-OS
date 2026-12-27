@@ -58,6 +58,8 @@ object SportsAuto {
                 }
             }
             delay(10 * 60_000L)
+            // The reminders already set ring without the app.
+            com.nuvio.app.core.sync.AppOnScreen.wait()
         }
     }
 }

@@ -99,6 +99,25 @@ object LivePlayback {
 /** A channel that won't play: another channel with the same name (from another group or playlist) takes over. */
 object LiveTvBackup {
     private val tried = HashSet<String>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var watching: kotlinx.coroutines.Job? = null
+    @Volatile private var memory: ChannelMemory? = null
+
+    private fun memory(context: Context) = memory
+        ?: ChannelMemory(java.io.File(context.applicationContext.filesDir, "channel-memory.txt")).also { memory = it }
+
+    /** The channel is on: when it still is a while later, it is remembered as working. */
+    fun running(context: Context) {
+        val key = LiveTvReconnect.armedChannel ?: return
+        watching?.cancel()
+        watching = scope.launch {
+            kotlinx.coroutines.delay(ChannelMemory.RUNS_WELL_MS)
+            if (LiveTvReconnect.armedChannel == key) memory(context).worked(key)
+        }
+    }
+
+    /** It dropped: the wait for "works" starts over. */
+    fun dropped() { watching?.cancel() }
 
     /** The channels showing the game that was opened last, best first, and those of them that hung. */
     @Volatile private var game: List<com.nuvio.app.livetv.model.LiveChannel> = emptyList()
@@ -129,10 +148,13 @@ object LiveTvBackup {
         val offered = game
         val current = (offered + all).firstOrNull { it.url == url } ?: return false
         val name = LiveTvRepository.normalize(current.name)
+        dropped()
+        val memory = memory(context)
+        memory.failed(current.key)
         val next = synchronized(tried) {
             tried += current.key
             (offered.takeIf { it.any { c -> c.key == current.key } }?.firstOrNull { it.key !in tried && it.key !in hung }
-                ?: all.firstOrNull { it.key !in tried && it.key !in hung && it.drm == null && LiveTvRepository.normalize(it.name) == name })
+                ?: memory.order(all.filter { it.key !in tried && it.key !in hung && it.drm == null && LiveTvRepository.normalize(it.name) == name }) { it.key }.firstOrNull())
                 ?.also { tried += it.key }
         } ?: return false
         LiveTvReconnect.arm(next.url, next.key)

@@ -61,7 +61,7 @@ import java.util.Locale
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-private val CardBg = Color(0xFF1B1B1F)
+private val CardBg = Color(0xFF1C1C1F)
 
 /** A game of a team you follow, a league you follow, or a name you follow. */
 internal fun isMineEvent(ev: SportsEvent, f: SportsFollows): Boolean =
@@ -196,7 +196,7 @@ internal fun PickTeamsDialog(repo: SportsRepository, onFollowed: () -> Unit = {}
                                         if (!t.logo.isNullOrBlank()) AsyncImage(t.logo, null, Modifier.size(28.dp), contentScale = ContentScale.Fit)
                                         else Box(Modifier.size(28.dp))
                                         Text(t.fullName.ifBlank { t.name }, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(if (on) "★" else "☆", color = if (on) Color(0xFFFFC107) else LocalContentColor.current)
+                                        Text(if (on) "★" else "☆", color = if (on) Color(0xFFFFCE54) else LocalContentColor.current)
                                     }
                                 }
                             }
@@ -283,7 +283,7 @@ internal fun SportsTables(repo: SportsRepository) {
                                     Modifier.fillMaxWidth().padding(vertical = 3.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(teamBandBrush(r.color, r.altColor))
-                                        .then(if (mine) Modifier.background(Color(0x22FFC107)) else Modifier)
+                                        .then(if (mine) Modifier.background(Color(0x22FFCE54)) else Modifier)
                                         .padding(horizontal = 8.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
