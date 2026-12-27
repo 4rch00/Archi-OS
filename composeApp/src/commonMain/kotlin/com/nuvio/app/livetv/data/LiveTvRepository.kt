@@ -4116,7 +4116,8 @@ class LiveTvRepository(
         private val PLACEHOLDER_TITLES = Regex(
             """(programming|program|programme|no information|no info|no program information|no programme information|""" +
                 """to be announced|tba|tbd|n/?a|off air|no data|no epg|not available|information not available|""" +
-                """regular programming|scheduled programming|paid programming|coming soon|no program guide available)\.?"""
+                """regular programming|scheduled programming|paid programming|coming soon|no program guide available|""" +
+                """aktuell keine uhd.sendung.*|derzeit keine sendung.*|keine (programm)?informationen?( verfügbar)?|sendepause)\.?"""
         )
         private val VOD_EXTENSIONS = arrayOf("mp4", "mkv", "avi", "mov", "wmv", "m4v", "webm", "flv")
 
