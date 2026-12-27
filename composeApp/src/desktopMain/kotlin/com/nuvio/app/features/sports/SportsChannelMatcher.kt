@@ -148,6 +148,8 @@ internal fun bestSportsWatchQuery(
         ?: event.title
 }
 
+private val ClubLetters = Regex("^(fc|afc|cf|sc|ac|ss|ssc|as|rc|cd|ca|sv|vfb|vfl|tsg|1 fc) | (fc|afc|cf|sc)$")
+
 private fun teamTerms(name: String): List<String> {
     val norm = normalise(name)
     if (norm.isBlank()) return emptyList()
@@ -161,6 +163,8 @@ private fun teamTerms(name: String): List<String> {
             "north korea" -> add("korea dpr")
             "ivory coast" -> add("cote d ivoire")
         }
+        // "FC Cologne" is "Köln" in a German guide, "Austria" is "Österreich".
+        germanTeamNames(norm, norm.replace(ClubLetters, "").trim()).forEach { add(normalise(it)) }
     }
 }
 

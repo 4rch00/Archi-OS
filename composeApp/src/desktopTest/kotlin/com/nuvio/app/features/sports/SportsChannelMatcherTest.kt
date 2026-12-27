@@ -221,4 +221,21 @@ class SportsChannelMatcherTest {
         assertFalse(future.isLive)
         assertFalse(finished.isLive)
     }
+
+    @Test
+    fun aGermanGuideFindsTeamsListedInEnglish() {
+        val now = System.currentTimeMillis()
+        val event = SportsEvent(
+            id = "koeln", leagueName = "German Bundesliga", sport = "Soccer", title = "FC Cologne vs Mainz", homeTeam = "FC Cologne", awayTeam = "Mainz",
+            timestamp = Instant.ofEpochMilli(now - 30 * 60_000).toString(), state = "in",
+        )
+        fun on(title: String, about: String? = null) = listOf(EpgProgram(startMs = now - 60 * 60_000, stopMs = now + 60 * 60_000, title = title, description = about))
+        val channels = listOf(channel("Sky Sport 1", "DE | SPORT", 1), channel("Sky Sport 2", "DE | SPORT", 2), channel("Heimat TV", "DE | DOKU", 3))
+        val programs = mapOf(
+            "Sky Sport 1" to on("Bundesliga: SC Freiburg - FC Augsburg"),
+            "Sky Sport 2" to on("Bundesliga: 1. FC Köln - Mainz 05"),
+            "Heimat TV" to on("Am Rhein", "Von Köln nach Mainz mit dem Schiff"),
+        )
+        assertEquals(listOf("Sky Sport 2"), matchSportsChannels(event, channels, programs, now).map { it.name })
+    }
 }

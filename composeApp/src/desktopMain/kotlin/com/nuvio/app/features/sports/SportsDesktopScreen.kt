@@ -1729,7 +1729,7 @@ private fun EventChannelsPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            language.label,
+                            languageTitle(language),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (language == SportsLanguage.GERMAN) Color.White else SportsMuted,
@@ -2396,4 +2396,19 @@ private fun <T> SportsSettingChips(
             }
         }
     }
+}
+
+@Composable
+private fun languageTitle(language: SportsLanguage): String = when (language) {
+    SportsLanguage.GERMAN -> tr("German")
+    SportsLanguage.ENGLISH -> tr("English")
+    SportsLanguage.SPANISH -> tr("Spanish")
+    SportsLanguage.FRENCH -> tr("French")
+    SportsLanguage.ITALIAN -> tr("Italian")
+    SportsLanguage.PORTUGUESE -> tr("Portuguese")
+    SportsLanguage.TURKISH -> tr("Turkish")
+    SportsLanguage.ARABIC -> tr("Arabic")
+    SportsLanguage.DUTCH -> tr("Dutch")
+    SportsLanguage.POLISH -> tr("Polish")
+    SportsLanguage.OTHER -> tr("Other languages")
 }
