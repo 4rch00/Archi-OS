@@ -180,8 +180,8 @@
     <string name="sports_no_games_day">%1$s: an diesem Tag keine Spiele</string>
     <string name="sports_next_match_day">Nächster Spieltag: %1$s</string>
     <string name="sports_no_games_week">%1$s: keine Spiele in den nächsten Tagen.</string>
-    <string name="sports_hint_watch">OK: ansehen · OK halten: Infos zum Spiel</string>
-    <string name="sports_hint_info">OK: Infos zum Spiel · OK halten: ansehen</string>
+    <string name="sports_hint_watch">OK: ansehen · OK halten: Sender und Infos</string>
+    <string name="sports_hint_info">OK: Sender und Infos · OK halten: ansehen</string>
     <string name="sports_hint_row">◀ ▶ durch die Reihe</string>
     <string name="sports_add_club">＋ Verein</string>
     <string name="sports_club_games">Alle Spiele von %1$s, in jedem Wettbewerb</string>

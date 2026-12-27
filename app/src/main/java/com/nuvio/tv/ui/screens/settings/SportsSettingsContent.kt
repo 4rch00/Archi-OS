@@ -308,8 +308,8 @@ private fun SportsSettingsContentActive(
                         { update { it.copy(scoringAlerts = !it.scoringAlerts) } }
                     )
                     SettingsToggleRow(
-                        tr("Tap a Game Opens Its Info"),
-                        "Tap (OK) a game to open its info page, hold OK to watch it in the video window. Off: tap watches, hold OK opens info",
+                        tr("OK Shows a Game's Channels"),
+                        tr("OK on a game shows all its channels, hold OK to watch it in the video window. Off: the other way round"),
                         s.tapOpensGameInfo,
                         { update { it.copy(tapOpensGameInfo = !it.tapOpensGameInfo) } }
                     )

@@ -578,6 +578,7 @@ internal class SportsMatcher(
 
         // ---- 3. The network ESPN lists, with a sports show on at the time.
         val networkEvents = teamEvents.filter { it.broadcasts.isNotEmpty() && it.startMs > input.now - 5 * HOUR && it.startMs <= input.networksUntil }
+        val english = java.util.Locale.getDefault().language == "en"
         val candidates = HashMap<String, List<LiveChannel>>()
         networkEvents.flatMap { it.broadcasts }.map { networkKey(it) }.distinct().forEach { n ->
             val mapped = NETWORKS[n]
@@ -647,7 +648,8 @@ internal class SportsMatcher(
                                 // No guide show on the channel (no EPG entry for it, or a gap in its
                                 // guide): the channel's own name matching the listed network is still
                                 // a valid lead, shown as a maybe. Only skip absurdly broad matches.
-                                p == null -> if (candidates[n].orEmpty().size < 400) NO_GUIDE_NETWORK_SCORE else 0
+                                // Where these American networks aren't on, "Max" or "Fox" is mostly a film channel.
+                                p == null -> if (candidates[n].orEmpty().size < 400 && (english || SportsChannelOrigin.showsSports(ch))) NO_GUIDE_NETWORK_SCORE else 0
                                 // The guide says it's a different game: not this one.
                                 terms[ev.id]?.otherGame(nt!!.show) == true -> 0
                                 sporty.any { hasWord(nt!!.title, it) } && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(nt!!.title, it) } ->
@@ -2037,7 +2039,7 @@ internal class SportsMatcher(
             val group = norm(ch.group.substringBefore('|').substringBefore(':'))
             return LANGUAGE_WORDS.entries.firstOrNull { (_, w) ->
                 w.any { hasWord(prefix, it) || hasWord(tags, it) || (it.length > 3 && hasWord(group, it)) }
-            }?.key
+            }?.key ?: SportsChannelOrigin.of(ch)?.takeIf { it != SportsChannelOrigin.ENGLISH }
         }
 
         /**
@@ -2089,6 +2091,8 @@ internal class SportsMatcher(
                 when {
                     groups.isNotEmpty() && ch.group.lowercase().trim() in groups -> 2
                     channelLanguage(ch)?.let { it != myLanguage } == true -> -1
+                    // Your own language first, for everyone whose language isn't English.
+                    channelLanguage(ch) == myLanguage -> 1
                     words.isNotEmpty() && (
                         norm(ch.group).let { g -> words.any { hasWord(g, it) } } ||
                             norm(ch.name.substringBefore(':').substringBefore('|').take(16)).let { n ->

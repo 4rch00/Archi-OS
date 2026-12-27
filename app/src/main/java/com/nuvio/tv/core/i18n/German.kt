@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1596).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(1598).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -789,7 +789,6 @@ private fun german4() = mapOf(
         "How Early" to "Wie früh",
         "When the reminder comes up" to "Wann die Erinnerung erscheint",
         "Switch to the Game Automatically" to "Automatisch auf das Spiel schalten",
-        "Tap a Game Opens Its Info" to "OK auf einem Spiel öffnet die Infos",
         "Find Channels Again" to "Sender neu suchen",
         "Looks through your channels and guide for today's games now" to "Durchsucht deine Sender und den Guide jetzt nach den heutigen Spielen",
         "Channels From" to "Sender aus",
@@ -820,4 +819,6 @@ private fun german4() = mapOf(
         "{0} channels" to "{0} Sender",
         "{0} games" to "{0} Spiele",
         "{0} more channels match" to "{0} weitere Sender passen",
+        "OK Shows a Game's Channels" to "OK zeigt die Sender zum Spiel",
+        "OK on a game shows all its channels, hold OK to watch it in the video window. Off: the other way round" to "OK auf einem Spiel zeigt alle Sender, OK halten spielt es im Videofenster. Aus: umgekehrt",
 )
