@@ -8,6 +8,7 @@ internal class CardServer(
     private val now: () -> Long = System::currentTimeMillis,
 ) : GameHttp(code) {
     override val page: String get() = CardPage.html
+    override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
 
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
@@ -23,6 +24,7 @@ internal class CardServer(
             post && what == "bye" -> Reply("text/plain", "").also { game.away(id) }
             what == "state" -> {
                 game.seen(id)
+                await(fields["v"])
                 json(state(id))
             }
             else -> null
@@ -61,11 +63,14 @@ internal class CardServer(
 
     /** What one phone may know: its own cards, of everyone else's only how many. */
     internal fun state(id: String): String {
+        val mark = stamp
         val v = game.view
         val me = v.seats.firstOrNull { it.id == id && !it.bot }
         fun card(c: PlayCard) = listOf(c.kind.name, c.color?.ordinal ?: -1, c.number)
         val all = LinkedHashMap<String, Any?>()
         all["game"] = CardPage.TITLE
+        all["v"] = mark
+        all["handy"] = handheld
         all["phase"] = v.phase.name
         all["known"] = me != null
         all["removed"] = game.wasRemoved(id)

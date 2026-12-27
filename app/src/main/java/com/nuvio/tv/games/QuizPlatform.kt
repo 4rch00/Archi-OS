@@ -216,3 +216,9 @@ private class AccountPlayers(context: android.content.Context) : SharedPlayers {
     override suspend fun load(): String? = account.loadShared("archi_players")
     override suspend fun save(text: String): Boolean = account.saveShared("archi_players", text)
 }
+
+/** Only a phone can run a game without a big screen. */
+internal const val CanGoHandheld = false
+
+@Composable
+internal fun HandheldPage(@Suppress("UNUSED_PARAMETER") address: String, @Suppress("UNUSED_PARAMETER") modifier: Modifier) = Unit

@@ -11,19 +11,21 @@ internal class QuizServer(
     private val now: () -> Long = System::currentTimeMillis,
 ) : GameHttp(code) {
     override val page: String get() = QuizPage.html
+    override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
 
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {
         val id = fields["id"].orEmpty()
         return when {
             post && what == "join" -> joined(book.enter(fields) { name, key, avatar -> game.join(name, key, avatar) })
             post && what == "pass" -> json(book.passJson(id))
-            post && what == "answer" -> done(game.answer(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
-            post && what == "guess" -> done(game.guess(id, fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1))
+            post && what == "answer" -> done(game.answer(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1, fields["took"]?.toLongOrNull()))
+            post && what == "guess" -> done(game.guess(id, fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1, fields["took"]?.toLongOrNull()))
             post && what == "control" -> done(control(id, fields["do"].orEmpty(), fields["value"].orEmpty()))
             // The page was closed or put away; it says so itself, so the game stops at once.
             post && what == "bye" -> Reply("text/plain", "").also { game.away(id) }
             what == "state" -> {
-                if (game.view.players.any { it.id == id }) game.seen(id)
+                if (game.view.players.any { it.id == id && !it.bot }) game.seen(id)
+                await(fields["v"])
                 json(state(id))
             }
             else -> null
@@ -33,7 +35,7 @@ internal class QuizServer(
     /** The leader's phone sets the game up; everyone else may stop it for a moment and leave. */
     internal fun control(id: String, what: String, value: String): Boolean {
         val v = game.view
-        if (v.players.none { it.id == id }) return false
+        if (v.players.none { it.id == id && !it.bot }) return false
         when {
             what == "pause" -> return true.also { game.pause(id) }
             what == "leave" -> return true.also { game.leave(id) }
@@ -52,6 +54,7 @@ internal class QuizServer(
             "rounds" -> value.toIntOrNull()?.takeIf { it in ROUNDS }?.let { game.change(s.copy(rounds = it, minutes = 0)) }
             "minutes" -> value.toIntOrNull()?.takeIf { it in QuizBoard.MINUTES }?.let { game.change(s.copy(minutes = it)) }
             "estimates" -> game.change(s.copy(estimates = value == "1"))
+            "bot" -> game.change(s.copy(bot = value == "1"))
             "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
@@ -70,10 +73,19 @@ internal class QuizServer(
 
     /** What one phone may know: the right answer only once the question is over, nobody else's id. */
     internal fun state(id: String): String {
+        val mark = stamp
         val v = game.view
-        val me = v.players.firstOrNull { it.id == id }
+        val me = v.players.firstOrNull { it.id == id && !it.bot }
         return JSONObject().apply {
             put("game", QuizPage.TITLE)
+            put("v", mark)
+            put("handy", handheld)
+            if (handheld) {
+                if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) put("question", v.question)
+                if (v.phase == QuizPhase.REVEAL || v.phase == QuizPhase.END) {
+                    put("table", JSONArray(v.ranking.map { p -> JSONArray(listOf(p.avatar + " " + p.name, "${p.score}", if (v.phase == QuizPhase.END) "" else "${p.lastPoints}", if (p.id == id) "1" else "")) }))
+                }
+            }
             put("phase", v.phase.name)
             put("known", me != null)
             // Whoever is not here yet can pick up the own profile.
@@ -115,12 +127,13 @@ internal class QuizServer(
             if (me != null && v.leader == id) {
                 put("leader", true)
                 if (v.phase == QuizPhase.LOBBY) {
-                    put("people", JSONArray(v.players.map { p -> JSONArray(listOf(p.name, p.avatar, "${p.team}", if (p.away) "1" else "", if (p.id == id) "1" else "")) }))
+                    put("people", JSONArray(v.players.filter { !it.bot }.map { p -> JSONArray(listOf(p.name, p.avatar, "${p.team}", if (p.away) "1" else "", if (p.id == id) "1" else "")) }))
                     put("roundsSet", v.settings.rounds)
                     put("seconds", v.settings.seconds)
                     put("minutes", v.settings.minutes)
                     put("estimates", v.settings.estimates)
                     put("bombs", v.settings.bomb)
+                    put("bot", v.players.any { it.bot })
                     put("level", v.settings.level)
                     put("tone", v.settings.tone?.ordinal ?: QuizTone.entries.size)
                     put("categories", JSONArray(QuizQuestions.categories))

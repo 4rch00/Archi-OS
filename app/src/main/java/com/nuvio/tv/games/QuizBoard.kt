@@ -20,7 +20,7 @@ internal class QuizBoard(private val memory: QuizMemory) {
     /** The new entries that made it onto the board. */
     fun add(view: QuizView, today: String = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date())): List<QuizBest> {
         if (!counts(view.settings) || !view.complete) return emptyList()
-        val fresh = view.players.filter { it.score > 0 && !it.out }
+        val fresh = view.players.filter { it.score > 0 && !it.out && !it.bot }
             .map { QuizBest(it.score, it.right, view.round + 1, today, it.avatar, it.name) }
         val best = (top(view.settings.minutes) + fresh).sortedByDescending { it.points }.take(PLACES)
         memory.put("board${view.settings.minutes}", best.joinToString("\n", transform = ::write))

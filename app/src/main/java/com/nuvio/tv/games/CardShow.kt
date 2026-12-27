@@ -55,7 +55,7 @@ private val CardColors = listOf(Color(0xFFC98A12), Color(0xFF2F6FD6), Color(0xFF
 private val CardSigns = listOf("★", "●", "▲", "■")
 
 /** The open table. It outlives its screen, like the quiz. */
-internal class CardRoom(memory: QuizMemory, val players: PlayerBook) {
+internal class CardRoom(memory: QuizMemory, val players: PlayerBook, val handheld: Boolean = false) {
     var view by mutableStateOf(CardView())
         private set
     var sound by mutableStateOf(true)
@@ -70,7 +70,7 @@ internal class CardRoom(memory: QuizMemory, val players: PlayerBook) {
             it.seats.filter { seat -> !seat.bot && !seat.out }.forEach { seat -> players.played(seat.id, PlayerBook.CARDS, won = seat.id == it.winner) }
         }
     })
-    val server: CardServer? = runCatching { CardServer(game, GamePlayers.roomCode(memory), players).start() }.getOrNull()
+    val server: CardServer? = runCatching { CardServer(game, GamePlayers.roomCode(memory), players).start() }.getOrNull()?.also { it.handheld = handheld }
 
     companion object {
         var open by mutableStateOf<CardRoom?>(null)
