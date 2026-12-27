@@ -1,28 +1,19 @@
-Your favorites and channel lists stay where they are, channels are switched and moved right in the picture, and the settings are finally tidy.
+Change something on one device and the others follow, bad sources step aside, and the settings on the TV are easier to read from the sofa.
 
-### Live TV: nothing gets lost
-- **Favorites stay.** If a provider sends only part of its channels, the app keeps the ones you had. It also tells you if a favorite has no channel right now, and why.
-- **Lists stay in.** A provider that doesn't answer, or a list that can't be read, no longer empties your channels.
-- **Remove a list and add it again:** your favorites from it come back by themselves.
-- Favorites in a hidden group are shown again.
+### The same on every device
+- **Start page and collections:** your rows, their order and what you hid are picked up whenever you open the app and every few minutes while it is open. Each profile keeps its own.
+- **Live TV:** playlists, favorites and groups now follow just as quickly. Before, the other devices only looked once an hour. For this, Setup Sync has to be on in the Live TV settings and every device signed in to the same account.
+- **Whose favorites are these?** With more than one profile, the list carries the name: "Favorites · Archi".
 
-### On the TV
-- **OK opens the channel list over the picture.** Choose a channel, press OK, done. No more trip to the guide.
-- **Move channels in the list:** hold OK on a channel, choose Move, then up and down. OK puts it down.
-- **Several at once:** choose Select several, tick the channels, and move them together or add them all to your favorites.
-- The controls are one step further: Right, then OK.
+### Sources
+- **The next one takes over:** if a source doesn't play, the next good one starts, also when you picked the first one yourself. You are told when that happens.
+- **Poor copies step back** on Windows and phones: copies filmed in the cinema are folded into one line at the end, and are only chosen when there is nothing better.
+- **Colored badges:** one switch shows small pictures for 4K, HDR, sound and service. They are loaded from xperience-app.com. You can add your own link too.
 
-### Settings
-- **Best settings:** one press sets everything up for your device, with ready-made sets for beginners. You see what changes first, and one press takes it back. Add-ons, sources, library and watchlist are never touched.
-- **Tidy on the TV:** seven clear areas, slim rows, and the explanation of the chosen row in one fixed place. Three different styles became one, and switches that did nothing are gone.
-- Slimmer rows on Windows and phones too.
-
-### Start page on the TV
-- The row you are in tells you: hold OK to open the whole catalogue, hide it or arrange the start page.
-- **Arrange the start page:** all rows in one list, choose one and move it up and down.
+### Settings on the TV
+- The row you are on is one solid bright bar, and the line below tells you what the buttons do.
 
 ### On Windows
-- **Safer updates:** every update is checked to be the genuine file before it is installed.
-- Channels that are in a list more than once keep their place on the TV when you edit favorites on the PC.
+- Downloads show their speed, the time left and the free space.
 
 Beta: please [tell me](https://github.com/4rch00/Archi-OS/issues) if something doesn't work.
