@@ -1,6 +1,7 @@
 package com.nuvio.app.features.sports
 
 import com.nuvio.app.core.storage.DesktopStorage
+import com.nuvio.app.features.profiles.ProfileRepository
 
 /**
  * Sports settings. The section reads ESPN and the shared NuvioOne data files;
@@ -9,9 +10,12 @@ import com.nuvio.app.core.storage.DesktopStorage
 internal object SportsSettings {
     private val store = DesktopStorage.store("nuvio_sports")
 
+    /** Each profile has its own clubs; the ones from before that belong to everyone until changed. */
+    private val pinsKey: String get() = "pinnedTeams:${ProfileRepository.activeProfileId.coerceAtLeast(1)}"
+
     /** Teams the user pinned, stored as `id\u001Fname\u001Fbadge` lines. */
     fun pinnedTeams(): List<PinnedTeam> =
-        store.getString("pinnedTeams")
+        (store.getString(pinsKey) ?: store.getString("pinnedTeams"))
             ?.lineSequence()
             ?.mapNotNull { line ->
                 val parts = line.split('\u001F')
@@ -27,7 +31,7 @@ internal object SportsSettings {
 
     fun setPinnedTeams(teams: List<PinnedTeam>) {
         store.putString(
-            "pinnedTeams",
+            pinsKey,
             teams.joinToString("\n") { "${it.id}\u001F${it.name}\u001F${it.badgeUrl.orEmpty()}" },
         )
     }
@@ -78,26 +82,19 @@ internal object SportsSettings {
         store.putString("channelRegion", value)
     }
 
-    /** Sports shown in the Sports hub. Empty/unknown values fall back to all sports. */
-    fun enabledSports(): Set<String> {
-        val known = SportsCatalog.sports.map { it.apiName }.toSet()
-        val raw = store.getString("enabledSports") ?: return known
-        val saved = raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        return saved.intersect(known).ifEmpty { known }
-    }
-
-    fun setEnabledSports(value: Set<String>) {
-        val known = SportsCatalog.sports.map { it.apiName }.toSet()
-        val valid = value.intersect(known).ifEmpty { known }
-        store.putString("enabledSports", valid.joinToString("\n"))
-    }
-
-    /** Leagues switched off one by one inside a category that is on. */
-    fun hiddenLeagues(): Set<String> =
+    /** Changes to which leagues show (see [SportsLeagueChoice]). */
+    fun leagueChanges(): Set<String> =
         store.getString("hiddenLeagues").orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
-    fun setHiddenLeagues(value: Set<String>) {
+    fun setLeagueChanges(value: Set<String>) {
         store.putString("hiddenLeagues", value.joinToString("\n"))
+    }
+
+    /** The well known leagues in the order you put them. */
+    fun topLeagues(): List<String> = store.getString("topLeagues").orEmpty().lines().filter { it.isNotBlank() }
+
+    fun setTopLeagues(value: List<String>) {
+        store.putString("topLeagues", value.joinToString("\n"))
     }
 
     fun reminders(): List<SportsReminder> = store.getString("reminders").orEmpty().lineSequence()

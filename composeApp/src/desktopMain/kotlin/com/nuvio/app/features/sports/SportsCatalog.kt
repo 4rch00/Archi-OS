@@ -108,6 +108,14 @@ internal object SportsCatalog {
             espnPath = "soccer/uefa.europa",
         ),
         CuratedLeague(
+            id = "soccer/uefa.europa.conf",
+            name = "UEFA Conference League",
+            shortName = "Conference League",
+            sport = "Soccer",
+            country = "Europe",
+            espnPath = "soccer/uefa.europa.conf",
+        ),
+        CuratedLeague(
             id = "uefa.nations",
             name = "UEFA Nations League",
             shortName = "Nations League",

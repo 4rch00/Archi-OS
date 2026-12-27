@@ -56,6 +56,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import coil3.compose.AsyncImage
+import java.time.LocalDate
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -75,14 +84,16 @@ internal enum class GameState(val title: StringResource) {
     LIVE(Res.string.sports_live_now), NEXT(Res.string.sports_coming_up), OVER(Res.string.sports_finished)
 }
 
-internal fun gameSections(events: List<SportsEvent>): List<Pair<GameState, List<Pair<String, List<SportsEvent>>>>> =
+/** By state, then by league in your order; one club's games ([byDay]) by their day instead. */
+internal fun gameSections(events: List<SportsEvent>, top: List<String> = emptyList(), byDay: Boolean = false): List<Pair<GameState, List<Pair<String, List<SportsEvent>>>>> =
     events.groupBy { if (it.isLive) GameState.LIVE else if (it.isFinished) GameState.OVER else GameState.NEXT }.toSortedMap().map { (state, own) ->
-        // The leagues in the order of the catalogue, so the big ones stand first.
-        val rank = SportsCatalog.leagues.withIndex().associate { it.value.id to it.index }
+        if (byDay) return@map state to own.sortedBy { it.startEpochMs }.let { if (state == GameState.OVER) it.reversed() else it }
+            .groupBy { game -> game.day()?.let(DayName::format).orEmpty() }.toList()
+        val place = SportsLeagueChoice.places(top)
         state to own.groupBy { it.leagueId ?: it.leagueName.orEmpty() }.toList()
-            .sortedWith(compareBy({ rank[it.first] ?: Int.MAX_VALUE }, { it.second.first().leagueName.orEmpty() }))
+            .sortedWith(compareBy({ place(it.first) }, { it.second.first().leagueName.orEmpty() }))
             .map { (id, games) ->
-                val name = SportsCatalog.leagues.firstOrNull { it.id == id }?.shortName ?: games.first().leagueName ?: "Other games"
+                val name = SportsCatalog.leagues.firstOrNull { it.id == id }?.shortName ?: games.first().leagueName ?: ""
                 name to games.sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
             }
     }
@@ -92,11 +103,22 @@ internal fun gameSections(events: List<SportsEvent>): List<Pair<GameState, List<
 internal fun GamesPane(
     day: Int,
     onDay: (Int) -> Unit,
-    /** The categories switched on. */
-    sports: List<SportCategory>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
-    events: List<SportsEvent>,
+    /** The button that is on: a [SportsTab], a club or one of the [others]; null shows everything. */
+    pick: String?,
+    onPick: (String?) -> Unit,
+    clubs: List<PinnedTeam>,
+    onAddClub: () -> Unit,
+    /** Other sports with games this day. */
+    others: List<SportCategory>,
+    /** What is behind the button this day. */
+    picked: SportsPick,
+    league: String?,
+    onLeague: (String?) -> Unit,
+    /** The well known leagues in your order. */
+    top: List<String>,
+    onOrder: (List<String>) -> Unit,
+    /** Nothing this day: the day [picked] is from instead. */
+    nextDay: LocalDate?,
     loading: Boolean,
     hideScores: Boolean,
     onOpen: (String) -> Unit,
@@ -126,27 +148,21 @@ internal fun GamesPane(
             }
             IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.sports_settings), tint = Quiet, modifier = Modifier.size(19.dp)) }
         }
-        val present = sports.filter { sport -> events.any { it.sport == sport.apiName } }
-        if (present.size > 1) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (listOf(null) + present).forEach { sport ->
-                    val on = selected == sport?.apiName
-                    Text(
-                        sport?.let { "${it.icon}  ${sportTitle(it)}" } ?: stringResource(Res.string.sports_all),
-                        fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Bright else Quiet,
-                        modifier = Modifier.clip(CircleShape).background(if (on) Color(0x2EFFFFFF) else Color.Transparent)
-                            .border(1.dp, if (on) Color(0xFF4A4A52) else Color(0xFF26262A), CircleShape)
-                            .clickable { onSelect(sport?.apiName) }.padding(horizontal = 15.dp, vertical = 8.dp),
-                    )
-                }
-            }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(stringResource(Res.string.sports_all), pick == null) { onPick(null) }
+            SportsTab.entries.forEach { tab -> Chip("${tab.icon}  ${tabTitle(tab)}", pick == tab.key) { onPick(tab.key) } }
+            clubs.take(SportsClubs.SHOWN).forEach { club -> Chip(club.name, pick == SportsClubs.pick(club), logo = club.badgeUrl) { onPick(SportsClubs.pick(club)) } }
+            Chip(stringResource(Res.string.sports_add_club), false, onClick = onAddClub)
+            others.forEach { sport -> Chip("${sport.icon}  ${sportTitle(sport)}", pick == sport.apiName) { onPick(sport.apiName) } }
         }
-        val shown = events.filter { selected == null || it.sport == selected }
-        val sections = remember(shown) { gameSections(shown) }
+        SportsTab.of(pick)?.takeIf { picked.leagues.size > 1 }?.let { tab -> LeagueRow(tab, picked, league, onLeague, onOrder) }
+        nextDay?.let { day -> Text(stringResource(Res.string.sports_next_match_day, DayName.format(day)), fontSize = 13.5.sp, color = Quiet, modifier = Modifier.padding(top = 8.dp)) }
+        val club = SportsClubs.of(pick, clubs) != null
+        val sections = remember(picked, top, club) { gameSections(picked.games, top, byDay = club) }
         if (sections.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    stringResource(if (loading) Res.string.sports_looking else if (sports.isEmpty()) Res.string.sports_none_on else Res.string.sports_no_games),
+                    stringResource(if (loading) Res.string.sports_looking else if (club) Res.string.sports_club_no_games else Res.string.sports_no_games),
                     fontSize = 15.sp, color = Quiet,
                 )
             }
@@ -174,6 +190,112 @@ internal fun GamesPane(
                 }
             }
         }
+    }
+}
+
+private val DayName: DateTimeFormatter get() = DateTimeFormatter.ofPattern("EEEE, d. MMMM", java.util.Locale.getDefault())
+
+@Composable
+private fun tabTitle(tab: SportsTab): String = when (tab) {
+    SportsTab.FOOTBALL -> stringResource(Res.string.sports_tab_football)
+    SportsTab.EUROPE -> stringResource(Res.string.sports_tab_europe)
+    SportsTab.NFL -> "NFL"
+    SportsTab.NBA -> "NBA"
+}
+
+@Composable
+private fun Chip(label: String, on: Boolean, modifier: Modifier = Modifier, logo: String? = null, onClick: () -> Unit) {
+    Row(
+        modifier.clip(CircleShape).background(if (on) Bright else Color.Transparent).border(1.dp, if (on) Bright else Color(0xFF2C2C31), CircleShape)
+            .clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        if (!logo.isNullOrBlank()) AsyncImage(logo, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(label, maxLines = 1, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color(0xFF101012) else Color(0xFFC9C9CF))
+    }
+}
+
+/** A tab's leagues; the well known ones can be pulled to where they belong. */
+@Composable
+private fun LeagueRow(tab: SportsTab, picked: SportsPick, league: String?, onLeague: (String?) -> Unit, onOrder: (List<String>) -> Unit) {
+    val own by rememberUpdatedState(picked.leagues.map { it.id }.filter { it in tab.ids })
+    val save by rememberUpdatedState(onOrder)
+    var held by remember(tab) { mutableStateOf<String?>(null) }
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(stringResource(Res.string.sports_all), league == null) { onLeague(null) }
+        picked.leagues.forEach { one ->
+            key(one.id) {
+                val pull = if (one.id !in own || own.size < 2) Modifier else Modifier.pointerInput(one.id) {
+                    val step = 64.dp.toPx()
+                    var moved = 0f
+                    detectDragGestures(onDragStart = { held = one.id; moved = 0f }, onDragEnd = { held = null }, onDragCancel = { held = null }) { change, amount ->
+                        change.consume()
+                        moved += amount.x
+                        val by = if (moved > step) 1 else if (moved < -step) -1 else 0
+                        if (by != 0) {
+                            moved = 0f
+                            val from = own.indexOf(one.id)
+                            if (from >= 0 && from + by in own.indices) save(own.toMutableList().apply { add(from + by, removeAt(from)) })
+                        }
+                    }
+                }
+                val count = picked.counts[one.id] ?: 0
+                Chip(one.shortName + if (count > 0) " · $count" else "", league == one.id || held == one.id, pull) { onLeague(one.id) }
+            }
+        }
+        if (own.size > 1) Text(stringResource(Res.string.sports_move_hint), fontSize = 12.sp, color = Color(0xFF6E6E76), modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** Your clubs: find one, add it, take it off again. */
+@Composable
+internal fun SportsClubsDialog(clubs: List<PinnedTeam>, onClubs: (List<PinnedTeam>) -> Unit, onDismiss: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<SportsTeamSearchResult>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    LaunchedEffect(query) {
+        if (query.isBlank()) { found = emptyList(); searching = false; return@LaunchedEffect }
+        searching = true
+        delay(250)
+        found = runCatching { SportsRepository.searchTeams(query.trim(), limit = 12) }.getOrDefault(emptyList())
+        searching = false
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF1A1B1F),
+        title = { Text(stringResource(Res.string.sports_your_clubs), color = Bright) },
+        text = {
+            Column(Modifier.width(440.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                clubs.forEach { club -> ClubRow(club.name, club.badgeUrl, null, "✕") { onClubs(clubs - club) } }
+                OutlinedTextField(
+                    query, { query = it }, placeholder = { Text(stringResource(Res.string.sports_find_club)) }, singleLine = true,
+                    trailingIcon = if (searching) ({ CircularProgressIndicator(Modifier.size(16.dp), color = Quiet, strokeWidth = 2.dp) }) else null,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                )
+                found.filter { hit -> clubs.none { it.id == hit.team.id } }.forEach { hit ->
+                    ClubRow(hit.team.name, hit.team.badgeUrl, hit.leagueName, "＋") {
+                        onClubs(clubs + PinnedTeam(hit.team.id, hit.team.name, hit.team.badgeUrl))
+                        query = ""
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_done), color = Bright) } },
+    )
+}
+
+@Composable
+private fun ClubRow(name: String, badge: String?, league: String?, sign: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TeamMark(name, badge, sportsTeamColor(name, null, null), 28.dp)
+        Column(Modifier.weight(1f)) {
+            Text(name, fontSize = 15.sp, color = Bright, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (league != null) Text(league, fontSize = 12.sp, color = Quiet, maxLines = 1)
+        }
+        Text(sign, fontSize = 17.sp, color = Quiet)
     }
 }
 
@@ -223,15 +345,9 @@ private fun TeamLine(name: String, badge: String?, score: Int?, ahead: Boolean) 
 internal fun sportTitle(sport: SportCategory): String =
     stringArrayResource(Res.array.sport_titles).getOrElse(SportsCatalog.sports.indexOf(sport)) { sport.label }
 
-/** Which sports are shown and, one step further, which of their leagues. */
+/** Everything the app knows, by sport; only the well known leagues are on from the start. */
 @Composable
-internal fun SportsCategoriesDialog(
-    enabled: Set<String>,
-    hiddenLeagues: Set<String>,
-    onSport: (String, Boolean) -> Unit,
-    onLeague: (String, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun SportsCategoriesDialog(changes: Set<String>, onChanges: (Set<String>) -> Unit, onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -240,15 +356,17 @@ internal fun SportsCategoriesDialog(
         text = {
             Column(Modifier.width(440.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 SportsCatalog.sports.forEach { sport ->
-                    val on = sport.apiName in enabled
                     val leagues = SportsCatalog.leaguesForSport(sport.apiName)
-                    ToggleRow("${sport.icon}  ${sportTitle(sport)}", on, 15.5f, leading = {
-                        val folded = open != sport.apiName
+                    val folded = open != sport.apiName
+                    ToggleRow("${sport.icon}  ${sportTitle(sport)}", leagues.any { SportsLeagueChoice.shown(it.id, changes) }, 15.5f, leading = {
                         if (leagues.size > 1) Icon(if (folded) Icons.Filled.KeyboardArrowRight else Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Quiet, modifier = Modifier.size(20.dp))
                         else Spacer(Modifier.size(20.dp))
-                    }, onOpen = { if (leagues.size > 1) open = if (open == sport.apiName) null else sport.apiName }) { onSport(sport.apiName, it) }
-                    if (open == sport.apiName) leagues.forEach { league ->
-                        ToggleRow(league.name, on && league.id !in hiddenLeagues, 13.5f, leading = { Spacer(Modifier.width(44.dp)) }, enabled = on) { onLeague(league.id, it) }
+                    }, onOpen = { if (leagues.size > 1) open = sport.apiName.takeIf { folded } }) { on ->
+                        // On brings a sport's best known league back, not a dozen college ones with it.
+                        onChanges(if (on) SportsLeagueChoice.set(leagues.first().id, true, changes) else leagues.fold(changes) { all, league -> SportsLeagueChoice.set(league.id, false, all) })
+                    }
+                    if (!folded) leagues.forEach { league ->
+                        ToggleRow(league.name, SportsLeagueChoice.shown(league.id, changes), 13.5f, leading = { Spacer(Modifier.width(44.dp)) }) { onChanges(SportsLeagueChoice.set(league.id, it, changes)) }
                     }
                 }
             }
@@ -263,18 +381,17 @@ private fun ToggleRow(
     on: Boolean,
     size: Float,
     leading: @Composable () -> Unit,
-    enabled: Boolean = true,
     onOpen: (() -> Unit)? = null,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = enabled) { if (onOpen != null) onOpen() else onChange(!on) }.padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { if (onOpen != null) onOpen() else onChange(!on) }.padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         leading()
         Text(label, Modifier.weight(1f), fontSize = size.sp, color = if (on) Bright else Quiet)
         Switch(
-            checked = on, onCheckedChange = onChange, enabled = enabled,
+            checked = on, onCheckedChange = onChange,
             colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF101012), checkedTrackColor = Bright, uncheckedThumbColor = Quiet, uncheckedTrackColor = Color(0xFF26262A)),
         )
     }

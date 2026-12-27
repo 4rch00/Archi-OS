@@ -17,7 +17,10 @@ import androidx.compose.ui.unit.Density
 import com.nuvio.app.core.ui.graphiteBackdrop
 import com.nuvio.app.features.sports.EventPageData
 import com.nuvio.app.features.sports.EventPane
+import com.nuvio.app.features.sports.PinnedTeam
 import com.nuvio.app.features.sports.SportsEvent
+import com.nuvio.app.features.sports.SportsPick
+import com.nuvio.app.features.sports.SportsTab
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.BeforeTest
@@ -216,7 +219,11 @@ class LiveTvPreviewTest {
             game("8", "Soccer", "4328", "Hilltop", "Seaside", "post", null, 3, 0, -200), game("9", "Soccer", "4328", "Kingsway", "Brookfield", "post", null, 1, 1, -200),
         )
         draw("sports-games") {
-            com.nuvio.app.features.sports.GamesPane(0, {}, com.nuvio.app.features.sports.SportsCatalog.sports, null, {}, games, false, false, {}, {}, {})
+            com.nuvio.app.features.sports.GamesPane(
+                day = 0, onDay = {}, pick = SportsTab.FOOTBALL.key, onPick = {}, clubs = listOf(PinnedTeam("espn/soccer/esp.1/86", "Green Valley")), onAddClub = {},
+                others = emptyList(), picked = SportsPick.of(games, SportsTab.FOOTBALL.key, null, emptySet(), emptyList()), league = null, onLeague = {}, top = emptyList(), onOrder = {},
+                nextDay = null, loading = false, hideScores = false, onOpen = {}, onCategories = {}, onSettings = {},
+            )
         }
     }
 }

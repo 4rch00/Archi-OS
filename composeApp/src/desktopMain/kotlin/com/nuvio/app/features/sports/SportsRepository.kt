@@ -22,7 +22,8 @@ internal object SportsRepository {
     @Volatile
     private var cachedEvents: Map<String, SportsEvent> = emptyMap()
 
-    private fun cacheEvents(events: List<SportsEvent>) {
+    /** Keeps [events] for their detail page. */
+    fun cacheEvents(events: List<SportsEvent>) {
         if (events.isEmpty()) return
         val merged = cachedEvents.toMutableMap()
         events.forEach { merged[it.id] = it }
@@ -308,30 +309,19 @@ internal object SportsRepository {
         return EventPageData()
     }
 
-    /** Every event on one date for a sport, used by the hub's live/upcoming rows. */
-    suspend fun eventsForDay(sport: String, date: String): List<SportsEvent> =
-        SportsScoreDelay.apply(eventsForDayRaw(sport, date))
+    /** A sport's games on one date, from those of its [leagues] that are switched on. */
+    suspend fun eventsForDay(sport: String, leagues: List<CuratedLeague>, date: LocalDate): List<SportsEvent> =
+        SportsScoreDelay.apply(eventsForDayRaw(sport, leagues, date))
 
-    private suspend fun eventsForDayRaw(sport: String, date: String): List<SportsEvent> {
-        val day = LocalDate.parse(date)
-        val wrestling = SportsDataClient.wrestling().filter { it.date == date }
-        if (sport == "Wrestling") {
-            return wrestling.filter { it.sport == "Wrestling" }
-                .sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
-                .also(::cacheEvents)
-        }
-        if (sport == "Fighting") {
-            val boxing = wrestling.filter { it.sport == "Fighting" }
-            val mma = espnEventsForDay("Fighting", day)
-            return (boxing + mma)
-                .distinctBy { it.id }
-                .sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
-        }
-        return espnEventsForDay(sport, day)
+    private suspend fun eventsForDayRaw(sport: String, leagues: List<CuratedLeague>, day: LocalDate): List<SportsEvent> {
+        val fromEspn = espnEventsForDay(leagues.filter { it.sport == sport && it.espnPath != null }, day)
+        if (sport != "Wrestling" && sport != "Fighting") return fromEspn
+        // Wrestling and boxing have a list of their own.
+        val listed = SportsDataClient.wrestling().filter { it.date == day.toString() && it.sport == sport }.also(::cacheEvents)
+        return (listed + fromEspn).distinctBy { it.id }.sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
     }
 
-    private suspend fun espnEventsForDay(sport: String, day: LocalDate): List<SportsEvent> = coroutineScope {
-        val leagues = SportsCatalog.leaguesForSport(sport).filter { it.espnPath != null }
+    private suspend fun espnEventsForDay(leagues: List<CuratedLeague>, day: LocalDate): List<SportsEvent> = coroutineScope {
         leagues.map { league ->
             async {
                 // College leagues carry an extra group filter (all FBS / Division I).
@@ -352,6 +342,41 @@ internal object SportsRepository {
                 }
             }
         }.awaitAll().flatten().distinctBy { it.id }.also(::cacheEvents)
+    }
+
+    /** The games of [leagues] in the months of both days, from [from] until [to]. */
+    private suspend fun gamesBetween(leagues: List<CuratedLeague>, from: LocalDate, to: LocalDate): List<SportsEvent> = coroutineScope {
+        val months = generateSequence(YearMonth.from(from)) { it.plusMonths(1) }.takeWhile { it <= YearMonth.from(to) }.toList()
+        leagues.flatMap { league ->
+            months.map { month -> async { runCatching { EspnClient.monthScoreboard(league, month) }.getOrDefault(emptyList()) } }
+        }.awaitAll().flatten().distinctBy { it.id }.filter { game -> game.day()?.let { it in from..to } == true }
+            .sortedBy { it.startEpochMs }.also(::cacheEvents)
+    }
+
+    /** The first day after [day] any of [leagues] plays, with its games. */
+    suspend fun nextMatchDay(leagues: List<CuratedLeague>, day: LocalDate): Pair<LocalDate, List<SportsEvent>>? {
+        val games = gamesBetween(leagues, day.plusDays(1), day.plusDays(45))
+        val first = games.firstOrNull()?.day() ?: return null
+        return first to games.filter { it.day() == first }
+    }
+
+    /** A club's last games and the ones coming up, in its league and in Europe: it keeps its id in all of them. */
+    suspend fun clubGames(club: PinnedTeam, today: LocalDate = LocalDate.now(), daysBack: Long = 7, daysAhead: Long = 30): List<SportsEvent> {
+        val from = today.minusDays(daysBack)
+        val to = today.plusDays(daysAhead)
+        if (!club.id.startsWith("espn/")) {
+            val page = teamPage(club.id)
+            return (page.last + page.next).filter { game -> game.day()?.let { it in from..to } == true }.sortedBy { it.startEpochMs }
+        }
+        val path = club.id.removePrefix("espn/").substringBeforeLast('/')
+        val number = club.id.substringAfterLast('/')
+        val own = SportsCatalog.leagues.filter { it.espnPath == path }.ifEmpty {
+            listOf(CuratedLeague("espn/$path", club.name, club.name, if (path.startsWith("soccer/")) "Soccer" else "", "", espnPath = path))
+        }
+        val europe = if (path.startsWith("soccer/")) SportsTab.EUROPE.ids.mapNotNull(SportsCatalog::league) else emptyList()
+        return SportsScoreDelay.apply(
+            gamesBetween((own + europe).distinct(), from, to).filter { it.homeTeamId?.substringAfterLast('/') == number || it.awayTeamId?.substringAfterLast('/') == number },
+        )
     }
 
     /** Teams for an ESPN-backed league. */

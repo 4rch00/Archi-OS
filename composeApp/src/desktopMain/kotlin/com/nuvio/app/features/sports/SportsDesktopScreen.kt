@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,32 +23,21 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,7 +62,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -89,9 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.graphiteBackdrop
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalNuvioPlatformDensity
-import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import com.nuvio.app.core.ui.CoverNativeVideo
-import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.iptv.EpgProgram
 import com.nuvio.app.features.iptv.IptvStreamCheck
 import com.nuvio.app.features.iptv.IptvSession
@@ -123,7 +108,7 @@ private val SportsLive = Color(0xFFFF3B4E)
 private val SportsMuted: Color get() = SectionPalette.muted
 private val SportsDim: Color get() = SectionPalette.muted
 
-private enum class SportsMode { HUB, LEAGUE, TEAM, EVENT, LISTINGS }
+private enum class SportsMode { HUB, TEAM, EVENT }
 
 @Composable
 internal fun SportsDesktopScreen(
@@ -132,20 +117,8 @@ internal fun SportsDesktopScreen(
 ) {
     val scope = rememberCoroutineScope()
     val sectionNavigation = com.nuvio.app.LocalDesktopSectionNavigation.current
-    var enabledSports by remember { mutableStateOf(SportsSettings.enabledSports()) }
-    val visibleSports = SportsCatalog.sports.filter { it.apiName in enabledSports }
-    var sport by remember { mutableStateOf(visibleSports.first()) }
     var mode by remember { mutableStateOf(SportsMode.HUB) }
-    var myTeamsOnly by remember { mutableStateOf(false) }
     var dayIndex by remember { mutableStateOf(0) }
-    var chip by remember { mutableStateOf("all") }
-    var videoWindow by remember { mutableStateOf(true) }
-
-    LaunchedEffect(enabledSports) {
-        if (sport.apiName !in enabledSports) {
-            visibleSports.firstOrNull()?.let { sport = it }
-        }
-    }
 
     val iptvSources = remember { IptvSourceStore.load() }
     LaunchedEffect(iptvSources.size) {
@@ -190,45 +163,30 @@ internal fun SportsDesktopScreen(
     var inlinePlayerSlot by remember { mutableStateOf<Any?>(null) }
     var sportsRootBounds by remember { mutableStateOf<Rect?>(null) }
 
-    var hiddenLeagues by remember { mutableStateOf(SportsSettings.hiddenLeagues()) }
+    /** Which leagues show and in which order (see [SportsLeagueChoice]). */
+    var changes by remember { mutableStateOf(SportsSettings.leagueChanges()) }
+    var topLeagues by remember { mutableStateOf(SportsSettings.topLeagues()) }
     var showCategories by remember { mutableStateOf(false) }
-    var onlySport by remember { mutableStateOf<String?>(null) }
+    var showClubs by remember { mutableStateOf(false) }
+    var pick by remember { mutableStateOf<String?>(null) }
+    var pickedLeague by remember(pick) { mutableStateOf<String?>(null) }
     /** The day's games by category, each shown as soon as it is there. */
     var gamesBySport by remember { mutableStateOf<Map<String, List<SportsEvent>>>(emptyMap()) }
-    val dayEvents = remember(gamesBySport, enabledSports, hiddenLeagues) {
-        gamesBySport.filterKeys { it in enabledSports }.values.flatten().filter { it.leagueId !in hiddenLeagues }.distinctBy { it.id }
+    val games = remember(gamesBySport, changes) {
+        val on = SportsLeagueChoice.leagues(changes)
+        gamesBySport.filterKeys { sport -> on.any { it.sport == sport } }.values.flatten()
+            .filter { game -> SportsCatalog.league(game.leagueId.orEmpty())?.let { it in on } ?: true }.distinctBy { it.id }
     }
+    var conferences by remember { mutableStateOf<List<SportsEvent>>(emptyList()) }
+    LaunchedEffect(games, iptvPrograms) {
+        conferences = withContext(Dispatchers.Default) { SportsConference.events(games, iptvPrograms) }.also(SportsRepository::cacheEvents)
+    }
+    val dayEvents = remember(games, conferences) { games + conferences }
     var hubLoading by remember { mutableStateOf(false) }
-
-    var league by remember { mutableStateOf<CuratedLeague?>(null) }
-    var leaguePage by remember { mutableStateOf<LeaguePageData?>(null) }
-    var leagueLoading by remember { mutableStateOf(false) }
-    var leagueTab by remember { mutableStateOf("matches") }
-    var leagueTeams by remember { mutableStateOf<List<SportsTeamInfo>>(emptyList()) }
-    var teamsLoading by remember { mutableStateOf(false) }
 
     var teamId by remember { mutableStateOf<String?>(null) }
     var teamData by remember { mutableStateOf<TeamPageData?>(null) }
     var teamLoading by remember { mutableStateOf(false) }
-
-    var teamQuery by remember { mutableStateOf("") }
-    var teamResults by remember { mutableStateOf<List<SportsTeamSearchResult>>(emptyList()) }
-    var teamSearchLoading by remember { mutableStateOf(false) }
-
-    LaunchedEffect(teamQuery) {
-        val query = teamQuery.trim()
-        if (query.isBlank()) {
-            teamResults = emptyList()
-            teamSearchLoading = false
-            return@LaunchedEffect
-        }
-        delay(200)
-        teamSearchLoading = true
-        runCatching { SportsRepository.warmTeamIndex() }
-        teamResults = runCatching { SportsRepository.searchTeams(query) }
-            .getOrDefault(emptyList())
-        teamSearchLoading = false
-    }
 
     var eventId by remember { mutableStateOf<String?>(null) }
     var eventData by remember { mutableStateOf<EventPageData?>(null) }
@@ -238,9 +196,6 @@ internal fun SportsDesktopScreen(
     var hideScores by remember { mutableStateOf(SportsSettings.hideScores()) }
     var autoRefreshMinutes by remember { mutableStateOf(SportsSettings.autoRefreshMinutes()) }
     var showSettings by remember { mutableStateOf(false) }
-    var listingsDate by remember { mutableStateOf(LocalDate.now()) }
-    var listings by remember { mutableStateOf<List<SportsTvListing>>(emptyList()) }
-    var listingsLoading by remember { mutableStateOf(false) }
     var reminders by remember { mutableStateOf(SportsSettings.reminders()) }
     var channelFixEvent by remember { mutableStateOf<SportsEvent?>(null) }
     var recordEvent by remember { mutableStateOf<SportsEvent?>(null) }
@@ -254,12 +209,13 @@ internal fun SportsDesktopScreen(
 
     suspend fun loadGames() {
         hubLoading = true
-        val date = LocalDate.now().plusDays(dayIndex.toLong()).toString()
+        val date = LocalDate.now().plusDays(dayIndex.toLong())
         kotlinx.coroutines.coroutineScope {
-            visibleSports.forEach { own ->
+            val on = SportsLeagueChoice.leagues(changes)
+            on.map { it.sport }.distinct().forEach { sport ->
                 launch {
-                    runCatching { SportsRepository.eventsForDay(own.apiName, date) }
-                        .onSuccess { found -> gamesBySport = gamesBySport + (own.apiName to found) }
+                    runCatching { SportsRepository.eventsForDay(sport, on, date) }
+                        .onSuccess { found -> gamesBySport = gamesBySport + (sport to found) }
                 }
             }
         }
@@ -270,8 +226,8 @@ internal fun SportsDesktopScreen(
         scope.launch { loadGames() }
     }
 
-    LaunchedEffect(enabledSports, dayIndex) {
-        gamesBySport = emptyMap()
+    LaunchedEffect(dayIndex) { gamesBySport = emptyMap() }
+    LaunchedEffect(changes, dayIndex) {
         loadGames()
         // Scores move while something is on; otherwise as often as chosen in the settings.
         while (true) {
@@ -285,11 +241,21 @@ internal fun SportsDesktopScreen(
         }
     }
 
-    LaunchedEffect(mode, listingsDate, iptvChannels, iptvPrograms) {
-        if (mode != SportsMode.LISTINGS) return@LaunchedEffect
-        listingsLoading = true
-        listings = sportsTvListings(listingsDate, iptvChannels, iptvPrograms)
-        listingsLoading = false
+    // One club's games, and the next match day where the chosen day has none.
+    var clubGames by remember(pick) { mutableStateOf<List<SportsEvent>?>(null) }
+    val club = SportsClubs.of(pick, pins)
+    LaunchedEffect(club?.id) {
+        while (club != null) {
+            clubGames = runCatching { SportsRepository.clubGames(club) }.getOrDefault(clubGames.orEmpty())
+            delay(if (clubGames.orEmpty().any { it.isLive }) 60_000L else 10 * 60_000L)
+        }
+    }
+    val onDay = remember(dayEvents, pick, pickedLeague, changes, topLeagues) { SportsPick.of(dayEvents, pick, pickedLeague, changes, topLeagues) }
+    var nextGames by remember(pick, pickedLeague, dayIndex, changes) { mutableStateOf<Pair<LocalDate, List<SportsEvent>>?>(null) }
+    LaunchedEffect(pick, pickedLeague, dayIndex, changes, hubLoading, onDay.games.isEmpty()) {
+        if (SportsTab.of(pick) == null || hubLoading || onDay.games.isNotEmpty()) { nextGames = null; return@LaunchedEffect }
+        val wanted = onDay.leagues.filter { pickedLeague == null || it.id == pickedLeague }
+        nextGames = runCatching { SportsRepository.nextMatchDay(wanted, LocalDate.now().plusDays(dayIndex.toLong())) }.getOrNull()
     }
 
     LaunchedEffect(mode, eventId) {
@@ -300,19 +266,6 @@ internal fun SportsDesktopScreen(
             delay(60_000)
             eventData = runCatching { SportsRepository.eventPage(current.id) }
                 .getOrElse { EventPageData() }
-        }
-    }
-
-    fun openLeague(selected: CuratedLeague) {
-        league = selected
-        mode = SportsMode.LEAGUE
-        leagueTab = "matches"
-        leagueTeams = emptyList()
-        scope.launch {
-            leagueLoading = true
-            leaguePage = runCatching { SportsRepository.leaguePage(selected) }
-                .getOrElse { LeaguePageData(SportsLeague(selected.id, selected.name, selected.shortName, selected.sport, selected.country)) }
-            leagueLoading = false
         }
     }
 
@@ -358,11 +311,6 @@ internal fun SportsDesktopScreen(
             pins + PinnedTeam(team.id, team.name, team.badgeUrl)
         }
         SportsSettings.setPinnedTeams(pins)
-    }
-
-    // Four empty tiles: each one gets a channel from its own "Choose channel" button.
-    fun openMultiview() {
-        multiview = List(4) { null }
     }
 
     fun chooseMultiviewTile(index: Int, target: PlaybackTarget?) {
@@ -427,60 +375,30 @@ internal fun SportsDesktopScreen(
                         onToggleFullscreen = { DesktopPlayerFullscreen.toggle() },
                         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
                     )
-                } else if (teamQuery.isNotBlank()) {
-                    TeamSearchResults(
-                        query = teamQuery,
-                        results = teamResults,
-                        loading = teamSearchLoading,
-                        onOpen = { id ->
-                            teamQuery = ""
-                            teamResults = emptyList()
-                            openTeam(id)
-                        },
-                    )
                 } else {
                     when (mode) {
                     SportsMode.HUB -> GamesPane(
                         day = dayIndex,
                         onDay = { dayIndex = it },
-                        sports = visibleSports,
-                        selected = onlySport?.takeIf { it in enabledSports },
-                        onSelect = { onlySport = it },
-                        events = dayEvents,
-                        loading = hubLoading,
+                        pick = pick,
+                        onPick = { pick = it },
+                        clubs = pins,
+                        onAddClub = { showClubs = true },
+                        others = SportsCatalog.sports.filter { sport -> SportsTab.entries.none { it.sport == sport.apiName } && games.any { it.sport == sport.apiName } },
+                        picked = clubGames?.let { SportsPick(it) } ?: nextGames?.let { SportsPick(it.second, onDay.leagues, onDay.counts) } ?: onDay,
+                        league = pickedLeague,
+                        onLeague = { pickedLeague = it },
+                        top = topLeagues,
+                        onOrder = { order ->
+                            topLeagues = order + topLeagues.filter { it !in order }
+                            SportsSettings.setTopLeagues(topLeagues)
+                        },
+                        nextDay = nextGames?.first?.takeIf { club == null },
+                        loading = if (club != null) clubGames == null else hubLoading,
                         hideScores = hideScores,
                         onOpen = ::openEvent,
                         onCategories = { showCategories = true },
                         onSettings = { showSettings = true },
-                    )
-
-                    SportsMode.LEAGUE -> LeaguePane(
-                        league = league,
-                        page = leaguePage,
-                        loading = leagueLoading,
-                        tab = leagueTab,
-                        teams = leagueTeams,
-                        teamsLoading = teamsLoading,
-                        hideScores = hideScores,
-                        onTab = { tab ->
-                            leagueTab = tab
-                            if (tab == "teams" && leagueTeams.isEmpty() && !teamsLoading) {
-                                league?.let { current ->
-                                    scope.launch {
-                                        teamsLoading = true
-                                        leagueTeams = when {
-                                            current.id.startsWith("tsdb/") -> SportsRepository.extraTeams(current)
-                                            current.id.startsWith("guide/") -> emptyList()
-                                            else -> SportsRepository.leagueTeams(current)
-                                        }
-                                        teamsLoading = false
-                                    }
-                                }
-                            }
-                        },
-                        onBack = { mode = SportsMode.HUB },
-                        onOpenEvent = ::openEvent,
-                        onOpenTeam = ::openTeam,
                     )
 
                     SportsMode.TEAM -> TeamPane(
@@ -490,7 +408,9 @@ internal fun SportsDesktopScreen(
                         pinned = teamId != null && pins.any { it.id == teamId },
                         hideScores = hideScores,
                         onBack = {
-                            mode = if (league != null) SportsMode.LEAGUE else SportsMode.HUB
+                            teamId = null
+                            teamData = null
+                            mode = SportsMode.HUB
                         },
                         onTogglePin = {
                             teamData?.team?.let { togglePin(it) }
@@ -576,7 +496,6 @@ internal fun SportsDesktopScreen(
                         onBack = {
                             mode = when {
                                 teamId != null && teamData != null -> SportsMode.TEAM
-                                league != null -> SportsMode.LEAGUE
                                 else -> SportsMode.HUB
                             }
                         },
@@ -584,13 +503,6 @@ internal fun SportsDesktopScreen(
                         inlinePlayer = inlinePlayer,
                     )
 
-                    SportsMode.LISTINGS -> ListingsPane(
-                        date = listingsDate,
-                        onDate = { listingsDate = it },
-                        listings = listings,
-                        loading = listingsLoading,
-                        onOpenEvent = ::openEvent,
-                    )
                     }
                 }
             }
@@ -644,26 +556,29 @@ internal fun SportsDesktopScreen(
 
     // The video windows sit above Compose, so they hide while a dialog is open over them.
     CoverNativeVideo(
-        covering = showSettings || showCategories || channelFixEvent != null || recordEvent != null ||
+        covering = showSettings || showCategories || showClubs || channelFixEvent != null || recordEvent != null ||
             dueReminder != null || switchCountdown != null,
     )
     if (showCategories) {
         SportsCategoriesDialog(
-            enabled = enabledSports,
-            hiddenLeagues = hiddenLeagues,
-            onSport = { name, on ->
-                // One stays on; an empty page would only look broken.
-                val next = if (on) enabledSports + name else enabledSports - name
-                if (next.isNotEmpty()) {
-                    enabledSports = next
-                    SportsSettings.setEnabledSports(next)
-                }
-            },
-            onLeague = { id, on ->
-                hiddenLeagues = if (on) hiddenLeagues - id else hiddenLeagues + id
-                SportsSettings.setHiddenLeagues(hiddenLeagues)
+            changes = changes,
+            onChanges = {
+                changes = it
+                SportsSettings.setLeagueChanges(it)
             },
             onDismiss = { showCategories = false },
+        )
+    }
+    if (showClubs) {
+        SportsClubsDialog(
+            clubs = pins,
+            onClubs = { next ->
+                (next - pins.toSet()).lastOrNull()?.let { pick = SportsClubs.pick(it) }
+                if (club != null && club !in next) pick = null
+                pins = next
+                SportsSettings.setPinnedTeams(next)
+            },
+            onDismiss = { showClubs = false },
         )
     }
     if (showSettings) {
@@ -683,9 +598,11 @@ internal fun SportsDesktopScreen(
                 refreshHub()
             },
             pins = pins,
-            onPins = { pins = it },
+            onPins = {
+                pins = it
+                SportsSettings.setPinnedTeams(it)
+            },
             channelGroups = remember(iptvChannels) { iptvChannels.map { it.group }.distinct().sorted() },
-            onSportsChanged = { enabledSports = it },
             onDismiss = {
                 showSettings = false
                 refreshHub()
@@ -828,620 +745,6 @@ internal fun SportsDesktopScreen(
 }
 
 /* --------------------------------------------------------------------- rail */
-
-@Composable
-private fun SportsRail(
-    selectedSport: SportCategory,
-    myTeamsActive: Boolean,
-    listingsActive: Boolean,
-    pinnedCount: Int,
-    onSport: (SportCategory) -> Unit,
-    onMyTeams: () -> Unit,
-    onListings: () -> Unit,
-    onBack: () -> Unit,
-) {
-    Column(Modifier.width(224.dp).fillMaxHeight().background(Color(0x2E000000))) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to Archi OS",
-                    tint = SportsMuted,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Text("Sports", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        }
-
-        Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(if (myTeamsActive) SportsAccent.copy(alpha = 0.16f) else Color.Transparent)
-                .clickable(onClick = onMyTeams)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "My Teams",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (myTeamsActive) Color.White else SportsMuted,
-                modifier = Modifier.weight(1f),
-            )
-            Text("$pinnedCount", fontSize = 11.sp, color = if (myTeamsActive) SportsAccent else SportsDim)
-        }
-
-        Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(if (listingsActive) SportsAccent.copy(alpha = 0.16f) else Color.Transparent)
-                .clickable(onClick = onListings)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "TV Guide",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (listingsActive) Color.White else SportsMuted,
-            )
-        }
-
-        HorizontalDivider(color = SportsBorder, modifier = Modifier.padding(vertical = 8.dp))
-
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(SportsCatalog.sports, key = { it.apiName }) { item ->
-                val active = item.apiName == selectedSport.apiName && !myTeamsActive && !listingsActive
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (active) SportsAccent.copy(alpha = 0.16f) else Color.Transparent)
-                        .clickable { onSport(item) }
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                ) {
-                    Text(item.icon, fontSize = 14.sp)
-                    Text(
-                        item.label,
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (active) Color.White else SportsMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/* ---------------------------------------------------------------------- hub */
-
-@Composable
-private fun SportsTopBar(
-    chip: String,
-    liveCount: Int,
-    videoWindow: Boolean,
-    onChip: (String) -> Unit,
-    onToggleVideo: () -> Unit,
-    onSettings: () -> Unit,
-    onWatchGuide: () -> Unit,
-    onBack: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().height(64.dp).background(Color(0x33000000))
-            .padding(start = 12.dp, end = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back to Archi OS",
-                tint = SportsMuted,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-        Text("Sports", fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.6).sp)
-        Spacer(Modifier.width(6.dp))
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            listOf(
-                "my" to "\u2605  My Sports",
-                "live" to "●  Live Now${if (liveCount > 0) " · $liveCount" else ""}",
-                "all" to "\u25A6  All Events" + if (liveCount > 0) " · $liveCount live" else "",
-                "tables" to "\uD83C\uDFC6  Tables",
-                "networks" to "\uD83D\uDCE1  League Networks",
-            ).forEach { (id, label) ->
-                SportsPill(label, chip == id) { onChip(id) }
-            }
-        }
-        SportsPill("TV Guide", chip == "guide") { onWatchGuide() }
-        SportsPill(if (videoWindow) "Video on" else "Video off", videoWindow) { onToggleVideo() }
-        IconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Filled.Settings, contentDescription = "Sports settings", tint = SportsMuted, modifier = Modifier.size(17.dp))
-        }
-    }
-}
-
-@Composable
-private fun SportsPill(label: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(999.dp))
-            .background(if (active) SportsAccent else SportsPanel)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
-    ) {
-        Text(
-            label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (active) Color(0xFF07101C) else SportsMuted,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun HubPane(
-    sport: SportCategory,
-    sports: List<SportCategory>,
-    dayIndex: Int,
-    onDay: (Int) -> Unit,
-    onSport: (SportCategory) -> Unit,
-    chip: String,
-    events: List<SportsEvent>,
-    weekEvents: List<SportsEvent>,
-    loading: Boolean,
-    errors: List<String>,
-    pins: List<PinnedTeam>,
-    channels: List<LiveChannel>,
-    programs: Map<String, List<EpgProgram>>,
-    videoWindow: Boolean,
-    hideScores: Boolean,
-    onRefresh: () -> Unit,
-    onChooseLeagues: () -> Unit,
-    onOpenLeague: (CuratedLeague) -> Unit,
-    onOpenTeam: (String) -> Unit,
-    onOpenEvent: (String) -> Unit,
-    onWatch: (String) -> Unit,
-    inlineChannel: LiveChannel?,
-    hideVideo: Boolean,
-    onPlayGame: (SportsEvent) -> Unit,
-    onPlayChannel: (LiveChannel) -> Unit,
-    inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
-) {
-    if (chip == "tables") {
-        TablesPickerPane(sport = sport, onOpenLeague = onOpenLeague)
-        return
-    }
-    if (chip == "networks") {
-        NetworksPane()
-        return
-    }
-
-    val pinNames = pins.map { it.name.lowercase(Locale.US) }.toSet()
-    fun matchesPins(event: SportsEvent): Boolean {
-        val home = event.homeTeam?.lowercase(Locale.US)
-        val away = event.awayTeam?.lowercase(Locale.US)
-        return (home != null && home in pinNames) || (away != null && away in pinNames)
-    }
-    val now = rememberNow()
-    val eventsListState = rememberLazyListState()
-    val scoped = when (chip) {
-        "my" -> events.filter(::matchesPins)
-        "live" -> events.filter { it.isLive }
-        else -> events
-    }
-    val live = scoped.filter { it.isLive }
-    val upcoming = scoped.filter { !it.isLive && !it.isFinished }
-        .sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
-    val finished = scoped.filter { it.isFinished }
-        .sortedByDescending { it.startEpochMs ?: 0L }
-    val weekSource = if (chip == "my") weekEvents.filter(::matchesPins) else weekEvents
-    val week = weekSource.filter { !it.isFinished }.sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
-    val spotlight = live.firstOrNull() ?: upcoming.firstOrNull() ?: finished.firstOrNull()
-    val dayFormat = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
-
-    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 10.dp)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            (-1..6).forEach { index ->
-                val date = LocalDate.now().plusDays(index.toLong())
-                val active = dayIndex == index
-                Column(
-                    Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (active) SportsAccent.copy(alpha = 0.18f) else SportsPanel)
-                        .then(
-                            if (active) {
-                                Modifier.border(1.dp, SportsAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .clickable { onDay(index) }
-                        .padding(horizontal = 16.dp, vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        when (index) {
-                            -1 -> "Yesterday"
-                            0 -> "Today"
-                            1 -> "Tomorrow"
-                            else -> date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (active) Color.White else SportsMuted,
-                    )
-                    Text(date.format(dayFormat), fontSize = 10.sp, color = SportsMuted)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            sports.forEach { item ->
-                SportsPill("${item.icon}  ${item.label}", item.apiName == sport.apiName) { onSport(item) }
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            // Give the watch panel more room on maximized/high-resolution windows,
-            // but keep it proportional so it cannot overwhelm smaller displays.
-            val sidePanelWidth = (maxWidth * 0.28f)
-                .coerceIn(300.dp, 680.dp)
-                .coerceAtMost(maxWidth * 0.40f)
-            Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-            Column(Modifier.fillMaxSize().padding(end = 10.dp)) {
-                if (errors.isNotEmpty()) {
-                    Text(
-                        errors.first(),
-                        fontSize = 11.sp,
-                        color = Color(0xFFFF8A9B),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
-                if (loading && scoped.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = SportsAccent, strokeWidth = 2.dp)
-                    }
-                }
-                LazyColumn(
-                    state = eventsListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 16.dp),
-                ) {
-                    if (live.isNotEmpty()) {
-                        item { SectionHeader("LIVE NOW", "${live.size}", live = true) }
-                        item { EventGrid(live, hideScores, now, channels, programs,
-                            onWatch = { ev -> onPlayGame(ev) },
-                            onOpen = onOpenEvent,
-                        ) }
-                    }
-                    if (upcoming.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                if (dayIndex == 0) {
-                                    "COMING UP"
-                                } else {
-                                    "SCHEDULE · " + LocalDate.now().plusDays(dayIndex.toLong())
-                                        .format(dayFormat)
-                                        .uppercase(Locale.US)
-                                },
-                                "${upcoming.size}",
-                            )
-                        }
-                        item {
-                            UpcomingGrid(
-                                upcoming,
-                                hideScores,
-                                onOpen = onOpenEvent,
-                            )
-                        }
-                    }
-                    if (dayIndex == 0 && week.isNotEmpty()) {
-                        item { SectionHeader("THIS WEEK", "${week.size}") }
-                        item { EventGrid(week, hideScores, now, channels, programs,
-                            onWatch = { ev -> onPlayGame(ev) },
-                            onOpen = onOpenEvent,
-                        ) }
-                    }
-                    if (finished.isNotEmpty()) {
-                        item { SectionHeader(if (dayIndex == 0) "FINISHED" else "RESULTS", "${finished.size}") }
-                        item { EventGrid(finished, hideScores, now, channels, programs,
-                            onWatch = { ev -> onPlayGame(ev) },
-                            onOpen = onOpenEvent,
-                        ) }
-                    }
-                    if (!loading && scoped.isEmpty()) {
-                        item {
-                            EmptyPanel(
-                                if (chip == "my") {
-                                    "No matches for your teams today."
-                                } else {
-                                    "No ${sport.label.lowercase(Locale.US)} games listed for this day."
-                                },
-                            )
-                        }
-                    }
-                    item {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 14.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(SportsPanel)
-                                .clickable(onClick = onChooseLeagues)
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Choose Leagues", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(6.dp))
-                            Text("›", fontSize = 13.sp, color = SportsDim)
-                        }
-                    }
-                }
-            }
-            NuvioDesktopVerticalScrollbar(
-                state = eventsListState,
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp),
-            )
-            }
-
-            if (videoWindow) {
-                Spacer(Modifier.width(18.dp))
-                SportsSidePanel(
-                    modifier = Modifier.width(sidePanelWidth).fillMaxHeight(),
-                    spotlight = spotlight,
-                    live = live,
-                    channels = channels,
-                    programs = programs,
-                    hideScores = hideScores,
-                    inlineChannel = inlineChannel,
-                    hideVideo = hideVideo,
-                    onOpenEvent = onOpenEvent,
-                    onWatch = onWatch,
-                    onPlayChannel = onPlayChannel,
-                    inlinePlayer = inlinePlayer,
-                )
-            }
-        }
-    }
-}
-}
-
-@Composable
-private fun SportsSidePanel(
-    modifier: Modifier = Modifier,
-    spotlight: SportsEvent?,
-    live: List<SportsEvent>,
-    channels: List<LiveChannel>,
-    programs: Map<String, List<EpgProgram>>,
-    hideScores: Boolean,
-    inlineChannel: LiveChannel?,
-    hideVideo: Boolean,
-    onOpenEvent: (String) -> Unit,
-    onWatch: (String) -> Unit,
-    onPlayChannel: (LiveChannel) -> Unit,
-    inlinePlayer: @Composable (LiveChannel, Modifier) -> Unit,
-) {
-    val now = rememberNow()
-    // Looking through every channel happens beside the page, never while it is drawn.
-    val matched by androidx.compose.runtime.produceState(emptyList<LiveChannel>(), spotlight?.id, channels, programs, now / 60_000L) {
-        value = withContext(Dispatchers.Default) { spotlight?.let { matchSportsChannels(it, channels, programs, now) }.orEmpty() }
-    }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.linearGradient(
-                        if (spotlight != null) {
-                            val home = sportsBandColor(
-                                sportsTeamColor(
-                                    spotlight.homeTeam.orEmpty(),
-                                    spotlight.homeColor,
-                                    spotlight.homeAltColor,
-                                ),
-                            )
-                            val away = sportsBandColor(
-                                sportsTeamColor(
-                                    spotlight.awayTeam.orEmpty(),
-                                    spotlight.awayColor,
-                                    spotlight.awayAltColor,
-                                ),
-                            )
-                            listOf(
-                                home.copy(alpha = 0.80f),
-                                away.copy(alpha = 0.42f),
-                                Color(0xFF0A1520),
-                            )
-                        } else {
-                            listOf(Color(0xFF12314F), Color(0xFF0A1520))
-                        },
-                    ),
-                )
-                .border(1.dp, SportsBorder, RoundedCornerShape(14.dp))
-                .clickable(enabled = inlineChannel == null && spotlight != null) {
-                    spotlight?.let { onOpenEvent(it.id) }
-                },
-            contentAlignment = Alignment.BottomStart,
-        ) {
-            if (inlineChannel != null) {
-                inlinePlayer(inlineChannel, if (hideVideo) Modifier.size(1.dp) else Modifier.fillMaxSize())
-                Row(
-                    Modifier.align(Alignment.BottomStart).padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SportsBadge("Live", SportsLive)
-                    Text(
-                        inlineChannel.name,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else {
-                spotlight?.let { event ->
-                    val homeColor = sportsTeamColor(event.homeTeam.orEmpty(), event.homeColor, event.homeAltColor)
-                    val awayColor = sportsTeamColor(event.awayTeam.orEmpty(), event.awayColor, event.awayAltColor)
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (event.isLive) SportsBadge("Live", SportsLive)
-                            Text(event.leagueName.orEmpty(), fontSize = 10.5.sp, color = Color.White.copy(alpha = 0.85f))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            TeamMark(event.homeTeam, event.homeBadge, homeColor, 36.dp)
-                            Text(
-                                sportsTeamAbbr(event.homeTeam.orEmpty()),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                if (!hideScores && event.hasScore && (event.isLive || event.isFinished)) {
-                                    "${event.homeScore ?: 0} - ${event.awayScore ?: 0}"
-                                } else {
-                                    "vs"
-                                },
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                sportsTeamAbbr(event.awayTeam.orEmpty()),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            TeamMark(event.awayTeam, event.awayBadge, awayColor, 36.dp)
-                        }
-                        Text(formatEventTime(event), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.9f))
-                    }
-                }
-            }
-        }
-
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SportsPanel)
-                .border(1.dp, SportsBorder, RoundedCornerShape(12.dp)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                "LATEST SCORING",
-                fontSize = 10.5.sp,
-                letterSpacing = 1.2.sp,
-                color = SportsMuted,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            val scoring = live.take(4)
-            if (scoring.isEmpty()) {
-                Text("No live scores right now.", fontSize = 11.5.sp, color = SportsMuted)
-            } else {
-                scoring.forEach { event ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenEvent(event.id) },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            (event.homeTeam?.take(3) ?: "?").uppercase(Locale.US),
-                            fontSize = 10.5.sp,
-                            color = SportsDim,
-                            modifier = Modifier.width(38.dp),
-                        )
-                        Text(
-                            if (!hideScores && event.hasScore && (event.isLive || event.isFinished)) {
-                                "${event.homeScore ?: 0} - ${event.awayScore ?: 0}"
-                            } else {
-                                "vs"
-                            },
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            (event.awayTeam?.take(3) ?: "?").uppercase(Locale.US),
-                            fontSize = 10.5.sp,
-                            color = SportsDim,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(event.status.orEmpty(), fontSize = 10.5.sp, color = SportsMuted, maxLines = 1)
-                    }
-                }
-            }
-        }
-
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SportsPanel)
-                .border(1.dp, SportsBorder, RoundedCornerShape(12.dp)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                "WATCHING ON",
-                fontSize = 10.5.sp,
-                letterSpacing = 1.2.sp,
-                color = SportsMuted,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            if (matched.isEmpty()) {
-                Text(
-                    if (channels.isEmpty()) {
-                        "Add a playlist in Live TV settings to watch from here."
-                    } else {
-                        "No matching channel in your Live TV playlists."
-                    },
-                    fontSize = 11.5.sp,
-                    color = SportsMuted,
-                )
-            } else {
-                matched.forEach { channel ->
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onPlayChannel(channel) }
-                            .padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SportsImage(channel.logo, channel.name, 26.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                channel.name,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                channel.group.ifBlank { "Live TV" },
-                                fontSize = 9.sp,
-                                color = SportsDim,
-                                maxLines = 1,
-                            )
-                        }
-                        if (spotlight?.isLive == true) SportsBadge("Live", SportsLive)
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBroken: () -> Unit, modifier: Modifier = Modifier) {
@@ -1606,168 +909,6 @@ private fun SportsInlinePlayer(channel: LiveChannel, onClose: () -> Unit, onBrok
 }
 
 @Composable
-private fun SportsSearchBar(query: String, onQuery: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Color(0x33000000)).padding(horizontal = 24.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            modifier = Modifier.width(480.dp),
-            singleLine = true,
-            placeholder = {
-                Text("Search teams — NBA, Premier League, Lakers…", fontSize = 12.sp, color = SportsDim)
-            },
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = Color.White),
-            shape = RoundedCornerShape(10.dp),
-            leadingIcon = {
-                Icon(Icons.Filled.Search, contentDescription = null, tint = SportsMuted, modifier = Modifier.size(18.dp))
-            },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQuery("") }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear team search", tint = SportsMuted, modifier = Modifier.size(16.dp))
-                    }
-                }
-            },
-        )
-        Text(
-            "Find any team in the catalog and the extra NuvioOne leagues",
-            fontSize = 10.5.sp,
-            color = SportsDim,
-        )
-    }
-}
-
-@Composable
-private fun TeamSearchResults(
-    query: String,
-    results: List<SportsTeamSearchResult>,
-    loading: Boolean,
-    onOpen: (String) -> Unit,
-) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("TEAMS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-            Text("${results.size}", fontSize = 10.5.sp, color = SportsDim)
-            Spacer(Modifier.weight(1f))
-            Text("“$query”", fontSize = 10.5.sp, color = SportsDim)
-        }
-
-        if (loading) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp), color = SportsAccent, strokeWidth = 2.dp)
-                Text("Searching teams…", fontSize = 11.5.sp, color = SportsMuted)
-            }
-        }
-
-        if (!loading && results.isEmpty()) {
-            Text("No teams match “$query”.", fontSize = 11.5.sp, color = SportsMuted)
-        } else {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(results, key = { it.team.id }) { result ->
-                    val color = sportsTeamColor(result.team.name, result.team.color, result.team.altColor)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(SportsPanel)
-                            .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-                            .clickable { onOpen(result.team.id) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        TeamMark(result.team.name, result.team.badgeUrl, color, 40.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                result.team.name,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                listOfNotNull(result.leagueName, result.sport).joinToString(" · "),
-                                fontSize = 9.5.sp,
-                                color = SportsDim,
-                                maxLines = 1,
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = SportsDim,
-                            modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-}
-
-@Composable
-private fun TablesPickerPane(sport: SportCategory, onOpenLeague: (CuratedLeague) -> Unit) {
-    var items by remember(sport.apiName) { mutableStateOf<List<CuratedLeague>>(emptyList()) }
-    var loading by remember(sport.apiName) { mutableStateOf(true) }
-    var query by remember { mutableStateOf("") }
-    LaunchedEffect(sport.apiName) {
-        items = SportsRepository.allLeagues(sport.apiName)
-        loading = false
-    }
-    val filtered = remember(items, query) { filterSportsLeagues(items, query) }
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
-        Text("Tables", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("Pick a league to open its standings", fontSize = 11.5.sp, color = SportsMuted)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(0.55f),
-            singleLine = true,
-            placeholder = { Text("Search leagues", fontSize = 12.sp, color = SportsDim) },
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp, color = Color.White),
-            shape = RoundedCornerShape(10.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        if (loading && items.isEmpty()) {
-            Text("Loading leagues…", fontSize = 11.5.sp, color = SportsMuted)
-        }
-        if (!loading && filtered.isEmpty()) {
-            Text("No leagues match “$query”.", fontSize = 11.5.sp, color = SportsMuted)
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(230.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            items(filtered, key = { it.id }) { item ->
-                LeagueCard(item) { onOpenLeague(item) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NetworksPane() {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("League Networks", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(
-            "Each league's own channel appears here once channel mapping is configured.",
-            fontSize = 12.sp,
-            color = SportsMuted,
-        )
-        EmptyPanel("No league networks yet. Add a playlist and map league channels in Live TV settings.")
-    }
-}
-
-@Composable
 private fun SectionHeader(title: String, count: String, live: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1801,198 +942,6 @@ private fun EmptyPanel(text: String) {
 }
 
 @Composable
-private fun EventGrid(
-    events: List<SportsEvent>,
-    hideScores: Boolean,
-    now: Long,
-    channels: List<LiveChannel>,
-    programs: Map<String, List<EpgProgram>>,
-    onWatch: (SportsEvent) -> Unit,
-    onOpen: (String) -> Unit,
-) {
-    // Which live games have a channel. Until that is known a card offers to watch.
-    val live = events.filter { it.isLive }
-    val without by androidx.compose.runtime.produceState(emptySet<String>(), live.map { it.id }, channels, programs, now / 300_000L) {
-        value = withContext(Dispatchers.Default) { live.filter { matchSportsChannels(it, channels, programs, now, limit = 1).isEmpty() }.mapTo(HashSet()) { it.id } }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = (maxWidth / 420.dp).toInt().coerceIn(2, 4)
-        val cardWidth = ((maxWidth - 10.dp * (columns - 1)) / columns).coerceAtMost(520.dp)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            events.chunked(columns).forEach { row ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    row.forEach { event ->
-                        GameCard(
-                            event = event,
-                            hideScores = hideScores,
-                            now = now,
-                            hasChannelMatch = event.id !in without,
-                            modifier = Modifier.width(cardWidth),
-                            onWatch = { onWatch(event) },
-                            onClick = { onOpen(event.id) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A game the way the TV app draws it: league mark, a colour band per team, score and status. */
-@Composable
-private fun GameCard(
-    event: SportsEvent,
-    hideScores: Boolean,
-    now: Long,
-    hasChannelMatch: Boolean = true,
-    modifier: Modifier = Modifier,
-    onWatch: () -> Unit,
-    onClick: () -> Unit,
-) {
-    val homeColor = sportsTeamColor(event.homeTeam.orEmpty(), event.homeColor, event.homeAltColor)
-    val awayColor = sportsTeamColor(event.awayTeam.orEmpty(), event.awayColor, event.awayAltColor)
-    val showScore = !hideScores && (event.isLive || event.isFinished)
-    Column(
-        modifier.height(if (event.isLive && !hasChannelMatch) 124.dp else 100.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .border(
-                1.dp,
-                if (event.isLive) SportsLive.copy(alpha = 0.55f) else SportsBorder,
-                RoundedCornerShape(12.dp),
-            )
-            .clickable(onClick = onClick),
-    ) {
-        Row(Modifier.fillMaxWidth().height(3.dp)) {
-            Box(Modifier.weight(1f).fillMaxHeight().background(homeColor))
-            Box(Modifier.weight(1f).fillMaxHeight().background(awayColor))
-        }
-        Row(Modifier.fillMaxWidth().weight(1f)) {
-            LeagueMark(event, Modifier.width(54.dp).fillMaxHeight())
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                TeamBand(
-                    name = event.homeTeam,
-                    badge = event.homeBadge,
-                    color = homeColor,
-                    score = event.homeScore,
-                    showScore = showScore,
-                    modifier = Modifier.weight(1f),
-                )
-                TeamBand(
-                    name = event.awayTeam,
-                    badge = event.awayBadge,
-                    color = awayColor,
-                    score = event.awayScore,
-                    showScore = showScore,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            GameStatus(event, hideScores, now, onWatch, Modifier.width(104.dp).fillMaxHeight())
-        }
-        if (event.isLive && !hasChannelMatch) {
-            Text(
-                "No Live TV channel matched",
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF301820)).padding(horizontal = 10.dp, vertical = 4.dp),
-                color = Color(0xFFFFA1AE),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LeagueMark(event: SportsEvent, modifier: Modifier = Modifier) {
-    val name = event.leagueName ?: event.sport.orEmpty()
-    val color = sportsLeagueColor(name)
-    Box(
-        modifier.background(Color.White.copy(alpha = 0.035f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(color),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    leagueMark(name),
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                )
-            }
-        }
-    }
-}
-
-private fun leagueMark(name: String): String {
-    val words = name.split(' ', '/', '-', '_').filter { it.isNotBlank() }
-    if (words.isEmpty()) return "?"
-    val skip = setOf("of", "the", "and", "de", "la", "le")
-    val useful = words.filterNot { it.lowercase(Locale.US) in skip }
-    return when {
-        useful.isEmpty() -> "?"
-        useful.size == 1 -> useful[0].take(4).uppercase(Locale.US)
-        else -> useful.take(3).joinToString("") { it.first().uppercase(Locale.US) }
-    }
-}
-
-@Composable
-private fun TeamBand(
-    name: String?,
-    badge: String?,
-    color: Color,
-    score: Int?,
-    showScore: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val band = sportsBandColor(color)
-    Row(
-        modifier.fillMaxWidth()
-            .background(
-                Brush.horizontalGradient(
-                    0f to band.copy(alpha = 0.92f),
-                    0.55f to band.copy(alpha = 0.34f),
-                    1f to band.copy(alpha = 0.05f),
-                ),
-            )
-            .padding(horizontal = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        TeamMark(name, badge, color, 28.dp)
-        Text(
-            name ?: "TBD",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (showScore && score != null) {
-            Text(
-                score.toString(),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                modifier = Modifier.padding(end = 2.dp),
-            )
-        }
-    }
-}
-
-@Composable
 internal fun TeamMark(name: String?, badge: String?, color: Color, size: Dp) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         if (badge.isNullOrBlank()) {
@@ -2020,63 +969,6 @@ internal fun TeamMark(name: String?, badge: String?, color: Color, size: Dp) {
                     modifier = Modifier.fillMaxSize().padding(1.dp),
                     contentScale = ContentScale.Fit,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GameStatus(
-    event: SportsEvent,
-    hideScores: Boolean,
-    now: Long,
-    onWatch: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier.padding(horizontal = 7.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-        ) {
-            when {
-                event.isLive -> SportsBadge("\u25CF LIVE", SportsLive)
-                event.isFinished -> SportsBadge("FINAL", Color(0x22FFFFFF), SportsMuted)
-                else -> SportsBadge(eventClock(event), Color(0x22FFFFFF), Color.White)
-            }
-            if (event.isLive) {
-                Box(
-                    Modifier.size(20.dp).clip(CircleShape).background(SportsAccent).clickable(onClick = onWatch),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Filled.PlayArrow,
-                        contentDescription = "Watch live",
-                        tint = Color(0xFF07101C),
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            statusLine(event, hideScores),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White.copy(alpha = 0.9f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val progress = eventProgress(event, now)
-        if (progress > 0f) {
-            Box(
-                Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.14f)),
-            ) {
-                Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(SportsLive))
             }
         }
     }
@@ -2117,268 +1009,6 @@ private fun rawInstant(value: String?): Instant? {
         ?: runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrNull()
 }
 
-private fun statusLine(event: SportsEvent, hideScores: Boolean): String {
-    val raw = event.status.orEmpty()
-    return when {
-        event.isLive && !hideScores && raw.isNotBlank() ->
-            raw.removePrefix("LIVE").removePrefix("\u00B7").trim().ifBlank { "Live" }
-        event.isFinished -> shortEventDate(event).ifBlank { "Full time" }
-        else -> shortEventDate(event)
-    }
-}
-
-private fun eventProgress(event: SportsEvent, now: Long): Float {
-    if (!event.isLive) return 0f
-    val start = event.startEpochMs ?: return 0.55f
-    return ((now - start) / 7_200_000f).toFloat().coerceIn(0.04f, 0.96f)
-}
-
-@Composable
-private fun UpcomingGrid(
-    events: List<SportsEvent>,
-    hideScores: Boolean,
-    onOpen: (String) -> Unit,
-) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = ((maxWidth - 8.dp) / 2).coerceAtMost(560.dp)
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            events.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { event ->
-                        UpcomingRow(
-                            event = event,
-                            hideScores = hideScores,
-                            modifier = Modifier.width(cardWidth),
-                            onClick = { onOpen(event.id) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpcomingRow(
-    event: SportsEvent,
-    hideScores: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val homeColor = sportsTeamColor(event.homeTeam.orEmpty(), event.homeColor, event.homeAltColor)
-    val awayColor = sportsTeamColor(event.awayTeam.orEmpty(), event.awayColor, event.awayAltColor)
-    Row(
-        modifier.height(56.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(SportsPanel)
-            .background(
-                Brush.horizontalGradient(
-                    0f to sportsBandColor(homeColor).copy(alpha = 0.52f),
-                    0.47f to sportsBandColor(homeColor).copy(alpha = 0.10f),
-                    0.53f to sportsBandColor(awayColor).copy(alpha = 0.10f),
-                    1f to sportsBandColor(awayColor).copy(alpha = 0.52f),
-                ),
-            )
-            .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (event.homeTeam == null && event.awayTeam == null) {
-            Column(Modifier.width(50.dp)) {
-                Text(eventClock(event), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                Text(
-                    shortEventDate(event),
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.92f),
-                    maxLines = 1,
-                )
-            }
-            Text(
-                event.title,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.width(50.dp)) {
-                    Text(eventClock(event), fontSize = 12.sp, fontWeight = FontWeight.Black)
-                    Text(
-                        shortEventDate(event),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.92f),
-                        maxLines = 1,
-                    )
-                }
-                UpcomingTeam(event.homeTeam, event.homeBadge, homeColor, Modifier.weight(1f))
-            }
-            Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    "V",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White,
-                )
-            }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                UpcomingTeam(event.awayTeam, event.awayBadge, awayColor, Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpcomingTeam(name: String?, badge: String?, color: Color, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        TeamMark(name, badge, color, 26.dp)
-        Text(
-            name ?: "TBD",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun LeagueCard(league: CuratedLeague, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SportsImage(league.badgeUrl, league.shortName, 46.dp)
-        Column(Modifier.weight(1f)) {
-            Text(
-                league.name,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(league.country, fontSize = 11.5.sp, color = SportsMuted)
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = SportsDim,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-@Composable
-private fun PinnedTeamCard(team: PinnedTeam, onClick: () -> Unit) {
-    Column(
-        Modifier.width(150.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SportsImage(team.badgeUrl, team.name, 54.dp)
-        Text(
-            team.name,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/* ------------------------------------------------------------------- league */
-
-@Composable
-private fun LeaguePane(
-    league: CuratedLeague?,
-    page: LeaguePageData?,
-    loading: Boolean,
-    tab: String,
-    teams: List<SportsTeamInfo>,
-    teamsLoading: Boolean,
-    hideScores: Boolean,
-    onTab: (String) -> Unit,
-    onBack: () -> Unit,
-    onOpenEvent: (String) -> Unit,
-    onOpenTeam: (String) -> Unit,
-) {
-    if (league == null) return
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = SportsMuted,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            SportsImage(page?.league?.badgeUrl ?: league.badgeUrl, league.shortName, 44.dp)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    page?.league?.name ?: league.name,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    listOfNotNull(league.country, page?.league?.currentSeason).joinToString(" · "),
-                    fontSize = 11.sp,
-                    color = SportsDim,
-                )
-            }
-            if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SportsAccent, strokeWidth = 2.dp)
-            }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SportsTab("Matches", tab == "matches") { onTab("matches") }
-            SportsTab("Table", tab == "table") { onTab("table") }
-            SportsTab("Teams", tab == "teams") { onTab("teams") }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = SportsBorder)
-
-        when (tab) {
-            "table" -> TablePane(page?.table.orEmpty(), loading)
-            "teams" -> TeamsPane(teams, teamsLoading) { id ->
-                val current = league
-                if (current != null && current.id.startsWith("tsdb/")) {
-                    onOpenTeam("tsdb/" + current.id.removePrefix("tsdb/") + "/" + id)
-                } else {
-                    onOpenTeam(id)
-                }
-            }
-            else -> MatchesPane(page, loading, hideScores, onOpenEvent)
-        }
-    }
-}
-
 @Composable
 private fun SportsTab(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
@@ -2393,55 +1023,6 @@ private fun SportsTab(label: String, active: Boolean, onClick: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             color = if (active) Color(0xFF07101C) else SportsMuted,
         )
-    }
-}
-
-@Composable
-private fun MatchesPane(
-    page: LeaguePageData?,
-    loading: Boolean,
-    hideScores: Boolean,
-    onOpenEvent: (String) -> Unit,
-) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (loading && page == null) {
-            item {
-                Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = SportsAccent, strokeWidth = 2.dp)
-                }
-            }
-        }
-        val upcoming = page?.upcoming.orEmpty()
-        val results = page?.results.orEmpty()
-        if (upcoming.isNotEmpty()) {
-            item { Text("Upcoming", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
-            items(upcoming, key = { "up-${it.id}" }) { event ->
-                MatchRow(event, hideScores) { onOpenEvent(event.id) }
-            }
-        }
-        if (results.isNotEmpty()) {
-            item {
-                Text(
-                    "Results",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-            }
-            items(results, key = { "res-${it.id}" }) { event ->
-                MatchRow(event, hideScores) { onOpenEvent(event.id) }
-            }
-        }
-        if (!loading && upcoming.isEmpty() && results.isEmpty()) {
-            item { EmptyPanel("No fixtures listed for this league right now.") }
-        }
-        page?.errors?.firstOrNull()?.let { message ->
-            item { Text(message, fontSize = 11.sp, color = Color(0xFFFF8A9B)) }
-        }
     }
 }
 
@@ -2517,131 +1098,6 @@ private fun MatchRow(event: SportsEvent, hideScores: Boolean, onClick: () -> Uni
         Spacer(Modifier.width(10.dp))
     }
 }
-
-@Composable
-private fun TablePane(rows: List<SportsTableRow>, loading: Boolean) {
-    if (rows.isEmpty() && loading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = SportsAccent, strokeWidth = 2.dp)
-        }
-        return
-    }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        item { TableHeader() }
-        items(rows, key = { "${it.position}-${it.team}" }) { row -> TableRow(row) }
-        if (rows.isEmpty()) {
-            item { EmptyPanel("Standings are not available for this league.") }
-        }
-    }
-}
-
-@Composable
-private fun TeamsPane(teams: List<SportsTeamInfo>, loading: Boolean, onOpenTeam: (String) -> Unit) {
-    if (loading && teams.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = SportsAccent, strokeWidth = 2.dp)
-        }
-        return
-    }
-    if (teams.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(20.dp)) {
-            EmptyPanel("Team list is not available for this league.")
-        }
-        return
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(170.dp),
-        contentPadding = PaddingValues(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(teams, key = { it.id }) { team ->
-            val color = sportsTeamColor(team.name, team.color, team.altColor)
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(SportsPanel)
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to color.copy(alpha = 0.34f),
-                            0.55f to color.copy(alpha = 0.08f),
-                            1f to Color.Transparent,
-                        ),
-                    )
-                    .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-                    .clickable { onOpenTeam(team.id) }
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TeamMark(team.name, team.badgeUrl, color, 40.dp)
-                Text(
-                    team.name,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TableHeader() {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text("#", modifier = Modifier.width(26.dp), fontSize = 10.5.sp, color = SportsMuted)
-        Text("Team", modifier = Modifier.weight(1f), fontSize = 10.5.sp, color = SportsMuted)
-        Text("P", modifier = Modifier.width(28.dp), fontSize = 10.5.sp, color = SportsMuted)
-        Text("W", modifier = Modifier.width(28.dp), fontSize = 10.5.sp, color = SportsMuted)
-        Text("D", modifier = Modifier.width(28.dp), fontSize = 10.5.sp, color = SportsMuted)
-        Text("L", modifier = Modifier.width(28.dp), fontSize = 10.5.sp, color = SportsMuted)
-        Text("GD", modifier = Modifier.width(34.dp), fontSize = 10.5.sp, color = SportsMuted)
-        Text("Pts", modifier = Modifier.width(34.dp), fontSize = 10.5.sp, color = SportsMuted)
-    }
-}
-
-@Composable
-private fun TableRow(row: SportsTableRow) {
-    val color = sportsTeamColor(row.team, row.color, row.altColor)
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(SportsPanel)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.width(3.dp).height(22.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Text("${row.position}", modifier = Modifier.width(26.dp), fontSize = 11.sp, color = SportsDim)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            TeamMark(row.team, row.badgeUrl, color, 24.dp)
-            Text(row.team, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(row.played.valueOrDash(), modifier = Modifier.width(28.dp), fontSize = 11.sp)
-        Text(row.wins.valueOrDash(), modifier = Modifier.width(28.dp), fontSize = 11.sp)
-        Text(row.draws.valueOrDash(), modifier = Modifier.width(28.dp), fontSize = 11.sp)
-        Text(row.losses.valueOrDash(), modifier = Modifier.width(28.dp), fontSize = 11.sp)
-        Text(row.goalDifference.valueOrDash(), modifier = Modifier.width(34.dp), fontSize = 11.sp)
-        Text(
-            row.points.valueOrDash(),
-            modifier = Modifier.width(34.dp),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-/* --------------------------------------------------------------------- team */
 
 @Composable
 private fun TeamPane(
@@ -3462,477 +1918,6 @@ private fun EventVideoPanel(
     }
 }
 
-@Composable
-private fun TeamStatsPanel(event: SportsEvent?, stats: List<SportsTeamStat>) {
-    val homeAbbr = sportsTeamAbbr(event?.homeTeam.orEmpty())
-    val awayAbbr = sportsTeamAbbr(event?.awayTeam.orEmpty())
-    val homeColor = sportsTeamColor(event?.homeTeam.orEmpty(), event?.homeColor, event?.homeAltColor)
-    val awayColor = sportsTeamColor(event?.awayTeam.orEmpty(), event?.awayColor, event?.awayAltColor)
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .background(
-                Brush.horizontalGradient(
-                    0f to sportsBandColor(homeColor).copy(alpha = 0.34f),
-                    0.5f to Color.Transparent,
-                    1f to sportsBandColor(awayColor).copy(alpha = 0.34f),
-                ),
-            )
-            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { TeamAbbrChip(homeAbbr, homeColor) }
-            Text("TEAM STATS", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = SportsDim)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { TeamAbbrChip(awayAbbr, awayColor) }
-        }
-        stats.forEach { stat ->
-            val homeValue = stat.home.toDoubleOrNull()
-            val awayValue = stat.away.toDoubleOrNull()
-            val homeLead = homeValue != null && awayValue != null && homeValue > awayValue
-            val awayLead = homeValue != null && awayValue != null && awayValue > homeValue
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stat.home,
-                    fontSize = 12.sp,
-                    fontWeight = if (homeLead) FontWeight.Bold else FontWeight.Normal,
-                    color = if (homeLead) Color.White else SportsMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stat.label,
-                    fontSize = 10.5.sp,
-                    color = SportsDim,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(160.dp),
-                )
-                Text(
-                    stat.away,
-                    fontSize = 12.sp,
-                    fontWeight = if (awayLead) FontWeight.Bold else FontWeight.Normal,
-                    color = if (awayLead) Color.White else SportsMuted,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LeadersPanel(leaders: List<SportsLeader>) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        leaders.forEach { leader ->
-            val color = sportsTeamColor(leader.team)
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(SportsPanel)
-                    .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.width(3.dp).height(30.dp).clip(RoundedCornerShape(2.dp)).background(color))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        listOfNotNull(leader.team.takeIf { it.isNotBlank() }, leader.category).joinToString(" · "),
-                        fontSize = 9.5.sp,
-                        color = SportsDim,
-                        maxLines = 1,
-                    )
-                    Text(leader.player, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-                Text(
-                    leader.statLine,
-                    fontSize = 10.5.sp,
-                    color = SportsMuted,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    modifier = Modifier.width(180.dp),
-                )
-            }
-        }
-    }
-}
-
-private fun isNumberText(s: String): Boolean = s.trim().matches(Regex("^-?[0-9]+([.][0-9]+)?$"))
-
-private fun leaderShortLabel(category: String): String = when (category.uppercase(Locale.US)) {
-    "POINTS" -> "PTS"
-    "REBOUNDS" -> "REB"
-    "ASSISTS" -> "AST"
-    "STEALS" -> "STL"
-    "BLOCKS" -> "BLK"
-    "GOALS" -> "G"
-    "SAVES" -> "SV"
-    "HITS" -> "H"
-    "HOME RUNS" -> "HR"
-    "STRIKEOUTS" -> "K"
-    else -> category.uppercase(Locale.US)
-}
-
-private fun playerInitials(name: String): String = name.split(' ')
-    .filter { it.isNotBlank() && it.first().isLetter() }
-    .let { words ->
-        (words.firstOrNull()?.take(1).orEmpty() + if (words.size > 1) words.last().take(1) else "")
-            .uppercase(Locale.US)
-    }
-
-@Composable
-private fun PlayerPhoto(url: String?, name: String, color: Color, size: Dp, dim: Boolean = false) {
-    Box(
-        Modifier.size(size).clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.95f), color.copy(alpha = 0.55f))))
-            .border(2.dp, Color.White.copy(alpha = if (dim) 0.18f else 0.35f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            playerInitials(name),
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = (size.value * 0.32f).sp,
-            fontWeight = FontWeight.Black,
-        )
-        if (url != null) {
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.size(size).clip(CircleShape).alpha(if (dim) 0.7f else 1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerProfileDialog(
-    name: String,
-    team: String,
-    photo: String?,
-    jersey: String?,
-    position: String?,
-    thisGame: String,
-    color: Color,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PlayerPhoto(photo, name, color, 52.dp)
-                Column {
-                    Text(name, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    Text(
-                        listOfNotNull(team.takeIf { it.isNotBlank() }, position, jersey?.let { "#$it" }).joinToString(" · "),
-                        fontSize = 11.5.sp,
-                        color = SportsMuted,
-                        maxLines = 1,
-                    )
-                }
-            }
-        },
-        text = {
-            if (thisGame.isNotBlank()) {
-                Column {
-                    Text("THIS GAME", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = SportsDim)
-                    Spacer(Modifier.height(4.dp))
-                    Text(thisGame, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Back") }
-        },
-    )
-}
-
-/** The game's best player on a raised card, then each stat kind face to face (TV Top Players parity). */
-@Composable
-private fun TopPlayersPanel(
-    leaders: List<SportsLeader>,
-    standouts: List<SportsStandout>,
-    event: SportsEvent?,
-    onOpenTeam: (String) -> Unit,
-) {
-    val homeName = event?.homeTeam.orEmpty()
-    val awayName = event?.awayTeam.orEmpty()
-    val homeColor = sportsTeamColor(homeName, event?.homeColor, event?.homeAltColor)
-    val awayColor = sportsTeamColor(awayName, event?.awayColor, event?.awayAltColor)
-    fun isHomeTeam(team: String): Boolean =
-        team.equals(homeName, true) ||
-            (homeName.isNotBlank() && team.isNotBlank() && (team.contains(homeName, true) || homeName.contains(team, true)))
-    fun colorOf(home: Boolean) = if (home) homeColor else awayColor
-    fun gameLineOf(name: String, team: String): String = leaders
-        .filter { it.player == name && it.team == team }
-        .joinToString(" · ") { q ->
-            if (isNumberText(q.statLine)) {
-                "${q.statLine} ${leaderShortLabel(q.category)}"
-            } else {
-                "${q.category.lowercase(Locale.US).replaceFirstChar { it.uppercase() }} ${q.statLine}"
-            }
-        }
-
-    var pickedLeader by remember { mutableStateOf<SportsLeader?>(null) }
-    var pickedStandout by remember { mutableStateOf<SportsStandout?>(null) }
-    // The profile dialog must never render behind the native video surface.
-    CoverNativeVideo(covering = pickedLeader != null || pickedStandout != null)
-
-    val categories = leaders.map { it.category }.distinct()
-    val homeWinning = (event?.homeScore ?: 0) > (event?.awayScore ?: 0) &&
-        (event?.homeScore ?: 0) != (event?.awayScore ?: 0)
-    val hero = categories.firstOrNull()?.let { cat ->
-        leaders.filter { it.category == cat }
-            .maxWithOrNull(
-                compareByDescending<SportsLeader> { it.value ?: -1.0 }
-                    .thenBy { if (isHomeTeam(it.team) && homeWinning) 1 else 0 },
-            )
-    }
-    val shownNames = leaders.map { it.player }.toSet()
-    val shownStandouts = standouts.filter { it.name !in shownNames }.take(3)
-
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(homeColor))
-                Text(homeName.ifBlank { "Home" }, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text("LEADERS", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = SportsDim)
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-            ) {
-                Text(
-                    awayName.ifBlank { "Away" },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(Modifier.size(8.dp).clip(CircleShape).background(awayColor))
-            }
-        }
-
-        if (hero != null) {
-            val heroHome = isHomeTeam(hero.team)
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(SportsPanelRaised)
-                    .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-                    .clickable { pickedLeader = hero }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                PlayerPhoto(hero.photoUrl, hero.player, colorOf(heroHome), 56.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (event?.isLive == true) "TOP PLAYER SO FAR" else "PLAYER OF THE GAME",
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.sp,
-                        color = SportsAccent,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(hero.player, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    Text(
-                        listOfNotNull(
-                            teamNameFor(event, heroHome),
-                            hero.position,
-                            hero.jersey?.let { "#$it" },
-                        ).joinToString(" · "),
-                        fontSize = 11.sp,
-                        color = SportsMuted,
-                        maxLines = 1,
-                    )
-                }
-                val numbers = leaders.filter { it.player == hero.player && it.team == hero.team && isNumberText(it.statLine) }.take(3)
-                if (numbers.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        numbers.forEach { q ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(q.statLine, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                                Text(leaderShortLabel(q.category), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = SportsMuted)
-                            }
-                        }
-                    }
-                } else {
-                    Text(
-                        hero.statLine,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.End,
-                        maxLines = 2,
-                        modifier = Modifier.widthIn(max = 140.dp),
-                    )
-                }
-            }
-        }
-
-        categories.forEach { cat ->
-            val left = leaders.firstOrNull { it.category == cat && isHomeTeam(it.team) }
-            val right = leaders.firstOrNull { it.category == cat && !isHomeTeam(it.team) }
-            val lv = left?.value
-            val rv = right?.value
-            val lBright = lv == null || rv == null || lv >= rv
-            val rBright = lv == null || rv == null || rv >= lv
-            Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
-                LeaderSideRow(left, mirrored = false, bright = lBright, color = colorOf(true), modifier = Modifier.weight(1f)) {
-                    left?.let { pickedLeader = it }
-                }
-                Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(cat, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = SportsDim, textAlign = TextAlign.Center, maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
-                    val total = (lv ?: 0.0) + (rv ?: 0.0)
-                    val lw = if (total > 0) ((lv ?: 0.0) / total).toFloat().coerceIn(0.05f, 0.95f) else 0.5f
-                    Row(Modifier.width(64.dp).height(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Box(
-                            Modifier.weight(lw).fillMaxHeight().clip(RoundedCornerShape(2.dp))
-                                .background(homeColor.copy(alpha = if (lBright) 1f else 0.45f)),
-                        )
-                        Box(
-                            Modifier.weight(1f - lw).fillMaxHeight().clip(RoundedCornerShape(2.dp))
-                                .background(awayColor.copy(alpha = if (rBright) 1f else 0.45f)),
-                        )
-                    }
-                    if (lv != null && rv != null && lv == rv) {
-                        Text("tied", fontSize = 8.sp, color = SportsDim, modifier = Modifier.padding(top = 2.dp))
-                    }
-                }
-                LeaderSideRow(right, mirrored = true, bright = rBright, color = colorOf(false), modifier = Modifier.weight(1f)) {
-                    right?.let { pickedLeader = it }
-                }
-            }
-        }
-
-        if (shownStandouts.isNotEmpty()) {
-            Text("ALSO STOOD OUT", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, color = SportsDim)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                shownStandouts.forEach { standout ->
-                    val standoutHome = isHomeTeam(standout.team)
-                    Row(
-                        Modifier.weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(SportsPanelRaised)
-                            .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-                            .clickable { pickedStandout = standout }
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PlayerPhoto(standout.photoUrl, standout.name, colorOf(standoutHome), 32.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(standout.name, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(standout.line, fontSize = 9.5.sp, color = SportsMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-                repeat(3 - shownStandouts.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-
-    pickedLeader?.let { p ->
-        PlayerProfileDialog(
-            name = p.player,
-            team = p.team,
-            photo = p.photoUrl,
-            jersey = p.jersey,
-            position = p.position,
-            thisGame = gameLineOf(p.player, p.team),
-            color = colorOf(isHomeTeam(p.team)),
-        ) { pickedLeader = null }
-    }
-    pickedStandout?.let { s ->
-        PlayerProfileDialog(
-            name = s.name,
-            team = s.team,
-            photo = s.photoUrl,
-            jersey = s.jersey,
-            position = s.position,
-            thisGame = s.line,
-            color = colorOf(isHomeTeam(s.team)),
-        ) { pickedStandout = null }
-    }
-}
-
-private fun teamNameFor(event: SportsEvent?, home: Boolean): String? =
-    (if (home) event?.homeTeam else event?.awayTeam)?.takeIf { it.isNotBlank() }
-
-@Composable
-private fun LeaderSideRow(
-    p: SportsLeader?,
-    mirrored: Boolean,
-    bright: Boolean,
-    color: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    if (p == null) {
-        Box(modifier.fillMaxHeight(), contentAlignment = if (mirrored) Alignment.CenterEnd else Alignment.CenterStart) {
-            Text("-", fontSize = 18.sp, fontWeight = FontWeight.Black, color = SportsDim, modifier = Modifier.padding(horizontal = 14.dp))
-        }
-        return
-    }
-    val big = if (isNumberText(p.statLine)) {
-        p.statLine
-    } else {
-        p.value?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""
-    }
-    val sub = if (isNumberText(p.statLine) || p.statLine.isBlank()) {
-        listOfNotNull(p.position, p.jersey?.let { "#$it" }).joinToString(" · ")
-    } else {
-        p.statLine
-    }
-    Row(
-        modifier.fillMaxHeight()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val textCol: @Composable (Modifier) -> Unit = { m ->
-            Column(m, horizontalAlignment = if (mirrored) Alignment.End else Alignment.Start) {
-                Text(p.player, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sub.isNotBlank()) {
-                    Text(sub, fontSize = 9.5.sp, color = SportsMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        val num: @Composable () -> Unit = {
-            Text(big, fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (bright) Color.White else Color.White.copy(alpha = 0.5f))
-        }
-        if (!mirrored) {
-            PlayerPhoto(p.photoUrl, p.player, color, 38.dp, dim = !bright)
-            textCol(Modifier.weight(1f))
-            num()
-        } else {
-            num()
-            textCol(Modifier.weight(1f))
-            PlayerPhoto(p.photoUrl, p.player, color, 38.dp, dim = !bright)
-        }
-    }
-}
-
 /** Condensed/recap/highlight/play rows for a finished game, each playing in the inline player. */
 @Composable
 private fun HighlightsPanel(
@@ -4009,131 +1994,6 @@ private fun HighlightsPanel(
 }
 
 @Composable
-private fun ScoringPanel(plays: List<SportsScoringPlay>) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        plays.forEach { play ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    listOfNotNull(play.period.takeIf { it.isNotBlank() }, play.clock.takeIf { it.isNotBlank() }).joinToString(" "),
-                    fontSize = 9.5.sp,
-                    color = SportsDim,
-                    modifier = Modifier.width(58.dp),
-                )
-                Text(
-                    play.team,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.width(38.dp),
-                )
-                Text(
-                    play.description,
-                    fontSize = 11.sp,
-                    color = SportsMuted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    play.score,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.End,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuarterTable(event: SportsEvent?, quarters: List<SportsQuarterScore>) {
-    val homeAbbr = sportsTeamAbbr(event?.homeTeam.orEmpty())
-    val awayAbbr = sportsTeamAbbr(event?.awayTeam.orEmpty())
-    val homeColor = sportsTeamColor(event?.homeTeam.orEmpty(), event?.homeColor, event?.homeAltColor)
-    val awayColor = sportsTeamColor(event?.awayTeam.orEmpty(), event?.awayColor, event?.awayAltColor)
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SportsPanel)
-            .background(
-                Brush.horizontalGradient(
-                    0f to sportsBandColor(homeColor).copy(alpha = 0.34f),
-                    0.5f to Color.Transparent,
-                    1f to sportsBandColor(awayColor).copy(alpha = 0.34f),
-                ),
-            )
-            .border(1.dp, SportsBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("", modifier = Modifier.width(70.dp))
-            quarters.forEach { quarter ->
-                Text(
-                    quarter.label,
-                    fontSize = 9.5.sp,
-                    color = SportsDim,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TeamAbbrChip(homeAbbr, homeColor, Modifier.width(70.dp))
-            quarters.forEach { quarter ->
-                Text(
-                    quarter.home,
-                    fontSize = 11.5.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TeamAbbrChip(awayAbbr, awayColor, Modifier.width(70.dp))
-            quarters.forEach { quarter ->
-                Text(
-                    quarter.away,
-                    fontSize = 11.5.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Team abbreviation on a solid team-coloured chip. Plain coloured text (e.g. a
- * navy "HOU") disappears on the dark panels; the chip keeps the team colour and
- * picks dark or white text by contrast, so any team stays readable.
- */
-@Composable
-private fun TeamAbbrChip(abbr: String, color: Color, modifier: Modifier = Modifier) {
-    val fill = if (color.luminance() < 0.035f) lerp(color, Color.White, 0.22f) else color
-    Box(modifier) {
-        Text(
-            abbr,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 0.6.sp,
-            color = if (fill.luminance() > 0.45f) Color(0xFF07101C) else Color.White,
-            maxLines = 1,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                .background(fill)
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-    }
-}
-
-@Composable
 private fun ScoreSide(name: String?, badge: String?, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.clickable(enabled = name != null, onClick = onClick),
@@ -4152,122 +2012,6 @@ private fun ScoreSide(name: String?, badge: String?, modifier: Modifier, onClick
 }
 
 @Composable
-private fun ListingsPane(
-    date: LocalDate,
-    onDate: (LocalDate) -> Unit,
-    listings: List<SportsTvListing>,
-    loading: Boolean,
-    onOpenEvent: (String) -> Unit,
-) {
-    val days = (0..6).map { LocalDate.now().plusDays(it.toLong()) }
-    val dayFormat = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("TV Guide", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
-                Text(
-                    "${listings.size} listings · ${date.format(dayFormat)}",
-                    fontSize = 11.5.sp,
-                    color = SportsDim,
-                )
-            }
-            if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = SportsAccent, strokeWidth = 2.dp)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            days.forEach { day ->
-                val active = day == date
-                Box(
-                    Modifier.clip(RoundedCornerShape(999.dp))
-                        .background(if (active) SportsAccent else SportsPanel)
-                        .clickable { onDate(day) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        if (day == LocalDate.now()) "Today" else day.format(dayFormat),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (active) Color(0xFF07101C) else SportsMuted,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        LazyColumn(
-            Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            // EPG listings have no unique id (eventId is usually null), so the
-            // position keeps keys unique even when two rows look identical.
-            itemsIndexed(
-                listings,
-                key = { index, it -> "$index-${it.channel}-${it.timestamp ?: it.time}" },
-            ) { _, listing ->
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(SportsPanel)
-                        .border(1.dp, SportsBorder, RoundedCornerShape(10.dp))
-                        .clickable(enabled = listing.eventId != null) {
-                            listing.eventId?.let(onOpenEvent)
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(Modifier.width(76.dp)) {
-                        Text(
-                            listing.time?.take(5) ?: "--:--",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            listing.country.orEmpty(),
-                            fontSize = 9.5.sp,
-                            color = SportsDim,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            listing.event,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            listing.sport.orEmpty(),
-                            fontSize = 10.sp,
-                            color = SportsDim,
-                        )
-                    }
-                    SportsImage(listing.logoUrl, listing.channel, 26.dp)
-                    Text(
-                        listing.channel,
-                        fontSize = 11.5.sp,
-                        color = SportsMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(150.dp),
-                    )
-                }
-            }
-            if (!loading && listings.isEmpty()) {
-                item { EmptyPanel("No TV listings for this day.") }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SportsSettingsDialog(
     hideScores: Boolean,
     onHideScores: (Boolean) -> Unit,
@@ -4277,7 +2021,6 @@ private fun SportsSettingsDialog(
     pins: List<PinnedTeam>,
     onPins: (List<PinnedTeam>) -> Unit,
     channelGroups: List<String>,
-    onSportsChanged: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -4293,7 +2036,6 @@ private fun SportsSettingsDialog(
                 pins = pins,
                 onPins = onPins,
                 channelGroups = channelGroups,
-                onSportsChanged = onSportsChanged,
                 modifier = Modifier.width(470.dp).heightIn(max = 560.dp),
             )
         },
@@ -4369,64 +2111,15 @@ private fun SportsSettingsBody(
     onPins: (List<PinnedTeam>) -> Unit,
     channelGroups: List<String>,
     modifier: Modifier,
-    onSportsChanged: (Set<String>) -> Unit = {},
 ) {
     var scoreDelay by remember { mutableStateOf(SportsSettings.scoreDelayMinutes()) }
     var region by remember { mutableStateOf(SportsSettings.channelRegion()) }
     var preferred by remember { mutableStateOf(SportsSettings.preferredGroups()) }
     var groupQuery by remember { mutableStateOf("") }
-    var enabledSports by remember { mutableStateOf(SportsSettings.enabledSports()) }
             Column(
                 modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Sports", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "Show only the sports you follow in the Sports hub.",
-                        fontSize = 11.sp,
-                        color = SportsDim,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    SportsCatalog.sports.forEach { item ->
-                        val active = item.apiName in enabledSports
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    val next =
-                                        if (active) enabledSports - item.apiName
-                                        else enabledSports + item.apiName
-                                    if (next.isNotEmpty()) {
-                                        enabledSports = next
-                                        SportsSettings.setEnabledSports(next)
-                                        onSportsChanged(next)
-                                    }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "${item.icon}  ${item.label}",
-                                fontSize = 12.5.sp,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Box(
-                                Modifier.width(38.dp).height(22.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (active) SportsAccent else SportsPanelRaised),
-                                contentAlignment = if (active) Alignment.CenterEnd else Alignment.CenterStart,
-                            ) {
-                                Box(
-                                    Modifier.padding(horizontal = 3.dp).size(16.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(if (active) Color(0xFF07101C) else SportsMuted),
-                                )
-                            }
-                        }
-                    }
-                }
-
                 SettingSwitch("Hide scores", "Spoiler-free browsing: scores only appear on the match page", hideScores, onHideScores)
                 var nextWhenHanging by remember { mutableStateOf(SportsSettings.nextWhenHanging()) }
                 SettingSwitch(
@@ -4666,9 +2359,6 @@ private fun rememberNow(periodMs: Long = 30_000L): Long {
     }
     return now
 }
-
-private fun Int?.valueOrDash(): String = this?.toString() ?: "-"
-
 
 /** A labelled row of choice chips in Sports settings. */
 @Composable

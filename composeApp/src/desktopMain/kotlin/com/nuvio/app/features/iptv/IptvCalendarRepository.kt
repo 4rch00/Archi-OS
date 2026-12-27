@@ -116,25 +116,13 @@ internal object IptvCalendarRepository {
     /**
      * Games for the teams pinned in Sports, over the calendar's window.
      *
-     * Sports already keeps the fixtures, so this reuses its day fetch rather than calling ESPN
-     * again. A failure here must not stop the release dates from showing.
+     * A failure here must not stop the release dates from showing.
      */
     private suspend fun loadGames(today: LocalDate): List<CalendarItem> {
         val pinned = runCatching { SportsSettings.pinnedTeams() }.getOrNull().orEmpty()
         if (pinned.isEmpty()) return emptyList()
-        val names = pinned.mapTo(mutableSetOf()) { it.name.trim().lowercase() }
-        val wanted = (0L..14L).map { offset ->
-            today.plusDays(offset).format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
-        }
-        val events = runCatching {
-            wanted.flatMap { date ->
-                SportsRepository.eventsForDay(sport = "", date = date)
-            }
-        }.getOrNull().orEmpty()
-        return events
-            .filter { event ->
-                event.homeTeam?.trim()?.lowercase() in names || event.awayTeam?.trim()?.lowercase() in names
-            }
+        return pinned.flatMap { club -> runCatching { SportsRepository.clubGames(club, today, daysBack = 0, daysAhead = 14) }.getOrDefault(emptyList()) }
+            .distinctBy { it.id }
             .mapNotNull { event -> sportsEventToCalendarItem(event, today) }
     }
 

@@ -386,12 +386,13 @@ internal object EspnClient {
             withContext(Dispatchers.IO) { fetch("$BASE_URL/$espnPath/teams/$teamId") },
         ) as? JsonObject
         val sport = sportForPath(espnPath)
-        val league = CuratedLeague(
+        val league = SportsCatalog.leagues.firstOrNull { it.espnPath == espnPath } ?: CuratedLeague(
             id = "espn/$espnPath/$teamId",
             name = sport,
             shortName = sport.take(3),
             sport = sport,
             country = "",
+            espnPath = espnPath,
         )
         val info = root?.obj("team")?.let { parseTeam(it, espnPath, null) }
 
@@ -452,6 +453,7 @@ internal object EspnClient {
         "soccer/usa.1" -> "Major League Soccer"
         "soccer/uefa.champions" -> "UEFA Champions League"
         "soccer/uefa.europa" -> "UEFA Europa League"
+        "soccer/uefa.europa.conf" -> "UEFA Conference League"
         else -> null
     }
 
@@ -503,6 +505,8 @@ internal object EspnClient {
                 title = title,
                 homeTeam = home?.teamName(),
                 awayTeam = away?.teamName(),
+                homeTeamId = home?.teamId(league),
+                awayTeamId = away?.teamId(league),
                 homeBadge = home?.teamLogo(),
                 awayBadge = away?.teamLogo(),
                 homeColor = home?.teamColor(),
@@ -531,6 +535,10 @@ internal object EspnClient {
         val team = (this as? JsonObject)?.obj("team") ?: return null
         return team.str("displayName") ?: team.str("shortDisplayName") ?: team.str("name")
     }
+
+    /** The same form as in the team lists, so a game leads to its teams' pages. */
+    private fun JsonElement.teamId(league: CuratedLeague): String? =
+        (this as? JsonObject)?.obj("team")?.str("id")?.let { id -> league.espnPath?.let { "espn/$it/$id" } }
 
     private fun JsonElement.teamLogo(): String? {
         val team = (this as? JsonObject)?.obj("team") ?: return null

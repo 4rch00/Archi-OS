@@ -25,6 +25,10 @@ internal fun matchSportsChannels(
         ?: SportsSettings.teamChannel(event.awayTeamId)
         ?: SportsSettings.leagueChannel(event.leagueId)
     val picked = pickedKey?.let { key -> channels.firstOrNull { it.key == key } }
+    SportsConference.channels(event, channels, programs)?.let { found ->
+        val open = found.filter { it.key !in blocked && it.key != picked?.key }.sortedBy { it.number }
+        return (listOfNotNull(picked) + open).take(limit)
+    }
     val teamTerms = listOfNotNull(event.homeTeam, event.awayTeam)
         .flatMap { teamTerms(it) }
         .distinct()
@@ -143,6 +147,7 @@ private val leagueNetworkTerms: Map<String, List<String>> = mapOf(
     "french ligue 1" to listOf("ligue 1"),
     "uefa champions league" to listOf("champions league"),
     "uefa europa league" to listOf("europa league"),
+    "uefa conference league" to listOf("conference league"),
     "uefa nations league" to listOf("nations league"),
     "major league soccer" to listOf("mls", "major league soccer"),
     "national basketball association" to listOf("nba"),

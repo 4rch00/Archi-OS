@@ -23,4 +23,26 @@ class SportsDesktopScreenTest {
         kotlin.test.assertEquals(listOf(GameState.LIVE, GameState.NEXT, GameState.OVER), sections.map { it.first })
         kotlin.test.assertEquals(listOf("Premier League", "L x"), sections[0].second.map { it.first })
     }
+
+    @Test
+    fun onlyTheKnownLeaguesInYourOrder() {
+        val on = SportsLeagueChoice.leagues(emptySet()).map { it.shortName }
+        kotlin.test.assertEquals(setOf("Bundesliga", "Premier League", "La Liga", "Serie A", "Ligue 1", "Champions League", "Europa League", "Conference League", "NFL", "NBA"), on.toSet())
+        val changes = SportsLeagueChoice.set("4380", true, SportsLeagueChoice.set("4334", false, emptySet()))
+        kotlin.test.assertTrue(SportsLeagueChoice.shown("4380", changes))
+        kotlin.test.assertFalse(SportsLeagueChoice.shown("4334", changes))
+        kotlin.test.assertEquals("La Liga", SportsPick.of(emptyList(), SportsTab.FOOTBALL.key, null, changes, listOf("4335")).leagues.first().shortName)
+    }
+
+    @Test
+    fun aConferenceIsAnEventWithItsChannel() {
+        val kickOff = 1_800_000_000_000L
+        fun game(id: String) = SportsEvent(id, leagueId = "4331", sport = "Soccer", title = id, timestamp = java.time.Instant.ofEpochMilli(kickOff).toString())
+        fun program(title: String) = com.nuvio.app.features.iptv.EpgProgram(kickOff - 15 * 60_000, kickOff + 120 * 60_000, title)
+        val guide = mapOf("a" to listOf(program("Live Fußball: Bundesliga, Konferenz")), "b" to listOf(program("Handball-Bundesliga Konferenz")), "c" to listOf(program("Klima-Konferenz")))
+        val found = SportsConference.events(listOf(game("1"), game("2")), guide, now = kickOff)
+        kotlin.test.assertEquals(listOf("Bundesliga-Konferenz"), found.map { it.leagueName })
+        kotlin.test.assertTrue(SportsPick.of(listOf(game("1")) + found, SportsTab.FOOTBALL.key, "4331", emptySet(), emptyList()).games.size == 2)
+        kotlin.test.assertTrue(SportsConference.events(listOf(game("1")), guide, now = kickOff).isEmpty())
+    }
 }
