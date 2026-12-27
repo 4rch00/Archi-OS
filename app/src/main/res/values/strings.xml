@@ -4080,4 +4080,7 @@
     <string name="live_trouble_other">This channel can\'t be played right now.</string>
     <string name="live_trouble_no_stream">%1$s: there is no stream for this channel right now.</string>
     <string name="live_trouble_again">Trying again…</string>
+    <string name="live_source_add">Add a Live TV source</string>
+    <string name="live_source_add_sub">One link is enough: M3U, Xtream and Stalker are recognised by themselves</string>
+    <string name="live_source_field">Link (for Stalker with the MAC address behind it)</string>
 </resources>

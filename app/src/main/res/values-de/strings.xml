@@ -4281,4 +4281,7 @@
     <string name="live_trouble_other">Dieser Sender lässt sich gerade nicht abspielen.</string>
     <string name="live_trouble_no_stream">%1$s: Für diesen Sender gibt es gerade keinen Stream.</string>
     <string name="live_trouble_again">Neuer Versuch …</string>
+    <string name="live_source_add">Live-TV-Quelle hinzufügen</string>
+    <string name="live_source_add_sub">Ein Link genügt: M3U, Xtream und Stalker werden von selbst erkannt</string>
+    <string name="live_source_field">Link (bei Stalker dahinter die MAC-Adresse)</string>
 </resources>

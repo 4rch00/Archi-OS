@@ -742,8 +742,8 @@ internal fun LiveTvSettingsContent(
                         )
                     }
                     SettingsActionRow(
-                        title = context.getString(R.string.iptv_settings_add_m3u_playlist),
-                        subtitle = context.getString(R.string.iptv_settings_a_channel_list_from_the_m3u_link_your),
+                        title = context.getString(R.string.live_source_add),
+                        subtitle = context.getString(R.string.live_source_add_sub),
                         leadingIcon = Icons.Default.Add,
                         onClick = { dialog = LiveDialog.AddM3u }
                     )
@@ -2019,11 +2019,11 @@ internal fun LiveTvSettingsContent(
     when (val d = dialog) {
         null -> Unit
         LiveDialog.AddM3u -> SourceFormDialog(
-            title = context.getString(R.string.iptv_settings_add_m3u_playlist_2),
+            title = context.getString(R.string.live_source_add),
             fields = listOf(
                 FormField(context.getString(R.string.iptv_settings_name), context.getString(R.string.iptv_settings_my_provider)),
                 FormField(
-                    context.getString(R.string.iptv_settings_playlist_url), "…/playlist.m3u",
+                    context.getString(R.string.live_source_field), "…/playlist.m3u",
                     defaultHttp = true, uriInput = true,
                     httpsSwitch = context.getString(R.string.iptv_settings_use_https) to
                         context.getString(R.string.iptv_settings_use_https_desc)
@@ -2032,7 +2032,7 @@ internal fun LiveTvSettingsContent(
                 FormField(context.getString(R.string.iptv_settings_user_agent_optional), context.getString(R.string.iptv_settings_leave_empty_for_default))
             ),
             onDismiss = close,
-            onSave = { v, _ -> if (v[1].isNotBlank()) viewModel.addPlaylist(v[0], v[1], v[3], epgUrl = v[2]); close() }
+            onSave = { v, _ -> if (v[1].isNotBlank()) addWhateverItIs(viewModel, v[0], v[1], v[2], v[3]); close() }
         )
         LiveDialog.AddXtream -> SourceFormDialog(
             title = context.getString(R.string.iptv_settings_add_xtream_codes_login_2),
@@ -3342,6 +3342,18 @@ private fun StalkerSourceDialog(
                 if (o == 1) values[3] else "")
         }
     )
+}
+
+/** One field for all kinds: what the link or the pasted text is decides how it is read in. */
+private fun addWhateverItIs(viewModel: LiveTvSettingsViewModel, name: String, text: String, guide: String, userAgent: String) {
+    when (val found = com.nuvio.tv.livetv.model.readPastedSource(text)) {
+        is com.nuvio.tv.livetv.model.PastedSource.Login -> viewModel.addXtream(name, found.server, found.user, found.password, epgUrl = guide.ifBlank { found.guide })
+        is com.nuvio.tv.livetv.model.PastedSource.Portal -> viewModel.addStalker(name, com.nuvio.stalker.StalkerConfig(found.url, found.mac), epgUrl = guide.ifBlank { found.guide })
+        is com.nuvio.tv.livetv.model.PastedSource.Guide -> viewModel.addEpg(name, found.url)
+        is com.nuvio.tv.livetv.model.PastedSource.Playlist -> viewModel.addPlaylist(name, found.url, userAgent, epgUrl = guide.ifBlank { found.guide })
+        // Anything else is taken as it was typed, the way it always was.
+        else -> viewModel.addPlaylist(name, text, userAgent, epgUrl = guide)
+    }
 }
 
 internal data class FormField(
