@@ -36,6 +36,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.sos_plan
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -263,6 +266,7 @@ internal fun IptvLiveTab(
                         onSettings = onSettings,
                         onRecord = { if (recording) onStopRecording() else onStartRecording() },
                         onStop = onStopPlaying,
+                        onPlay = onPlayChannel,
                     )
                 }
                 if (!fullscreen && guideShown) {
@@ -322,7 +326,10 @@ private fun NowBar(
     onSettings: (IptvSettings) -> Unit,
     onRecord: () -> Unit,
     onStop: (() -> Unit)?,
+    onPlay: (LiveChannel) -> Unit,
 ) {
+    var sosFor by remember { mutableStateOf<LiveChannel?>(null) }
+    sosFor?.let { SosDialog(it, playingKey = channel?.key, now = now, onPlay = onPlay, onDismiss = { sosFor = null }) }
     val name = if (onDemand) movie?.name else channel?.name
     Row(
         Modifier.fillMaxWidth().height(78.dp).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -368,6 +375,7 @@ private fun NowBar(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onStop != null) BarButton("■  Stop", false, onClick = onStop)
             if (!onDemand && channel != null) {
+                BarButton(stringResource(Res.string.sos_plan), false) { sosFor = channel }
                 BarButton(if (recording) "Stop recording" else "Record", active = recording, dot = true, onClick = onRecord)
             }
             BarButton("Info", settings.showLiveInfo) { onSettings(settings.copy(showLiveInfo = !settings.showLiveInfo)) }
