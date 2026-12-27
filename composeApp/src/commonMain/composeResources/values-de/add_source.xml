@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_source_hint">Kopier einfach hinein, was dir dein Anbieter geschickt hat: den Link oder gleich die ganze Nachricht mit den Zugangsdaten. Die App erkennt selbst, was es ist.</string>
+    <string name="add_source_paste">Link oder Nachricht hier einfügen</string>
+    <string name="add_source_nothing">Darin ist noch kein Link zu finden. Ist die Adresse vollständig?</string>
+    <string name="add_source_only_guide">Das ist nur ein TV-Programm. Der Link mit den Sendern fehlt noch.</string>
+    <string name="add_source_is_addon">Das ist ein Add-on. Es gehört in die Einstellungen unter Add-ons.</string>
+    <string name="add_source_by_hand">Selbst eintippen</string>
+    <string name="add_source_kind_m3u">M3U-Liste</string>
+    <string name="add_source_kind_xtream">Xtream-Zugang</string>
+    <string name="add_source_kind_stalker">Stalker-Portal</string>
+</resources>

@@ -43,6 +43,9 @@ import com.nuvio.app.livetv.model.EpgSource
 import com.nuvio.app.livetv.model.PlaylistSource
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
+import com.nuvio.app.livetv.data.readPastedSource
+import com.nuvio.app.livetv.data.PastedSource
 
 /** Your playlists: switch one off, remove it, update everything, or add another. */
 @Composable
@@ -202,7 +205,25 @@ fun AddPlaylistDialog(
     var m3uHttps by remember { mutableStateOf(false) }
     var xtreamHttps by remember { mutableStateOf(false) }
     var vod by remember { mutableStateOf(false) }
-    val ready = when (mode) {
+    // One field for everything: the app finds the link, the login or the portal in what the provider sent.
+    var pasted by remember { mutableStateOf("") }
+    var byHand by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<StringResource?>(null) }
+    fun take(text: String) {
+        pasted = text
+        note = null
+        when (val source = readPastedSource(text)) {
+            is PastedSource.Playlist -> { mode = 0; url = source.url }
+            is PastedSource.Link -> { mode = 0; url = source.url }
+            is PastedSource.Login -> { mode = 1; server = source.server; user = source.user; pass = source.password }
+            is PastedSource.Portal -> { mode = 2; portal = source.url; mac = source.mac }
+            is PastedSource.Guide -> note = Res.string.add_source_only_guide
+            is PastedSource.Manifest -> note = Res.string.add_source_is_addon
+            null -> note = Res.string.add_source_nothing
+        }
+    }
+    val found = pasted.isNotBlank() && note == null
+    val ready = (byHand || found) && when (mode) {
         1 -> server.isNotBlank()
         2 -> portal.isNotBlank() && com.nuvio.app.livetv.data.StalkerClient.isValidMac(mac)
         else -> url.isNotBlank()
@@ -213,13 +234,22 @@ fun AddPlaylistDialog(
         title = { Text(stringResource(Res.string.live_tv_ui_add_a_playlist)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!byHand) {
+                    Text(stringResource(Res.string.add_source_hint), style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
+                    OutlinedTextField(
+                        pasted, ::take, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(), colors = fieldColors(),
+                        placeholder = { Text(stringResource(Res.string.add_source_paste), color = Color(0xFF808080)) },
+                    )
+                    val kind = when (mode) { 1 -> Res.string.add_source_kind_xtream; 2 -> Res.string.add_source_kind_stalker; else -> Res.string.add_source_kind_m3u }
+                    if (pasted.isNotBlank()) Text(note?.let { stringResource(it) } ?: ("✓  " + stringResource(kind)), style = MaterialTheme.typography.titleSmall)
+                    if (!found) TextButton(onClick = { byHand = true }) { Text(stringResource(Res.string.add_source_by_hand)) }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text(stringResource(Res.string.live_tv_ui_m3u_link)) })
                     FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("Xtream") })
                     FilterChip(selected = mode == 2, onClick = { mode = 2 }, label = { Text("Stalker", maxLines = 1) })
                 }
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(Res.string.live_tv_ui_name_optional)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
-                if (stalker) {
+                if (byHand || found) OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(Res.string.live_tv_ui_name_optional)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
+                if (byHand && stalker) {
                     OutlinedTextField(
                         portal, { portal = it }, singleLine = true, label = { Text(stringResource(Res.string.live_tv_ui_portal_address)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors(),
                         placeholder = { Text(stringResource(Res.string.live_tv_ui_http_host_c), color = Color(0xFF808080)) },
@@ -231,7 +261,7 @@ fun AddPlaylistDialog(
                         isError = mac.isNotBlank() && !com.nuvio.app.livetv.data.StalkerClient.isValidMac(mac),
                     )
                     Text(stringResource(Res.string.live_tv_ui_use_the_mac_address_your_provider_registered_for_you), style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
-                } else if (!xtream) {
+                } else if (byHand && !xtream) {
                     OutlinedTextField(
                         url, { text ->
                             url = text
@@ -251,7 +281,7 @@ fun AddPlaylistDialog(
                             url = PlaylistSource.stripPlaylistAddressScheme(url)
                         },
                     )
-                } else {
+                } else if (byHand) {
                     OutlinedTextField(
                         server, { text ->
                             server = text
@@ -276,6 +306,8 @@ fun AddPlaylistDialog(
                         pass, { pass = it }, singleLine = true, label = { Text(stringResource(Res.string.compose_auth_password)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors(),
                         visualTransformation = PasswordVisualTransformation(),
                     )
+                }
+                if (xtream && (byHand || found)) {
                     Row(Modifier.fillMaxWidth().clickable { vod = !vod }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.live_vod_also), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Switch(checked = vod, onCheckedChange = { vod = it })

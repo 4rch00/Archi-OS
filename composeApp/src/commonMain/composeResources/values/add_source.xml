@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_source_hint">Paste whatever your provider sent you: a link, or the whole message with the login. The app finds out by itself what it is.</string>
+    <string name="add_source_paste">Paste the link or message here</string>
+    <string name="add_source_nothing">No link found in it yet. Is the whole address there?</string>
+    <string name="add_source_only_guide">That is only a TV guide. The link with the channels is still missing.</string>
+    <string name="add_source_is_addon">That is an add-on. It belongs in the settings under Add-ons.</string>
+    <string name="add_source_by_hand">Type it in myself</string>
+    <string name="add_source_kind_m3u">M3U playlist</string>
+    <string name="add_source_kind_xtream">Xtream login</string>
+    <string name="add_source_kind_stalker">Stalker portal</string>
+</resources>
