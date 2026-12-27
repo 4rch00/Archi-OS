@@ -48,6 +48,7 @@ class MediaServerSyncService @Inject constructor(
     private val refusedTypes = RefusedServerTypes(SystemClock::elapsedRealtime)
 
     init {
+        repository.hasSeveralProfiles = { profileManager.profiles.value.size > 1 }
         observeLocalChanges()
         observeAccountAndProfile()
     }
@@ -56,7 +57,7 @@ class MediaServerSyncService @Inject constructor(
         profileId: Int = profileManager.activeProfileId.value
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         syncMutex.withLock {
-            runSync(profileId, pushOnly = false)
+            runSync(profileId, pushOnly = false).map { changed -> takeFromMain(profileId) || changed }
         }
     }
 
@@ -128,6 +129,20 @@ class MediaServerSyncService @Inject constructor(
         Log.d(TAG, "Synchronized ${merged.size} media servers for profile $profileId")
         lastForegroundPullAtMs = SystemClock.elapsedRealtime()
         return merged != local.servers
+    }
+
+    /** The servers of the main profile are there in every other one, without signing in again. */
+    private suspend fun takeFromMain(profileId: Int): Boolean {
+        if (profileId == 1 || !canSync(profileId)) return false
+        val main = try {
+            pull(1)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to read the main profile's media servers: ${sanitizeSyncError(error)}")
+            null
+        } ?: return false
+        return canSync(profileId) && repository.takeFromMain(profileId, main)
     }
 
     private suspend fun pull(profileId: Int): List<SyncedServer>? {
