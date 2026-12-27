@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Afleveringnummers zoals \"S2 E5\" na programmatitels, in de gids, de programma-info en de speler"</string>
     <string name="iptv_settings_show_the_now_line">"De \"Nu\"-lijn tonen"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"De lijn die de huidige tijd in de gids aangeeft"</string>
-    <string name="iptv_settings_quality_badges">"Kwaliteitslabels"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD of SD naast zenders die je hebt bekeken"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Beeldfrequentie in de infobalk"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Toont hoe vloeiend de zender is (25, 30, 50 of 60 FPS) naast de beeldgrootte bij volledig scherm. Handig bij live sport."</string>
     <string name="iptv_settings_look">"Uiterlijk"</string>

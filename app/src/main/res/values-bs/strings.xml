@@ -1267,7 +1267,6 @@
     <string name="nav_library">Biblioteka</string>
     <string name="nav_addons">Addoni</string>
     <string name="nav_settings">Postavke</string>
-    <string name="settings_rounded_ui">Zaobljeni UI</string>
     <string name="cd_expand_sidebar">Proširi sidebar</string>
 
     <string name="update_checking">Provjera ažuriranja…</string>

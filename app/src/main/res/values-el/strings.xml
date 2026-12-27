@@ -2227,7 +2227,6 @@
   <string name="nav_series">Σειρές</string>
   <string name="nav_settings">Ρυθμίσεις</string>
   <string name="action_select">Επιλογή</string>
-  <string name="settings_rounded_ui">Στρογγυλεμένο UI</string>
   <string name="cd_expand_sidebar">Επέκταση πλευρικής μπάρας</string>
   <string name="update_checking">Έλεγχος ενημερώσεων…</string>
   <string name="update_waiting_for_stable">Θα λάβετε την επόμενη σταθερή έκδοση όταν γίνει διαθέσιμη</string>
@@ -3240,8 +3239,6 @@
   <string name="web_stream_badge_imported">Το URL σημάτων εισήχθη.</string>
   <string name="account_sign_out_confirm_title">Αποσύνδεση;</string>
   <string name="account_sign_out_confirm_subtitle">Θα χρειαστεί να συνδεθείτε ξανά για να συγχρονίσετε τη βιβλιοθήκη, την πρόοδο παρακολούθησης, τα πρόσθετα και τα plugins σε αυτήν τη συσκευή.</string>
-  <string name="appearance_settings_style">Στυλ ρυθμίσεων</string>
-  <string name="appearance_settings_style_subtitle">Επιλέξτε πώς εμφανίζονται οι οθόνες ρυθμίσεων</string>
   <string name="appearance_launcher_artwork">Εικόνα εκκίνησης</string>
   <string name="appearance_launcher_artwork_subtitle">Επιλέξτε πώς εμφανίζεται το Nuvio στην αρχική οθόνη του TV σας</string>
   <string name="ambient_mode_title">Λειτουργία περιβάλλοντος</string>
@@ -3271,12 +3268,6 @@
   <string name="appearance_app_icon_rose_gold">Ροζ χρυσό</string>
   <string name="appearance_app_icon_copper">Χαλκός</string>
   <string name="appearance_app_icon_graphite">Γραφίτης</string>
-  <string name="settings_style_classic">Προεπιλογή</string>
-  <string name="settings_style_classic_desc">Τυπική διάταξη με κάρτες</string>
-  <string name="settings_style_zen">Μινιμαλιστικό</string>
-  <string name="settings_style_zen_desc">Απλή, επίπεδη διάταξη</string>
-  <string name="settings_style_horizon">Επάνω γραμμή</string>
-  <string name="settings_style_horizon_desc">Καρτέλες πλοήγησης στο επάνω μέρος</string>
   <string name="advanced_sentry_reports">Αναφορές σφαλμάτων Sentry</string>
   <string name="advanced_sentry_reports_subtitle">Αποστολή αναφορών σφαλμάτων και ANR με ασφαλές πλαίσιο δεδομένων. Ενεργό από προεπιλογή.</string>
   <string name="sentry_enable_dialog_title">Ενεργοποίηση αναφορών σφαλμάτων;</string>

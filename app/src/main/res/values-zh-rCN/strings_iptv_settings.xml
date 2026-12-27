@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"在节目指南、节目信息和播放器中，节目标题后显示“S2 E5”等集数"</string>
     <string name="iptv_settings_show_the_now_line">"显示“当前”线"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"在节目指南中标示当前时间的线"</string>
-    <string name="iptv_settings_quality_badges">"画质标记"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"在你看过的频道旁显示 4K、FHD、HD 或 SD"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"信息栏显示帧率"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"全屏观看时在画面尺寸旁显示频道的流畅度（25、30、50 或 60 FPS）。适合看体育直播。"</string>
     <string name="iptv_settings_look">"外观"</string>

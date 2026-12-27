@@ -1301,12 +1301,6 @@ internal fun LiveTvSettingsContent(
                         { update { it.copy(showNowLine = !it.showNowLine) } }
                     )
                     SettingsToggleRow(
-                        context.getString(R.string.iptv_settings_quality_badges),
-                        context.getString(R.string.iptv_settings_4k_fhd_hd_or_sd_next_to_channels),
-                        s.showQualityBadges,
-                        { update { it.copy(showQualityBadges = !it.showQualityBadges) } }
-                    )
-                    SettingsToggleRow(
                         context.getString(R.string.iptv_settings_frame_rate_on_the_info_bar),
                         context.getString(R.string.iptv_settings_shows_how_smooth_the_channel_is_25_30),
                         s.showFrameRate,

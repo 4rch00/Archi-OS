@@ -1781,7 +1781,6 @@
     <string name="nav_series">Serial</string>
     <string name="nav_settings">Pengaturan</string>
     <string name="action_select">Pilih</string>
-    <string name="settings_rounded_ui">UI Membulat</string>
     <string name="cd_expand_sidebar">Luaskan bilah sisi</string>
 
     <string name="update_checking">Memeriksa pembaruan…</string>
@@ -2471,8 +2470,6 @@
     <string name="custom_theme_preview_ring">Item Terfokus</string>
     <string name="appearance_startup_splash">Splash Saat Mulai</string>
     <string name="appearance_startup_splash_subtitle">Tampilkan logo dan indikator pemuatan setelah memilih profil</string>
-    <string name="appearance_settings_style">Gaya Pengaturan</string>
-    <string name="appearance_settings_style_subtitle">Pilih cara layar pengaturan ditampilkan</string>
     <string name="appearance_launcher_artwork">Gambar Peluncur</string>
     <string name="appearance_launcher_artwork_subtitle">Pilih bagaimana Nuvio tampil di layar utama TV Anda</string>
     <string name="ambient_mode_title">Mode Ambien</string>
@@ -2498,12 +2495,6 @@
     <string name="appearance_app_icon_rose_gold">Emas Mawar</string>
     <string name="appearance_app_icon_copper">Tembaga</string>
     <string name="appearance_app_icon_graphite">Grafit</string>
-    <string name="settings_style_classic">Default</string>
-    <string name="settings_style_classic_desc">Tata letak standar dengan kartu</string>
-    <string name="settings_style_zen">Minimal</string>
-    <string name="settings_style_zen_desc">Tata letak datar yang sederhana</string>
-    <string name="settings_style_horizon">Bilah Atas</string>
-    <string name="settings_style_horizon_desc">Tab navigasi di bagian atas</string>
     <string name="about_update_banner_title">Banner pembaruan otomatis</string>
     <string name="about_update_banner_subtitle">Tampilkan banner saat versi baru tersedia</string>
     <string name="about_update_auto_install_title">Pasang pembaruan secara otomatis</string>

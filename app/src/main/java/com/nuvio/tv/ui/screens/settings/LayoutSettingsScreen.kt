@@ -140,7 +140,7 @@ fun LayoutSettingsContent(
                     viewModel.stopStreamBadgeQrMode()
                 },
                 qrSize = 168.dp,
-                modifier = Modifier.clip(settingsGroupShape())
+                modifier = Modifier.clip(SettingsGroupShape)
             )
         }
 
@@ -154,7 +154,7 @@ fun LayoutSettingsContent(
                     viewModel.stopCustomPosterQrMode()
                 },
                 qrSize = 168.dp,
-                modifier = Modifier.clip(settingsGroupShape())
+                modifier = Modifier.clip(SettingsGroupShape)
             )
         }
         }

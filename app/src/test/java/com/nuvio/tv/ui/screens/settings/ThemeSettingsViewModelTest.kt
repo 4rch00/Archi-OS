@@ -8,7 +8,6 @@ import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.MemberAccess
 import com.nuvio.tv.domain.model.MemberTier
-import com.nuvio.tv.domain.model.SettingsUiStyle
 import com.nuvio.tv.domain.model.ThemeSelection
 import com.nuvio.tv.launcher.AppIconManager
 import com.nuvio.tv.launcher.AppIconSettingsState
@@ -41,8 +40,6 @@ class ThemeSettingsViewModelTest {
         every { amoledMode } returns flowOf(false)
         every { amoledSurfacesMode } returns flowOf(false)
         every { legacyTrackMenus } returns flowOf(false)
-        every { settingsUiStyle } returns flowOf(com.nuvio.tv.domain.model.SettingsUiStyle.CLASSIC)
-        every { settingsUiStyle } returns flowOf(SettingsUiStyle.CLASSIC)
         coEvery { setCustomTheme(any()) } coAnswers {
             selection.value = ThemeSelection(AppTheme.CUSTOM, firstArg())
         }

@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"番組表、番組情報、プレーヤーで、番組タイトルの後に「S2 E5」などのエピソード番号"</string>
     <string name="iptv_settings_show_the_now_line">"「現在」のラインを表示"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"番組表で現在時刻を示すライン"</string>
-    <string name="iptv_settings_quality_badges">"画質バッジ"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"視聴したチャンネルの横に 4K、FHD、HD、SD"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"情報バーにフレームレート"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"全画面視聴中、画面サイズの横にチャンネルの滑らかさ（25、30、50、60 FPS）を表示します。スポーツ中継に便利です。"</string>
     <string name="iptv_settings_look">"見た目"</string>

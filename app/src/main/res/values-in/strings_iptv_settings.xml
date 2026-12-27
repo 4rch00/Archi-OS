@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Nomor episode seperti \"S2 E5\" setelah judul acara, di panduan, info acara, dan pemutar"</string>
     <string name="iptv_settings_show_the_now_line">"Tampilkan Garis \"Sekarang\""</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Garis yang menandai waktu sekarang di seluruh panduan"</string>
-    <string name="iptv_settings_quality_badges">"Lencana Kualitas"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD, atau SD di samping saluran yang pernah Anda tonton"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Frame Rate di Bilah Info"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Menunjukkan seberapa halus saluran (25, 30, 50, atau 60 FPS) di samping ukuran gambar saat menonton layar penuh. Berguna untuk olahraga langsung."</string>
     <string name="iptv_settings_look">"Tampilan"</string>

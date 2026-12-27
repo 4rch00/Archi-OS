@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Номери епізодів на кшталт «S2 E5» після назв передач у телегіді, інформації про передачу й плеєрі"</string>
     <string name="iptv_settings_show_the_now_line">"Показувати лінію «Зараз»"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Лінія, що позначає поточний час у телегіді"</string>
-    <string name="iptv_settings_quality_badges">"Значки якості"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD або SD біля каналів, які ви дивилися"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Частота кадрів на інфорядку"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Показує, наскільки плавний канал (25, 30, 50 або 60 FPS), біля розміру зображення під час перегляду на весь екран. Зручно для спортивних трансляцій."</string>
     <string name="iptv_settings_look">"Вигляд"</string>

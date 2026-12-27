@@ -17,24 +17,25 @@ class SettingsCatalogTest {
 
         assertEquals(
             listOf(
+                SettingsCategory.RECOMMENDED,
                 SettingsCategory.ACCOUNT,
                 SettingsCategory.PROFILES,
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.LAYOUT,
                 SettingsCategory.SIDE_MENU,
-                SettingsCategory.CONTENT_DISCOVERY,
                 SettingsCategory.PLAYBACK,
                 SettingsCategory.REMOTE_BUTTONS,
                 SettingsCategory.LIBRARY,
                 SettingsCategory.LIVE_TV,
                 SettingsCategory.ON_DEMAND,
                 SettingsCategory.SPORTS,
-                SettingsCategory.YOUTUBE,
                 SettingsCategory.CALENDAR,
+                SettingsCategory.CONTENT_DISCOVERY,
+                SettingsCategory.YOUTUBE,
                 SettingsCategory.CURIO,
-                SettingsCategory.VPN,
                 SettingsCategory.INTEGRATION,
                 SettingsCategory.TRACKING,
+                SettingsCategory.VPN,
                 SettingsCategory.ADVANCED,
                 SettingsCategory.ABOUT,
                 SettingsCategory.DEBUG
@@ -53,7 +54,7 @@ class SettingsCatalogTest {
 
         assertFalse(SettingsCategory.ACCOUNT in categories)
         assertFalse(SettingsCategory.PROFILES in categories)
-        assertEquals(SettingsCategory.APPEARANCE, categories.first())
+        assertEquals(listOf(SettingsCategory.RECOMMENDED, SettingsCategory.APPEARANCE), categories.take(2))
     }
 
     @Test
@@ -89,7 +90,7 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `dividers are placed only where the group changes`() {
+    fun `headings are placed only where the group changes`() {
         val categories = visibleSettingsCategories(
             isPrimaryProfile = true,
             isEssentialMode = false,
@@ -99,7 +100,10 @@ class SettingsCatalogTest {
 
         assertEquals(
             listOf(
+                SettingsCategory.ACCOUNT,
                 SettingsCategory.APPEARANCE,
+                SettingsCategory.PLAYBACK,
+                SettingsCategory.LIVE_TV,
                 SettingsCategory.CONTENT_DISCOVERY,
                 SettingsCategory.INTEGRATION,
                 SettingsCategory.ADVANCED
@@ -110,7 +114,7 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `secondary profile rail starts without a divider`() {
+    fun `secondary profile rail starts with the first area`() {
         val categories = visibleSettingsCategories(
             isPrimaryProfile = false,
             isEssentialMode = true,
@@ -130,7 +134,7 @@ class SettingsCatalogTest {
         }
         assertEquals(
             listOf(SettingsCategory.ACCOUNT, SettingsCategory.PROFILES, SettingsCategory.WATCH_PARTY),
-            visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = false, isWatchPartyAvailable = true).take(3)
+            visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = false, isWatchPartyAvailable = true).drop(1).take(3)
         )
     }
 

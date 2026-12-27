@@ -11,7 +11,6 @@ import androidx.tv.material3.darkColorScheme
 import com.nuvio.tv.domain.model.AppFont
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CustomThemeColors
-import com.nuvio.tv.domain.model.SettingsUiStyle
 
 data class NuvioExtendedColors(
     val backgroundElevated: Color,
@@ -45,7 +44,6 @@ val LocalAppTheme = staticCompositionLocalOf { AppTheme.WHITE }
 
 val LocalThemePalette = staticCompositionLocalOf { ThemeColors.White }
 
-val LocalSettingsUiStyle = staticCompositionLocalOf { SettingsUiStyle.CLASSIC }
 
 val LocalNuvioFocusRingStyle = staticCompositionLocalOf {
     createFocusRingStyle(ThemeColors.Ocean)
@@ -58,7 +56,6 @@ fun NuvioTheme(
     appFont: AppFont = AppFont.INTER,
     amoledMode: Boolean = false,
     amoledSurfacesMode: Boolean = false,
-    settingsUiStyle: SettingsUiStyle = SettingsUiStyle.CLASSIC,
     customThemeColors: CustomThemeColors = CustomThemeColors.Default,
     content: @Composable () -> Unit
 ) {
@@ -104,7 +101,6 @@ fun NuvioTheme(
         LocalNuvioTextStyles provides textStyles,
         LocalAppTheme provides appTheme,
         LocalThemePalette provides palette,
-        LocalSettingsUiStyle provides settingsUiStyle,
         LocalNuvioFocusRingStyle provides focusRingStyle
     ) {
         MaterialTheme(
@@ -181,9 +177,4 @@ object NuvioTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalAppTheme.current
-
-    val settingsUiStyle: SettingsUiStyle
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalSettingsUiStyle.current
 }

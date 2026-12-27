@@ -1608,7 +1608,6 @@
     <string name="nav_series">Serien</string>
     <string name="nav_settings">Optionen</string>
     <string name="action_select">Auswählen</string>
-    <string name="settings_rounded_ui">Abgerundete Benutzeroberfläche</string>
     <string name="cd_expand_sidebar">Seitenleiste erweitern</string>
 
     <string name="update_checking">Auf Updates prüfen…</string>
@@ -2401,8 +2400,6 @@
     <string name="series_channel_removed_notice">Live-TV-Sender für %1$s entfernt</string>
     <string name="series_channel_failed_notice">%1$s konnte nicht als Live-TV-Sender hinzugefügt werden</string>
     <string name="series_channel_no_episodes">%1$s hat keine Episoden, aus denen ein Sender erstellt werden kann</string>
-    <string name="appearance_settings_style">Einstellungsstil</string>
-    <string name="appearance_settings_style_subtitle">Wähle, wie die Einstellungen aussehen</string>
     <string name="appearance_launcher_artwork">Launcher-Artwork</string>
     <string name="appearance_launcher_artwork_subtitle">Wähle, wie Archi OS auf dem Startbildschirm des Fernsehers erscheint</string>
     <string name="ambient_mode_title">Ambient-Modus</string>
@@ -2434,12 +2431,6 @@
     <string name="appearance_app_icon_rose_gold">Roségold</string>
     <string name="appearance_app_icon_copper">Kupfer</string>
     <string name="appearance_app_icon_graphite">Graphit</string>
-    <string name="settings_style_classic">Standard</string>
-    <string name="settings_style_classic_desc">Standardlayout mit Karten</string>
-    <string name="settings_style_zen">Schlicht</string>
-    <string name="settings_style_zen_desc">Einfaches, flaches Layout</string>
-    <string name="settings_style_horizon">Obere Leiste</string>
-    <string name="settings_style_horizon_desc">Navigationstabs oben</string>
     <string name="about_update_banner_title">Banner für automatische Updates</string>
     <string name="about_update_banner_subtitle">Banner anzeigen, wenn eine neue Version verfügbar ist</string>
     <string name="about_update_auto_install_title">Updates automatisch installieren</string>

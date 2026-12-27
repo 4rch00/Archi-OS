@@ -71,7 +71,7 @@ import com.nuvio.tv.ui.screens.settings.SettingsNote
 import com.nuvio.tv.ui.screens.settings.SettingsToggleRow
 import com.nuvio.tv.ui.screens.settings.settingsRowBorder
 import com.nuvio.tv.ui.screens.settings.settingsRowColors
-import com.nuvio.tv.ui.screens.settings.settingsRowShape
+import com.nuvio.tv.ui.screens.settings.SettingsRowShape
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 @Composable
@@ -287,7 +287,7 @@ private fun PartyRow(
         modifier = Modifier.fillMaxWidth(),
         colors = settingsRowColors(),
         border = settingsRowBorder(),
-        shape = CardDefaults.shape(settingsRowShape()),
+        shape = CardDefaults.shape(SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f),
     ) {
         Row(

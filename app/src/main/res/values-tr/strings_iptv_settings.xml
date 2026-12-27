@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Rehberde, program bilgisinde ve oynatıcıda başlıklardan sonra \"S2 E5\" gibi bölüm numaraları"</string>
     <string name="iptv_settings_show_the_now_line">"\"Şimdi\" çizgisini göster"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Rehberde şu anki saati gösteren çizgi"</string>
-    <string name="iptv_settings_quality_badges">"Kalite rozetleri"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"İzlediğin kanalların yanında 4K, FHD, HD veya SD"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Bilgi çubuğunda kare hızı"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Tam ekranda görüntü boyutunun yanında kanalın ne kadar akıcı olduğunu (25, 30, 50 veya 60 FPS) gösterir. Canlı spor için kullanışlı."</string>
     <string name="iptv_settings_look">"Görünüm"</string>

@@ -764,7 +764,6 @@ data class LiveTvSettings(
     /** With a PIN set, playlist logins and backups need the PIN. Off by default. */
     val lockLogins: Boolean = false,
     /** Small 4K / FHD / HD / SD badges next to channels you've watched. */
-    val showQualityBadges: Boolean = true,
     /** The frame rate ("50 FPS") next to the picture size on the info bar. */
     val showFrameRate: Boolean = true,
     /**

@@ -365,8 +365,6 @@
     <string name="appearance_amoled_surfaces_mode_subtitle">Също така, картите, панелите и контейнерите да са чисто черни</string>
     <string name="appearance_startup_splash">Първоначално меню при стартиране</string>
     <string name="appearance_startup_splash_subtitle">Показване на лого и индикатор за зареждане след избиране на профил</string>
-    <string name="appearance_settings_style">Стил на настройките</string>
-    <string name="appearance_settings_style_subtitle">Изберете как да се представят екраните с настройки</string>
     <string name="appearance_launcher_artwork">Рисунки на стартера</string>
     <string name="appearance_launcher_artwork_subtitle">Изберете как Nuvio да се показва на началния екран на вашия телевизор</string>
     <string name="ambient_mode_title">Режим на околната среда</string>
@@ -396,12 +394,6 @@
     <string name="appearance_app_icon_rose_gold">Розово злато</string>
     <string name="appearance_app_icon_copper">Мед</string>
     <string name="appearance_app_icon_graphite">Графит</string>
-    <string name="settings_style_classic">По подразбиране</string>
-    <string name="settings_style_classic_desc">Стандартно оформление с карти</string>
-    <string name="settings_style_zen">Минимално</string>
-    <string name="settings_style_zen_desc">Просто, плоско оформление</string>
-    <string name="settings_style_horizon">Горна лента</string>
-    <string name="settings_style_horizon_desc">Навигационни раздели в горната част</string>
     <string name="appearance_font_and_language">Шрифт и език</string>
     <string name="appearance_font_and_language_subtitle">Изберете шрифта и езиковата променлива, използвани в цялото приложение</string>
     <string name="cd_selected">Избрано</string>
@@ -2423,7 +2415,6 @@
     <string name="nav_series">Серия</string>
     <string name="nav_settings">Настройки</string>
     <string name="action_select">Избери</string>
-    <string name="settings_rounded_ui">Заоблен потребителски интерфейс</string>
     <string name="cd_expand_sidebar">Разгъване на страничната лента</string>
     
     <string name="update_checking">Проверка за актуализации…</string>

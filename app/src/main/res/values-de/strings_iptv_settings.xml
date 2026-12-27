@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Episodennummern wie „S2 E5“ nach Sendungstiteln, im Programmführer, in den Sendungsinfos und im Player"</string>
     <string name="iptv_settings_show_the_now_line">"„Jetzt“-Linie anzeigen"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Die Linie, die die aktuelle Uhrzeit im Programmführer markiert"</string>
-    <string name="iptv_settings_quality_badges">"Qualitätsangaben"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD oder SD neben Sendern, die du gesehen hast"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Bildrate in der Infoleiste"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Zeigt im Vollbild neben der Bildgröße, wie flüssig der Sender läuft (25, 30, 50 oder 60 FPS). Praktisch bei Live-Sport."</string>
     <string name="iptv_settings_look">"Aussehen"</string>

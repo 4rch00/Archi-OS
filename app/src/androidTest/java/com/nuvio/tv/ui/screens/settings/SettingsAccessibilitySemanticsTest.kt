@@ -56,22 +56,4 @@ class SettingsAccessibilitySemanticsTest {
         assertEquals(Role.Tab, node.config[SemanticsProperties.Role])
     }
 
-    @Test
-    fun topBarTabExposesItsNameRoleAndSelectedState() {
-        composeRule.setContent {
-            NuvioTheme {
-                SettingsTopBarTab(
-                    title = "Playback",
-                    isSelected = true,
-                    onClick = {}
-                )
-            }
-        }
-
-        val nodes = composeRule.onAllNodes(hasText("Playback"))
-        nodes.assertCountEquals(1)
-        val node = nodes.fetchSemanticsNodes().single()
-        assertEquals(Role.Tab, node.config[SemanticsProperties.Role])
-        assertEquals(true, node.config[SemanticsProperties.Selected])
-    }
 }

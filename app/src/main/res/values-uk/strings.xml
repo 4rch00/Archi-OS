@@ -1851,7 +1851,6 @@
     <string name="nav_series">Серіали</string>
     <string name="nav_settings">Налаштування</string>
     <string name="action_select">Вибрати</string>
-    <string name="settings_rounded_ui">Заокруглений інтерфейс</string>
     <string name="cd_expand_sidebar">Розгорнути бічну панель</string>
 
     <string name="update_checking">Перевірка оновлень…</string>

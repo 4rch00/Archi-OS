@@ -2,19 +2,15 @@
 
 package com.nuvio.tv.ui.screens.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ExpandMore
@@ -136,25 +132,15 @@ internal fun SettingsNote(
     )
 }
 
+/** The name of an area in the list on the left. */
 @Composable
-internal fun SettingsRailDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = SettingsRowContentInset, end = SettingsRowContentInset, bottom = 10.dp)
-            .height(NuvioTheme.spacing.hairline)
-            .background(NuvioTheme.colors.Border)
-    )
-}
-
-@Composable
-internal fun SettingsTopBarDivider() {
-    Box(
-        modifier = Modifier
-            .padding(end = NuvioTheme.spacing.sm)
-            .width(NuvioTheme.spacing.hairline)
-            .height(20.dp)
-            .background(NuvioTheme.colors.Border)
+internal fun SettingsRailHeading(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = NuvioTheme.colors.TextTertiary,
+        maxLines = 1,
+        modifier = Modifier.padding(start = NuvioTheme.spacing.md, top = NuvioTheme.spacing.sm, bottom = NuvioTheme.spacing.xxs)
     )
 }
 
@@ -165,26 +151,15 @@ internal fun SettingsResetButton(
     modifier: Modifier = Modifier,
     onFocused: () -> Unit = {}
 ) {
-    val flat = isFlatSettingsStyle()
-    val shape = if (flat) settingsRowShape() else RoundedCornerShape(SettingsPillRadius)
     Button(
         onClick = onClick,
         modifier = modifier.onFocusChanged { if (it.isFocused) onFocused() },
-        shape = ButtonDefaults.shape(shape = shape),
+        shape = ButtonDefaults.shape(shape = SettingsRowShape),
         colors = ButtonDefaults.colors(
             containerColor = NuvioTheme.colors.Background,
-            focusedContainerColor = if (flat) settingsFocusFillColor() else NuvioTheme.colors.Background
+            focusedContainerColor = settingsFocusFillColor()
         ),
-        border = if (flat) {
-            ButtonDefaults.border(border = Border.None, focusedBorder = Border.None)
-        } else {
-            ButtonDefaults.border(
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = shape
-                )
-            )
-        },
+        border = ButtonDefaults.border(border = Border.None, focusedBorder = Border.None),
         scale = ButtonDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

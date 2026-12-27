@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Numery odcinków, np. „S2 E5”, po tytułach w przewodniku, informacjach o programie i odtwarzaczu"</string>
     <string name="iptv_settings_show_the_now_line">"Pokazuj linię „Teraz”"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Linia zaznaczająca bieżącą godzinę w przewodniku"</string>
-    <string name="iptv_settings_quality_badges">"Oznaczenia jakości"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD lub SD obok kanałów, które oglądałeś"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Liczba klatek na pasku informacji"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Pokazuje płynność kanału (25, 30, 50 lub 60 FPS) obok rozdzielczości na pełnym ekranie. Przydatne przy sporcie na żywo."</string>
     <string name="iptv_settings_look">"Wygląd"</string>

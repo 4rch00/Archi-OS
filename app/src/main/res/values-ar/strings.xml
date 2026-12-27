@@ -2079,7 +2079,6 @@
     <string name="nav_series">مسلسلات</string>
     <string name="nav_settings">الإعدادات</string>
     <string name="action_select">اختيار</string>
-    <string name="settings_rounded_ui">واجهة مستديرة</string>
     <string name="cd_expand_sidebar">توسيع الشريط الجانبي</string>
 
     <string name="update_checking">جارٍ التحقق من التحديثات…</string>
@@ -2794,8 +2793,6 @@
     <string name="advanced_player_stats_hud_subtitle">إظهار زر في معلومات المصدر لتبديل عرض قراءات مباشرة للمعالج والذاكرة والمخزن المؤقت ومعدل البت والحرارة أثناء التشغيل</string>
     <string name="advanced_sentry_reports">تقارير أعطال Sentry</string>
     <string name="advanced_sentry_reports_subtitle">إرسال تقارير الأعطال وحالات عدم استجابة التطبيق (ANR) مع سياق آمن. مفعّل افتراضيًا.</string>
-    <string name="appearance_settings_style">نمط الإعدادات</string>
-    <string name="appearance_settings_style_subtitle">اختر طريقة عرض شاشات الإعدادات</string>
     <string name="appearance_launcher_artwork">صورة التطبيق في المشغّل</string>
     <string name="appearance_launcher_artwork_subtitle">اختر شكل ظهور Nuvio على الشاشة الرئيسية للتلفاز</string>
     <string name="ambient_mode_title">الوضع المحيطي</string>
@@ -3136,12 +3133,6 @@
     <string name="settings_stream_badge_position_title">موضع الشارات</string>
     <string name="settings_stream_badge_position_top">أعلى</string>
     <string name="settings_stream_display_section">العرض</string>
-    <string name="settings_style_classic">افتراضي</string>
-    <string name="settings_style_classic_desc">تخطيط قياسي مع بطاقات</string>
-    <string name="settings_style_horizon">شريط علوي</string>
-    <string name="settings_style_horizon_desc">تبويبات التنقل في الأعلى</string>
-    <string name="settings_style_zen">مبسط</string>
-    <string name="settings_style_zen_desc">تخطيط بسيط ومسطح</string>
     <string name="settings_tracking_description">اربط مزودي التتبع واختر المزود الذي تعتمد عليه مكتبتك ومتابعة المشاهدة.</string>
     <string name="settings_tracking_title">التتبع</string>
     <string name="settings_vpn">VPN</string>

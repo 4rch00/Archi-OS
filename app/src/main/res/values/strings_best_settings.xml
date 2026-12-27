@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_area_you">You</string>
+    <string name="settings_area_look">Look</string>
+    <string name="settings_area_watch">Watching</string>
+    <string name="settings_area_live">Live</string>
+    <string name="settings_area_discover">Discover</string>
+    <string name="settings_area_services">Services</string>
+    <string name="settings_area_system">System</string>
+    <string name="settings_search_title">Search settings</string>
+    <string name="best_settings_title">Best settings</string>
+    <string name="best_settings_text">One press sets everything up. Your add-ons, sources, library and watchlist are never touched.</string>
+    <string name="best_settings_active">Active</string>
+    <string name="best_settings_for_device">Best for this TV</string>
+    <string name="best_settings_changes">This will change:</string>
+    <string name="best_settings_on">On</string>
+    <string name="best_settings_off">Off</string>
+    <string name="best_settings_undo">Undo</string>
+    <string name="best_settings_undo_text">Everything goes back to how it was before</string>
+    <string name="best_set_balanced">Balanced</string>
+    <string name="best_set_balanced_text">Best source first, next episode by itself, live TV that recovers</string>
+    <string name="best_set_simple">Simple</string>
+    <string name="best_set_simple_text">Press play and it plays: the best source is chosen for you</string>
+    <string name="best_set_picture">Best picture</string>
+    <string name="best_set_picture_text">The TV follows the film exactly, live TV loads further ahead</string>
+    <string name="best_set_fast">Fast and light</string>
+    <string name="best_set_fast_text">For older TVs and sticks: no trailers, no blur, no switching of the picture</string>
+    <string name="best_setting_press_play">Start the best source by itself</string>
+    <string name="best_setting_best_first">Best quality at the top of the list</string>
+    <string name="best_setting_next_source">Try the next source when one fails</string>
+    <string name="best_setting_player_switch">Change the player on errors</string>
+    <string name="best_setting_next_episode">Next episode plays by itself</string>
+    <string name="best_setting_prepare_episode">Prepare the next episode</string>
+    <string name="best_setting_skip_intro">Button to skip the intro</string>
+    <string name="best_setting_subtitles_off">Subtitles only when you want them</string>
+    <string name="best_setting_frame_rate">Smooth motion: the TV follows the film</string>
+    <string name="best_setting_resolution">Resolution follows the film</string>
+    <string name="best_setting_live_reconnect">Live TV: reconnect by itself</string>
+    <string name="best_setting_live_backup">Live TV: same channel from another source</string>
+    <string name="best_setting_live_list">Live TV: channel list over the picture</string>
+    <string name="best_setting_live_fullscreen">Live TV: open channels full screen</string>
+    <string name="best_setting_live_large_buffer">Live TV: load further ahead</string>
+    <string name="best_setting_trailers">Trailers on the start page</string>
+    <string name="best_setting_blur">Blurred menu background</string>
+</resources>

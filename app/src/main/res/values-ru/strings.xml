@@ -1531,7 +1531,6 @@
     <string name="nav_library">Библиотека</string>
     <string name="nav_addons">Аддоны</string>
     <string name="nav_settings">Настройки</string>
-    <string name="settings_rounded_ui">Скругленный интерфейс</string>
     <string name="cd_expand_sidebar">Развернуть боковую панель</string>
 
     <string name="update_checking">Проверка обновлений…</string>
@@ -1840,8 +1839,6 @@
     <string name="appearance_amoled_mode_subtitle">Использовать чисто чёрный фон в приложении</string>
     <string name="appearance_amoled_surfaces_mode">Чисто чёрные поверхности</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Также делать карточки, панели и контейнеры чисто чёрными</string>
-    <string name="appearance_settings_style">Стиль настроек</string>
-    <string name="appearance_settings_style_subtitle">Выберите, как отображаются экраны настроек</string>
     <string name="appearance_launcher_artwork">Оформление значка на главном экране</string>
     <string name="appearance_launcher_artwork_subtitle">Выберите, как Nuvio отображается на главном экране телевизора</string>
     <string name="appearance_app_icon_and_banner">Значок приложения и баннер</string>
@@ -1857,12 +1854,6 @@
     <string name="appearance_app_icon_rose_gold">Розовое золото</string>
     <string name="appearance_app_icon_copper">Медный</string>
     <string name="appearance_app_icon_graphite">Графит</string>
-    <string name="settings_style_classic">Стандартный</string>
-    <string name="settings_style_classic_desc">Стандартный макет с карточками</string>
-    <string name="settings_style_zen">Минимальный</string>
-    <string name="settings_style_zen_desc">Простой, плоский макет</string>
-    <string name="settings_style_horizon">Верхняя панель</string>
-    <string name="settings_style_horizon_desc">Вкладки навигации сверху</string>
     <string name="appearance_font_and_language">Шрифт и язык</string>
     <string name="appearance_font_and_language_subtitle">Выберите шрифт и локаль для всего приложения</string>
     <string name="about_licenses_attributions">Лицензии и указание авторства</string>

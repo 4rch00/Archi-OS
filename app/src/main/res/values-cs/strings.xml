@@ -336,14 +336,6 @@
     <string name="appearance_amoled_mode_subtitle">Použít čistě černou pro pozadí aplikace</string>
     <string name="appearance_amoled_surfaces_mode">Čistě černé plochy</string>
     <string name="appearance_amoled_surfaces_mode_subtitle">Také udělat karty, panely a kontejnery čistě černé</string>
-    <string name="appearance_settings_style">Styl nastavení</string>
-    <string name="appearance_settings_style_subtitle">Vyberte, jak budou obrazovky nastavení zobrazeny</string>
-    <string name="settings_style_classic">Výchozí</string>
-    <string name="settings_style_classic_desc">Standardní rozvržení s kartami</string>
-    <string name="settings_style_zen">Minimalistický</string>
-    <string name="settings_style_zen_desc">Jednoduché, ploché rozvržení</string>
-    <string name="settings_style_horizon">Horní lišta</string>
-    <string name="settings_style_horizon_desc">Navigační karty nahoře</string>
     <string name="appearance_font_and_language">Písmo a jazyk</string>
     <string name="appearance_font_and_language_subtitle">Vyberte typ písma a lokalitu používanou v celé aplikaci</string>
     <string name="cd_selected">Vybráno</string>
@@ -1962,7 +1954,6 @@
     <string name="nav_series">Seriály</string>
     <string name="nav_settings">Nastavení</string>
     <string name="action_select">Vybrat</string>
-    <string name="settings_rounded_ui">Zakulacené UI</string>
     <string name="cd_expand_sidebar">Rozbalit postranní panel</string>
 
     <string name="update_checking">Kontrola aktualizací…</string>

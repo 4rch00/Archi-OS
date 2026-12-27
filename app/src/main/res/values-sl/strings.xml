@@ -1524,8 +1524,6 @@
     <string name="nav_series">Serije</string>										 
 	<string name="nav_settings">Nastavitve</string>
 	<string name="action_select">Izberi</string>											
-	<string name="settings_rounded_ui">Zaobljen vmesnik</string>													  
-    <string name="cd_expand_sidebar">Razširi stransko vrstico</string>
 	<string name="update_checking">Preverjanje posodobitev…</string>
     <string name="update_download_complete">Prenos je končan. Pripravljeno na namestitev.</string>
     <string name="update_up_to_date">Sistem je posodobljen. Najnovejše spremembe:</string>

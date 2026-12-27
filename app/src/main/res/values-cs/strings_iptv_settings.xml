@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Čísla dílů jako „S2 E5“ za názvy pořadů, v průvodci, informacích o pořadu a v přehrávači"</string>
     <string name="iptv_settings_show_the_now_line">"Zobrazit čáru „Teď“"</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Čára, která v průvodci označuje aktuální čas"</string>
-    <string name="iptv_settings_quality_badges">"Odznaky kvality"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD nebo SD u kanálů, které jste sledovali"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Snímková frekvence na informační liště"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Při sledování na celou obrazovku ukazuje vedle velikosti obrazu, jak plynulý kanál je (25, 30, 50 nebo 60 FPS). Hodí se u živého sportu."</string>
     <string name="iptv_settings_look">"Vzhled"</string>

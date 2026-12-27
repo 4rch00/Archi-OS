@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"מספרי פרקים כמו \"S2 E5\" אחרי כותרות תוכניות, במדריך, במידע על התוכנית ובנגן"</string>
     <string name="iptv_settings_show_the_now_line">"הצגת קו \"עכשיו\""</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"הקו שמסמן את השעה הנוכחית לרוחב המדריך"</string>
-    <string name="iptv_settings_quality_badges">"תגי איכות"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD או SD ליד ערוצים שצפית בהם"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"קצב פריימים בסרגל המידע"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"מציג כמה חלק הערוץ (25, 30, 50 או 60 FPS) ליד גודל התמונה בצפייה במסך מלא. שימושי לספורט חי."</string>
     <string name="iptv_settings_look">"מראה"</string>

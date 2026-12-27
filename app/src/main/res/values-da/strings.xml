@@ -1857,7 +1857,6 @@
     <string name="nav_series">Serier</string>
     <string name="nav_settings">Indstillinger</string>
     <string name="action_select">Vælg</string>
-    <string name="settings_rounded_ui">Afrundet UI</string>
     <string name="cd_expand_sidebar">Udvid sidebjælke</string>
 
     <string name="update_checking">Søger efter opdateringer…</string>

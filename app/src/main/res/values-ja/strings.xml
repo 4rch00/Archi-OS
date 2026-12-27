@@ -366,8 +366,6 @@
     <string name="appearance_amoled_surfaces_mode_subtitle">カードやパネル、コンテナも純黒にする</string>
     <string name="appearance_startup_splash">起動スプラッシュ</string>
     <string name="appearance_startup_splash_subtitle">プロフィール選択後にロゴと読み込みインジケーターを表示</string>
-    <string name="appearance_settings_style">設定スタイル</string>
-    <string name="appearance_settings_style_subtitle">設定画面の表示方法を選択</string>
     <string name="appearance_launcher_artwork">ランチャーアートワーク</string>
     <string name="appearance_launcher_artwork_subtitle">TVのホーム画面にNuvioを表示する方法を選択</string>
     <string name="ambient_mode_title">アンビエントモード</string>
@@ -397,12 +395,6 @@
     <string name="appearance_app_icon_rose_gold">ローズゴールド</string>
     <string name="appearance_app_icon_copper">カッパー</string>
     <string name="appearance_app_icon_graphite">グラファイト</string>
-    <string name="settings_style_classic">デフォルト</string>
-    <string name="settings_style_classic_desc">カード付きの標準レイアウト</string>
-    <string name="settings_style_zen">ミニマル</string>
-    <string name="settings_style_zen_desc">シンプルでフラットなレイアウト</string>
-    <string name="settings_style_horizon">トップバー</string>
-    <string name="settings_style_horizon_desc">上部にナビゲーションタブ</string>
     <string name="appearance_font_and_language">フォントと言語</string>
     <string name="appearance_font_and_language_subtitle">アプリ全体で使用する書体と言語を選択</string>
     <string name="cd_selected">選択中</string>
@@ -2452,7 +2444,6 @@
     <string name="nav_series">シリーズ</string>
     <string name="nav_settings">設定</string>
     <string name="action_select">選択</string>
-    <string name="settings_rounded_ui">丸みのあるUI</string>
     <string name="cd_expand_sidebar">サイドバーを展開</string>
 
     <string name="update_checking">アップデートを確認中…</string>

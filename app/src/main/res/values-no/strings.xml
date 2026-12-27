@@ -1097,7 +1097,6 @@
     <string name="nav_library">Bibliotek</string>
     <string name="nav_addons">Tillegg</string>
     <string name="nav_settings">Innstillinger</string>
-    <string name="settings_rounded_ui">Avrundet brukergrensesnitt</string>
     <string name="cd_expand_sidebar">Utvid sidestolpe</string>
 
     <string name="update_checking">Søker etter oppdateringer…</string>

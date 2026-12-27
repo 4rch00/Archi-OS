@@ -366,8 +366,6 @@
     <string name="appearance_amoled_surfaces_mode_subtitle">Tornar também os cartões, painéis e contentores preto puro</string>
     <string name="appearance_startup_splash">Ecrã inicial</string>
     <string name="appearance_startup_splash_subtitle">Mostrar logótipo e indicador de carregamento após selecionar um perfil</string>
-    <string name="appearance_settings_style">Estilo das definições</string>
-    <string name="appearance_settings_style_subtitle">Escolhe como os ecrãs de definições são apresentados</string>
     <string name="appearance_launcher_artwork">Grafismo no ecrã principal</string>
     <string name="appearance_launcher_artwork_subtitle">Escolhe como o Nuvio aparece no ecrã principal da tua TV</string>
     <string name="ambient_mode_title">Modo ambiente</string>
@@ -397,12 +395,6 @@
     <string name="appearance_app_icon_rose_gold">Ouro rosa</string>
     <string name="appearance_app_icon_copper">Cobre</string>
     <string name="appearance_app_icon_graphite">Grafite</string>
-    <string name="settings_style_classic">Predefinido</string>
-    <string name="settings_style_classic_desc">Disposição padrão com cartões</string>
-    <string name="settings_style_zen">Minimalista</string>
-    <string name="settings_style_zen_desc">Disposição simples e plana</string>
-    <string name="settings_style_horizon">Barra superior</string>
-    <string name="settings_style_horizon_desc">Separadores de navegação no topo</string>
     <string name="appearance_font_and_language">Tipo de letra e idioma</string>
     <string name="appearance_font_and_language_subtitle">Escolhe o tipo de letra e a região usados em toda a aplicação</string>
     <string name="cd_selected">Selecionado</string>
@@ -2533,7 +2525,6 @@
     <string name="nav_series">Séries</string>
     <string name="nav_settings">Definições</string>
     <string name="action_select">Selecionar</string>
-    <string name="settings_rounded_ui">IU arredondada</string>
     <string name="cd_expand_sidebar">Expandir barra lateral</string>
 
     <string name="update_checking">A verificar atualizações…</string>

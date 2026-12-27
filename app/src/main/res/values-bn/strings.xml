@@ -344,8 +344,6 @@
     <string name="appearance_amoled_surfaces_mode_subtitle">কার্ড, প্যানেল এবং কন্টেইনারগুলোও পিওর ব্ল্যাক করুন</string>
     <string name="appearance_startup_splash">স্টার্টআপ স্প্ল্যাশ</string>
     <string name="appearance_startup_splash_subtitle">প্রোফাইল সিলেক্ট করার পর লোগো এবং লোডিং ইন্ডিকেটর দেখান</string>
-    <string name="appearance_settings_style">সেটিংস স্টাইল</string>
-    <string name="appearance_settings_style_subtitle">সেটিংস স্ক্রিনগুলো কীভাবে দেখানো হবে তা বেছে নিন</string>
     <string name="appearance_launcher_artwork">লঞ্চার আর্টওয়ার্ক</string>
     <string name="appearance_launcher_artwork_subtitle">টিভির হোম স্ক্রিনে Nuvio কীভাবে দেখাবে তা বেছে নিন</string>
     <string name="appearance_app_icon_and_banner">অ্যাপ আইকন এবং ব্যানার</string>
@@ -361,12 +359,6 @@
     <string name="appearance_app_icon_rose_gold">রোজ গোল্ড</string>
     <string name="appearance_app_icon_copper">কপার</string>
     <string name="appearance_app_icon_graphite">গ্রাফাইট</string>
-    <string name="settings_style_classic">ডিফল্ট</string>
-    <string name="settings_style_classic_desc">কার্ডসহ স্ট্যান্ডার্ড লেআউট</string>
-    <string name="settings_style_zen">মিনিমাল</string>
-    <string name="settings_style_zen_desc">সাধারণ, ফ্ল্যাট লেআউট</string>
-    <string name="settings_style_horizon">টপ বার</string>
-    <string name="settings_style_horizon_desc">উপরে নেভিগেশন ট্যাব</string>
     <string name="appearance_font_and_language">ফন্ট এবং ভাষা</string>
     <string name="appearance_font_and_language_subtitle">অ্যাপজুড়ে ব্যবহার করার জন্য টাইপফেস এবং লোকেল বেছে নিন</string>
     <string name="cd_selected">নির্বাচিত</string>
@@ -2267,7 +2259,6 @@
     <string name="nav_series">সিরিজ</string>
     <string name="nav_settings">সেটিংস</string>
     <string name="action_select">নির্বাচন করুন</string>
-    <string name="settings_rounded_ui">রাউন্ডেড UI</string>
     <string name="cd_expand_sidebar">সাইডবার সম্প্রসারিত করুন</string>
     <string name="update_checking">আপডেটের জন্য চেক করা হচ্ছে…</string>
     <string name="update_waiting_for_stable">আপনি পরবর্তী স্থিতিশীল রিলিজ পাবেন যখন এটি উপলব্ধ হবে</string>

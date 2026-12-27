@@ -423,9 +423,8 @@ private fun RatingOrderRow(
             runCatching { moveFocusRequester.requestFocus() }
         }
     }
-    val flat = isFlatSettingsStyle()
     val contentAlpha = if (enabled) 1f else 0.4f
-    val rowShape = settingsRowShape()
+    val rowShape = SettingsRowShape
     val toggleShape = RoundedCornerShape(NuvioTheme.radii.md)
     val moveButtonShape = RoundedCornerShape(NuvioTheme.radii.md)
     val canToggle = enabled && actionsEnabled && !isMoving
@@ -434,8 +433,7 @@ private fun RatingOrderRow(
     val containerColor by animateColorAsState(
         targetValue = when {
             isMoving -> NuvioTheme.colors.FocusBackground
-            flat -> Color.Transparent
-            else -> NuvioTheme.colors.Background
+            else -> Color.Transparent
         },
         animationSpec = NuvioMotion.focusTween(),
         label = "ratingOrderRowColor"
@@ -456,7 +454,7 @@ private fun RatingOrderRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 62.dp)
+                .heightIn(min = SettingsRowHeight)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween

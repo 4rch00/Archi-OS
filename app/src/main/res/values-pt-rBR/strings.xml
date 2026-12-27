@@ -366,8 +366,6 @@
     <string name="appearance_amoled_surfaces_mode_subtitle">Também aplica preto puro em cartões, painéis e menus</string>
     <string name="appearance_startup_splash">Tela inicial</string>
     <string name="appearance_startup_splash_subtitle">Exibir o logotipo e a tela de carregamento depois que você escolher seu perfil</string>
-    <string name="appearance_settings_style">Estilo das Configurações</string>
-    <string name="appearance_settings_style_subtitle">Escolha como deseja visualizar as telas de configuração</string>
     <string name="appearance_launcher_artwork">Arte do App</string>
     <string name="appearance_launcher_artwork_subtitle">Escolha como o Nuvio aparece na tela inicial da sua TV</string>
     <string name="ambient_mode_title">Modo Ambiente</string>
@@ -397,12 +395,6 @@
     <string name="appearance_app_icon_rose_gold">Rose Gold</string>
     <string name="appearance_app_icon_copper">Cobre</string>
     <string name="appearance_app_icon_graphite">Grafite</string>
-    <string name="settings_style_classic">Padrão</string>
-    <string name="settings_style_classic_desc">Layout tradicional com cartões</string>
-    <string name="settings_style_zen">Minimalista</string>
-    <string name="settings_style_zen_desc">Visual simples e direto, sem elementos extras</string>
-    <string name="settings_style_horizon">Barra Superior</string>
-    <string name="settings_style_horizon_desc">Navegação por abas posicionadas no topo da tela</string>
     <string name="appearance_font_and_language">Fonte e Idioma</string>
     <string name="appearance_font_and_language_subtitle">Escolha o tipo de letra e o idioma usado em todo o app</string>
     <string name="cd_selected">Selecionado</string>
@@ -2450,7 +2442,6 @@
     <string name="nav_series">Séries</string>
     <string name="nav_settings">Ajustes</string>
     <string name="action_select">Selecionar</string>
-    <string name="settings_rounded_ui">Interface Arredondada</string>
     <string name="cd_expand_sidebar">Expandir menu lateral</string>
 
     <string name="update_checking">Verificando atualizações…</string>

@@ -252,8 +252,6 @@
     <string name="iptv_settings_episode_numbers_like_s2_e5_after_show_titles">"Số tập như \"S2 E5\" sau tiêu đề chương trình, trong lịch, thông tin chương trình và trình phát"</string>
     <string name="iptv_settings_show_the_now_line">"Hiện vạch \"Bây giờ\""</string>
     <string name="iptv_settings_the_line_that_marks_the_current_time_across">"Vạch đánh dấu thời điểm hiện tại trên lịch"</string>
-    <string name="iptv_settings_quality_badges">"Huy hiệu chất lượng"</string>
-    <string name="iptv_settings_4k_fhd_hd_or_sd_next_to_channels">"4K, FHD, HD hoặc SD cạnh các kênh bạn đã xem"</string>
     <string name="iptv_settings_frame_rate_on_the_info_bar">"Tốc độ khung hình trên thanh thông tin"</string>
     <string name="iptv_settings_shows_how_smooth_the_channel_is_25_30">"Cho biết kênh mượt đến đâu (25, 30, 50 hoặc 60 FPS) cạnh kích thước hình khi xem toàn màn hình. Tiện cho thể thao trực tiếp."</string>
     <string name="iptv_settings_look">"Giao diện"</string>

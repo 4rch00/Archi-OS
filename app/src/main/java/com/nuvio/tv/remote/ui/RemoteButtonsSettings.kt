@@ -5,7 +5,6 @@ package com.nuvio.tv.remote.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +79,7 @@ import com.nuvio.tv.remote.host.RemoteHostDefaults
 import com.nuvio.tv.ui.screens.settings.SettingsActionRow
 import com.nuvio.tv.ui.screens.settings.SettingsDetailHeader
 import com.nuvio.tv.ui.screens.settings.SettingsGroupCard
-import com.nuvio.tv.ui.screens.settings.settingsRowShape
+import com.nuvio.tv.ui.screens.settings.SettingsRowShape
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -594,7 +593,7 @@ private fun ListeningReadout(prompt: String, hint: String) {
 
 @Composable
 private fun RemoteScreenTab(label: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = settingsRowShape()
+    val shape = SettingsRowShape
     Card(
         onClick = onSelect,
         modifier = modifier.onFocusChanged { if (it.isFocused) onSelect() },
@@ -619,7 +618,7 @@ private fun RemoteScreenTab(label: String, selected: Boolean, onSelect: () -> Un
 @Composable
 private fun ButtonRow(name: String, detail: String?, cells: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(NuvioTheme.colors.BackgroundCard, settingsRowShape())
+        Modifier.fillMaxWidth().background(NuvioTheme.colors.BackgroundCard, SettingsRowShape)
             .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -636,7 +635,7 @@ private fun ButtonRow(name: String, detail: String?, cells: @Composable RowScope
 
 @Composable
 private fun PressCell(text: String, changed: Boolean, fixed: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = settingsRowShape()
+    val shape = SettingsRowShape
     if (fixed) {
         Row(modifier.heightIn(min = 46.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {

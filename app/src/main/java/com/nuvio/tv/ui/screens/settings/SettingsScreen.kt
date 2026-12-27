@@ -8,37 +8,24 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
@@ -76,18 +63,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -95,11 +76,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,12 +85,10 @@ import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
 import com.nuvio.tv.core.build.AppFeaturePolicy
 import com.nuvio.tv.domain.model.ExperienceMode
-import com.nuvio.tv.domain.model.SettingsUiStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
-import kotlin.math.roundToInt
 
 private enum class IntegrationSettingsSection {
     Hub,
@@ -167,6 +142,7 @@ private sealed interface ExperienceModeLoadState {
 
 @Composable
 private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec = when (category) {
+    SettingsCategory.RECOMMENDED -> SettingsSectionSpec(category, stringResource(R.string.best_settings_title), Icons.Default.AutoAwesome, destination = SettingsSectionDestination.Inline)
     SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, stringResource(R.string.settings_account), Icons.Default.Person, destination = SettingsSectionDestination.Inline)
     SettingsCategory.PROFILES -> SettingsSectionSpec(category, stringResource(R.string.settings_profiles), Icons.Default.People, destination = SettingsSectionDestination.Inline)
     SettingsCategory.WATCH_PARTY -> SettingsSectionSpec(category, stringResource(R.string.party_title), Icons.Rounded.Groups, destination = SettingsSectionDestination.Inline)
@@ -253,7 +229,6 @@ fun SettingsScreen(
     val visibleSections = visibleCategories.map { category -> settingsSectionSpec(category) }
 
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-    val isHorizonStyle = NuvioTheme.settingsUiStyle == SettingsUiStyle.HORIZON
     var selectedCategory by rememberSaveable {
         mutableStateOf(
             SettingsLaunch.pendingCategory
@@ -269,6 +244,7 @@ fun SettingsScreen(
     val contentFocusRequesters = remember {
         mapOf(
             SettingsCategory.APPEARANCE to FocusRequester(),
+            SettingsCategory.RECOMMENDED to FocusRequester(),
             SettingsCategory.EXPERIENCE to FocusRequester(),
             SettingsCategory.PROFILES to FocusRequester(),
             SettingsCategory.WATCH_PARTY to FocusRequester(),
@@ -488,7 +464,7 @@ fun SettingsScreen(
             if (!requested) withFrameNanos { }
         }
         if (!requested) {
-            focusManager.moveFocus(if (isHorizonStyle) FocusDirection.Down else FocusDirection.Right)
+            focusManager.moveFocus(FocusDirection.Right)
         }
         pendingContentFocusCategory = null
     }
@@ -560,219 +536,6 @@ fun SettingsScreen(
                 }
             }
 
-            if (isHorizonStyle) {
-                var topBarCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                var focusedTabBounds by remember { mutableStateOf<Rect?>(null) }
-                val density = LocalDensity.current
-
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { topBarCoordinates = it }
-                    ) {
-                        focusedTabBounds?.let { bounds ->
-                            val glideSpec = tween<Float>(durationMillis = 250, easing = FastOutSlowInEasing)
-                            val pillLeft by animateFloatAsState(bounds.left, glideSpec, label = "pillLeft")
-                            val pillTop by animateFloatAsState(bounds.top, glideSpec, label = "pillTop")
-                            val pillWidth by animateFloatAsState(bounds.width, glideSpec, label = "pillWidth")
-                            val pillHeight by animateFloatAsState(bounds.height, glideSpec, label = "pillHeight")
-                            val pillAlpha by animateFloatAsState(
-                                targetValue = if (railHadFocus) 1f else 0f,
-                                animationSpec = tween(durationMillis = 200),
-                                label = "pillAlpha"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .align(AbsoluteAlignment.TopLeft)
-                                    .absoluteOffset { IntOffset(pillLeft.roundToInt(), pillTop.roundToInt()) }
-                                    .size(
-                                        width = with(density) { pillWidth.toDp() },
-                                        height = with(density) { pillHeight.toDp() }
-                                    )
-                                    .graphicsLayer { alpha = pillAlpha }
-                                    .clip(RoundedCornerShape(SettingsPillRadius))
-                                    .background(NuvioTheme.colors.Secondary)
-                            )
-                        }
-                        LazyRow(
-                            state = railListState,
-                            modifier = Modifier
-                                .focusRequester(railContainerFocusRequester)
-                                // Lets the rail resolve its own focus enter to the item that was on it when
-                                // it last lost focus. Without this the enter is resolved by stepping on from
-                                // whatever holds focus, which lands an item further along and drags the rail
-                                // with it. It agrees with focusRailCategory rather than competing with it:
-                                // both name the item the rail was left on. It cannot restore an item that is
-                                // no longer composed, which is what the retry there is for.
-                                .focusRestorer()
-                                .fillMaxWidth()
-                                .onFocusChanged { state ->
-                                    val justGainedFocus = !railHadFocus && state.hasFocus
-                                    railHadFocus = state.hasFocus
-                                    if (justGainedFocus) {
-                                        if (railFallbackAttempt == railFocusAttempt) {
-                                            railFallbackAttempt = NO_RAIL_FALLBACK
-                                        } else {
-                                            focusRailCategory(railFocusCategory)
-                                        }
-                                    }
-                                }
-                                .onPreviewKeyEvent { event ->
-                                    // The user moving is the one signal that is unambiguously
-                                    // theirs, unlike a focus change, which the rail also produces
-                                    // on its own. Stop a restoration still retrying.
-                                    if (event.type == KeyEventType.KeyDown && event.key.isDirection()) {
-                                        // Retired by number as well as cancelled. The loops check the
-                                        // attempt number rather than isActive, so bumping it is what
-                                        // actually stops them; the cancel is just the quicker of the
-                                        // two.
-                                        railFocusAttempt += 1L
-                                        railFocusJob?.cancel()
-                                        railFocusJob = null
-                                        railRestoringCategory = null
-                                    }
-                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) {
-                                        focusedTabCategory?.let(selectFocusedTab)
-                                        allowDetailAutofocus = true
-                                    }
-                                    false
-                                },
-                            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm, Alignment.CenterHorizontally),
-                            contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.xs)
-                        ) {
-                            item(key = "settings_search_tab") {
-                                SettingsTopBarTab(
-                                    title = "Search",
-                                    icon = Icons.Default.Search,
-                                    isSelected = false,
-                                    focusRequester = searchButtonFocus,
-                                    onFocused = { focusedTabCategory = null },
-                                    onClick = { showSettingsSearch = true }
-                                )
-                            }
-                            itemsIndexed(
-                                items = visibleSections,
-                                key = { _, section -> section.category }
-                            ) { index, section ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (visibleCategories.startsNewGroup(index)) {
-                                        SettingsTopBarDivider()
-                                    }
-                                    SettingsTopBarTab(
-                                        title = section.title,
-                                        icon = section.icon,
-                                        rawIconRes = section.rawIconRes,
-                                        isSelected = selectedCategory == section.category,
-                                        focusRequester = railFocusRequesters[section.category],
-                                        onClick = { onSectionClick(section) },
-                                        onFocused = {
-                                            val restoringTo = railRestoringCategory
-                                            if (section.category == restoringTo) {
-                                                // Cleared here rather than waiting for the attempt to
-                                                // reach its next suspension point. The attempt is left
-                                                // running: it ends on its own once the request lands, and
-                                                // a directional press stops it early.
-                                                railRestoringCategory = null
-                                                railFocusCategoryName = section.category.name
-                                            } else if (restoringTo == null) {
-                                                railFocusCategoryName = section.category.name
-                                            }
-                                            if (section.destination == SettingsSectionDestination.Inline) {
-                                                focusedTabCategory = section.category
-                                            }
-                                        },
-                                        onFocusedTabPositioned = { tabCoordinates ->
-                                            topBarCoordinates?.let { container ->
-                                                focusedTabBounds = container.localBoundingBoxOf(tabCoordinates, clipBounds = false)
-                                            }
-                                        },
-                                        suppressSelectedVisual = railHadFocus
-                                            && focusedTabCategory != null
-                                            && focusedTabCategory != section.category
-                                    )
-                                }
-                            }
-                        }
-                        SettingsHorizontalScrollIndicators(state = railListState)
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .onFocusChanged { state ->
-                                detailHasFocus = state.hasFocus
-                                if (state.hasFocus && !allowDetailAutofocus) {
-                                    focusRailCategory(railFocusCategory)
-                                }
-                            }
-                    ) {
-                        AnimatedContent(
-                            targetState = selectedCategory,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxHeight()
-                                .widthIn(max = 880.dp)
-                                .fillMaxWidth(),
-                            transitionSpec = {
-                                val order = visibleSections.map { it.category }
-                                val forward = order.indexOf(targetState) >= order.indexOf(initialState)
-                                val toStart = forward != isRtl
-                                (slideInHorizontally(
-                                    animationSpec = tween(SETTINGS_DETAIL_ANIM_IN_DURATION_MS, easing = FastOutSlowInEasing)
-                                ) { fullWidth -> if (toStart) fullWidth / 4 else -fullWidth / 4 } +
-                                    fadeIn(tween(SETTINGS_DETAIL_ANIM_IN_DURATION_MS)))
-                                    .togetherWith(
-                                        slideOutHorizontally(
-                                            animationSpec = tween(SETTINGS_DETAIL_ANIM_OUT_DURATION_MS, easing = FastOutSlowInEasing)
-                                        ) { fullWidth -> if (toStart) -fullWidth / 4 else fullWidth / 4 } +
-                                            fadeOut(tween(SETTINGS_DETAIL_ANIM_OUT_DURATION_MS))
-                                    )
-                            },
-                            label = "settingsDetailTransition"
-                        ) { animatedCategory ->
-                            SettingsDetailPane(
-                                selectedCategory = animatedCategory,
-                                isEssentialMode = isEssentialMode,
-                                isAddonManagementReadOnly = isAddonManagementReadOnly,
-                                allowDetailAutofocus = allowDetailAutofocus,
-                                initialPlaybackSection = pendingPlaybackSection,
-                                contentFocusRequesters = contentFocusRequesters,
-                                experienceModeViewModel = experienceModeViewModel,
-                                integrationSection = integrationSection,
-                                onSelectIntegrationSection = { section ->
-                                    if (section != IntegrationSettingsSection.Hub) {
-                                        integrationHubReturnSection = section
-                                    }
-                                    integrationSection = section
-                                },
-                                integrationHubReturnSection = integrationHubReturnSection,
-                                integrationHubFocusRequester = integrationHubFocusRequester,
-                                integrationDebridFocusRequester = integrationDebridFocusRequester,
-                                integrationUsenetFocusRequester = integrationUsenetFocusRequester,
-                                integrationTmdbFocusRequester = integrationTmdbFocusRequester,
-                                integrationMdbListFocusRequester = integrationMdbListFocusRequester,
-                                integrationAnimeSkipFocusRequester = integrationAnimeSkipFocusRequester,
-                                onNavigateToManageProfiles = onNavigateToManageProfiles,
-                                onNavigateToProfileStats = onNavigateToProfileStats,
-                                onNavigateToAddons = onNavigateToAddons,
-                                onNavigateToPlugins = onNavigateToPlugins,
-                                onNavigateToCatalogOrder = onNavigateToCatalogOrder,
-                                onNavigateToCollections = onNavigateToCollections,
-                                onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
-                                onNavigateToSupportersContributors = onNavigateToSupportersContributors,
-                                onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
-                                onNavigateToWatchParty = onNavigateToWatchParty,
-                                onNavigateToSportsTeams = onNavigateToSportsTeams
-                            )
-                        }
-                    }
-                }
-            } else {
             Row(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
@@ -835,19 +598,18 @@ fun SettingsScreen(
                                     false
                                 }
                             },
-                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xxs)
                     ) {
                         item(key = "settings_search_row") {
                             Column {
                                 SettingsRailButton(
-                                    title = "Search settings",
+                                    title = stringResource(R.string.settings_search_title),
                                     icon = Icons.Default.Search,
                                     isSelected = false,
                                     focusRequester = searchButtonFocus,
                                     onFocused = { focusedTabCategory = null },
                                     onClick = { showSettingsSearch = true }
                                 )
-                                SettingsRailDivider()
                             }
                         }
                         itemsIndexed(
@@ -855,8 +617,8 @@ fun SettingsScreen(
                             key = { _, section -> section.category }
                         ) { index, section ->
                             Column {
-                                if (visibleCategories.startsNewGroup(index)) {
-                                    SettingsRailDivider()
+                                if (index == 0 || visibleCategories.startsNewGroup(index)) {
+                                    section.category.group.title?.let { SettingsRailHeading(stringResource(it)) }
                                 }
                                 SettingsRailButton(
                                     onFocused = {
@@ -915,42 +677,43 @@ fun SettingsScreen(
                             }
                         }
                 ) {
-                    SettingsDetailPane(
-                        selectedCategory = selectedCategory,
-                        isEssentialMode = isEssentialMode,
-                        isAddonManagementReadOnly = isAddonManagementReadOnly,
-                        allowDetailAutofocus = allowDetailAutofocus,
-                        initialPlaybackSection = pendingPlaybackSection,
-                        contentFocusRequesters = contentFocusRequesters,
-                        experienceModeViewModel = experienceModeViewModel,
-                        integrationSection = integrationSection,
-                        onSelectIntegrationSection = { section ->
-                            if (section != IntegrationSettingsSection.Hub) {
-                                integrationHubReturnSection = section
-                            }
-                            integrationSection = section
-                        },
-                        integrationHubReturnSection = integrationHubReturnSection,
-                        integrationHubFocusRequester = integrationHubFocusRequester,
-                        integrationDebridFocusRequester = integrationDebridFocusRequester,
-                        integrationUsenetFocusRequester = integrationUsenetFocusRequester,
-                        integrationTmdbFocusRequester = integrationTmdbFocusRequester,
-                        integrationMdbListFocusRequester = integrationMdbListFocusRequester,
-                        integrationAnimeSkipFocusRequester = integrationAnimeSkipFocusRequester,
-                        onNavigateToManageProfiles = onNavigateToManageProfiles,
-                        onNavigateToProfileStats = onNavigateToProfileStats,
-                        onNavigateToAddons = onNavigateToAddons,
-                        onNavigateToPlugins = onNavigateToPlugins,
-                        onNavigateToCatalogOrder = onNavigateToCatalogOrder,
-                        onNavigateToCollections = onNavigateToCollections,
-                        onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
-                        onNavigateToSupportersContributors = onNavigateToSupportersContributors,
-                        onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
-                        onNavigateToWatchParty = onNavigateToWatchParty,
-                        onNavigateToSportsTeams = onNavigateToSportsTeams
-                    )
+                    SettingsExplained(Modifier.fillMaxSize()) {
+                        SettingsDetailPane(
+                            selectedCategory = selectedCategory,
+                            isEssentialMode = isEssentialMode,
+                            isAddonManagementReadOnly = isAddonManagementReadOnly,
+                            allowDetailAutofocus = allowDetailAutofocus,
+                            initialPlaybackSection = pendingPlaybackSection,
+                            contentFocusRequesters = contentFocusRequesters,
+                            experienceModeViewModel = experienceModeViewModel,
+                            integrationSection = integrationSection,
+                            onSelectIntegrationSection = { section ->
+                                if (section != IntegrationSettingsSection.Hub) {
+                                    integrationHubReturnSection = section
+                                }
+                                integrationSection = section
+                            },
+                            integrationHubReturnSection = integrationHubReturnSection,
+                            integrationHubFocusRequester = integrationHubFocusRequester,
+                            integrationDebridFocusRequester = integrationDebridFocusRequester,
+                            integrationUsenetFocusRequester = integrationUsenetFocusRequester,
+                            integrationTmdbFocusRequester = integrationTmdbFocusRequester,
+                            integrationMdbListFocusRequester = integrationMdbListFocusRequester,
+                            integrationAnimeSkipFocusRequester = integrationAnimeSkipFocusRequester,
+                            onNavigateToManageProfiles = onNavigateToManageProfiles,
+                            onNavigateToProfileStats = onNavigateToProfileStats,
+                            onNavigateToAddons = onNavigateToAddons,
+                            onNavigateToPlugins = onNavigateToPlugins,
+                            onNavigateToCatalogOrder = onNavigateToCatalogOrder,
+                            onNavigateToCollections = onNavigateToCollections,
+                            onNavigateToAuthQrSignIn = onNavigateToAuthQrSignIn,
+                            onNavigateToSupportersContributors = onNavigateToSupportersContributors,
+                            onNavigateToLicensesAttributions = onNavigateToLicensesAttributions,
+                            onNavigateToWatchParty = onNavigateToWatchParty,
+                            onNavigateToSportsTeams = onNavigateToSportsTeams
+                        )
+                    }
                 }
-            }
             }
         }
         if (showSettingsSearch) {
@@ -999,6 +762,13 @@ private fun SettingsDetailPane(
             experienceModeViewModel = experienceModeViewModel,
             initialFocusRequester = if (allowDetailAutofocus) {
                 contentFocusRequesters[SettingsCategory.EXPERIENCE]
+            } else {
+                null
+            }
+        )
+        SettingsCategory.RECOMMENDED -> BestSettingsContent(
+            initialFocusRequester = if (allowDetailAutofocus) {
+                contentFocusRequesters[SettingsCategory.RECOMMENDED]
             } else {
                 null
             }

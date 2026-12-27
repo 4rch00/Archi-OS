@@ -366,8 +366,6 @@
     <string name="appearance_amoled_surfaces_mode_subtitle">Maak ook kaarten, panelen en containers puur zwart</string>
     <string name="appearance_startup_splash">Opstartscherm</string>
     <string name="appearance_startup_splash_subtitle">Toon logo en laadindicator na het kiezen van een profiel</string>
-    <string name="appearance_settings_style">Stijl van instellingen</string>
-    <string name="appearance_settings_style_subtitle">Kies hoe de instellingenschermen worden weergegeven</string>
     <string name="appearance_launcher_artwork">Launcher-illustratie</string>
     <string name="appearance_launcher_artwork_subtitle">Kies hoe Nuvio op je tv-startscherm verschijnt</string>
     <string name="ambient_mode_title">Ambient-modus</string>
@@ -397,12 +395,6 @@
     <string name="appearance_app_icon_rose_gold">Roségoud</string>
     <string name="appearance_app_icon_copper">Koper</string>
     <string name="appearance_app_icon_graphite">Grafiet</string>
-    <string name="settings_style_classic">Standaard</string>
-    <string name="settings_style_classic_desc">Standaardindeling met kaarten</string>
-    <string name="settings_style_zen">Minimaal</string>
-    <string name="settings_style_zen_desc">Eenvoudige, vlakke indeling</string>
-    <string name="settings_style_horizon">Bovenbalk</string>
-    <string name="settings_style_horizon_desc">Navigatietabbladen bovenaan</string>
     <string name="appearance_font_and_language">Lettertype en taal</string>
     <string name="appearance_font_and_language_subtitle">Kies het lettertype en de taal die in de hele app worden gebruikt</string>
     <string name="cd_selected">Geselecteerd</string>
@@ -2432,7 +2424,6 @@
     <string name="nav_series">Series</string>
     <string name="nav_settings">Instellingen</string>
     <string name="action_select">Selecteren</string>
-    <string name="settings_rounded_ui">Afgeronde UI</string>
     <string name="cd_expand_sidebar">Zijbalk uitvouwen</string>
 
     <string name="update_checking">Controleren op updates…</string>

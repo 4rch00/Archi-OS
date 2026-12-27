@@ -1794,7 +1794,6 @@
     <string name="nav_series">Seriály</string>
     <string name="nav_settings">Nastavenia</string>
     <string name="action_select">Vybrať</string>
-    <string name="settings_rounded_ui">Zaoblené UI</string>
     <string name="cd_expand_sidebar">Rozbaliť bočný panel</string>
 
     <string name="update_checking">Kontroluje sa dostupnosť aktualizácií…</string>
@@ -2450,14 +2449,6 @@
 
 <string name="hero_synopsis_read_more">Čítať viac</string>
 <string name="hero_synopsis_dismiss_hint">Stlačiť Späť na zatvorenie</string>
-<string name="appearance_settings_style">Štýl nastavení</string>
-<string name="appearance_settings_style_subtitle">Vyberte, ako sa budú zobrazovať obrazovky nastavení</string>
-<string name="settings_style_classic">Predvolené</string>
-<string name="settings_style_classic_desc">Štandardné rozloženie s kartami</string>
-<string name="settings_style_zen">Minimálne</string>
-<string name="settings_style_zen_desc">Jednoduché, ploché rozloženie</string>
-<string name="settings_style_horizon">Horný panel</string>
-<string name="settings_style_horizon_desc">Navigačné karty v hornej časti</string>
 <string name="licenses_attributions_premiumize_title">Premiumize</string>
 <string name="licenses_attributions_premiumize_body">Nuvio sa pripája k Premiumize na overenie účtu, prístup do cloudovej knižnice, kontrolu vyrovnávacej pamäte a funkcie cloudového prehrávania. Nuvio nie je spojený s Premiumize a nie je ním podporovaný.</string>
 <string name="licenses_attributions_torbox_title">TorBox</string>

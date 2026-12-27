@@ -41,9 +41,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,7 +160,7 @@ private fun SliderSettingsItemLayout(
     var isFocused by remember { mutableStateOf(false) }
     val contentAlpha = if (enabled) 1f else 0.4f
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val shape = settingsTallRowShape()
+    val explained = explainedBelow(isFocused, subtitle)
 
     Card(
         onClick = { },
@@ -198,14 +196,14 @@ private fun SliderSettingsItemLayout(
                 }
             },
         colors = settingsRowColors(),
-        border = settingsRowBorder(contentAlpha = if (enabled) 1f else 0.3f, shape = shape),
-        shape = CardDefaults.shape(shape = shape),
+        border = settingsRowBorder(),
+        shape = CardDefaults.shape(shape = SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SettingsRowContentInset, vertical = NuvioTheme.spacing.md)
+                .padding(horizontal = NuvioTheme.spacing.lg, vertical = NuvioTheme.spacing.sm)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -214,12 +212,12 @@ private fun SliderSettingsItemLayout(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (subtitle != null) {
+                    if (!explained && subtitle != null) {
                         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
                         Text(
                             text = subtitle,
@@ -235,12 +233,12 @@ private fun SliderSettingsItemLayout(
 
                 Text(
                     text = valueText.keepLtr(),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.Primary.copy(alpha = contentAlpha)
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -258,14 +256,14 @@ private fun SliderSettingsItemLayout(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(NuvioTheme.spacing.sm)
+                        .height(NuvioTheme.spacing.xs)
                         .clip(RoundedCornerShape(NuvioTheme.radii.xs))
                         .background(NuvioTheme.colors.BackgroundElevated)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
-                            .height(NuvioTheme.spacing.sm)
+                            .height(NuvioTheme.spacing.xs)
                             .clip(RoundedCornerShape(NuvioTheme.radii.xs))
                             .background(NuvioTheme.colors.Primary.copy(alpha = contentAlpha))
                     )
@@ -293,7 +291,6 @@ private fun SliderStepButton(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val contentAlpha = if (enabled) 1f else 0.4f
-    val flat = isFlatSettingsStyle()
 
     Card(
         onClick = { if (enabled) onClick() },
@@ -306,31 +303,22 @@ private fun SliderStepButton(
         },
         colors = CardDefaults.colors(
             containerColor = NuvioTheme.colors.Background,
-            focusedContainerColor = if (flat) settingsFocusFillColor() else NuvioTheme.colors.Background
+            focusedContainerColor = settingsFocusFillColor()
         ),
-        border = if (flat) {
-            CardDefaults.border(border = Border.None, focusedBorder = Border.None)
-        } else {
-            CardDefaults.border(
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = CircleShape
-                )
-            )
-        },
+        border = settingsRowBorder(),
         shape = CardDefaults.shape(shape = CircleShape),
         scale = CardDefaults.scale(focusedScale = 1.1f)
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.size(28.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = (if (isFocused) NuvioTheme.colors.OnPrimary else NuvioTheme.colors.TextPrimary)
+                tint = (NuvioTheme.colors.TextPrimary)
                     .copy(alpha = contentAlpha),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -360,20 +348,20 @@ internal fun ColorSettingsItem(
                 }
             },
         colors = settingsRowColors(),
-        border = settingsRowBorder(contentAlpha = if (enabled) 1f else 0.3f),
-        shape = CardDefaults.shape(shape = settingsRowShape()),
+        border = settingsRowBorder(),
+        shape = CardDefaults.shape(shape = SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 62.dp)
-                .padding(horizontal = SettingsRowContentInset, vertical = NuvioTheme.spacing.md),
+                .heightIn(min = SettingsRowHeight)
+                .padding(horizontal = SettingsRowContentInset, vertical = NuvioTheme.spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

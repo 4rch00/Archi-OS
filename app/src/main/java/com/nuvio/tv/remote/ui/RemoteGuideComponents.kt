@@ -54,7 +54,7 @@ import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
-import com.nuvio.tv.ui.screens.settings.settingsRowShape
+import com.nuvio.tv.ui.screens.settings.SettingsRowShape
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 internal enum class GuideRowStyle { PRIMARY, SECONDARY, QUIET, CHOICE }
@@ -104,7 +104,7 @@ internal fun GuideRow(
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null
 ) {
-    val shape = settingsRowShape()
+    val shape = SettingsRowShape
     var focused by remember { mutableStateOf(false) }
     val chosen = selected == true
     val alpha = if (enabled) 1f else 0.4f
