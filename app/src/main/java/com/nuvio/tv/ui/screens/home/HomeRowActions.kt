@@ -84,7 +84,7 @@ internal interface HomeRowEntryPoint {
     fun homeCatalogSync(): HomeCatalogSettingsSyncService
 }
 
-/** Hides and moves rows of the start page, with the same settings as "Reorder Home Catalogs". */
+/** Hides rows of the start page and puts them on top, with the same settings as "Reorder Home Catalogs". */
 internal class HomeRowEditor(private val context: Context) {
     private val entry = EntryPointAccessors.fromApplication(context.applicationContext, HomeRowEntryPoint::class.java)
     private val layout get() = entry.layoutPreferences()
@@ -99,33 +99,14 @@ internal class HomeRowEditor(private val context: Context) {
         Toast.makeText(context, context.getString(R.string.home_row_hidden, row.title), Toast.LENGTH_LONG).show()
     }
 
-    /** [direction] 0 moves the row to the top. */
-    suspend fun move(row: HeroCarouselRow, direction: Int, order: List<String>, shownRows: List<HeroCarouselRow>) {
+    suspend fun moveToTop(row: HeroCarouselRow, order: List<String>) {
         val key = row.settingsKey() ?: return
-        val shown = shownRows.mapNotNullTo(mutableSetOf()) { it.settingsKey() }
-        val moved = moveHomeRowKey(order, key, direction) { it in shown || it.startsWith("collection_") }
-        if (moved == order) return
+        val moved = listOf(key) + (order - key)
+        if (key !in order || moved == order) return
         if (layout.followAddonsOrder.first()) layout.setFollowAddonsOrder(false)
         layout.setHomeCatalogOrderKeys(moved + layout.homeCatalogOrderKeys.first().filterNot { it in moved })
         entry.homeCatalogSync().triggerPush()
     }
-}
-
-/** Steps over rows that are not on show, so every press moves the row visibly. */
-internal fun moveHomeRowKey(
-    order: List<String>,
-    key: String,
-    direction: Int,
-    isShown: (String) -> Boolean,
-): List<String> {
-    val from = order.indexOf(key)
-    if (from < 0) return order
-    val to = when {
-        direction == 0 -> 0
-        direction < 0 -> (from - 1 downTo 0).firstOrNull { isShown(order[it]) }
-        else -> (from + 1..order.lastIndex).firstOrNull { isShown(order[it]) }
-    } ?: return order
-    return order.toMutableList().apply { add(to, removeAt(from)) }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -171,16 +152,16 @@ internal fun HomeRowOptionsDialog(
     onDismiss: () -> Unit,
     onOpenAll: () -> Unit,
     onHide: () -> Unit,
-    onMove: (direction: Int) -> Unit,
+    onToTop: () -> Unit,
+    onArrange: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     NuvioDialog(onDismiss = onDismiss, title = title) {
         RowOption(stringResource(R.string.home_row_open_all), Modifier.focusRequester(first), onOpenAll)
         RowOption(stringResource(R.string.home_row_hide), onClick = onHide)
-        RowOption(stringResource(R.string.home_row_to_top)) { onMove(0) }
-        RowOption(stringResource(R.string.home_row_up)) { onMove(-1) }
-        RowOption(stringResource(R.string.home_row_down)) { onMove(1) }
+        RowOption(stringResource(R.string.home_row_to_top), onClick = onToTop)
+        RowOption(stringResource(R.string.home_row_arrange), onClick = onArrange)
     }
 }
 

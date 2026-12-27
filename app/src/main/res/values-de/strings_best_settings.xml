@@ -42,4 +42,6 @@
     <string name="best_setting_live_large_buffer">Live TV: weiter vorausladen</string>
     <string name="best_setting_trailers">Trailer auf der Startseite</string>
     <string name="best_setting_blur">Unscharfer Menühintergrund</string>
+    <string name="home_row_arrange">Startseite ordnen …</string>
+    <string name="home_row_hold_hint">OK halten: alles öffnen, ordnen, ausblenden</string>
 </resources>

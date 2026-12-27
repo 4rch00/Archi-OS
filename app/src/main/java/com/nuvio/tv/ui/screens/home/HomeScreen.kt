@@ -110,6 +110,7 @@ fun HomeScreen(
     },
     onContinueWatchingStartFromBeginning: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
+    onNavigateToCatalogOrder: () -> Unit = {},
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit = {}
@@ -637,7 +638,6 @@ fun HomeScreen(
 
     rowOptionsTarget?.let { row ->
         val editor = remember(context) { HomeRowEditor(context) }
-        val shownRows by viewModel.modernHomePresentation.collectAsState()
         fun run(action: suspend () -> Unit) {
             rowOptionsTarget = null
             hostScope.launch { action() }
@@ -650,9 +650,13 @@ fun HomeScreen(
                 rowActions.openAll(row)
             },
             onHide = { run { editor.hide(row) } },
-            onMove = { direction ->
+            onToTop = {
                 val order = synchronized(viewModel.catalogStateLock) { viewModel.catalogOrder.toList() }
-                run { editor.move(row, direction, order, shownRows.rows.list) }
+                run { editor.moveToTop(row, order) }
+            },
+            onArrange = {
+                rowOptionsTarget = null
+                onNavigateToCatalogOrder()
             },
         )
     }

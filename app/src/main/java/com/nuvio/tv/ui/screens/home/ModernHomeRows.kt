@@ -577,6 +577,13 @@ internal fun ModernRowSection(
                 style = rowTitleStyle.copy(textDirection = rowTitle.contentTextDirection()),
                 color = textColor
             )
+            if (rowHasFocus && LocalHomeRowActions.current != null && row.opensCatalog()) {
+                Text(
+                    text = "  ›  " + stringResource(R.string.home_row_hold_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NuvioTheme.colors.TextTertiary
+                )
+            }
             // Live TV fork: "Live TV ▲" hint when this is the top row.
             com.nuvio.tv.livetv.home.LiveTvHomeHint()
         }

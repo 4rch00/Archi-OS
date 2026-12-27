@@ -721,6 +721,7 @@ private fun PlaybackNavHost(
                         createContinueWatchingRoute(item, manualSelection = true)
                     )
                 },
+                onNavigateToCatalogOrder = { navController.navigate(Screen.CatalogOrder.route) },
                 onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
                     navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
                 },

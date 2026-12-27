@@ -526,19 +526,11 @@ private fun RatingOrderRow(
                         )
                     } else {
                         ButtonDefaults.colors(
-                            containerColor = if (flat) {
-                                NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.7f)
-                            } else {
-                                NuvioTheme.colors.BackgroundCard
-                            },
+                            containerColor = NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.7f),
                             contentColor = NuvioTheme.colors.TextSecondary.copy(alpha = contentAlpha),
                             focusedContainerColor = NuvioTheme.colors.FocusBackground,
                             focusedContentColor = NuvioTheme.colors.Primary,
-                            disabledContainerColor = if (flat) {
-                                NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.25f)
-                            } else {
-                                NuvioTheme.colors.BackgroundCard.copy(alpha = 0.4f)
-                            },
+                            disabledContainerColor = NuvioTheme.colors.BackgroundElevated.copy(alpha = 0.25f),
                             disabledContentColor = NuvioTheme.colors.TextTertiary.copy(alpha = 0.4f)
                         )
                     },

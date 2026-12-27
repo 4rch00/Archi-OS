@@ -305,6 +305,7 @@ private val advancedEntries = listOf(
 )
 
 private fun categoryKeywords(category: SettingsCategory): String = when (category) {
+    SettingsCategory.RECOMMENDED -> "best recommended settings preset simple einfach beste vorlage"
     SettingsCategory.ACCOUNT -> "account sign in login qr nuvio sync"
     SettingsCategory.PROFILES -> "profile profiles pin kids avatar"
     SettingsCategory.WATCH_PARTY -> "watch party together"

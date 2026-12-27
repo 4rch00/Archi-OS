@@ -245,7 +245,7 @@ private fun CatalogOrderHeader(
     Column(modifier = Modifier.fillMaxWidth()) {
     Text(
         text = stringResource(R.string.catalog_order_title),
-        style = MaterialTheme.typography.headlineLarge,
+        style = MaterialTheme.typography.headlineSmall,
         color = NuvioTheme.colors.TextPrimary,
     )
     Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
@@ -351,7 +351,7 @@ private fun CatalogOrderCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(horizontal = NuvioTheme.spacing.lg, vertical = NuvioTheme.spacing.sm),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -371,7 +371,7 @@ private fun CatalogOrderCard(
                     }
                     Text(
                         text = if (typeName.isBlank()) item.catalogName else "${item.catalogName} - $typeName",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         color = if (item.isDisabled) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextPrimary
                     )
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))

@@ -97,7 +97,7 @@ internal val SettingsSecondaryCardRadius = NuvioComponents.tokens.settings.secon
 private val SettingsRailRowHeight = 40.dp
 
 internal val SettingsRowShape = RoundedCornerShape(12.dp)
-private val SettingsGroupShape = RoundedCornerShape(16.dp)
+internal val SettingsGroupShape = RoundedCornerShape(16.dp)
 
 /** Height of a settings row: one line, easy to read from the sofa, many of them on a screen. */
 internal val SettingsRowHeight = 46.dp

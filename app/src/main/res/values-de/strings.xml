@@ -1133,8 +1133,8 @@
     <string name="addon_pending_collections_replace">%1$d Sammlung(en) werden bisherige Sammlungen ersetzen</string>
 
     <!-- Katalogbestellungsbildschirm -->
-    <string name="catalog_order_title">Kataloge auf der Startseite neu anordnen</string>
-    <string name="catalog_order_subtitle">Hiermit wird die Reihenfolge der Katalogzeilen auf der Startseite (klassisch + modern + Raster) gesteuert. </string>
+    <string name="catalog_order_title">Startseite ordnen</string>
+    <string name="catalog_order_subtitle">Schalter: Reihe zeigen oder ausblenden. Rechtes Symbol: anwählen, dann rauf und runter.</string>
     <string name="catalog_order_follow_addons">Add-On Reihenfolge berücksichtigen</string>
     <string name="catalog_order_follow_addons_desc">Kataloge folgen Add-On Reihenfolge. Sammlungen können weiterhin zwischen Add-Ons bewegt werden.</string>
     <string name="catalog_order_empty">Es sind noch keine Home-Kataloge verfügbar.</string>
@@ -4021,9 +4021,7 @@
     <string name="home_row_open_all">Ganzen Katalog öffnen</string>
     <string name="home_row_hide">Ausblenden</string>
     <string name="home_row_to_top">Ganz nach oben</string>
-    <string name="home_row_up">Nach oben</string>
-    <string name="home_row_down">Nach unten</string>
-    <string name="home_row_hidden">„%1$s“ ist ausgeblendet. In den Einstellungen unter „Kataloge auf der Startseite neu anordnen“ holst du die Reihe zurück.</string>
+    <string name="home_row_hidden">„%1$s“ ist ausgeblendet. Unter „Startseite ordnen“ holst du die Reihe zurück.</string>
     <string name="addon_install_success_rows">%1$s ist dabei. %2$d von %3$d Reihen stehen auf der Startseite.</string>
     <string name="playback_engine_vlc_desc_download">Braucht die Erweiterung für VLC (etwa 20 MB).</string>
     <string name="playback_engine_vlc_not_installed_fallback">Der VLC-Player ist nicht installiert. Stattdessen läuft ExoPlayer.</string>
