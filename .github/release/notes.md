@@ -5,7 +5,12 @@ Quieter, tidier, and everyone keeps their own place. This version cleans up the 
 - If the account is yours alone, switch on "Share watch progress" in the server's settings and your place is kept in step with your other Jellyfin apps.
 - Films and episodes on your server stand among the sources of every matching title, as before.
 
+### Favorites
+- **Every profile really has its own.** Until now a new profile started with a copy of the first one's favorites, so it looked as if everybody shared one list. New profiles now start empty.
+- Does a profile still show somebody else's channels? On Windows open "Edit favorites" and press "Remove all". An empty profile can take over the first one's list there with one click.
+
 ### Live TV
+- **One field for every source:** paste the link or the whole message from your provider, and the app finds out by itself what it is (Windows and phone).
 - **New guide on Windows:** what is on now stands on the left, a running programme fills up as it goes on and says how many minutes are left, and each channel is one calm row.
 - **Movies and series only if you want them:** when you add a provider that has them, you are asked once.
 - **Sound and subtitles on the TV** are a slim bar now, like in movies and series.

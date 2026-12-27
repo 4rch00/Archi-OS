@@ -200,10 +200,10 @@ internal object LiveTvSyncLocal {
         // The default sort rides along as the TVs' "vod_default_sort" too (its values are the same).
         out[KEY_VOD_DEFAULT_SORT] = keepIfSame(shadow, KEY_VOD_DEFAULT_SORT, strEntry(settings.vodDefaultSort))
 
-        // Favourites in the TVs' form (the first profile's list). An empty list here passes the
-        // shared one through, like the group order: it never clears the TVs' favourites.
+        // Favourites in the TVs' form (the first profile's list). A computer that never had a list
+        // passes the shared one through; only one emptied on purpose clears the TVs' favourites.
         val tvFavorites = IptvTvFavorites.load(1)
-        if (tvFavorites.isNotEmpty()) {
+        if (tvFavorites.isNotEmpty() || IptvTvFavorites.isSaved(1)) {
             out[KEY_FAVORITES] = keepIfSame(shadow, KEY_FAVORITES, strEntry(JsonArray(tvFavorites.map(::JsonPrimitive)).toString()))
         } else {
             shadow?.get(KEY_FAVORITES)?.let { out[KEY_FAVORITES] = it }

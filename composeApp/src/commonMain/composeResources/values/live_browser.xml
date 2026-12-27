@@ -24,4 +24,21 @@
     <string name="browser_unstar">Remove from favourites</string>
     <string name="browser_back">Back</string>
     <string name="browser_update">Update %1$s</string>
+    <string name="favorites_hint">Click a channel to add or remove it, Shift+click for everything in between, + for a whole group.</string>
+    <string name="favorites_hint_right">On the right: click to mark, Ctrl or Shift+click for several, then drag ≡ to move them together.</string>
+    <string name="favorites_groups">Groups</string>
+    <string name="favorites_add_all">Add all %1$d</string>
+    <string name="favorites_remove_these">Remove these</string>
+    <string name="favorites_remove_all">Remove all</string>
+    <string name="favorites_yours">Your favourites · %1$d</string>
+    <string name="favorites_marked">%1$d marked</string>
+    <string name="favorites_to_top">To the top</string>
+    <string name="favorites_to_end">To the end</string>
+    <string name="favorites_remove">Remove</string>
+    <string name="favorites_unmark">Unmark</string>
+    <string name="favorites_sort">Sort A–Z</string>
+    <string name="favorites_take_over">Take over from %1$s</string>
+    <string name="favorites_none">No favourites yet. Click channels in the middle to add them.</string>
+    <string name="favorites_group_in">Add the whole group</string>
+    <string name="favorites_group_out">Remove the whole group</string>
 </resources>

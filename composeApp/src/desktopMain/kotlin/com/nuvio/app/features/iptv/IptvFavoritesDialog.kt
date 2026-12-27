@@ -65,6 +65,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 private val FavoriteRowHeight = 46.dp
 
@@ -82,6 +84,8 @@ internal fun IptvFavoritesDialog(
     groupNames: Map<String, String>,
     /** The favourites now, in their order. They can hold channels that [channels] hides. */
     current: List<LiveChannel>,
+    /** The first profile's name and favourites, for one that has none of its own yet. */
+    others: Pair<String, List<LiveChannel>>? = null,
     onDismiss: () -> Unit,
     onSave: (List<LiveChannel>) -> Unit,
 ) {
@@ -133,9 +137,9 @@ internal fun IptvFavoritesDialog(
             Column(Modifier.fillMaxSize().padding(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Edit favorites", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.browser_edit_favorites), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Click a channel to add or remove it, Shift+click for everything in between, + for a whole group.",
+                            stringResource(Res.string.favorites_hint),
                             fontSize = 11.5.sp,
                             color = IptvMuted,
                         )
@@ -144,7 +148,7 @@ internal fun IptvFavoritesDialog(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        placeholder = { Text("Search all channels", fontSize = 12.5.sp, color = IptvMuted) },
+                        placeholder = { Text(stringResource(Res.string.live_search_hint), fontSize = 12.5.sp, color = IptvMuted) },
                         textStyle = TextStyle(fontSize = 13.sp, color = IptvText),
                         modifier = Modifier.width(300.dp),
                     )
@@ -152,10 +156,10 @@ internal fun IptvFavoritesDialog(
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     // Groups
-                    Pane(Modifier.weight(0.8f), "Groups") { state ->
+                    Pane(Modifier.weight(0.8f), stringResource(Res.string.favorites_groups)) { state ->
                         LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
                             item {
-                                GroupRow("All channels", 0, group == null && query.isBlank()) { group = null; query = "" }
+                                GroupRow(stringResource(Res.string.live_all_channels), 0, group == null && query.isBlank()) { group = null; query = "" }
                             }
                             items(groups) { title ->
                                 val own = perGroup[title].orEmpty()
@@ -175,7 +179,7 @@ internal fun IptvFavoritesDialog(
                     // Channels
                     Pane(
                         Modifier.weight(1.3f),
-                        "${shown.size} channels",
+                        stringResource(Res.string.live_channel_count, shown.size),
                         state = channelState,
                         action = {
                             val missing = shown.count { it.key !in chosenKeys }
@@ -183,9 +187,9 @@ internal fun IptvFavoritesDialog(
                             if (group == null && query.isBlank()) {
                                 // Choose a group or search first.
                             } else if (missing > 0) {
-                                SmallAction("Add all $missing") { chosen = IptvFavoriteChoice.set(chosen, shown, true) }
+                                SmallAction(stringResource(Res.string.favorites_add_all, missing)) { chosen = IptvFavoriteChoice.set(chosen, shown, true) }
                             } else if (missing == 0 && shown.isNotEmpty()) {
-                                SmallAction("Remove all") { chosen = IptvFavoriteChoice.set(chosen, shown, false) }
+                                SmallAction(stringResource(Res.string.favorites_remove_these)) { chosen = IptvFavoriteChoice.set(chosen, shown, false) }
                             }
                         },
                     ) { state ->
@@ -198,25 +202,29 @@ internal fun IptvFavoritesDialog(
                                 ) { click(channel) }
                             }
                             if (shown.isEmpty()) {
-                                item { Hint(if (channels.isEmpty()) "The channels are still loading." else "No channel found.") }
+                                item { Hint(stringResource(if (channels.isEmpty()) Res.string.browser_loading else Res.string.browser_nothing_found)) }
                             }
                         }
                     }
                     // Your favourites
                     Pane(
                         Modifier.weight(1.1f),
-                        if (marked.isEmpty()) "Your favorites · ${chosen.size}" else "${marked.size} marked",
+                        if (marked.isEmpty()) stringResource(Res.string.favorites_yours, chosen.size) else stringResource(Res.string.favorites_marked, marked.size),
                         action = {
                             if (marked.isNotEmpty()) {
-                                SmallAction("To top") { chosen = IptvFavoriteChoice.moveBy(chosen, marked, -chosen.size) }
-                                SmallAction("To end") { chosen = IptvFavoriteChoice.moveBy(chosen, marked, chosen.size) }
-                                SmallAction("Remove") {
+                                SmallAction(stringResource(Res.string.favorites_to_top)) { chosen = IptvFavoriteChoice.moveBy(chosen, marked, -chosen.size) }
+                                SmallAction(stringResource(Res.string.favorites_to_end)) { chosen = IptvFavoriteChoice.moveBy(chosen, marked, chosen.size) }
+                                SmallAction(stringResource(Res.string.favorites_remove)) {
                                     chosen = chosen.filterNot { it.key in marked }
                                     marked = emptySet()
                                 }
-                                SmallAction("Unmark") { marked = emptySet() }
+                                SmallAction(stringResource(Res.string.favorites_unmark)) { marked = emptySet() }
                             } else if (chosen.size > 1) {
-                                SmallAction("Sort A–Z") { chosen = chosen.sortedBy { it.name.lowercase() } }
+                                SmallAction(stringResource(Res.string.favorites_sort)) { chosen = chosen.sortedBy { it.name.lowercase() } }
+                                // Nothing is lost before Save.
+                                SmallAction(stringResource(Res.string.favorites_remove_all)) { chosen = emptyList() }
+                            } else if (others != null && others.second.isNotEmpty()) {
+                                SmallAction(stringResource(Res.string.favorites_take_over, others.first)) { chosen = others.second }
                             }
                         },
                     ) { state ->
@@ -226,14 +234,14 @@ internal fun IptvFavoritesDialog(
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "On the right: click to mark, Ctrl or Shift+click for several, then drag ≡ to move them together.",
+                        stringResource(Res.string.favorites_hint_right),
                         fontSize = 11.5.sp,
                         color = IptvMuted,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onDismiss) { Text("Cancel", color = IptvMuted) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel), color = IptvMuted) }
                     TextButton(onClick = { onSave(chosen) }) {
-                        Text("Save", color = IptvText, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.action_save), color = IptvText, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -350,7 +358,7 @@ private fun ChosenList(
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.DragHandle, contentDescription = "Drag to move", tint = IptvMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.DragHandle, contentDescription = stringResource(Res.string.browser_drag), tint = IptvMuted, modifier = Modifier.size(18.dp))
                 }
                 ChannelLogo(channel.name, channel.logo, 28.dp)
                 Spacer(Modifier.width(9.dp))
@@ -365,7 +373,7 @@ private fun ChosenList(
                     onClick = { onChange(IptvFavoriteChoice.moveBy(chosen, setOf(channel.key), -chosen.size)) },
                     modifier = Modifier.size(30.dp),
                 ) {
-                    Icon(Icons.Filled.VerticalAlignTop, contentDescription = "Move to top", tint = IptvMuted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.VerticalAlignTop, contentDescription = stringResource(Res.string.favorites_to_top), tint = IptvMuted, modifier = Modifier.size(16.dp))
                 }
                 IconButton(
                     onClick = {
@@ -374,11 +382,11 @@ private fun ChosenList(
                     },
                     modifier = Modifier.size(30.dp),
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Remove", tint = IptvMuted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.favorites_remove), tint = IptvMuted, modifier = Modifier.size(16.dp))
                 }
             }
         }
-        if (chosen.isEmpty()) item { Hint("No favorites yet. Click channels in the middle to add them.") }
+        if (chosen.isEmpty()) item { Hint(stringResource(Res.string.favorites_none)) }
     }
 }
 
@@ -427,7 +435,7 @@ private fun GroupRow(
             IconButton(onClick = onWhole, modifier = Modifier.size(28.dp)) {
                 Icon(
                     if (complete) Icons.Filled.Remove else Icons.Filled.Add,
-                    contentDescription = if (complete) "Remove the whole group" else "Add the whole group",
+                    contentDescription = stringResource(if (complete) Res.string.favorites_group_out else Res.string.favorites_group_in),
                     tint = IptvMuted,
                     modifier = Modifier.size(17.dp),
                 )
@@ -441,7 +449,7 @@ private fun ChannelRow(channel: LiveChannel, group: String, chosen: Boolean, onC
     PickRow(chosen, 46, onClick) {
         Icon(
             if (chosen) Icons.Filled.Star else Icons.Filled.StarBorder,
-            contentDescription = if (chosen) "Chosen" else "Not chosen",
+            contentDescription = null,
             tint = if (chosen) IptvStar else IptvMuted,
             modifier = Modifier.size(20.dp),
         )

@@ -25,9 +25,12 @@ internal object IptvTvFavorites {
     fun load(profile: Int = IptvFavoriteLists.activeProfile): List<String> = runCatching {
         val f = path(profile)
         // First run with this feature: start from the favourites already in the synced setup.
-        if (!Files.isRegularFile(f)) LiveTvSyncLocal.sharedFavorites(profile).ifEmpty { if (profile > 1) load(1) else emptyList() }
+        if (!Files.isRegularFile(f)) LiveTvSyncLocal.sharedFavorites(profile)
         else json.parseToJsonElement(Files.readString(f)).jsonArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
     }.getOrDefault(emptyList())
+
+    /** Whether the list was ever kept here: an empty one was emptied on purpose. */
+    fun isSaved(profile: Int): Boolean = Files.isRegularFile(path(profile))
 
     fun save(keys: List<String>, profile: Int = IptvFavoriteLists.activeProfile) {
         runCatching {

@@ -284,9 +284,11 @@ fun runRecordingJob(title: String, block: suspend ((IptvRecordingExport.Progress
 }
 }
 // This computer's favourites, and the TVs' (synced, in their form; matched to channels below).
-var ownFavorites by remember {
+val profiles by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsState()
+// Another profile came: its own list, never the one shown until now.
+var ownFavorites by remember(profiles.activeProfile?.profileIndex) {
     mutableStateOf(IptvFavoritesStore.load()) }
-var tvFavorites by remember {
+var tvFavorites by remember(profiles.activeProfile?.profileIndex) {
     mutableStateOf(IptvTvFavorites.load()) }
 var settings by remember {
     mutableStateOf(IptvSettingsStore.load()) }
@@ -1556,9 +1558,15 @@ if (showFavoritesEditor) {
                 pickableByName[sameChannel(c)] ?: c
             }.distinctBy { it.key }
         },
+        others = profiles.profiles.takeIf { IptvFavoriteLists.activeProfile > 1 }?.firstOrNull { it.profileIndex == 1 }?.let { first ->
+            first.name to remember(pickable) {
+                (IptvTvFavorites.orderedMatches(guide.channels, IptvTvFavorites.load(1)) + IptvFavoritesStore.load(1)).mapNotNull(byKey::get).distinctBy(::sameChannel)
+            }
+        },
         onDismiss = { showFavoritesEditor = false },
         onSave = { chosen ->
-            saveFavoriteOrder(chosen.map { it.key })
+            // Emptied on purpose: then those of sources that are not loaded now go as well.
+            if (chosen.isEmpty() && favoriteOrder.any(byKey::containsKey)) saveFavorites(emptySet(), emptyList()) else saveFavoriteOrder(chosen.map { it.key })
             showFavoritesEditor = false
         },
     )

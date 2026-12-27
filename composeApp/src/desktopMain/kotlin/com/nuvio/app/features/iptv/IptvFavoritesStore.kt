@@ -70,13 +70,8 @@ internal object IptvFavoritesStore {
 
     fun load(profile: Int = IptvFavoriteLists.activeProfile): Set<String> = runCatching {
         val file = path(profile)
-        if (!Files.isRegularFile(file)) {
-            // A profile without a list yet starts with what everyone shared until now. One that
-            // already has its own on a TV starts with that instead (see IptvTvFavorites).
-            return if (profile <= 1 || com.nuvio.app.features.iptv.sync.LiveTvSyncLocal.sharedFavorites(profile).isNotEmpty() ||
-                profile in IptvFavoriteLists.savedProfiles()
-            ) emptySet() else load(1)
-        }
+        // A profile without a list yet starts with none: a copy of somebody else's looked as if all shared one.
+        if (!Files.isRegularFile(file)) return emptySet()
         json.parseToJsonElement(Files.readString(file)).jsonArray
             .mapNotNull { runCatching { it.jsonPrimitive.content }.getOrNull() }
             .filter { it.isNotBlank() }

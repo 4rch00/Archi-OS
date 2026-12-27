@@ -24,4 +24,21 @@
     <string name="browser_unstar">Aus den Favoriten nehmen</string>
     <string name="browser_back">Zurück</string>
     <string name="browser_update">%1$s aktualisieren</string>
+    <string name="favorites_hint">Klick nimmt einen Sender dazu oder heraus, Umschalt+Klick alles dazwischen, + eine ganze Gruppe.</string>
+    <string name="favorites_hint_right">Rechts: Klick markiert, mit Strg oder Umschalt mehrere. Dann an ≡ ziehen und alle zusammen verschieben.</string>
+    <string name="favorites_groups">Gruppen</string>
+    <string name="favorites_add_all">Alle %1$d dazu</string>
+    <string name="favorites_remove_these">Diese entfernen</string>
+    <string name="favorites_remove_all">Alle entfernen</string>
+    <string name="favorites_yours">Deine Favoriten · %1$d</string>
+    <string name="favorites_marked">%1$d markiert</string>
+    <string name="favorites_to_top">Nach oben</string>
+    <string name="favorites_to_end">Ans Ende</string>
+    <string name="favorites_remove">Entfernen</string>
+    <string name="favorites_unmark">Markierung weg</string>
+    <string name="favorites_sort">Nach A–Z</string>
+    <string name="favorites_take_over">Von %1$s übernehmen</string>
+    <string name="favorites_none">Noch keine Favoriten. Klick in der Mitte auf Sender, um sie dazuzunehmen.</string>
+    <string name="favorites_group_in">Ganze Gruppe dazu</string>
+    <string name="favorites_group_out">Ganze Gruppe heraus</string>
 </resources>

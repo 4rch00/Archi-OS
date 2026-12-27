@@ -29,20 +29,21 @@ class IptvFavoritesStoreTest {
     }
 
     @Test
-    fun aProfileStartsWithTheSharedListAndThenHasItsOwn() {
+    fun everyProfileStartsWithoutFavouritesAndHasItsOwn() {
         IptvFavoritesStore.save(linkedSetOf("pl:a", "pl:b"), 1)
         IptvTvFavorites.save(listOf("pl|a|A", "pl|b|B"), 1)
-        assertEquals(setOf("pl:a", "pl:b"), IptvFavoritesStore.load(2))
-        assertEquals(listOf("pl|a|A", "pl|b|B"), IptvTvFavorites.load(2))
+        assertEquals(emptySet(), IptvFavoritesStore.load(2))
+        assertEquals(emptyList(), IptvTvFavorites.load(2))
 
         IptvFavoritesStore.save(setOf("pl:c"), 2)
         IptvTvFavorites.save(listOf("pl|c|C"), 2)
         assertEquals(setOf("pl:c"), IptvFavoritesStore.load(2))
         assertEquals(setOf("pl:a", "pl:b"), IptvFavoritesStore.load(1))
-        assertEquals(listOf("pl|a|A", "pl|b|B"), IptvTvFavorites.load(3))
+        assertEquals(emptyList(), IptvTvFavorites.load(3))
         assertEquals(listOf(2), IptvFavoriteLists.savedProfiles())
 
         IptvFavoriteLists.deleteOtherProfiles()
-        assertEquals(listOf("pl|a|A", "pl|b|B"), IptvTvFavorites.load(2))
+        assertEquals(emptyList(), IptvTvFavorites.load(2))
+        assertEquals(listOf("pl|a|A", "pl|b|B"), IptvTvFavorites.load(1))
     }
 }
