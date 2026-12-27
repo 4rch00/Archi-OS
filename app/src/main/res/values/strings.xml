@@ -909,7 +909,7 @@
     <string name="playback_auto_switch_internal_player_on_error_sub">If stream startup fails, switch between ExoPlayer and libmpv automatically.</string>
     <string name="playback_auto_switch_internal_player_blocked_by_fallback">Turn off fallback to next matching source to use this.</string>
     <string name="autoplay_fallback_next_source">Fallback to next matching source on failure</string>
-    <string name="autoplay_fallback_next_source_sub">If the auto-selected source fails or does not start in time, quietly try the next matching sources.</string>
+    <string name="autoplay_fallback_next_source_sub">If a source fails, the next best one plays. After one you picked yourself, one of the same resolution comes first and you are told.</string>
     <string name="autoplay_fallback_max_sources">Sources to try on failure</string>
     <string name="autoplay_fallback_max_sources_sub">How many more matching sources to try before showing the error.</string>
     <string name="autoplay_fallback_startup_timeout">Time for a source to start</string>

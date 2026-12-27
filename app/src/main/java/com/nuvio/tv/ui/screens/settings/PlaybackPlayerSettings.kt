@@ -87,7 +87,7 @@ internal fun PlaybackPlayerSection(
     }
     // Excludes falling back to the next source: both react to the same failure. Only the switch
     // that is off is locked, so both stay reachable if both ended up on.
-    val blockedBySourceFallback = settings.streamAutoPlayFallbackActive && !settings.autoSwitchInternalPlayerOnError
+    val blockedBySourceFallback = settings.sourceFallbackEnabled && !settings.autoSwitchInternalPlayerOnError
     SettingsToggleRow(
         title = stringResource(R.string.playback_auto_switch_internal_player_on_error),
         subtitle = stringResource(

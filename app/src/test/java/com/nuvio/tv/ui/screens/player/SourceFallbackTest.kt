@@ -60,7 +60,9 @@ class SourceFallbackTest {
 
         assertTrue(enabled.streamAutoPlayFallbackActive)
         assertFalse(enabled.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL).streamAutoPlayFallbackActive)
+        assertTrue(enabled.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL).sourceFallbackEnabled)
         assertFalse(enabled.copy(playerPreference = PlayerPreference.EXTERNAL).streamAutoPlayFallbackActive)
+        assertFalse(enabled.copy(playerPreference = PlayerPreference.EXTERNAL).sourceFallbackEnabled)
         assertFalse(enabled.copy(streamAutoPlayFallbackOnFailure = false).streamAutoPlayFallbackActive)
     }
 
@@ -90,18 +92,32 @@ class SourceFallbackTest {
         assertEquals(candidates[2], next(candidates, settings = regexSettings))
     }
 
+    @Test
+    fun afterASourcePickedByHandComesOneOfTheSameResolution() {
+        val manual = settings.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL)
+        val uhd = stream(name = "Film 2160p", url = "https://example.com/uhd.mkv")
+        val hd = stream(name = "Film 1080p", url = "https://example.com/hd.mkv")
+
+        assertEquals(hd, next(listOf(uhd, hd), settings = manual, likeResolution = 1080))
+        assertEquals(uhd, next(listOf(uhd), settings = manual, likeResolution = 1080))
+        assertEquals(2160, stream(name = "Film 4K").resolutionInText())
+        assertNull(stream(name = "Film").resolutionInText())
+    }
+
     private fun next(
         streams: List<Stream>,
         settings: PlayerSettings = this.settings,
         triedKeys: Set<String> = emptySet(),
-        failedInfoHash: String? = null
+        failedInfoHash: String? = null,
+        likeResolution: Int? = null
     ) = nextSourceFallbackCandidate(
         streams = streams,
         settings = settings,
         installedAddonNames = setOf("Test"),
         triedKeys = triedKeys,
         failedAddonName = "Test",
-        failedInfoHash = failedInfoHash
+        failedInfoHash = failedInfoHash,
+        likeResolution = likeResolution
     )
 
     private companion object {

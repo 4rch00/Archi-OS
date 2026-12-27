@@ -44,4 +44,5 @@
     <string name="best_setting_blur">Blurred menu background</string>
     <string name="home_row_arrange">Arrange the start page …</string>
     <string name="home_row_hold_hint">Hold OK: open all, arrange, hide</string>
+    <string name="source_failed_next_one">That source did not work. Now playing the next one from %1$s.</string>
 </resources>

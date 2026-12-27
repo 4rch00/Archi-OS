@@ -2648,8 +2648,8 @@
     <string name="skip_movie_credits">Abspann überspringen</string>
     <string name="skip_to_post_credits">Zu den Szenen nach dem Abspann</string>
     <string name="playback_auto_switch_internal_player_blocked_by_fallback">Schalte „Nächste passende Quelle“ aus, um das zu nutzen.</string>
-    <string name="autoplay_fallback_next_source">Bei Fehler auf nächste passende Quelle zurückgreifen</string>
-    <string name="autoplay_fallback_next_source_sub">Wenn die automatisch ausgewählte Quelle fehlschlägt oder nicht rechtzeitig startet, werden im Hintergrund die nächsten passenden Quellen versucht.</string>
+    <string name="autoplay_fallback_next_source">Nächste Quelle, wenn eine nicht geht</string>
+    <string name="autoplay_fallback_next_source_sub">Geht eine Quelle nicht, läuft die nächstbeste. Hast du sie selbst gewählt, kommt zuerst eine mit gleicher Auflösung, und du bekommst Bescheid.</string>
     <string name="autoplay_fallback_max_sources">Quellen bei Fehler versuchen</string>
     <string name="autoplay_fallback_max_sources_sub">Wie viele weitere passende Quellen versucht werden, bevor der Fehler angezeigt wird.</string>
     <string name="autoplay_fallback_startup_timeout">Zeit bis zum Start einer Quelle</string>

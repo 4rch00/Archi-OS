@@ -44,4 +44,5 @@
     <string name="best_setting_blur">Unscharfer Menühintergrund</string>
     <string name="home_row_arrange">Startseite ordnen …</string>
     <string name="home_row_hold_hint">OK halten: alles öffnen, ordnen, ausblenden</string>
+    <string name="source_failed_next_one">Diese Quelle ging nicht. Jetzt läuft die nächste von %1$s.</string>
 </resources>
