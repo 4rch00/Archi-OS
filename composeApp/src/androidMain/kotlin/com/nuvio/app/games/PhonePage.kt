@@ -16,7 +16,7 @@ html,body{height:100%}html{background:#0b0a08}body::before{content:"";position:f
 padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;min-height:28px}
 header span:last-child{color:#a0a0a8;font-variant-numeric:tabular-nums}
-#bar{height:6px;border-radius:9px;background:#26262a;overflow:hidden;margin:12px 0 4px;visibility:hidden}#bar i{display:block;height:100%;width:100%;background:#ffc857;border-radius:9px;transform-origin:left;will-change:transform}#bar.hot i{background:#ff5d5d}
+#bar{flex:none;height:6px;border-radius:9px;background:#26262a;overflow:hidden;margin:12px 0 4px;visibility:hidden}#bar i{display:block;height:100%;width:100%;background:#ffc857;border-radius:9px;transform-origin:left;will-change:transform}#bar.hot i{background:#ff5d5d}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
 h1{font-size:27px;margin:0;line-height:1.2;text-wrap:balance}h2{font-size:21px;margin:8px 0;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}p{color:#a0a0a8;margin:0;font-size:16px;line-height:1.45}
 input{user-select:text;-webkit-user-select:text;font:inherit;font-size:20px;padding:16px;border-radius:14px;border:1px solid #3a3a40;background:#17171a;color:#fff;text-align:center;width:100%}
