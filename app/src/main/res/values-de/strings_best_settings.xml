@@ -45,4 +45,8 @@
     <string name="home_row_arrange">Startseite ordnen …</string>
     <string name="home_row_hold_hint">OK halten: alles öffnen, ordnen, ausblenden</string>
     <string name="source_failed_next_one">Diese Quelle ging nicht. Jetzt läuft die nächste von %1$s.</string>
+    <string name="settings_keys_toggle">OK: an oder aus</string>
+    <string name="settings_keys_open">OK: öffnen</string>
+    <string name="settings_keys_slider">◀ ▶ ändern</string>
+    <string name="settings_keys_back">Zurück: Bereiche</string>
 </resources>

@@ -123,11 +123,17 @@ internal fun settingsFocusFillColor(): Color = NuvioTheme.colors.TextPrimary.cop
 @androidx.compose.runtime.ReadOnlyComposable
 internal fun settingsHeaderInset(): Dp = NuvioTheme.spacing.md
 
+/** [filled]: the highlighted row is one solid light bar with dark text, easy to spot from the sofa. */
 @Composable
-internal fun settingsRowColors(): CardColors = CardDefaults.colors(
+internal fun settingsRowColors(filled: Boolean = false): CardColors = CardDefaults.colors(
     containerColor = Color.Transparent,
-    focusedContainerColor = settingsFocusFillColor()
+    focusedContainerColor = if (filled) NuvioTheme.colors.TextPrimary else settingsFocusFillColor()
 )
+
+/** Text and signs on a row: dark on the solid bar of the highlighted one. */
+@Composable
+internal fun settingsInk(focused: Boolean, otherwise: Color = NuvioTheme.colors.TextPrimary): Color =
+    if (focused) NuvioTheme.colors.Background else otherwise
 
 @Composable
 internal fun settingsRowBorder(): CardBorder = CardDefaults.border(border = Border.None, focusedBorder = Border.None)
@@ -146,7 +152,7 @@ private fun SettingsRowLeadingIcon(
     Icon(
         imageVector = icon,
         contentDescription = null,
-        tint = (if (focused && enabled) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary)
+        tint = settingsInk(focused && enabled, NuvioTheme.colors.TextSecondary)
             .copy(alpha = contentAlpha),
         modifier = Modifier
             .size(NuvioTheme.spacing.xl)
@@ -235,7 +241,7 @@ internal fun SettingsRailButton(
                 role = Role.Tab
                 this.selected = isSelected
             },
-        colors = settingsRowColors(),
+        colors = settingsRowColors(filled = true),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -274,14 +280,14 @@ internal fun SettingsRailButton(
                             modifier = Modifier.size(18.dp),
                             contentScale = ContentScale.Fit,
                             colorFilter = ColorFilter.tint(
-                                if (isSelected || isFocused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary
+                                settingsInk(isFocused, if (isSelected) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary)
                             )
                         )
                     } else if (icon != null) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = if (isSelected || isFocused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
+                            tint = settingsInk(isFocused, if (isSelected) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -297,7 +303,7 @@ internal fun SettingsRailButton(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = if (isSelected || isFocused) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        color = if (isSelected || isFocused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
+                        color = settingsInk(isFocused, if (isSelected) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary),
                     )
                 }
             }
@@ -377,16 +383,31 @@ internal fun SettingsGroupCard(
  */
 internal class SettingsExplanation(val owner: android.view.View) {
     var text by mutableStateOf<String?>(null)
+    /** What the buttons do on this row. */
+    var keys by mutableStateOf<String?>(null)
+    /** The row that wrote these last: only it may take them away. */
+    var row: Any? = null
 }
 
 internal val LocalSettingsExplanation = androidx.compose.runtime.staticCompositionLocalOf<SettingsExplanation?> { null }
 
 /** Hands [text] to the place for explanations while the row is highlighted. False: the row shows it itself. */
 @Composable
-internal fun explainedBelow(focused: Boolean, text: String?): Boolean {
+internal fun explainedBelow(focused: Boolean, text: String?, keys: String): Boolean {
     val view = androidx.compose.ui.platform.LocalView.current
     val place = LocalSettingsExplanation.current?.takeIf { it.owner === view } ?: return false
-    LaunchedEffect(focused, text) { if (focused) place.text = text else if (place.text == text) place.text = null }
+    val row = remember { Any() }
+    LaunchedEffect(focused, text) {
+        if (focused) {
+            place.row = row
+            place.text = text
+            place.keys = keys
+        } else if (place.row === row) {
+            place.row = null
+            place.text = null
+            place.keys = null
+        }
+    }
     return true
 }
 
@@ -399,17 +420,27 @@ internal fun SettingsExplained(modifier: Modifier = Modifier, content: @Composab
         androidx.compose.runtime.CompositionLocalProvider(LocalSettingsExplanation provides place) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f), content = content)
         }
-        Box(
+        Row(
             modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = NuvioTheme.spacing.lg),
-            contentAlignment = Alignment.CenterStart
+            horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xl),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = place.text.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = NuvioTheme.colors.TextSecondary,
                 maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            place.keys?.let { keys ->
+                Text(
+                    text = keys + "  ·  " + stringResource(R.string.settings_keys_back),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NuvioTheme.colors.TextTertiary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -429,7 +460,7 @@ internal fun SettingsToggleRow(
 ) {
     val contentAlpha = if (enabled) 1f else 0.4f
     var isFocused by remember { mutableStateOf(false) }
-    val explained = explainedBelow(isFocused, subtitle)
+    val explained = explainedBelow(isFocused, subtitle, stringResource(R.string.settings_keys_toggle))
 
     Card(
         onClick = {
@@ -451,7 +482,7 @@ internal fun SettingsToggleRow(
                     if (nowFocused) onFocused()
                 }
             },
-        colors = settingsRowColors(),
+        colors = settingsRowColors(filled = true),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -468,7 +499,7 @@ internal fun SettingsToggleRow(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
+                        color = settingsInk(isFocused).copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -478,7 +509,7 @@ internal fun SettingsToggleRow(
                         Icon(
                             imageVector = titleTrailingIcon,
                             contentDescription = null,
-                            tint = titleTrailingIconTint.copy(alpha = contentAlpha),
+                            tint = settingsInk(isFocused, titleTrailingIconTint).copy(alpha = contentAlpha),
                             modifier = Modifier.size(NuvioTheme.spacing.lg)
                         )
                     }
@@ -488,7 +519,7 @@ internal fun SettingsToggleRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = NuvioTheme.colors.TextSecondary.copy(alpha = contentAlpha),
+                        color = settingsInk(isFocused, NuvioTheme.colors.TextSecondary).copy(alpha = contentAlpha),
                         maxLines = if (expandSubtitleOnFocus && isFocused) 8 else 3,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -497,7 +528,8 @@ internal fun SettingsToggleRow(
             Spacer(modifier = Modifier.width(NuvioTheme.spacing.md))
             SettingsTogglePill(
                 checked = checked,
-                enabled = enabled
+                enabled = enabled,
+                focused = isFocused
             )
         }
     }
@@ -525,7 +557,7 @@ internal fun SettingsActionRow(
     val contentAlpha = if (enabled) 1f else 0.4f
     var isFocused by remember { mutableStateOf(false) }
     // Without a value of its own a row often says how things stand in its second line: that stays.
-    val explained = explainedBelow(isFocused, subtitle) && !value.isNullOrBlank()
+    val explained = explainedBelow(isFocused, subtitle, stringResource(R.string.settings_keys_open)) && !value.isNullOrBlank()
 
     Card(
         onClick = { if (enabled) onClick() },
@@ -543,7 +575,7 @@ internal fun SettingsActionRow(
                     if (nowFocused) onFocused()
                 }
             },
-        colors = settingsRowColors(),
+        colors = settingsRowColors(filled = true),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -584,7 +616,7 @@ internal fun SettingsActionRow(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
+                        color = settingsInk(isFocused).copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -594,7 +626,7 @@ internal fun SettingsActionRow(
                         Icon(
                             imageVector = titleTrailingIcon,
                             contentDescription = null,
-                            tint = titleTrailingIconTint.copy(alpha = contentAlpha),
+                            tint = settingsInk(isFocused, titleTrailingIconTint).copy(alpha = contentAlpha),
                             modifier = Modifier.size(NuvioTheme.spacing.lg)
                         )
                     }
@@ -604,7 +636,7 @@ internal fun SettingsActionRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = NuvioTheme.colors.TextSecondary.copy(alpha = contentAlpha),
+                        color = settingsInk(isFocused, NuvioTheme.colors.TextSecondary).copy(alpha = contentAlpha),
                         maxLines = if (LocalSettingsExplanation.current != null) 1 else 3,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -616,7 +648,7 @@ internal fun SettingsActionRow(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.labelLarge,
-                    color = valueColor.copy(alpha = contentAlpha),
+                    color = settingsInk(isFocused, valueColor).copy(alpha = contentAlpha),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 260.dp)
@@ -627,7 +659,7 @@ internal fun SettingsActionRow(
             Icon(
                 imageVector = trailingIcon,
                 contentDescription = null,
-                tint = NuvioTheme.colors.TextTertiary.copy(alpha = contentAlpha),
+                tint = settingsInk(isFocused, NuvioTheme.colors.TextTertiary).copy(alpha = contentAlpha),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -963,12 +995,14 @@ internal fun SettingsChoiceChip(
 @Composable
 internal fun SettingsTogglePill(
     checked: Boolean,
-    enabled: Boolean
+    enabled: Boolean,
+    focused: Boolean = false
 ) {
     val alpha = if (enabled) 1f else 0.35f
-    val trackColor = if (checked) NuvioTheme.colors.Secondary.copy(alpha = 0.9f * alpha)
+    val trackColor = if (focused) NuvioTheme.colors.Background.copy(alpha = if (checked) alpha else 0.3f * alpha)
+    else if (checked) NuvioTheme.colors.Secondary.copy(alpha = 0.9f * alpha)
     else NuvioTheme.colors.Border.copy(alpha = alpha)
-    val knobColor = if (checked) {
+    val knobColor = if (checked && !focused) {
         NuvioTheme.colors.OnSecondary.copy(alpha = alpha)
     } else {
         Color.White.copy(alpha = alpha)

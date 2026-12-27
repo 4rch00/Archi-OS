@@ -160,7 +160,7 @@ private fun SliderSettingsItemLayout(
     var isFocused by remember { mutableStateOf(false) }
     val contentAlpha = if (enabled) 1f else 0.4f
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val explained = explainedBelow(isFocused, subtitle)
+    val explained = explainedBelow(isFocused, subtitle, stringResource(R.string.settings_keys_slider))
 
     Card(
         onClick = { },
@@ -195,7 +195,7 @@ private fun SliderSettingsItemLayout(
                     true
                 }
             },
-        colors = settingsRowColors(),
+        colors = settingsRowColors(filled = true),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(shape = SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -213,7 +213,7 @@ private fun SliderSettingsItemLayout(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
+                        color = settingsInk(isFocused).copy(alpha = contentAlpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -222,7 +222,7 @@ private fun SliderSettingsItemLayout(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = NuvioTheme.colors.TextSecondary.copy(alpha = contentAlpha),
+                            color = settingsInk(isFocused, NuvioTheme.colors.TextSecondary).copy(alpha = contentAlpha),
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -234,7 +234,7 @@ private fun SliderSettingsItemLayout(
                 Text(
                     text = valueText.keepLtr(),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = NuvioTheme.colors.Primary.copy(alpha = contentAlpha)
+                    color = settingsInk(isFocused, NuvioTheme.colors.Primary).copy(alpha = contentAlpha)
                 )
             }
 
@@ -258,14 +258,14 @@ private fun SliderSettingsItemLayout(
                         .weight(1f)
                         .height(NuvioTheme.spacing.xs)
                         .clip(RoundedCornerShape(NuvioTheme.radii.xs))
-                        .background(NuvioTheme.colors.BackgroundElevated)
+                        .background(settingsInk(isFocused, NuvioTheme.colors.TextPrimary).copy(alpha = 0.16f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
                             .height(NuvioTheme.spacing.xs)
                             .clip(RoundedCornerShape(NuvioTheme.radii.xs))
-                            .background(NuvioTheme.colors.Primary.copy(alpha = contentAlpha))
+                            .background(settingsInk(isFocused, NuvioTheme.colors.Primary).copy(alpha = contentAlpha))
                     )
                 }
 
@@ -347,7 +347,7 @@ internal fun ColorSettingsItem(
                     if (nowFocused) onFocused()
                 }
             },
-        colors = settingsRowColors(),
+        colors = settingsRowColors(filled = true),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(shape = SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
@@ -362,7 +362,7 @@ internal fun ColorSettingsItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
-                color = NuvioTheme.colors.TextPrimary.copy(alpha = contentAlpha),
+                color = settingsInk(isFocused).copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
