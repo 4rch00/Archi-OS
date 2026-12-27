@@ -264,6 +264,7 @@ private fun AuthQrBrandPanel(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
+        com.nuvio.tv.ui.components.AlucardAwake(Modifier.padding(bottom = 18.dp))
         BrandWordmark(
             contentDescription = stringResource(R.string.cd_nuvio),
             modifier = Modifier.height(60.dp),

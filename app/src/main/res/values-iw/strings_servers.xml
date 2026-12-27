@@ -20,9 +20,6 @@
     <string name="servers_enabled">מופעל</string>
     <string name="servers_enabled_description">הצגת שרת זה במסך הבית, בחיפוש ובתוצאות המקורות.</string>
     <string name="servers_catalog_metadata">שימוש במטא-דאטה של התוספים</string>
-    <string name="servers_catalog_metadata_description">כותרות נפתחות עם הפרטים מהתוספים שלך ומסונכרנות כמו כל כותרת אחרת בקטלוג, כשההפעלה וסימוני הצפייה ממשיכים להישלח אל %1$s. ייתכן שחלק מהכותרות לא יותאמו או לא יופעלו אם התוספים שלך ממספרים או מזהים אותן בצורה שונה.</string>
-    <string name="servers_import_watch_state">ייבוא התקדמות צפייה</string>
-    <string name="servers_import_watch_state_description">הוספת כותרות שנצפות כעת ב-%1$s אל \"המשך בצפייה\", יחד עם סימוני הצפייה שלהן. ההפעלה ממשיכה מ-%1$s בכל מקרה.</string>
     <string name="servers_sign_in_again">התחברות מחדש</string>
     <string name="servers_remove">הסרת שרת</string>
     <string name="servers_remove_confirm_title">להסיר את השרת?</string>

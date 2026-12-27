@@ -78,7 +78,7 @@ class ServerPlayback internal constructor(
     fun session(url: String?): ServerPlaybackSession? = url?.let { synchronized(lock) { active[it] } }?.playback
 
     suspend fun resumeState(url: String?): ServerUserState? {
-        val current = url?.let { synchronized(lock) { active[it] } } ?: return null
+        val current = url?.let { synchronized(lock) { active[it] } }?.takeIf { it.session.connection.importWatchState } ?: return null
         return repository.callForPlayback(current.session) { provider, session ->
             provider.details(session, current.playback.target.item.itemId)
         }.userStates.firstOrNull()
@@ -148,7 +148,9 @@ class ServerPlayback internal constructor(
                 for (event in events) {
                     try {
                         val sent = withTimeoutOrNull(REPORT_TIMEOUT_MS) {
-                            repository.callForPlayback(session) { provider, session -> provider.report(session, playback, event) }
+                            repository.callForPlayback(session) { provider, session ->
+                                if (session.connection.importWatchState) provider.report(session, playback, event) else provider.keepOpen(session, playback, event)
+                            }
                         }
                         when {
                             sent == null -> Log.w(TAG, "Playback report ${event.type} for $label timed out")

@@ -20,9 +20,6 @@
     <string name="servers_enabled">Activé</string>
     <string name="servers_enabled_description">Afficher ce serveur dans l’accueil, la recherche et les résultats de flux.</string>
     <string name="servers_catalog_metadata">Utiliser les métadonnées des addons</string>
-    <string name="servers_catalog_metadata_description">Les titres s’ouvrent avec les détails de vos addons et se synchronisent comme n’importe quel autre titre de catalogue, la lecture et les marques «&#160;vu&#160;» étant toujours envoyées à %1$s. Certains titres peuvent ne pas correspondre ou ne pas se lire si vos addons les numérotent ou les identifient différemment.</string>
-    <string name="servers_import_watch_state">Importer la progression de visionnage</string>
-    <string name="servers_import_watch_state_description">Ajoutez les titres que vous regardez dans %1$s à Continuer à regarder, ainsi que ses marques «&#160;vu&#160;». La lecture reprend de toute façon depuis %1$s.</string>
     <string name="servers_sign_in_again">Se reconnecter</string>
     <string name="servers_remove">Supprimer le serveur</string>
     <string name="servers_remove_confirm_title">Supprimer ce serveur&#160;?</string>

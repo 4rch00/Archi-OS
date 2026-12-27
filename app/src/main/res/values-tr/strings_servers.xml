@@ -20,9 +20,6 @@
     <string name="servers_enabled">Etkin</string>
     <string name="servers_enabled_description">Bu sunucuyu Ana Sayfa\'da, aramada ve yayın sonuçlarında göster.</string>
     <string name="servers_catalog_metadata">Eklenti meta verilerini kullan</string>
-    <string name="servers_catalog_metadata_description">Başlıklar eklentilerinizin detaylarıyla açılır ve diğer katalog başlıkları gibi senkronize edilir; oynatma ve izlendi işaretleri yine %1$s servisine gönderilir. Eklentileriniz başlıkları farklı şekilde numaralandırır veya tanımlarsa bazı başlıklar eşleşmeyebilir veya oynatılmayabilir.</string>
-    <string name="servers_import_watch_state">İzleme ilerlemesini içe aktar</string>
-    <string name="servers_import_watch_state_description">%1$s servisinde izlediğiniz başlıkları, izlendi işaretleriyle birlikte İzlemeye Devam Et\'e ekleyin. Oynatma her iki durumda da %1$s üzerinden devam eder.</string>
     <string name="servers_sign_in_again">Yeniden giriş yap</string>
     <string name="servers_remove">Sunucuyu kaldır</string>
     <string name="servers_remove_confirm_title">Bu sunucu kaldırılsın mı?</string>

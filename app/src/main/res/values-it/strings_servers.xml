@@ -20,9 +20,6 @@
     <string name="servers_enabled">Attivo</string>
     <string name="servers_enabled_description">Mostra questo server in Home, nella ricerca e nei risultati dei flussi.</string>
     <string name="servers_catalog_metadata">Usa i metadati degli addon</string>
-    <string name="servers_catalog_metadata_description">I titoli si aprono con i dettagli dei tuoi addon e si sincronizzano come gli altri titoli del catalogo. La riproduzione e gli stati di visione vengono comunque inviati a %1$s. Alcuni titoli potrebbero non corrispondere o non essere riproducibili se gli addon li numerano o identificano in modo diverso.</string>
-    <string name="servers_import_watch_state">Importa i progressi di visione</string>
-    <string name="servers_import_watch_state_description">Aggiungi a Continua a guardare i titoli che stai guardando su %1$s, insieme ai relativi stati di visione. In ogni caso, la riproduzione riprenderà da %1$s.</string>
     <string name="servers_sign_in_again">Accedi di nuovo</string>
     <string name="servers_remove">Rimuovi server</string>
     <string name="servers_remove_confirm_title">Rimuovere questo server?</string>

@@ -1726,9 +1726,6 @@
     <string name="servers_enabled">Aktivera</string>
     <string name="servers_enabled_description">Visa den här servern på hemskärmen, i sökresultat och bland tillgängliga strömmar.</string>
     <string name="servers_catalog_metadata">Använd tillägg metadata</string>
-    <string name="servers_catalog_metadata_description">Titlar öppnas med information från dina tillägg och synkroniseras precis som andra titlar i katalogen. Uppspelning och visningsstatus skickas fortfarande till %1$s. Vissa titlar kanske inte kan hittas eller spelas upp om dina tillägg använder andra nummer eller identifierar dem på ett annat sätt.</string>
-    <string name="servers_import_watch_state">Importera tittarframsteg</string>
-    <string name="servers_import_watch_state_description">Lägg till titlar som du tittar på i %1$s under Fortsätt titta, tillsammans med din visningsstatus. Uppspelningen återupptas från %1$s oavsett vilket alternativ du väljer.</string>
     <string name="servers_sign_in_again">Logga in igen</string>
     <string name="servers_remove">Ta bort server</string>
     <string name="servers_remove_confirm_title">Ta bort servern?</string>

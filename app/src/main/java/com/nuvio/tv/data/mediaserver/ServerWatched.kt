@@ -54,6 +54,7 @@ class ServerWatched internal constructor(
 
     fun apply(marks: List<ServerWatchMark>, played: Boolean, onFailed: suspend (List<ServerWatchMark>) -> Unit): Job? {
         val targets = marks.mapNotNull { mark -> mark.serverRef()?.let { it to mark } }.distinctBy { it.first }
+            .filter { (ref) -> repository.connection(ref.connectionId)?.importWatchState == true }
         if (targets.isEmpty()) return null
         return scope.launch {
             val failed = write(targets, played)
@@ -69,7 +70,7 @@ class ServerWatched internal constructor(
     }
 
     fun mirror(marks: List<ServerWatchMark>, played: Boolean): Job? {
-        val connections = repository.enabledConnections().filter { it.useCatalogMetadata }
+        val connections = repository.enabledConnections().filter { it.useCatalogMetadata && it.importWatchState }
         val catalogMarks = marks.filterNot { ServerItemRef.isServerId(it.contentId) }
         if (connections.isEmpty() || catalogMarks.isEmpty()) return null
         return scope.launch {

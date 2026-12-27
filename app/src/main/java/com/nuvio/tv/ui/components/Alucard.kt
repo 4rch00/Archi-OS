@@ -14,7 +14,12 @@ import com.nuvio.tv.R
 internal fun AlucardAsleep(modifier: Modifier = Modifier, height: Dp = 104.dp) =
     Image(painterResource(R.drawable.alucard_coffin), contentDescription = null, modifier = modifier.height(height))
 
-/** Beside the clock: up in the evening and at night, by day he hangs asleep. */
+/** Says hello where someone arrives for the first time. */
+@Composable
+internal fun AlucardAwake(modifier: Modifier = Modifier, height: Dp = 110.dp) =
+    Image(painterResource(R.drawable.alucard), contentDescription = null, modifier = modifier.height(height))
+
+/** With the clock: up in the evening and at night, by day he hangs asleep. */
 @Composable
 internal fun AlucardByTheClock(hour: Int, modifier: Modifier = Modifier, height: Dp = 34.dp) =
     Image(painterResource(if (hour >= 18 || hour < 7) R.drawable.alucard else R.drawable.alucard_sleeping), contentDescription = null, modifier = modifier.height(height))

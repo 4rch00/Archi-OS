@@ -20,9 +20,6 @@
     <string name="servers_enabled">مفعّل</string>
     <string name="servers_enabled_description">إظهار هذا الخادم في الشاشة الرئيسية والبحث ونتائج المصادر.</string>
     <string name="servers_catalog_metadata">استخدام البيانات الوصفية للإضافات</string>
-    <string name="servers_catalog_metadata_description">تُفتح العناوين بتفاصيل إضافاتك وتُزامَن كأي عنوان آخر في القوائم، مع استمرار إرسال تقدّم التشغيل وعلامات المشاهدة إلى %1$s. وقد لا تتطابق بعض العناوين أو تُشغَّل إذا كانت إضافاتك ترقّمها أو تعرّفها بشكل مختلف.</string>
-    <string name="servers_import_watch_state">استيراد تقدّم المشاهدة</string>
-    <string name="servers_import_watch_state_description">أضِف العناوين التي تشاهدها في %1$s إلى متابعة المشاهدة مع علامات المشاهدة، وسيستأنف التشغيل من %1$s على أي حال.</string>
     <string name="servers_sign_in_again">تسجيل الدخول مجددًا</string>
     <string name="servers_remove">إزالة الخادم</string>
     <string name="servers_remove_confirm_title">إزالة هذا الخادم؟</string>

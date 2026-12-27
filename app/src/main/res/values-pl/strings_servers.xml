@@ -20,9 +20,6 @@
     <string name="servers_enabled">Włączony</string>
     <string name="servers_enabled_description">Pokazuj ten serwer na stronie głównej, w wyszukiwaniu i w wynikach strumieniowania.</string>
     <string name="servers_catalog_metadata">Użyj metadanych z dodatków</string>
-    <string name="servers_catalog_metadata_description">Tytuły otwierają się ze szczegółami z Twoich dodatków i synchronizują się jak inne tytuły z katalogu. Odtwarzanie i oznaczenia obejrzanych nadal trafiają do %1$s. Niektóre tytuły mogą się nie dopasować lub nie odtworzyć, jeśli Twoje dodatki numerują lub identyfikują je inaczej.</string>
-    <string name="servers_import_watch_state">Importuj postęp oglądania</string>
-    <string name="servers_import_watch_state_description">Dodaj tytuły oglądane w %1$s do Kontynuuj oglądanie wraz z oznaczeniami obejrzanych. Odtwarzanie wznawia się z %1$s niezależnie od tego ustawienia.</string>
     <string name="servers_sign_in_again">Zaloguj się ponownie</string>
     <string name="servers_remove">Usuń serwer</string>
     <string name="servers_remove_confirm_title">Usunąć ten serwer?</string>

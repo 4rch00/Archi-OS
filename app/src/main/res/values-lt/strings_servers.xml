@@ -20,9 +20,6 @@
     <string name="servers_enabled">Įjungta</string>
     <string name="servers_enabled_description">Rodyti šį serverį pagrindiniame ekrane, paieškoje ir srautų rezultatuose.</string>
     <string name="servers_catalog_metadata">Naudoti priedų metaduomenis</string>
-    <string name="servers_catalog_metadata_description">Turinys atidaromas su priedų pateikta informacija ir sinchronizuojamas kaip kitas katalogo turinys, o atkūrimo ir peržiūros žymos vis tiek siunčiamos į %1$s. Kai kurio turinio gali nepavykti susieti arba atkurti, jei priedai jį numeruoja ar atpažįsta kitaip.</string>
-    <string name="servers_import_watch_state">Importuoti žiūrėjimo pažangą</string>
-    <string name="servers_import_watch_state_description">Pridėti turinį, kurį žiūrite „%1$s“ serveryje, ir jo peržiūros žymas į „Tęsti žiūrėjimą“. Atkūrimas bet kuriuo atveju tęsiamas nuo %1$s išsaugotos vietos.</string>
     <string name="servers_sign_in_again">Prisijungti iš naujo</string>
     <string name="servers_remove">Pašalinti serverį</string>
     <string name="servers_remove_confirm_title">Pašalinti šį serverį?</string>

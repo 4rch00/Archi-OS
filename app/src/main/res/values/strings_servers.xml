@@ -20,9 +20,9 @@
     <string name="servers_enabled">Enabled</string>
     <string name="servers_enabled_description">Show this server in Home, search, and stream results.</string>
     <string name="servers_catalog_metadata">Use addon metadata</string>
-    <string name="servers_catalog_metadata_description">Titles open with your addons\' details and sync like any other catalog title, with playback and watched marks still sent to %1$s. Some titles may not match or play if your addons number or identify them differently.</string>
-    <string name="servers_import_watch_state">Import watch progress</string>
-    <string name="servers_import_watch_state_description">Add titles you\'re watching in %1$s to Continue watching, along with its watched marks. Playback resumes from %1$s either way.</string>
+    <string name="servers_catalog_metadata_description">Titles open with your addons\' details like any other title. Some may not match if your addons number them differently.</string>
+    <string name="servers_import_watch_state">Share watch progress with %1$s</string>
+    <string name="servers_import_watch_state_description">Off: every profile here keeps its own place, right for an account that several people use. On: your place and watched marks are kept in step with %1$s, also in other apps.</string>
     <string name="servers_sign_in_again">Sign in again</string>
     <string name="servers_remove">Remove server</string>
     <string name="servers_remove_confirm_title">Remove this server?</string>

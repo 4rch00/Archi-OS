@@ -20,9 +20,6 @@
     <string name="servers_enabled">Ενεργό</string>
     <string name="servers_enabled_description">Εμφάνιση αυτού του διακομιστή στην Αρχική, στην αναζήτηση και στα αποτελέσματα ροών.</string>
     <string name="servers_catalog_metadata">Χρήση μεταδεδομένων πρόσθετων</string>
-    <string name="servers_catalog_metadata_description">Οι τίτλοι ανοίγουν με τις λεπτομέρειες των πρόσθετών σας και συγχρονίζονται όπως κάθε άλλος τίτλος καταλόγου, ενώ η αναπαραγωγή και οι ενδείξεις προβολής αποστέλλονται ακόμα στο %1$s. Ορισμένοι τίτλοι ενδέχεται να μην αντιστοιχίζονται ή να μην αναπαράγονται, αν τα πρόσθετά σας τους αριθμούν ή τους αναγνωρίζουν διαφορετικά.</string>
-    <string name="servers_import_watch_state">Εισαγωγή προόδου παρακολούθησης</string>
-    <string name="servers_import_watch_state_description">Προσθέστε στη Συνέχεια παρακολούθησης τους τίτλους που παρακολουθείτε στο %1$s, μαζί με τις ενδείξεις προβολής τους. Σε κάθε περίπτωση, η αναπαραγωγή συνεχίζεται από το %1$s.</string>
     <string name="servers_sign_in_again">Συνδεθείτε ξανά</string>
     <string name="servers_remove">Αφαίρεση διακομιστή</string>
     <string name="servers_remove_confirm_title">Αφαίρεση αυτού του διακομιστή;</string>

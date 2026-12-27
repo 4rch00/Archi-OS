@@ -103,7 +103,7 @@ internal fun MediaServerSettingsContent(
                     if (provider?.supports(ServerCapability.USER_STATE_READ) == true) {
                         item(key = "server_import_watch_state") {
                             SettingsToggleRow(
-                                title = stringResource(R.string.servers_import_watch_state),
+                                title = stringResource(R.string.servers_import_watch_state, providerName),
                                 subtitle = stringResource(R.string.servers_import_watch_state_description, providerName),
                                 checked = connection.importWatchState,
                                 enabled = connection.enabled,

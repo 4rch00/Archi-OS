@@ -61,7 +61,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.core.profile.ProfileLocale
 import com.nuvio.tv.R
-import com.nuvio.tv.domain.model.AppIconOption
+import com.nuvio.tv.ui.components.ClockStyle
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
@@ -92,15 +92,14 @@ fun ThemeSettingsContent(
     initialFocusRequester: FocusRequester? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val appIconState by viewModel.appIconState.collectAsStateWithLifecycle()
     var showFontDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showAppIconDialog by remember { mutableStateOf(false) }
+    var showClockDialog by remember { mutableStateOf(false) }
     var showCustomThemeDialog by remember(uiState.customThemeGradientEnabled) { mutableStateOf(false) }
     var restoreCustomThemeFocus by remember { mutableStateOf(false) }
-    var appIconConfirmation by remember { mutableStateOf<AppIconOption?>(null) }
     var pendingLanguageRestart by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    var clock by remember { mutableStateOf(ClockStyle.chosen(context)) }
 
     val strLanguageSystem = stringResource(R.string.appearance_language_system)
     val supportedLocales = remember(strLanguageSystem) {
@@ -243,8 +242,8 @@ fun ThemeSettingsContent(
                     )
                 }
                 SettingsToggleRow(
-                    title = "Classic subtitle and audio menus",
-                    subtitle = "Use the full-screen subtitle and audio pickers from before the side menus",
+                    title = stringResource(R.string.appearance_classic_track_menus),
+                    subtitle = stringResource(R.string.appearance_classic_track_menus_subtitle),
                     checked = uiState.legacyTrackMenus,
                     onToggle = {
                         viewModel.onEvent(ThemeSettingsEvent.ToggleLegacyTrackMenus(!uiState.legacyTrackMenus))
@@ -254,7 +253,15 @@ fun ThemeSettingsContent(
 
             SectionScalingSettingsCard()
 
-            // Archi OS has one icon and banner, so there is no launcher artwork to choose.
+            SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+                SettingsActionRow(
+                    title = stringResource(R.string.clock_title),
+                    subtitle = stringResource(R.string.clock_choose_hint),
+                    value = clock.localizedName(),
+                    onClick = { showClockDialog = true }
+                )
+            }
+
             AmbientModeSettingsCard()
 
             SettingsGroupCard(
@@ -288,6 +295,18 @@ fun ThemeSettingsContent(
                 showCustomThemeDialog = false
             },
             onDismiss = { showCustomThemeDialog = false }
+        )
+    }
+
+    if (showClockDialog) {
+        ClockPickerDialog(
+            chosen = clock,
+            onChosen = {
+                ClockStyle.choose(context, it)
+                clock = it
+                showClockDialog = false
+            },
+            onDismiss = { showClockDialog = false }
         )
     }
 
@@ -332,34 +351,6 @@ fun ThemeSettingsContent(
         )
     }
 
-    if (showAppIconDialog && appIconConfirmation == null) {
-        AppIconPickerDialog(
-            state = appIconState,
-            onSelected = { option ->
-                viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
-                if (option != appIconState.selected) {
-                    appIconConfirmation = option
-                }
-            },
-            onDismiss = {
-                viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
-                showAppIconDialog = false
-            }
-        )
-    }
-
-    appIconConfirmation?.let { option ->
-        AppIconChangeConfirmationDialog(
-            option = option,
-            onConfirm = {
-                appIconConfirmation = null
-                if (viewModel.selectAppIcon(option)) {
-                    context.findActivity()?.finishAffinity()
-                }
-            },
-            onDismiss = { appIconConfirmation = null }
-        )
-    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

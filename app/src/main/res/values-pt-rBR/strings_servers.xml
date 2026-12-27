@@ -20,9 +20,6 @@
     <string name="servers_enabled">Ativado</string>
     <string name="servers_enabled_description">Mostrar este servidor na tela inicial, na busca e nos resultados de fontes.</string>
     <string name="servers_catalog_metadata">Usar informações dos addons</string>
-    <string name="servers_catalog_metadata_description">Os títulos serão exibidos com as informações dos seus addons e sincronizados como os demais títulos do catálogo. A reprodução e as marcações de assistido continuarão sendo enviadas ao %1$s. Alguns títulos podem não corresponder ou não reproduzir se os addons usarem numeração ou identificação diferentes.</string>
-    <string name="servers_import_watch_state">Importar progresso de reprodução</string>
-    <string name="servers_import_watch_state_description">Adiciona ao Continuar Assistindo os títulos que você está vendo no %1$s, incluindo os marcados como assistidos. A retomada da reprodução continuará usando o %1$s, independentemente desta opção.</string>
     <string name="servers_sign_in_again">Entrar novamente</string>
     <string name="servers_remove">Remover servidor</string>
     <string name="servers_remove_confirm_title">Remover este servidor?</string>

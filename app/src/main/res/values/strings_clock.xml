@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clock_title">Clock</string>
+    <string name="clock_choose_hint">Shown at the top right of the start page</string>
+    <string name="clock_simple">Simple</string>
+    <string name="clock_stacked">Stacked</string>
+    <string name="clock_calendar">Calendar</string>
+    <string name="clock_hands">Hands</string>
+    <string name="clock_ring">Ring</string>
+    <string name="appearance_classic_track_menus">Classic subtitle and audio menus</string>
+    <string name="appearance_classic_track_menus_subtitle">Full-screen lists instead of the slim bar</string>
+</resources>

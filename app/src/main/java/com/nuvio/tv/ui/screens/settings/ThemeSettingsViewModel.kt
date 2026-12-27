@@ -5,14 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.data.local.ThemeDataStore
 import com.nuvio.tv.data.repository.MemberAccessRepository
 import com.nuvio.tv.domain.model.AppFont
-import com.nuvio.tv.domain.model.AppIconOption
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.domain.model.CosmeticEntitlements
 import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.availableAppThemes
 import com.nuvio.tv.domain.model.resolveAppTheme
 import com.nuvio.tv.domain.model.resolveCustomThemeColors
-import com.nuvio.tv.launcher.AppIconManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,19 +42,16 @@ sealed class ThemeSettingsEvent {
     data class ToggleAmoledMode(val enabled: Boolean) : ThemeSettingsEvent()
     data class ToggleAmoledSurfacesMode(val enabled: Boolean) : ThemeSettingsEvent()
     data class ToggleLegacyTrackMenus(val enabled: Boolean) : ThemeSettingsEvent()
-    data object DismissAppIconFailure : ThemeSettingsEvent()
 }
 
 @HiltViewModel
 class ThemeSettingsViewModel @Inject constructor(
     private val themeDataStore: ThemeDataStore,
-    private val memberAccessRepository: MemberAccessRepository,
-    private val appIconManager: AppIconManager
+    private val memberAccessRepository: MemberAccessRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ThemeSettingsUiState())
     val uiState: StateFlow<ThemeSettingsUiState> = _uiState.asStateFlow()
-    val appIconState = appIconManager.state
 
     init {
         viewModelScope.launch {
@@ -137,11 +132,9 @@ class ThemeSettingsViewModel @Inject constructor(
             is ThemeSettingsEvent.ToggleAmoledMode -> setAmoledMode(event.enabled)
             is ThemeSettingsEvent.ToggleAmoledSurfacesMode -> setAmoledSurfacesMode(event.enabled)
             is ThemeSettingsEvent.ToggleLegacyTrackMenus -> setLegacyTrackMenus(event.enabled)
-            ThemeSettingsEvent.DismissAppIconFailure -> appIconManager.clearFailure()
         }
     }
 
-    fun selectAppIcon(option: AppIconOption): Boolean = appIconManager.select(option)
 
     private fun selectTheme(theme: AppTheme) {
         if (currentTheme() == theme) return

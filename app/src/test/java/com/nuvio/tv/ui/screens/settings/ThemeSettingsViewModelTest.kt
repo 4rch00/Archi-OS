@@ -9,8 +9,6 @@ import com.nuvio.tv.domain.model.CustomThemeColors
 import com.nuvio.tv.domain.model.MemberAccess
 import com.nuvio.tv.domain.model.MemberTier
 import com.nuvio.tv.domain.model.ThemeSelection
-import com.nuvio.tv.launcher.AppIconManager
-import com.nuvio.tv.launcher.AppIconSettingsState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -132,7 +130,6 @@ class ThemeSettingsViewModelTest {
 
     private fun createViewModel(): ThemeSettingsViewModel {
         val members = mockk<MemberAccessRepository> { every { access } returns this@ThemeSettingsViewModelTest.access }
-        val icons = mockk<AppIconManager> { every { state } returns MutableStateFlow(AppIconSettingsState()) }
-        return ThemeSettingsViewModel(store, members, icons)
+        return ThemeSettingsViewModel(store, members)
     }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clock_title">Uhr</string>
+    <string name="clock_choose_hint">Steht oben rechts auf der Startseite</string>
+    <string name="clock_simple">Schlicht</string>
+    <string name="clock_stacked">Untereinander</string>
+    <string name="clock_calendar">Kalender</string>
+    <string name="clock_hands">Zeiger</string>
+    <string name="clock_ring">Ring</string>
+    <string name="appearance_classic_track_menus">Frühere Auswahl für Ton und Untertitel</string>
+    <string name="appearance_classic_track_menus_subtitle">Große Listen über den ganzen Bildschirm statt der schmalen Leiste</string>
+</resources>

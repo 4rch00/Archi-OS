@@ -219,7 +219,8 @@ internal fun fakeServerRepository(
         remoteUserId = "user-1",
         userName = "viewer",
         credentialRef = "k$connectionId",
-        libraries = libraries
+        libraries = libraries,
+        importWatchState = true
     )
     repository.store(connection, token = "token")
     return repository to connection
