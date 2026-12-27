@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.ClockStyle
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.ThemeColors
@@ -43,6 +44,9 @@ object ThemeSettingsRepository {
     private val _navBarStyle = MutableStateFlow(NavBarStyle.ADAPTIVE)
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
+    private val _clockStyle = MutableStateFlow(ClockStyle.SIMPLE)
+    val clockStyle: StateFlow<ClockStyle> = _clockStyle.asStateFlow()
+
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
@@ -76,6 +80,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
+        _clockStyle.value = ClockStyle.SIMPLE
         _desktopTextSize.value = DesktopTextSize.DEFAULT
     }
 
@@ -106,6 +111,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
+        _clockStyle.value = ClockStyle.fromKey(ThemeSettingsStorage.loadClockStyle())
         _desktopTextSize.value = DesktopTextSize.fromKey(ThemeSettingsStorage.loadDesktopTextSize())
     }
 
@@ -165,6 +171,13 @@ object ThemeSettingsRepository {
         if (_navBarStyle.value == style) return
         _navBarStyle.value = style
         ThemeSettingsStorage.saveNavBarStyle(style.key)
+    }
+
+    fun setClockStyle(style: ClockStyle) {
+        ensureLoaded()
+        if (_clockStyle.value == style) return
+        _clockStyle.value = style
+        ThemeSettingsStorage.saveClockStyle(style.key)
     }
 
     fun setNavBarGlowEnabled(enabled: Boolean) {

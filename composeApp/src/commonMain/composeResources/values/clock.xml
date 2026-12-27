@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clock_title">Clock</string>
+    <string name="clock_change">Choose another clock</string>
+    <string name="clock_simple">Simple</string>
+    <string name="clock_stacked">Stacked</string>
+    <string name="clock_calendar">Calendar</string>
+    <string name="clock_hands">Hands</string>
+    <string name="clock_ring">Ring</string>
+</resources>
