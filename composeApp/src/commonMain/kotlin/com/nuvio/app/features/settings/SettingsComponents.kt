@@ -181,11 +181,11 @@ internal fun SettingsSidebarItem(
             .padding(horizontal = tokens.spacing.listGap, vertical = NuvioTokens.Space.s2)
             .background(background, RoundedCornerShape(NuvioTokens.Space.s10))
             .clickable(onClick = onClick)
-            .padding(horizontal = tokens.spacing.screenHorizontal, vertical = tokens.spacing.listGap),
+            .padding(horizontal = tokens.spacing.screenHorizontal, vertical = NuvioTokens.Space.s6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
-            modifier = Modifier.size(tokens.icons.xl),
+            modifier = Modifier.size(tokens.icons.lg),
             color = iconChip,
             shape = RoundedCornerShape(NuvioTokens.Radius.md),
         ) {

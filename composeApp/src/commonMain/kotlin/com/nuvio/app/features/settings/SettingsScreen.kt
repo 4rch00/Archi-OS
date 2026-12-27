@@ -1013,7 +1013,7 @@ private fun TabletSettingsScreen(
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
-                .width(280.dp)
+                .width(232.dp)
                 .fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
         ) {
@@ -1027,8 +1027,9 @@ private fun TabletSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                        .padding(bottom = 12.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )

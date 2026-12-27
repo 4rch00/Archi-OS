@@ -5,16 +5,17 @@ import com.nuvio.app.features.home.homeRowKeys
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.scale
+import com.nuvio.app.features.settings.SettingsGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioIconActionButton
-import com.nuvio.app.core.ui.NuvioInfoBadge
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioScreen
@@ -103,15 +102,10 @@ internal fun AddonsSettingsPageContent(
     val enterAddonUrlMessage = stringResource(Res.string.addons_error_enter_url)
     val usePersonalMediaCopy = AppFeaturePolicy.personalMediaAddonCopyEnabled
 
-    val overview = remember(uiState.addons) { uiState.addons.toOverview() }
-
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionHeader(stringResource(Res.string.addons_section_overview))
-        OverviewCard(overview = overview)
-
         SectionHeader(stringResource(Res.string.addons_section_add_addon))
         AddAddonCard(
             addonUrl = addonUrl,
@@ -288,68 +282,6 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun OverviewCard(overview: AddonOverview) {
-    NuvioSurfaceCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OverviewStat(
-                value = overview.totalAddons.toString(),
-                label = stringResource(Res.string.addons_overview_addons),
-                modifier = Modifier.weight(1f),
-            )
-            VerticalSeparator()
-            OverviewStat(
-                value = overview.activeAddons.toString(),
-                label = stringResource(Res.string.addons_overview_active),
-                modifier = Modifier.weight(1f),
-            )
-            VerticalSeparator()
-            OverviewStat(
-                value = overview.totalCatalogs.toString(),
-                label = stringResource(Res.string.addons_overview_catalogs),
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun OverviewStat(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun VerticalSeparator() {
-    Box(
-        modifier = Modifier
-            .padding(horizontal = 10.dp)
-            .width(1.dp)
-            .height(64.dp)
-            .background(MaterialTheme.colorScheme.outline),
-    )
-}
-
-@Composable
 private fun AddAddonCard(
     addonUrl: String,
     formMessage: String?,
@@ -462,164 +394,50 @@ private fun InstalledAddonCard(
     onDeleteClick: () -> Unit,
 ) {
     val manifest = addon.manifest
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
 
-    NuvioSurfaceCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-        ) {
-            AddonIconBadge(
-                imageUrl = manifest?.logoUrl,
-                icon = Icons.Rounded.Extension,
-                tint = if (manifest != null) Color(0xFF71BDE8) else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = addon.displayTitle,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                manifest?.version?.let { version ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(Res.string.addons_version_format, version),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    @Composable
+    fun actions() {
+        onMoveUpClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowUpward, stringResource(Res.string.addons_move_up), tint = quiet, onClick = it) }
+        onMoveDownClick?.let { NuvioIconActionButton(Icons.Rounded.ArrowDownward, stringResource(Res.string.addons_move_down), tint = quiet, onClick = it) }
+        NuvioIconActionButton(Icons.Rounded.Refresh, stringResource(Res.string.addons_refresh), tint = quiet, onClick = onRefreshClick)
+        onConfigureClick?.let { NuvioIconActionButton(Icons.Rounded.Settings, stringResource(Res.string.addons_configure), tint = quiet, onClick = it) }
+        NuvioIconActionButton(Icons.Rounded.Delete, stringResource(Res.string.addons_delete), tint = MaterialTheme.colorScheme.error, onClick = onDeleteClick)
+    }
+
+    // One slim row as on the TV; on a narrow phone the buttons move below it.
+    SettingsGroup(isTablet = true) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)) {
+            val wide = maxWidth >= 560.dp
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AddonIconBadge(imageUrl = manifest?.logoUrl, icon = Icons.Rounded.Extension, tint = quiet)
+                    Column(Modifier.weight(1f)) {
+                        Text(addon.displayTitle, style = MaterialTheme.typography.titleSmall, color = if (addon.enabled) MaterialTheme.colorScheme.onSurface else quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            when {
+                                addon.isRefreshing -> stringResource(Res.string.addons_loading_manifest_details)
+                                addon.errorMessage != null -> addon.errorMessage
+                                manifest != null -> listOf(stringResource(Res.string.addons_version_format, manifest.version), manifest.description).filter(String::isNotBlank).joinToString(" · ")
+                                else -> stringResource(Res.string.addons_badge_unavailable)
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = if (addon.errorMessage != null && !addon.isRefreshing) MaterialTheme.colorScheme.error else quiet, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (wide) Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+                    Switch(
+                        checked = addon.enabled,
+                        onCheckedChange = onEnabledChange,
+                        modifier = Modifier.scale(0.8f),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                            uncheckedThumbColor = quiet,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                        ),
                     )
                 }
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Switch(
-                checked = addon.enabled,
-                onCheckedChange = onEnabledChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            onMoveUpClick?.let { onMoveUp ->
-                NuvioIconActionButton(
-                    icon = Icons.Rounded.ArrowUpward,
-                    contentDescription = stringResource(Res.string.addons_move_up),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = onMoveUp,
-                )
-            }
-            onMoveDownClick?.let { onMoveDown ->
-                NuvioIconActionButton(
-                    icon = Icons.Rounded.ArrowDownward,
-                    contentDescription = stringResource(Res.string.addons_move_down),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = onMoveDown,
-                )
-            }
-            NuvioIconActionButton(
-                icon = Icons.Rounded.Refresh,
-                contentDescription = stringResource(Res.string.addons_refresh),
-                tint = MaterialTheme.colorScheme.primary,
-                onClick = onRefreshClick,
-            )
-            onConfigureClick?.let { onConfigure ->
-                NuvioIconActionButton(
-                    icon = Icons.Rounded.Settings,
-                    contentDescription = stringResource(Res.string.addons_configure),
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    onClick = onConfigure,
-                )
-            }
-            NuvioIconActionButton(
-                icon = Icons.Rounded.Delete,
-                contentDescription = stringResource(Res.string.addons_delete),
-                tint = MaterialTheme.colorScheme.error,
-                onClick = onDeleteClick,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-        Spacer(modifier = Modifier.height(18.dp))
-
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            NuvioInfoBadge(
-                text = when {
-                    !addon.enabled -> stringResource(Res.string.addons_badge_disabled)
-                    addon.isRefreshing -> stringResource(Res.string.addons_badge_refreshing)
-                    manifest != null -> stringResource(Res.string.addons_badge_active)
-                    else -> stringResource(Res.string.addons_badge_unavailable)
-                },
-            )
-            manifest?.let {
-                NuvioInfoBadge(text = stringResource(Res.string.addons_badge_resources, it.resources.size))
-                NuvioInfoBadge(text = stringResource(Res.string.addons_badge_catalogs, it.catalogs.size))
-                if (it.behaviorHints.configurable) {
-                    NuvioInfoBadge(text = stringResource(Res.string.addons_badge_configurable))
-                }
-            }
-        }
-
-        when {
-            addon.isRefreshing -> {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(Res.string.addons_loading_manifest_details),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            addon.errorMessage != null && manifest == null -> {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = addon.errorMessage,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-
-            manifest != null -> {
-                Spacer(modifier = Modifier.height(16.dp))
-                manifest.description.takeIf { it.isNotBlank() }?.let { description ->
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-
-                Text(
-                    text = manifestSummary(manifest),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                addon.errorMessage?.let { staleError ->
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = staleError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                if (!wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { actions() }
             }
         }
     }
@@ -633,8 +451,8 @@ private fun AddonIconBadge(
 ) {
     Box(
         modifier = Modifier
-            .size(64.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
@@ -650,26 +468,8 @@ private fun AddonIconBadge(
                 imageVector = icon,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(22.dp),
             )
-        }
-    }
-}
-
-@Composable
-private fun manifestSummary(manifest: AddonManifest): String {
-    val resources = manifest.resources.joinToString(separator = ", ") { it.name }
-    val types = manifest.types.joinToString(separator = " / ") { it.replaceFirstChar(Char::uppercase) }
-    return buildString {
-        append(types)
-        append(" • ")
-        append(resources)
-        if (manifest.idPrefixes.isNotEmpty()) {
-            append(" • ")
-            append(stringResource(Res.string.addons_summary_id_rules, manifest.idPrefixes.size))
-        }
-        if (manifest.behaviorHints.p2p) {
-            append(" • P2P")
         }
     }
 }
