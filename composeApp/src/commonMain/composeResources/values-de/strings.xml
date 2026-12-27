@@ -3627,7 +3627,7 @@
     <string name="live_tv_ui_move_earlier_in_this_list">In dieser Liste nach vorne</string>
     <string name="live_tv_ui_move_later_in_this_list">In dieser Liste nach hinten</string>
 <string name="live_tv_ui_move">Verschieben</string>
-<string name="live_tv_ui_hold_and_drag_to_reorder">Halten und ziehen, um die Reihenfolge zu ändern</string>
+<string name="live_tv_ui_hold_and_drag_to_reorder">Weitere Sender antippen, dann wandern sie mit. Halten und ziehen verschiebt.</string>
     <string name="live_tv_ui_add_to_my_group_u2026">Zu meiner Gruppe hinzufügen\u2026</string>
     <string name="live_tv_ui_copy_to_another_group_u2026">In eine andere Gruppe kopieren\u2026</string>
     <string name="live_tv_ui_nothing_in_this_category">Nichts in dieser Kategorie.</string>

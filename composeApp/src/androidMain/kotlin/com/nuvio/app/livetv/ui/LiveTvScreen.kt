@@ -188,7 +188,9 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     // Drag-to-reorder: enter from a channel's Move action, drag the tiles, then tap Done.
     var movingChannels by remember { mutableStateOf<List<LiveChannel>?>(null) }
     var movingGroup by remember { mutableStateOf<String?>(null) }
-    var movingKey by remember { mutableStateOf<String?>(null) }
+    // Those picked up: a tap adds one or lets it go, and they land together.
+    var movingKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var draggedKey by remember { mutableStateOf<String?>(null) }
     val channelsListState = rememberLazyListState()
     val channelsGridState = rememberLazyGridState()
     fun persistMove() {
@@ -205,7 +207,8 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         persistMove()
         movingChannels = null
         movingGroup = null
-        movingKey = null
+        movingKeys = emptySet()
+        draggedKey = null
     }
     fun dragMove(fromKey: Any?, toKey: Any?) {
         val list = movingChannels ?: return
@@ -213,6 +216,15 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         val toIndex = list.indexOfFirst { it.key == toKey }
         if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return
         movingChannels = list.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+    }
+    fun mark(key: String) { movingKeys = if (key in movingKeys) movingKeys - key else movingKeys + key }
+    // The other marked ones follow the one that was dragged, in the order they had.
+    fun landTogether() {
+        val list = movingChannels ?: return
+        val lead = draggedKey ?: return
+        if (movingKeys.size > 1) movingChannels = gatherChannels(list, lead, movingKeys)
+        draggedKey = null
+        persistMove()
     }
     val haptics = LocalHapticFeedback.current
     val listReorder = rememberReorderableLazyListState(channelsListState) { from, to -> dragMove(from.key, to.key) }
@@ -436,7 +448,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         val moving = movingChannels
         if (moving != null) {
             MoveHeader(
-                name = moving.firstOrNull { it.key == movingKey }?.name,
+                name = moving.firstOrNull { it.key in movingKeys }?.name?.let { if (movingKeys.size > 1) "$it + ${movingKeys.size - 1}" else it },
                 onDone = { finishMove() },
             )
         } else heroChannel?.let { c ->
@@ -688,16 +700,17 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                         MoveChannelGridItem(
                                             channel = c,
                                             favorite = c.key in favorites,
-                                            selected = c.key == movingKey,
+                                            selected = c.key in movingKeys,
+                                            onTap = { mark(c.key) },
                                             dragging = isDragging,
                                             programs = programs[c.key],
                                             now = now,
                                             settings = settings,
                                             quality = user.channelQuality[c.key]?.takeIf { settings.showQualityBadges },
                                             dragScope = this,
-                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStarted = { draggedKey = c.key; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                             onDragStopped = {
-                                                persistMove()
+                                                landTogether()
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             },
                                         )
@@ -727,16 +740,17 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                         MoveChannelRowItem(
                                             channel = c,
                                             favorite = c.key in favorites,
-                                            selected = c.key == movingKey,
+                                            selected = c.key in movingKeys,
+                                            onTap = { mark(c.key) },
                                             dragging = isDragging,
                                             programs = programs[c.key],
                                             now = now,
                                             settings = settings,
                                             quality = user.channelQuality[c.key]?.takeIf { settings.showQualityBadges },
                                             dragScope = this,
-                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStarted = { draggedKey = c.key; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                             onDragStopped = {
-                                                persistMove()
+                                                landTogether()
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             },
                                         )
@@ -764,16 +778,17 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                                         MoveChannelRowItem(
                                             channel = c,
                                             favorite = c.key in favorites,
-                                            selected = c.key == movingKey,
+                                            selected = c.key in movingKeys,
+                                            onTap = { mark(c.key) },
                                             dragging = isDragging,
                                             programs = programs[c.key],
                                             now = now,
                                             settings = settings,
                                             quality = user.channelQuality[c.key]?.takeIf { settings.showQualityBadges },
                                             dragScope = this,
-                                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                            onDragStarted = { draggedKey = c.key; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                                             onDragStopped = {
-                                                persistMove()
+                                                landTogether()
                                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             },
                                         )
@@ -892,7 +907,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             },
             onRecord = if (com.nuvio.app.livetv.data.SeriesChannels.is24Ref(c.url)) null else ({ recordFor = c }),
             onMove = if (group != ChannelGroup.ALL && group != ChannelGroup.RECENT && query.isBlank() && sourceFilter == null) {
-                { movingChannels = shown; movingGroup = group; movingKey = c.key }
+                { movingChannels = shown; movingGroup = group; movingKeys = setOf(c.key) }
             } else null,
             onAddToGroup = { pickGroupFor = c },
             onCopyToGroup = { copyGroupFor = c },
@@ -1308,6 +1323,14 @@ private fun MoveHeader(name: String?, onDone: () -> Unit) {
     }
 }
 
+/** [keys] next to each other where [lead] is, in the order they had before; the others keep theirs. */
+internal fun gatherChannels(list: List<LiveChannel>, lead: String, keys: Set<String>): List<LiveChannel> {
+    if (lead !in keys) return list
+    val block = list.filter { it.key in keys }
+    val before = list.takeWhile { it.key != lead }.filter { it.key !in keys }
+    return before + block + list.filter { it.key !in keys }.drop(before.size)
+}
+
 /** A small grip badge on the channel you picked up. */
 @Composable
 private fun MoveGrip(modifier: Modifier = Modifier) {
@@ -1327,6 +1350,7 @@ private fun MoveChannelGridItem(
     channel: LiveChannel,
     favorite: Boolean,
     selected: Boolean,
+    onTap: () -> Unit,
     dragging: Boolean,
     programs: List<EpgProgram>?,
     now: Long,
@@ -1346,12 +1370,13 @@ private fun MoveChannelGridItem(
             }
             .then(if (selected) Modifier.border(2.dp, LiveTvCalm, RoundedCornerShape(16.dp)).padding(2.dp) else Modifier),
     ) {
-        ChannelTile(channel, programs, now, favorite, {}, settings, quality) {}
+        ChannelTile(channel, programs, now, favorite, {}, settings, quality) { onTap() }
         if (selected) {
             // The overlay is the drag handle, so the tile's own tap gesture can't swallow the press.
             Box(
                 Modifier
                     .matchParentSize()
+                    .clickable(interactionSource = null, indication = null, onClick = onTap)
                     .then(with(dragScope) {
                         Modifier.longPressDraggableHandle(onDragStarted = { onDragStarted() }, onDragStopped = onDragStopped)
                     }),
@@ -1367,6 +1392,7 @@ private fun MoveChannelRowItem(
     channel: LiveChannel,
     favorite: Boolean,
     selected: Boolean,
+    onTap: () -> Unit,
     dragging: Boolean,
     programs: List<EpgProgram>?,
     now: Long,
@@ -1386,12 +1412,13 @@ private fun MoveChannelRowItem(
             }
             .then(if (selected) Modifier.border(2.dp, LiveTvCalm, RoundedCornerShape(16.dp)).padding(2.dp) else Modifier),
     ) {
-        ChannelRow(channel, programs, now, favorite, { _ -> }, {}, settings, quality) {}
+        ChannelRow(channel, programs, now, favorite, { _ -> }, {}, settings, quality) { onTap() }
         if (selected) {
             // The overlay is the drag handle, so the row's own tap gesture can't swallow the press.
             Box(
                 Modifier
                     .matchParentSize()
+                    .clickable(interactionSource = null, indication = null, onClick = onTap)
                     .then(with(dragScope) {
                         Modifier.longPressDraggableHandle(onDragStarted = { onDragStarted() }, onDragStopped = onDragStopped)
                     }),
