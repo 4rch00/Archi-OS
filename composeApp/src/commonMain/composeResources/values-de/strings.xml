@@ -1010,8 +1010,8 @@
     <string name="profile_select_avatar">Wähle einen Avatar für dieses Profil.</string>
     <string name="profile_set_pin_lock">PIN-Sperre einrichten</string>
     <string name="profile_unnamed">Unbenanntes Profil</string>
-    <string name="profile_use_primary_addons">Primäre Addons verwenden</string>
-    <string name="profile_use_primary_addons_description">Das Addon-Setup des Hauptprofils mitverwenden, statt eine separate Liste zu pflegen.</string>
+    <string name="profile_use_primary_addons">Add-ons und Plugins vom Hauptprofil übernehmen</string>
+    <string name="profile_use_primary_addons_description">Dieses Profil hat immer dieselben wie das Hauptprofil und kann selbst keine hinzufügen, ändern oder entfernen.</string>
     <string name="profile_who_is_watching">Wer schaut?</string>
     <string name="provider_downloaded">Heruntergeladen</string>
     <string name="resume_prompt_action">Fortsetzen</string>
@@ -1104,7 +1104,7 @@
     <string name="profile_pin_offline_verification_requires_online">Diese PIN kann auf diesem Gerät noch nicht offline überprüft werden. Verbinde dich einmal und entsperre sie zuerst online.</string>
     <string name="profile_pin_set_failed">PIN konnte nicht gesetzt werden. Versuche es erneut.</string>
     <string name="profile_pin_set_requires_internet">Verbinde dich mit dem Internet, um eine PIN festzulegen.</string>
-    <string name="profile_primary_addons_required">Dieses Profil verwendet primäre Addons.</string>
+    <string name="profile_primary_addons_required">Add-ons und Plugins kommen vom Hauptprofil. Nur dort lassen sie sich ändern.</string>
     <string name="streams_failed_to_load_scraper">%1$s konnte nicht geladen werden</string>
     <string name="stream_default_name">Quelle</string>
     <string name="source_embedded">Eingebettet</string>

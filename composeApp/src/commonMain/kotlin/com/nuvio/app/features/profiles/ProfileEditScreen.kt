@@ -86,7 +86,9 @@ fun ProfileEditScreen(
     var selectedBackgroundId by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundId) }
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var customBackgroundUrlInput by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl.orEmpty()) }
-    var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
+    var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.let { it.usesPrimaryAddons || it.usesPrimaryPlugins } ?: false) }
+    var askMainPin by remember { mutableStateOf(false) }
+    val mainProfile = profileState.profiles.firstOrNull { it.profileIndex == 1 }
     var isSaving by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
@@ -204,7 +206,11 @@ fun ProfileEditScreen(
                 profileIndex = currentProfile?.profileIndex,
                 usesPrimaryAddons = usesPrimaryAddons,
                 onNameChange = { name = it },
-                onUsesPrimaryAddonsChange = { usesPrimaryAddons = it },
+                onUsesPrimaryAddonsChange = { wanted ->
+                    // Whoever shares the main profile's add-ons does not simply get rid of that again.
+                    val shares = currentProfile?.let { it.usesPrimaryAddons || it.usesPrimaryPlugins } == true
+                    if (!wanted && shares && mainProfile?.pinEnabled == true) askMainPin = true else usesPrimaryAddons = wanted
+                },
                 selectedAvatar = visibleAvatarItem,
                 customAvatarUrl = customAvatarUrl,
                 accentColor = previewAccent,
@@ -594,6 +600,18 @@ fun ProfileEditScreen(
         )
     }
 
+    if (askMainPin) {
+        PinEntryDialog(
+            profileName = stringResource(Res.string.profile_main_pin),
+            onVerify = { pin -> ProfileRepository.verifyPin(1, pin) },
+            onVerified = {
+                askMainPin = false
+                usesPrimaryAddons = false
+            },
+            onDismiss = { askMainPin = false },
+        )
+    }
+
     if (showPinClear && currentProfile != null) {
         PinEntryDialog(
             profileName = stringResource(Res.string.profile_remove_pin_for, currentProfile.name),
@@ -760,7 +778,7 @@ private fun ProfileIdentityCard(
                 placeholder = stringResource(Res.string.profile_name_placeholder),
             )
 
-            ProfileOptionRow(
+            if (profileIndex != 1) ProfileOptionRow(
                 title = stringResource(Res.string.profile_use_primary_addons),
                 description = stringResource(Res.string.profile_use_primary_addons_description),
                 checked = usesPrimaryAddons,
