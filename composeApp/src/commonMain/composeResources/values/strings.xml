@@ -1786,8 +1786,8 @@
     <string name="profile_select_avatar">Select an avatar for this profile.</string>
     <string name="profile_set_pin_lock">Set PIN Lock</string>
     <string name="profile_unnamed">Unnamed profile</string>
-    <string name="profile_use_primary_addons">Use Primary Addons</string>
-    <string name="profile_use_primary_addons_description">Share the main profile's addon setup instead of managing a separate list.</string>
+    <string name="profile_use_primary_addons">Take add-ons and plugins from the main profile</string>
+    <string name="profile_use_primary_addons_description">This profile always has the same ones as the main profile and cannot add, change or remove any itself.</string>
     <string name="profile_who_is_watching">Who&apos;s watching?</string>
     <string name="profile_already_active">You&apos;re already on &quot;%1$s&quot;</string>
     <string name="provider_downloaded">Downloaded</string>
@@ -1924,7 +1924,7 @@
     <string name="profile_pin_offline_verification_requires_online">This PIN can't be verified offline on this device yet. Connect once and unlock it online first.</string>
     <string name="profile_pin_set_failed">Couldn't set PIN. Try again.</string>
     <string name="profile_pin_set_requires_internet">Connect to the internet to set a PIN.</string>
-    <string name="profile_primary_addons_required">This profile uses primary addons.</string>
+    <string name="profile_primary_addons_required">Add-ons and plugins come from the main profile. Only the main profile can change them.</string>
     <string name="streams_failed_to_load_scraper">Failed to load %1$s</string>
     <string name="stream_default_name">Stream</string>
     <string name="source_embedded">Embedded</string>

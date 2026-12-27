@@ -70,6 +70,10 @@ internal fun allSources(): List<OrderedSource> {
 /** Leads to the list, from the add-ons as well as from the plugins. */
 @Composable
 internal fun SourceOrderRow() {
+    val profiles by com.nuvio.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+    if (profiles.activeProfile?.let { it.profileIndex != 1 && (it.usesPrimaryAddons || it.usesPrimaryPlugins) } == true) {
+        Text(stringResource(Res.string.profile_primary_addons_required), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     var open by remember { mutableStateOf(false) }
     SettingsGroup(isTablet = true) {
         SettingsNavigationRow(

@@ -31,6 +31,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
+import nuvio.composeapp.generated.resources.profile_primary_addons_required
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.plugins_error_enter_repo_url
 import nuvio.composeapp.generated.resources.plugins_error_enter_valid_url
@@ -176,6 +177,7 @@ actual object PluginRepository {
     }
 
     actual suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult {
+        if (sharesMainPlugins()) return AddPluginRepositoryResult.Error(getString(Res.string.profile_primary_addons_required))
         initialize()
         val manifestUrl = try {
             normalizeManifestUrl(rawUrl)
@@ -208,6 +210,7 @@ actual object PluginRepository {
     }
 
     actual fun removeRepository(manifestUrl: String) {
+        if (sharesMainPlugins()) return
         initialize()
         _uiState.update { state ->
             state.copy(
@@ -292,6 +295,7 @@ actual object PluginRepository {
     }
 
     actual fun toggleScraper(scraperId: String, enabled: Boolean) {
+        if (sharesMainPlugins()) return
         initialize()
         _uiState.update { state ->
             state.copy(
@@ -308,12 +312,14 @@ actual object PluginRepository {
     }
 
     actual fun setPluginsEnabled(enabled: Boolean) {
+        if (sharesMainPlugins()) return
         initialize()
         _uiState.update { it.copy(pluginsEnabled = enabled) }
         persist()
     }
 
     actual fun setGroupStreamsByRepository(enabled: Boolean) {
+        if (sharesMainPlugins()) return
         initialize()
         _uiState.update { it.copy(groupStreamsByRepository = enabled) }
         persist()
@@ -661,6 +667,12 @@ actual object PluginRepository {
         val manifestPath = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
         val manifestUrl = if (query.isEmpty()) manifestPath else "$manifestPath?$query"
         return manifestUrl.encodeUnsafeHttpUrlCharacters()
+    }
+
+    /** The plugins belong to the main profile then: here they are only used. */
+    private fun sharesMainPlugins(): Boolean {
+        val active = ProfileRepository.state.value.activeProfile
+        return active != null && active.profileIndex != 1 && active.usesPrimaryPlugins
     }
 
     private fun resolveEffectiveProfileId(profileId: Int): Int {
