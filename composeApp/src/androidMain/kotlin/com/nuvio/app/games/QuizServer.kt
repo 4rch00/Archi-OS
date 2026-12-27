@@ -11,6 +11,7 @@ internal class QuizServer(
     private val now: () -> Long = System::currentTimeMillis,
 ) : GameHttp(code) {
     override val page: String get() = QuizPage.html
+    override val logo get() = GameLogo.QUIZ
     override val stamp: String get() = game.view.let { "${System.identityHashCode(it)}.${it.countdown(now()) ?: 0}" }
 
     override fun handle(post: Boolean, what: String, fields: Map<String, String>): Reply? {

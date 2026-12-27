@@ -78,14 +78,6 @@ internal class CardRoom(memory: QuizMemory, val players: PlayerBook, val handhel
 }
 
 @Composable
-internal fun CardTitle(size: Int, align: TextAlign = TextAlign.Start) {
-    Column(horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
-        ShowText("Die", (size * 0.6f).toInt(), weight = FontWeight.SemiBold)
-        ShowText("ARCH-I-KARTE", size, color = Gold, weight = FontWeight.Black)
-    }
-}
-
-@Composable
 internal fun CardHost(room: CardRoom, memory: QuizMemory, onClose: () -> Unit) {
     val view = room.view
     val game = room.game
@@ -182,7 +174,7 @@ private fun CardLobby(view: CardView, address: String?, room: CardRoom, self: Se
         Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    JoinCode(address, 300) { CardTitle(58, TextAlign.Center) }
+                    JoinCode(address, 300) { Logo(GameLogo.CARDS, 340) }
                 }
                 settings()
             }
@@ -194,7 +186,7 @@ private fun CardLobby(view: CardView, address: String?, room: CardRoom, self: Se
         Column(
             Modifier.width(440.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-        ) { JoinCode(address, 356) { CardTitle(58, TextAlign.Center) } }
+        ) { JoinCode(address, 356) { Logo(GameLogo.CARDS, 340) } }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             buttons()
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) { settings() }

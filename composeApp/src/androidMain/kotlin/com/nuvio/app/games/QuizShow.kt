@@ -107,7 +107,7 @@ internal fun GamesStage(topPadding: Dp? = null) {
                         quiz.server?.stop()
                         QuizRoom.open = null
                     }
-                    if (quiz.handheld) HandheldHost(quiz.server, memory, quiz.view.phase == QuizPhase.LOBBY, quiz.game::tick, quiz.game::lobby, close) { ShowTitle(56, TextAlign.Center) }
+                    if (quiz.handheld) HandheldHost(quiz.server, memory, quiz.view.phase == QuizPhase.LOBBY, quiz.game::tick, quiz.game::lobby, close) { Logo(GameLogo.QUIZ, 400) }
                     else QuizHost(quiz, memory, close)
                 }
                 cards != null -> {
@@ -115,7 +115,7 @@ internal fun GamesStage(topPadding: Dp? = null) {
                         cards.server?.stop()
                         CardRoom.open = null
                     }
-                    if (cards.handheld) HandheldHost(cards.server, memory, cards.view.phase == CardPhase.LOBBY, cards.game::tick, cards.game::lobby, close) { CardTitle(50, TextAlign.Center) }
+                    if (cards.handheld) HandheldHost(cards.server, memory, cards.view.phase == CardPhase.LOBBY, cards.game::tick, cards.game::lobby, close) { Logo(GameLogo.CARDS, 400) }
                     else CardHost(cards, memory, close)
                 }
                 else -> {
@@ -205,13 +205,17 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, handheld: Boolea
                 GameTile(
                     "${QuizQuestions.all.size} Fragen aus ${QuizQuestions.categories.size} Kategorien. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
                     start = true, onClick = onQuiz,
-                ) { ShowTitle(46) }
+                ) { Logo(GameLogo.QUIZ, 480) }
                 GameTile(
                     "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
                     onClick = onCards,
-                ) { CardTitle(46) }
+                ) { Logo(GameLogo.CARDS, 480) }
             }
-            ShowText("Weitere Spiele kommen noch.", 18, color = Soft)
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShowText("Bald dabei:", 20, color = Soft)
+                Logo(GameLogo.STACK, 220, Modifier.alpha(0.6f))
+                Logo(GameLogo.GOLF, 220, Modifier.alpha(0.6f))
+            }
         }
     }
 }
@@ -220,19 +224,11 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, handheld: Boolea
 private fun GameTile(text: String, start: Boolean = false, onClick: () -> Unit, title: @Composable () -> Unit) {
     Column(
         Modifier.width(if (LocalTallStage.current) 576.dp else 620.dp).press(RoundedCornerShape(28.dp), start = start, onClick = onClick).background(Panel)
-            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(36.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         title()
-        ShowText(text, 20, color = Soft)
-    }
-}
-
-@Composable
-private fun ShowTitle(size: Int, align: TextAlign = TextAlign.Start) {
-    Column(horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
-        ShowText("Archi’s", (size * 0.6f).toInt(), weight = FontWeight.SemiBold)
-        ShowText("QUIZ TIME", size, color = Gold, weight = FontWeight.Black)
+        ShowText(text, 20, color = Soft, align = TextAlign.Center)
     }
 }
 
@@ -696,7 +692,7 @@ private fun StartPill(view: QuizView, onStart: () -> Unit) {
 }
 
 @Composable
-internal fun JoinCode(address: String?, size: Int, title: @Composable () -> Unit = { ShowTitle(64, TextAlign.Center) }) {
+internal fun JoinCode(address: String?, size: Int, title: @Composable () -> Unit = { Logo(GameLogo.QUIZ, 340) }) {
     title()
     if (address == null) {
         ShowText("Das Spiel konnte im Netzwerk nicht starten. Schließ es und versuch es noch einmal.", 20, color = Soft, align = TextAlign.Center)

@@ -234,3 +234,6 @@ internal fun HandheldPage(address: String, modifier: Modifier) {
         onRelease = { it.destroy() },
     )
 }
+
+internal fun decodePicture(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap =
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
