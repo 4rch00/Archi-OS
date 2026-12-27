@@ -87,7 +87,25 @@ internal object IptvTvFavorites {
         val unseen = tvKeys.filter { key ->
             listOf(key, key.replace(Regex("#\\d+$"), "")).none { k -> parts(k)?.let { "${it.playlist}|${it.name}" in loaded } == true }
         }
-        return (chosen.map(::keyFor) + unseen).distinct()
+        val names = tvNames(channels, chosen)
+        return (chosen.map { names[it.key] ?: keyFor(it) } + unseen).distinct()
+    }
+
+    /**
+     * How the TV names each of [wanted], with the "#2", "#3"… it gives the further copies of a channel
+     * that is in the playlist [channels] more than once: without it, the TV finds only the first.
+     */
+    fun tvNames(channels: List<LiveChannel>, wanted: Collection<LiveChannel>): Map<String, String> {
+        val bases = wanted.mapTo(HashSet(), ::keyFor)
+        val copies = HashMap<String, Int>()
+        val names = HashMap<String, String>()
+        for (channel in channels) {
+            val base = keyFor(channel)
+            if (base !in bases) continue
+            val copy = copies.merge(base, 1, Int::plus)!!
+            names.putIfAbsent(channel.key, if (copy == 1) base else "$base#$copy")
+        }
+        return names
     }
 
     /** [tvKeys] without the entries that name [channel]. */

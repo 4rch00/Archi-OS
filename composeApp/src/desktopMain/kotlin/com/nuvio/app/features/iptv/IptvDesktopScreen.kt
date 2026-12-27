@@ -354,11 +354,12 @@ fun persistFavorites(next: Set<String>) {
         it.key }
     var own = ownFavorites
     var tv = tvFavorites
+    val tvNames = IptvTvFavorites.tvNames(guide.channels, added.mapNotNull(byKey::get))
     added.forEach {
         key ->
         own = own + key
         byKey[key]?.let {
-            tv = tv + IptvTvFavorites.keyFor(it) }
+            tv = tv + (tvNames[key] ?: IptvTvFavorites.keyFor(it)) }
     }
 removed.forEach {
     key ->

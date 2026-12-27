@@ -61,6 +61,16 @@ class IptvTvFavoritesTest {
     }
 
     @Test
+    fun editingKeepsEveryCopyOfAChannel() {
+        val list = listOf(ch("pl:1", "pl", "orf1", "ORF 1"), ch("pl:2", "pl", "orf1", "ORF 1"), ch("pl:3", "pl", "atv", "ATV"), ch("pl:4", "pl", "orf1", "ORF 1"))
+        val tv = listOf("pl|orf1|ORF 1", "pl|orf1|ORF 1#2", "pl|orf1|ORF 1#3", "pl|atv|ATV")
+        assertEquals(
+            listOf("pl|atv|ATV", "pl|orf1|ORF 1", "pl|orf1|ORF 1#2", "pl|orf1|ORF 1#3"),
+            IptvTvFavorites.reordered(list, tv, listOf(list[2], list[0], list[1], list[3])),
+        )
+    }
+
+    @Test
     fun choosingAddsAtTheEndAndMovingChangesTheOrder() {
         val (a, b, c) = channels
         assertEquals(listOf(b, a, c), IptvFavoriteChoice.set(listOf(b), listOf(a, b, c), true))
