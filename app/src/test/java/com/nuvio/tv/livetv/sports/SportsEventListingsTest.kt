@@ -137,7 +137,7 @@ class SportsEventListingsTest {
         val next = page(listOf(todayOther), listOf(todayOther, tomorrow), choice(SportsListingSource.SCHEDULE, golf),
             SportsPageQuery(0, CHIP_ALL, Sport.GOLF.name, null, golf))
         assertEquals(1, next.nextDay)
-        assertEquals(listOf(tomorrow.id), next.sections.upcoming.map { it.id })
+        assertTrue("today stays today", next.sections.upcoming.isEmpty())
     }
 
     @Test fun `only games on my channels does not bypass the filter for a followed league`() {
