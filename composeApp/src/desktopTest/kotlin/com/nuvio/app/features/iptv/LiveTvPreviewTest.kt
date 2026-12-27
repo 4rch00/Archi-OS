@@ -200,6 +200,19 @@ class LiveTvPreviewTest {
         quizTall("phone-quiz-question", asked)
         quiz("quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))
         quizTall("phone-quiz-reveal", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.REVEAL, rightChoice = 1))
+        val hot = com.nuvio.app.features.games.HotBomb(com.nuvio.app.features.games.HotStage.RUN, holder = "1", task = com.nuvio.app.features.games.HotTask("7 + 8 = ?", listOf("14", "15", "17"), 1))
+        val bomb = asked.copy(phase = com.nuvio.app.features.games.QuizPhase.BOMB, hot = hot)
+        quiz("quiz-bomb", bomb)
+        quizTall("phone-quiz-bomb", bomb.copy(hot = hot.copy(holder = "0")))
+        quiz("quiz-boom", bomb.copy(hot = hot.copy(stage = com.nuvio.app.features.games.HotStage.BOOM, lost = 1000)))
+        val castle = com.nuvio.app.features.games.Castle(
+            com.nuvio.app.features.games.CastleStage.CHOOSE, room = 3, unit = 250, inside = setOf("0", "1", "3"), loot = mapOf("0" to 1500, "1" to 1500, "3" to 1500), choice = mapOf("1" to true),
+            found = listOf(com.nuvio.app.features.games.CastleFind.TREASURE, com.nuvio.app.features.games.CastleFind.TREASURE, com.nuvio.app.features.games.CastleFind.MOON), left = setOf("2"),
+        )
+        val finale = asked.copy(phase = com.nuvio.app.features.games.QuizPhase.FINALE, castle = castle)
+        quiz("quiz-castle", finale)
+        quizTall("phone-quiz-castle", finale)
+        quiz("quiz-castle-awake", finale.copy(castle = castle.copy(stage = com.nuvio.app.features.games.CastleStage.SHOW, room = 4, inside = emptySet(), found = castle.found + com.nuvio.app.features.games.CastleFind.ALUCARD, text = "Alucard ist wach! Die Beute ist weg, und jeder hier drin verliert noch ein Fünftel seiner Punkte.")))
         quiz("quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
         quizTall("phone-quiz-end", asked.copy(phase = com.nuvio.app.features.games.QuizPhase.END))
     }

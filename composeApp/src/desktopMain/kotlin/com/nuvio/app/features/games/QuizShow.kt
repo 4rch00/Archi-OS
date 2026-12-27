@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +53,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -163,6 +165,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         onChange = {
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.surprises != view.settings.surprises) memory.put("surprises", if (it.settings.surprises) "on" else "off")
+            if (it.settings.finale != view.settings.finale) memory.put("finale", if (it.settings.finale) "on" else "off")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
                 fresh = board.add(it)
@@ -178,7 +181,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         // The host talks the way he did last time.
         game.handheld = handheld
         // Whoever is alone plays against Alucard.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", bot = null))
+        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", finale = memory.get("finale") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -291,6 +294,7 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
             QuizPhase.READY -> play(QuizSound.READY)
             QuizPhase.REVEAL -> play(QuizSound.RIGHT)
             QuizPhase.END -> play(QuizSound.FANFARE)
+            QuizPhase.BOMB, QuizPhase.FINALE -> Unit
             QuizPhase.QUESTION -> while (true) {
                 val left = room.view.left(System.currentTimeMillis())
                 if (left <= 0) break
@@ -303,6 +307,18 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
     val count = view.players.size
     val answered = view.players.count { it.choice != null }
     LaunchedEffect(count) { if (count > 0 && view.phase == QuizPhase.LOBBY) play(QuizSound.JOIN) }
+    LaunchedEffect(view.hot?.stage, view.hot?.holder) {
+        val hot = view.hot ?: return@LaunchedEffect
+        play(when (hot.stage) { HotStage.INTRO -> QuizSound.READY; HotStage.RUN -> QuizSound.PASS; HotStage.BOOM -> QuizSound.BOOM })
+    }
+    LaunchedEffect(view.castle?.stage, view.castle?.room) {
+        val castle = view.castle ?: return@LaunchedEffect
+        when (castle.stage) {
+            CastleStage.INTRO -> play(QuizSound.DOOR)
+            CastleStage.SHOW -> play(if (castle.found.lastOrNull() == CastleFind.ALUCARD) QuizSound.AWAKE else if (castle.found.lastOrNull() == CastleFind.TREASURE) QuizSound.DOOR else QuizSound.RIGHT)
+            else -> Unit
+        }
+    }
     LaunchedEffect(answered) { if (answered > 0 && view.phase == QuizPhase.QUESTION) play(QuizSound.LOCK) }
 
     QuizHostTalk(room)
@@ -319,6 +335,8 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
             !room.music || view.paused -> null
             view.phase == QuizPhase.LOBBY && view.players.isNotEmpty() -> QuizMusic.LOBBY
             view.phase == QuizPhase.QUESTION -> if (hurry) QuizMusic.HURRY else QuizMusic.THINK
+            view.hot?.stage == HotStage.RUN -> QuizMusic.FUSE
+            view.phase == QuizPhase.FINALE -> QuizMusic.CASTLE
             else -> null
         },
     )
@@ -339,6 +357,9 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         },
         onAnswer = { choice -> room.self?.let { game.answer(it, view.round, choice) } },
         onGuess = { number -> room.self?.let { game.guess(it, view.round, number) } },
+        onHot = { choice -> room.self?.let { game.hot(it, game.view.hot?.turn ?: -1, choice) } },
+        onCastle = { deeper -> room.self?.let { game.castle(it, game.view.castle?.room ?: -1, deeper) } },
+        castleRules = game.castleRules,
         board = room.board::top, fresh = room.fresh,
     )
 }
@@ -368,6 +389,9 @@ internal fun QuizStage(
     onJoin: (String) -> Unit = {},
     onAnswer: (Int) -> Unit = {},
     onGuess: (Long) -> Unit = {},
+    onHot: (Int) -> Unit = {},
+    onCastle: (Boolean) -> Unit = {},
+    castleRules: List<String> = emptyList(),
     board: (Int) -> List<QuizBest> = { emptyList() },
     fresh: List<QuizBest> = emptyList(),
 ) {
@@ -378,6 +402,8 @@ internal fun QuizStage(
             QuizPhase.LOBBY -> Lobby(view, address, sound, onSound, music, onMusic, onSettings, onStart, onTeam, onRemove, onClose, self, ownName, onJoin, said, voice, onVoice, board)
             QuizPhase.READY -> Announcement(view, rounds, said)
             QuizPhase.QUESTION, QuizPhase.REVEAL -> Question(view, rounds, onPause, onNext, onLobby, self, onAnswer, onGuess, said)
+            QuizPhase.BOMB -> view.hot?.let { HotPotato(view, it, said, self, onHot) }
+            QuizPhase.FINALE -> view.castle?.let { CastleWalk(view, it, castleRules, said, self, onCastle, onNext) }
             QuizPhase.END -> Podium(view, said, if (QuizBoard.counts(view.settings) && view.complete) board(view.settings.minutes) else emptyList(), fresh, onStart, onLobby, onClose)
         }
     }
@@ -466,7 +492,7 @@ internal fun Modifier.popIn(key: Any, index: Int = 0): Modifier {
 }
 
 @Composable
-private fun Avatar(player: QuizPlayer, size: Int, ring: Color = Gold.copy(alpha = 0.6f)) {
+internal fun Avatar(player: QuizPlayer, size: Int, ring: Color = Gold.copy(alpha = 0.6f)) {
     Box(Modifier.size(size.dp).background(Raised, CircleShape).border(2.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
         ShowText(player.avatar, (size * 0.5f).toInt(), align = TextAlign.Center)
     }
@@ -509,12 +535,39 @@ private fun QuizHostTalk(room: QuizRoom) {
                 val line = room.master.afterQuestion(before?.withoutNewPoints(), room.view, tone)
                 say(if (line != null && room.view.nobodyKnew) "$line Schaut aufs Handy, ich habe jedem geschrieben." else line)
             }
+            QuizPhase.BOMB, QuizPhase.FINALE -> Unit
             QuizPhase.END -> {
                 delay(2_200)
                 names.firstOrNull()?.let { say(room.master.line(QuizMoment.WINNER, tone, it)) }
                 delay(7_000)
                 if (names.size > 1) say(room.master.line(QuizMoment.LOSER, tone, names.last()))
             }
+        }
+    }
+    LaunchedEffect(view.hot?.stage, tone) {
+        val hot = view.hot ?: return@LaunchedEffect
+        if (tone == null) return@LaunchedEffect
+        val holder = view.players.firstOrNull { it.id == hot.holder }?.name.orEmpty()
+        when (hot.stage) {
+            HotStage.INTRO -> say(room.master.extra(QuizExtraMoment.BOMB, tone, holder))
+            HotStage.RUN -> room.said = null
+            HotStage.BOOM -> {
+                delay(1_100)
+                say(room.master.extra(QuizExtraMoment.BOOM, tone, holder))
+            }
+        }
+    }
+    LaunchedEffect(view.castle?.stage, view.castle?.room, tone) {
+        val castle = view.castle ?: return@LaunchedEffect
+        if (tone == null) return@LaunchedEffect
+        when (castle.stage) {
+            CastleStage.INTRO -> say(room.master.extra(QuizExtraMoment.CASTLE, tone))
+            CastleStage.SHOW -> when (castle.found.lastOrNull()) {
+                CastleFind.ALUCARD -> { delay(900); say(room.master.extra(QuizExtraMoment.AWAKE, tone)) }
+                CastleFind.MIRROR -> { delay(900); say(room.master.extra(QuizExtraMoment.MIRROR, tone)) }
+                else -> room.said = null
+            }
+            else -> Unit
         }
     }
     LaunchedEffect(view.paused, view.missing.firstOrNull()?.id) {
@@ -529,11 +582,12 @@ private fun QuizHostTalk(room: QuizRoom) {
     }
 }
 
+/** [size]: how tall he stands there. */
 @Composable
-private fun HostSays(line: String, size: Int) {
+internal fun HostSays(line: String, size: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        ShowHost(line, size)
-        Bubble(line, if (size > 120) 27 else 23, Modifier.weight(1f, fill = false))
+        ShowHost(line, Modifier.height(size.dp).aspectRatio(HOST_SHAPE, matchHeightConstraintsFirst = true))
+        Bubble(line, if (size > 200) 30 else 23, Modifier.weight(1f, fill = false))
     }
 }
 
@@ -546,30 +600,46 @@ internal fun Bubble(line: String, size: Int, modifier: Modifier = Modifier) {
     )
 }
 
-/** The host. His jaw and his eyebrow move while he talks. */
+private const val HOST_SHAPE = 116f / 168f
+
+/** The host stands behind his desk, facing everyone. His jaw, his eyebrow and one hand move while he talks. [desk]: what hangs on the front of the desk. */
 @Composable
-private fun ShowHost(line: String, size: Int) {
+internal fun ShowHost(line: String?, modifier: Modifier, desk: @Composable () -> Unit = {}) {
     val talk = remember(line) { Animatable(0f) }
     LaunchedEffect(line) {
+        if (line == null) return@LaunchedEffect
         // About as long as it takes to read the line aloud.
         repeat((line.length / 5).coerceIn(6, 30)) {
             talk.animateTo(if (it % 2 == 0) 1f else 0.15f, tween(130, easing = LinearEasing))
         }
         talk.animateTo(0f, tween(150))
     }
-    Canvas(Modifier.size(size.dp).popIn("host")) {
-        val jaw = talk.value * 5f
-        scale(this.size.minDimension / 100f, pivot = Offset.Zero) {
-            HostArt.below.forEach { drawPath(it.path, it.color) }
-            drawPath(hostPath("M27 22 L73 22 L73 52 C73 62 66 ${72 + jaw} 58 ${73 + jaw} L42 ${73 + jaw} C34 ${72 + jaw} 27 62 27 52 Z"), HostArt.skin)
-            HostArt.face.forEach { drawPath(it.path, it.color) }
-            drawPath(hostPath("M38 60 L64 60 C64 ${66 + jaw} 58 ${68 + jaw} 51 ${68 + jaw} C44 ${68 + jaw} 38 ${66 + jaw} 38 60 Z"), HostArt.mouth)
-            HostArt.above.forEach { drawPath(it.path, it.color) }
-            // One raised eyebrow, and a shine on the hair.
-            drawLine(HostArt.hair, Offset(33f, 37.5f), Offset(46f, 37f), 3f, StrokeCap.Round)
-            drawLine(HostArt.hair, Offset(54f, 34f - talk.value), Offset(67f, 30.5f - talk.value * 2f), 3f, StrokeCap.Round)
-            drawPath(HostArt.shine, Color(0xFF8A6A55), style = Stroke(2.2f, cap = StrokeCap.Round))
+    Box(modifier.popIn("host"), contentAlignment = Alignment.BottomCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val jaw = talk.value * 5f
+            val unit = this.size.width / 116f
+            scale(unit, pivot = Offset.Zero) {
+                translate(8f, 0f) {
+                    HostArt.body.forEach { drawPath(it.path, it.color) }
+                    HostArt.below.forEach { drawPath(it.path, it.color) }
+                    drawPath(hostPath("M27 22 L73 22 L73 52 C73 62 66 ${72 + jaw} 58 ${73 + jaw} L42 ${73 + jaw} C34 ${72 + jaw} 27 62 27 52 Z"), HostArt.skin)
+                    HostArt.face.forEach { drawPath(it.path, it.color) }
+                    drawPath(hostPath("M38 60 L64 60 C64 ${66 + jaw} 58 ${68 + jaw} 51 ${68 + jaw} C44 ${68 + jaw} 38 ${66 + jaw} 38 60 Z"), HostArt.mouth)
+                    HostArt.above.forEach { drawPath(it.path, it.color) }
+                    // One raised eyebrow, and a shine on the hair.
+                    drawLine(HostArt.hair, Offset(33f, 37.5f), Offset(46f, 37f), 3f, StrokeCap.Round)
+                    drawLine(HostArt.hair, Offset(54f, 34f - talk.value), Offset(67f, 30.5f - talk.value * 2f), 3f, StrokeCap.Round)
+                    drawPath(HostArt.shine, Color(0xFF8A6A55), style = Stroke(2.2f, cap = StrokeCap.Round))
+                    HostArt.desk.forEach { drawPath(it.path, it.color) }
+                    // The microphone and his hands on the desk; one of them helps him talk.
+                    drawLine(Color(0xFF8D8778), Offset(50f, 117f), Offset(50f, 104f), 1.8f, StrokeCap.Round)
+                    drawOval(Color(0xFF3A3731), Offset(46.6f, 97.5f), Size(6.8f, 8.5f))
+                    HostArt.hand.forEach { drawPath(it.path, it.color) }
+                    translate(0f, -talk.value * 4f) { scale(-1f, 1f, pivot = Offset(50f, 0f)) { HostArt.hand.forEach { drawPath(it.path, it.color) } } }
+                }
+            }
         }
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.285f), contentAlignment = Alignment.Center) { desk() }
     }
 }
 
@@ -590,6 +660,28 @@ private object HostArt {
         Part(Path().apply { addOval(androidx.compose.ui.geometry.Rect(x - rx, y - ry, x + rx, y + ry)) }, color)
 
     val shine = hostPath("M38 17 C46 12 58 12 66 19")
+
+    /** Shoulders and arms down to the desk. */
+    val body = listOf(
+        part(Color(0xFF641127), "M4 100 C-3 104 -4 112 -4 120 L104 120 C104 112 103 104 96 100 L90 86 L10 86 Z"),
+        part(Color(0xFF7A1730), "M14 92 L86 92 L84 120 L16 120 Z"),
+        part(Color(0xFFF7F3E8), "M44 96 L56 96 L55 120 L45 120 Z"),
+        part(lapel, "M36 92 L50 120 L45 120 L30 96 Z"),
+        part(lapel, "M64 92 L50 120 L55 120 L70 96 Z"),
+    )
+
+    /** One hand, resting on the edge of the desk; the other one is its mirror image. */
+    val hand = listOf(
+        part(Color(0xFFF7F3E8), "M12 111 L30 111 L30 116 L12 116 Z"),
+        part(skin, "M14 114 C14 111 28 111 30 114 L31 119 C31 122 27 122 26 120 C25 123 21 123 20 120.5 C18 123 14 122 14 119 Z"),
+    )
+
+    val desk = listOf(
+        part(Color(0xFFF0AB2E), "M-6 116 L106 116 L109 123 L-9 123 Z"),
+        part(Color(0xFF4A3A1C), "M-4 123 L104 123 L97 168 L3 168 Z"),
+        part(Color(0xFF2E2412), "M2 127 L98 127 L92.5 164 L7.5 164 Z"),
+        part(Color(0xFFFFD77D), "M-6 116 L106 116 L106.5 117.6 L-6.5 117.6 Z"),
+    )
 
     /** Jacket, shirt, neck and ears. */
     val below = listOf(
@@ -761,7 +853,7 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, said: String?, voic
     }
     if (s.minutes > 0) {
         if (QuizBoard.counts(s)) board(s.minutes).takeIf { it.isNotEmpty() }?.let { Board(it, emptyList(), s.minutes, Modifier.fillMaxWidth()) }
-        else ShowText("Auf die Bestenliste kommen nur Runden mit allen Kategorien, gemischter Schwierigkeit und ohne Bombe.", 16, color = Soft)
+        else ShowText("Auf die Bestenliste kommen nur Runden mit allen Kategorien, gemischter Schwierigkeit und ohne „Oft Bombe“. Das Finale zählt dort nicht mit.", 16, color = Soft)
     }
     Block("Extras") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -769,12 +861,14 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, said: String?, voic
             Pill("Viele Schätzfragen", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
             val alucard = view.players.any { it.bot }
             Pill("🧛 Alucard spielt mit", alucard) { onSettings(s.copy(bot = !alucard)) }
-            Pill("💣 Bombe von Anfang an", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
+            Pill("🏰 Finale im Schloss", s.finale) { onSettings(s.copy(finale = !s.finale)) }
+            Pill("💣 Oft Bombe", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
         }
         if (s.surprises) ShowText("Zwischendurch passiert etwas: doppelte Punkte, Blitzfragen, eine Schätzfrage oder die Bombe. Wann, weiß keiner.", 16, color = Soft)
-        if (s.bomb) ShowText("Wer die Bombe hat, muss richtig antworten, dann wandert sie weiter. Geht sie hoch, sind ${QuizGame.BOMB} Punkte weg.", 16, color = Soft)
+        if (s.finale) ShowText("Nach der letzten Frage geht es in Alucards Schloss: Dort kann noch jeder gewinnen und jeder alles verlieren.", 16, color = Soft)
+        if (s.bomb) ShowText("Alle paar Fragen kommt die Bombe: schnell eine kleine Aufgabe am Handy lösen und sie jemandem zuwerfen. Bei wem sie hochgeht, der verliert ${QuizGame.BOMB} Punkte.", 16, color = Soft)
     }
-    if (said != null) HostSays(said, 104)
+    if (said != null) HostSays(said, 230)
     Block("Showmaster") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             (QuizTone.entries.map { it to it.label } + (null to "Aus")).forEach { (tone, label) -> Pill(label, tone == s.tone) { onSettings(s.copy(tone = tone)) } }
@@ -826,7 +920,7 @@ private fun Pause(view: QuizView, address: String?, said: String?, onResume: () 
                     ShowText("Schnell zurück: Code scannen.\nPlatz und Punkte bleiben.", if (tall) 22 else 28, color = Light, weight = FontWeight.SemiBold)
                 }
             }
-            if (said != null) HostSays(said, 100)
+            if (said != null) HostSays(said, 210)
         } else {
             view.players.firstOrNull { it.id == view.pausedBy }?.let { who ->
                 Avatar(who, 92)
@@ -851,8 +945,7 @@ private fun Announcement(view: QuizView, rounds: Int, said: String?) {
                 color = Ink, weight = FontWeight.Bold,
             )
         }
-        view.players.firstOrNull { it.id == view.bomb }?.let { BombNote("💣 ${it.name} hat die Bombe!", Modifier.popIn("b${view.round}", 6)) }
-        if (said != null) HostSays(said, 150)
+        if (view.settings.tone != null) { if (said != null) HostSays(said, if (LocalTallStage.current) 250 else 400) else ShowHost(null, Modifier.height(if (LocalTallStage.current) 250.dp else 400.dp).aspectRatio(HOST_SHAPE, matchHeightConstraintsFirst = true)) }
     }
 }
 
@@ -870,11 +963,6 @@ private fun questionOf(view: QuizView, rounds: Int): String {
     return "Frage ${view.round + 1}" + if (minutes > 0) " · noch $minutes Min." else ""
 }
 
-@Composable
-private fun BombNote(text: String, modifier: Modifier = Modifier) {
-    ShowText(text, 26, modifier.background(Color(0xFF5A1A1A), CircleShape).padding(horizontal = 28.dp, vertical = 11.dp), color = Color(0xFFFFE3E3), weight = FontWeight.Bold)
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: () -> Unit, onStop: () -> Unit, self: QuizPlayer?, onAnswer: (Int) -> Unit, onGuess: (Long) -> Unit, said: String?) {
@@ -885,20 +973,21 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ShowText(questionOf(view, rounds), 24, weight = FontWeight.Bold)
                 ShowText(view.category, 24, color = Gold, weight = FontWeight.SemiBold)
-                (view.players.firstOrNull { it.id == view.boom }?.let { "💥 ${it.name}: −${it.lost}" } ?: view.players.firstOrNull { it.id == view.bomb }?.let { "💣 ${it.name}" })?.let {
-                    ShowText(it, 19, Modifier.background(Color(0xFF5A1A1A), CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Color(0xFFFFE3E3), weight = FontWeight.Bold)
-                }
                 if (view.times > 1) ShowText("zählt doppelt", 19, Modifier.background(GoldBrush, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
             }
             Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
                 val host = said.takeIf { revealed }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val size = if (tall) 34 else if (view.question.length > 70) 46 else 54
+                    val size = if (tall) (if (view.question.length > 70) 28 else 34) else if (view.question.length > 110) 38 else if (view.question.length > 60) 45 else 54
                     ShowText(view.question, if (host != null) (size * 0.62f).toInt() else size, Modifier.popIn("q${view.round}"), color = if (host != null) Soft else Light, weight = FontWeight.Bold)
                     // The answer is out: now the host has the floor.
-                    if (host != null) Bubble(host, if (tall) 25 else 33)
+                    if (host != null) Bubble(host, if (tall) 23 else 33)
                 }
-                if (host != null) ShowHost(host, if (tall) 128 else 200) else Clock(view, revealed, if (tall) 128 else 190)
+                if (view.settings.tone == null) Clock(view, revealed, if (tall) 128 else 190)
+                // He stands there all the time, with the clock on the front of his desk.
+                else ShowHost(host, (if (tall) Modifier.height(230.dp) else Modifier.fillMaxHeight()).aspectRatio(HOST_SHAPE, matchHeightConstraintsFirst = true)) {
+                    if (revealed) ShowText("A", if (tall) 34 else 58, color = Gold, weight = FontWeight.Black) else Clock(view, false, if (tall) 62 else 104)
+                }
             }
             val perRow = if (tall) 1 else 2
             if (revealed && tall) NextIn(view, rounds, Modifier.fillMaxWidth())
@@ -1010,7 +1099,7 @@ private fun NextIn(view: QuizView, rounds: Int, modifier: Modifier) {
         }
     }
     Row(modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        ShowText(if (view.round + 1 < rounds || rounds == 0 && !view.double) "Nächste Frage in ${(left + 999) / 1000}" else "Siegerehrung in ${(left + 999) / 1000}", 19, color = Soft)
+        ShowText(if (view.round + 1 < rounds || rounds == 0 && !view.double) "Nächste Frage in ${(left + 999) / 1000}" else (if (view.finaleAhead) "Das Finale beginnt in " else "Siegerehrung in ") + (left + 999) / 1000, 19, color = Soft)
         Canvas(Modifier.weight(1f).height(8.dp)) {
             val corner = androidx.compose.ui.geometry.CornerRadius(this.size.height / 2)
             drawRoundRect(Raised, cornerRadius = corner)
@@ -1044,7 +1133,7 @@ private fun Clock(view: QuizView, revealed: Boolean, size: Int) {
 }
 
 @Composable
-private fun Ranking(view: QuizView, revealed: Boolean, modifier: Modifier) {
+internal fun Ranking(view: QuizView, revealed: Boolean, modifier: Modifier) {
     Column(modifier.background(Panel, RoundedCornerShape(28.dp)).border(2.dp, Gold.copy(alpha = 0.25f), RoundedCornerShape(28.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // While people still answer, the list must not give away who is right.
         val shown = if (revealed) view else view.copy(players = view.players.map { it.copy(score = it.score - it.lastPoints) })
@@ -1065,10 +1154,10 @@ private fun Ranking(view: QuizView, revealed: Boolean, modifier: Modifier) {
             ) {
                 Avatar(player, 46, if (!revealed && answered) Green else Gold.copy(alpha = 0.4f))
                 Column(Modifier.weight(1f)) {
-                    ShowText(player.name + if (player.id == view.bomb) "  💣" else "", 21, weight = FontWeight.Bold, lines = 1)
-                    if (revealed && player.lost > 0) ShowText("💥 −${player.lost}", 16, color = Red, weight = FontWeight.SemiBold)
-                    if (revealed && player.lastPoints + player.lost > 0) {
-                        ShowText("+${player.lastPoints + player.lost}" + if (player.streak > 1) "  🔥 ${player.streak}" else "", 16, color = Green, weight = FontWeight.SemiBold)
+                    ShowText(player.name, 21, weight = FontWeight.Bold, lines = 1)
+                    if (revealed && player.lastPoints < 0) ShowText("−${-player.lastPoints}", 16, color = Red, weight = FontWeight.SemiBold)
+                    if (revealed && player.lastPoints > 0) {
+                        ShowText("+${player.lastPoints}" + if (player.streak > 1) "  🔥 ${player.streak}" else "", 16, color = Green, weight = FontWeight.SemiBold)
                     }
                 }
                 ShowText("${player.score}", 23, color = Gold, weight = FontWeight.Bold)
@@ -1121,7 +1210,7 @@ private fun Podium(view: QuizView, said: String?, best: List<QuizBest>, fresh: L
         if (best.isNotEmpty() && !tall) Board(best, fresh, view.settings.minutes, Modifier.width(480.dp).fillMaxHeight().verticalScroll(rememberScrollState()))
         }
         if (best.isNotEmpty() && tall) Board(best.take(5), fresh, view.settings.minutes, Modifier.fillMaxWidth())
-        if (said != null) HostSays(said, if (tall) 96 else 110)
+        if (said != null) HostSays(said, if (tall) 170 else 200)
         if (ranking.size > 3) {
             ShowText(ranking.drop(3).mapIndexed { i, p -> "${i + 4}. ${p.avatar} ${p.name}  ${p.score}" }.joinToString("      "), 21, color = Soft, align = TextAlign.Center)
         }

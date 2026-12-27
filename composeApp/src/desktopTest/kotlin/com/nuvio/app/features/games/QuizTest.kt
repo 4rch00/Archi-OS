@@ -412,9 +412,13 @@ class QuizTest {
             assertEquals(null, game.view.special, "the first question is an ordinary one")
             while (game.view.phase != QuizPhase.END) {
                 val view = game.view
+                if (view.phase == QuizPhase.BOMB) {
+                    met += "BOMB"
+                    game.next()
+                    continue
+                }
                 view.special?.let { met += it.name }
                 if (view.estimate != null) met += "ESTIMATE"
-                if (view.bomb != null) met += "BOMB"
                 if (view.special == QuizSpecial.FAST) assertEquals(view.settings.seconds * 500L, view.millis)
                 if (view.double) assertEquals(null, view.special)
                 game.next()
@@ -430,25 +434,100 @@ class QuizTest {
     }
 
     @Test
-    fun theBombBlowsUpAndNeverTakesMoreThanThereIs() {
+    fun theBombIsThrownAroundUntilItBlowsUp() {
         val game = game()
         val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
         game.change(QuizSettings(rounds = 8, bomb = true))
         game.start()
         var booms = 0
         while (game.view.phase != QuizPhase.END) {
-            val holder = assertNotNull(game.view.bomb)
+            if (game.view.phase != QuizPhase.BOMB) {
+                if (game.view.phase == QuizPhase.QUESTION) ids.forEach { game.answer(it, game.view.round, game.rightNow()) } else game.next()
+                continue
+            }
             game.next()
-            // Whoever has it knows the answer, so it always moves on.
-            ids.forEach { game.answer(it, game.view.round, if (it == holder) game.rightNow() else (game.rightNow() + 1) % 4) }
-            assertEquals(QuizPhase.REVEAL, game.view.phase)
-            val boom = game.view.boom
-            if (boom == null) assertTrue(game.view.bomb != holder) else booms++
-            assertTrue(boom != holder)
-            assertTrue(game.view.players.all { it.score >= 0 })
+            val first = assertNotNull(game.view.hot)
+            assertEquals(HotStage.RUN, first.stage)
+            assertFalse(game.hot(ids.first { it != first.holder }, first.turn, first.task.right), "only the holder may do something")
+            // Wrong: a new task after a moment.
+            assertTrue(game.hot(first.holder, first.turn, (first.task.right + 1) % 3))
+            val again = game.view.hot!!
+            assertFalse(again.solved)
+            assertFalse(game.hot(first.holder, again.turn, again.task.right), "a wrong answer costs a moment")
+            time += QuizGame.LOCKED_MS
+            assertTrue(game.hot(first.holder, again.turn, again.task.right))
+            val ready = game.view.hot!!
+            val target = ready.targets(game.view.players)[0]
+            assertTrue(game.hot(first.holder, ready.turn, 0))
+            val thrown = game.view.hot!!
+            assertEquals(target.id, thrown.holder)
+            assertTrue(thrown.targets(game.view.players).none { it.id == first.holder }, "it does not go straight back")
+            val before = game.view.players.associate { it.id to it.score }
             game.next()
+            assertEquals(HotStage.BOOM, game.view.hot!!.stage)
+            game.view.players.forEach { p ->
+                val old = before.getValue(p.id)
+                assertEquals(if (p.id == thrown.holder) old - minOf(old, QuizGame.BOMB) else old + QuizGame.SURVIVED, p.score)
+            }
+            booms++
+            game.next()
+            assertEquals(QuizPhase.READY, game.view.phase)
         }
-        assertTrue(booms >= 1)
+        assertEquals(2, booms)
+    }
+
+    @Test
+    fun everyTaskHasOneRightAnswer() {
+        val random = Random(5)
+        repeat(500) {
+            val task = HotTasks.next(random)
+            assertEquals(3, task.choices.toSet().size, task.toString())
+            assertTrue(task.right in 0..2)
+        }
+    }
+
+    @Test
+    fun theCastleTurnsEverythingUpsideDown() {
+        val met = HashSet<CastleFind>()
+        for (seed in 1..60) {
+            val game = QuizGame({ time }, Random(seed), questions)
+            val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }
+            game.change(QuizSettings(rounds = 3, finale = true))
+            game.start()
+            while (game.view.phase != QuizPhase.FINALE) {
+                if (game.view.phase == QuizPhase.QUESTION) {
+                    game.answer(ids[0], game.view.round, game.rightNow())
+                    ids.drop(1).forEach { game.answer(it, game.view.round, (game.rightNow() + 1) % 4) }
+                } else game.next()
+            }
+            val before = game.view.players.associate { it.id to it.score }
+            game.next()
+            assertEquals(CastleFind.TREASURE, game.view.castle!!.found.single(), "the first room is safe")
+            while (game.view.phase == QuizPhase.FINALE) {
+                val castle = game.view.castle!!
+                if (castle.stage == CastleStage.CHOOSE) {
+                    // Anna leaves at once, the others go on until the end.
+                    castle.inside.toList().forEach { assertTrue(game.castle(it, castle.room, deeper = it != ids[0])) }
+                    assertFalse(game.castle(ids[1], castle.room, true), "too late")
+                } else game.next()
+                assertTrue(game.view.players.all { it.score >= 0 })
+                game.view.castle?.let { met += it.found }
+            }
+            assertEquals(QuizPhase.END, game.view.phase)
+            assertTrue(game.view.complete)
+            assertEquals(before, game.view.players.associate { it.id to it.before })
+        }
+        assertEquals(CastleFind.entries.toSet(), met)
+    }
+
+    @Test
+    fun aloneThereIsNoFinale() {
+        val game = game()
+        assertNotNull(game.join("Anna"))
+        game.change(QuizSettings(rounds = 1, bomb = true, finale = true))
+        game.start()
+        repeat(3) { game.next() }
+        assertEquals(QuizPhase.END, game.view.phase)
     }
 
     @Test
