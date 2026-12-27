@@ -103,6 +103,8 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun chooseDownloadsDirectory(): Boolean = false
 
+    actual fun freeBytes(): Long? = appContext?.filesDir?.usableSpace?.takeIf { it > 0L }
+
     actual fun openDownloadsDirectory(): Boolean {
         val context = appContext ?: return false
         val downloadsDir = File(context.filesDir, "downloads").apply { mkdirs() }

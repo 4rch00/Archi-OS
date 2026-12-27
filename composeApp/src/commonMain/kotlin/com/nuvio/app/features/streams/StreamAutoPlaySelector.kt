@@ -185,6 +185,8 @@ object StreamAutoPlaySelector {
             matchingStreams
                 .filter { it.isAutoPlayable(debridEnabled, activeResolverProviderId) }
                 .filterNot { it == preferredStream }
+                // Copies filmed in the cinema only when there is nothing better.
+                .sortedBy { it.isPoorCopy() }
                 .forEach(::add)
         }
         val selected = readyStreams.firstOrNull()

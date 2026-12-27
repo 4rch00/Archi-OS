@@ -88,6 +88,7 @@ internal object LiveTvCloudSync {
     @Volatile private var started = false
     @Volatile private var userId: String? = null
     @Volatile private var applying = false
+    @Volatile private var lastLookMs = 0L
     @Volatile private var driveWasConnected = false
 
     private val deviceId: String
@@ -134,6 +135,22 @@ internal object LiveTvCloudSync {
     }
 
     // ------------------------------------------------------------------ settings actions
+
+    /**
+     * The app is on screen: picks up what another device changed. Asks at most once a minute and
+     * says nothing unless something new arrived.
+     */
+    fun syncSoon() {
+        val now = System.currentTimeMillis()
+        if (!isOn() || now - lastLookMs < 60_000L) return
+        lastLookMs = now
+        scope.launch {
+            mutex.withLock {
+                val uid = userId ?: return@withLock
+                if (isEnabled(uid)) reconcileAndReport(uid)
+            }
+        }
+    }
 
     fun syncNow() {
         scope.launch {

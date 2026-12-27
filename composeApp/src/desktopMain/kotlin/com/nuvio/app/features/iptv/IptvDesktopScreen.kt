@@ -1971,8 +1971,16 @@ internal fun SearchBox(value: String, placeholder: String, onValueChange: (Strin
 }}/** How a built-in group is shown ("Recent" is kept as the id: it is what's saved). */
 internal fun groupLabel(group: String): String = when (group) {
     "Recent" -> "Recently watched"
-    "Favorites" -> "Favorites"
+    "Favorites" -> favoritesTitle()
     else -> group}
+
+/** With the profile's name when there is more than one: everyone has favorites of their own. */
+private fun favoritesTitle(): String {
+    val profiles = com.nuvio.app.features.profiles.ProfileRepository.state.value.profiles
+    val owner = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        .let { id -> profiles.takeIf { it.size > 1 }?.firstOrNull { it.profileIndex == id }?.name?.trim() }
+    return if (owner.isNullOrEmpty()) "Favorites" else "Favorites · $owner"
+}
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun QuickGroupChips(

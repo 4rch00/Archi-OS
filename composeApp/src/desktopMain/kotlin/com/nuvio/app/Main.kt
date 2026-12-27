@@ -116,6 +116,7 @@ fun main(args: Array<String>) {
     // Live TV sync (Google Drive and Nuvio account), shared with the TV apps.
     com.nuvio.app.features.iptv.sync.LiveTvDriveSync.start()
     com.nuvio.app.features.iptv.sync.LiveTvCloudSync.start()
+    com.nuvio.app.core.sync.SyncManager.onLook = com.nuvio.app.features.iptv.sync.LiveTvCloudSync::syncSoon
     // Provider copies join the standard stream lists as "On Demand" streams.
     com.nuvio.app.features.iptv.IptvVodStreams.register()
 

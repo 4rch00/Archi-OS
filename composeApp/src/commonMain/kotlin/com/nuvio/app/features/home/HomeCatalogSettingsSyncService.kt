@@ -90,11 +90,28 @@ object HomeCatalogSettingsSyncService {
     @Volatile
     private var cachedSharedSettings: CachedSharedSettings? = null
 
-    suspend fun pullFromServer(profileId: Int) {
+    /** Changed here and not saved to the account yet. */
+    @Volatile
+    private var unsavedFor: PullToken? = null
+
+    /** While the app is open: takes over what another device changed, never over a change made here. */
+    suspend fun refreshFromServer(profileId: Int) {
+        val token = currentPullToken(profileId) ?: return
+        if (unsavedFor == token) triggerPush() else pullFromServer(profileId, onlyNews = true)
+    }
+
+    suspend fun pullFromServer(profileId: Int, onlyNews: Boolean = false) {
         runCatching {
             val pullToken = currentPullToken(profileId) ?: return
+            val known = cachedSharedSettings?.takeIf { it.token == pullToken }?.settingsJson
             val localPayload = HomeCatalogSettingsRepository.exportToSyncPayload()
             val remoteBlob = fetchRemoteBlob(profileId)
+            if (onlyNews && (
+                    remoteBlob?.settingsJson == known ||
+                        unsavedFor == pullToken ||
+                        ProfileRepository.activeProfileId != profileId
+                )
+            ) return
             cachedSharedSettings = CachedSharedSettings(
                 token = pullToken,
                 settingsJson = remoteBlob?.settingsJson ?: buildJsonObject { },
@@ -137,6 +154,7 @@ object HomeCatalogSettingsSyncService {
             log.d { "triggerPush — skipped before initial home catalog pull completed" }
             return
         }
+        unsavedFor = requestedToken
         pushJob?.cancel()
         pushJob = scope.launch {
             delay(500)
@@ -159,6 +177,7 @@ object HomeCatalogSettingsSyncService {
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_home_catalog_settings", params)
             cachedSharedSettings = CachedSharedSettings(token = token, settingsJson = jsonElement)
+            if (HomeCatalogSettingsRepository.exportToSyncPayload() == payload) unsavedFor = null
             log.d { "pushToRemote — success" }
         }.onFailure { e ->
             log.e(e) { "pushToRemote — FAILED" }

@@ -142,6 +142,8 @@ internal actual object DownloadsPlatformDownloader {
         return runCatching { locationStore.putString(LocationKey, selected.absolutePath) }.isSuccess
     }
 
+    actual fun freeBytes(): Long? = runCatching { downloadsDir.usableSpace }.getOrNull()?.takeIf { it > 0L }
+
     actual fun openDownloadsDirectory(): Boolean {
         val directory = downloadsDir
         val desktop = runCatching { Desktop.getDesktop() }.getOrNull()

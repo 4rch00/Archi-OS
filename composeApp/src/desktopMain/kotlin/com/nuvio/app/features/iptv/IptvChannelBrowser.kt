@@ -176,7 +176,7 @@ internal fun IptvChannelBrowser(
                     title = when {
                         searching -> "Search results"
                         selectedGroup == "All" && source != null -> source.name
-                        selectedGroup == "Recent" -> "Recently viewed"
+                        selectedGroup == "Recent" || selectedGroup == "Favorites" -> groupLabel(selectedGroup)
                         selectedGroup == "All" -> "All channels"
                         else -> settings.groupNames[selectedGroup] ?: selectedGroup
                     },
@@ -344,11 +344,7 @@ private fun StartList(
                         else -> Icons.Filled.GridView
                     },
                     iconTint = if (item.group == "Favorites") IptvStar else IptvMuted,
-                    label = when (item.group) {
-                        "Recent" -> "Recently viewed"
-                        "All" -> "All channels"
-                        else -> item.group
-                    },
+                    label = if (item.group == "All") "All channels" else groupLabel(item.group),
                     count = item.count.takeIf { showCounts && it > 0 },
                     onClick = { onBuiltIn(item.group) },
                 ) {

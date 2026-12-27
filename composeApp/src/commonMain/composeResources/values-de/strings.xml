@@ -2866,4 +2866,10 @@
     <string name="best_setting_loading">Bild, während ein Film lädt</string>
     <string name="updates_not_genuine">Das geladene Update ist nicht die echte Datei und wurde gelöscht. Bitte versuch es noch einmal.</string>
     <string name="player_source_failed_next_one">Diese Quelle ging nicht. Jetzt läuft die nächste von %1$s.</string>
+    <string name="poor_copies_show">%1$d schlechte Kopien ausgeblendet (im Kino abgefilmt) · Anzeigen</string>
+    <string name="poor_copies_hide">Schlechte Kopien ausblenden</string>
+    <string name="downloads_speed">%1$s/s</string>
+    <string name="downloads_minutes_left">noch %1$d Min.</string>
+    <string name="downloads_hours_left">noch %1$d Std. %2$d Min.</string>
+    <string name="downloads_free_space">%1$s frei</string>
 </resources>

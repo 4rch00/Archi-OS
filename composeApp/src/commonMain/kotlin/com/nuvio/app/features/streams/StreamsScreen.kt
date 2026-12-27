@@ -774,7 +774,10 @@ internal fun StreamList(
     resumeProgressFraction: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val filteredGroups = uiState.filteredGroups
+    var poorShown by remember { mutableStateOf(false) }
+    val allGroups = uiState.filteredGroups
+    val (goodGroups, poorCount) = remember(allGroups) { withoutPoorCopies(allGroups) }
+    val filteredGroups = if (poorShown) allGroups else goodGroups
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
@@ -889,6 +892,7 @@ internal fun StreamList(
                         contentType = STREAM_CONTENT_TYPE_BOTTOM_SPACER,
                     ) {
                         Column {
+                            if (poorCount > 0) PoorCopiesRow(poorCount, poorShown) { poorShown = !poorShown }
                             WrongTitleHelp()
                             Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(80.dp)))
                         }

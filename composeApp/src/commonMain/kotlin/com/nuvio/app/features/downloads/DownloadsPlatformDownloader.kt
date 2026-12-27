@@ -31,6 +31,9 @@ internal expect object DownloadsPlatformDownloader {
 
     fun openDownloadsDirectory(): Boolean
 
+    /** Room left where downloads are saved, null when it cannot be told. */
+    fun freeBytes(): Long?
+
     /** Whether the user can pick where new downloads are saved on this platform. */
     fun supportsChoosingDownloadsDirectory(): Boolean
 

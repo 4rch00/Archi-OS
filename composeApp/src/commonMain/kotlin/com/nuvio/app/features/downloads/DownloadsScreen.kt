@@ -79,6 +79,9 @@ fun DownloadsScreen(
         }
     }
 
+    val speeds = rememberDownloadSpeeds(uiState.items)
+    val freeBytes = remember(uiState.items.map { it.status }) { DownloadsPlatformDownloader.freeBytes() }
+
     NuvioScreen {
         stickyHeader {
             NuvioScreenHeader(
@@ -128,6 +131,8 @@ fun DownloadsScreen(
         if (selectedShowId == null) {
             downloadsRootContent(
                 uiState = uiState,
+                speeds = speeds,
+                freeBytes = freeBytes,
                 onOpenDownload = onOpenDownload,
                 onOpenShow = { showId, title ->
                     onNavigateToShow?.invoke(showId, title) ?: run { selectedShowId = showId }
@@ -164,6 +169,8 @@ fun DownloadsScreen(
 
 private fun LazyListScope.downloadsRootContent(
     uiState: DownloadsUiState,
+    speeds: Map<String, Long>,
+    freeBytes: Long?,
     onOpenDownload: (DownloadItem) -> Unit,
     onOpenShow: (showId: String, title: String) -> Unit,
     onDeleteDownload: (String) -> Unit,
@@ -182,7 +189,8 @@ private fun LazyListScope.downloadsRootContent(
 
     if (activeItems.isNotEmpty()) {
         item {
-            SectionTitle(stringResource(Res.string.downloads_section_active))
+            val title = stringResource(Res.string.downloads_section_active)
+            SectionTitle(freeBytes?.let { "$title · " + stringResource(Res.string.downloads_free_space, formatBytes(it)) } ?: title)
         }
         items(
             items = activeItems,
@@ -190,6 +198,7 @@ private fun LazyListScope.downloadsRootContent(
         ) { item ->
             DownloadRow(
                 item = item,
+                bytesPerSecond = speeds[item.id],
                 onOpen = { onOpenDownload(item) },
                 onPause = { DownloadsRepository.pauseDownload(item.id) },
                 onResume = { DownloadsRepository.resumeDownload(item.id) },
@@ -355,6 +364,7 @@ private fun LazyListScope.downloadsShowContent(
 @Composable
 private fun DownloadRow(
     item: DownloadItem,
+    bytesPerSecond: Long? = null,
     onOpen: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -406,7 +416,7 @@ private fun DownloadRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = statusText(item),
+                        text = statusText(item, bytesPerSecond),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -514,7 +524,7 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun statusText(item: DownloadItem): String {
+private fun statusText(item: DownloadItem, bytesPerSecond: Long?): String {
     val size = if (item.totalBytes != null && item.totalBytes > 0L) {
         "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}"
     } else {
@@ -522,7 +532,14 @@ private fun statusText(item: DownloadItem): String {
     }
 
     return when (item.status) {
-        DownloadStatus.Downloading -> stringResource(Res.string.downloads_status_downloading, size)
+        DownloadStatus.Downloading -> listOfNotNull(
+            stringResource(Res.string.downloads_status_downloading, size),
+            bytesPerSecond?.takeIf { it > 0L }?.let { stringResource(Res.string.downloads_speed, formatBytes(it)) },
+            minutesLeft(item, bytesPerSecond)?.let { minutes ->
+                if (minutes < 60) stringResource(Res.string.downloads_minutes_left, minutes)
+                else stringResource(Res.string.downloads_hours_left, minutes / 60, minutes % 60)
+            },
+        ).joinToString(" • ")
         DownloadStatus.Paused -> stringResource(Res.string.downloads_status_paused, size)
         DownloadStatus.Completed -> stringResource(
             Res.string.downloads_status_completed,
@@ -530,6 +547,13 @@ private fun statusText(item: DownloadItem): String {
         )
         DownloadStatus.Failed -> item.errorMessage ?: stringResource(Res.string.downloads_status_failed)
     }
+}
+
+/** Rounded up, so it never says 0 while something is still missing. */
+internal fun minutesLeft(item: DownloadItem, bytesPerSecond: Long?): Int? {
+    val total = item.totalBytes?.takeIf { it > item.downloadedBytes } ?: return null
+    val speed = bytesPerSecond?.takeIf { it > 0L } ?: return null
+    return (((total - item.downloadedBytes) / speed + 59L) / 60L).coerceIn(1L, 99L * 60L).toInt()
 }
 
 private fun formatBytes(bytes: Long): String {

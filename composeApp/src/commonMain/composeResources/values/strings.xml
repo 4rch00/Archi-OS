@@ -2759,4 +2759,10 @@
     <string name="best_setting_loading">Picture while a film loads</string>
     <string name="updates_not_genuine">The downloaded update is not the genuine file and was deleted. Please try again.</string>
     <string name="player_source_failed_next_one">That source did not work. Now playing the next one from %1$s.</string>
+    <string name="poor_copies_show">%1$d poor copies hidden (filmed in the cinema) · Show</string>
+    <string name="poor_copies_hide">Hide poor copies</string>
+    <string name="downloads_speed">%1$s/s</string>
+    <string name="downloads_minutes_left">%1$d min left</string>
+    <string name="downloads_hours_left">%1$d h %2$d min left</string>
+    <string name="downloads_free_space">%1$s free</string>
 </resources>
