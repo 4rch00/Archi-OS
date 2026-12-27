@@ -10,31 +10,33 @@ internal object QuizPage {
  const people=s.people.map(([n,a,t,off,own])=>{const r=el('div',null,'man'+(off?' off':''));r.append(el('span',a+' '+n+(own?' 👑':'')));
   if(s.teams)r.append(btn(t==='1'?'Weiß':'Gold',()=>act('team',n)));if(!own)r.append(btn('👑',()=>act('lead',n)),btn('✕',()=>act('remove',n)));return r});
  const again=m.classList.contains('top'),y=scrollY;
- show(el('h1','Du bist Spielleiter 👑'),el('p','Stell das Spiel hier oder am großen Bildschirm ein. Mit 👑 gibst du die Leitung weiter.'),btn("Los geht's!",()=>act('start'),'main'),rules(s),
+ show(el('h1','Du bist Spielleiter 👑'),el('p',(handy?'Stell das Spiel hier ein.':'Stell das Spiel hier oder am großen Bildschirm ein.')+' Mit 👑 gibst du die Leitung weiter.'),btn("Los geht's!",()=>act('start'),'main'),rules(s),
   el('h3','Mitspieler'),...people,el('h3','Spielart'),row(btn('Jeder gegen jeden',()=>act('teams','0'),s.teams?'':'on'),btn('Zwei Teams',()=>act('teams','1'),s.teams?'on':'')),
   el('h3','Dauer'),pick('rounds',[5,10,15,20],s.minutes?0:s.roundsSet,' Fragen'),pick('minutes',[10,20,45],s.minutes,' Minuten'),el('p','Nach Minuten gespielt, gibt es eine Bestenliste.'),
-  el('h3','Extras'),row(btn('Schätzfragen',()=>act('estimates',s.estimates?'0':'1'),s.estimates?'on':''),btn('💣 Bombe',()=>act('bomb',s.bombs?'0':'1'),s.bombs?'on':'')),
+  el('h3','Extras'),row(btn('Schätzfragen',()=>act('estimates',s.estimates?'0':'1'),s.estimates?'on':''),btn('💣 Bombe',()=>act('bomb',s.bombs?'0':'1'),s.bombs?'on':''),btn('🧛 Alucard spielt mit',()=>act('bot',s.bot?'0':'1'),s.bot?'on':'')),
   el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,' s'),
   el('h3','Schwierigkeit'),row(...['Gemischt','Leicht','Mittel','Schwer'].map((n,i)=>btn(n,()=>act('level',i),i===s.level?'on':''))),
   el('h3','Showmaster'),row(...['Brav','Frech','Gnadenlos','Aus'].map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),
   el('h3','Kategorien'),row(btn('Alle',()=>act('category'),s.chosen.length?'':'on'),...s.categories.map(c=>btn(c,()=>act('category',c),s.chosen.includes(c)?'on':''))),
   btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
-const LOOK='👀 Schau auf den großen Bildschirm!',SENT='✅ Antwort ist drin. Schau auf den großen Bildschirm!';
+const LOOK=()=>handy?'':'👀 Schau auf den großen Bildschirm!',SENT=()=>handy?'✅ Antwort ist drin.':'✅ Antwort ist drin. Schau auf den großen Bildschirm!';
+const took=()=>Math.max(0,Math.round(total-Math.max(0,endAt-performance.now()))),asks=s=>s.question?el('p',s.question,'q'):'';
 const holds=s=>s.bomb?el('p','💣 Du hast die Bombe! '+(s.estimate?'Schätz am besten von allen':'Antworte richtig')+', dann wandert sie weiter.','bomb'):s.bombName?el('p','💣 '+s.bombName+' hat die Bombe.'):'';
 function guess(s){
- const i=el('input'),tip=el('p',s.choice>=0?SENT:LOOK,'tip'),b=btn('Schätzen',()=>{const n=i.value.replace(/\D/g,'');if(!n||picked>=0)return i.focus();picked=1;pend={round:s.round,number:n};i.disabled=b.disabled=true;tip.textContent=SENT;i.blur();send()},'main');
+ const i=el('input'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip'),b=btn('Schätzen',()=>{const n=i.value.replace(/\D/g,'');if(!n||picked>=0)return i.focus();picked=1;pend={round:s.round,number:n,took:took()};i.disabled=b.disabled=true;tip.textContent=SENT();i.blur();send()},'main');
  picked=s.choice>=0?1:pend&&pend.round===s.round?1:-1;i.inputMode='numeric';i.maxLength=9;i.placeholder='Deine Zahl';i.autocomplete='off';i.onkeydown=e=>{if(e.key==='Enter')b.click()};
- if(picked>=0){i.value=s.guess||pend?.number||'';i.disabled=b.disabled=true;tip.textContent=SENT}
- show(holds(s),tip,i,b,duo(hold(),s.leader?stop():''));if(picked<0)i.focus()}
+ if(picked>=0){i.value=s.guess||pend?.number||'';i.disabled=b.disabled=true;tip.textContent=SENT()}
+ show(asks(s),holds(s),tip,i,b,duo(hold(),s.leader?stop():''));if(picked<0)i.focus()}
 const rules=s=>{const r=el('div',null,'rules');r.append(el('h3','So geht’s'),...(s.rules||[]).map(t=>el('p',t)));return r};
 function ask(s){
- const g=el('div',null,'g'),tip=el('p',s.choice>=0?SENT:LOOK,'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT;
+ const g=el('div',null,'g'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT();
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
-  b.onclick=()=>{if(picked>=0)return;picked=n;tip.textContent=SENT;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
-   pend={round:s.round,choice:n};send()};g.append(b)});
- show(holds(s),tip,g,duo(hold(),s.leader?stop():''))}
-// The answer goes out again until the big screen has it: a short hiccup must not cost anyone the points.
-const send=()=>{if(pend)post('number' in pend?'guess':'answer',{id,...pend}).catch(()=>{})};
+  let at;b.onpointerdown=()=>{at=took()};
+  b.onclick=()=>{if(picked>=0)return;const t=at??took();picked=n;tip.textContent=SENT();[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
+   pend={round:s.round,choice:n,took:t};send()};g.append(b)});
+ show(asks(s),holds(s),tip,g,duo(hold(),s.leader?stop():''))}
+// The answer goes out again until the game has it: a short hiccup must not cost anyone the points.
+const send=(n=0)=>{const p=pend;if(p)post('number' in p?'guess':'answer',{id,...p}).catch(()=>{if(pend===p&&n<20)setTimeout(()=>send(n+1),150)})};
 function draw(s){
  if(s.faces)faces=s.faces;if(s.known&&!name)name=s.name;
  // The round started while somebody was still changing the name.
@@ -51,17 +53,17 @@ function draw(s){
  who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Gold'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
  endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION';bar.style.visibility=s.phase==='QUESTION'?'visible':'hidden';
  if(s.paused){hot=false;bar.style.visibility='hidden'}
- const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.minutes,s.estimates,s.bombs,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
- if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'),el('p',LOOK,'tip'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
-  el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Am großen Bildschirm wurde angehalten.'),
+ const key=s.phase+s.round+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.minutes,s.estimates,s.bombs,s.bot,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
+ if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'),el('p',LOOK(),'tip'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
+  el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
  else if(s.phase==='LOBBY'){const c=el('button','Name und Gesicht ändern','link');c.onclick=()=>{editing=true;join()};show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),c,btn('Mein Spielerpass',passport,'link'))}
- else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+(s.rounds?' von '+s.rounds:s.minutesLeft>0?' · noch '+s.minutesLeft+(s.minutesLeft===1?' Minute':' Minuten'):'')),el('h1',s.category,'gold pop'),holds(s),el('p',s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK,'tip'));
+ else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+(s.rounds?' von '+s.rounds:s.minutesLeft>0?' · noch '+s.minutesLeft+(s.minutesLeft===1?' Minute':' Minuten'):'')),el('h1',s.category,'gold pop'),holds(s),el('p',s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK(),'tip'));
  else if(s.phase==='QUESTION')s.estimate?guess(s):ask(s);
  else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':'😬'),'big pop'),el('h1',s.estimate&&s.choice>=0?(ok?'Am nächsten dran! +':'Geschätzt: +')+s.gained:ok?'Richtig! +'+s.gained:(s.choice<0?'Zu langsam':'Leider falsch')),
   s.lost?el('p','💥 Die Bombe ist bei dir hochgegangen: '+s.lost+' Punkte weg!','bomb'):s.boom?el('p','💥 Die Bombe hat '+s.boom+' erwischt.'):holds(s),
-  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
- else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}""",
+  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
+ else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),s.table?score(s.table):'',...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}""",
     )
 }

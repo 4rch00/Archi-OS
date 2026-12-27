@@ -102,15 +102,33 @@ internal fun GamesStage(topPadding: Dp? = null) {
             val quiz = QuizRoom.open
             val cards = CardRoom.open
             when {
-                quiz != null -> QuizHost(quiz, memory) {
-                    quiz.server?.stop()
-                    QuizRoom.open = null
+                quiz != null -> {
+                    val close = {
+                        quiz.server?.stop()
+                        QuizRoom.open = null
+                    }
+                    if (quiz.handheld) HandheldHost(quiz.server, memory, quiz.view.phase == QuizPhase.LOBBY, quiz.game::tick, quiz.game::lobby, close) { ShowTitle(56, TextAlign.Center) }
+                    else QuizHost(quiz, memory, close)
                 }
-                cards != null -> CardHost(cards, memory) {
-                    cards.server?.stop()
-                    CardRoom.open = null
+                cards != null -> {
+                    val close = {
+                        cards.server?.stop()
+                        CardRoom.open = null
+                    }
+                    if (cards.handheld) HandheldHost(cards.server, memory, cards.view.phase == CardPhase.LOBBY, cards.game::tick, cards.game::lobby, close) { CardTitle(50, TextAlign.Center) }
+                    else CardHost(cards, memory, close)
                 }
-                else -> GamesHome(onQuiz = { QuizRoom.open = QuizRoom(memory, book) }, onCards = { CardRoom.open = CardRoom(memory, book) })
+                else -> {
+                    var handheld by remember { mutableStateOf(CanGoHandheld && memory.get("handheld") != "off") }
+                    GamesHome(
+                        onQuiz = { QuizRoom.open = QuizRoom(memory, book, handheld) }, onCards = { CardRoom.open = CardRoom(memory, book, handheld) },
+                        handheld = handheld,
+                        onHandheld = if (!CanGoHandheld) null else ({ on ->
+                            handheld = on
+                            memory.put("handheld", if (on) "on" else "off")
+                        }),
+                    )
+                }
             }
         }
     }
@@ -123,7 +141,7 @@ internal interface QuizMemory {
 }
 
 /** The open quiz. It outlives its screen, so points and places stay when you look at something else in between. */
-internal class QuizRoom(memory: QuizMemory, val players: PlayerBook) {
+internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handheld: Boolean = false) {
     var view by mutableStateOf(QuizView())
         private set
     var sound by mutableStateOf(true)
@@ -141,22 +159,25 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook) {
     val game = QuizGame(
         seen = memory.get("seen").orEmpty().split(' ').filter { it.isNotEmpty() },
         onSeen = { memory.put("seen", it.takeLast(1_500).joinToString(" ")) },
+        grace = 400,
         onChange = {
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
                 fresh = board.add(it)
-                if (it.complete) it.ranking.forEachIndexed { place, p -> players.played(p.id, PlayerBook.QUIZ, won = place == 0 && it.players.size > 1, points = p.score.toLong()) }
+                if (it.complete) it.ranking.forEachIndexed { place, p -> if (!p.bot) players.played(p.id, PlayerBook.QUIZ, won = place == 0 && it.players.size > 1, points = p.score.toLong()) }
             }
             view = it
         },
     )
     private val code = GamePlayers.roomCode(memory)
-    val server: QuizServer? = runCatching { QuizServer(game, code, players).start() }.getOrNull()
+    val server: QuizServer? = runCatching { QuizServer(game, code, players).start() }.getOrNull()?.also { it.handheld = handheld }
 
     init {
         // The host talks the way he did last time.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") != "off"))
+        game.handheld = handheld
+        // Whoever is alone plays against Alucard.
+        game.change(game.view.settings.copy(estimates = memory.get("estimates") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -167,17 +188,22 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit) {
+internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, handheld: Boolean = false, onHandheld: ((Boolean) -> Unit)? = null) {
     Box(Modifier.fillMaxSize()) {
         StageLights(moving = true)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (LocalTallStage.current) 32.dp else 56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
             Column {
                 ShowText("Games", 48, weight = FontWeight.Bold)
-                ShowText("Der große Bildschirm zeigt das Spiel, eure Handys sind die Steuerung.", 21, color = Soft)
+                ShowText(
+                    if (handheld) "Kein Fernseher nötig: Jeder spielt auf seinem Handy. Die anderen holst du mit dem QR-Code dazu, oder du spielst allein gegen Alucard."
+                    else "Der große Bildschirm zeigt das Spiel, eure Handys sind die Steuerung. Allein spielst du gegen Alucard.",
+                    21, color = Soft,
+                )
             }
+            if (onHandheld != null) Choices(listOf(true to "Nur mit Handys", false to "Dieses Gerät ist der Bildschirm"), handheld, onHandheld)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 GameTile(
-                    "${QuizQuestions.all.size} Fragen aus ${QuizQuestions.categories.size} Kategorien. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute.",
+                    "${QuizQuestions.all.size} Fragen aus ${QuizQuestions.categories.size} Kategorien. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
                     start = true, onClick = onQuiz,
                 ) { ShowTitle(46) }
                 GameTile(
@@ -207,6 +233,44 @@ private fun ShowTitle(size: Int, align: TextAlign = TextAlign.Start) {
     Column(horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
         ShowText("Archi’s", (size * 0.6f).toInt(), weight = FontWeight.SemiBold)
         ShowText("QUIZ TIME", size, color = Gold, weight = FontWeight.Black)
+    }
+}
+
+/** This phone runs the game and plays along, like everyone else on the page of the game. */
+@Composable
+private fun HandheldHost(server: GameHttp?, memory: QuizMemory, lobby: Boolean, tick: () -> Unit, onLobby: () -> Unit, onClose: () -> Unit, title: @Composable () -> Unit) {
+    var inviting by remember { mutableStateOf(false) }
+    LaunchedEffect(server) {
+        while (true) {
+            delay(50)
+            tick()
+        }
+    }
+    val leave = { if (lobby) onClose() else onLobby() }
+    QuizBack { if (inviting) inviting = false else leave() }
+    val page = remember(server) {
+        server?.let { "http://127.0.0.1:${it.port}/${it.code}#me=${GamePlayers.ownKey(memory)}&name=${java.net.URLEncoder.encode(memory.get("name").orEmpty(), "UTF-8")}" }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Pill("Mitspieler einladen", strong = true) { inviting = true }
+                Spacer(Modifier.weight(1f))
+                Pill(if (lobby) "Schließen" else "Zur Auswahl", onClick = leave)
+            }
+            if (page != null) HandheldPage(page, Modifier.weight(1f).fillMaxWidth())
+            else ShowText("Das Spiel konnte nicht starten. Schließ es und versuch es noch einmal.", 22, Modifier.padding(32.dp), color = Soft)
+        }
+        if (inviting) {
+            Column(
+                Modifier.fillMaxSize().press(RoundedCornerShape(0.dp)) { inviting = false }.background(Stage).verticalScroll(rememberScrollState()).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                JoinCode(server?.address, 420, title)
+                ShowText("Kein WLAN da? Schalte auf diesem Handy den Hotspot ein und verbinde die anderen damit.", 18, color = Soft, align = TextAlign.Center)
+                Pill("Fertig", strong = true, large = true) { inviting = false }
+            }
+        }
     }
 }
 
@@ -705,6 +769,8 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, said: String?, voic
     Block("Extras") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Pill("Schätzfragen", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
+            val alucard = view.players.any { it.bot }
+            Pill("🧛 Alucard spielt mit", alucard) { onSettings(s.copy(bot = !alucard)) }
             Pill("💣 Bombe", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
         }
         if (s.bomb) ShowText("Wer die Bombe hat, muss richtig antworten, dann wandert sie weiter. Geht sie hoch, sind ${QuizGame.BOMB} Punkte weg.", 16, color = Soft)

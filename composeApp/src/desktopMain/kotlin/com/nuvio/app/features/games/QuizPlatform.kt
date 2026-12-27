@@ -182,3 +182,9 @@ private object AccountPlayers : SharedPlayers {
     override suspend fun load(): String? = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.loadShared(KEY)
     override suspend fun save(text: String): Boolean = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.saveShared(KEY, text)
 }
+
+/** Only a phone can run a game without a big screen. */
+internal const val CanGoHandheld = false
+
+@Composable
+internal fun HandheldPage(@Suppress("UNUSED_PARAMETER") address: String, @Suppress("UNUSED_PARAMETER") modifier: Modifier) = Unit

@@ -439,4 +439,97 @@ class QuizTest {
         assertTrue(board.add(played(9_000, QuizSettings(minutes = 10, level = 1))).isEmpty())
         assertTrue(board.top(20).isEmpty())
     }
+
+    @Test
+    fun aloneYouPlayAgainstAlucard() {
+        val game = game()
+        game.change(game.view.settings.copy(bot = null, estimates = true))
+        val me = assertNotNull(game.join("Archi"))
+        assertEquals(listOf(false, true), game.view.players.map { it.bot })
+        assertEquals(me, game.view.leader)
+        // Company: he goes, unless he is asked to stay.
+        val other = assertNotNull(game.join("Maria"))
+        assertTrue(game.view.players.none { it.bot })
+        game.remove(other)
+        assertTrue(game.view.players.any { it.bot })
+        game.start()
+        var answered = 0
+        while (game.view.phase != QuizPhase.END) {
+            time += 50
+            game.tick()
+            val v = game.view
+            if (v.phase == QuizPhase.QUESTION && v.players.first { it.id == me }.choice == null) {
+                if (v.estimate != null) game.guess(me, v.round, v.estimate.number) else game.answer(me, v.round, game.rightNow())
+                // He answers soon after, nobody has to wait for the clock.
+                repeat(14) { time += 50; game.tick() }
+                if (game.view.phase == QuizPhase.REVEAL) answered++
+            }
+        }
+        assertEquals(8, answered)
+        assertTrue(game.view.complete)
+        assertEquals(me, game.view.ranking.first().id)
+        game.remove("alucard")
+        game.lobby()
+        game.remove("alucard")
+        assertTrue(game.view.players.none { it.bot })
+    }
+
+    @Test
+    fun aSlowNetworkCostsNoPoints() {
+        val game = QuizGame({ time }, Random(1), questions, grace = 400)
+        val near = assertNotNull(game.join("Nah"))
+        val far = assertNotNull(game.join("Fern"))
+        val late = assertNotNull(game.join("Spät"))
+        game.start()
+        time += QuizGame.READY_MS
+        game.tick()
+        time += 5_000
+        assertTrue(game.answer(near, 0, game.rightNow(), took = 5_000))
+        // Tapped at the same moment, but 700 ms on the way.
+        time += 700
+        assertTrue(game.answer(far, 0, game.rightNow(), took = 5_000))
+        val points = game.view.players.associate { it.id to it.score }
+        assertEquals(points[near], points[far])
+        // Nobody gains by claiming to have been much faster.
+        time += 14_400
+        game.tick()
+        assertEquals(QuizPhase.QUESTION, game.view.phase, "an answer may still be on its way")
+        assertTrue(game.answer(late, 0, game.rightNow(), took = 0))
+        assertTrue(game.view.players.first { it.id == late }.score <= 550)
+    }
+
+    @Test
+    fun everyPhoneHasTheQuestionAtOnce() {
+        val game = QuizGame(random = Random(1), questions = questions)
+        val server = QuizServer(game).start()
+        try {
+            val client = HttpClient.newHttpClient()
+            val room = "http://127.0.0.1:${server.port}/${server.code}"
+            fun state(id: String, v: String) = Json.parseToJsonElement(
+                client.send(HttpRequest.newBuilder(URI("$room/state?id=$id&v=$v")).build(), HttpResponse.BodyHandlers.ofString()).body(),
+            ).jsonObject
+            val ids = (1..16).map { assertNotNull(game.join("Spieler $it")) }
+            val arrived = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+            val phones = ids.map { id ->
+                kotlin.concurrent.thread {
+                    var v = ""
+                    while (true) {
+                        val s = state(id, v)
+                        v = s.getValue("v").jsonPrimitive.content
+                        if (s.getValue("phase").jsonPrimitive.content == "READY") break
+                    }
+                    arrived += System.nanoTime()
+                }
+            }
+            Thread.sleep(1_500)
+            val sent = System.nanoTime()
+            game.start()
+            phones.forEach { it.join(5_000) }
+            assertEquals(16, arrived.size)
+            val slowest = arrived.maxOf { (it - sent) / 1_000_000 }
+            assertTrue(slowest < 400, "the last phone had the question after $slowest ms")
+        } finally {
+            server.stop()
+        }
+    }
 }

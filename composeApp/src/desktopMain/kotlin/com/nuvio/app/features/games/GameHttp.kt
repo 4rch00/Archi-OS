@@ -15,11 +15,26 @@ import java.util.concurrent.Executors
  */
 internal abstract class GameHttp(val code: String) {
     private val socket: ServerSocket = PORTS.firstNotNullOfOrNull { runCatching { ServerSocket(it) }.getOrNull() } ?: ServerSocket(0)
-    private val workers = Executors.newFixedThreadPool(24) { Thread(it, "game").apply { isDaemon = true } }
+    private val workers = Executors.newFixedThreadPool(64) { Thread(it, "game").apply { isDaemon = true } }
 
     val port: Int get() = socket.localPort
     /** Looked up once: asking for the network adapters takes a while on some computers. */
     val address: String by lazy { "http://${lanAddress()}:$port/$code" }
+
+    /** All players hold their phones only, there is no big screen: the page shows everything itself. */
+    var handheld = false
+
+    /** Changes with everything the phones have to show. */
+    protected abstract val stamp: String
+
+    /**
+     * Answers as soon as there is something new, so every phone has a question at the same moment and
+     * not whenever it happens to ask. [known]: what the phone shows now.
+     */
+    protected fun await(known: String?) {
+        val until = System.nanoTime() + WAIT_MS * 1_000_000
+        while (known == stamp && System.nanoTime() < until) Thread.sleep(8)
+    }
 
     protected class Reply(val type: String, val text: String)
 
@@ -49,6 +64,7 @@ internal abstract class GameHttp(val code: String) {
 
     private fun serve(client: Socket) {
         client.soTimeout = 5_000
+        client.tcpNoDelay = true
         val input = client.getInputStream().buffered()
         fun line(): String {
             val out = StringBuilder()
@@ -109,6 +125,8 @@ internal abstract class GameHttp(val code: String) {
         private val PORTS = listOf(8787, 8788, 8789)
         private const val CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"
         private const val MAX_BODY = 8_000
+        /** Shorter than a phone may be silent before it counts as gone. */
+        private const val WAIT_MS = 1_200L
         fun newCode(): String = (1..5).map { CODE_CHARS[java.security.SecureRandom().nextInt(CODE_CHARS.length)] }.joinToString("")
         private val Virtual = Regex("virtual|vmware|hyper-v|vethernet|docker|wsl|vpn|tap|tun|wireguard|tailscale|zerotier|loopback", RegexOption.IGNORE_CASE)
 
