@@ -6836,7 +6836,7 @@
     <string name="sports_add_club">＋ Verein</string>
     <string name="sports_leagues_on_off">Ein- und ausblenden</string>
     <string name="sports_move_hint">Liga gedrückt halten und verschieben</string>
-    <string name="sports_next_match_day">An diesem Tag keine Spiele. Nächster Spieltag: %1$s</string>
+    <string name="sports_next_match_day">Nächster Spieltag: %1$s</string>
     <string name="sports_yesterday">Gestern</string>
     <string name="sports_tomorrow">Morgen</string>
     <string name="sos_plan">SOS-Plan</string>

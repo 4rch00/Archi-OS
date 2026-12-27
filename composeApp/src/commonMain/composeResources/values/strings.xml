@@ -4486,7 +4486,7 @@
     <string name="sports_add_club">＋ Club</string>
     <string name="sports_leagues_on_off">Show and hide</string>
     <string name="sports_move_hint">Hold a league and pull it to where you want it</string>
-    <string name="sports_next_match_day">Nothing that day. The next match day: %1$s</string>
+    <string name="sports_next_match_day">Next match day: %1$s</string>
     <string name="sports_yesterday">Yesterday</string>
     <string name="sports_tomorrow">Tomorrow</string>
     <string name="sos_plan">SOS plan</string>

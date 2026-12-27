@@ -7,7 +7,7 @@ class SportsPick(
     val leagues: List<League> = emptyList(),
     /** How many games each league has this day. */
     val counts: Map<String, Int> = emptyMap(),
-    /** Nothing this day: the day the games are from instead. */
+    /** Nothing this day: when the next games are. Only a hint, the page stays on its day. */
     val nextDay: Int? = null,
     /** One club's games, from several days. */
     val club: FollowedTeam? = null,
@@ -37,16 +37,7 @@ class SportsPick(
             val games = mine(today)
             if (games.isNotEmpty()) return SportsPick(games, leagues, counts)
             val next = (day + 1..LAST_DAY).firstOrNull { mine(on(it)).isNotEmpty() }
-            return SportsPick(next?.let { mine(on(it)) }.orEmpty(), leagues, counts, next)
-        }
-
-        /** Where a league stands; a conference comes right before the games it shows. */
-        fun places(settings: SportsSettings): (String) -> Int {
-            val rank = SportsCatalog.ordered(settings).withIndex().associate { (i, l) -> l.id to i }
-            return { id ->
-                val shows = SportsCatalog.league(id)?.conferenceOf.orEmpty()
-                if (shows.isEmpty()) (rank[id] ?: 9_999) * 2 + 1 else shows.minOf { (rank[it] ?: 9_999) * 2 }
-            }
+            return SportsPick(emptyList(), leagues, counts, next)
         }
     }
 }

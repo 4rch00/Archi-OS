@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -124,26 +123,9 @@ fun SportsPage(
         picked.games.filter { ev -> settings.allowsOnMyChannels(ev, follows, matches[ev.id]) }
     }
     val dayName = remember { SimpleDateFormat("EEEE, d. MMMM", Locale.getDefault()) }
-    fun isFavourite(ev: SportsEvent): Boolean =
-        ev.leagueId in follows.leagues || ev.leagueId in follows.pins ||
-            ev.sides.any { follows.followsTeam(ev.leagueId, it.team.id) } ||
-            follows.words.any { it.isNotBlank() && ev.title.contains(it, ignoreCase = true) }
-
-    val liveEvents = remember(shown, follows) {
-        shown.filter { it.state == GameState.LIVE }
-            .sortedWith(compareByDescending<SportsEvent> { isFavourite(it) }.thenBy { it.startMs })
-    }
-    val groups = remember(shown, settings.topLeagues) {
-        val rest = shown.filterNot { it.state == GameState.LIVE }
-        // One club's games come from several days; a day's games stand by league, in your order.
-        if (picked.club != null) rest.groupBy { dayName.format(Date(it.startMs)) }.toList()
-        else {
-            val place = SportsPick.places(settings)
-            rest.groupBy { it.leagueId }.toList().sortedBy { (id, _) -> place(id) }.map { (id, list) ->
-                (SportsCatalog.league(id)?.name ?: id) to list.sortedWith(compareBy<SportsEvent> { if (it.state == GameState.PRE) 0 else 1 }.thenBy { it.startMs })
-            }
-        }
-    }
+    // A day stands by sport and league, one club's games from several days by their day.
+    val days = remember(shown, picked) { if (picked.club != null) shown.groupBy { dayName.format(Date(it.startMs)) }.toList() else emptyList() }
+    val blocks = remember(shown, picked, settings) { if (picked.club != null) emptyList() else sportBlocks(shown, settings) }
     val clock = remember(use24Hour) { SimpleDateFormat(if (use24Hour) "HH:mm" else "h:mm a", Locale.getDefault()) }
 
     Column(Modifier.fillMaxSize()) {
@@ -167,12 +149,6 @@ fun SportsPage(
                 SportsLeagueRow(tab, picked.leagues, picked.counts, league, { league = it }) { order ->
                     repo.updateSettings { it.copy(topLeagues = order + it.topLeagues.filter { id -> id !in order }) }
                 }
-            }
-            picked.nextDay?.let { next ->
-                Text(
-                    stringResource(Res.string.sports_next_match_day, dayName.format(Date(repo.dayStart(next) + 12 * 3_600_000L))),
-                    style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-                )
             }
         }
         if (mode == "mine") {
@@ -199,52 +175,27 @@ fun SportsPage(
             SportsVideoWindow(c, onFullScreen = { windowChannel = null; onWatch(c) }, onClose = { windowChannel = null })
         }
         if (mode == "games") Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (groups.isEmpty() && liveEvents.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (shown.isEmpty()) {
+                Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                     if (loading) CircularProgressIndicator()
-                    else Text(stringResource(Res.string.live_tv_ui_no_games_found_for_this_day), color = LocalContentColor.current.copy(alpha = 0.6f))
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (liveEvents.isNotEmpty()) {
-                        item(key = "h-live") {
+                    else {
+                        com.nuvio.app.core.ui.AlucardAsleep(height = 120.dp)
+                        Text(stringResource(Res.string.live_tv_ui_no_games_found_for_this_day), color = LocalContentColor.current.copy(alpha = 0.75f))
+                        picked.nextDay?.let { next ->
                             Text(
-                                stringResource(Res.string.live_tv_epg_on_now),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 10.dp),
+                                stringResource(Res.string.sports_next_match_day, dayName.format(Date(repo.dayStart(next) + 12 * 3_600_000L))),
+                                style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.6f),
                             )
-                        }
-                        item(key = "live-row") {
-                            LazyRow(
-                                contentPadding = PaddingValues(vertical = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(liveEvents, key = { it.id }) { ev ->
-                                    LiveGameCard(
-                                        ev = ev,
-                                        sport = SportsCatalog.league(ev.leagueId)?.sport,
-                                        best = matches[ev.id]?.firstOrNull(),
-                                        clock = clock,
-                                        hideScore = settings.hideScores,
-                                    ) { opened = ev }
-                                }
-                            }
                         }
                     }
-                    groups.forEach { (heading, games) ->
-                        item(key = "h$heading") {
-                            Text(
-                                heading,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 10.dp),
-                            )
+                }
+            } else {
+                LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fun games(heading: String, list: List<SportsEvent>) {
+                        item(key = "h$heading${list.first().id}") {
+                            Text(heading, style = MaterialTheme.typography.titleSmall, color = LocalContentColor.current.copy(alpha = 0.65f), modifier = Modifier.padding(top = 6.dp))
                         }
-                        items(games, key = { it.id }) { ev ->
+                        items(list, key = { it.id }) { ev ->
                             GameCard(
                                 ev = ev,
                                 sport = SportsCatalog.league(ev.leagueId)?.sport,
@@ -253,6 +204,17 @@ fun SportsPage(
                                 hideScore = settings.hideScores,
                             ) { opened = ev }
                         }
+                    }
+                    days.forEach { (day, list) -> games(day, list) }
+                    blocks.forEach { block ->
+                        // Behind a sport's own button its name stands there already.
+                        if (pick == null) item(key = "sport${block.tab?.key ?: block.sport.name}") {
+                            Text(
+                                block.tab?.let { "${it.icon}  ${sportsTabLabel(it)}" } ?: "${block.sport.icon}  ${block.sport.label}",
+                                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp),
+                            )
+                        }
+                        block.leagues.forEach { (league, list) -> games(league, list) }
                     }
                 }
             }
@@ -441,52 +403,6 @@ private fun GameCard(ev: SportsEvent, sport: Sport?, best: ChannelMatch?, clock:
                     modifier = Modifier.width(140.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun LiveGameCard(
-    ev: SportsEvent,
-    sport: Sport?,
-    best: ChannelMatch?,
-    clock: SimpleDateFormat,
-    hideScore: Boolean,
-    onClick: () -> Unit,
-) {
-    val sides = ev.ordered(sport ?: Sport.OTHER)
-    Column(
-        Modifier
-            .width(238.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CardBg)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LiveBadge()
-            Spacer(Modifier.weight(1f))
-            Text(
-                statusOf(ev, clock),
-                style = MaterialTheme.typography.labelSmall,
-                color = Accent,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(7.dp))
-        sides.forEachIndexed { index, s ->
-            if (index > 0) Spacer(Modifier.height(3.dp))
-            SideRow(s = s, showScore = ev.hasScore && !hideScore, bandBrush = teamBandBrush(s.team))
-        }
-        if (best != null) {
-            Text(
-                stringResource(Res.string.live_tv_ui_on_channel, best.channel.name),
-                style = MaterialTheme.typography.labelSmall,
-                color = LocalContentColor.current.copy(alpha = 0.6f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 7.dp),
-            )
         }
     }
 }
