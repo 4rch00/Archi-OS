@@ -2867,6 +2867,7 @@ private fun LiveTvGuideScreenBody(
                 "clear_recent" to stringResource(R.string.channel_menu_clear_recent),
             )
             val moveText = stringResource(R.string.channel_bar_move)
+            val recentHiddenText = stringResource(R.string.channel_menu_recent_hidden)
             val moveSeveralText = stringResource(R.string.channel_menu_move_several)
             val groupWorkingCount = ui.groups.count { !it.special }
             ActionMenuDialog(
@@ -2877,6 +2878,11 @@ private fun LiveTvGuideScreenBody(
                             groupMenu = null
                             viewModel.clearRecent()
                             com.nuvio.tv.livetv.record.LiveTvNotice.show("Recently watched cleared")
+                        })
+                        add(label.getValue("hide_this_group") to {
+                            groupMenu = null
+                            viewModel.hideGroup(g.id)
+                            com.nuvio.tv.livetv.record.LiveTvNotice.show(recentHiddenText)
                         })
                         return@buildList
                     }

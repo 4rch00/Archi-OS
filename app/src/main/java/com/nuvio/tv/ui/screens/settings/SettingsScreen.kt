@@ -649,6 +649,16 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        item(key = "archi_signature") {
+                            Row(
+                                modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 8.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                com.nuvio.tv.ui.components.AlucardPeek(height = 22.dp)
+                                com.nuvio.tv.ui.components.ArchiSignature()
+                            }
+                        }
                     }
                     SettingsVerticalScrollIndicators(state = railListState)
                 }

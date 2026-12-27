@@ -3631,6 +3631,12 @@ class LiveTvPlaybackController @Inject constructor(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.value = _state.value.copy(isPlaying = isPlaying)
+            memoryJob?.cancel()
+            val key = currentChannel?.key?.takeIf { isPlaying && _state.value.catchupTitle == null && _recordingPlayback.value == null } ?: return
+            memoryJob = scope.launch {
+                delay(ChannelMemory.RUNS_WELL_MS)
+                if (currentChannel?.key == key) withContext(Dispatchers.IO) { runCatching { channelMemory.worked(key) } }
+            }
         }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -3995,6 +4001,7 @@ class LiveTvPlaybackController @Inject constructor(
         // Station names are not episode identities. A series must retry its own sources.
         if (switchingToBackup || activeSeriesChannel?.key == ch.key) return false
         val failed = sportsProbeChannel?.takeIf { it.key == ch.key }
+        scope.launch(Dispatchers.IO) { runCatching { channelMemory.failed(ch.key) } }
         triedBackups += ch.key
         directBackupUrl(ch)?.let(triedBackupUrls::add)
         // Format fallback can replace an HLS URL with a TS URL while retaining the channel key.
@@ -4022,6 +4029,10 @@ class LiveTvPlaybackController @Inject constructor(
     private fun directBackupUrl(channel: LiveChannel): String? = channel.url.takeIf {
         channel.stalkerRef == null && (it.startsWith("https://", true) || it.startsWith("http://", true))
     }
+    /** Which copies of a channel ran well here, for the change to another one. */
+    internal val channelMemory by lazy { ChannelMemory(java.io.File(context.filesDir, "channel-memory.txt")) }
+    private var memoryJob: Job? = null
+
     /** Times the channel playing sat loading with nothing coming in. */
     private var neverStartedCount = 0
 
@@ -4034,7 +4045,9 @@ class LiveTvPlaybackController @Inject constructor(
                 return
             }
         }
-        val attempt = _state.value.reconnectAttempt + 1
+        // Without a network no channel can be at fault: nothing is counted and nothing is switched.
+        val offline = !OnlineWatch.online(context)
+        val attempt = if (offline) _state.value.reconnectAttempt.coerceAtLeast(1) else _state.value.reconnectAttempt + 1
         // Live channels that won't play: what failed and why, for the Start-Up Report (only
         // catch-up failures were written there, so "it won't play" reports had nothing to go on).
         if (_state.value.catchupTitle == null) {
@@ -4051,13 +4064,14 @@ class LiveTvPlaybackController @Inject constructor(
             )
         }
         _state.value = _state.value.copy(error = reason, isBuffering = false, reconnectAttempt = attempt)
-        if (_state.value.catchupTitle == null && attempt == 2) {
+        if (_state.value.catchupTitle == null && attempt == 2 && !offline) {
             currentChannel?.let { if (tryChannelBackup(it, "failed")) return }
         }
-        if (!autoReconnect || attempt > MAX_RECONNECTS) return
+        if (!autoReconnect || attempt > LiveRetry.MAX_TRIES) return
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
-            delay((attempt * 2_000L).coerceAtMost(10_000L))
+            // The moment the network is back the channel is, too.
+            if (offline) OnlineWatch.awaitNetwork(context) else delay(LiveRetry.delayMs(attempt))
             val ch = currentChannel ?: return@launch
             if (activeStalkerRef != null) {
                 restartStalker(if (_state.value.catchupTitle != null) _player?.currentPosition ?: 0L else 0L)
@@ -4285,7 +4299,6 @@ class LiveTvPlaybackController @Inject constructor(
         private const val OWN_LIVE_WINDOW_MS = 5 * 60_000L
         /** This much further behind live than it normally plays counts as "behind live" in a sports addon game. */
         private const val OWN_BEHIND_MS = 8_000L
-        private const val MAX_RECONNECTS = 8
         /** How many dead custom-channel entries to skip before giving up. */
         private const val MAX_CUSTOM_SERIES_SKIPS = 5
 

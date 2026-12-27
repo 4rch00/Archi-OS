@@ -662,6 +662,8 @@ fun AddonManagerScreen(
                         }
                     }
 
+                    AddonOverlapNote(uiState.installedAddons)
+
                     val usenetIndex = uiState.builtInUsenetIndex
                     if (uiState.installedAddons.isEmpty() && !uiState.isLoading) {
                         if (usenetIndex == null) {

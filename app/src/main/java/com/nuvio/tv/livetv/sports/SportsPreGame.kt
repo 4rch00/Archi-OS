@@ -51,7 +51,7 @@ internal fun preGameTeams(ev: SportsEvent, sides: List<Side>, table: Standings?,
 private fun FormSquare(r: Char, size: androidx.compose.ui.unit.Dp) {
     Box(
         Modifier.padding(end = 3.dp).size(size).clip(RoundedCornerShape(3.dp)).background(
-            when (r) { 'W' -> Color(0xFF2E9E5B); 'L' -> Color(0xFFC0392B); else -> Color(0xFF5A5F6E) }
+            when (r) { 'W' -> Color(0xFF2E9E5B); 'L' -> Color(0xFFC0392B); else -> Color(0xFF5E5E66) }
         )
     )
 }

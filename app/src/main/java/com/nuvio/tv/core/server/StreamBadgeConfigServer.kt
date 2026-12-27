@@ -34,7 +34,14 @@ class StreamBadgeConfigServer(
         explicitNulls = false
     }
 
-    override fun serve(session: IHTTPSession): Response {
+    private val guard = PhoneGuard()
+
+    /** What the code on the TV leads to, behind the address of the TV. */
+    val pageQuery: String get() = guard.query
+
+    override fun serve(session: IHTTPSession): Response = guard.answer(session) { route(session) }
+
+    private fun route(session: IHTTPSession): Response {
         return when {
             session.method == Method.GET && session.uri == "/" -> serveWebPage()
             session.method == Method.GET && session.uri == "/logo.png" -> serveLogo()

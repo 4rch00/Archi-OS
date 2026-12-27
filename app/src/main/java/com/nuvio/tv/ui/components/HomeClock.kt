@@ -10,13 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +43,17 @@ import kotlinx.coroutines.delay
 
 private const val MINUTE_MS = 60_000L
 
+/** Where the menu comes in on this TV: a list on the left, or a bar at the top. */
+object MenuPlace {
+    private var top by mutableStateOf<Boolean?>(null)
+    private fun store(context: Context) = context.getSharedPreferences("menu_place", Context.MODE_PRIVATE)
+    fun atTop(context: Context): Boolean = top ?: store(context).getBoolean("top", false)
+    fun setTop(context: Context, on: Boolean) {
+        top = on
+        store(context).edit().putBoolean("top", on).apply()
+    }
+}
+
 /** The clocks to choose from, the same as on the PC. */
 enum class ClockStyle(@param:StringRes val label: Int?) {
     SIMPLE(R.string.clock_simple),
@@ -53,8 +66,17 @@ enum class ClockStyle(@param:StringRes val label: Int?) {
 
     companion object {
         private fun store(context: Context) = context.getSharedPreferences("home_clock", Context.MODE_PRIVATE)
-        fun chosen(context: Context): ClockStyle = store(context).getString("style", null).let { name -> entries.firstOrNull { it.name == name } } ?: ALUCARD
-        fun choose(context: Context, style: ClockStyle) = store(context).edit().putString("style", style.name).apply()
+        private var now by mutableStateOf<ClockStyle?>(null)
+
+        /** Everything that shows it follows a change at once. */
+        fun chosen(context: Context): ClockStyle = now ?: (store(context).getString("style", null).let { name -> entries.firstOrNull { it.name == name } } ?: ALUCARD)
+        fun choose(context: Context, style: ClockStyle) {
+            now = style
+            store(context).edit().putString("style", style.name).apply()
+        }
+
+        /** The next one, for switching with a single press. */
+        fun next(context: Context) = choose(context, entries[(chosen(context).ordinal + 1) % entries.size])
     }
 }
 
@@ -85,7 +107,10 @@ private fun rememberNow(): Now {
 @Composable
 fun HomeClock(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    Box(modifier) { ClockFace(remember { ClockStyle.chosen(context) }) }
+    // The bar at the top brings its own clock.
+    if (MenuPlace.atTop(context) && com.nuvio.tv.LocalSidebarExpanded.current) return
+    // Dark ground, so it can be read on a bright picture too.
+    Box(modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 8.dp)) { ClockFace(ClockStyle.chosen(context)) }
 }
 
 /** One clock with the real time. */

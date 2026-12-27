@@ -236,6 +236,13 @@ fun SideMenuSettingsContent(initialFocusRequester: FocusRequester? = null) {
             }
             item(key = "look") {
                 SettingsGroupCard(title = "How the Menu Looks") {
+                    val top = com.nuvio.tv.ui.components.MenuPlace.atTop(context)
+                    SettingsActionRow(
+                        title = stringResource(R.string.menu_place_title),
+                        subtitle = stringResource(R.string.menu_place_hint),
+                        value = stringResource(if (top) R.string.menu_place_top else R.string.menu_place_left),
+                        onClick = { com.nuvio.tv.ui.components.MenuPlace.setTop(context, !top) }
+                    )
                     SettingsToggleRow(
                         title = "Line Above Live TV",
                         subtitle = "The thin line between Nuvio's pages and the Live TV pages. Off: the pages sit a little closer together.",

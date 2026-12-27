@@ -689,8 +689,9 @@ class LiveTvCloudSync @Inject constructor(
                         if (current()) saved(uid, remote.data, removedHere, epoch)
                         return news
                     }
+                    val seen = sha(localView().toString())
                     when (val result = put(remote.revision, mergedFull)) {
-                        is Put.Saved -> { if (current()) saved(uid, merged, removedHere, epoch); return news }
+                        is Put.Saved -> { if (current()) saved(uid, merged, removedHere, epoch, seen); return news }
                         Put.Conflict -> Unit // another TV saved first: look again
                         else -> return putText(result)
                     }
@@ -700,7 +701,7 @@ class LiveTvCloudSync @Inject constructor(
                     if (!prefs.syncHasSources(localFull)) return null
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
                     when (val result = put(savedRevision, local)) {
-                        is Put.Saved -> { if (current()) saved(uid, local, removedHere, epoch); return null }
+                        is Put.Saved -> { if (current()) saved(uid, local, removedHere, epoch, sha(local.toString())); return null }
                         Put.Conflict -> Unit
                         else -> return putText(result)
                     }
@@ -756,14 +757,15 @@ class LiveTvCloudSync @Inject constructor(
     }
 
     /** Remembers what both sides now agree on: the starting point for the next combine. */
-    private suspend fun saved(uid: String, data: JSONObject, removedHere: Set<String>, expectedEpoch: Long? = null) {
+    /** [seen]: this setup as it was when it was sent. What changed while sending still has to go. */
+    private suspend fun saved(uid: String, data: JSONObject, removedHere: Set<String>, expectedEpoch: Long? = null, seen: String? = null) {
         if (expectedEpoch != null && prefs.accountEpoch != expectedEpoch) return
         if (userId != uid) return
         runCatching { baseFile().writeText(com.nuvio.vpn.android.VpnBackup.sealCache(parts.strip(data).toString())) }
         store.edit()
             .putString(KEY_BASE_USER, uid)
             .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
-            .putString(KEY_LOCAL_HASH, sha(localView().toString()))
+            .putString(KEY_LOCAL_HASH, seen ?: sha(localView().toString()))
             .apply()
         parts.clearFresh()
         if (removedHere.isNotEmpty()) prefs.forgetRemovedSources(removedHere)

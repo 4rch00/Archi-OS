@@ -657,7 +657,11 @@ class LiveTvViewModel @Inject constructor(
         if (!settings.value.autoBackupChannel) return false
         val failed = playback.playingChannel?.takeIf { it.key == failedKey }
             ?: channelByKey(failedKey) ?: return false
-        val pick = backupsFor(failed).firstOrNull { it.key != failedKey && canTry(it) } ?: return false
+        val copies = backupsFor(failed).filter { it.key != failedKey && canTry(it) }
+        // The copy that ran well lately first; an order of your own stays, only broken ones step back.
+        val pick = runCatching {
+            playback.channelMemory.order(copies, com.nuvio.tv.livetv.model.BackupOrder.customized(settings.value)) { it.key }
+        }.getOrDefault(copies).firstOrNull() ?: return false
         com.nuvio.tv.livetv.model.LiveTvLoadReport.add("Channel ${failed.name} won't play: switched to ${pick.name} (${pick.group})")
         com.nuvio.tv.livetv.record.LiveTvNotice.show("${failed.name} isn't working right now. Switched to ${pick.name} from ${pick.group}.")
         preview(pick)

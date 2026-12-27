@@ -36,7 +36,7 @@ class DebridFormatterConfigServerTest {
             )
         )
 
-        val response = server.serve(FakePostSession(body))
+        val response = server.serve(FakePostSession(body, secret = server.pageQuery.substringAfter("t=")))
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
         assertEquals("🔥4K UHD ☁️", saved?.nameTemplate)
@@ -65,16 +65,28 @@ class DebridFormatterConfigServerTest {
             )
         )
 
-        val response = server.serve(FakePostSession(body))
+        val response = server.serve(FakePostSession(body, secret = server.pageQuery.substringAfter("t=")))
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
         assertEquals("", saved?.nameTemplate)
         assertEquals("", saved?.descriptionTemplate)
     }
 
+    @Test
+    fun `nobody gets in without the code from the TV`() {
+        var saved: DebridFormatterSettings? = null
+        val server = DebridFormatterConfigServer(currentSettingsProvider = { error("must not be asked") }, onSettingsChanged = { saved = it })
+
+        val response = server.serve(FakePostSession("""{"nameTemplate":"x","descriptionTemplate":"y"}"""))
+
+        assertEquals(NanoHTTPD.Response.Status.NOT_FOUND, response.status)
+        assertEquals(null, saved)
+    }
+
     private class FakePostSession(
         body: String,
-        private val uri: String = "/api/settings"
+        private val uri: String = "/api/settings",
+        private val secret: String? = null,
     ) : NanoHTTPD.IHTTPSession {
         private val bytes = body.toByteArray(StandardCharsets.UTF_8)
 
@@ -87,7 +99,7 @@ class DebridFormatterConfigServerTest {
         override fun getInputStream(): InputStream = ByteArrayInputStream(bytes)
         override fun getMethod(): NanoHTTPD.Method = NanoHTTPD.Method.POST
         override fun getParms(): Map<String, String> = emptyMap()
-        override fun getParameters(): Map<String, List<String>> = emptyMap()
+        override fun getParameters(): Map<String, List<String>> = secret?.let { mapOf("t" to listOf(it)) }.orEmpty()
         override fun getQueryParameterString(): String? = null
         override fun getUri(): String = uri
         override fun parseBody(files: MutableMap<String, String>) {

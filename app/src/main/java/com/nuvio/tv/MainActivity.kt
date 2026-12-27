@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -592,6 +593,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
             }
             // Triggered immediately on profile click (before system confirms selection).
             var splashTriggered by remember { mutableStateOf(false) }
+            var enteringProfile by remember { mutableStateOf<com.nuvio.tv.ui.components.EnteringProfile?>(null) }
             // Overrides splash background with the currently focused profile
             // so the splash matches the profile selection background.
             var focusedSplashColor by remember { mutableStateOf<String?>(null) }
@@ -1065,6 +1067,9 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             onProfileClicked = {
                                 splashTriggered = true
                             },
+                            onProfileChosen = { chosen, imageUrl ->
+                                enteringProfile = com.nuvio.tv.ui.components.EnteringProfile(chosen.name, chosen.avatarColorHex, imageUrl)
+                            },
                             onProfileSelectionFailed = {
                                 splashTriggered = false
                             },
@@ -1504,7 +1509,13 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                     val strNavSettings = stringResource(R.string.nav_settings)
                     // Live TV fork: Home first and Settings at the bottom; the pages between in the
                     // order set in Settings → Menu & Features, with a thin line above Live TV's own pages.
+                    val menuAtTop = com.nuvio.tv.ui.components.MenuPlace.atTop(this@MainActivity)
+                    val strClock = stringResource(R.string.clock_title)
+                    // The bar shows the clock itself; the list only where the clock is on the page behind it.
+                    val clockInMenu = menuAtTop || currentRoute == Screen.Home.route
                     val drawerItems = remember(
+                        clockInMenu,
+                        strClock,
                         strNavHome,
                         strNavDiscover,
                         strNavSearch,
@@ -1521,7 +1532,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                         homeHidden,
                         sideMenuOrder,
                         sideMenuHidden,
-                        sideMenuLine
+                        sideMenuLine,
+                        menuAtTop
                     ) {
                         val pages = com.nuvio.tv.livetv.calendar.SideMenuPages
                         val hiddenPages = pages.hidden(sideMenuHidden)
@@ -1557,6 +1569,8 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                 if (id in pages.LIVE_FAMILY) lineDone = true
                                 add(if (line) item.copy(sectionStart = true) else item)
                             }
+                            val clock = DrawerItem(route = CLOCK_ROUTE, label = strClock, icon = Icons.Default.Schedule, pinnedBottom = true)
+                            if (clockInMenu && !menuAtTop) add(clock)
                             add(
                                 DrawerItem(
                                     route = Screen.Settings.route,
@@ -1565,6 +1579,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                     pinnedBottom = true
                                 )
                             )
+                            if (menuAtTop) add(clock)
                         }
                     }
                     // Live TV fork: Recordings belongs to Live TV in the menu.
@@ -1629,8 +1644,9 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                                 LocalNavViewModelStoreOwner provides navViewModelStoreOwner,
                                 com.nuvio.tv.livetv.ui.LocalSideMenuFit provides liveTvSettingsNow.sideMenuFit
                             ) {
-                                if (modernSidebarEnabled) {
+                                if (modernSidebarEnabled || menuAtTop) {
                                     ModernSidebarScaffold(
+                                        atTop = menuAtTop,
                                         longPressBackHeld = longPressBackHeld,
                                         navController = navController,
                                         startDestination = startDestination,
@@ -1791,6 +1807,7 @@ open class MainActivity : ComponentActivity(), com.nuvio.tv.remote.RemoteInputOw
                             backgroundCacheKey = splashBackground.backgroundCacheKey,
                             animate = launchAnimationPending,
                             onAnimationFinished = { launchAnimationPending = false },
+                            entering = enteringProfile,
                             modifier = if (showSplash) Modifier else Modifier.graphicsLayer {
                                 val opacity = splashOpacity.value
                                 alpha = opacity
@@ -2077,6 +2094,7 @@ private fun LegacySidebarScaffold(
     onToggleLiveTvGroup: () -> Unit = {},
     onSidebarExpandedChange: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val drawerItemFocusRequesters = rememberDrawerItemFocusRequesters(drawerItems)
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -2336,7 +2354,11 @@ private fun LegacySidebarScaffold(
                                     expanded = isExpanded,
                                     badge = item.badge,
                                     trailingIcon = null,
-                                    onClick = {
+                                    onClick = click@{
+                                        if (item.route == CLOCK_ROUTE) {
+                                            com.nuvio.tv.ui.components.ClockStyle.next(context)
+                                            return@click
+                                        }
                                         keyboardController?.hide()
                                         onNavigate(item.route)
                                         navigateToDrawerRoute(
@@ -2654,6 +2676,8 @@ private fun LegacySidebarButton(
 
 @Composable
 private fun ModernSidebarScaffold(
+    /** A bar at the top instead of the list on the left. */
+    atTop: Boolean,
     longPressBackHeld: MutableState<Boolean>,
     navController: NavHostController,
     startDestination: String,
@@ -2687,6 +2711,8 @@ private fun ModernSidebarScaffold(
     val collapsedSidebarWidth = if (sidebarCollapsed || hideSidebarRail) NuvioTheme.spacing.none else sidebarTokens.collapsedWidth
     val openSidebarWidth = sidebarTokens.expandedWidth
 
+    val context = LocalContext.current
+    val profileFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val contentFocusRequester = remember { FocusRequester() }
@@ -2992,13 +3018,14 @@ private fun ModernSidebarScaffold(
                                 else -> Unit
                             }
                         }
-                        val openKey = if (isRtl) Key.DirectionRight else Key.DirectionLeft
+                        val openKey = if (atTop) Key.DirectionUp else if (isRtl) Key.DirectionRight else Key.DirectionLeft
+                        val outwards = if (atTop) FocusDirection.Up else if (isRtl) FocusDirection.Right else FocusDirection.Left
                         if (keyEvent.key == openKey) {
                             // Live TV and Music use Left for their own navigation/focus. Back opens
                             // the Nuvio menu from those sections instead.
                             if (currentRoute == Screen.LiveTv.route || currentRoute == Screen.Music.route) {
                                 false
-                            } else if (focusManager.moveFocus(if (isRtl) FocusDirection.Right else FocusDirection.Left)) {
+                            } else if (focusManager.moveFocus(outwards)) {
                                 // Preserve leftward row navigation even though the sidebar rail
                                 // is hidden; open the menu only when content has no left target.
                                 true
@@ -3038,7 +3065,78 @@ private fun ModernSidebarScaffold(
             }
         }
 
-        if (showSidebar && (sidebarVisible || sidebarShowExpandedPanel)) {
+        val clickItem: (String) -> Unit = click@{ targetRoute ->
+            if (targetRoute == CLOCK_ROUTE) {
+                com.nuvio.tv.ui.components.ClockStyle.next(context)
+                return@click
+            }
+            // Live TV fork: Live TV opens its list; its "‹ Live TV" row goes back.
+            if (targetRoute == LIVE_TV_GROUP_ROUTE) {
+                if (drawerItems.none { it.isGroup && it.groupOpen }) pendingLiveTvListFocus = true
+                onToggleLiveTvGroup()
+                return@click
+            }
+            keyboardController?.hide()
+            onNavigate(targetRoute)
+            navigateToDrawerRoute(
+                navController = navController,
+                currentRoute = currentRoute,
+                targetRoute = targetRoute
+            )
+            pendingSidebarFocusRequest = false
+            isSidebarExpanded = false
+            sidebarCollapsePending = false
+            pendingContentFocusTransfer = currentRoute == targetRoute
+        }
+
+        if (atTop && showSidebar && (sidebarVisible || sidebarShowExpandedPanel)) {
+            TopMenuBar(
+                items = drawerItems,
+                selectedRoute = selectedDrawerRoute,
+                focusEnabled = keepSidebarFocusDuringCollapse,
+                requesters = drawerItemFocusRequesters,
+                profileRequester = profileFocusRequester,
+                profile = activeProfileName.takeIf { hasSidebarProfileItem },
+                profileColor = activeProfileColorHex,
+                profilePicture = activeProfileAvatarImageUrl,
+                onProfile = onSwitchProfile,
+                onFocused = { focusedDrawerIndex = it },
+                onClick = clickItem,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = NuvioTheme.spacing.lg, vertical = NuvioTheme.spacing.md)
+                    .graphicsLayer {
+                        alpha = sidebarSurfaceAlpha
+                        translationY = -(1f - sidebarExpandProgress) * 48.dp.toPx()
+                    }
+                    .selectableGroup()
+                    .onFocusChanged { sidebarHasFocus = it.hasFocus }
+                    .onPreviewKeyEvent { keyEvent ->
+                        if (!isSidebarExpanded || keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val forward = if (isRtl) Key.DirectionLeft else Key.DirectionRight
+                        val back = if (isRtl) Key.DirectionRight else Key.DirectionLeft
+                        when (keyEvent.key) {
+                            forward, back -> {
+                                // The profile comes first and has the number after the last page.
+                                val order = (if (hasSidebarProfileItem) listOf(drawerItems.size) else emptyList()) + drawerItems.indices
+                                val next = order.getOrNull(order.indexOf(focusedDrawerIndex) + if (keyEvent.key == forward) 1 else -1)
+                                val requester = if (next == drawerItems.size) profileFocusRequester else next?.let { drawerItemFocusRequesters[drawerItems[it].route] }
+                                runCatching { requester?.requestFocus() }
+                                true
+                            }
+                            Key.DirectionDown -> {
+                                pendingContentFocusTransfer = false
+                                sidebarCollapsePending = true
+                                true
+                            }
+                            Key.DirectionUp -> true
+                            else -> false
+                        }
+                    }
+            )
+        }
+
+        if (!atTop && showSidebar && (sidebarVisible || sidebarShowExpandedPanel)) {
             val panelShape = RoundedCornerShape(sidebarTokens.panelRadius)
             val showExpandedPanel = isSidebarExpanded || sidebarShowExpandedPanel
 
@@ -3141,25 +3239,7 @@ private fun ModernSidebarScaffold(
                         panelShape = panelShape,
                         drawerItemFocusRequesters = drawerItemFocusRequesters,
                         onDrawerItemFocused = { focusedDrawerIndex = it },
-                        onDrawerItemClick = click@{ targetRoute ->
-                            // Live TV fork: Live TV opens its list; its "‹ Live TV" row goes back.
-                            if (targetRoute == LIVE_TV_GROUP_ROUTE) {
-                                if (drawerItems.none { it.isGroup && it.groupOpen }) pendingLiveTvListFocus = true
-                                onToggleLiveTvGroup()
-                                return@click
-                            }
-                            keyboardController?.hide()
-                            onNavigate(targetRoute)
-                            navigateToDrawerRoute(
-                                navController = navController,
-                                currentRoute = currentRoute,
-                                targetRoute = targetRoute
-                            )
-                            pendingSidebarFocusRequest = false
-                            isSidebarExpanded = false
-                            sidebarCollapsePending = false
-                            pendingContentFocusTransfer = currentRoute == targetRoute
-                        },
+                        onDrawerItemClick = clickItem,
                         activeProfileName = activeProfileName,
                         activeProfileColorHex = activeProfileColorHex,
                         activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,

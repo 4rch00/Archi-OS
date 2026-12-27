@@ -348,8 +348,8 @@ private fun LiveTableView(t: LiveTable, leagueId: String) {
                     SportsBadge(sc, Color(0xFF7FD99A), SportsLook.Ink)
                 }
             }
-            LiveText(r.played.toString(), color = Color(0xFFC9CCD6), size = 12.sp, modifier = Modifier.width(38.dp), align = TextAlign.End)
-            LiveText(if (r.goalDiff > 0) "+${r.goalDiff}" else r.goalDiff.toString(), color = Color(0xFFC9CCD6), size = 12.sp,
+            LiveText(r.played.toString(), color = Color(0xFFC9C9CF), size = 12.sp, modifier = Modifier.width(38.dp), align = TextAlign.End)
+            LiveText(if (r.goalDiff > 0) "+${r.goalDiff}" else r.goalDiff.toString(), color = Color(0xFFC9C9CF), size = 12.sp,
                 modifier = Modifier.width(38.dp), align = TextAlign.End)
             LiveText(r.points.toString(), color = Color.White, size = 12.sp, weight = FontWeight.Black,
                 modifier = Modifier.width(38.dp).padding(end = 4.dp), align = TextAlign.End)
@@ -412,7 +412,7 @@ private fun EventsHeading(text: String) {
 @Composable
 private fun PlayRow(p: ScoringPlay) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        LiveText(p.clock, color = Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.width(74.dp))
+        LiveText(p.clock, color = Color(0xFFC9C9CF), size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.width(74.dp))
         LiveText(p.teamAbbr.orEmpty(), color = Color.White, size = 11.sp, weight = FontWeight.Black, modifier = Modifier.width(44.dp))
         LiveText(p.text, color = Color.White, size = 12.sp, maxLines = 2, modifier = Modifier.weight(1f))
         if (p.awayScore != null && p.homeScore != null) {
@@ -446,15 +446,15 @@ private fun MomentRow(m: GameMoment, team: TeamInfo?) {
             .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LiveText(m.clock, color = Color(0xFFC9CCD6), size = 12.sp, weight = FontWeight.Bold, modifier = Modifier.width(52.dp))
+        LiveText(m.clock, color = Color(0xFFC9C9CF), size = 12.sp, weight = FontWeight.Bold, modifier = Modifier.width(52.dp))
         Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterStart) {
             when (m.kind) {
                 MomentKind.GOAL -> SportsBadge("GOAL", Color(0xFF7FD99A), SportsLook.Ink)
-                MomentKind.SUB -> SportsBadge("SUB", Color(0xFF2A3448), Color(0xFFC9D0DC))
+                MomentKind.SUB -> SportsBadge("SUB", Color(0xFF2C2C31), Color(0xFFC9C9CF))
                 MomentKind.YELLOW -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF2C230)))
                 MomentKind.RED -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFE5483C)))
                 MomentKind.INJURY -> SportsBadge("INJ", Color(0xFF4A2A2E), Color(0xFFF0B8B8))
-                MomentKind.TACTIC -> SportsBadge("TAC", Color(0xFF2A3448), Color(0xFFC9D0DC))
+                MomentKind.TACTIC -> SportsBadge("TAC", Color(0xFF2C2C31), Color(0xFFC9C9CF))
                 MomentKind.BREAK -> Unit
             }
         }
@@ -507,13 +507,13 @@ private fun IncidentRow(i: MatchIncident, team: TeamInfo?) {
             .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LiveText(i.clock, color = Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(64.dp))
+        LiveText(i.clock, color = Color(0xFFC9C9CF), size = 11.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(64.dp))
         Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterStart) {
             when (i.kind) {
                 MatchIncidentKind.SCORE -> SportsBadge("SCORE", Color(0xFF7FD99A), SportsLook.Ink)
-                MatchIncidentKind.SUBSTITUTION -> SportsBadge("SUB", Color(0xFF2A3448), Color(0xFFC9D0DC))
+                MatchIncidentKind.SUBSTITUTION -> SportsBadge("SUB", Color(0xFF2C2C31), Color(0xFFC9C9CF))
                 MatchIncidentKind.INJURY -> SportsBadge("INJ", Color(0xFF4A2A2E), Color(0xFFF0B8B8))
-                MatchIncidentKind.TACTICAL_CHANGE -> SportsBadge("TAC", Color(0xFF2A3448), Color(0xFFC9D0DC))
+                MatchIncidentKind.TACTICAL_CHANGE -> SportsBadge("TAC", Color(0xFF2C2C31), Color(0xFFC9C9CF))
                 MatchIncidentKind.YELLOW_CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF2C230)))
                 MatchIncidentKind.RED_CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFE5483C)))
                 MatchIncidentKind.CARD -> Box(Modifier.padding(start = 12.dp).size(width = 13.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF9AA3B2)))

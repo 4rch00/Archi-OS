@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="addon_overlap_title">Add-ons, die sich überschneiden</string>
+    <string name="addon_overlap_twice">%1$s ist %2$s-mal installiert.</string>
+    <string name="addon_overlap_catalogs">%1$s bringen dieselben Listen mit (%2$s Stück).</string>
+    <string name="addon_overlap_details">Beschreibungen und Bilder kommen von mehreren Add-ons: %1$s. Meistens reicht eines.</string>
+    <string name="addon_overlap_subtitles">Viele Add-ons suchen Untertitel: %1$s. Mit weniger geht es schneller.</string>
+</resources>

@@ -9,4 +9,8 @@
     <string name="clock_ring">Ring</string>
     <string name="appearance_classic_track_menus">Frühere Auswahl für Ton und Untertitel</string>
     <string name="appearance_classic_track_menus_subtitle">Große Listen über den ganzen Bildschirm statt der schmalen Leiste</string>
+    <string name="menu_place_title">Platz des Menüs</string>
+    <string name="menu_place_hint">Links als Liste oder oben als schmale Leiste. Mit „Zurück“ geht es immer auf.</string>
+    <string name="menu_place_left">Links</string>
+    <string name="menu_place_top">Oben</string>
 </resources>

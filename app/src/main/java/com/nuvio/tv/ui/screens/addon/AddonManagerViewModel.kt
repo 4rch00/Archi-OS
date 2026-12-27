@@ -524,7 +524,7 @@ class AddonManagerViewModel @Inject constructor(
             return
         }
 
-        val url = "http://$ip:${activeServer.listeningPort}"
+        val url = "http://$ip:${activeServer.listeningPort}${activeServer.pageQuery}"
         val qrBitmap = QrCodeGenerator.generate(url, 512)
 
         _uiState.update {

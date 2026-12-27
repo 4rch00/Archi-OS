@@ -9,4 +9,8 @@
     <string name="clock_ring">Ring</string>
     <string name="appearance_classic_track_menus">Classic subtitle and audio menus</string>
     <string name="appearance_classic_track_menus_subtitle">Full-screen lists instead of the slim bar</string>
+    <string name="menu_place_title">Menu Position</string>
+    <string name="menu_place_hint">On the left as a list, or at the top as a slim bar. Back opens it either way.</string>
+    <string name="menu_place_left">Left</string>
+    <string name="menu_place_top">Top</string>
 </resources>

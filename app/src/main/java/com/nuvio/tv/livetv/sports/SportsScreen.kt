@@ -2354,7 +2354,7 @@ private fun GamePage(
                 // The heading always shows in full; the buttons take the room that's left (on a
                 // narrow window they slide along as you move through them, instead of squeezing
                 // the heading down to "YOUR CHAN…").
-                LiveText("YOUR CHANNELS", color = Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Black, maxLines = 1)
+                LiveText("YOUR CHANNELS", color = Color(0xFFC9C9CF), size = 11.sp, weight = FontWeight.Black, maxLines = 1)
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     Row(

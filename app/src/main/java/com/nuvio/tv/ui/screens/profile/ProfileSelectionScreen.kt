@@ -6,9 +6,7 @@ import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.theme.NuvioMotion
 
 import com.nuvio.tv.ui.theme.NuvioTheme
-import com.nuvio.tv.ui.theme.ThemeColors
 import com.nuvio.tv.ui.theme.brandWordmarkResource
-import com.nuvio.tv.ui.theme.createFocusRingStyle
 
 import android.graphics.Rect
 import android.view.KeyEvent as AndroidKeyEvent
@@ -82,12 +80,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -124,7 +119,11 @@ import com.nuvio.tv.ui.components.MemberBrandWordmark
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.components.ProfileBackgroundImage
 import com.nuvio.tv.ui.components.ProfileBackgroundPicker
-import com.nuvio.tv.ui.components.ProfileAvatarCircle
+import com.nuvio.tv.ui.components.AlucardAtTheDoor
+import com.nuvio.tv.ui.components.PORTRAIT_RATIO
+import com.nuvio.tv.ui.components.PeekRoom
+import com.nuvio.tv.ui.components.ProfilePortrait
+import com.nuvio.tv.ui.components.ProfileStageLight
 import com.nuvio.tv.ui.components.ProfileEditorTab
 import com.nuvio.tv.ui.components.ProfileEditorTabs
 import com.nuvio.tv.ui.membership.Membership
@@ -137,28 +136,17 @@ private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = NuvioTheme.spacing.huge
     val ScreenPaddingVertical = NuvioTheme.spacing.xxxl
     val LogoHeight = 44.dp
-    val LogoToHeading = 28.dp
+    val LogoToHeading = 14.dp
     val HeadingToSubheading = NuvioTheme.spacing.md
     val GridItemGap = 28.dp
     val CompactGridItemGap = NuvioTheme.spacing.md
-    val CardWidth = 152.dp
-    val CompactCardWidth = 128.dp
-    val CardPaddingHorizontal = 10.dp
+    val CardWidth = 160.dp
+    val CompactCardWidth = 120.dp
+    val CardPaddingHorizontal = 6.dp
     val CardPaddingVertical = NuvioTheme.spacing.sm
-    val AvatarContainer = 126.dp
-    val CompactAvatarContainer = 104.dp
-    val CompactAvatarSize = 82.dp
-    val CompactFocusedAvatarSize = 88.dp
-    val CompactOuterAvatarSize = 98.dp
-    val CompactFocusedOuterAvatarSize = 104.dp
-    val AvatarToName = NuvioTheme.spacing.md
-    val CompactAvatarToName = 10.dp
-    val NameToMeta = NuvioTheme.spacing.sm
-    val MetaSlotHeight = NuvioTheme.spacing.lg
     val EditorPanelMaxWidth = 980.dp
     val EditorPanelGap = 28.dp
     val EditorPreviewWidth = 280.dp
-    val EditorPreviewAvatarSize = 112.dp
     val EditorFieldRadius = 14.dp
     val EditorPreviewTopOffset = 28.dp
     val EditorDividerHeight = 320.dp
@@ -210,6 +198,7 @@ private data class KeyboardVisibilityState(
 fun ProfileSelectionScreen(
     onProfileSelected: () -> Unit,
     onProfileClicked: () -> Unit = {},
+    onProfileChosen: (UserProfile, String?) -> Unit = { _, _ -> },
     onProfileSelectionFailed: () -> Unit = {},
     onProfileFocusChanged: ((colorHex: String?, backgroundUrl: String?, memoryCacheKey: String?) -> Unit)? = null,
     onProfileThemeFocused: ((com.nuvio.tv.domain.model.AppTheme?) -> Unit)? = null,
@@ -269,6 +258,9 @@ fun ProfileSelectionScreen(
     }
     val selectProfile: (Int) -> Unit = { profileId ->
         if (!viewModel.isSelectingProfile) {
+            profiles.firstOrNull { it.id == profileId }?.let { chosen ->
+                onProfileChosen(chosen, chosen.avatarUrl?.takeIf { it.isNotBlank() } ?: chosen.avatarId?.let(avatarImageUrlsById::get))
+            }
             onProfileClicked()
             viewModel.selectProfile(
                 id = profileId,
@@ -371,6 +363,7 @@ fun ProfileSelectionScreen(
         ProfileSelectionBackground(
             profileBackground = profileBackground
         )
+        ProfileStageLight(backgroundProfile?.name.orEmpty())
 
         AnimatedContent(
             targetState = pinOverlayState,
@@ -406,7 +399,6 @@ fun ProfileSelectionScreen(
                     profilePinEnabled = profilePinEnabled,
                     avatarImageUrlsById = avatarImageUrlsById,
                     brandWordmarkRes = focusedBrandWordmarkRes,
-                    profileThemes = profileThemes,
                     onProfileFocused = onProfileFocusedChange,
                     onProfileSelected = { profile ->
                         if (isManagementMode) {
@@ -902,17 +894,6 @@ fun ProfileSelectionScreen(
 private fun ProfileSelectionBackground(
     profileBackground: ProfileBackgroundArtwork?
 ) {
-    // Black and grey, whatever colour a profile has.
-    val glow = Color(0xFF7A7A82)
-    // Use fixed dark colors so the gradient is consistent.
-    // Otherwise, profile selector and splash screen needs to know about user template
-    val baseBg = Color(0xFF121212)
-    val baseBgElevated = NuvioPrimitives.neutral875
-    val gradientTop = lerp(baseBgElevated, glow, 0.3f)
-    val gradientMid = lerp(baseBg, glow, 0.14f)
-    val halfFadeStrong = glow.copy(alpha = 0.26f)
-    val halfFadeSoft = glow.copy(alpha = 0.08f)
-
     AnimatedContent(
         targetState = profileBackground,
         transitionSpec = {
@@ -939,32 +920,7 @@ private fun ProfileSelectionBackground(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize()
             )
-            null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to gradientTop,
-                                    0.42f to gradientMid,
-                                    1f to baseBg
-                                )
-                            )
-                        )
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to halfFadeStrong,
-                                    0.45f to halfFadeSoft,
-                                    0.72f to Color.Transparent,
-                                    1f to Color.Transparent
-                                )
-                            )
-                        )
-                )
-            }
+            null -> Box(Modifier.fillMaxSize().background(Color(0xFF0D0D0D)))
         }
     }
 }
@@ -982,7 +938,6 @@ private fun ProfileSelectionMainContent(
     profilePinEnabled: Map<Int, Boolean>,
     avatarImageUrlsById: Map<String, String>,
     brandWordmarkRes: Int? = null,
-    profileThemes: Map<Int, com.nuvio.tv.domain.model.AppTheme> = emptyMap(),
     onProfileFocused: (UserProfile?) -> Unit,
     onProfileSelected: (UserProfile) -> Unit,
     onProfileLongPress: (UserProfile) -> Unit,
@@ -1008,8 +963,8 @@ private fun ProfileSelectionMainContent(
         Text(
             text = screenTitle,
             color = NuvioTheme.colors.TextPrimary,
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 36.sp,
+            fontWeight = FontWeight.Black,
             letterSpacing = (-0.5).sp
         )
 
@@ -1032,7 +987,6 @@ private fun ProfileSelectionMainContent(
             canAddProfile = canAddProfile,
             profilePinEnabled = profilePinEnabled,
             avatarImageUrlsById = avatarImageUrlsById,
-            profileThemes = profileThemes,
             onProfileFocused = onProfileFocused,
             onProfileSelected = onProfileSelected,
             onProfileLongPress = onProfileLongPress,
@@ -1041,12 +995,7 @@ private fun ProfileSelectionMainContent(
 
         Spacer(modifier = Modifier.weight(1f, fill = true))
 
-        Text(
-            text = screenHint,
-            color = NuvioTheme.colors.TextTertiary.copy(alpha = 0.9f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium
-        )
+        AlucardAtTheDoor(hint = screenHint)
     }
 }
 
@@ -1059,7 +1008,6 @@ internal fun ProfileGrid(
     canAddProfile: Boolean,
     profilePinEnabled: Map<Int, Boolean>,
     avatarImageUrlsById: Map<String, String>,
-    profileThemes: Map<Int, com.nuvio.tv.domain.model.AppTheme> = emptyMap(),
     onProfileFocused: (UserProfile?) -> Unit,
     onProfileSelected: (UserProfile) -> Unit,
     onProfileLongPress: (UserProfile) -> Unit,
@@ -1125,7 +1073,7 @@ internal fun ProfileGrid(
                         focusRequester = focusRequesters[index],
                         enabled = enabled,
                         compact = useCompactCards,
-                        profileTheme = profileThemes[profile.id],
+                        locked = profilePinEnabled[profile.id] == true,
                         onFocused = {
                             lastFocusedIndex = index
                             onProfileFocused(profile)
@@ -1168,7 +1116,7 @@ private fun ProfileCard(
     focusRequester: FocusRequester,
     enabled: Boolean,
     compact: Boolean,
-    profileTheme: com.nuvio.tv.domain.model.AppTheme? = null,
+    locked: Boolean = false,
     onFocused: () -> Unit,
     onClick: () -> Unit,
     onLongPress: () -> Unit
@@ -1182,29 +1130,7 @@ private fun ProfileCard(
         animationSpec = tween(durationMillis = 210, easing = ProfileCardFocusEasing),
         label = "profileFocusProgress"
     )
-    val profileFocusRing = remember(profileTheme) {
-        profileTheme?.let {
-            createFocusRingStyle(ThemeColors.getColorPalette(it))
-        }
-    }
-    val itemScale = 1f + (0.04f * focusProgress)
-    val avatarSize = androidx.compose.ui.unit.lerp(
-        if (compact) ProfileSelectionSpacing.CompactAvatarSize else 96.dp,
-        if (compact) ProfileSelectionSpacing.CompactFocusedAvatarSize else 102.dp,
-        focusProgress
-    )
-    val outerAvatarSize = androidx.compose.ui.unit.lerp(
-        if (compact) ProfileSelectionSpacing.CompactOuterAvatarSize else 114.dp,
-        if (compact) ProfileSelectionSpacing.CompactFocusedOuterAvatarSize else 122.dp,
-        focusProgress
-    )
-    val ringWidth = androidx.compose.ui.unit.lerp(NuvioTheme.spacing.hairline, 3.dp, focusProgress)
-    val nameColor = lerp(
-        NuvioTheme.colors.TextSecondary,
-        NuvioTheme.colors.TextPrimary,
-        focusProgress
-    )
-    val nameWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium
+    val itemScale = 1f + (0.07f * focusProgress)
 
     Column(
         modifier = Modifier
@@ -1263,100 +1189,20 @@ private fun ProfileCard(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier.size(
-                if (compact) ProfileSelectionSpacing.CompactAvatarContainer
-                else ProfileSelectionSpacing.AvatarContainer
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(outerAvatarSize)
-                    .clip(CircleShape)
-                    .border(
-                        width = NuvioTheme.spacing.hairline,
-                        color = NuvioTheme.colors.Border.copy(alpha = 0.75f),
-                        shape = CircleShape
-                    )
-                    .border(
-                        border = (profileFocusRing ?: NuvioTheme.focusRing).border(ringWidth, focusProgress),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                ProfileAvatarCircle(
-                    name = profile.name,
-                    colorHex = profile.avatarColorHex,
-                    size = avatarSize,
-                    avatarImageUrl = avatarImageUrl
-                )
-            }
-
-            if (profile.isPrimary) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = NuvioTheme.spacing.xxs, y = NuvioTheme.spacing.hairline)
-                        .size(if (compact) 22.dp else 26.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE6E6EA), CircleShape)
-                        .border(
-                            width = NuvioTheme.spacing.xxs,
-                            color = NuvioTheme.colors.Background,
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "\u2605",
-                        color = Color(0xFF17171A),
-                        fontSize = if (compact) 12.sp else 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-
-        Spacer(
-            modifier = Modifier.height(
-                if (compact) ProfileSelectionSpacing.CompactAvatarToName
-                else ProfileSelectionSpacing.AvatarToName
-            )
+        ProfilePortrait(
+            name = profile.name,
+            colorHex = profile.avatarColorHex,
+            imageUrl = avatarImageUrl,
+            light = { focusProgress },
+            width = portraitWidth(compact),
+            note = if (profile.isPrimary) stringResource(R.string.profile_selection_primary_badge) else null,
+            locked = locked,
+            peeking = isFocused,
         )
-
-        Text(
-            text = profile.name,
-            style = MaterialTheme.typography.labelLarge.copy(
-                textDirection = profile.name.contentTextDirection()
-            ),
-            color = nameColor,
-            fontSize = if (compact) 15.sp else 17.sp,
-            fontWeight = nameWeight,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.NameToMeta))
-
-        Box(
-            modifier = Modifier.height(ProfileSelectionSpacing.MetaSlotHeight),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            if (profile.isPrimary) {
-                Text(
-                    text = stringResource(R.string.profile_selection_primary_badge),
-                    color = NuvioTheme.colors.TextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp
-                )
-            }
-        }
     }
 }
+
+private fun portraitWidth(compact: Boolean): Dp = if (compact) 112.dp else 148.dp
 
 private fun parseProfileColor(colorHex: String): Color {
     return runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
@@ -1378,28 +1224,8 @@ private fun AddProfileCard(
         animationSpec = tween(durationMillis = 210, easing = ProfileCardFocusEasing),
         label = "addFocusProgress"
     )
-    val itemScale = 1f + (0.04f * focusProgress)
-    val outerAvatarSize = androidx.compose.ui.unit.lerp(
-        if (compact) ProfileSelectionSpacing.CompactOuterAvatarSize else 114.dp,
-        if (compact) ProfileSelectionSpacing.CompactFocusedOuterAvatarSize else 122.dp,
-        focusProgress
-    )
-    val ringWidth = androidx.compose.ui.unit.lerp(NuvioTheme.spacing.hairline, 3.dp, focusProgress)
-    val nameColor = lerp(
-        NuvioTheme.colors.TextTertiary,
-        NuvioTheme.colors.TextPrimary,
-        focusProgress
-    )
-    val plusColor = lerp(
-        NuvioTheme.colors.TextTertiary,
-        Color.White,
-        focusProgress
-    )
-    val addBackgroundColor = lerp(
-        Color.White.copy(alpha = 0.06f),
-        Color.White.copy(alpha = 0.12f),
-        focusProgress
-    )
+    val itemScale = 1f + (0.07f * focusProgress)
+    val shape = remember(compact) { RoundedCornerShape(portraitWidth(compact) * 0.14f) }
 
     Column(
         modifier = Modifier
@@ -1430,70 +1256,27 @@ private fun AddProfileCard(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier.size(
-                if (compact) ProfileSelectionSpacing.CompactAvatarContainer
-                else ProfileSelectionSpacing.AvatarContainer
-            ),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .padding(top = PeekRoom)
+                .size(portraitWidth(compact), portraitWidth(compact) * PORTRAIT_RATIO)
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.03f + 0.05f * focusProgress))
+                .border(if (isFocused) 3.dp else 1.dp, Color.White.copy(alpha = 0.16f + 0.80f * focusProgress), shape),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
-                modifier = Modifier
-                    .size(outerAvatarSize)
-                    .clip(CircleShape)
-                    .border(
-                        width = NuvioTheme.spacing.hairline,
-                        color = NuvioTheme.colors.Border.copy(alpha = 0.5f),
-                        shape = CircleShape
-                    )
-                    .border(
-                        border = NuvioTheme.focusRing.border(ringWidth, focusProgress),
-                        shape = CircleShape
-                    )
-                    .background(addBackgroundColor, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier.size(if (compact) 30.dp else 34.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(if (compact) 22.dp else 26.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(plusColor)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(if (compact) 22.dp else 26.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(plusColor)
-                    )
-                }
-            }
-        }
-
-        Spacer(
-            modifier = Modifier.height(
-                if (compact) ProfileSelectionSpacing.CompactAvatarToName
-                else ProfileSelectionSpacing.AvatarToName
+            Text("+", color = Color.White.copy(alpha = 0.6f + 0.4f * focusProgress), fontSize = 40.sp, fontWeight = FontWeight.Light)
+            Text(
+                text = stringResource(R.string.profile_add_new),
+                color = Color.White.copy(alpha = 0.6f + 0.4f * focusProgress),
+                fontSize = if (compact) 13.sp else 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                modifier = Modifier.padding(horizontal = 8.dp)
             )
-        )
-
-        Text(
-            text = stringResource(R.string.profile_add_new),
-            color = nameColor,
-            fontSize = if (compact) 15.sp else 17.sp,
-            fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.NameToMeta))
-        Box(modifier = Modifier.height(ProfileSelectionSpacing.MetaSlotHeight))
+        }
     }
 }
 
@@ -1626,24 +1409,13 @@ internal fun CreateProfileOverlay(
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ProfileAvatarCircle(
-                        name = profileName.ifEmpty { "?" },
+                    ProfilePortrait(
+                        name = profileName.ifBlank { stringResource(R.string.profile_name_placeholder) },
                         colorHex = selectedColorHex,
-                        size = ProfileSelectionSpacing.EditorPreviewAvatarSize,
-                        avatarImageUrl = selectedAvatar?.imageUrl
-                    )
-
-                    Text(
-                        text = profileName.ifBlank { stringResource(R.string.profile_name_placeholder) },
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            textDirection = profileName.contentTextDirection()
-                        ),
-                        color = if (profileName.isBlank()) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        imageUrl = selectedAvatar?.imageUrl,
+                        light = { 1f },
+                        width = 116.dp,
+                        peeking = true
                     )
 
                     ProfileNameField(
@@ -1982,28 +1754,17 @@ internal fun EditProfileOverlay(
                 Column(
                     modifier = Modifier
                         .width(ProfileSelectionSpacing.EditorPreviewWidth)
-                        .padding(start = NuvioTheme.spacing.xl, top = NuvioTheme.spacing.xl + ProfileSelectionSpacing.EditorPreviewTopOffset, end = NuvioTheme.spacing.xl, bottom = NuvioTheme.spacing.xl),
+                        .padding(start = NuvioTheme.spacing.xl, top = NuvioTheme.spacing.md, end = NuvioTheme.spacing.xl, bottom = NuvioTheme.spacing.xl),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    ProfileAvatarCircle(
-                        name = profileName.ifEmpty { "?" },
+                    ProfilePortrait(
+                        name = profileName.ifBlank { stringResource(R.string.profile_name_placeholder) },
                         colorHex = selectedColorHex,
-                        size = ProfileSelectionSpacing.EditorPreviewAvatarSize,
-                        avatarImageUrl = previewAvatarImageUrl
-                    )
-
-                    Text(
-                        text = profileName.ifBlank { stringResource(R.string.profile_name_placeholder) },
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            textDirection = profileName.contentTextDirection()
-                        ),
-                        color = if (profileName.isBlank()) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        imageUrl = previewAvatarImageUrl,
+                        light = { 1f },
+                        width = 116.dp,
+                        peeking = true
                     )
 
                     ProfileNameField(

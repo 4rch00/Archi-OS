@@ -19,6 +19,11 @@ internal fun AlucardAsleep(modifier: Modifier = Modifier, height: Dp = 104.dp) =
 internal fun AlucardAwake(modifier: Modifier = Modifier, height: Dp = 110.dp) =
     Image(painterResource(R.drawable.alucard), contentDescription = null, modifier = modifier.height(height))
 
+/** Looks over the edge of something. */
+@Composable
+internal fun AlucardPeek(modifier: Modifier = Modifier, height: Dp = 34.dp) =
+    Image(painterResource(R.drawable.alucard_peek), contentDescription = null, modifier = modifier.height(height))
+
 /** With the clock: up in the evening and at night, by day he hangs asleep. */
 @Composable
 internal fun AlucardByTheClock(hour: Int, modifier: Modifier = Modifier, height: Dp = 34.dp) =

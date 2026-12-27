@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alucard_door_1">Who is staying up late tonight?</string>
+    <string name="alucard_door_2">Come in. The coffin is still warm.</string>
+    <string name="alucard_door_3">I only watch after sunset. And you?</string>
+    <string name="alucard_door_4">Pick a face. Mine is taken.</string>
+    <string name="avatar_group_surprise">Surprise me</string>
+</resources>

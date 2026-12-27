@@ -93,11 +93,12 @@ class LiveTvEndedRecoveryTest {
         runCurrent()
         assertEquals("Stream ended", controller.state.value.error)
         assertEquals(1, controller.state.value.reconnectAttempt)
-        advanceTimeBy(1_999)
+        // The first wait is a second, give or take a fifth.
+        advanceTimeBy(799)
         runCurrent()
         assertTrue(requests.isEmpty())
 
-        advanceTimeBy(1)
+        advanceTimeBy(402)
         runCurrent()
         assertEquals(listOf(SourceRequest(effectiveUrl, channel.headers, live = true)), requests)
         verify(exactly = 1) { player.setMediaSource(any<MediaSource>()) }

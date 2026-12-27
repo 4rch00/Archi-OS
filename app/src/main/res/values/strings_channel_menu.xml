@@ -49,4 +49,5 @@
     <string name="channel_menu_groups_hint">Selected: %1$d · OK: select or unselect · ▶ move them · Back: cancel</string>
     <string name="channel_menu_sources">SOS plan: another source</string>
     <string name="channel_menu_no_sources">SOS plan: nothing else has this right now</string>
+    <string name="channel_menu_recent_hidden">Hidden. Bring it back in Settings → Live TV → Recently watched.</string>
 </resources>

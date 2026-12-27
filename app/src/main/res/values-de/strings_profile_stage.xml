@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alucard_door_1">Wer bleibt heute lange wach?</string>
+    <string name="alucard_door_2">Komm rein. Der Sarg ist noch warm.</string>
+    <string name="alucard_door_3">Ich schaue erst nach Sonnenuntergang. Und du?</string>
+    <string name="alucard_door_4">Such dir ein Gesicht aus. Meins ist vergeben.</string>
+    <string name="avatar_group_surprise">Überrasch mich</string>
+</resources>

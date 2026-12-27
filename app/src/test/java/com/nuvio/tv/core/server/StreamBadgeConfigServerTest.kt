@@ -40,7 +40,7 @@ class StreamBadgeConfigServerTest {
             )
         )
 
-        val response = server.serve(FakePostSession(body, "/api/badges/import"))
+        val response = server.serve(FakePostSession(body, "/api/badges/import", secret = server.pageQuery.substringAfter("t=")))
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
         assertEquals(1, settings.rules.imports.size)
@@ -71,7 +71,7 @@ class StreamBadgeConfigServerTest {
             )
         )
 
-        val response = server.serve(FakePostSession(body))
+        val response = server.serve(FakePostSession(body, secret = server.pageQuery.substringAfter("t=")))
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
         assertEquals(1, saved?.rules?.imports?.size)
@@ -89,7 +89,7 @@ class StreamBadgeConfigServerTest {
         )
         val body = Gson().toJson(mapOf("showFileSizeBadges" to false))
 
-        val response = server.serve(FakePostSession(body))
+        val response = server.serve(FakePostSession(body, secret = server.pageQuery.substringAfter("t=")))
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
         assertEquals(true, saved?.showInPlayer)
@@ -120,7 +120,7 @@ class StreamBadgeConfigServerTest {
         )
         val body = Gson().toJson(mapOf("streamBadgeRules" to rules))
 
-        val response = server.serve(FakePostSession(body))
+        val response = server.serve(FakePostSession(body, secret = server.pageQuery.substringAfter("t=")))
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
         assertEquals(listOf(true, false), saved?.rules?.imports?.map { it.isActive })
@@ -151,7 +151,7 @@ class StreamBadgeConfigServerTest {
             onSettingsChanged = {}
         )
 
-        val response = server.serve(FakeGetSession())
+        val response = server.serve(FakeGetSession(secret = server.pageQuery.substringAfter("t=")))
         val body = response.data.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
 
         assertEquals(NanoHTTPD.Response.Status.OK, response.status)
@@ -162,7 +162,8 @@ class StreamBadgeConfigServerTest {
 
     private class FakePostSession(
         body: String,
-        private val uri: String = "/api/settings"
+        private val uri: String = "/api/settings",
+        private val secret: String? = null,
     ) : NanoHTTPD.IHTTPSession {
         private val bytes = body.toByteArray(StandardCharsets.UTF_8)
 
@@ -176,7 +177,7 @@ class StreamBadgeConfigServerTest {
         override fun getMethod(): NanoHTTPD.Method = NanoHTTPD.Method.POST
         @Deprecated("Deprecated in NanoHTTPD")
         override fun getParms(): Map<String, String> = emptyMap()
-        override fun getParameters(): Map<String, List<String>> = emptyMap()
+        override fun getParameters(): Map<String, List<String>> = secret?.let { mapOf("t" to listOf(it)) }.orEmpty()
         override fun getQueryParameterString(): String? = null
         override fun getUri(): String = uri
         @Deprecated("Deprecated in NanoHTTPD")
@@ -188,7 +189,8 @@ class StreamBadgeConfigServerTest {
     }
 
     private class FakeGetSession(
-        private val uri: String = "/api/settings"
+        private val uri: String = "/api/settings",
+        private val secret: String? = null,
     ) : NanoHTTPD.IHTTPSession {
         override fun execute() = Unit
         override fun getCookies(): NanoHTTPD.CookieHandler? = null
@@ -197,7 +199,7 @@ class StreamBadgeConfigServerTest {
         override fun getMethod(): NanoHTTPD.Method = NanoHTTPD.Method.GET
         @Deprecated("Deprecated in NanoHTTPD")
         override fun getParms(): Map<String, String> = emptyMap()
-        override fun getParameters(): Map<String, List<String>> = emptyMap()
+        override fun getParameters(): Map<String, List<String>> = secret?.let { mapOf("t" to listOf(it)) }.orEmpty()
         override fun getQueryParameterString(): String? = null
         override fun getUri(): String = uri
         @Deprecated("Deprecated in NanoHTTPD")

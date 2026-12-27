@@ -46,6 +46,9 @@ internal fun splashReducedMotionOn(context: Context): Boolean =
         AndroidSettings.Global.getFloat(context.contentResolver, AndroidSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }.getOrDefault(false)
 
+/** Who was chosen on the profile page. */
+data class EnteringProfile(val name: String, val colorHex: String, val imageUrl: String?)
+
 /**
  * The logo while the app starts. With [animate] it is drawn in once, by Android's own drawing
  * thread: a busy app cannot make it stutter. A ring appears only when loading takes longer.
@@ -56,7 +59,9 @@ fun StartupSplashScreen(
     backgroundCacheKey: String?,
     animate: Boolean,
     onAnimationFinished: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Somebody was chosen: they are shown while their things are fetched, not the logo once more. */
+    entering: EnteringProfile? = null
 ) {
     val context = LocalContext.current
     val moving = remember { animate && !splashReducedMotionOn(context) }
@@ -69,7 +74,10 @@ fun StartupSplashScreen(
     }
     Box(modifier.fillMaxSize().background(SplashBlack), contentAlignment = Alignment.Center) {
         if (!profileBackgroundUrl.isNullOrBlank()) ProfileBackgroundImage(profileBackgroundUrl, backgroundCacheKey)
-        AndroidView(
+        if (entering != null && !moving) {
+            ProfileStageLight(entering.name)
+            ProfilePortrait(entering.name, entering.colorHex, entering.imageUrl, light = { 1f }, width = 176.dp, peeking = true)
+        } else AndroidView(
             modifier = Modifier.size(width = 440.dp, height = 99.dp).semantics { contentDescription = LiveTvBranding.APP_NAME },
             factory = { host ->
                 ImageView(host).apply {
@@ -83,7 +91,7 @@ fun StartupSplashScreen(
                 }
             }
         )
-        if (ring) LoadingIndicator(Modifier.offset(y = 130.dp).size(36.dp))
+        if (ring) LoadingIndicator(Modifier.offset(y = if (entering != null && !moving) 172.dp else 130.dp).size(36.dp))
     }
 }
 

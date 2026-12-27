@@ -92,15 +92,15 @@ internal object SportsLook {
     // Translucent and a shade lighter (not flat near-black), so cards read as glass over the
     // hub's own background, matching the full-screen player's bar and gear panel. Alpha alone
     // barely shows against a background this close in tone, so the edge is bumped up too.
-    val Card = Color(0xAD1E212C)
-    val CardRaised = Color(0xB8282C3A)
+    val Card = Color(0xAD1C1C1F)
+    val CardRaised = Color(0xB8262629)
     val Border = Color.White.copy(alpha = 0.20f)
     val Divider = Color.White.copy(alpha = 0.08f)
-    val Dim = Color(0xFF8B90A0)
-    val Faint = Color(0xFF5D6170)
+    val Dim = Color(0xFF9A9AA2)
+    val Faint = Color(0xFF6E6E76)
     val Live = Color(0xFFE53935)
     val Flash = Color(0xFFFFD54A)
-    val Ink = Color(0xFF0B0C10)
+    val Ink = Color(0xFF0B0B0C)
     val Shape = RoundedCornerShape(14.dp)
     val SmallShape = RoundedCornerShape(10.dp)
 
@@ -791,7 +791,7 @@ internal fun FilterIcon(
     val shape = RoundedCornerShape(50)
     // [labelOnFocus]: a round icon button that only spells out its name while it has the highlight.
     val showLabel = withLabel || (labelOnFocus && focused)
-    val tint = iconColor ?: if (selected) SportsLook.Ink else Color(0xFFD7DAE3)
+    val tint = iconColor ?: if (selected) SportsLook.Ink else Color(0xFFC9C9CF)
     Row(
         modifier
             .height(SportsSpace.Control)
@@ -852,7 +852,7 @@ internal fun SectionHeader(
             Box(Modifier.size(8.dp).clip(CircleShape).background(SportsLook.Live))
             Spacer(Modifier.width(7.dp))
         }
-        LiveText(title, color = if (live) Color.White else Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Black)
+        LiveText(title, color = if (live) Color.White else Color(0xFFC9C9CF), size = 11.sp, weight = FontWeight.Black)
         Spacer(Modifier.weight(1f))
         count?.let {
             val text = when (countNoun) {
@@ -1120,7 +1120,7 @@ internal fun SportsChannelRow(
                                 "MAYBE",
                                 modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
                                     .padding(horizontal = 7.dp, vertical = 1.dp),
-                                color = Color(0xFFC9CCD6), size = 9.sp, weight = FontWeight.Black
+                                color = Color(0xFFC9C9CF), size = 9.sp, weight = FontWeight.Black
                             )
                         }
                     }
@@ -1145,7 +1145,7 @@ internal fun SportsChannelRow(
                         // "● Live PL: Everton v Liverpool": on now needs no words, the dot says it.
                         val detail = if (focused && !m.sure) line else guide.detail ?: line
                         val text = if (guide.kind == GuideKind.NOW) detail else "${guide.text} · $detail"
-                        GuideLineText(GuideLine(guide.kind, text, guide.detail), textColor = if (guide.kind == GuideKind.NOW) Color(0xFFC9CCD6) else null)
+                        GuideLineText(GuideLine(guide.kind, text, guide.detail), textColor = if (guide.kind == GuideKind.NOW) Color(0xFFC9C9CF) else null)
                     }
                     else -> LiveText(line, color = sub, size = 10.sp, maxLines = 1)
                 }
@@ -1201,9 +1201,9 @@ internal fun QualityBadge(text: String, measured: Boolean, accent: Color) {
     // fill: the solid badge's colour; ink: its text; line: the dashed outline and text when guessed.
     val (fill, ink, line) = when (text) {
         "4K" -> Triple(accent, NuvioTheme.colors.OnSecondary, accent)
-        "FHD" -> Triple(Color(0xFFE6E9F0), Color(0xFF141821), Color(0xFFE6E9F0))
+        "FHD" -> Triple(Color(0xFFECECEE), Color(0xFF141416), Color(0xFFECECEE))
         "HD" -> Triple(Color.White.copy(alpha = 0.24f), Color.White, Color.White.copy(alpha = 0.7f))
-        else -> Triple(null, Color(0xFFC9CCD6), Color.White.copy(alpha = 0.45f))
+        else -> Triple(null, Color(0xFFC9C9CF), Color.White.copy(alpha = 0.45f))
     }
     val base = Modifier.clip(shape)
     val look = when {

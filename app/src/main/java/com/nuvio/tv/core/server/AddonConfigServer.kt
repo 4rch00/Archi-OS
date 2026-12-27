@@ -31,7 +31,14 @@ class AddonConfigServer(
         pendingChanges[id]?.status = AddonChangeStatus.REJECTED
     }
 
-    override fun serve(session: IHTTPSession): Response {
+    private val guard = PhoneGuard()
+
+    /** What the code on the TV leads to, behind the address of the TV. */
+    val pageQuery: String get() = guard.query
+
+    override fun serve(session: IHTTPSession): Response = guard.answer(session) { route(session) }
+
+    private fun route(session: IHTTPSession): Response {
         val uri = session.uri
         val method = session.method
 

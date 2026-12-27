@@ -188,7 +188,7 @@ private fun StripCard(ev: SportsEvent, open: Boolean, hideScores: Boolean, use24
             val status = cornerStatus(ev, use24h, hideScores)
             LiveText(
                 if (live) "● $status" else status,
-                color = if (live) SportsLook.Live else Color(0xFFC9CCD6), size = 9.sp, weight = FontWeight.Black
+                color = if (live) SportsLook.Live else Color(0xFFC9C9CF), size = 9.sp, weight = FontWeight.Black
             )
         }
         if (sides.size == 2) {

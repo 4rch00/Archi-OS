@@ -14,7 +14,14 @@ class SubtitleFontUploadServer(
     port: Int
 ) : NanoHTTPD(port) {
 
-    override fun serve(session: IHTTPSession): Response = when {
+    private val guard = PhoneGuard()
+
+    /** What the code on the TV leads to, behind the address of the TV. */
+    val pageQuery: String get() = guard.query
+
+    override fun serve(session: IHTTPSession): Response = guard.answer(session) { route(session) }
+
+    private fun route(session: IHTTPSession): Response = when {
         session.method == Method.GET && session.uri == "/" -> newFixedLengthResponse(
             Response.Status.OK,
             "text/html; charset=utf-8",

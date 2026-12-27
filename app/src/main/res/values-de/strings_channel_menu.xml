@@ -49,4 +49,5 @@
     <string name="channel_menu_groups_hint">Ausgewählt: %1$d · OK: an- oder abwählen · ▶ verschieben · Zurück: abbrechen</string>
     <string name="channel_menu_sources">SOS-Plan: andere Quelle</string>
     <string name="channel_menu_no_sources">SOS-Plan: Gerade hat das keine andere Quelle</string>
+    <string name="channel_menu_recent_hidden">Ausgeblendet. Zurück holst du es in den Einstellungen unter Live TV.</string>
 </resources>

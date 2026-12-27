@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +67,7 @@ import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.data.remote.supabase.AvatarCatalogItem
 
+private val AvatarTileShape = RoundedCornerShape(20.dp)
 private val PinnedAvatarCategories = listOf("anime", "animation", "tv", "movie", "gaming")
 
 @Composable
@@ -115,6 +115,7 @@ fun AvatarPickerGrid(
         }
     }
 
+    val surpriseRequester = remember { FocusRequester() }
     val filteredAvatars = remember(avatars, selectedCategory) {
         when (selectedCategory) {
             "all" -> avatars
@@ -151,10 +152,16 @@ fun AvatarPickerGrid(
                     leftFocusRequester = if (category == categories.first()) leftFocusRequester else null,
                     onClick = { selectedCategory = category }
                 )
-                if (category != categories.last()) {
-                    Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
-                }
+                Spacer(modifier = Modifier.width(NuvioTheme.spacing.sm))
             }
+            CategoryTab(
+                label = stringResource(R.string.avatar_group_surprise),
+                isSelected = false,
+                focusRequester = surpriseRequester,
+                downFocusRequester = firstAvatarRequester,
+                leftFocusRequester = null,
+                onClick = { filteredAvatars.filter { it.id != selectedAvatarId }.randomOrNull()?.let(onAvatarSelected) }
+            )
         }
 
         BoxWithConstraints(
@@ -337,14 +344,14 @@ private fun AvatarGridItem(
                 isFocused = it.isFocused
                 onFocused(it.isFocused)
             }
-            .clip(CircleShape)
+            .clip(AvatarTileShape)
             .border(
                 border = if (isSelected || isFocused) {
                     NuvioTheme.focusRing.border(borderWidth)
                 } else {
                     BorderStroke(borderWidth, Color.Transparent)
                 },
-                shape = CircleShape
+                shape = AvatarTileShape
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -360,7 +367,7 @@ private fun AvatarGridItem(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(CircleShape)
+                .clip(AvatarTileShape)
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
