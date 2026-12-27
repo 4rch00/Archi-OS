@@ -854,8 +854,9 @@ internal fun DesktopHoverSidebar(
             // Only where the menu leaves room for it.
             if (centeredNavTop > DesktopSidebarItemHeight && !profileStackVisible) {
                 SidebarClock(
-                    showDate = true,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+                    expanded = sidebarExpanded,
+                    narrow = DesktopSidebarCollapsedWidth,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 18.dp).height(DesktopSidebarIconSlotSize),
                 )
             }
 
