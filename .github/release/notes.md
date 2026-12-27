@@ -1,4 +1,4 @@
-A bigger show, one sign-in for everyone, and a fix for the start page on the TV.
+Eight new party games, Live TV in German, one sign-in for everyone, and a fix for the start page on the TV.
 
 ### Fixed
 - **Windows no longer offers the same update again and again.** The installer of 0.3.11 carried a wrong version number. Just install this one over it; nothing is lost.
@@ -16,7 +16,21 @@ A bigger show, one sign-in for everyone, and a fix for the start page on the TV.
 - **The host stands at his desk now**, much bigger, with the clock on the front.
 - **New music:** strings, brass and kettledrums, like in a classic evening show.
 
+### Eight new party games
+The big screen shows the game, everybody's phone is the controller. On phones alone they work as well.
+- **Archi stapelt hoch:** build numbers from 1 to 10 and be the first to get rid of your tower.
+- **Knapp am Archi vorbei:** minigolf on nine courses. Pull back on the phone like a slingshot.
+- **Alucards Würfelbecher:** keep what counts, roll again or stop in time.
+- **Stadt, Land, Alucard:** one letter, three to six categories of your choice or at random, jokers and special rounds. Answers are looked up in the German Wikipedia (only the words are sent, and it can be switched off). Whoever wrote something unknown has ten seconds to talk their way out, then everybody votes in secret.
+- **Wer lügt, gewinnt:** make up an answer the others fall for.
+- **Kritzel im Dunkeln:** one draws, the others guess.
+- **Vollmond über Archidorf:** secret roles, vampires at night and a village looking for them by day.
+- **Ein Wort zu viel:** everyone knows the secret word but one.
+
 ### TV and Live TV
+- **Live TV, Sports, Calendar and the menu speak German** when your device does; before, many texts were only in English.
+- **When a channel does not play, the screen says why:** no internet, the account is in use elsewhere, the channel is gone, or the provider has a problem.
+- **One field for every Live TV source on the TV, too:** paste a link, and M3U, Xtream or Stalker is recognised.
 - **The clock on the start page has a dark ground,** so it can be read on bright pictures, and the menu has an entry that switches to the next clock.
 - **The menu can sit at the top** as a slim bar instead of on the left (Settings, Menu & Features).
 - **Recently watched channels can be hidden** right where they are: hold the group on the TV, or use the small eye on the PC.
