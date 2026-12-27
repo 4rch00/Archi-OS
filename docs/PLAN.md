@@ -20,7 +20,7 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 
 ## Noch offen
 ### Quellen und Live TV
-- [ ] Live-TV-Quellen am TV: dasselbe eine Feld
+- [x] Live-TV-Quellen am TV: dasselbe eine Feld
 - [ ] Mehrere Sender zusammen verschieben am PC und Handy
 - [ ] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite, wenn ein Add-on sie mitliefert
 - [ ] Filmreihen in richtiger Reihenfolge auch am PC und Handy (am TV schon da)
