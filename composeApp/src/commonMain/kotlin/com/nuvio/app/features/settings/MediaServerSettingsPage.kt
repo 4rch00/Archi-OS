@@ -165,7 +165,7 @@ private fun MediaServerSettingsBody(
             if (provider?.supports(ServerCapability.USER_STATE_READ) == true) {
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = stringResource(Res.string.servers_import_watch_state),
+                    title = stringResource(Res.string.servers_import_watch_state, provider.displayName),
                     description = stringResource(Res.string.servers_import_watch_state_description, provider.displayName),
                     checked = connection.importWatchState,
                     enabled = connection.enabled,

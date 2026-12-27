@@ -192,6 +192,20 @@ class ServerPlaybackTest {
     }
 
     @Test
+    fun anAccountOfSeveralPeopleNeverHandsOnTheirPlaces() = runTest {
+        val provider = FakeServerProvider().apply {
+            userStates["7"] = listOf(ServerUserState("v7", positionMs = 30_000L, durationMs = 60_000L, played = false, lastPlayedEpochMs = 5_000L))
+        }
+        val connection = installFakeServer(provider, shared = false)
+        val stream = ServerStreams.candidates(ServerItemRef(connection.id, "7")).single()
+        val url = assertNotNull(ServerPlayback.prepare(stream).playableDirectUrl)
+
+        assertNull(ServerPlayback.newerResumePositionMs(url, savedAtEpochMs = null))
+        assertTrue(ServerCatalog.homeDefinitions().none { it.supportsPagination.not() }, "no shared row of started titles")
+        ServerPlayback.stop(url)
+    }
+
+    @Test
     fun directPlayLeavesTracksToThePlayer() = runTest {
         val connection = installFakeServer()
         val url = assertNotNull(ServerPlayback.prepare(ServerStreams.candidates(ServerItemRef(connection.id, "7")).single()).playableDirectUrl)

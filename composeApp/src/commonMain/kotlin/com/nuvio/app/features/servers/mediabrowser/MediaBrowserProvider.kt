@@ -514,6 +514,18 @@ internal abstract class MediaBrowserProvider(
             ?.filter(String::isNotEmpty)
             .orEmpty()
 
+    override suspend fun keepOpen(session: ServerSession, playback: ServerPlaybackSession, event: ServerPlaybackEvent) {
+        if (playback.playMethod == ServerPlayMethod.DIRECT_PLAY || event.type == ServerPlaybackEventType.START) return
+        val done = event.type == ServerPlaybackEventType.STOP
+        client.execute(
+            method = if (done) HttpMethod.Delete else HttpMethod.Post,
+            baseUrl = session.apiRoot,
+            path = if (done) "/Videos/ActiveEncodings" else "/Sessions/Playing/Ping",
+            token = session.token,
+            query = mapOf("playSessionId" to playback.playSessionId, "deviceId" to client.deviceId.takeIf { done }),
+        )
+    }
+
     override suspend fun report(
         session: ServerSession,
         playback: ServerPlaybackSession,

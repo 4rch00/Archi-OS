@@ -22,9 +22,6 @@
     <string name="servers_enabled">இயக்கப்பட்டது</string>
     <string name="servers_enabled_description">இந்தச் சேவையகத்தை முகப்பு, தேடல் மற்றும் ஸ்ட்ரீம் முடிவுகளில் காட்டவும்.</string>
     <string name="servers_catalog_metadata">துணைநிரல் மெட்டாடேட்டாவைப் பயன்படுத்தவும்</string>
-    <string name="servers_catalog_metadata_description">தலைப்புகள் உங்கள் துணைநிரல்களின் விவரங்களுடன் திறந்து, மற்ற பட்டியல் தலைப்புகளைப் போல ஒத்திசையும்; பிளேபேக்கும் பார்த்த குறியீடுகளும் %1$s-க்கு அனுப்பப்படும். உங்கள் துணைநிரல்கள் தலைப்புகளை வேறுபட எண்ணிடினாலோ அடையாளம் காணினாலோ சில தலைப்புகள் பொருந்தாமல் அல்லது இயங்காமல் போகலாம்.</string>
-    <string name="servers_import_watch_state">பார்க்கும் முன்னேற்றத்தை இறக்குமதி செய்யவும்</string>
-    <string name="servers_import_watch_state_description">%1$s-இல் நீங்கள் பார்த்துக்கொண்டிருக்கும் தலைப்புகளையும் பார்த்த குறியீடுகளையும் தொடர்ந்து பார்க்கும் பட்டியலில் சேர்க்கவும். எந்த நிலையிலும் பிளேபேக் %1$s-இலிருந்து தொடரும்.</string>
     <string name="servers_sign_in_again">மீண்டும் உள்நுழைக</string>
     <string name="servers_remove">சேவையகத்தை அகற்றவும்</string>
     <string name="servers_remove_confirm_title">இந்தச் சேவையகத்தை அகற்றவா?</string>

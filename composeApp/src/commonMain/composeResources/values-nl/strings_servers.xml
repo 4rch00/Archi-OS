@@ -21,9 +21,6 @@
     <string name="servers_enabled">Ingeschakeld</string>
     <string name="servers_enabled_description">Toon deze server op Home en in zoek- en streamresultaten.</string>
     <string name="servers_catalog_metadata">Metadata van add-ons gebruiken</string>
-    <string name="servers_catalog_metadata_description">Titels openen met gegevens van je add-ons en worden net als andere catalogustitels gesynchroniseerd. Kijkvoortgang en de status ‘Bekeken’ worden ook naar %1$s gestuurd. Sommige titels worden mogelijk niet herkend of afgespeeld als je add-ons ze anders nummeren of identificeren.</string>
-    <string name="servers_import_watch_state">Kijkvoortgang importeren</string>
-    <string name="servers_import_watch_state_description">Voeg titels die je op %1$s kijkt toe aan Verder kijken en neem de status ‘Bekeken’ over. Ook als deze optie uitstaat, hervat je vanaf de afspeelpositie in %1$s.</string>
     <string name="servers_sign_in_again">Opnieuw inloggen</string>
     <string name="servers_remove">Server verwijderen</string>
     <string name="servers_remove_confirm_title">Deze server verwijderen?</string>

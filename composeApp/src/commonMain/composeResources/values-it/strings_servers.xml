@@ -18,7 +18,6 @@
     <string name="servers_enabled">Attivo</string>
     <string name="servers_enabled_description">Mostra questo server in Home, nella ricerca e nei risultati dei flussi.</string>
     <string name="servers_catalog_metadata">Usa i metadati degli addon</string>
-    <string name="servers_import_watch_state">Importa i progressi di visione</string>
     <string name="servers_sign_in_again">Accedi di nuovo</string>
     <string name="servers_remove">Rimuovi server</string>
     <string name="servers_remove_confirm_title">Rimuovere questo server?</string>
@@ -49,8 +48,6 @@
     <string name="compose_settings_page_media_server">Server</string>
     <string name="servers_address_hint">http://192.168.1.10:8096</string>
     <string name="servers_password">Password</string>
-    <string name="servers_catalog_metadata_description">I titoli si aprono con i dettagli dei tuoi addon e si sincronizzano come gli altri titoli del catalogo. La riproduzione e gli stati di visione vengono comunque inviati a %1$s. Alcuni titoli potrebbero non corrispondere o non essere riproducibili se gli addon li numerano o identificano in modo diverso.</string>
-    <string name="servers_import_watch_state_description">Aggiungi a Continua a guardare i titoli che segui su %1$s, insieme ai relativi stati di visione. In ogni caso, la riproduzione riprenderà da %1$s.</string>
     <string name="servers_signed_in_as">%1$s · %2$s</string>
     <string name="home_empty_no_sources_message">Aggiungi un addon o collega un server multimediale per vedere i cataloghi nella Home.</string>
     <string name="search_empty_no_sources_message">Aggiungi un addon o collega un server multimediale per cercare.</string>

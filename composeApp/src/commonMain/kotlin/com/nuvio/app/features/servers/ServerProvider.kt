@@ -37,6 +37,12 @@ interface ServerProvider {
 
     suspend fun report(session: ServerSession, playback: ServerPlaybackSession, event: ServerPlaybackEvent) = Unit
 
+    /**
+     * The account's place stays untouched: several people may share it, and each profile keeps its own.
+     * Only a conversion on the server is kept going and ended. Servers without a way for that get the normal [report].
+     */
+    suspend fun keepOpen(session: ServerSession, playback: ServerPlaybackSession, event: ServerPlaybackEvent) = report(session, playback, event)
+
     suspend fun signOut(session: ServerSession) = Unit
 
     suspend fun collectionPage(

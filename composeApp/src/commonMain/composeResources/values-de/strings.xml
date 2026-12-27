@@ -2760,9 +2760,9 @@
     <string name="servers_enabled">Aktiviert</string>
     <string name="servers_enabled_description">Diesen Server auf der Startseite, in der Suche und in den Stream-Ergebnissen anzeigen.</string>
     <string name="servers_catalog_metadata">Addon-Metadaten verwenden</string>
-    <string name="servers_catalog_metadata_description">Titel öffnen sich mit den Angaben deiner Add-ons und werden wie alle anderen abgeglichen. Dein Stand geht weiter auch an %1$s. Manche Titel passen vielleicht nicht zusammen, wenn deine Add-ons sie anders nummerieren.</string>
-    <string name="servers_import_watch_state">Wiedergabefortschritt importieren</string>
-    <string name="servers_import_watch_state_description">Zeigt Titel, die du in %1$s schaust, auch in „Weiterschauen“. Der Stand gilt hier und in %1$s.</string>
+    <string name="servers_catalog_metadata_description">Titel öffnen sich mit den Angaben deiner Add-ons, wie alle anderen. Manche passen vielleicht nicht zusammen, wenn deine Add-ons sie anders nummerieren.</string>
+    <string name="servers_import_watch_state">Schaustand mit %1$s abgleichen</string>
+    <string name="servers_import_watch_state_description">Aus: Jedes Profil merkt sich selbst, was es geschaut hat. Richtig, wenn mehrere denselben Zugang nutzen. An: Stand und Gesehen gelten auch in %1$s und in anderen Apps mit diesem Zugang.</string>
     <string name="servers_sign_in_again">Erneut anmelden</string>
     <string name="servers_remove">Server entfernen</string>
     <string name="servers_remove_confirm_title">Diesen Server entfernen?</string>

@@ -21,9 +21,6 @@
     <string name="servers_enabled">Đã bật</string>
     <string name="servers_enabled_description">Hiển thị máy chủ này trong trang chủ, tìm kiếm và kết quả luồng phát.</string>
     <string name="servers_catalog_metadata">Sử dụng tiện ích siêu dữ liệu</string>
-    <string name="servers_catalog_metadata_description">Các nội dung sẽ được mở bằng chi tiết từ tiện ích của bạn và đồng bộ giống như nội dung khác trong danh mục, đồng thời phát lại và đánh dấu đã xem vẫn được gửi về %1$s. Một số nội dung có thể không khớp hoặc không thể phát nếu các tiện ích của bạn đánh số hoặc định danh chúng khác đi.</string>
-    <string name="servers_import_watch_state">Nhập tiến trình xem</string>
-    <string name="servers_import_watch_state_description">Thêm nội dung bạn đang xem trong %1$s vào Tiếp tục xem cùng các đánh dấu đã xem. Dù bằng cách nào thì tiến trình phát vẫn sẽ tiếp tục từ %1$s.</string>
     <string name="servers_sign_in_again">Đăng nhập lại</string>
     <string name="servers_remove">Xóa máy chủ</string>
     <string name="servers_remove_confirm_title">Xóa máy chủ này?</string>

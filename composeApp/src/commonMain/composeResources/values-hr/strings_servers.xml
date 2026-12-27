@@ -21,9 +21,6 @@
     <string name="servers_enabled">Omogućeno</string>
     <string name="servers_enabled_description">Prikaži ovaj poslužitelj na Početnoj, u pretraživanju i u rezultatima streama.</string>
     <string name="servers_catalog_metadata">Koristi metapodatke dodataka</string>
-    <string name="servers_catalog_metadata_description">Naslovi se otvaraju s pojedinostima vaših dodataka i sinkroniziraju kao svaki drugi kataloški naslov, pri čemu se napredak reprodukcije i oznake pogledanog i dalje šalju na %1$s. Neki se naslovi možda neće podudarati ni reproducirati ako ih dodaci drugačije numeriraju ili identificiraju.</string>
-    <string name="servers_import_watch_state">Uvezi napredak gledanja</string>
-    <string name="servers_import_watch_state_description">Dodajte naslove koje gledate u %1$s u Nastavi gledati, zajedno s oznakama pogledanog. Reprodukcija u svakom slučaju nastavlja s %1$s.</string>
     <string name="servers_sign_in_again">Prijavite se ponovno</string>
     <string name="servers_remove">Ukloni poslužitelj</string>
     <string name="servers_remove_confirm_title">Ukloniti ovaj poslužitelj?</string>

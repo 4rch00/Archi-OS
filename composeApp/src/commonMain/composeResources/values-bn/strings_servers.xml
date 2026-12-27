@@ -22,9 +22,6 @@
     <string name="servers_enabled">চালু আছে</string>
     <string name="servers_enabled_description">এই সার্ভারটিকে হোম, সার্চ এবং স্ট্রিম ফলাফলে দেখান।</string>
     <string name="servers_catalog_metadata">অ্যাডন মেটাডেটা ব্যবহার করুন</string>
-    <string name="servers_catalog_metadata_description">টাইটেলগুলো আপনার অ্যাডনের বিস্তারিত তথ্যের সাথে খুলবে এবং অন্য যেকোনো ক্যাটালগ টাইটেলের মতো সিঙ্ক হবে, তবে প্লেব্যাক এবং দেখার প্রোগ্রেস এখনো %1$s-এ পাঠানো হবে। কিছু টাইটেল নাও মিলতে পারে বা প্লে নাও হতে পারে যদি আপনার অ্যাডন সেগুলোকে ভিন্নভাবে আইডেন্টিফাই করে।</string>
-    <string name="servers_import_watch_state">দেখার প্রোগ্রেস ইমপোর্ট করুন</string>
-    <string name="servers_import_watch_state_description">%1$s-এ আপনি যে টাইটেলগুলো দেখছেন সেগুলো দেখার প্রোগ্রেসসহ কন্টিনিউ ওয়াচিং-এ যোগ করুন। প্লেব্যাক যেকোনো ভাবেই %1$s থেকে শুরু হবে।</string>
     <string name="servers_sign_in_again">আবার সাইন ইন করুন</string>
     <string name="servers_remove">সার্ভার সরান</string>
     <string name="servers_remove_confirm_title">এই সার্ভারটি সরাবেন?</string>
