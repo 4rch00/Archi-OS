@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/banner.svg" width="100%" alt="4RCHI0S by Archi: movies, series, Live TV, sports and music. One app. Every screen.">
+<img src="docs/brand/banner.svg" width="100%" alt="4RCHI0S by Archi: movies, series, Live TV, sports, music and game night. One app. Every screen. Everyone on the sofa.">
 
 <br><br>
 
@@ -10,7 +10,7 @@
 
 <br>
 
-### Movies, Live TV, sports, music and game night. Made for being together.
+### The media player with a game show inside. Made for being together.
 
 **4RCHI0S** (say "Archi OS") is for the sofa: with friends, with your partner, with the family.<br>
 It is a hobby project, made just for fun. I build it in my free time, and I'm open to ideas:<br>
@@ -47,52 +47,62 @@ Archi OS installs next to Nuvio One, so you can keep both.
 <img src="docs/brand/quiz-question.jpg" width="800" alt="Archi's Quiz Time: a question with four answers, the clock and the scores">
 
 **Archi’s Quiz Time.** The big screen runs the show, your phones are the buzzers.<br>
-Scan the code and play. Nobody has to install anything, and iPhones can join too.
-
-Up to 16 people, everyone for themselves or in two teams<br>
-Over 1,000 questions in 10 categories and three levels, with bonus points for speed and for a streak<br>
-Play a set number of questions, or 10, 20 or 45 minutes with a **board of the best ten**<br>
-Numbers to guess, and a **bomb** that goes round if you dare<br>
-24 faces to choose from, from Count Alucard to Chicken Norris<br>
-One of you is the host and sets everything up on the phone<br>
-If a phone drops out, the game waits, and everyone keeps their place and points
+Scan the code and play. Nobody installs anything, and iPhones can join too.
 
 <img src="docs/brand/quiz-lobby.jpg" width="396" alt="The lobby with the code to scan and four players">
 <img src="docs/brand/quiz-winner.jpg" width="396" alt="The winners' podium with confetti">
 
-<sub>**The quiz is in German only for now.** More languages and more games are coming, next up: **Stadt, Land, Fluss**.</sub>
+| | |
+|:---:|:---:|
+| **Everyone** | Up to 16 people, alone or in two teams, from easy to hard |
+| **Over 1,000 questions** | 10 categories, extra points for speed and for a streak |
+| **Your time** | A set number of questions, or 10, 20 or 45 minutes with a board of the best ten |
+| **Surprises** | Numbers to guess, a bomb that goes round, and a very vain host in a suit |
+| **24 faces** | From Count Alucard to Chicken Norris |
+| **Forgiving** | If a phone drops out, the game waits and everyone keeps their points |
+
+<sub>The quiz is in German only for now. Next up: **Stadt, Land, Fluss**, film night, cards and board games.</sub>
 
 <br>
 
-## Features
+## Made easy
 
-<img src="docs/brand/card-games.svg" width="262" alt="Games: party games on the big screen, your phones are the buzzers">
+<img src="docs/brand/card-phone.svg" width="262" alt="Set up by phone: scan the code, paste anything, the TV knows what it is">
+<img src="docs/brand/card-best.svg" width="262" alt="Best settings: one press sets everything up, one press takes it back">
+<img src="docs/brand/card-safe.svg" width="262" alt="Nothing gets lost: favorites and lists stay, even when a provider lets you down">
+<img src="docs/brand/card-zap.svg" width="262" alt="Channels in the picture: switch, sort and move several at once, without the guide">
+<img src="docs/brand/card-search.svg" width="262" alt="Search that listens: Matrix 1999, crime 90s, or just a channel name">
+<img src="docs/brand/card-alucard.svg" width="262" alt="Count Alucard: a small vampire who sleeps where nothing is on">
+
+<br>
+
+## Everything in one place
+
 <img src="docs/brand/card-film.svg" width="262" alt="Movies and series: your add-ons, collections and watch progress">
 <img src="docs/brand/card-live.svg" width="262" alt="Live TV: guide, catch-up, recording and multiview">
 <img src="docs/brand/card-sport.svg" width="262" alt="Sports: scores, tables, your teams and where to watch">
+<img src="docs/brand/card-games.svg" width="262" alt="Games: party games on the big screen, your phones are the buzzers">
 <img src="docs/brand/card-music.svg" width="262" alt="Music: lyrics and playlists, streamed or your own">
 <img src="docs/brand/card-sync.svg" width="262" alt="One account: your Nuvio sign-in on every screen, or none">
 
 <br>
 
-## What is different here?
+## What Archi OS adds
 
-Archi OS is built on [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), a great app that already does a lot.<br>
-This is what I changed or added on top.
+It is built on [Nuvio One](https://github.com/zoga2o3-ops/Nuvio-One-Desktop), a great app that already does a lot. This came on top:
 
-| | Archi OS | Since |
-|:---:|:---:|:---:|
-| **Games** | Party games for everyone in the room, played with the phones | 0.3.0 |
-| **The game you want to watch** | Channels sorted by language, German first. On Windows they are checked in the background, and a channel that breaks off is replaced by the next one. | 0.3.0 |
-| **Changing channels** (Windows, phones) | The picture stays where it is, only the channel changes | 0.3.0 |
-| **Live TV on Windows** | Rebuilt: sources, groups and channels in one column, the same in the guide | 0.3.0 |
-| **Your sources** (Windows) | A new source loads alone, the others stay as they are. Each has its own refresh button. | 0.3.0 |
-| **Favorites** (Windows) | Add whole groups or many channels at once, drag them into order, with own lists for each profile | 0.3.0 |
-| **My TV** (Android TV) | The TV's own inputs and apps on one page | 0.3.0 |
-| **Your menu** | Hold a section in the menu to move or hide it (Windows, Android TV) | 0.3.0 |
-| **Fast channel lists** | Add-on lists need far fewer requests | 0.2 |
-| **Safe after a power cut** (Android) | Live TV settings keep a copy and repair themselves | 0.2.3 |
-| **One look** | The same quiet black and grey on every screen | 0.2 |
+| | |
+|:---:|:---:|
+| **Games** | A quiz show for everyone in the room, played with the phones |
+| **One phone page** (Android TV) | Add-ons, plugins, channel lists, logins and TV guides: paste it, the TV recognises and checks it, every step can be undone |
+| **Live TV that holds on** | If a provider sends only half its channels or nothing at all, yours stay. A list you add again brings its favorites back. |
+| **Channel list over the picture** (Android TV) | OK opens it. Hold a channel to move it up and down, alone or with others. |
+| **Favorites like in an editor** (Windows) | Whole groups at once, drag into order, own lists for each profile |
+| **Sources without waiting** | Each appears as soon as it answers, a slow one holds up nobody. When nothing plays, every source says why (Windows, phones). |
+| **The game you want to watch** | Channels sorted by language, German first. One that breaks off is replaced by the next. |
+| **Your start page** | Open, hide and arrange rows right there. It shows what was there last time at once. |
+| **Seven clear areas** | Settings in one quiet style, with ready-made sets for beginners |
+| **Fits small TVs** (Android TV) | An own, smaller file for older TVs and sticks with little storage |
 
 <br>
 
