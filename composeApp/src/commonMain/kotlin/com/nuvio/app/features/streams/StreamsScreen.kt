@@ -757,6 +757,7 @@ internal fun StreamList(
                 }
             }
         }
+        if (hasAnyStreams) item(key = "missing_on_server") { MissingOnServer(uiState.groups) }
         when {
             hasGroups && anyLoading && !hasAnyStreams -> {
                 item {
@@ -768,6 +769,7 @@ internal fun StreamList(
                 item {
                     Column {
                         EmptyStateBlock(reason = uiState.emptyStateReason)
+                        MissingOnServer(uiState.groups)
                         NoStreamHelp(groups = uiState.groups)
                     }
                 }
@@ -1114,6 +1116,15 @@ private fun LoadingStateBlock(
             StreamCardSkeleton()
         }
     }
+}
+
+/** The media server was asked and has nothing: then the title can be requested. */
+@Composable
+private fun MissingOnServer(groups: List<AddonStreamGroup>) {
+    val servers = groups.filter { com.nuvio.app.features.servers.ServerStreams.isServerSourceId(it.addonId) }
+    if (servers.isEmpty() || servers.any { it.isLoading || it.error != null || it.streams.isNotEmpty() }) return
+    val (type, id) = StreamsRepository.asked ?: return
+    com.nuvio.app.features.seerr.SeerrRequest(type, id, Modifier.padding(bottom = 10.dp))
 }
 
 @Composable

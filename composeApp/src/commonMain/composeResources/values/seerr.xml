@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="seerr_title">Seerr</string>
+    <string name="seerr_hint">Request films and series that are missing on Jellyfin</string>
+    <string name="seerr_connected">Signed in as %1$s</string>
+    <string name="seerr_sign_in_hint">Ask whoever runs your Jellyfin for the address of Seerr. You sign in with your Jellyfin account.</string>
+    <string name="seerr_address">Address of Seerr</string>
+    <string name="seerr_user">Jellyfin user name</string>
+    <string name="seerr_password">Password</string>
+    <string name="seerr_connect">Connect</string>
+    <string name="seerr_connecting">Connecting…</string>
+    <string name="seerr_sign_out">Disconnect</string>
+    <string name="seerr_no_server">There is no Seerr at this address.</string>
+    <string name="seerr_wrong_login">User name or password is wrong, or this account may not use Seerr.</string>
+    <string name="seerr_failed">That did not work. Try again in a moment.</string>
+    <string name="seerr_not_allowed">Your account may not request this, or its limit is used up.</string>
+    <string name="seerr_signed_out">Seerr wants you to sign in again.</string>
+    <string name="seerr_missing">Not on Jellyfin yet</string>
+    <string name="seerr_request">Request it</string>
+    <string name="seerr_requested">Requested, on its way</string>
+    <string name="seerr_done">Request sent</string>
+    <string name="seerr_missing_seasons">Some seasons are missing on Jellyfin</string>
+    <string name="seerr_which_seasons">Which seasons?</string>
+    <string name="seerr_season">Season %1$d</string>
+    <string name="seerr_all_seasons">All missing ones</string>
+</resources>

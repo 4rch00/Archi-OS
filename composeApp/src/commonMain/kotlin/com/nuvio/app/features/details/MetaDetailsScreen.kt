@@ -2532,6 +2532,7 @@ private fun ConfiguredMetaSections(
                     pinnedDetailActions = settings.pinnedDetailActions,
                     hideDetailMoreButton = settings.hideDetailMoreButton,
                 )
+                com.nuvio.app.features.seerr.SeerrRequest(meta.type, meta.id, Modifier.padding(horizontal = horizontalScrollPadding, vertical = 8.dp), meta.imdbId)
             }
             MetaScreenSectionKey.OVERVIEW -> {
                 DetailMetaInfo(

@@ -51,6 +51,10 @@ object StreamsRepository {
         }
     }
 
+    /** Type and id of the title whose streams are shown. */
+    var asked: Pair<String, String>? = null
+        private set
+
     fun requestToken(
         type: String,
         videoId: String,
@@ -93,6 +97,7 @@ object StreamsRepository {
         } else {
             PluginsUiState(pluginsEnabled = false)
         }
+        asked = type to videoId
         val requestToken = requestToken(
             type = type,
             videoId = videoId,
