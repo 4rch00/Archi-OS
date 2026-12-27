@@ -251,13 +251,8 @@ internal fun IptvGuidePane(
                 }
 
                 androidx.compose.material3.HorizontalDivider(color = IptvBorderSoft)
-                if (channels.isNotEmpty() && channels.none { !programs[it.key].isNullOrEmpty() }) {
-                    Text(
-                        stringResource(Res.string.live_guide_nothing_hint), fontSize = 12.5.sp, color = IptvMuted,
-                        modifier = Modifier.fillMaxWidth().background(IptvPanel).padding(horizontal = 18.dp, vertical = 9.dp),
-                    )
-                }
-
+                // Not one of them has a programme: said once, instead of in every row.
+                val bare = remember(channels, programs) { channels.isNotEmpty() && channels.none { !programs[it.key].isNullOrEmpty() } }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp), modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
                     items(channels, key = { it.key }) { channel ->
@@ -271,6 +266,7 @@ internal fun IptvGuidePane(
                             now = now,
                             offsetPx = offsetPx,
                             selected = selectedChannel?.key == channel.key,
+                            bare = bare,
                             favorite = channel.key in favorites,
                             onToggleFavorite = { onToggleFavorite(channel) },
                             showNowLine = settings.showNowLine,
@@ -292,6 +288,15 @@ internal fun IptvGuidePane(
                                 modifier = Modifier.padding(24.dp),
                             )
                         }
+                    }
+                }
+                if (bare) {
+                    Column(
+                        Modifier.align(Alignment.Center).padding(start = guideChannelColumn).width(360.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xF01A1B1F)).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        com.nuvio.app.core.ui.AlucardAsleep(height = 110.dp)
+                        Text(stringResource(Res.string.live_guide_nothing_hint), fontSize = 13.sp, lineHeight = 19.sp, color = IptvMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
                 NuvioDesktopVerticalScrollbar(
@@ -334,6 +339,7 @@ private fun GuideRow(
     now: Long,
     offsetPx: Float,
     selected: Boolean,
+    bare: Boolean,
     favorite: Boolean,
     onToggleFavorite: () -> Unit,
     showNowLine: Boolean,
@@ -464,7 +470,7 @@ private fun GuideRow(
             // One quiet bar over the whole width, so the row does not look broken. It does not move along with the hours.
             if (visible.isEmpty()) {
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Color(0x08FFFFFF)).clickable(onClick = onSelect).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(stringResource(Res.string.live_guide_nothing), fontSize = 12.5.sp, color = IptvDim, maxLines = 1)
+                    if (!bare) Text(stringResource(Res.string.live_guide_nothing), fontSize = 12.5.sp, color = IptvDim, maxLines = 1)
                 }
             }
         }
