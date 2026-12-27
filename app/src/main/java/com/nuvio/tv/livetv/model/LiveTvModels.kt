@@ -998,6 +998,8 @@ data class LiveUserState(
     /** Group-title tags to hide ("AR", "Arabic", "Hindi"...). Empty = no tag filter. */
     val groupTagFilters: Set<String> = emptySet(),
     val favorites: List<String> = emptyList(),
+    /** "Favorites", with the profile's name when the TV has more than one. */
+    val favoritesTitle: String = "Favorites",
     val recent: List<String> = emptyList(),
     /** Recently watched channel key -> the group it was last opened from (your own group, Favorites…). */
     val recentGroups: Map<String, String> = emptyMap(),

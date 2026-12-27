@@ -37,7 +37,7 @@ private const val FORCE_RESYNC_MIN_INTERVAL_MS = 30_000L
 private const val FULL_STARTUP_PULL_TTL_MS = 6 * 60 * 60 * 1000L
 private const val FOREGROUND_ACTIVITY_PULL_DELAY_MS = 2_500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
-private const val PERIODIC_SURFACE_PULL_INTERVAL_MS = 15 * 60_000L
+private const val PERIODIC_SURFACE_PULL_INTERVAL_MS = 10 * 60_000L
 
 internal data class SurfacePullFreshness(
     val key: String? = null,
@@ -71,7 +71,8 @@ class StartupSyncService @Inject constructor(
     private val watchProgressPreferences: WatchProgressPreferences,
     private val profileManager: ProfileManager,
     private val startupSyncPreferences: StartupSyncPreferences,
-    private val cwEnrichmentCache: com.nuvio.tv.data.local.ContinueWatchingEnrichmentCache
+    private val cwEnrichmentCache: com.nuvio.tv.data.local.ContinueWatchingEnrichmentCache,
+    private val liveTvCloudSync: dagger.Lazy<com.nuvio.tv.livetv.sync.LiveTvCloudSync>
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var startupPullJob: Job? = null
@@ -145,6 +146,7 @@ class StartupSyncService @Inject constructor(
         periodicSurfacePullJob = scope.launch {
             while (true) {
                 delay(PERIODIC_SURFACE_PULL_INTERVAL_MS)
+                liveTvCloudSync.get().syncSoon()
                 scheduleActivityPull(reason = "periodic")
             }
         }
@@ -172,6 +174,7 @@ class StartupSyncService @Inject constructor(
     }
 
     fun requestForegroundSync() {
+        liveTvCloudSync.get().syncSoon()
         scheduleActivityPull(
             reason = "foreground",
             delayMs = FOREGROUND_ACTIVITY_PULL_DELAY_MS,
@@ -220,83 +223,6 @@ class StartupSyncService @Inject constructor(
         }
     }
 
-    fun requestRealtimeSurfacePull(profileId: Int, surface: String) {
-        if (!authManager.isAuthenticated) return
-        if (surface != "profiles" && profileManager.activeProfileId.value != profileId) {
-            Log.d(TAG, "Ignoring realtime surface=$surface for inactive profile $profileId")
-            return
-        }
-
-        scope.launch {
-            Log.i(TAG, "Realtime surface pull requested profile=$profileId surface=$surface")
-            when (surface) {
-                "addons" -> pullRealtimeAddons(profileId)
-                "plugins" -> enqueuePluginSync()
-                "library" -> pullNuvioLibrary(profileId)
-                "watch_progress" -> {
-                    syncWatchProgressDelta(
-                        profileId = profileId,
-                        pushUnsynced = false,
-                        failureMessage = "Realtime watch progress pull failed"
-                    )
-                }
-                "watched_items" -> {
-                    if (watchProgressSyncService.shouldUseSupabaseWatchProgressSync(profileId)) {
-                        pullWatchedItemsDelta(profileId = profileId, pushUnsynced = false)
-                    } else {
-                        watchProgressRepository.hasCompletedInitialWatchedItemsPull = true
-                    }
-                }
-                "profile_settings" -> {
-                    profileSettingsSyncService.pullCurrentProfileFromRemote()
-                        .onSuccess { applied ->
-                            Log.d(TAG, "Realtime profile settings pull completed profile=$profileId applied=$applied")
-                        }
-                        .onFailure { error ->
-                            Log.e(TAG, "Realtime profile settings pull failed profile=$profileId: ${sanitizeSyncError(error)}")
-                        }
-                }
-                "provider_credentials" -> {
-                    providerCredentialSyncService.syncFromRemote(profileId)
-                        .onSuccess { applied ->
-                            Log.d(TAG, "Realtime provider credential pull completed profile=$profileId applied=$applied")
-                        }
-                        .onFailure { error ->
-                            Log.e(TAG, "Realtime provider credential pull failed profile=$profileId: ${sanitizeSyncError(error)}")
-                        }
-                }
-                "collections" -> {
-                    collectionSyncService.pullFromRemote()
-                        .onSuccess { applied ->
-                            Log.d(TAG, "Realtime collections pull completed profile=$profileId applied=$applied")
-                        }
-                        .onFailure { error ->
-                            Log.e(TAG, "Realtime collections pull failed profile=$profileId: ${sanitizeSyncError(error)}")
-                        }
-                }
-                "home_catalog_settings" -> {
-                    homeCatalogSettingsSyncService.pullFromRemote()
-                        .onSuccess { applied ->
-                            Log.d(TAG, "Realtime home catalog settings pull completed profile=$profileId applied=$applied")
-                        }
-                        .onFailure { error ->
-                            Log.e(TAG, "Realtime home catalog settings pull failed profile=$profileId: ${sanitizeSyncError(error)}")
-                        }
-                }
-                "profiles" -> {
-                    profileSyncService.pullFromRemote(force = true)
-                        .onSuccess { profiles ->
-                            Log.d(TAG, "Realtime profiles pull completed count=${profiles.size}")
-                        }
-                        .onFailure { error ->
-                            Log.e(TAG, "Realtime profiles pull failed: ${sanitizeSyncError(error)}")
-                        }
-                }
-                else -> Log.w(TAG, "Unknown realtime sync surface=$surface profile=$profileId")
-            }
-        }
-    }
-
     private fun scheduleActivityPull(
         reason: String,
         delayMs: Long = 0L,
@@ -322,7 +248,11 @@ class StartupSyncService @Inject constructor(
             val succeeded = coroutineScope {
                 val watchState = async { pullPeriodicWatchState() }
                 val library = async { pullPeriodicLibrary() }
-                watchState.await() && library.await()
+                // The start page belongs to the profile, not to the device.
+                val home = async {
+                    collectionSyncService.pullFromRemote().isSuccess and homeCatalogSettingsSyncService.refreshFromRemote().isSuccess
+                }
+                watchState.await() and library.await() and home.await()
             }
             if (succeeded) {
                 activityPullFreshness = SurfacePullFreshness(
@@ -745,22 +675,6 @@ class StartupSyncService @Inject constructor(
             false
         } finally {
             libraryRepository.isSyncingFromRemote = false
-        }
-    }
-
-    private suspend fun pullRealtimeAddons(profileId: Int) {
-        addonRepository.isSyncingFromRemote = true
-        try {
-            val remoteAddonUrls = addonSyncService.getRemoteAddonUrls().getOrElse { throw it }
-            addonRepository.reconcileWithRemoteAddonUrls(
-                remoteUrls = remoteAddonUrls,
-                removeMissingLocal = true
-            )
-            Log.d(TAG, "Realtime addons pull reconciled ${remoteAddonUrls.size} addons for profile $profileId")
-        } catch (e: Exception) {
-            Log.e(TAG, "Realtime addons pull failed profile=$profileId: ${sanitizeSyncError(e)}")
-        } finally {
-            addonRepository.isSyncingFromRemote = false
         }
     }
 

@@ -2370,7 +2370,7 @@ internal fun stationNote(name: String): String? =
 
 /** The parts of the saved user state that [buildUi] reads; keep in step with it. */
 internal fun sameForLiveTvLists(a: LiveUserState, b: LiveUserState): Boolean =
-    a.favorites == b.favorites && a.favoriteStubs == b.favoriteStubs && a.recent == b.recent &&
+    a.favorites == b.favorites && a.favoritesTitle == b.favoritesTitle && a.favoriteStubs == b.favoriteStubs && a.recent == b.recent &&
         a.hiddenChannels == b.hiddenChannels && a.hiddenGroups == b.hiddenGroups &&
         a.hiddenPlaylists == b.hiddenPlaylists && a.groupTagFilters == b.groupTagFilters &&
         a.lockedGroups == b.lockedGroups && a.customGroups == b.customGroups &&
@@ -2546,7 +2546,7 @@ internal fun buildUi(
 
     val groups = mutableListOf<ChannelGroup>()
     groups += ChannelGroup(ChannelGroup.SEARCH, "Search", 0, special = true)
-    if (s.showFavoritesGroup) groups += ChannelGroup(ChannelGroup.FAVORITES, "Favorites", countRows(favorites), special = true)
+    if (s.showFavoritesGroup) groups += ChannelGroup(ChannelGroup.FAVORITES, user.favoritesTitle, countRows(favorites), special = true)
     if (s.showRecentGroup) groups += ChannelGroup(ChannelGroup.RECENT, "Recently watched", countRows(recent), special = true)
     if (s.showAllChannelsGroup) groups += ChannelGroup(ChannelGroup.ALL, "All channels", countRows(visible), special = true)
 

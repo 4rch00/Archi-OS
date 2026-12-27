@@ -87,7 +87,8 @@ data class RecoverablePlaylist(
  *  - signed in on a TV with no setup, and a saved copy exists: restored, no question;
  *  - an account with no saved copy and a TV with a setup: asks once whether to back it up;
  *  - an account with a saved copy and a TV with a different setup: asks once what to do;
- *  - after that: syncs by itself (when Live TV settings change, every hour, and at start).
+ *  - after that: syncs by itself (when Live TV settings change, at start, when the app comes back
+ *    on screen and every few minutes while it is).
  */
 @Singleton
 class LiveTvCloudSync @Inject constructor(
@@ -125,6 +126,7 @@ class LiveTvCloudSync @Inject constructor(
     @Volatile private var userId: String? = null
     /** True while a saved setup is being written here, so it isn't saved straight back. */
     @Volatile private var applying = false
+    @Volatile private var lastLookMs = 0L
 
     init {
         // Sign-out clears the Live TV data; stop showing the old account's sync state and make
@@ -195,6 +197,23 @@ class LiveTvCloudSync @Inject constructor(
     }
 
     // ------------------------------------------------------------------ what the settings screen does
+
+    /**
+     * The app is on screen: picks up what another device changed. Asks at most once a minute and
+     * says nothing unless something new arrived.
+     */
+    fun syncSoon() {
+        val now = System.currentTimeMillis()
+        if (!isOn() || now - lastLookMs < 60_000L) return
+        lastLookMs = now
+        scope.launch {
+            com.nuvio.tv.livetv.data.BackgroundWork.awaitLiveHold()
+            mutex.withLock {
+                val uid = userId ?: return@withLock
+                if (isEnabled(uid)) reconcileAndReport(uid)
+            }
+        }
+    }
 
     fun syncNow() {
         scope.launch {

@@ -101,6 +101,18 @@ class HomeCatalogSettingsSyncService @Inject constructor(
         }
     }
 
+    /** Changed on this TV and not saved to the account yet. */
+    @Volatile
+    private var unsavedFor: HomeCatalogSyncScope? = null
+
+    /** While the app is open: takes over what another device changed, never over a change made here. */
+    suspend fun refreshFromRemote(): Result<Boolean> {
+        val mine = currentScope(profileManager.activeProfileId.value) ?: return Result.success(false)
+        if (unsavedFor != mine) return pullFromRemote(onlyNews = true)
+        triggerPush()
+        return Result.success(false)
+    }
+
     suspend fun pushToRemote(reason: String = "unspecified"): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val profileId = profileManager.activeProfileId.value
@@ -109,6 +121,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             val payload = loadLocalPayload()
             Log.d(TAG, "Push start profile=$profileId reason=$reason ${payload.summary()}")
             pushPayload(syncScope, payload)
+            if (loadLocalPayload() == payload) unsavedFor = null
 
             Log.d(TAG, "Push success profile=$profileId reason=$reason")
             Result.success(Unit)
@@ -118,7 +131,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
         }
     }
 
-    suspend fun pullFromRemote(): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun pullFromRemote(onlyNews: Boolean = false): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val profileId = profileManager.activeProfileId.value
             val syncScope = currentScope(profileId)
@@ -141,7 +154,9 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             }
 
             val localPayload = loadLocalPayload()
+            val known = cachedSharedSettings?.takeIf { it.scope == syncScope }?.settingsJson
             val remoteBlob = fetchRemoteBlob(profileId)
+            if (onlyNews && (remoteBlob?.settingsJson == known || unsavedFor == syncScope)) return@withContext Result.success(false)
             if (currentScope(profileId) != syncScope) {
                 return@withContext Result.success(false)
             }
@@ -184,6 +199,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
     fun triggerPush() {
         if (isSyncingFromRemote) return
         if (!authManager.isAuthenticated) return
+        unsavedFor = currentScope(profileManager.activeProfileId.value)
         pushJob?.cancel()
         pushJob = scope.launch {
             delay(500)

@@ -31,6 +31,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import com.nuvio.tv.R
+import com.nuvio.tv.core.util.withAppLocale
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -1127,7 +1129,11 @@ class LiveTvPreferences @Inject constructor(
     }
 
     val userState: Flow<LiveUserState> = kotlinx.coroutines.flow.combine(store.data, deviceStore.data, profileManager.activeProfileId, guideIdAliases) { p0, d, id, aliases ->
-        userStateMemo.get(p0, d, id) { buildUserState(withMyParentalControls(profileView(p0, id), id), d) }.withGuideAliases(aliases)
+        userStateMemo.get(p0, d, id) { buildUserState(withMyParentalControls(profileView(p0, id), id), d) }.withGuideAliases(aliases) to id
+    }.combine(profileManager.profiles) { (state, id), profiles ->
+        val title = context.withAppLocale().getString(R.string.iptv_guide_favorites)
+        val owner = profiles.takeIf { it.size > 1 }?.firstOrNull { it.id == id }?.name?.trim()
+        state.copy(favoritesTitle = if (owner.isNullOrEmpty()) title else "$title · $owner")
     // Read off the main thread: this runs on every settings change, and on a slow box with
     // memory nearly full it used to hold up the screen until Android closed the app.
     }.flowOn(Dispatchers.Default).distinctUntilChanged()
