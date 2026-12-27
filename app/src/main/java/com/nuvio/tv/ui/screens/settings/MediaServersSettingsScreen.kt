@@ -103,6 +103,7 @@ internal fun MediaServersSettingsContent(
                             modifier = if (connections.isEmpty() && provider == viewModel.providers.first()) focusModifier else Modifier
                         )
                     }
+                    item(key = "seerr") { com.nuvio.tv.ui.seerr.SeerrSettingsRow() }
                 }
                 SettingsVerticalScrollIndicators(state = listState)
             }

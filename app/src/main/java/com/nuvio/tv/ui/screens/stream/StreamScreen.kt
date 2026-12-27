@@ -573,6 +573,7 @@ fun StreamScreen(
                 // Right side - Streams container
                 RightStreamSection(
                     isLoading = uiState.isLoading,
+                    request = { com.nuvio.tv.ui.seerr.SeerrRequestButton(uiState.contentType, uiState.videoId) },
                     resumeText = resumeText,
                     lastPlayed = lastPlayedLink,
                     error = uiState.error,
@@ -906,6 +907,7 @@ private fun LeftContentSection(
 @Composable
 private fun RightStreamSection(
     isLoading: Boolean,
+    request: @Composable () -> Unit,
     resumeText: String?,
     error: String?,
     streams: List<Stream>,
@@ -1180,7 +1182,7 @@ private fun RightStreamSection(
                             )
                         }
                         sharedStream == null && streams.isEmpty() -> {
-                            EmptyState()
+                            EmptyState(request)
                         }
                         else -> {
                             StreamsList(
@@ -1286,7 +1288,7 @@ private fun ErrorState(
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(request: @Composable () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -1308,6 +1310,8 @@ private fun EmptyState() {
             color = NuvioTheme.extendedColors.textSecondary,
             textAlign = TextAlign.Center
         )
+        Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+        request()
     }
 }
 

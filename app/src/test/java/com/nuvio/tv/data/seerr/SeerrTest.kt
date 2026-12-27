@@ -1,0 +1,37 @@
+package com.nuvio.tv.data.seerr
+
+import kotlinx.serialization.json.Json
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+
+class SeerrTest {
+    private val json = Json { ignoreUnknownKeys = true }
+    private fun standing(text: String, series: Boolean) = standingOf(json.decodeFromString(SeerrDetails.serializer(), text), series)
+
+    @Test
+    fun aFilmCanBeRequestedOnlyWhileNobodyHasIt() {
+        assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"id": 1}""", false))
+        assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"mediaInfo": {"status": 1}}""", false))
+        assertEquals(SeerrStanding.Missing(emptyList(), false), standing("""{"mediaInfo": {"status": 1, "requests": [{"status": 3}]}}""", false))
+        assertEquals(SeerrStanding.Requested, standing("""{"mediaInfo": {"status": 2, "requests": [{"status": 1}]}}""", false))
+        assertEquals(SeerrStanding.Available, standing("""{"mediaInfo": {"status": 5}}""", false))
+    }
+
+    @Test
+    fun aSeriesOffersOnlyTheSeasonsThatAreLeft() {
+        val seasons = """"seasons": [{"seasonNumber": 0}, {"seasonNumber": 1}, {"seasonNumber": 2}, {"seasonNumber": 3}]"""
+        assertEquals(SeerrStanding.Missing(listOf(1, 2, 3), false), standing("{$seasons}", true))
+        val partly = """{$seasons, "mediaInfo": {"status": 4, "seasons": [{"seasonNumber": 1, "status": 5}], "requests": [{"status": 2, "seasons": [{"seasonNumber": 2, "status": 2}]}]}}"""
+        assertEquals(SeerrStanding.Missing(listOf(3), true), standing(partly, true))
+        assertEquals(SeerrStanding.Available, standing("""{$seasons, "mediaInfo": {"status": 5}}""", true))
+    }
+
+    @Test
+    fun addressAndSessionAreReadAsPeopleTypeThem() {
+        assertEquals(listOf("https://seerr.example.com", "http://seerr.example.com"), seerrAddresses(" seerr.example.com/ "))
+        assertEquals(listOf("http://10.0.0.5:5055"), seerrAddresses("http://10.0.0.5:5055/login"))
+        assertEquals("s%3Aabc.def", sessionIn("connect.sid=s%3Aabc.def; Path=/; HttpOnly"))
+        assertNull(sessionIn("other=1"))
+    }
+}

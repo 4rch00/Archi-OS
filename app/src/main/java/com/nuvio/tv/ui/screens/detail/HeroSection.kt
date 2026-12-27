@@ -297,6 +297,8 @@ fun HeroContentSection(
                             onFocused = onHeroActionFocused
                         )
 
+                        com.nuvio.tv.ui.seerr.SeerrRequestButton(meta.apiType, meta.id, meta.imdbId, onHeroActionFocused)
+
                         // Live TV fork: add this title to a 24/7 channel (opens the channel card).
                         com.nuvio.tv.livetv.series.rememberSeriesChannelButton(meta)?.let { seriesChannel ->
                             ActionIconButton(
