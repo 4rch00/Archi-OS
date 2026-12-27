@@ -42,12 +42,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,7 +88,6 @@ fun ProfileSelectionScreen(
     val scope = rememberCoroutineScope()
     var pinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var isEditMode by remember { mutableStateOf(false) }
-    var hoveredProfileIndex by remember { mutableStateOf<Int?>(null) }
 
     val titleAlpha = remember { Animatable(0f) }
     val titleOffset = remember { Animatable(20f) }
@@ -122,31 +119,6 @@ fun ProfileSelectionScreen(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val backgroundProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull()
-    val hoveredProfileColor = remember(profileState.profiles, hoveredProfileIndex) {
-        if (!isDesktop) {
-            null
-        } else {
-            profileState.profiles
-                .firstOrNull { it.profileIndex == hoveredProfileIndex }
-                ?.avatarColorHex
-                ?.let(::parseHexColor)
-        }
-    }
-
-    LaunchedEffect(profileState.profiles) {
-        if (hoveredProfileIndex != null && profileState.profiles.none { it.profileIndex == hoveredProfileIndex }) {
-            hoveredProfileIndex = null
-        }
-    }
-
-    fun updateHoveredProfile(profile: NuvioProfile, isHovered: Boolean) {
-        hoveredProfileIndex = if (isHovered) {
-            profile.profileIndex
-        } else {
-            hoveredProfileIndex.takeUnless { it == profile.profileIndex }
-        }
-    }
-
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize(),
@@ -154,7 +126,6 @@ fun ProfileSelectionScreen(
         val isTabletLayout = maxWidth >= 768.dp
         ProfileBackgroundBackdrop(
             profile = backgroundProfile,
-            colorOverride = hoveredProfileColor,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -229,7 +200,6 @@ fun ProfileSelectionScreen(
                                         isEditMode = isEditMode,
                                         animDelay = currentIndex * 80,
                                         enabled = interactionEnabled,
-                                        onHoverChange = { isHovered -> updateHoveredProfile(profile, isHovered) },
                                         onClick = {
                                             onProfileClick(profile)
                                         },
@@ -266,7 +236,6 @@ fun ProfileSelectionScreen(
                                                 isEditMode = isEditMode,
                                                 animDelay = currentIndex * 80,
                                                 enabled = interactionEnabled,
-                                                onHoverChange = { isHovered -> updateHoveredProfile(profile, isHovered) },
                                                 onClick = {
                                                     onProfileClick(profile)
                                                 },
@@ -360,7 +329,6 @@ private fun ProfileAvatarCard(
     isEditMode: Boolean,
     animDelay: Int,
     enabled: Boolean,
-    onHoverChange: (Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
     val avatarColor = remember(profile.avatarColorHex) {
@@ -388,22 +356,7 @@ private fun ProfileAvatarCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val currentOnHoverChange = rememberUpdatedState(onHoverChange)
-    val pressScale = if (isPressed) 0.95f else 1f
-
-    LaunchedEffect(isHovered, profile.profileIndex) {
-        if (isDesktop) {
-            currentOnHoverChange.value(isHovered)
-        }
-    }
-
-    DisposableEffect(profile.profileIndex) {
-        onDispose {
-            if (isDesktop) {
-                currentOnHoverChange.value(false)
-            }
-        }
-    }
+    val pressScale = if (isPressed) 0.95f else if (isHovered) 1.04f else 1f
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
