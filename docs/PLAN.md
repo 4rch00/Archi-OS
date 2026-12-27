@@ -26,6 +26,8 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [ ] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite, wenn ein Add-on sie mitliefert
 - [ ] Filmreihen in richtiger Reihenfolge auch am PC und Handy (am TV schon da)
 - [x] Seerr: Anfrage-Knopf bei Filmen und Serien, die auf Jellyfin fehlen (PC, Handy, TV)
+- [x] Ein Schalter: Add-ons und Plugins vom Hauptprofil übernehmen, geschützt mit dessen PIN
+- [x] Jellyfin und Emby vom Hauptprofil sind in jedem Profil von selbst da, gesehen wird getrennt gemerkt
 - [ ] Seerr: Liste „Meine Wünsche“
 
 ### Filme und Bibliothek

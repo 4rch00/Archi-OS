@@ -66,7 +66,8 @@ object MediaServerSync {
 
     suspend fun syncFromRemote(profileId: Int): Boolean = syncMutex.withLock {
         try {
-            sync(profileId, pushOnly = false)
+            val changed = sync(profileId, pushOnly = false)
+            takeFromMain(profileId) || changed
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -97,6 +98,20 @@ object MediaServerSync {
         }
         log.d { "Synchronized ${merged.size} media servers for profile $profileId" }
         return merged != local.servers
+    }
+
+    /** The servers of the main profile are there in every other one, without signing in again. */
+    private suspend fun takeFromMain(profileId: Int): Boolean {
+        if (profileId == 1 || !canSync(profileId)) return false
+        val main = try {
+            pull(1)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.w(error) { "Unable to read the main profile's media servers" }
+            null
+        } ?: return false
+        return canSync(profileId) && ServerRepository.takeFromMain(profileId, main)
     }
 
     private suspend fun pull(profileId: Int): List<SyncedServer>? {

@@ -130,4 +130,14 @@ class ServerSyncTest {
         assertFalse(ServerRepository.applySync(snapshot, emptyList(), emptySet()))
         assertNotNull(ServerRepository.connection(connection.id))
     }
+
+    @Test
+    fun aProfileTakesTheMainProfilesServersOnce() {
+        fun server(id: String, provider: String = "jellyfin", enabled: Boolean = true) =
+            SyncedServer(id = id, providerId = provider, name = id, address = "https://example.org", remoteServerId = id, remoteUserId = "u", userName = "u", token = "t", enabled = enabled)
+        val main = listOf(server("a"), server("b"), server("c", provider = "silo"), server("d", enabled = false))
+        assertEquals(listOf("a", "b"), serversToTake(main, emptySet(), emptySet()).map { it.id })
+        assertEquals(listOf("b"), serversToTake(main, setOf(server("a").key), emptySet()).map { it.id })
+        assertEquals(emptyList(), serversToTake(main, emptySet(), setOf(server("a").key, server("b").key)).map { it.id })
+    }
 }
