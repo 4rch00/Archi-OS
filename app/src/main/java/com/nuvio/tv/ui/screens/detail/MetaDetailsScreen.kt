@@ -2735,6 +2735,8 @@ private fun MetaDetailsContent(
                     }
                     HeroContentSection(
                         meta = meta,
+                        filmSeries = if (isSeries) emptyList() else collection,
+                        onOpenFilm = { film -> onNavigateToDetail(film.id, film.apiType, null) },
                         nextEpisode = nextEpisode,
                         nextToWatch = nextToWatch,
                         onPlayClick = { if (shufflePoolEmpty) showRandomEpisodeOverlay = true else heroPlayClick() },

@@ -105,6 +105,9 @@ private const val MAX_VISIBLE_HERO_GENRES = 6
 @Composable
 fun HeroContentSection(
     meta: Meta,
+    /** Its film series in order, for the buttons to the film before and after. */
+    filmSeries: List<com.nuvio.tv.domain.model.MetaPreview> = emptyList(),
+    onOpenFilm: (com.nuvio.tv.domain.model.MetaPreview) -> Unit = {},
     nextEpisode: Video?,
     nextToWatch: NextToWatch?,
     onPlayClick: () -> Unit,
@@ -388,6 +391,8 @@ fun HeroContentSection(
                     }
 
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
+
+                    if (filmSeries.size > 1) FilmParts(meta, filmSeries, onHeroActionFocused, onOpenFilm, Modifier.padding(bottom = NuvioTheme.spacing.lg))
 
                     // Live TV fork: when the next episode airs (and Record, when it's in your guide).
                     com.nuvio.tv.livetv.calendar.CalendarNextLine(meta = meta, onFocused = onHeroActionFocused)
