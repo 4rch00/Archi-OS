@@ -62,6 +62,11 @@ import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamBackgroundMode
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_ready_badges_failed
+import nuvio.composeapp.generated.resources.settings_ready_badges_description
+import nuvio.composeapp.generated.resources.settings_ready_badges_title
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.streams.READY_BADGES_URL
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.action_delete
@@ -118,12 +123,27 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
         var showPlayerBadgesDialog by rememberSaveable { mutableStateOf(false) }
         var showBackgroundDialog by rememberSaveable { mutableStateOf(false) }
         val badgePlacementLabel = streamBadgePlacementLabel(currentSettings.badgePlacement)
+        val readyBadgesScope = rememberCoroutineScope()
+        val readyBadgesFailed = stringResource(Res.string.settings_ready_badges_failed)
 
         SettingsSection(
             title = stringResource(Res.string.settings_stream_badges_section),
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_ready_badges_title),
+                    description = stringResource(Res.string.settings_ready_badges_description),
+                    checked = currentRules.readyBadgesOn,
+                    isTablet = isTablet,
+                    onCheckedChange = { on ->
+                        if (!on) StreamBadgeSettingsRepository.deleteStreamBadgeRulesSource(READY_BADGES_URL)
+                        else readyBadgesScope.launch {
+                            val result = StreamBadgeSettingsRepository.importStreamBadgeRulesFromUrl(READY_BADGES_URL)
+                            if (result is StreamBadgeImportResult.Error) NuvioToastController.show(readyBadgesFailed)
+                        }
+                    },
+                )
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_stream_size_badges_title),
                     description = stringResource(Res.string.settings_stream_size_badges_description),

@@ -1825,7 +1825,7 @@
     <string name="settings_debrid_description_template_description">Bestimmt, was unter jedem Treffer steht. Leer: die ursprünglichen Angaben.</string>
     <string name="settings_debrid_formatter_reset_title">Formatierung zurücksetzen</string>
     <string name="settings_debrid_formatter_reset_subtitle">Standardformatierung der Ergebnisse wiederherstellen.</string>
-    <string name="settings_stream_badges_section">FUSION-STIL</string>
+    <string name="settings_stream_badges_section">Abzeichen an den Quellen</string>
     <string name="settings_stream_size_badges_title">Größenabzeichen</string>
     <string name="settings_stream_size_badges_description">Dateigrößen-Badges in Stream-Ergebnissen und Quellenbereichen im Player anzeigen.</string>
     <string name="settings_stream_badges_in_player_title">Im Player anzeigen</string>
@@ -1852,7 +1852,7 @@
     <string name="settings_stream_badge_position_dialog_description">Wähle, wo Stream-Badges auf Stream-Karten erscheinen.</string>
     <string name="settings_stream_badge_position_top">Spitze</string>
     <string name="settings_stream_badge_position_bottom">Unten</string>
-    <string name="settings_stream_badge_urls_title">Fusion-Badge-URLs</string>
+    <string name="settings_stream_badge_urls_title">Abzeichen über eigenen Link</string>
     <string name="settings_stream_badge_urls_description">Bis zu %1$d JSON-URLs für Stream-Badges im Fusion-Stil importieren. Jede URL kann einzeln aktualisiert oder gelöscht werden.</string>
     <string name="settings_stream_badge_urls_search_description">Importierte JSON-URLs für Stream-Badges im Fusion-Stil verwalten.</string>
     <string name="settings_stream_badge_import_failed">Der Badge-Import ist fehlgeschlagen.</string>
@@ -6828,4 +6828,7 @@
     <string name="player_source_failed_next_one">Diese Quelle ging nicht. Jetzt läuft die nächste von %1$s.</string>
     <string name="poor_copies_show">%1$d schlechte Kopien ausgeblendet (im Kino abgefilmt) · Anzeigen</string>
     <string name="poor_copies_hide">Schlechte Kopien ausblenden</string>
+    <string name="settings_ready_badges_title">Farbige Abzeichen</string>
+    <string name="settings_ready_badges_description">Kleine Bilder für 4K, HDR, Ton und Anbieter. Sie kommen von xperience-app.com.</string>
+    <string name="settings_ready_badges_failed">Die Abzeichen konnten gerade nicht geladen werden.</string>
 </resources>
