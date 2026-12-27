@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_main_pin">PIN of the main profile</string>
+    <string name="profile_share_sources_on">Take add-ons and plugins from the main profile</string>
+    <string name="profile_share_sources_off">Own add-ons and plugins again</string>
+    <string name="profile_share_sources_hint">Only then can this profile have its own add-ons and plugins again.</string>
+</resources>

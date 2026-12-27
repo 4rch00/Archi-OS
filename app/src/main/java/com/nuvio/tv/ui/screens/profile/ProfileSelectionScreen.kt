@@ -192,6 +192,8 @@ private sealed interface ProfilePinOverlayState {
     data class VerifyCurrentForChange(override val profile: UserProfile) : ProfilePinOverlayState
     data class VerifyCurrentForRemove(override val profile: UserProfile) : ProfilePinOverlayState
     data class VerifyCurrentForDelete(override val profile: UserProfile) : ProfilePinOverlayState
+    /** [profile] is the main one, whose PIN lets [target] have its own add-ons and plugins again. */
+    data class VerifyMainForOwnSources(override val profile: UserProfile, val target: UserProfile) : ProfilePinOverlayState
 }
 
 private enum class ProfilePinEntryStage {
@@ -538,6 +540,26 @@ fun ProfileSelectionScreen(
                                     }
                                 }
                             }
+
+                            is ProfilePinOverlayState.VerifyMainForOwnSources -> {
+                                viewModel.verifyProfilePin(activePinOverlay.profile.id, pin) { result ->
+                                    result.onSuccess { verify ->
+                                        if (verify.unlocked) {
+                                            pinOverlayError = null
+                                            pinOverlayState = null
+                                            viewModel.updateProfile(activePinOverlay.target.copy(usesPrimaryAddons = false, usesPrimaryPlugins = false))
+                                        } else {
+                                            pinOverlayError = if (verify.retryAfterSeconds > 0) {
+                                                context.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
+                                            } else {
+                                                context.getString(R.string.profile_pin_incorrect)
+                                            }
+                                        }
+                                    }.onFailure {
+                                        pinOverlayError = context.getString(R.string.profile_pin_verify_error)
+                                    }
+                                }
+                            }
                         }
                     }
                 )
@@ -716,6 +738,29 @@ fun ProfileSelectionScreen(
                         )
                     ) {
                         Text(stringResource(R.string.profile_stop_matching))
+                    }
+                }
+
+                if (!profile.isPrimary) {
+                    val shares = profile.usesPrimaryAddons || profile.usesPrimaryPlugins
+                    Button(
+                        onClick = {
+                            longPressedProfile = null
+                            val main = profiles.firstOrNull { it.isPrimary }
+                            if (shares && main != null && profilePinEnabled[main.id] == true) {
+                                pinOverlayError = null
+                                pinOverlayState = ProfilePinOverlayState.VerifyMainForOwnSources(main, profile)
+                            } else {
+                                viewModel.updateProfile(profile.copy(usesPrimaryAddons = !shares, usesPrimaryPlugins = !shares))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.colors(
+                            containerColor = NuvioTheme.colors.BackgroundCard,
+                            contentColor = NuvioTheme.colors.TextPrimary
+                        )
+                    ) {
+                        Text(stringResource(if (shares) R.string.profile_share_sources_off else R.string.profile_share_sources_on))
                     }
                 }
 
@@ -2332,6 +2377,7 @@ private fun ProfilePinOverlay(
             state is ProfilePinOverlayState.VerifyCurrentForChange -> stringResource(R.string.profile_pin_overlay_change_verify_heading, state.profile.name)
             state is ProfilePinOverlayState.VerifyCurrentForRemove -> stringResource(R.string.profile_pin_overlay_remove_verify_heading, state.profile.name)
             state is ProfilePinOverlayState.VerifyCurrentForDelete -> stringResource(R.string.profile_pin_overlay_delete_verify_heading, state.profile.name)
+            state is ProfilePinOverlayState.VerifyMainForOwnSources -> stringResource(R.string.profile_main_pin)
             entryStage == ProfilePinEntryStage.Confirm -> stringResource(R.string.profile_pin_overlay_confirm_heading)
             else -> stringResource(R.string.profile_pin_overlay_set_heading, state.profile.name)
         }
@@ -2343,6 +2389,7 @@ private fun ProfilePinOverlay(
             state is ProfilePinOverlayState.VerifyCurrentForChange -> stringResource(R.string.profile_pin_overlay_change_verify_support)
             state is ProfilePinOverlayState.VerifyCurrentForRemove -> stringResource(R.string.profile_pin_overlay_remove_verify_support)
             state is ProfilePinOverlayState.VerifyCurrentForDelete -> stringResource(R.string.profile_pin_overlay_delete_verify_support)
+            state is ProfilePinOverlayState.VerifyMainForOwnSources -> stringResource(R.string.profile_share_sources_hint)
             entryStage == ProfilePinEntryStage.Confirm -> stringResource(R.string.profile_pin_overlay_confirm_support)
             else -> stringResource(R.string.profile_pin_overlay_set_support)
         }
@@ -2403,6 +2450,7 @@ private fun ProfilePinOverlay(
             if (state is ProfilePinOverlayState.Unlock ||
                 state is ProfilePinOverlayState.VerifyCurrentForChange ||
                 state is ProfilePinOverlayState.VerifyCurrentForRemove ||
+                state is ProfilePinOverlayState.VerifyMainForOwnSources ||
                 state is ProfilePinOverlayState.VerifyCurrentForDelete
             ) {
                 Spacer(modifier = Modifier.height(10.dp))
