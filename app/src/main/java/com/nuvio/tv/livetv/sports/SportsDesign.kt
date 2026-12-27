@@ -1,5 +1,7 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -853,8 +855,11 @@ internal fun SectionHeader(
         LiveText(title, color = if (live) Color.White else Color(0xFFC9CCD6), size = 11.sp, weight = FontWeight.Black)
         Spacer(Modifier.weight(1f))
         count?.let {
-            val text = if (countNoun == null) (if (it == 1) "1 game" else "$it games")
-                else (if (it == 1) "1 $countNoun" else "$it ${countNoun}s")
+            val text = when (countNoun) {
+                null -> if (it == 1) stringResource(R.string.sports_one_game) else stringResource(R.string.sports_games, it)
+                "channel" -> if (it == 1) stringResource(R.string.sports_one_channel) else stringResource(R.string.sports_channel_count, it)
+                else -> if (it == 1) "1 $countNoun" else "$it ${countNoun}s"
+            }
             LiveText(text, color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold)
         }
     }

@@ -128,8 +128,8 @@
     <string name="iptv_sports_last_met">"Zuletzt getroffen %1$s"</string>
     <string name="iptv_sports_official_videos">"OFFIZIELL &amp; YOUTUBE"</string>
     <string name="iptv_sports_from_addons">"VON DEINEN ADD-ONS"</string>
-    <string name="iptv_sports_finding_highlights">"Highlights werden gesucht?"</string>
-    <string name="iptv_sports_no_official_highlights">"Noch keine offiziellen Highlights f?r dieses Spiel."</string>
+    <string name="iptv_sports_finding_highlights">"Highlights werden gesucht…"</string>
+    <string name="iptv_sports_no_official_highlights">"Noch keine offiziellen Highlights für dieses Spiel."</string>
     <string name="sports_show_hide">Ein- und ausblenden</string>
     <string name="sports_shown">Sichtbar</string>
     <string name="sports_hidden">Aus</string>
@@ -159,4 +159,30 @@
         <item>Handball</item>
         <item>Weitere Sportarten</item>
     </string-array>
+    <string name="sports_page_mine">Mein Sport</string>
+    <string name="sports_page_all">Alle Spiele</string>
+    <string name="sports_tab_football">Fußball</string>
+    <string name="sports_tab_europe">Europapokal</string>
+    <string name="sports_tab_nfl">NFL</string>
+    <string name="sports_tab_nba">NBA</string>
+    <string name="sports_yesterday">Gestern</string>
+    <string name="sports_today">Heute</string>
+    <string name="sports_tomorrow">Morgen</string>
+    <string name="sports_finished">BEENDET</string>
+    <string name="sports_channels">SENDER</string>
+    <string name="sports_one_game">1 Spiel</string>
+    <string name="sports_games">%1$d Spiele</string>
+    <string name="sports_one_channel">1 Sender</string>
+    <string name="sports_channel_count">%1$d Sender</string>
+    <string name="sports_all_leagues">Alle</string>
+    <string name="sports_move_hint">OK halten: Liga verschieben</string>
+    <string name="sports_moving_hint">◀ ▶ verschieben · OK: fertig</string>
+    <string name="sports_no_games_day">%1$s: an diesem Tag keine Spiele</string>
+    <string name="sports_next_match_day">Hier ist der nächste Spieltag: %1$s</string>
+    <string name="sports_no_games_week">%1$s: keine Spiele in den nächsten Tagen.</string>
+    <string name="sports_hint_watch">OK: ansehen · OK halten: Infos zum Spiel</string>
+    <string name="sports_hint_info">OK: Infos zum Spiel · OK halten: ansehen</string>
+    <string name="sports_hint_row">◀ ▶ durch die Reihe</string>
+    <string name="sports_add_club">＋ Verein</string>
+    <string name="sports_club_games">Alle Spiele von %1$s, in jedem Wettbewerb</string>
 </resources>

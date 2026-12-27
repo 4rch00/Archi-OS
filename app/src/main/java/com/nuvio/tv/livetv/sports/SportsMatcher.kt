@@ -910,7 +910,9 @@ internal class SportsMatcher(
             if (SportsCatalog.NOT_LIVE_WORDS.any { hasWord(nt, it) }) continue
             // The first listed sport the title names, unless the show is plainly another sport
             // ("Australian Volleyball Super League" isn't rugby league's Super League).
-            val league = leagueWords.firstOrNull { (w, l) -> hasWord(nt, norm(w).trim()) && !otherSport(l.sport, nt, nd) }?.second
+            val conference = SportsConference.of(nt, nd)?.takeIf { c -> !otherSport(c.sport, nt, nd) && leagueWords.any { it.second.id == c.id } }
+            val league = conference
+                ?: leagueWords.firstOrNull { (w, l) -> l.conferenceOf.isEmpty() && hasWord(nt, norm(w).trim()) && !otherSport(l.sport, nt, nd) }?.second
             // 24/7 and loop channels ("NETFLIX WWE", a movie channel called "… NXT"): not live sport.
             if (fillerOrLoop(ch, p)) continue
             // Wrestling words turn up in other shows' titles ("RuPaul's Drag Race - Lip Sync
@@ -923,7 +925,7 @@ internal class SportsMatcher(
             // Wrestling's weekly shows are live without the guide saying so, but not on a channel
             // named after the show or league (those run old shows all day), and only when the
             // title names a real show or big event (Raw, SmackDown, WrestleMania…), not just "WWE".
-            if (!saysLive && (league?.liveByDefault != true || league.guideWords.any { hasWord(nameNorm(ch.name), norm(it).trim()) } ||
+            if (!saysLive && conference == null && (league?.liveByDefault != true || league.guideWords.any { hasWord(nameNorm(ch.name), norm(it).trim()) } ||
                     !SportsCatalog.wrestlingLiveShow(nt))) continue
             val word = followedWords.firstOrNull { w -> hasWord(nt, norm(w).trim()) || hasWord(nd, norm(w).trim()) }
             if (league == null && word == null) continue

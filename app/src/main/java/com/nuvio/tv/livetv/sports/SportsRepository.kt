@@ -1583,9 +1583,7 @@ class SportsRepository @Inject constructor(
         // region's" costs nothing extra against ESPN itself (see fetchViaSharedCache below).
         fun priorityLeague(l: League): Boolean =
             l.id in required || l.id in mine || l.id in playingLeagues ||
-                (viewing && (SportsCatalog.shown(l, s) || (showingAll && data[l.id]?.events?.any {
-                    it.startMs in (now - 6 * HOUR)..(now + 6 * HOUR)
-                } == true)))
+                (viewing && SportsCatalog.shown(l, s))
         // Low-memory TVs while a channel or video plays (and Sports isn't open): only the leagues
         // that are needed now (yours, the one on screen, score alerts). The rest wait until it stops.
         val videoHold = smallMemory && !viewing && videoBusy()

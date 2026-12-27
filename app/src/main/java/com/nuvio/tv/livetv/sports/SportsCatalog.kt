@@ -408,7 +408,7 @@ object SportsCatalog {
             regions = setOf("UK", "IE", "AU", "OTHER"), guideOnly = true, fixtureSlug = "horse-racing", kind = LeagueKind.EVENT, color = 0xFF5D4037),
         League("guide/cycling", Sport.OTHER, "Cycling", "CYCLING", guideWords = listOf("Cycling", "Tour de France", "Giro", "Vuelta"),
             regions = setOf("UK", "IE", "OTHER"), guideOnly = true, fixtureSlug = "cycling", kind = LeagueKind.EVENT, color = 0xFFF2C200)
-    )
+    ) + SportsConference.leagues
 
     private val byId = leagues.associateBy { it.id }
     fun league(id: String): League? = byId[id] ?: extraById[id]
@@ -521,34 +521,29 @@ object SportsCatalog {
 
     fun regionName(code: String): String = regions.firstOrNull { it.first == code }?.second ?: code
 
-    /**
-     * In All Events: the region's leagues, with your own choices from the Leagues dialog applied
-     * on top (anything you follow is added separately, see SportsRepository.activeLeagues).
-     * [SportsSettings.hiddenLeagues] holds a plain league id for one taken off that's normally
-     * shown in your region, and "+id" for one added from outside it.
-     */
-    fun shown(league: League, s: SportsSettings): Boolean {
-        val inRegion = regionOf(s) in league.regions
-        return when {
-            inRegion && league.id in s.hiddenLeagues -> false
-            !inRegion && "+${league.id}" in s.hiddenLeagues -> true
-            else -> inRegion
-        }
+    /** Every league that shows without being asked for (see [SportsTab]). */
+    private val core: Set<String> = SportsTab.entries.flatMap { it.ids }.toSet().let { games ->
+        games + SportsConference.leagues.filter { c -> c.conferenceOf.any { it in games } }.map { it.id }
     }
 
     /**
-     * Turns a league on or off for All Events: in-region ones are taken off by id; ones from
-     * elsewhere are added with "+id" (see [shown]).
+     * Only the leagues nearly everyone knows, wherever you are; everything else is there for whoever
+     * switches it on (anything you follow is added separately, see SportsRepository.activeLeagues).
+     * [SportsSettings.hiddenLeagues] holds a plain league id for one of them taken off, and "+id" for
+     * another one switched on.
      */
+    fun shown(league: League, s: SportsSettings): Boolean =
+        if (league.id in core) league.id !in s.hiddenLeagues else "+${league.id}" in s.hiddenLeagues
+
+    /** Turns a league on or off (see [shown]). */
     fun toggleShown(l: League, s: SportsSettings): SportsSettings {
-        val inRegion = regionOf(s) in l.regions
         val set = s.hiddenLeagues.toMutableSet()
         if (shown(l, s)) {
             set.remove("+${l.id}")
-            if (inRegion) set.add(l.id)
+            set.add(l.id)
         } else {
             set.remove(l.id)
-            if (!inRegion) set.add("+${l.id}")
+            if (l.id !in core) set.add("+${l.id}")
         }
         return s.copy(hiddenLeagues = set)
     }
@@ -563,11 +558,11 @@ object SportsCatalog {
         return out
     }
 
-    /** What comes back when a sport is switched on again: the region's leagues, or all when it has none. */
+    /** What comes back when a sport is switched on again: the well known leagues, else the region's, else all. */
     fun usualLeagues(leagues: List<League>, s: SportsSettings): List<League> =
-        leagues.filter { regionOf(s) in it.regions }.ifEmpty { leagues }
+        leagues.filter { it.id in core }.ifEmpty { leagues.filter { regionOf(s) in it.regions } }.ifEmpty { leagues }
 
-    /** Leagues in the order the region cares about them. */
+    /** The well known leagues first, in your own order; the others in the order the region cares about them. */
     fun ordered(s: SportsSettings): List<League> {
         val region = regionOf(s)
         val first: List<Sport> = when (region) {
@@ -577,7 +572,8 @@ object SportsCatalog {
             "CA" -> listOf(Sport.HOCKEY, Sport.AMERICAN_FOOTBALL, Sport.BASKETBALL, Sport.BASEBALL)
             else -> listOf(Sport.AMERICAN_FOOTBALL, Sport.BASKETBALL, Sport.BASEBALL, Sport.HOCKEY, Sport.FOOTBALL)
         }
-        return all.sortedBy { l -> first.indexOf(l.sport).let { if (it < 0) 100 + l.sport.ordinal else it } }
+        val top = SportsTab.entries.flatMap { it.order(s) }.withIndex().associate { (i, id) -> id to i }
+        return all.sortedBy { l -> top[l.id] ?: (100 + first.indexOf(l.sport).let { if (it < 0) 100 + l.sport.ordinal else it }) }
     }
 
     /** The sports in the region's order. */

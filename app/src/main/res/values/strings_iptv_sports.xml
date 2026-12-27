@@ -160,4 +160,30 @@
         <item>Handball</item>
         <item>More sports</item>
     </string-array>
+    <string name="sports_page_mine">My Sports</string>
+    <string name="sports_page_all">All Events</string>
+    <string name="sports_tab_football">Football</string>
+    <string name="sports_tab_europe">European Cups</string>
+    <string name="sports_tab_nfl">NFL</string>
+    <string name="sports_tab_nba">NBA</string>
+    <string name="sports_yesterday">Yesterday</string>
+    <string name="sports_today">Today</string>
+    <string name="sports_tomorrow">Tomorrow</string>
+    <string name="sports_finished">FINISHED</string>
+    <string name="sports_channels">CHANNELS</string>
+    <string name="sports_one_game">1 game</string>
+    <string name="sports_games">%1$d games</string>
+    <string name="sports_one_channel">1 channel</string>
+    <string name="sports_channel_count">%1$d channels</string>
+    <string name="sports_all_leagues">All</string>
+    <string name="sports_move_hint">Hold OK on a league to move it</string>
+    <string name="sports_moving_hint">◀ ▶ move · OK: done</string>
+    <string name="sports_no_games_day">%1$s: no games that day</string>
+    <string name="sports_next_match_day">Showing the next match day: %1$s</string>
+    <string name="sports_no_games_week">%1$s: no games this day or in the week ahead.</string>
+    <string name="sports_hint_watch">OK: watch · Hold OK: game info</string>
+    <string name="sports_hint_info">OK: game info · Hold OK: watch</string>
+    <string name="sports_hint_row">◀ ▶ through a row</string>
+    <string name="sports_add_club">＋ Club</string>
+    <string name="sports_club_games">All games of %1$s, in every competition</string>
 </resources>

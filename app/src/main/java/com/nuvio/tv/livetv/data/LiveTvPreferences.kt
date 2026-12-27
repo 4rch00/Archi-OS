@@ -153,10 +153,7 @@ class LiveTvPreferences @Inject constructor(
      */
     private val freshInstallAtStartup: Boolean =
         !context.preferencesDataStoreFile("live_tv").exists()
-    private val newInstallSportsJson: String =
-        SportsSettings(showInSidebar = true).toJson()
-    private val legacyInstallSportsJson: String =
-        SportsSettings(showInSidebar = true).toJson()
+    private val initialSportsJson: String = SportsSettings(showInSidebar = true).toJson()
 
     private val store: DataStore<Preferences> = recoverablePreferencesStore(context, "live_tv")
 
@@ -688,7 +685,7 @@ class LiveTvPreferences @Inject constructor(
         accountFileMutex.withLock {
             store.edit {
                 it.clear()
-                it[Keys.sports] = newInstallSportsJson
+                it[Keys.sports] = initialSportsJson
             }
             deviceStore.edit { it.clear() }
             withContext(Dispatchers.IO) {
@@ -761,8 +758,7 @@ class LiveTvPreferences @Inject constructor(
      * Save the initial Sports choice (on) once. Explicit saved choices are never touched, including one made during first start.
      */
     private suspend fun seedInitialSportsSettings() {
-        val initial = if (freshInstallAtStartup) newInstallSportsJson else legacyInstallSportsJson
-        store.edit { p -> if (p[Keys.sports] == null) p[Keys.sports] = initial }
+        store.edit { p -> if (p[Keys.sports] == null) p[Keys.sports] = initialSportsJson }
     }
 
     /**
@@ -1739,7 +1735,7 @@ class LiveTvPreferences @Inject constructor(
 
     /** Sports settings and channel fixes (JSON, read by the Sports page). */
     val sportsSettingsJson: Flow<String?> = store.data.map { p ->
-        p[Keys.sports] ?: newInstallSportsJson.takeIf { freshInstallAtStartup }
+        p[Keys.sports] ?: initialSportsJson.takeIf { freshInstallAtStartup }
     }.distinctUntilChanged()
 
     /** What this profile follows in Sports (JSON). */

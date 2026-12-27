@@ -50,7 +50,7 @@ import kotlinx.coroutines.flow.first
 
 /** A league's button on All Events' league row: its mark and name, filled white when picked. */
 @Composable
-internal fun LeagueChip(league: League?, label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun LeagueChip(league: League?, label: String, selected: Boolean, modifier: Modifier = Modifier, logo: String? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
     Row(
@@ -67,11 +67,14 @@ internal fun LeagueChip(league: League?, label: String, selected: Boolean, modif
             .border(if (focused) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, SportsLook.Border), shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(start = if (league != null) 5.dp else 12.dp, end = 12.dp),
+            .padding(start = if (league != null || logo != null) 5.dp else 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (league != null) {
             LeagueMark(league, 22.dp)
+            Spacer(Modifier.width(7.dp))
+        } else if (logo != null) {
+            SportsLogoImage(logo, 22.dp, null)
             Spacer(Modifier.width(7.dp))
         }
         LiveText(label, color = if (selected) SportsLook.Ink else Color.White, size = 12.sp, weight = FontWeight.ExtraBold)
