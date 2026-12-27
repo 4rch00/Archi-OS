@@ -183,3 +183,14 @@ private class DeviceVoice(context: android.content.Context) {
         speech = null
     }
 }
+
+/** Kept in the Nuvio account beside the start page. */
+@Composable
+internal fun rememberSharedPlayers(): SharedPlayers = AccountPlayers
+
+private object AccountPlayers : SharedPlayers {
+    private const val KEY = "archi_players"
+
+    override suspend fun load(): String? = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.loadShared(KEY)
+    override suspend fun save(text: String): Boolean = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.saveShared(KEY, text)
+}

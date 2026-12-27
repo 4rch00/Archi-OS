@@ -1,0 +1,108 @@
+package com.nuvio.app.games
+
+/**
+ * What every game's page on the phones has in common: how it looks, how somebody comes in, and how it
+ * keeps in touch with the big screen. Names and questions are only ever set as text, never as markup.
+ */
+internal object PhonePage {
+    /** [draw]: the game's own part. It has to bring a function draw(s) that shows one state. */
+    fun of(title: String, icon: String, draw: String, style: String = ""): String = """<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0b0d"><title>$title</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}body{margin:0;background:radial-gradient(120% 60% at 50% -10%,#4a3712 0,#1b1509 45%,#0b0a08 100%) fixed;color:#f5f5f7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;
+padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;min-height:28px}
+header span:last-child{color:#a0a0a8;font-variant-numeric:tabular-nums}
+#bar{height:6px;border-radius:9px;background:#26262a;overflow:hidden;margin:12px 0 4px;visibility:hidden}#bar i{display:block;height:100%;width:100%;background:#ffc857;border-radius:9px}#bar.hot i{background:#ff5d5d}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+h1{font-size:27px;margin:0;line-height:1.2;text-wrap:balance}h2{font-size:21px;margin:8px 0;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}p{color:#a0a0a8;margin:0;font-size:16px;line-height:1.45}
+input{font:inherit;font-size:20px;padding:16px;border-radius:14px;border:1px solid #3a3a40;background:#17171a;color:#fff;text-align:center;width:100%}
+button{font:inherit;font-weight:700;border:0;border-radius:16px;color:#fff;padding:14px;cursor:pointer}
+#go{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05;box-shadow:0 6px 24px #f0ab2e55;font-size:19px;padding:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{background:#2a251b;padding:11px 16px;font-size:16px;border-radius:99px}.row button.on{background:#ffc857;color:#241a05}
+h3{font-size:17px;margin:10px 0 0;text-align:left}main.top{justify-content:flex-start;padding-top:10px}main.top p{text-align:left}
+.man{display:flex;align-items:center;gap:8px;text-align:left;background:#17140ecc;border-radius:14px;padding:8px 12px;font-weight:700}.man span{flex:1;overflow-wrap:anywhere}.man button{background:#2a251b;font-size:14px;padding:9px 11px;border-radius:10px}.man.off{opacity:.5}
+.main{background:linear-gradient(#ffd77d,#f0ab2e);color:#241a05;font-size:19px;padding:17px}
+.duo{display:flex;justify-content:center;gap:10px}
+.tip{color:#f4f4f6;font-weight:600}.say{background:#f7f3e8;color:#241a05;font-weight:700;font-size:19px;border-radius:18px;padding:14px 18px;text-wrap:balance}.rules{background:#ffffff0d;border-radius:16px;padding:12px 16px;text-align:left}.rules h3{margin:0 0 6px}.rules p{margin:6px 0;font-size:15px}
+.faces{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.faces button{background:#2a251b;font-size:25px;padding:9px 0;border-radius:13px}.faces button.on{background:#ffc857}.faces button:disabled{opacity:.2}.bomb{background:#5a1a1a;color:#ffe3e3;border-radius:14px;padding:11px 14px;font-weight:700;font-size:16px}
+.link{background:none;color:#ffc857;font-size:16px}
+.g{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:430px}
+.g button{font-size:18px;min-height:110px;overflow-wrap:anywhere;transition:opacity .2s,transform .1s}.g button:active{transform:scale(.97)}
+.c0{background:#2f6fd6}.c1{background:#c98a12}.c2{background:#219a63}.c3{background:#cf3f4c}.dim{opacity:.22}.pick{outline:4px solid #fff}
+.big{font-size:72px;font-weight:800;line-height:1.1}.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}.gold{color:#ffc857}.g button{box-shadow:inset 0 -5px 0 #0003;animation:pop .4s both}.g button:nth-child(2){animation-delay:.07s}.g button:nth-child(3){animation-delay:.14s}.g button:nth-child(4){animation-delay:.21s}
+@keyframes pop{from{transform:scale(.6);opacity:0}}.dim{animation:none!important}.pick{animation:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+$style</style></head><body>
+<header><span id="who">$title</span><span id="pts"></span></header><div id="bar"><i></i></div><main id="m"></main>
+<script>
+const GAME='$title',ICON='$icon';
+const base=location.pathname.replace(/\/+${"$"}/,''),m=document.getElementById('m'),who=document.getElementById('who'),pts=document.getElementById('pts'),bar=document.getElementById('bar');
+let id='',name='',avatar='',editing=false,asked=false,shown='',endAt=0,total=1,picked=-1,fails=0,hot=false,left=false,pend=null,faces=[];
+// This phone's own lasting id, name and animal: it takes its place again by itself, also another day.
+const load=k=>{try{return localStorage.getItem('quiz-'+k)||''}catch(e){return ''}},save=(k,v)=>{try{localStorage.setItem('quiz-'+k,v)}catch(e){}};
+id=load('id');name=load('name');avatar=load('avatar');
+if(!/^[a-z0-9]{16,40}${"$"}/.test(id)){id=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>(b%36).toString(36)).join('');save('id',id)}
+const enter=(n,more)=>post('join',{name:n,key:id,avatar,...more}).then(r=>{if(!r.id)return false;if(!more){name=n;save('name',n)}return true});
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const show=(...n)=>{m.className='';m.replaceChildren(...n)};
+// No request may hang: after two and a half seconds without an answer the next one goes out.
+const ask1=(u,o)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),2500);return fetch(base+'/'+u,{...o,signal:c.signal,cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).finally(()=>clearTimeout(t))};
+const post=(p,d)=>ask1(p,{method:'POST',body:new URLSearchParams(d)});
+function picker(){
+ const box=el('div',null,'faces'),say=el('p','');const mark=()=>{say.textContent=(faces.find(f=>f[0]===avatar)||[])[1]||'Such dir ein Gesicht aus.';[...box.children].forEach((b,i)=>b.classList.toggle('on',faces[i][0]===avatar))};
+ faces.forEach(([f,t,taken])=>{const b=btn(f,()=>{avatar=f;save('avatar',f);mark()});b.disabled=!!taken;b.setAttribute('aria-label',t);box.append(b)});mark();return faces.length?[box,say]:[]}
+function join(gone,profiles){
+ const back=editing,typed=m.querySelector('input')?.value;
+ const i=el('input');i.maxLength=14;i.value=typed||name;i.placeholder='Dein Name';i.autocomplete='off';
+ const b=el('button','Mitspielen');b.id='go';
+ const say=el('p','Gib deinen Namen ein und schau dann auf den großen Bildschirm.');
+ const go=async(n,more)=>{b.disabled=true;try{if(await enter(n,more)){editing=false;shown='';tick()}else say.textContent='Die Runde ist leider voll.'}
+  catch(e){say.textContent='Keine Verbindung. Bist du im selben WLAN?'}b.disabled=false};
+ b.onclick=()=>i.value.trim()?go(i.value.trim()):i.focus();
+ i.onkeydown=e=>{if(e.key==='Enter')b.click()};
+ // Someone is missing: one tap takes the place back, with all points, also in another browser.
+ const mine=(gone||[]).map(n=>btn('Ich bin '+n,()=>enter(n).then(()=>{shown='';tick()}).catch(()=>{}),'main'));
+ // Known from before, but not on this phone: one tap brings the profile back.
+ const known=!back&&!mine.length&&(profiles||[]).length?[el('h2','Wer bist du?'),row(...profiles.map(([p,n,a])=>btn((a?a+' ':'')+n,()=>go(n,{profile:p})))),el('p','Oder neu dabei:')]:[];
+ show(el('div',ICON,'big pop'),el('h1',GAME,'gold'),...(mine.length?[el('p','Warst du gerade noch dabei?'),...mine,el('p','Oder neu einsteigen:')]:known),...(known.length||mine.length?[]:[say]),i,...picker(),b);
+ if(known.length)m.append(say);
+ if(back){const c=el('button','Abbrechen','link');c.onclick=()=>{editing=false;shown='';tick()};m.append(c)}
+ else{const c=btn('Ich habe einen Spielerpass','','link');c.onclick=()=>{const t=el('input');t.placeholder='Pass hier einfügen';t.autocomplete='off';c.replaceWith(t,btn('Pass übernehmen',()=>t.value.trim()?go(name||'Gast',{pass:t.value.trim()}):t.focus(),'main'));t.focus()};m.append(c)}}
+// The own profile to take along: copied, because this page may not reach the clipboard any other way.
+async function passport(){try{const p=(await post('pass',{id})).pass,t=el('input');t.value=p;t.readOnly=true;const say=el('p','Schick dir den Pass selbst, zum Beispiel per WhatsApp. Beim Spielen woanders fügst du ihn ein, dann sind Name, Gesicht und Siege da.');
+ editing=true;show(el('div','🪪','big pop'),el('h1','Dein Spielerpass','gold'),say,t,btn('Kopieren',()=>{t.focus();t.select();t.setSelectionRange(0,9999);say.textContent=document.execCommand('copy')?'Kopiert! Schick ihn dir jetzt selbst.':'Halt auf das Feld gedrückt und wähl Kopieren.'},'main'),btn('Zurück',()=>{editing=false;shown='';tick()},'link'))}catch(e){}}
+// Phones that fall asleep would stop the game for everyone: a silent clip keeps the screen on from the first tap.
+let clip;const wake=()=>{if(!clip){clip=el('video');clip.setAttribute('playsinline','');clip.loop=true;clip.style.cssText='position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none';
+ clip.src='data:video/mp4;base64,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';document.body.append(clip)}if(clip.paused)clip.play().catch(()=>{})};
+document.addEventListener('click',wake);
+const act=(what,value='')=>{post('control',{id,do:what,value}).then(tick).catch(()=>{})};
+const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
+// Ending the round takes a second tap, so nobody does it by accident.
+const stop=()=>{const b=btn('Runde beenden',()=>{if(b.sure)return act('finish');b.sure=1;b.textContent='Wirklich beenden?';setTimeout(()=>{b.sure=0;b.textContent='Runde beenden'},3000)},'link');return b};
+const quit=()=>{const b=btn('Ich höre auf',()=>{if(b.sure){left=true;return act('leave')}b.sure=1;b.textContent='Wirklich aufhören?';setTimeout(()=>{b.sure=0;b.textContent='Ich höre auf'},3000)},'link');return b};
+const hold=()=>btn('Pause',()=>act('pause'),'link');
+const duo=(...b)=>{const r=el('div',null,'duo');r.append(...b);return r};
+const row=(...b)=>{const r=el('div',null,'row');r.append(...b);return r};
+$draw
+const gone=()=>{shown='left';bar.style.visibility='hidden';pts.textContent='';show(el('div','👋','big pop'),el('h1','Bis bald!'),el('p','Die anderen spielen ohne dich weiter. Deine Punkte bleiben.'),btn('Doch wieder mitspielen',()=>{left=false;shown='';tick()},'main'))};
+let busy=false,again=0;
+async function tick(){
+ if(left)return shown==='left'?0:gone();
+ // A page nobody looks at counts as gone, so it does not ask either.
+ if(busy||document.hidden)return;busy=true;clearTimeout(again);
+ try{const s=await ask1('state?id='+encodeURIComponent(id));
+  // Another game was opened on the big screen: this page comes along.
+  if(s.game&&s.game!==GAME)return location.reload();draw(s);fails=0}
+ catch(e){if(++fails===4){shown='off';bar.style.visibility='hidden';show(el('h1','Verbindung weg'),el('p','Das Spiel wartet auf dich. Ist dein Handy im selben WLAN? Es geht von selbst weiter, dein Platz und deine Punkte bleiben. Klappt es nicht, scann den Code am großen Bildschirm.'),btn('Neu verbinden',()=>location.reload(),'main'))}}
+ busy=false;again=setTimeout(tick,fails?350:550)}
+// Put away or closed: the game stops at once and not only when this phone has been silent for a while.
+const bye=()=>{if(!left)navigator.sendBeacon(base+'/bye',new URLSearchParams({id}))};
+document.addEventListener('visibilitychange',()=>document.hidden?bye():tick());addEventListener('pagehide',bye);addEventListener('pageshow',tick);addEventListener('online',tick);
+tick();
+(function f(){bar.classList.toggle('hot',hot&&endAt-performance.now()<5000);bar.firstChild.style.width=Math.max(0,Math.min(100,(endAt-performance.now())/total*100))+'%';requestAnimationFrame(f)})();
+</script></body></html>"""
+}
