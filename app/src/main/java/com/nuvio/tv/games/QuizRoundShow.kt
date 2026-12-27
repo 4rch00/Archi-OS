@@ -94,7 +94,7 @@ private fun OwnTask(round: Int, task: QuizTask, onSolve: (List<Int>) -> Unit) {
         QuizForm.SORT -> task.items.indices.map { "${it + 1}." }
         else -> emptyList()
     }
-    var chosen by remember(round) { mutableStateOf(if (places.isEmpty()) emptyList() else List(places.size) { -1 }) }
+    var chosen by remember(round) { mutableStateOf<List<Int>>(if (places.isEmpty()) emptyList() else List(places.size) { -1 }) }
     val full = chosen.size == task.need && -1 !in chosen
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         places.forEachIndexed { i, place ->
