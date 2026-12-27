@@ -4519,4 +4519,16 @@
     <string name="avatar_group_movie">Films</string>
     <string name="avatar_group_gaming">Games</string>
     <string name="avatar_group_character">Characters</string>
+    <string name="live_trouble_offline">No internet connection. It goes on by itself as soon as it is back.</string>
+    <string name="live_trouble_refused">The provider refuses this channel (code %1$s). The account has expired, is blocked, or is already in use on another device.</string>
+    <string name="live_trouble_busy">Your account is in use somewhere else right now (code %1$s). Stop it there or wait a moment.</string>
+    <string name="live_trouble_gone">The provider no longer has this channel (code %1$s). Reloading the channel list often helps.</string>
+    <string name="live_trouble_server">The provider\'s server is having problems right now (code %1$s). It isn\'t you.</string>
+    <string name="live_trouble_code">The provider answers with code %1$s.</string>
+    <string name="live_trouble_unreachable">The provider\'s server doesn\'t answer. Your internet is working.</string>
+    <string name="live_trouble_broken">The provider isn\'t sending this channel properly right now.</string>
+    <string name="live_trouble_device">This device can\'t play the channel\'s format.</string>
+    <string name="live_trouble_other">This channel can\'t be played right now.</string>
+    <string name="live_trouble_no_stream">%1$s: there is no stream for this channel right now.</string>
+    <string name="live_trouble_again">Trying again…</string>
 </resources>

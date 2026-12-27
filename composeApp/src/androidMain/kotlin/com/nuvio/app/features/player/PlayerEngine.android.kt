@@ -903,7 +903,7 @@ private fun ExoPlayerSurface(
                     "cause=${error.cause?.let(InAppLogger::throwableSummary) ?: "none"}",
             )
             // Name the OneTube client that served the failed links, so a screenshot says which one failed.
-            val message = error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) }
+            val message = runBlocking { error.plainReason(context, live = com.nuvio.app.livetv.player.LiveTvReconnect.isLive(sourceUrl)) } ?: error.localizedMessage ?: runBlocking { getString(Res.string.player_unable_to_play_stream) }
             val clientDetail = oneTubeVideoId?.let { com.nuvio.app.youtube.OneTubeStreamRefresh.errorDetail(it) }
             latestOnError.value(if (clientDetail != null) "$message\n\n$clientDetail" else message)
         }
@@ -3512,6 +3512,25 @@ private fun ExoPlayer.restoreTrackSelection(selection: TrackSelectionSnapshot): 
     }
 
     return selectTrackByIndex(selection.trackType, selection.index)
+}
+
+/** What went wrong in plain words, and whose end it is. Null: nothing better to say than the player does. */
+private suspend fun PlaybackException.plainReason(context: android.content.Context, live: Boolean): String? {
+    if (!com.nuvio.app.livetv.player.OnlineWatch.online(context)) return getString(Res.string.live_trouble_offline)
+    if (!live) return null
+    val status = findInvalidResponseCodeException()?.responseCode
+    return when (status) {
+        null -> when (errorCode) {
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> getString(Res.string.live_trouble_unreachable)
+            else -> null
+        }
+        401, 403 -> getString(Res.string.live_trouble_refused, status.toString())
+        404, 410 -> getString(Res.string.live_trouble_gone, status.toString())
+        429, 456, 458, 509 -> getString(Res.string.live_trouble_busy, status.toString())
+        in 500..599 -> getString(Res.string.live_trouble_server, status.toString())
+        else -> getString(Res.string.live_trouble_code, status.toString())
+    }
 }
 
 private fun PlaybackException.isDecoderFailure(): Boolean =
