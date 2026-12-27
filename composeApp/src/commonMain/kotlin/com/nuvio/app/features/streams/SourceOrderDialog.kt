@@ -81,7 +81,7 @@ internal fun SourceOrderRow() {
 }
 
 @Composable
-private fun SourceOrderDialog(onDismiss: () -> Unit) {
+internal fun SourceOrderDialog(onDismiss: () -> Unit) {
     val choice by SourceOrder.choice.collectAsStateWithLifecycle()
     val sources = remember(choice) { choice.sorted(allSources(), OrderedSource::id) }
     var renaming by remember { mutableStateOf<OrderedSource?>(null) }
