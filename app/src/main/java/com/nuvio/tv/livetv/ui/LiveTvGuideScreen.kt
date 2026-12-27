@@ -789,6 +789,17 @@ private fun LiveTvGuideScreenBody(
         stoppedKey = playback.channelKey
         viewModel.playback.stop()
     }
+    /** Moves the group in hand, and every ticked one with it, by [delta] places. */
+    fun carryGroups(delta: Int) {
+        val lead = groupReorderId ?: return
+        groupWorking = moveTogether(groupWorking, groupTicked + lead, delta) { it.id }
+        scope.launch {
+            val index = ui.groups.count { it.special && it.id != ChannelGroup.SEARCH } + groupWorking.indexOfFirst { it.id == lead }
+            runCatching { groupsListState.scrollToItem((index - 3).coerceAtLeast(0)) }
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { groupsFocus.requestFocus() }
+        }
+    }
     fun focusGroups() {
         groupsOpen = true
         // If the group on screen sits in a folded playlist, unfold it so it can take focus.
@@ -1602,54 +1613,16 @@ private fun LiveTvGuideScreenBody(
                     reorderingId = groupReorderId,
                     reorderMode = groupReorderMode,
                     reorderFocusId = groupReorderFocus,
-                    onReorderOk = { id ->
-                        // OK: pick the group up to move it, or put it down.
-                        if (groupReorderId != null) { groupReorderFocus = groupReorderId; groupReorderId = null }
-                        else { groupTicked = emptySet(); groupReorderId = id }
-                    },
-                    onReorderTick = { id ->
-                        // Hold OK: tick it (or untick), to move several at once.
-                        groupReorderId?.let { groupReorderFocus = it }
-                        groupReorderId = null
-                        groupTicked = if (id in groupTicked) groupTicked - id else groupTicked + id
-                        groupReorderFocus = id
-                    },
-                    onReorderEnds = { toTop, focusedId ->
-                        // Left: straight to the top. Right: straight to the bottom. The ticked
-                        // groups (in their order), else the one in hand, else the highlighted one.
-                        val ids = groupTicked.ifEmpty { setOfNotNull(groupReorderId ?: focusedId) }
-                        val moving = groupWorking.filter { it.id in ids }
-                        if (moving.isNotEmpty()) {
-                            val rest = groupWorking.filter { it.id !in ids }
-                            groupWorking = if (toTop) moving + rest else rest + moving
-                            val lead = moving.first().id
-                            if (groupReorderId == null) groupReorderFocus = lead
-                            groupTicked = emptySet()
-                            scope.launch {
-                                val index = ui.groups.count { it.special && it.id != ChannelGroup.SEARCH } + groupWorking.indexOfFirst { it.id == lead }
-                                runCatching { groupsListState.scrollToItem((index - 3).coerceAtLeast(0)) }
-                                androidx.compose.runtime.withFrameNanos { }
-                                runCatching { groupsFocus.requestFocus() }
-                            }
-                        }
-                    },
-                    onReorderMove = { delta ->
-                        val from = groupWorking.indexOfFirst { it.id == groupReorderId }
-                        val to = from + delta
-                        if (from >= 0 && to in groupWorking.indices) {
-                            groupWorking = groupWorking.toMutableList().apply { add(to, removeAt(from)) }
-                            scope.launch {
-                                val index = ui.groups.count { it.special && it.id != ChannelGroup.SEARCH } + to
-                                runCatching { groupsListState.scrollToItem((index - 3).coerceAtLeast(0)) }
-                            }
-                        }
-                    },
-                    onReorderDone = {
-                        viewModel.saveGroupOrder(groupWorking.map { it.id })
+                    onReorderPick = { id -> groupTicked = if (id in groupTicked) groupTicked - id else groupTicked + id },
+                    onReorderCarry = { focusedId -> groupReorderId = focusedId?.takeIf { it in groupTicked } ?: groupTicked.firstOrNull() ?: focusedId; carryGroups(0) },
+                    onReorderMove = { delta -> carryGroups(delta) },
+                    onReorderDone = { save ->
+                        if (save) viewModel.saveGroupOrder(groupWorking.map { it.id })
+                        val last = groupReorderId
                         groupReorderId = null
                         groupReorderMode = false
                         groupTicked = emptySet()
-                        groupReorderFocus = null
+                        last?.let { jumpToGroup(it) }
                     },
                     selectedId = ui.selectedGroupId,
                     showCounts = settings.showGroupCounts,
@@ -2309,28 +2282,10 @@ private fun LiveTvGuideScreenBody(
                     .glass(guideInfoGlass(settings.guideInfoBackground), RoundedCornerShape(10.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                LiveText("Reorder groups", size = 15.sp, weight = FontWeight.Bold)
+                LiveText(stringResource(R.string.channel_bar_move), size = 15.sp, weight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
-                val hint: @Composable (String) -> Unit = { LiveText(it, color = NuvioTheme.colors.TextSecondary, size = 13.sp) }
-                when {
-                    groupTicked.isNotEmpty() -> {
-                        hint("${groupTicked.size} selected")
-                        hint("Left / Right: move them to the top / bottom")
-                        hint("Hold OK: select or unselect another")
-                    }
-                    groupReorderId != null -> {
-                        hint("Up / Down: move the group")
-                        hint("Left / Right: straight to the top / bottom")
-                        hint("OK: put it down")
-                    }
-                    else -> {
-                        hint("Up / Down: choose a group")
-                        hint("OK: pick it up to move")
-                        hint("Left / Right: send it to the top / bottom")
-                        hint("Hold OK: select several to move together")
-                    }
-                }
-                hint("Back: save")
+                val hint = if (groupReorderId != null) stringResource(R.string.channel_bar_moving_hint) else stringResource(R.string.channel_menu_groups_hint, groupTicked.size)
+                hint.split(" · ").forEach { LiveText(it, color = NuvioTheme.colors.TextSecondary, size = 13.sp) }
             }
         }
         if (reorderActive) {
@@ -2863,18 +2818,33 @@ private fun LiveTvGuideScreenBody(
             val favAddText = androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_guide_add_favorite_group)
             val favRemoveText = androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_guide_remove_favorite_group)
             val sortAzText = androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_guide_sort_a_z)
+            val label = mapOf(
+                "rename_group" to stringResource(R.string.channel_menu_rename_group),
+                "unlock" to stringResource(R.string.channel_menu_unlock),
+                "lock" to stringResource(R.string.channel_menu_lock),
+                "pick_fav_group" to stringResource(R.string.channel_menu_pick_fav_group),
+                "copy_channels" to stringResource(R.string.channel_menu_copy_channels),
+                "visibility_groups" to stringResource(R.string.channel_menu_visibility_groups),
+                "new_group" to stringResource(R.string.channel_menu_new_group),
+                "hide_this_group" to stringResource(R.string.channel_menu_hide_this_group),
+                "delete_group" to stringResource(R.string.channel_menu_delete_group),
+                "clear_recent" to stringResource(R.string.channel_menu_clear_recent),
+            )
+            val moveText = stringResource(R.string.channel_bar_move)
+            val moveSeveralText = stringResource(R.string.channel_menu_move_several)
+            val groupWorkingCount = ui.groups.count { !it.special }
             ActionMenuDialog(
                 title = g.title,
                 actions = buildList {
                     if (g.id == ChannelGroup.RECENT) {
-                        add("Clear recently watched" to {
+                        add(label.getValue("clear_recent") to {
                             groupMenu = null
                             viewModel.clearRecent()
                             com.nuvio.tv.livetv.record.LiveTvNotice.show("Recently watched cleared")
                         })
                         return@buildList
                     }
-                    add("Rename group…" to {
+                    add(label.getValue("rename_group") to {
                         groupMenu = null
                         textPrompt = TextPrompt(
                             title = "Rename group",
@@ -2894,18 +2864,18 @@ private fun LiveTvGuideScreenBody(
                         viewModel.sortListByName(g.id)
                     })
                     if (viewModel.parentalEnabled()) {
-                        if (viewModel.isGroupLockSet(g.id)) add("Remove parental lock…" to {
+                        if (viewModel.isGroupLockSet(g.id)) add(label.getValue("unlock") to {
                             groupMenu = null
                             pinRemovesLock = true
                             pinWrong = false
                             pinGroup = g
-                        }) else add("Lock with PIN" to {
+                        }) else add(label.getValue("lock") to {
                             groupMenu = null
                             viewModel.setGroupLocked(g.id, true)
                             if (ui.selectedGroupId == g.id) viewModel.selectGroup(ui.defaultGroupId)
                         })
                     }
-                    if (g.id != ChannelGroup.FAVORITES && g.id != ChannelGroup.RECENT && g.id != ChannelGroup.SEARCH) add("Pick favorites…" to {
+                    if (g.id != ChannelGroup.FAVORITES && g.id != ChannelGroup.RECENT && g.id != ChannelGroup.SEARCH) add(label.getValue("pick_fav_group") to {
                         groupMenu = null
                         val list = viewModel.channelsInGroup(g.id)
                         if (list.isEmpty()) {
@@ -2921,7 +2891,7 @@ private fun LiveTvGuideScreenBody(
                             scope.launch { delay(80); listState.scrollToItem(0); runCatching { gridFocus.requestFocus() } }
                         }
                     })
-                    if (g.id != ChannelGroup.RECENT && g.id != ChannelGroup.SEARCH) add("Copy channels to group…" to {
+                    if (g.id != ChannelGroup.RECENT && g.id != ChannelGroup.SEARCH) add(label.getValue("copy_channels") to {
                         groupMenu = null
                         val list = viewModel.channelsInGroup(g.id)
                         if (list.isEmpty()) {
@@ -2937,7 +2907,7 @@ private fun LiveTvGuideScreenBody(
                             scope.launch { delay(80); listState.scrollToItem(0); runCatching { gridFocus.requestFocus() } }
                         }
                     })
-                    add("Manage visibility…" to {
+                    add(label.getValue("visibility_groups") to {
                         groupMenu = null
                         val all = viewModel.groupsWithHidden()
                         groupVisibilityList = all
@@ -2946,26 +2916,28 @@ private fun LiveTvGuideScreenBody(
                         if (all.any { it.id == g.id }) { groupVisibilityFocus = g.id; jumpToGroup(g.id) }
                         else scope.launch { delay(80); runCatching { groupsFocus.requestFocus() } }
                     })
-                    add("Reorder groups…" to {
+                    fun reorder(several: Boolean) {
                         groupMenu = null
                         groupWorking = ui.groups.filter { !it.special }
-                        groupReorderId = g.id
+                        groupReorderId = g.id.takeIf { !several }
                         groupReorderMode = true
-                        groupTicked = emptySet()
+                        groupTicked = if (several) setOf(g.id) else emptySet()
                         groupReorderFocus = g.id
                         scope.launch { delay(80); runCatching { groupsFocus.requestFocus() } }
-                    })
-                    add("Move up" to { viewModel.moveGroup(g.id, -1) })
-                    add("Move down" to { viewModel.moveGroup(g.id, 1) })
-                    add("New group…" to {
+                    }
+                    if (groupWorkingCount > 1 && !g.special) {
+                        add(moveText to { reorder(several = false) })
+                        add(moveSeveralText to { reorder(several = true) })
+                    }
+                    add(label.getValue("new_group") to {
                         groupMenu = null
                         textPrompt = TextPrompt(
                             title = "New group", initial = "", hint = "Group name",
                             onConfirm = { name -> viewModel.createGroupWith(name, null) }
                         )
                     })
-                    add("Hide group" to { viewModel.hideGroup(g.id); groupMenu = null })
-                    if (isCustom) add("Delete group" to { viewModel.deleteGroup(g.id); groupMenu = null })
+                    add(label.getValue("hide_this_group") to { viewModel.hideGroup(g.id); groupMenu = null })
+                    if (isCustom) add(label.getValue("delete_group") to { viewModel.deleteGroup(g.id); groupMenu = null })
                 },
                 onDismiss = { groupMenu = null }
             )
@@ -3851,12 +3823,12 @@ private fun GroupColumn(
     reorderMode: Boolean = reorderingId != null,
     /** With no group in hand: the group to keep highlighted (after a move to the top or bottom). */
     reorderFocusId: String? = null,
-    onReorderOk: (String) -> Unit = {},
-    onReorderTick: (String) -> Unit = {},
-    /** Left (true) / Right (false): to the top / bottom; the highlighted group's id. */
-    onReorderEnds: (Boolean, String?) -> Unit = { _, _ -> },
+    onReorderPick: (String) -> Unit = {},
+    /** Takes the ticked groups in hand, or the highlighted one. */
+    onReorderCarry: (String?) -> Unit = {},
     onReorderMove: (Int) -> Unit = {},
-    onReorderDone: () -> Unit = {},
+    /** Ends it, saving the new order or not. */
+    onReorderDone: (save: Boolean) -> Unit = {},
     /** Non-null while managing group visibility: the groups set to hidden. */
     hiddenPending: Set<String>? = null,
     /** With several playlists, show each playlist's groups under its own heading (setting). */
@@ -3955,8 +3927,7 @@ private fun GroupColumn(
         }
         return true
     }
-    // OK held down in Reorder groups (a tick, not a pick): its release is swallowed.
-    var okHeld by remember { mutableStateOf(false) }
+    var okPressed by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -3978,29 +3949,24 @@ private fun GroupColumn(
                     }
                 }
                 if (reorderMode) {
-                    // Reorder groups. A group in hand: Up/Down move it. Otherwise Up/Down choose.
-                    // Left / Right: to the top / bottom. OK: pick up / put down. Hold OK: tick
-                    // several to move together. Back: save.
+                    // The same as with channels. In hand: Up / Down move, Left / Right go to the ends,
+                    // OK puts down and saves. Choosing: OK ticks, Right takes them in hand.
+                    // An OK counts from its press: the release that opened this must not act.
                     val isOk = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
-                    if (isOk) {
-                        if (e.type == KeyEventType.KeyDown) {
-                            if (e.nativeKeyEvent.repeatCount == 1) { okHeld = true; focusedGroupId?.let(onReorderTick) }
-                        } else if (e.type == KeyEventType.KeyUp) {
-                            if (!okHeld) (reorderingId ?: focusedGroupId)?.let(onReorderOk)
-                            okHeld = false
-                        }
-                        return@onPreviewKeyEvent true
+                    val first = e.nativeKeyEvent.repeatCount == 0
+                    val carrying = reorderingId != null
+                    if (e.type == KeyEventType.KeyUp && isOk && okPressed) {
+                        okPressed = false
+                        if (carrying) onReorderDone(true) else focusedGroupId?.let(onReorderPick)
+                    } else if (e.type == KeyEventType.KeyDown) when (e.key) {
+                        Key.DirectionUp -> if (carrying) onReorderMove(-1) else return@onPreviewKeyEvent stepGroup(e)
+                        Key.DirectionDown -> if (carrying) onReorderMove(1) else return@onPreviewKeyEvent stepGroup(e)
+                        Key.DirectionLeft -> if (carrying && first) onReorderMove(-groups.size)
+                        Key.DirectionRight -> if (first) { if (carrying) onReorderMove(groups.size) else onReorderCarry(focusedGroupId) }
+                        Key.Back -> if (first) onReorderDone(false)
+                        else -> if (isOk && first) okPressed = true
                     }
-                    if (e.type == KeyEventType.KeyDown) when (e.key) {
-                        Key.DirectionUp -> if (reorderingId != null) { onReorderMove(-1); return@onPreviewKeyEvent true } else return@onPreviewKeyEvent stepGroup(e)
-                        Key.DirectionDown -> if (reorderingId != null) { onReorderMove(1); return@onPreviewKeyEvent true } else return@onPreviewKeyEvent stepGroup(e)
-                        Key.DirectionLeft -> { onReorderEnds(true, focusedGroupId); return@onPreviewKeyEvent true }
-                        Key.DirectionRight -> { onReorderEnds(false, focusedGroupId); return@onPreviewKeyEvent true }
-                        Key.Back -> { onReorderDone(); return@onPreviewKeyEvent true }
-                        else -> Unit
-                    }
-                    return@onPreviewKeyEvent e.key == Key.Back || e.key == Key.DirectionLeft || e.key == Key.DirectionRight ||
-                        (reorderingId != null && (e.key == Key.DirectionUp || e.key == Key.DirectionDown))
+                    return@onPreviewKeyEvent true
                 }
                 // Left at the top of the list (Search, or the first group) opens the playlist column.
                 // Lower down, Left is left to the list's own jump back up to the top.

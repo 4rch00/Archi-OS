@@ -1947,10 +1947,6 @@ class LiveTvViewModel @Inject constructor(
         viewModelScope.launch { prefs.moveGroup(ids.first(), 0, ids) }
     }
 
-    fun moveGroup(groupId: String, delta: Int) {
-        viewModelScope.launch { prefs.moveGroup(groupId, delta, uiState.value.orderableGroupIds) }
-    }
-
     fun createGroupWith(name: String, channel: LiveChannel?) = viewModelScope.launch {
         val id = prefs.createCustomGroup(name)
         channel?.let { prefs.addToCustomGroup(id, it.key) }

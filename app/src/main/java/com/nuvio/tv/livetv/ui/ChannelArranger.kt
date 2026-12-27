@@ -82,7 +82,7 @@ internal class ChannelArranger {
     }
 
     private fun shift(delta: Int) {
-        list = moveTogether(list, picked, delta)
+        list = moveTogether(list, picked, delta) { it.key }
         val rows = list.indices.filter { list[it].key in picked }
         cursor = (if (delta > 0) rows.lastOrNull() else rows.firstOrNull()) ?: cursor
     }
@@ -115,17 +115,14 @@ internal class ChannelArranger {
         }
         return Result.MOVED
     }
+}
 
-    companion object {
-        /** [list] with the [keys] together, [delta] places from where the first of them was. */
-        fun moveTogether(list: List<LiveChannel>, keys: Set<String>, delta: Int): List<LiveChannel> {
-            val (moved, rest) = list.partition { it.key in keys }
-            if (moved.isEmpty()) return list
-            val at = list.indexOfFirst { it.key in keys }
-            val to = (at + delta).coerceIn(0, rest.size)
-            return rest.subList(0, to) + moved + rest.subList(to, rest.size)
-        }
-    }
+/** [list] with the [keys] together, [delta] places from where the first of them was. */
+internal fun <T> moveTogether(list: List<T>, keys: Set<String>, delta: Int, keyOf: (T) -> String): List<T> {
+    val (moved, rest) = list.partition { keyOf(it) in keys }
+    if (moved.isEmpty()) return list
+    val to = (list.indexOfFirst { keyOf(it) in keys } + delta).coerceIn(0, rest.size)
+    return rest.subList(0, to) + moved + rest.subList(to, rest.size)
 }
 
 /** What the remote does right now, for the bottom of the list. */

@@ -10,7 +10,7 @@ class ChannelArrangerTest {
     }
 
     private fun moved(keys: String, delta: Int) =
-        ChannelArranger.moveTogether(list, keys.map { it.toString() }.toSet(), delta).joinToString("") { it.key }
+        moveTogether(list, keys.map { it.toString() }.toSet(), delta) { it.key }.joinToString("") { it.key }
 
     @Test
     fun `one channel moves up and down and stops at the ends`() {

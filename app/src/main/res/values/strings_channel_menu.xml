@@ -35,4 +35,16 @@
     <string name="channel_menu_remind">Remind me</string>
     <string name="channel_menu_unremind">Cancel reminder</string>
     <string name="channel_menu_hide_group">Hide group “%1$s”</string>
+    <string name="channel_menu_rename_group">Rename group…</string>
+    <string name="channel_menu_unlock">Remove parental lock…</string>
+    <string name="channel_menu_lock">Lock with PIN</string>
+    <string name="channel_menu_pick_fav_group">Pick favorites…</string>
+    <string name="channel_menu_copy_channels">Copy channels to group…</string>
+    <string name="channel_menu_visibility_groups">Manage visibility…</string>
+    <string name="channel_menu_new_group">New group…</string>
+    <string name="channel_menu_hide_this_group">Hide group</string>
+    <string name="channel_menu_delete_group">Delete group</string>
+    <string name="channel_menu_clear_recent">Clear recently watched</string>
+    <string name="channel_menu_move_several">Move several…</string>
+    <string name="channel_menu_groups_hint">Selected: %1$d · OK: select or unselect · ▶ move them · Back: cancel</string>
 </resources>

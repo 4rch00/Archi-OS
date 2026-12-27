@@ -35,4 +35,16 @@
     <string name="channel_menu_remind">Erinnern</string>
     <string name="channel_menu_unremind">Erinnerung löschen</string>
     <string name="channel_menu_hide_group">Gruppe „%1$s“ ausblenden</string>
+    <string name="channel_menu_rename_group">Gruppe umbenennen …</string>
+    <string name="channel_menu_unlock">PIN-Sperre entfernen …</string>
+    <string name="channel_menu_lock">Mit PIN sperren</string>
+    <string name="channel_menu_pick_fav_group">Favoriten auswählen …</string>
+    <string name="channel_menu_copy_channels">Sender in eine Gruppe kopieren …</string>
+    <string name="channel_menu_visibility_groups">Gruppen ein- und ausblenden …</string>
+    <string name="channel_menu_new_group">Neue Gruppe …</string>
+    <string name="channel_menu_hide_this_group">Gruppe ausblenden</string>
+    <string name="channel_menu_delete_group">Gruppe löschen</string>
+    <string name="channel_menu_clear_recent">„Zuletzt gesehen“ leeren</string>
+    <string name="channel_menu_move_several">Mehrere verschieben …</string>
+    <string name="channel_menu_groups_hint">Ausgewählt: %1$d · OK: an- oder abwählen · ▶ verschieben · Zurück: abbrechen</string>
 </resources>
