@@ -59,6 +59,7 @@ import com.nuvio.app.livetv.sports.GameState
 import com.nuvio.app.livetv.sports.Side
 import com.nuvio.app.livetv.sports.Sport
 import com.nuvio.app.livetv.sports.SportsCatalog
+import com.nuvio.app.livetv.sports.sportBlocks
 import com.nuvio.app.livetv.sports.SportsEvent
 import com.nuvio.app.livetv.sports.SportsPick
 import com.nuvio.app.livetv.sports.SportsRepository
