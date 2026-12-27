@@ -1692,7 +1692,7 @@
     <string name="settings_debrid_description_template_description">Bestimmt, was unter jedem Treffer steht. Leer: die ursprünglichen Angaben.</string>
     <string name="settings_debrid_formatter_reset_title">Formatierung zurücksetzen</string>
     <string name="settings_debrid_formatter_reset_subtitle">Standardformatierung der Ergebnisse wiederherstellen.</string>
-    <string name="settings_stream_badges_section">FUSION-STIL</string>
+    <string name="settings_stream_badges_section">Abzeichen an den Quellen</string>
     <string name="settings_stream_size_badges_title">Größen-Badges</string>
     <string name="settings_stream_size_badges_description">Dateigrößen-Badges in Stream-Ergebnissen und Quellenbereichen im Player anzeigen.</string>
     <string name="settings_stream_badges_in_player_title">Im Player anzeigen</string>
@@ -1711,7 +1711,7 @@
     <string name="settings_stream_badge_position_dialog_description">Wähle, wo Stream-Badges auf Stream-Karten erscheinen.</string>
     <string name="settings_stream_badge_position_top">Spitze</string>
     <string name="settings_stream_badge_position_bottom">Unten</string>
-    <string name="settings_stream_badge_urls_title">Fusion-Badge-URLs</string>
+    <string name="settings_stream_badge_urls_title">Abzeichen über eigenen Link</string>
     <string name="settings_stream_badge_urls_description">Bis zu %1$d JSON-URLs für Stream-Badges im Fusion-Stil importieren. Jede URL kann einzeln aktualisiert oder gelöscht werden.</string>
     <string name="settings_stream_badge_urls_search_description">Importierte JSON-URLs für Stream-Badges im Fusion-Stil verwalten.</string>
     <string name="settings_stream_badge_import_failed">Badge-Import fehlgeschlagen.</string>
@@ -2872,4 +2872,7 @@
     <string name="downloads_minutes_left">noch %1$d Min.</string>
     <string name="downloads_hours_left">noch %1$d Std. %2$d Min.</string>
     <string name="downloads_free_space">%1$s frei</string>
+    <string name="settings_ready_badges_title">Farbige Abzeichen</string>
+    <string name="settings_ready_badges_description">Kleine Bilder für 4K, HDR, Ton und Anbieter. Sie kommen von xperience-app.com.</string>
+    <string name="settings_ready_badges_failed">Die Abzeichen konnten gerade nicht geladen werden.</string>
 </resources>
