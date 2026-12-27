@@ -123,7 +123,7 @@ internal object ChannelRegionCodes {
         val group = norm(ch.group.substringBefore('|').substringBefore(':'))
         return LANGUAGE_WORDS.entries.firstOrNull { (_, w) ->
             w.any { hasWord(prefix, it) || hasWord(tags, it) || (it.length > 3 && hasWord(group, it)) }
-        }?.key
+        }?.key ?: SportsChannelOrigin.of(ch)?.takeIf { it != SportsChannelOrigin.ENGLISH }
     }
 
     /**

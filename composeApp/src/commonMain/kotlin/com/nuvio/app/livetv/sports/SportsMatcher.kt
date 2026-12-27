@@ -298,6 +298,7 @@ internal class SportsMatcher(private val db: EpgStore) {
                     // No start time (a race weekend, a tournament): the network's listing says nothing about what's on now.
                     if (ev.id in noStart) continue
                     val national = n in NATIONAL
+                    val english = platformLocaleTag().startsWith("en", ignoreCase = true)
                     candidates[n].orEmpty()
                         .map { ch ->
                             val p = onNow[ch.key]
@@ -307,7 +308,8 @@ internal class SportsMatcher(private val db: EpgStore) {
                                 // No guide show on the channel (no EPG entry for it, or a gap in its
                                 // guide): the channel's own name matching the listed network is still
                                 // a valid lead, shown as a maybe. Only skip absurdly broad matches.
-                                p == null -> if (candidates[n].orEmpty().size < 400) NO_GUIDE_NETWORK_SCORE else 0
+                                // Where these American networks aren't on, "Max" or "Fox" is mostly a film channel.
+                                p == null -> if (candidates[n].orEmpty().size < 400 && (english || SportsChannelOrigin.showsSports(ch))) NO_GUIDE_NETWORK_SCORE else 0
                                 // The guide says it's a different game: not this one.
                                 terms[ev.id]?.otherGame(showText!!) == true -> 0
                                 sporty.any { hasWord(norm(p.title), it) } && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(norm(p.title), it) } ->
@@ -821,6 +823,8 @@ internal class SportsMatcher(private val db: EpgStore) {
                 when {
                     groups.isNotEmpty() && ch.group.lowercase().trim() in groups -> 2
                     ChannelRegionCodes.languageOf(ch)?.let { it != myLanguage } == true -> -1
+                    // Your own language first, for everyone whose language isn't English.
+                    ChannelRegionCodes.languageOf(ch) == myLanguage -> 1
                     words.isNotEmpty() && (
                         norm(ch.group).let { g -> words.any { hasWord(g, it) } } ||
                             norm(ch.name.substringBefore(':').substringBefore('|').take(16)).let { n ->
