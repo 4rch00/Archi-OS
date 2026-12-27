@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_order_title">Reihenfolge und Namen der Quellen</string>
+    <string name="source_order_hint">Add-ons, Plugins und Jellyfin gemischt, so wie du willst</string>
+    <string name="source_order_how">An ≡ ziehen verschiebt eine Quelle, der Stift benennt sie um. Jedes Profil hat seine eigene Reihenfolge.</string>
+    <string name="source_order_empty">Noch liefert nichts Quellen. Füg zuerst ein Add-on, ein Plugin oder einen Medienserver hinzu.</string>
+    <string name="source_order_rename">Umbenennen</string>
+    <string name="source_order_rename_hint">Leer lassen für „%1$s“</string>
+    <string name="source_order_move">Verschieben</string>
+    <string name="source_order_reset">Zurücksetzen</string>
+    <string name="source_kind_addon">Add-on</string>
+    <string name="source_kind_plugin">Plugin</string>
+    <string name="source_kind_plugins">Plugin-Sammlung</string>
+    <string name="source_kind_server">Medienserver</string>
+</resources>

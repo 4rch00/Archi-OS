@@ -67,6 +67,8 @@ internal class StreamSearchTargets(
                 add("plugin:${group.addonId}:${group.scrapers.joinToString(",") { it.id }}")
             }
             add("debrid:$debridConfiguration")
+            // A renamed source is searched again, so its streams carry the new name.
+            add("names:${SourceOrder.current().names.hashCode()}")
         }.joinToString("|")
 }
 

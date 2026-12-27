@@ -213,7 +213,7 @@ object StreamsRepository {
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
 
                 InstalledStreamAddonTarget(
-                    addonName = addon.displayTitle.ifBlank { manifest.name },
+                    addonName = SourceOrder.current().nameOf(addon.streamAddonInstanceId(manifest.id), addon.displayTitle.ifBlank { manifest.name }),
                     addonId = addon.streamAddonInstanceId(manifest.id),
                     manifest = manifest,
                     manifestUrl = addon.manifestUrl,

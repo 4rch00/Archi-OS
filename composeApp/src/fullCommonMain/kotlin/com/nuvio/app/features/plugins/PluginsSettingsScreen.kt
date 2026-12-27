@@ -181,6 +181,8 @@ fun PluginsSettingsPageContent(
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
+        com.nuvio.app.features.streams.SourceOrderRow()
+
         if (sortedRepos.isEmpty()) {
             Text(stringResource(Res.string.plugins_empty_repos_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             Text(stringResource(Res.string.plugins_empty_repos_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

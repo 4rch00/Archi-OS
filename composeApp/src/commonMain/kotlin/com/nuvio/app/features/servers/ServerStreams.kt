@@ -2,6 +2,7 @@ package com.nuvio.app.features.servers
 
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBehaviorHints
+import com.nuvio.app.features.streams.SourceOrder
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -93,14 +94,14 @@ internal object ServerStreams {
     ): ServerStreamSource =
         ServerStreamSource(
             addonId = groupId(connection.id),
-            addonName = ServerRepository.sourceLabel(connection),
+            addonName = label(connection),
             preferred = preferred,
             loader = loader,
         )
 
     suspend fun candidates(ref: ServerItemRef): List<StreamItem> {
         val connection = ServerRepository.connection(ref.connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
-        val label = ServerRepository.sourceLabel(connection)
+        val label = label(connection)
         return ServerRepository.call(ref.connectionId) { provider, session -> provider.candidates(session, ref.itemId) }
             .map { candidate ->
                 StreamItem(
@@ -118,7 +119,9 @@ internal object ServerStreams {
             }
     }
 
-    private fun groupId(connectionId: String) = "$GROUP_PREFIX$connectionId"
+    private fun label(connection: ServerConnection): String = SourceOrder.current().nameOf(groupId(connection.id), ServerRepository.sourceLabel(connection))
+
+    internal fun groupId(connectionId: String) = "$GROUP_PREFIX$connectionId"
 
     private const val GROUP_PREFIX = "server:"
     internal const val ON_DEMAND_ID = "ondemand"

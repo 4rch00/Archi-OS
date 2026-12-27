@@ -155,6 +155,7 @@ internal fun AddonsSettingsPageContent(
             },
         )
 
+        com.nuvio.app.features.streams.SourceOrderRow()
         SectionHeader(stringResource(Res.string.addons_section_installed))
         if (uiState.addons.isEmpty()) {
             EmptyStateCard(usePersonalMediaCopy = usePersonalMediaCopy)
