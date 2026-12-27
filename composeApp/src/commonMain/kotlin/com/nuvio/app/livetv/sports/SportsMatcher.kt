@@ -599,7 +599,7 @@ internal class SportsMatcher(private val db: EpgStore) {
             val (a, aw) = SportsCatalog.teamNames(away.team, league)
             val (b, bw) = SportsCatalog.teamNames(home.team, league)
             fun ab(t: TeamInfo) = norm(t.abbr).trim().takeIf { it.length in 2..4 }
-            val cities = league.sport == Sport.FOOTBALL || league.sport == Sport.HANDBALL
+            val cities = league.sport == Sport.FOOTBALL
             return Terms(a, aw, b, bw, ab(away.team), ab(home.team), leagueWords, emptyList(), (a + b + if (cities) aw + bw else emptyList()).distinct(), cities = cities)
         }
         // A wrestling show: its own name ("RAW #1743" -> "raw", "SmackDown", "NXT"), so a channel
@@ -679,7 +679,7 @@ internal class SportsMatcher(private val db: EpgStore) {
         private val SPORT_CONTEXT = listOf("live", "match", "game", "soccer", "football", "fu ball", "fussball", "handball", "spiel", "spieltag", "anpfiff", "kick off", "liga", "league", "pokal", "cup", "champions league", "sport")
 
         private val WOMEN = listOf("women", "womens", "frauen", "ladies", "femenino", "feminine")
-        private val OTHER_SPORTS = listOf(Sport.HANDBALL to "handball", Sport.BASKETBALL to "basketball", Sport.HOCKEY to "hockey", Sport.HOCKEY to "eishockey", Sport.VOLLEYBALL to "volleyball")
+        private val OTHER_SPORTS = listOf(Sport.OTHER to "handball", Sport.BASKETBALL to "basketball", Sport.HOCKEY to "hockey", Sport.HOCKEY to "eishockey", Sport.VOLLEYBALL to "volleyball")
 
         /** How much a channel named after the competition says: less than anything that names the game. */
         const val COMPETITION_SCORE = 40
