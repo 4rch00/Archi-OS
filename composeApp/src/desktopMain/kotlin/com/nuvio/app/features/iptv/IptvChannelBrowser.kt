@@ -151,6 +151,7 @@ internal fun IptvChannelBrowser(
     onPlay: (LiveChannel) -> Unit,
     onToggleFavorite: (LiveChannel) -> Unit,
     onEditFavorites: () -> Unit,
+    favoritesOffer: FavoritesOffer? = null,
     onRenameGroup: (String, String?) -> Unit,
     onMoveGroup: (String, String) -> Unit,
     onAddSource: () -> Unit,
@@ -297,6 +298,7 @@ internal fun IptvChannelBrowser(
                     onPlace(next)
                 },
                 onEditFavorites = onEditFavorites,
+                favoritesOffer = favoritesOffer,
                 onAddSource = onAddSource,
                 onAddonChannels = onAddonChannels,
                 onRefreshSources = onRefreshSources,
@@ -309,6 +311,9 @@ internal fun IptvChannelBrowser(
     }
 }
 
+/** The first profile's favourites, for a profile that has none of its own yet. */
+internal class FavoritesOffer(val from: String, val count: Int, val takeOver: () -> Unit)
+
 /* ------------------------------------------------------------------ start page */
 
 @Composable
@@ -320,6 +325,7 @@ private fun StartList(
     onBuiltIn: (String) -> Unit,
     onSource: (String) -> Unit,
     onEditFavorites: () -> Unit,
+    favoritesOffer: FavoritesOffer? = null,
     onAddSource: () -> Unit,
     onAddonChannels: () -> Unit,
     onRefreshSources: (Set<String>) -> Unit,
@@ -350,6 +356,14 @@ private fun StartList(
                     onClick = { onBuiltIn(item.group) },
                 ) {
                     if (item.group == "Favorites") SmallIcon(Icons.Filled.Edit, stringResource(Res.string.browser_edit_favorites), onEditFavorites)
+                }
+            }
+            favoritesOffer?.let { offer ->
+                item(key = "favoritesOffer") {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AddSourceRow("★  " + stringResource(Res.string.favorites_offer_own), stringResource(Res.string.favorites_offer_hint), onEditFavorites)
+                        AddSourceRow(stringResource(Res.string.favorites_offer_take_over, offer.from), stringResource(Res.string.live_channel_count, offer.count), offer.takeOver)
+                    }
                 }
             }
             item(key = "own") {

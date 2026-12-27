@@ -375,6 +375,15 @@ fun saveFavoriteOrder(keys: List<String>) {
     val own = LinkedHashSet(keys + ownFavorites.filter { it !in byKey })
     saveFavorites(own, tv)
 }
+/** Shown while this profile has none of its own: it can start a list, or take over the first profile's. */
+val favoritesOffer = remember(guide.channels, favorites.isEmpty(), profiles.activeProfile?.profileIndex) {
+    val first = profiles.profiles.firstOrNull { it.profileIndex == 1 }?.name?.trim()
+    if (IptvFavoriteLists.activeProfile <= 1 || first.isNullOrEmpty() || ownFavorites.isNotEmpty() || tvFavorites.isNotEmpty()) return@remember null
+    val own = IptvFavoritesStore.load(1)
+    val tv = IptvTvFavorites.load(1)
+    val count = (IptvTvFavorites.orderedMatches(guide.channels, tv) + own).distinct().size
+    if (count == 0) null else FavoritesOffer(first, count) { saveFavorites(own, tv) }
+}
 fun refreshSources(ids: Set<String>) = IptvSession.refreshSources(sources.toList(), ids)
 fun refresh() {
     IptvSession.refresh(sources.toList().filter { it.enabled })
@@ -1000,6 +1009,7 @@ Box(Modifier.weight(1f).fillMaxWidth()) {
                     persistFavorites(if (channel.key in favorites) favorites - channel.key else favorites + channel.key)
                 },
                 onEditFavorites = { showFavoritesEditor = true },
+                favoritesOffer = favoritesOffer,
                 onRenameGroup = ::renameGroup,
                 onMoveGroup = ::moveGroup,
                 onAddSource = {
@@ -1304,6 +1314,7 @@ else -> {
             )
         },
         onEditFavorites = { showFavoritesEditor = true },
+        favoritesOffer = favoritesOffer,
         onSelectGroup = { group ->
             onDemand = false
             selectedGroup = group
