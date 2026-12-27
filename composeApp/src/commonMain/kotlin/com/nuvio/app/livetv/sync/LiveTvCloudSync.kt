@@ -127,6 +127,7 @@ class LiveTvCloudSync(
     @Volatile private var userId: String? = null
     /** True while a saved setup is being written here, so it isn't saved straight back. */
     @Volatile private var applying = false
+    @Volatile private var lastLookMs = 0L
 
     private val deviceId: String
         get() = store.getString(KEY_DEVICE_ID) ?: synchronized(deviceLock) {
@@ -193,6 +194,22 @@ class LiveTvCloudSync(
     }
 
     // ------------------------------------------------------------------ what the settings screen does
+
+    /**
+     * The app is on screen: picks up what another device changed. Asks at most once a minute and
+     * says nothing unless something new arrived.
+     */
+    fun syncSoon() {
+        val now = nowMs()
+        if (!isOn() || now - lastLookMs < 60_000L) return
+        lastLookMs = now
+        scope.launch {
+            mutex.withLock {
+                val uid = userId ?: return@withLock
+                if (isEnabled(uid)) reconcileAndReport(uid)
+            }
+        }
+    }
 
     fun syncNow() {
         scope.launch {

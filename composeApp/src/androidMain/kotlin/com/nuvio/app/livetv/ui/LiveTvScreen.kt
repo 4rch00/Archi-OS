@@ -460,7 +460,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text("Channels", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(if (group == ChannelGroup.FAVORITES) favoritesTitle() else stringResource(Res.string.live_tv_section_channels), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     Text("${shown.size}", style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.6f))
                     Spacer(Modifier.weight(1f))
                     GroupChip(stringResource(Res.string.live_tv_ui_groups) + " \u25BE", false) { showGroupPicker = true }
@@ -1003,7 +1003,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
 
     if (showGroupPicker) {
         val allLabel = stringResource(Res.string.collections_tab_all)
-        val favoritesLabel = stringResource(Res.string.live_tv_filter_favorites)
+        val favoritesLabel = favoritesTitle()
         val recentLabel = stringResource(Res.string.collections_editor_tmdb_sort_recent)
         val choices = mutableListOf(GroupChoice(ChannelGroup.ALL, allLabel, index.channels.size))
         if (settings.showFavoritesGroup && favorites.isNotEmpty()) {

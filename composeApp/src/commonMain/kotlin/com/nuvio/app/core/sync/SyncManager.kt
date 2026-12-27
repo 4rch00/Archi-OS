@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 private const val FOREGROUND_PULL_DELAY_MS = 2500L
 private const val FOREGROUND_ACTIVITY_PULL_MIN_INTERVAL_MS = 2 * 60_000L
 private const val FULL_PULL_MIN_INTERVAL_MS = 10_000L
-private const val PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS = 15 * 60_000L
+private const val PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS = 10 * 60_000L
 
 internal enum class ProfileSyncStep {
     Addons,
@@ -63,6 +63,7 @@ internal data class ProfileSyncOperations(
 internal data class ProfileActivitySyncOperations(
     val pullLibrary: suspend (Int) -> Unit,
     val pullWatchActivity: suspend (Int) -> Unit,
+    val pullHome: suspend (Int) -> Unit = {},
 )
 
 internal data class ProfileSyncResult(
@@ -184,6 +185,9 @@ internal suspend fun runActivityProfileSync(
             launch {
                 runStep(ProfileSyncStep.ActiveWatchSource, operations.pullWatchActivity)
             }
+        }
+        launch {
+            runStep(ProfileSyncStep.HomeCatalogSettings, operations.pullHome)
         }
     }
     return ProfileSyncResult(
@@ -307,6 +311,10 @@ object SyncManager {
                     "progress=${result.progressRefreshed} watched=${result.watchedHistoryRefreshed}"
             }
         },
+        pullHome = { profileId ->
+            CollectionSyncService.pullFromServer(profileId)
+            HomeCatalogSettingsSyncService.refreshFromServer(profileId)
+        },
     )
 
     fun pullAllForProfile(profileId: Int) {
@@ -338,7 +346,12 @@ object SyncManager {
         accountScope
     }
 
+    /** Live TV keeps its setup in its own place; it looks there whenever this looks. */
+    @kotlin.concurrent.Volatile
+    var onLook: (() -> Unit)? = null
+
     fun requestForegroundPull(profileId: Int, force: Boolean = false) {
+        onLook?.invoke()
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) return
 
@@ -525,6 +538,7 @@ object SyncManager {
         periodicNuvioSyncPullJob = accountScopeSnapshot().launch {
             while (isActive) {
                 delay(PERIODIC_NUVIO_SYNC_PULL_INTERVAL_MS)
+                onLook?.invoke()
 
                 val currentAuthState = AuthRepository.state.value
                 if (currentAuthState !is AuthState.Authenticated || currentAuthState.isAnonymous) {
@@ -546,10 +560,6 @@ object SyncManager {
                     requestedSource = settings.watchProgressSource,
                     isProviderAuthenticated = TrackingProviderRegistry::isAuthenticated,
                 ) == WatchProgressSource.NUVIO_SYNC
-
-                if (!shouldPullLibrary && !shouldPullWatchProgress) {
-                    continue
-                }
 
                 startActivityProfilePull(
                     profileId = profileId,
