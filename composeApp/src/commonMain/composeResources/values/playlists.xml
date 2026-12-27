@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlists">Playlists</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_create">Create</string>
+    <string name="playlist_add">Add to playlist</string>
+    <string name="playlist_which">Which playlists?</string>
+    <string name="playlist_done">Done</string>
+    <string name="playlist_empty">No playlists yet</string>
+    <string name="playlist_empty_hint">Make one yourself, or let the wheel fill one for you.</string>
+    <string name="playlist_no_titles">Still empty. Open a title and tap “Add to playlist”.</string>
+    <string name="playlist_count">%1$d titles</string>
+    <string name="playlist_next">Next one</string>
+    <string name="playlist_random">Random one</string>
+    <string name="playlist_edit">Edit</string>
+    <string name="playlist_edit_hint">Mark one or more titles, then move or remove them.</string>
+    <string name="playlist_up">Up</string>
+    <string name="playlist_down">Down</string>
+    <string name="playlist_remove">Remove</string>
+    <string name="playlist_delete">Delete playlist</string>
+    <string name="playlist_delete_sure">Really delete?</string>
+    <string name="wheel_title">Wheel of chance</string>
+    <string name="wheel_what">What should it be?</string>
+    <string name="wheel_both">Both</string>
+    <string name="wheel_films">Films</string>
+    <string name="wheel_series">Series</string>
+    <string name="wheel_from">Where from?</string>
+    <string name="wheel_library">My library</string>
+    <string name="wheel_home">Home page</string>
+    <string name="wheel_servers">Media servers</string>
+    <string name="wheel_unseen">Only what I have not seen</string>
+    <string name="wheel_count">How many: %1$d</string>
+    <string name="wheel_spin">Spin</string>
+    <string name="wheel_again">Spin again</string>
+    <string name="wheel_save">Save as playlist</string>
+    <string name="wheel_nothing">Nothing fits there. Choose another source or allow titles you have seen.</string>
+    <string name="wheel_less">Only %1$d titles fit.</string>
+</resources>

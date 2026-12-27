@@ -136,6 +136,8 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.features.playlists.Playlists
+import com.nuvio.app.features.playlists.playlistsContent
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watched.WatchedClock
@@ -228,6 +230,7 @@ fun LibraryScreen(
         ServerRepository.uiState
     }.collectAsStateWithLifecycle()
     val hasServers = serversUiState.connections.any { it.enabled }
+    val playlists by Playlists.all.collectAsStateWithLifecycle()
     var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
     val sourceMode = remember(sourceModeName, hasServers) {
         runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
@@ -605,6 +608,14 @@ fun LibraryScreen(
                     onConnectTorboxApiKeyClick = if (torboxConnected) null else {
                         { showTorboxConnectDialog = true }
                     },
+                )
+            } else if (sourceMode == LibraryViewMode.Playlists) {
+                playlistsContent(
+                    playlists = playlists,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    onOpen = onPreviewClick,
+                    onLongClick = onPreviewLongClick,
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(
@@ -1015,24 +1026,33 @@ private fun LibrarySourceSwitch(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LibraryChip(
-            label = stringResource(Res.string.library_source_saved),
-            selected = selectedMode == LibraryViewMode.Saved,
-            onClick = { onModeSelected(LibraryViewMode.Saved) },
-        )
-        LibraryChip(
-            label = stringResource(Res.string.library_source_cloud),
-            selected = selectedMode == LibraryViewMode.Cloud,
-            onClick = { onModeSelected(LibraryViewMode.Cloud) },
-        )
-        if (showServers) {
+        Row(
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             LibraryChip(
-                label = stringResource(Res.string.library_source_servers),
-                selected = selectedMode == LibraryViewMode.Servers,
-                onClick = { onModeSelected(LibraryViewMode.Servers) },
+                label = stringResource(Res.string.library_source_saved),
+                selected = selectedMode == LibraryViewMode.Saved,
+                onClick = { onModeSelected(LibraryViewMode.Saved) },
             )
+            LibraryChip(
+                label = stringResource(Res.string.playlists),
+                selected = selectedMode == LibraryViewMode.Playlists,
+                onClick = { onModeSelected(LibraryViewMode.Playlists) },
+            )
+            LibraryChip(
+                label = stringResource(Res.string.library_source_cloud),
+                selected = selectedMode == LibraryViewMode.Cloud,
+                onClick = { onModeSelected(LibraryViewMode.Cloud) },
+            )
+            if (showServers) {
+                LibraryChip(
+                    label = stringResource(Res.string.library_source_servers),
+                    selected = selectedMode == LibraryViewMode.Servers,
+                    onClick = { onModeSelected(LibraryViewMode.Servers) },
+                )
+            }
         }
-        Spacer(modifier = Modifier.weight(1f))
         Row(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -3180,6 +3200,7 @@ private fun isoEpochDay(date: String): Long {
 
 private enum class LibraryViewMode {
     Saved,
+    Playlists,
     Cloud,
     Servers,
 }

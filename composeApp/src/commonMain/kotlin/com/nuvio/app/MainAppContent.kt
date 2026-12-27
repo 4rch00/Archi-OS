@@ -2246,6 +2246,8 @@ internal fun MainAppContent(
                 )
             }
 
+            com.nuvio.app.features.playlists.PlaylistPickerHost()
+
             selectedPosterActionTarget?.let { posterActionTarget ->
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
@@ -2398,6 +2400,11 @@ internal fun MainAppContent(
                                         WatchingActions.togglePosterWatched(preview)
                                     }
                                 },
+                            ),
+                            PosterZoomOverlayAction(
+                                icon = Icons.Default.Add,
+                                label = stringResource(Res.string.playlist_add),
+                                onSelected = { com.nuvio.app.features.playlists.Playlists.pickFor(preview) },
                             ),
                         ),
                         backdrop = posterOverlayBackdrop,

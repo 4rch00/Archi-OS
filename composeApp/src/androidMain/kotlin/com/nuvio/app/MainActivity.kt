@@ -180,6 +180,7 @@ open class MainActivity : AppCompatActivity() {
         LibraryDisplaySettingsStorage.initialize(applicationContext)
         com.nuvio.app.features.streams.SourceOrderStorage.initialize(applicationContext)
         com.nuvio.app.features.seerr.SeerrStorage.initialize(applicationContext)
+        com.nuvio.app.features.playlists.PlaylistStorage.initialize(applicationContext)
         LibraryReleaseScheduleStorage.initialize(applicationContext)
         ContinueWatchingPreferencesStorage.initialize(applicationContext)
         ResumePromptStorage.initialize(applicationContext)
