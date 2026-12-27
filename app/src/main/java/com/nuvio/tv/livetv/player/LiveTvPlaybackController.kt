@@ -90,7 +90,9 @@ data class LiveTrackOption(
     /** The track's language code ("en", "es"…), if it says. */
     val language: String? = null,
     /** Audio channels (2 stereo, 6 for 5.1), 0 if unknown. */
-    val channels: Int = 0
+    val channels: Int = 0,
+    /** What the stream itself calls the track, if anything. */
+    val name: String? = null
 )
 
 /** Shifts Live TV captions by the current channel's subtitle delay (positive = later). */
@@ -2931,28 +2933,6 @@ class LiveTvPlaybackController @Inject constructor(
         if (pick.kind != null) watchCaptions()
     }
 
-    /** One press: captions off if on; otherwise on, with the first available track. */
-    fun toggleCaptions(): Boolean {
-        captionsHandled = true // your choice for this channel stands
-        captionWatch?.cancel()
-        return if (captionsOn()) { selectTrack(C.TRACK_TYPE_TEXT, null); saveCaptionChoice(null); false }
-        else {
-            val all = tracksOf(C.TRACK_TYPE_TEXT)
-            val pick = subtitleTracks().firstOrNull()
-            // For the report: what the stream offers and what has been seen carrying text.
-            com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
-                "Captions: " + (pick?.let { "turned on \"${it.label}\"" } ?: "nothing to turn on") +
-                    "; caption tracks in the stream: " + (all.joinToString(", ") { it.kind ?: (it.label) }.ifBlank { "none" }) +
-                    "; seen with text: " + (LiveCaptions.found.value.joinToString(", ").ifBlank { if (LiveCaptions.watching()) "none yet" else "not checked" })
-            )
-            pick ?: return false
-            selectTrack(C.TRACK_TYPE_TEXT, pick)
-            saveCaptionChoice(pick)
-            if (pick.kind != null) watchCaptions()
-            true
-        }
-    }
-
     /** Picked in the Subtitles menu: that track stays, no switching to the other copy. */
     fun pickSubtitle(option: LiveTrackOption?) {
         captionsHandled = true
@@ -3177,7 +3157,7 @@ class LiveTvPlaybackController @Inject constructor(
                 )
                 out += LiveTrackOption(
                     gi, ti, parts.distinct().joinToString(" · ").ifBlank { "Track ${out.size + 1}" }, group.isTrackSelected(ti), kind,
-                    language = f.language, channels = f.channelCount.coerceAtLeast(0)
+                    language = f.language, channels = f.channelCount.coerceAtLeast(0), name = f.label
                 )
             }
         }

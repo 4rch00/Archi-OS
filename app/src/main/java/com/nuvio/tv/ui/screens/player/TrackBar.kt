@@ -51,7 +51,7 @@ import java.util.Locale
 
 internal enum class TrackKind { AUDIO, SUBTITLES }
 
-private class TrackPill(val label: String, val selected: Boolean, val choose: () -> Unit)
+internal class TrackPill(val label: String, val selected: Boolean, val choose: () -> Unit)
 
 /**
  * The small bar for sound and subtitles: both side by side at the bottom, the picture stays free.
@@ -140,7 +140,7 @@ internal fun TrackBar(
 }
 
 @Composable
-private fun PillRow(title: String, pills: List<TrackPill>, startHere: Boolean, onDetails: () -> Unit) {
+internal fun PillRow(title: String, pills: List<TrackPill>, startHere: Boolean, onDetails: () -> Unit) {
     val selected = pills.indexOfFirst { it.selected }.coerceAtLeast(0)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = selected)
     val focus = remember { FocusRequester() }
@@ -181,7 +181,7 @@ private fun Pill(onClick: () -> Unit, modifier: Modifier = Modifier, selected: B
 }
 
 /** "Deutsch" for "de" or "ger", in the app's language; null when the file does not say. */
-private fun languageName(code: String?): String? {
+internal fun languageName(code: String?): String? {
     val normalized = code?.let(PlayerSubtitleUtils::normalizeLanguageCode)?.takeIf { it.isNotBlank() && it != "und" && !it.startsWith("__") }
         ?: return null
     val locale = Locale.forLanguageTag(normalized.replace('_', '-'))
@@ -190,7 +190,7 @@ private fun languageName(code: String?): String? {
 }
 
 /** "German", "Deutsch" or "ger" next to "Deutsch" says nothing new. */
-private fun sameLanguageWord(language: String, label: String): Boolean =
+internal fun sameLanguageWord(language: String, label: String): Boolean =
     label.equals(language, ignoreCase = true) || languageName(label.lowercase()) == language ||
         Locale.getAvailableLocales().any { it.getDisplayLanguage(Locale.ENGLISH).equals(label, ignoreCase = true) && it.getDisplayLanguage(Locale.getDefault()).equals(language, ignoreCase = true) }
 

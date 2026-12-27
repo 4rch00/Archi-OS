@@ -4268,4 +4268,5 @@
     <string name="settings_ready_badges_title">Farbige Abzeichen</string>
     <string name="settings_ready_badges_description">Kleine Bilder für 4K, HDR, Ton und Anbieter. Sie kommen von xperience-app.com.</string>
     <string name="settings_ready_badges_failed">Die Abzeichen konnten gerade nicht geladen werden.</string>
+    <string name="live_tv_track_original">Originalton</string>
 </resources>

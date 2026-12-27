@@ -239,7 +239,6 @@ fun ProfileSelectionScreen(
         profileBackgroundCatalog.associateBy { it.id }
     }
     val memberAccess = Membership.access
-    var focusedAvatarColor by remember { mutableStateOf(NuvioPrimitives.blue500) }
     var focusedProfileId by remember { mutableStateOf<Int?>(null) }
     var showCreateProfile by remember { mutableStateOf(false) }
     val createOverlayVisibility = remember { MutableTransitionState(false) }
@@ -256,7 +255,6 @@ fun ProfileSelectionScreen(
     val onProfileFocusedChange = remember(onProfileFocusChanged, onProfileThemeFocused) {
         { profile: UserProfile? ->
             focusedProfileId = profile?.id
-            focusedAvatarColor = profile?.avatarColorHex?.let(::parseProfileColor) ?: Color(0xFF555555)
             Unit
         }
     }
@@ -307,7 +305,6 @@ fun ProfileSelectionScreen(
             ?: profiles.firstOrNull()
         targetProfile?.let { profile ->
             focusedProfileId = profile.id
-            focusedAvatarColor = parseProfileColor(profile.avatarColorHex)
         }
     }
 
@@ -325,7 +322,6 @@ fun ProfileSelectionScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val overlayProfileColor = pinOverlayState?.profile?.avatarColorHex?.let(::parseProfileColor)
         val backgroundProfile = pinOverlayState?.profile ?: focusedProfile
         val backgroundSelection = resolveProfileBackgroundSelection(
             profile = backgroundProfile,
@@ -371,7 +367,6 @@ fun ProfileSelectionScreen(
         }
 
         ProfileSelectionBackground(
-            focusedAvatarColor = overlayProfileColor ?: focusedAvatarColor,
             profileBackground = profileBackground
         )
 
@@ -860,22 +855,18 @@ fun ProfileSelectionScreen(
 
 @Composable
 private fun ProfileSelectionBackground(
-    focusedAvatarColor: Color,
     profileBackground: ProfileBackgroundArtwork?
 ) {
-    val animatedAvatarColor by animateColorAsState(
-        targetValue = focusedAvatarColor,
-        animationSpec = tween(durationMillis = 520),
-        label = "focusedAvatarColor"
-    )
+    // Black and grey, whatever colour a profile has.
+    val glow = Color(0xFF7A7A82)
     // Use fixed dark colors so the gradient is consistent.
     // Otherwise, profile selector and splash screen needs to know about user template
     val baseBg = Color(0xFF121212)
     val baseBgElevated = NuvioPrimitives.neutral875
-    val gradientTop = lerp(baseBgElevated, animatedAvatarColor, 0.3f)
-    val gradientMid = lerp(baseBg, animatedAvatarColor, 0.14f)
-    val halfFadeStrong = animatedAvatarColor.copy(alpha = 0.26f)
-    val halfFadeSoft = animatedAvatarColor.copy(alpha = 0.08f)
+    val gradientTop = lerp(baseBgElevated, glow, 0.3f)
+    val gradientMid = lerp(baseBg, glow, 0.14f)
+    val halfFadeStrong = glow.copy(alpha = 0.26f)
+    val halfFadeSoft = glow.copy(alpha = 0.08f)
 
     AnimatedContent(
         targetState = profileBackground,
@@ -1264,7 +1255,7 @@ private fun ProfileCard(
                         .offset(x = NuvioTheme.spacing.xxs, y = NuvioTheme.spacing.hairline)
                         .size(if (compact) 22.dp else 26.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFFFB300), CircleShape)
+                        .background(Color(0xFFE6E6EA), CircleShape)
                         .border(
                             width = NuvioTheme.spacing.xxs,
                             color = NuvioTheme.colors.Background,
@@ -1274,7 +1265,7 @@ private fun ProfileCard(
                 ) {
                     Text(
                         text = "\u2605",
-                        color = Color.White,
+                        color = Color(0xFF17171A),
                         fontSize = if (compact) 12.sp else 14.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -1312,7 +1303,7 @@ private fun ProfileCard(
             if (profile.isPrimary) {
                 Text(
                     text = stringResource(R.string.profile_selection_primary_badge),
-                    color = Color(0xFFFFB300),
+                    color = NuvioTheme.colors.TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp

@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,9 +77,9 @@ import com.nuvio.tv.livetv.record.recordingCommercialBreaks
 import com.nuvio.tv.livetv.model.LiveChannel
 import com.nuvio.tv.livetv.model.PanelRowLists
 import com.nuvio.tv.livetv.model.matchFrameRate
-import com.nuvio.tv.livetv.player.LiveTrackOption
 import com.nuvio.tv.livetv.player.LiveFrameRateStabilizer
 import com.nuvio.tv.livetv.player.liveFrameRateForSession
+import com.nuvio.tv.ui.screens.player.TrackKind
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -236,6 +235,11 @@ fun LiveTvPlayerScreen(
         panelFull = false; controlFocus = null; recentFocus = null; rowPills = false
         // "Opens on the first list": start from the top again next time.
         if (settings.panelRowOpens == "first") rowListId = null
+    }
+    /** Sound and subtitles in the small bar; the play bar makes room for it. */
+    fun openTracks(kind: TrackKind) {
+        closeFull(); bannerVisible = false
+        dialog = if (kind == TrackKind.AUDIO) PlayerDialog.AUDIO else PlayerDialog.SUBTITLES
     }
     LaunchedEffect(dialog) {
         if (dialog == PlayerDialog.NONE && gearShowedBar) { gearShowedBar = false; closeFull(); bannerVisible = false }
@@ -808,8 +812,8 @@ fun LiveTvPlayerScreen(
             RemoteAction.PAUSE -> { viewModel.playback.setPaused(true); true }
             RemoteAction.NEXT_CHAPTER, RemoteAction.PREVIOUS_CHAPTER -> { unavailable(); true }
             RemoteAction.OPTIONS -> { openGear(); true }
-            RemoteAction.AUDIO -> { openGear("audio"); true }
-            RemoteAction.SUBTITLES -> { openGear("subs"); true }
+            RemoteAction.AUDIO -> { openTracks(TrackKind.AUDIO); true }
+            RemoteAction.SUBTITLES -> { openTracks(TrackKind.SUBTITLES); true }
             RemoteAction.MULTIVIEW -> { if (multiviewEligible) openMultiview() else unavailable(); true }
             RemoteAction.GAME_PANEL -> { if (gameButton) openGamePanel(null) else unavailable(); true }
             RemoteAction.SEEK_BACK, RemoteAction.SEEK_FORWARD -> {
@@ -1107,11 +1111,8 @@ fun LiveTvPlayerScreen(
                                     else if (archive) current?.let { viewModel.backToLive(it) } else viewModel.playback.goLive()
                                     controlFocus = PanelControl.PLAY
                                 }
-                                PanelControl.CC -> {
-                                    captionsOn = viewModel.playback.toggleCaptions()
-                                    toast = if (captionsOn) "Captions on" else if (viewModel.playback.subtitleTracks().isEmpty()) "No captions on this channel" else "Captions off"
-                                }
-                                PanelControl.AUDIO -> openGear("audio")
+                                PanelControl.CC -> openTracks(TrackKind.SUBTITLES)
+                                PanelControl.AUDIO -> openTracks(TrackKind.AUDIO)
                                 PanelControl.SIZE -> openGear("size")
                                 PanelControl.SLEEP -> openGear("sleep")
                                 PanelControl.BELL -> liveBell?.toggle?.invoke()
@@ -2001,25 +2002,12 @@ fun LiveTvPlayerScreen(
                 onDismiss = { dialog = PlayerDialog.NONE; scope.launch { delay(60); runCatching { rootFocus.requestFocus() } } }
             )
         } ?: run { dialog = PlayerDialog.NONE }
-        PlayerDialog.AUDIO -> TrackDialog(
-            title = "Audio",
-            options = viewModel.playback.audioTracks(),
-            allowOff = false,
-            onPick = { option -> option?.let { viewModel.playback.pickAudio(it) }; dialog = PlayerDialog.NONE },
-            onDismiss = { dialog = PlayerDialog.NONE }
-        )
-        PlayerDialog.SUBTITLES -> TrackDialog(
-            title = "Subtitles",
-            options = viewModel.playback.subtitleTracks(),
-            allowOff = true,
-            more = viewModel.playback.moreCaptionTracks(),
-            note = viewModel.playback.captionsNote(),
-            onPick = {
-                viewModel.playback.pickSubtitle(it)
-                captionsOn = viewModel.playback.captionsOn()
-                dialog = PlayerDialog.NONE
-            },
-            onDismiss = { dialog = PlayerDialog.NONE }
+        PlayerDialog.AUDIO, PlayerDialog.SUBTITLES -> LiveTrackBar(
+            start = if (dialog == PlayerDialog.AUDIO) TrackKind.AUDIO else TrackKind.SUBTITLES,
+            playback = viewModel.playback,
+            onSubtitle = { viewModel.playback.pickSubtitle(it) },
+            onDetails = { kind -> openGear(if (kind == TrackKind.AUDIO) "audio" else "subs") },
+            onDismiss = { dialog = PlayerDialog.NONE; scope.launch { delay(60); runCatching { rootFocus.requestFocus() } } }
         )
         PlayerDialog.STREAM_INFO -> viewModel.channelByKey(playback.channelKey)?.let { current ->
             StreamInfoDialog(
@@ -2120,75 +2108,6 @@ fun LiveTvPlayerScreen(
     }
     }
     }
-}
-
-@Composable
-private fun TrackDialog(
-    title: String,
-    options: List<LiveTrackOption>,
-    allowOff: Boolean,
-    /** Extra caption tracks, behind "More caption tracks" (hidden when there are none). */
-    more: List<LiveTrackOption> = emptyList(),
-    /** Shown above the list when it has nothing to pick ("No captions on this channel"). */
-    note: String? = null,
-    onPick: (LiveTrackOption?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val first = remember { FocusRequester() }
-    // Opened already when one of the extra tracks is the one on.
-    var showMore by remember { mutableStateOf(more.any { it.selected }) }
-    LiveDialog(onDismiss = onDismiss, width = 480.dp) {
-        LiveText(title, size = 20.sp, weight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        if (options.isEmpty() && !allowOff) {
-            LiveText("No tracks available", color = NuvioTheme.colors.TextSecondary)
-        }
-        note?.let {
-            LiveText(it, color = NuvioTheme.colors.TextSecondary)
-            Spacer(Modifier.height(8.dp))
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (allowOff) {
-                item {
-                    LiveFocusRow(modifier = Modifier.fillMaxWidth().focusRequester(first), onClick = { onPick(null) }) { f ->
-                        LiveText("Off", color = focusedTextColor(f))
-                    }
-                }
-            }
-            items(options) { o ->
-                val isFirst = !allowOff && o == options.first()
-                LiveFocusRow(
-                    modifier = Modifier.fillMaxWidth().then(if (isFirst) Modifier.focusRequester(first) else Modifier),
-                    selected = o.selected,
-                    onClick = { onPick(o) }
-                ) { f ->
-                    LiveText((if (o.selected) "✓  " else "") + o.label, color = focusedTextColor(f))
-                }
-            }
-            if (more.isNotEmpty()) {
-                item {
-                    LiveFocusRow(modifier = Modifier.fillMaxWidth(), onClick = { showMore = !showMore }) { f ->
-                        LiveText(
-                            (if (showMore) "▾  " else "▸  ") + "More caption tracks",
-                            color = focusedTextColor(f).copy(alpha = 0.85f)
-                        )
-                    }
-                }
-                if (showMore) {
-                    items(more) { o ->
-                        LiveFocusRow(
-                            modifier = Modifier.fillMaxWidth().padding(start = 18.dp),
-                            selected = o.selected,
-                            onClick = { onPick(o) }
-                        ) { f ->
-                            LiveText((if (o.selected) "✓  " else "") + o.label, color = focusedTextColor(f))
-                        }
-                    }
-                }
-            }
-        }
-    }
-    LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
 }
 
 /**

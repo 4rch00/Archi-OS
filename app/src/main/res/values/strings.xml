@@ -4067,4 +4067,5 @@
     <string name="settings_ready_badges_title">Colored badges</string>
     <string name="settings_ready_badges_description">Small pictures for 4K, HDR, sound and service. They come from xperience-app.com.</string>
     <string name="settings_ready_badges_failed">The badges could not be loaded right now.</string>
+    <string name="live_tv_track_original">Original sound</string>
 </resources>
