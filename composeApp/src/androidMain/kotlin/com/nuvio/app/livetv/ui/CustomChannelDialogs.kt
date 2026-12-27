@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,7 +135,7 @@ private fun CustomNameDialog(
     var value by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Channel name") },
+        title = { Text(tr("Channel name")) },
         text = {
             OutlinedTextField(
                 value = value,
@@ -147,7 +148,7 @@ private fun CustomNameDialog(
             TextButton(onClick = { onConfirm(value) }) { Text("OK") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
         },
     )
 }
@@ -190,7 +191,7 @@ internal fun AddToChannelDialog(
                 Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (movie != null) "Add this film to a 24/7 channel" else "Pick seasons to add",
+                    if (movie != null) tr("Add this film to a 24/7 channel") else tr("Pick seasons to add"),
                     fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -216,7 +217,7 @@ internal fun AddToChannelDialog(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("Add to", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Add to"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 90.dp),
@@ -243,8 +244,8 @@ internal fun AddToChannelDialog(
                         onClick = { shuffle = !shuffle },
                     )
                     Text(
-                        if (shuffle) "Every episode once per pass, in a new order each pass."
-                        else "Episodes play in the order shown, starting from centre now.",
+                        if (shuffle) tr("Every episode once per pass, in a new order each pass.")
+                        else tr("Episodes play in the order shown, starting from centre now."),
                         fontSize = 12.sp,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -278,9 +279,9 @@ internal fun AddToChannelDialog(
                             )
                         },
                     ) {
-                        Text("Add · ${entries.size} items · ${formatMinutes(totalMinutes)}")
+                        Text(tr("Add · {0} items · {1}", entries.size, formatMinutes(totalMinutes)))
                     }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
                 }
             }
         }
@@ -303,12 +304,12 @@ internal fun CatalogTitlePickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text("Add a title", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Add a title"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search titles") },
+                    placeholder = { Text(tr("Search titles")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -353,7 +354,7 @@ internal fun EditCustomChannelDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text("Edit channel", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Edit channel"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(12.dp))
                 CheckRow(
                     text = "Shuffle: ${if (shuffle) "On" else "Off"}",
@@ -383,14 +384,14 @@ internal fun EditCustomChannelDialog(
                 ) {
                     items(titles, key = { it.first }) { (parentId, title, count) ->
                         CheckRow(
-                            text = "$title · $count items — Remove",
+                            text = tr("{0} · {1} items — Remove", title, count),
                             onClick = { removedParents = removedParents + parentId },
                         )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                CheckRow(text = "+ Add a title…", onClick = onAddTitle)
-                Text("Saving restarts the channel from the beginning of the new lineup.", fontSize = 12.sp)
+                CheckRow(text = tr("+ Add a title…"), onClick = onAddTitle)
+                Text(tr("Saving restarts the channel from the beginning of the new lineup."), fontSize = 12.sp)
                 if (onRemoveChannel != null) {
                     Spacer(Modifier.height(10.dp))
                     Row(
@@ -400,7 +401,7 @@ internal fun EditCustomChannelDialog(
                             .padding(horizontal = 10.dp, vertical = 9.dp),
                     ) {
                         Text(
-                            "Remove this channel",
+                            tr("Remove this channel"),
                             fontSize = 16.sp,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -420,9 +421,9 @@ internal fun EditCustomChannelDialog(
                             )
                         },
                     ) {
-                        Text("Save")
+                        Text(tr("Save"))
                     }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
                 }
             }
         }

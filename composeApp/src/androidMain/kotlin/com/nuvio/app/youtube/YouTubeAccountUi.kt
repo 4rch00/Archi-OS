@@ -1,5 +1,6 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,7 @@ fun YouTubeSignInDialog(accounts: YouTubeAccountViewModel, account: YouTubeAccou
     val clipboard = LocalClipboardManager.current
     val link = account.activateLink
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val profileName = profileState.activeProfile?.name ?: "this Nuvio One profile"
+    val profileName = profileState.activeProfile?.name ?: tr("this Nuvio One profile")
 
     AlertDialog(
         onDismissRequest = accounts::cancelSignIn,
@@ -92,7 +93,7 @@ fun YouTubeAccountsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 account.linkedAccount?.let { linked ->
                     Text(
-                        "Linked to Nuvio One · ${profileName ?: "this profile"}",
+                        "Linked to Nuvio One · ${profileName ?: tr("this profile")}",
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.7f),
                     )

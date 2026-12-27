@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
@@ -119,7 +120,7 @@ fun RecordingsList(
         }
         item {
             Text(
-                "Room left: ${RecordingStorage.sizeLabel(freeBytes)}",
+                tr("Room left: {0}", RecordingStorage.sizeLabel(freeBytes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalContentColor.current.copy(alpha = 0.55f),
             )
@@ -143,18 +144,18 @@ fun RecordingsList(
                     Column(Modifier.weight(1f)) {
                         Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "Every airing on ${r.channel.name}  \u00B7  " + if (r.keepLast > 0) "keeping the last ${r.keepLast}" else "keeping them all",
+                            tr("Every airing on {0}  ·  ", r.channel.name) + if (r.keepLast > 0) tr("keeping the last {0}", r.keepLast) else tr("keeping them all"),
                             style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.6f),
                         )
                     }
                     TextButton(onClick = { onKeepLast(r, (r.keepLast - 1).coerceAtLeast(0)) }) { Text("\u2212") }
                     TextButton(onClick = { onKeepLast(r, (r.keepLast + 1).coerceAtMost(30)) }) { Text("+") }
-                    TextButton(onClick = { onRemoveSeries(r) }) { Text("Stop") }
+                    TextButton(onClick = { onRemoveSeries(r) }) { Text(tr("Stop")) }
                 }
             }
         }
         if (schedules.isNotEmpty()) {
-            item { SectionTitle("Scheduled") }
+            item { SectionTitle(tr("Scheduled")) }
             items(schedules, key = { it.id }) { s ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(CardBg).padding(12.dp),

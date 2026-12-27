@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,9 +87,9 @@ fun LiveTvSportsHost() {
                 if (best != null && repo.switchesFor(next)) armed = next to best
                 val mins = ((next.startMs - now) / 60_000L).toInt()
                 due = next to when {
-                    mins <= 0 -> "Starting now"
-                    mins == 1 -> "Starting in a minute"
-                    else -> "Starting in $mins minutes"
+                    mins <= 0 -> tr("Starting now")
+                    mins == 1 -> tr("Starting in a minute")
+                    else -> tr("Starting in {0} minutes", mins)
                 }
             }
             // Reminders for games long over are cleared away.
@@ -121,7 +122,7 @@ fun LiveTvSportsHost() {
             title = { Text(heading) },
             text = {
                 Text(
-                    ev.title + (best?.let { "\nOn ${it.name}" } ?: "\nNo channel found for it yet") +
+                    ev.title + (best?.let { "\nOn ${it.name}" } ?: tr("\nNo channel found for it yet")) +
                         (switching?.let { "\nSwitching to ${it.name} a minute before it starts." } ?: ""),
                 )
             },

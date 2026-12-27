@@ -1,5 +1,6 @@
 package com.nuvio.app.features.curio
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListScope
@@ -57,7 +58,7 @@ internal fun LazyListScope.curioSettingsContent(
     }
 
     item(key = "curio_settings_home_rows") {
-        SettingsSection(title = "Home rows", isTablet = isTablet) {
+        SettingsSection(title = tr("Home rows"), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 CurioHomeType.entries.forEachIndexed { index, section ->
                     if (index > 0) SettingsGroupDivider(isTablet = isTablet)
@@ -72,7 +73,7 @@ internal fun LazyListScope.curioSettingsContent(
                         val key = curioRowHomeKey(section, CurioMood.ForYou)
                         SettingsSwitchRow(
                             title = "${section.homeRowTitle()} row",
-                            description = "A row of ${section.homeRowTitle().lowercase()} picks on Home",
+                            description = tr("A row of {0} picks on Home", section.homeRowTitle().lowercase()),
                             checked = key in homeKeys,
                             isTablet = isTablet,
                             onCheckedChange = { setRow(key, it) },
@@ -87,16 +88,16 @@ internal fun LazyListScope.curioSettingsContent(
         SettingsSection(title = "Trailers", isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
-                    title = "Trailers on Curio",
-                    description = "Play a title's trailer while it's focused on the Curio page",
+                    title = tr("Trailers on Curio"),
+                    description = tr("Play a title's trailer while it's focused on the Curio page"),
                     checked = stored.trailers != false,
                     isTablet = isTablet,
                     onCheckedChange = { CurioStateRepository.save(profileId, stored.copy(trailers = it)) },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = "Play trailers muted",
-                    description = "Curio's trailers play without sound",
+                    title = tr("Play trailers muted"),
+                    description = tr("Curio's trailers play without sound"),
                     checked = stored.trailersMuted == true,
                     isTablet = isTablet,
                     onCheckedChange = { CurioStateRepository.save(profileId, stored.copy(trailersMuted = it)) },
@@ -118,7 +119,7 @@ private fun CurioMoodRowsSetting(
     val onCount = CurioMood.entries.count { curioRowHomeKey(section, it) in homeKeys }
     SettingsNavigationRow(
         title = section.homeRowTitle(),
-        description = if (onCount == 0) "No rows on" else "$onCount row${if (onCount == 1) "" else "s"} on",
+        description = if (onCount == 0) tr("No rows on") else "$onCount row${if (onCount == 1) "" else "s"} on",
         isTablet = isTablet,
         onClick = { open = !open },
     )
@@ -127,7 +128,7 @@ private fun CurioMoodRowsSetting(
             val key = curioRowHomeKey(section, mood)
             SettingsSwitchRow(
                 title = mood.homeRowTitle(),
-                description = "A ${section.homeRowTitle().lowercase()} row of ${mood.homeRowTitle().lowercase()} picks on Home",
+                description = tr("A {0} row of {1} picks on Home", section.homeRowTitle().lowercase(), mood.homeRowTitle().lowercase()),
                 checked = key in homeKeys,
                 isTablet = isTablet,
                 horizontalPadding = if (isTablet) 36.dp else 32.dp,

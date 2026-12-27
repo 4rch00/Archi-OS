@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.runtime.Composable
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_ios_hardware_decoder_off
@@ -174,12 +175,12 @@ enum class AndroidLibmpvVideoOutput(
     GpuNext(
         mpvValue = "gpu-next",
         label = "GPU next",
-        description = "Modern libmpv renderer with higher quality processing.",
+        description = tr("Modern libmpv renderer with higher quality processing."),
     ),
     Gpu(
         mpvValue = "gpu",
         label = "GPU",
-        description = "Compatibility renderer for devices that have issues with GPU next.",
+        description = tr("Compatibility renderer for devices that have issues with GPU next."),
     ),
 }
 
@@ -196,12 +197,12 @@ enum class IosVideoOutputPreset(
         description = "More predictable whites and blacks on SDR-style output.",
     ),
     Compatibility(
-        label = "Compatibility",
+        label = tr("Compatibility"),
         description = "Closest to the older iOS MPV behavior.",
     ),
     Custom(
-        label = "Custom",
-        description = "Use your advanced values below.",
+        label = tr("Custom"),
+        description = tr("Use your advanced values below."),
     ),
 }
 

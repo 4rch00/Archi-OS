@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1460,7 +1461,7 @@ private fun ChannelRow(
                 }
                 next?.let {
                     Text(
-                        "Next: ${it.title}", style = MaterialTheme.typography.bodySmall,
+                        tr("Next: {0}", it.title), style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = LocalContentColor.current.copy(alpha = 0.55f),
                         modifier = Modifier.padding(top = 4.dp),

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -439,22 +440,22 @@ internal fun playerContextActions(): List<PlayerControlAction> {
             PlayerControlAction(if (casting) "Casting" else "Cast", open, icon = Icons.Rounded.Cast, active = casting)
         },
         goLive?.let {
-            PlayerControlAction("Go live", it, icon = Icons.Rounded.SkipNext, active = true)
+            PlayerControlAction(tr("Go live"), it, icon = Icons.Rounded.SkipNext, active = true)
         },
         liveTv?.onChannels?.let {
-            PlayerControlAction("Channels", it, icon = Icons.AutoMirrored.Rounded.List)
+            PlayerControlAction(tr("Channels"), it, icon = Icons.AutoMirrored.Rounded.List)
         },
         liveTv?.onRewind?.let {
-            PlayerControlAction("Rewind", it, icon = Icons.Rounded.Replay10)
+            PlayerControlAction(tr("Rewind"), it, icon = Icons.Rounded.Replay10)
         },
         liveTv?.onSleep?.let {
-            PlayerControlAction("Sleep timer", it, icon = Icons.Rounded.Timer)
+            PlayerControlAction(tr("Sleep timer"), it, icon = Icons.Rounded.Timer)
         },
         youTube?.let {
             PlayerControlAction("OneTube", it.onClick, icon = Icons.Rounded.PlayCircle)
         },
         youTube?.onCaptions?.let {
-            PlayerControlAction("Captions", it, icon = Icons.Rounded.ClosedCaption)
+            PlayerControlAction(tr("Captions"), it, icon = Icons.Rounded.ClosedCaption)
         },
         youTube?.onSubscribe?.let {
             PlayerControlAction(
@@ -465,37 +466,37 @@ internal fun playerContextActions(): List<PlayerControlAction> {
         },
         youTube?.onLike?.let {
             PlayerControlAction(
-                if (youTube.liked) "Remove like" else "Like", it,
+                if (youTube.liked) tr("Remove like") else "Like", it,
                 icon = Icons.Rounded.ThumbUp,
                 active = youTube.liked,
             )
         },
         youTube?.onDislike?.let {
             PlayerControlAction(
-                if (youTube.disliked) "Remove dislike" else "Dislike", it,
+                if (youTube.disliked) tr("Remove dislike") else "Dislike", it,
                 icon = Icons.Rounded.ThumbDown,
                 active = youTube.disliked,
             )
         },
         youTube?.onComments?.let {
-            PlayerControlAction("Comments", it, icon = Icons.Rounded.Forum)
+            PlayerControlAction(tr("Comments"), it, icon = Icons.Rounded.Forum)
         },
         youTube?.onLoop?.let {
             PlayerControlAction(
-                if (youTube.looping) "Stop looping" else "Loop this video", it,
+                if (youTube.looping) tr("Stop looping") else tr("Loop this video"), it,
                 icon = if (youTube.looping) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 active = youTube.looping,
             )
         },
         youTube?.onChat?.let {
             PlayerControlAction(
-                if (youTube.chatOn) "Hide live chat" else "Show live chat", it,
+                if (youTube.chatOn) tr("Hide live chat") else tr("Show live chat"), it,
                 icon = Icons.Rounded.Forum,
                 active = youTube.chatOn,
             )
         },
         youTube?.onChannel?.let {
-            PlayerControlAction("Open channel", it, icon = Icons.Rounded.PlayCircle, imageUrl = youTube.channelImage)
+            PlayerControlAction(tr("Open channel"), it, icon = Icons.Rounded.PlayCircle, imageUrl = youTube.channelImage)
         },
     )
 }
@@ -533,22 +534,22 @@ internal fun playerControlActions(
             PlayerControlAction(if (casting) "Casting" else "Cast", open, icon = Icons.Rounded.Cast, active = casting)
         },
         goLive?.let {
-            PlayerControlAction("Go live", it, icon = Icons.Rounded.SkipNext, active = true)
+            PlayerControlAction(tr("Go live"), it, icon = Icons.Rounded.SkipNext, active = true)
         },
         liveTv?.onChannels?.let {
-            PlayerControlAction("Channels", it, icon = Icons.AutoMirrored.Rounded.List)
+            PlayerControlAction(tr("Channels"), it, icon = Icons.AutoMirrored.Rounded.List)
         },
         liveTv?.onRewind?.let {
-            PlayerControlAction("Rewind", it, icon = Icons.Rounded.Replay10)
+            PlayerControlAction(tr("Rewind"), it, icon = Icons.Rounded.Replay10)
         },
         liveTv?.onSleep?.let {
-            PlayerControlAction("Sleep timer", it, icon = Icons.Rounded.Timer)
+            PlayerControlAction(tr("Sleep timer"), it, icon = Icons.Rounded.Timer)
         },
         youTube?.let {
             PlayerControlAction("OneTube", it.onClick, icon = Icons.Rounded.PlayCircle)
         },
         youTube?.onCaptions?.let {
-            PlayerControlAction("Captions", it, icon = Icons.Rounded.ClosedCaption)
+            PlayerControlAction(tr("Captions"), it, icon = Icons.Rounded.ClosedCaption)
         },
         youTube?.onSubscribe?.let {
             PlayerControlAction(
@@ -559,37 +560,37 @@ internal fun playerControlActions(
         },
         youTube?.onLike?.let {
             PlayerControlAction(
-                if (youTube.liked) "Remove like" else "Like", it,
+                if (youTube.liked) tr("Remove like") else "Like", it,
                 icon = Icons.Rounded.ThumbUp,
                 active = youTube.liked,
             )
         },
         youTube?.onDislike?.let {
             PlayerControlAction(
-                if (youTube.disliked) "Remove dislike" else "Dislike", it,
+                if (youTube.disliked) tr("Remove dislike") else "Dislike", it,
                 icon = Icons.Rounded.ThumbDown,
                 active = youTube.disliked,
             )
         },
         youTube?.onComments?.let {
-            PlayerControlAction("Comments", it, icon = Icons.Rounded.Forum)
+            PlayerControlAction(tr("Comments"), it, icon = Icons.Rounded.Forum)
         },
         youTube?.onLoop?.let {
             PlayerControlAction(
-                if (youTube.looping) "Stop looping" else "Loop this video", it,
+                if (youTube.looping) tr("Stop looping") else tr("Loop this video"), it,
                 icon = if (youTube.looping) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 active = youTube.looping,
             )
         },
         youTube?.onChat?.let {
             PlayerControlAction(
-                if (youTube.chatOn) "Hide live chat" else "Show live chat", it,
+                if (youTube.chatOn) tr("Hide live chat") else tr("Show live chat"), it,
                 icon = Icons.Rounded.Forum,
                 active = youTube.chatOn,
             )
         },
         youTube?.onChannel?.let {
-            PlayerControlAction("Open channel", it, icon = Icons.Rounded.PlayCircle, imageUrl = youTube.channelImage)
+            PlayerControlAction(tr("Open channel"), it, icon = Icons.Rounded.PlayCircle, imageUrl = youTube.channelImage)
         },
         onNextEpisodeClick?.let {
             PlayerControlAction(

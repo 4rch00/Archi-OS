@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -250,7 +251,7 @@ fun SportsPage(
                 repo.toggleGameAlerts(ev)
                 android.widget.Toast.makeText(
                     context,
-                    if (was) "Score alerts off for this game" else "Score alerts on for this game",
+                    if (was) tr("Score alerts off for this game") else tr("Score alerts on for this game"),
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
             },
@@ -572,7 +573,7 @@ private fun GameDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(m.channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        listOfNotNull(m.quality, if (m.sure) "good match" else "possible match").joinToString(" · "),
+                                        listOfNotNull(m.quality, if (m.sure) tr("good match") else tr("possible match")).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = LocalContentColor.current.copy(alpha = 0.6f),
                                     )
@@ -589,7 +590,7 @@ private fun GameDialog(
         dismissButton = {
             Row {
                 TextButton(onClick = onDetails) { Text(stringResource(Res.string.settings_meta_details)) }
-                if (ev.state == GameState.PRE) TextButton(onClick = onRemind) { Text(if (reminded) "Remove reminder" else "Remind me") }
+                if (ev.state == GameState.PRE) TextButton(onClick = onRemind) { Text(if (reminded) tr("Remove reminder") else tr("Remind me")) }
                 TextButton(onClick = onFix) { Text(stringResource(Res.string.live_tv_ui_wrong_channel)) }
             }
         },

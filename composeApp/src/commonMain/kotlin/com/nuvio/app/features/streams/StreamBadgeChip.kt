@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -36,7 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val STREAM_SIZE_PLACEHOLDER = "\uE000"
 
 internal val LocalStreamSizeLabelFormat = staticCompositionLocalOf<(String) -> String> {
-    { sizeLabel -> "SIZE $sizeLabel" }
+    { sizeLabel -> tr("SIZE {0}", sizeLabel) }
 }
 
 @Composable

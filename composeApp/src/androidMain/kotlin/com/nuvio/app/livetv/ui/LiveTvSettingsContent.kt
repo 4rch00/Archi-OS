@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -244,12 +245,12 @@ fun LiveTvSettingsContent() {
                 customChannels.forEach { def ->
                     ActionLine(
                         title = def.name,
-                        detail = "Custom 24/7 channel · ${def.entries.size} items · ${if (def.shuffle) "Shuffle" else "In order"}",
+                        detail = "Custom 24/7 channel · ${def.entries.size} items · ${if (def.shuffle) "Shuffle" else tr("In order")}",
                     ) { editChannel = def }
                 }
                 ActionLine(
-                    title = "+ New custom channel",
-                    detail = "Build a channel from shows and films",
+                    title = tr("+ New custom channel"),
+                    detail = tr("Build a channel from shows and films"),
                 ) { catalogTargetId = null; showCatalog = true }
             }
             if (showCatalog) {
@@ -297,13 +298,13 @@ fun LiveTvSettingsContent() {
             removeCustomDef?.let { def ->
                 AlertDialog(
                     onDismissRequest = { removeCustomDef = null },
-                    title = { Text("Remove this 24/7 channel?") },
-                    text = { Text("\"${def.name}\" will be taken out of Live TV. Its recordings stay.") },
+                    title = { Text(tr("Remove this 24/7 channel?")) },
+                    text = { Text(tr("\"{0}\" will be taken out of Live TV. Its recordings stay.", def.name)) },
                     confirmButton = {
                         TextButton(onClick = {
                             removeCustomDef = null
                             scope.launch { live.repository.removeCustomChannel(def.id); customRefreshTick++ }
-                        }) { Text("Remove") }
+                        }) { Text(tr("Remove")) }
                     },
                     dismissButton = {
                         TextButton(onClick = { removeCustomDef = null }) {
@@ -325,7 +326,7 @@ fun LiveTvSettingsContent() {
                 onPlus = { change { it.copy(epgPastHours = (it.epgPastHours + 12).coerceAtMost(7 * 24)) } })
             ChoiceRow(
                 stringResource(Res.string.live_tv_ui_guide_size),
-                when (settings.guideSize) { stringResource(Res.string.live_tv_ui_compact) -> "Compact"; stringResource(Res.string.live_tv_ui_large) -> "Large"; stringResource(Res.string.live_tv_ui_xlarge) -> "Extra large"; else -> "Standard" },
+                when (settings.guideSize) { stringResource(Res.string.live_tv_ui_compact) -> "Compact"; stringResource(Res.string.live_tv_ui_large) -> "Large"; stringResource(Res.string.live_tv_ui_xlarge) -> tr("Extra large"); else -> "Standard" },
                 listOf("Compact" to stringResource(Res.string.live_tv_ui_compact), "Standard" to "STANDARD", "Large" to stringResource(Res.string.live_tv_ui_large), "Extra large" to stringResource(Res.string.live_tv_ui_xlarge)),
             ) { v -> change { it.copy(guideSize = v) } }
             SwitchRow(stringResource(Res.string.live_tv_ui_show_start_and_end_times), "Both times under each show, in taller rows.", settings.showProgramTimes) { v -> change { it.copy(showProgramTimes = v) } }
@@ -424,7 +425,7 @@ fun LiveTvSettingsContent() {
             ChoiceRow(
                 stringResource(Res.string.live_tv_ui_save_recordings_to),
                 storage.firstOrNull { it.id == settings.recordingStorage }?.label ?: stringResource(Res.string.live_tv_ui_this_device),
-                storage.map { (if (it.isSmb) it.label else "${it.label}  (${com.nuvio.app.livetv.record.RecordingStorage.sizeLabel(it.freeBytes)} free)") to it.id },
+                storage.map { (if (it.isSmb) it.label else tr("{0}  ({1} free)", it.label, com.nuvio.app.livetv.record.RecordingStorage.sizeLabel(it.freeBytes))) to it.id },
             ) { v -> change { it.copy(recordingStorage = v) } }
             SwitchRow(
                 stringResource(Res.string.live_tv_ui_save_recordings_to_smb),
@@ -824,13 +825,13 @@ private fun SmbConfigDialog(
                                     .collect { state ->
                                         foundComputers = state.found.map { it.host }
                                         findResult = when {
-                                            state.noNetwork -> "This phone isn't on Wi-Fi or Ethernet"
+                                            state.noNetwork -> tr("This phone isn't on Wi-Fi or Ethernet")
                                             state.found.isNotEmpty() ->
-                                                "${state.found.size} found so far"
-                                            state.searching -> "Looking for computers on your network…"
+                                                tr("{0} found so far", state.found.size)
+                                            state.searching -> tr("Looking for computers on your network…")
                                             state.vpnInTheWay ->
-                                                "A VPN is carrying the app's connections; only devices that announce themselves were found"
-                                            else -> "No computers found. Type the address instead."
+                                                tr("A VPN is carrying the app's connections; only devices that announce themselves were found")
+                                            else -> tr("No computers found. Type the address instead.")
                                         }
                                         if (!state.searching) finding = false
                                     }
@@ -1045,7 +1046,7 @@ private fun AccountSyncSection(live: LiveTv) {
         return
     }
     Text(
-        "Signed in as ${state.email ?: "your Nuvio account"}.",
+        "Signed in as ${state.email ?: tr("your Nuvio account")}.",
         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
     )
     SwitchRow(
@@ -1325,7 +1326,7 @@ private fun GroupTagsDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(tag.label, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "${tag.channelCount} channels · ${tag.groupCount} groups",
+                                        tr("{0} channels · {1} groups", tag.channelCount, tag.groupCount),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = LocalContentColor.current.copy(alpha = 0.7f),
                                     )

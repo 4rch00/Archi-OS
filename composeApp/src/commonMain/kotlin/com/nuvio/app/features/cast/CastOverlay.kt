@@ -1,5 +1,6 @@
 package com.nuvio.app.features.cast
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,7 @@ fun CastOverlay(ui: CastUi, title: String, live: Boolean, onChangeSource: (() ->
     Box(modifier.fillMaxSize().background(Color(0xF2000000)), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Rounded.Cast, null, tint = Color.White, modifier = Modifier.size(44.dp))
-            Text("Casting to ${ui.deviceName}", color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(tr("Casting to {0}", ui.deviceName), color = Color.White, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(title, color = Color(0xFFB0B0B8), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             ui.message?.let { Text(it, color = Color(0xFFFFB74D), textAlign = TextAlign.Center) }
             ui.note?.let { Text(it, color = Color(0xFFFFB74D), textAlign = TextAlign.Center, style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
@@ -68,7 +69,7 @@ fun CastOverlay(ui: CastUi, title: String, live: Boolean, onChangeSource: (() ->
                 )
             }
             if (ui.audioTracks.size > 1) {
-                Text("Sound", color = Color(0xFFB0B0B8), style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
+                Text(tr("Sound"), color = Color(0xFFB0B0B8), style = androidx.compose.material3.MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     ui.audioTracks.take(4).forEach { (id, name) ->
                         TextButton(onClick = { CastHost.selectAudio?.invoke(id) }) {
@@ -77,8 +78,8 @@ fun CastOverlay(ui: CastUi, title: String, live: Boolean, onChangeSource: (() ->
                     }
                 }
             }
-            if (onChangeSource != null) TextButton(onClick = onChangeSource) { Text("No sound? Choose another source", color = Color(0xFFFFB74D)) }
-            TextButton(onClick = { CastHost.stop?.invoke() }) { Text("Stop casting") }
+            if (onChangeSource != null) TextButton(onClick = onChangeSource) { Text(tr("No sound? Choose another source"), color = Color(0xFFFFB74D)) }
+            TextButton(onClick = { CastHost.stop?.invoke() }) { Text(tr("Stop casting")) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -243,7 +244,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 searchOpen = !searchOpen
                 if (!searchOpen) { query = ""; focusManager.clearFocus() }
             }) {
-                Icon(Icons.Filled.Search, contentDescription = if (searchOpen) "Hide search" else stringResource(Res.string.youtube_ui_search_youtube))
+                Icon(Icons.Filled.Search, contentDescription = if (searchOpen) tr("Hide search") else stringResource(Res.string.youtube_ui_search_youtube))
             }
             IconButton(onClick = { showSettings = true }) {
                 Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.compose_settings_page_root))

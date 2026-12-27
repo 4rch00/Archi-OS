@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -139,7 +140,7 @@ internal fun PlaybackInfoModal(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Close",
+                                    contentDescription = tr("Close"),
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -156,7 +157,7 @@ internal fun PlaybackInfoModal(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "No playback information available yet.",
+                                    text = tr("No playback information available yet."),
                                     color = Color.White.copy(alpha = 0.55f),
                                     fontSize = 15.sp,
                                     textAlign = TextAlign.Center,
@@ -188,14 +189,14 @@ private fun PlaybackInfoContent(
 ) {
     Column(modifier = modifier) {
         selectedQualityVariant?.let { variant ->
-            SectionHeader(title = "Selected Quality")
+            SectionHeader(title = tr("Selected Quality"))
 
             val qualityLabel = if (selectedQualityIsAuto) {
                 "Auto (${variant.qualityName})"
             } else {
                 variant.qualityName
             }
-            InfoRow(label = "Requested Quality", value = qualityLabel)
+            InfoRow(label = tr("Requested Quality"), value = qualityLabel)
 
             val declaredResolution = playerQualityNameForResolution(
                 width = variant.width,
@@ -203,29 +204,29 @@ private fun PlaybackInfoContent(
                 forButton = false,
             )
             if (!declaredResolution.isNullOrBlank()) {
-                InfoRow(label = "Declared Resolution", value = declaredResolution)
+                InfoRow(label = tr("Declared Resolution"), value = declaredResolution)
             }
 
             val declaredBitrate = variant.bandwidth?.takeIf { it > 0L }?.formatPlaybackBitrate()
             if (!declaredBitrate.isNullOrBlank()) {
-                InfoRow(label = "Declared Bitrate", value = declaredBitrate)
+                InfoRow(label = tr("Declared Bitrate"), value = declaredBitrate)
             }
 
             if (variant.codecs.isNotBlank()) {
-                InfoRow(label = "Declared Codecs", value = variant.codecs)
+                InfoRow(label = tr("Declared Codecs"), value = variant.codecs)
             }
         }
 
         val playbackInfo = parsed ?: return@Column
         val engine = playbackInfo.stringValue("engine")
         if (engine.isNotBlank()) {
-            SectionHeader(title = "Playback Engine")
-            InfoRow(label = "Engine", value = engine)
+            SectionHeader(title = tr("Playback Engine"))
+            InfoRow(label = tr("Engine"), value = engine)
         }
 
         val videoCodec = playbackInfo.stringValue("videoCodec")
         if (videoCodec.isNotBlank()) {
-            SectionHeader(title = "Video Stream")
+            SectionHeader(title = tr("Video Stream"))
 
             val codecProfile = playbackInfo.stringValue("codecProfile")
             val videoFormat = if (codecProfile.isNotBlank()) "$videoCodec ($codecProfile)" else videoCodec
@@ -234,22 +235,22 @@ private fun PlaybackInfoContent(
             val width = playbackInfo.intValue("videoWidth")
             val height = playbackInfo.intValue("videoHeight")
             if (width > 0 && height > 0) {
-                InfoRow(label = "Resolution", value = "${width}x${height}")
+                InfoRow(label = tr("Resolution"), value = "${width}x${height}")
             }
 
             val fps = playbackInfo.doubleValue("fps")
             if (fps > 0.0) {
-                InfoRow(label = "Frame Rate", value = "${fps.formatPlaybackNumber()} fps")
+                InfoRow(label = tr("Frame Rate"), value = "${fps.formatPlaybackNumber()} fps")
             }
 
             val videoDecoder = playbackInfo.stringValue("videoDecoder")
             if (videoDecoder.isNotBlank()) {
-                InfoRow(label = "Decoder", value = videoDecoder)
+                InfoRow(label = tr("Decoder"), value = videoDecoder)
             }
 
             val hwdecCurrent = playbackInfo.stringValue("hwdecCurrent")
             if (hwdecCurrent.isNotBlank()) {
-                InfoRow(label = "Hardware Decoder", value = hwdecCurrent)
+                InfoRow(label = tr("Hardware Decoder"), value = hwdecCurrent)
             }
 
             val hdrFormat = playbackInfo.stringValue("hdrFormat")
@@ -261,7 +262,7 @@ private fun PlaybackInfoContent(
                 "sdr" -> "SDR"
                 else -> "Unknown"
             }
-            InfoRow(label = "Dynamic Range", value = hdrLabel)
+            InfoRow(label = tr("Dynamic Range"), value = hdrLabel)
 
             if (hdrFormat == "dolby_vision") {
                 val dvProfile = playbackInfo.stringValue("dvProfile")
@@ -273,23 +274,23 @@ private fun PlaybackInfoContent(
                     dvLower != "0" &&
                     dvLower != "false"
                 ) {
-                    InfoRow(label = "Dolby Vision Profile", value = dvProfile)
+                    InfoRow(label = tr("Dolby Vision Profile"), value = dvProfile)
                 }
             }
 
             val primaries = playbackInfo.stringValue("primaries")
             if (primaries.isNotBlank()) {
-                InfoRow(label = "Color Primaries", value = primaries)
+                InfoRow(label = tr("Color Primaries"), value = primaries)
             }
 
             val gamma = playbackInfo.stringValue("gamma")
             if (gamma.isNotBlank()) {
-                InfoRow(label = "Transfer Function", value = gamma)
+                InfoRow(label = tr("Transfer Function"), value = gamma)
             }
 
             val pixelFormat = playbackInfo.stringValue("pixelFormat")
             if (pixelFormat.isNotBlank()) {
-                InfoRow(label = "Pixel Format", value = pixelFormat)
+                InfoRow(label = tr("Pixel Format"), value = pixelFormat)
             }
 
             val videoBitrateKbps = playbackInfo.intValue("videoBitrateKbps")
@@ -300,24 +301,24 @@ private fun PlaybackInfoContent(
 
         val audioCodec = playbackInfo.stringValue("audioCodec")
         if (audioCodec.isNotBlank()) {
-            SectionHeader(title = "Audio Stream")
+            SectionHeader(title = tr("Audio Stream"))
             InfoRow(label = "Codec", value = audioCodec)
 
             val audioDecoder = playbackInfo.stringValue("audioDecoder")
             if (audioDecoder.isNotBlank()) {
-                InfoRow(label = "Decoder", value = audioDecoder)
+                InfoRow(label = tr("Decoder"), value = audioDecoder)
             }
 
             val audioChannels = playbackInfo.stringValue("audioChannels")
             if (audioChannels.isNotBlank() && audioChannels != "0") {
                 val channelsLabel = when (audioChannels) {
-                    "1" -> "Mono (1ch)"
-                    "2" -> "Stereo (2ch)"
-                    "6" -> "Surround (5.1ch)"
-                    "8" -> "Surround (7.1ch)"
+                    "1" -> tr("Mono (1ch)")
+                    "2" -> tr("Stereo (2ch)")
+                    "6" -> tr("Surround (5.1ch)")
+                    "8" -> tr("Surround (7.1ch)")
                     else -> "$audioChannels channels"
                 }
-                InfoRow(label = "Channels", value = channelsLabel)
+                InfoRow(label = tr("Channels"), value = channelsLabel)
             }
 
             val audioSampleRate = playbackInfo.stringValue("audioSampleRate")
@@ -326,12 +327,12 @@ private fun PlaybackInfoContent(
                     val rate = audioSampleRate.toIntOrNull() ?: audioSampleRate.toDouble().toInt()
                     if (rate >= 1000) "${rate / 1000} kHz" else "$rate Hz"
                 }.getOrDefault("$audioSampleRate Hz")
-                InfoRow(label = "Sample Rate", value = rateLabel)
+                InfoRow(label = tr("Sample Rate"), value = rateLabel)
             }
 
             val audioLang = playbackInfo.stringValue("audioLang")
             if (audioLang.isNotBlank()) {
-                InfoRow(label = "Language", value = audioLang)
+                InfoRow(label = tr("Language"), value = audioLang)
             }
 
             val audioBitrateKbps = playbackInfo.intValue("audioBitrateKbps")

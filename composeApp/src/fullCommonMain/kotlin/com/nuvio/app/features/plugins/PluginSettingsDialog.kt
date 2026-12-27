@@ -1,5 +1,6 @@
 package com.nuvio.app.features.plugins
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +42,7 @@ fun PluginSettingsDialog(
 
     DialogSurface(
         onDismissRequest = onDismiss,
-        title = "$scraperName Settings",
+        title = tr("{0} Settings", scraperName),
     ) {
         Column(
             modifier = Modifier
@@ -179,11 +180,11 @@ fun PluginSettingsDialog(
 
         DialogButtons {
             DialogButton(
-                text = "Cancel",
+                text = tr("Cancel"),
                 onClick = onDismiss,
             )
             DialogButton(
-                text = "Save",
+                text = tr("Save"),
                 onClick = {
                     val result = JsonObject(currentSettings.toMap())
                     PluginStorage.saveScraperSettings(scraperId, result.toString())

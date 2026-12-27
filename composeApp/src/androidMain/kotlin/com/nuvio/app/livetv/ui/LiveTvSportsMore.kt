@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,10 +80,10 @@ internal fun MySportsList(repo: SportsRepository, clock: SimpleDateFormat, hideS
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (follows.isEmpty) stringResource(Res.string.live_tv_ui_follow_teams_and_leagues_to_see_them_here) else "${follows.teams.size} teams, ${follows.leagues.size} leagues",
+                if (follows.isEmpty) stringResource(Res.string.live_tv_ui_follow_teams_and_leagues_to_see_them_here) else tr("{0} teams, {1} leagues", follows.teams.size, follows.leagues.size),
                 style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.6f), modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onPick) { Text(if (follows.isEmpty) "Pick teams" else stringResource(Res.string.action_edit)) }
+            TextButton(onClick = onPick) { Text(if (follows.isEmpty) tr("Pick teams") else stringResource(Res.string.action_edit)) }
         }
         if (page.rows.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -155,7 +156,7 @@ internal fun PickTeamsDialog(repo: SportsRepository, onFollowed: () -> Unit = {}
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(league?.name ?: "Pick a league") },
+        title = { Text(league?.name ?: tr("Pick a league")) },
         text = {
             val l = league
             if (l == null) {
@@ -379,7 +380,7 @@ internal fun FixChannelDialog(repo: SportsRepository, ev: SportsEvent, onDone: (
     val c = chosen
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (c == null) "Which channel is showing it?" else c.name, maxLines = 2) },
+        title = { Text(if (c == null) tr("Which channel is showing it?") else c.name, maxLines = 2) },
         text = {
             if (c == null) {
                 Column {

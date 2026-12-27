@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -106,7 +107,7 @@ internal fun PlayerQualityPanel(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Quality",
+                                text = tr("Quality"),
                                 color = tokens.colors.textPrimary,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
@@ -143,10 +144,10 @@ internal fun PlayerQualityPanel(
                                 ) {
                                     val currentQualityTitle = currentResolutionLabel
                                         ?.takeIf { it.isNotBlank() }
-                                        ?: "Current quality"
+                                        ?: tr("Current quality")
                                     QualityOptionRow(
                                         title = currentQualityTitle,
-                                        subtitle = "Currently playing",
+                                        subtitle = tr("Currently playing"),
                                         isSelected = true,
                                         hasWarning = false,
                                         enabled = false,
@@ -154,7 +155,7 @@ internal fun PlayerQualityPanel(
                                     )
                                     Text(
                                         text = state.errorMessage
-                                            ?: "This stream does not expose selectable quality variants.",
+                                            ?: tr("This stream does not expose selectable quality variants."),
                                         color = tokens.colors.textMuted,
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
@@ -172,7 +173,7 @@ internal fun PlayerQualityPanel(
                                     item(key = "auto") {
                                         QualityOptionRow(
                                             title = state.labelFor(null)?.let { "Auto ($it)" } ?: "Auto",
-                                            subtitle = "Recommended compatible quality",
+                                            subtitle = tr("Recommended compatible quality"),
                                             isSelected = selectedQualityId == null,
                                             hasWarning = false,
                                             onClick = { onQualitySelected(null) },
@@ -243,7 +244,7 @@ private fun QualityOptionRow(
         if (isSelected) {
             Spacer(modifier = Modifier.width(NuvioTokens.Space.s10))
             Text(
-                text = "Selected",
+                text = tr("Selected"),
                 color = tokens.colors.accent,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,

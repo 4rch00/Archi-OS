@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -879,7 +880,7 @@ private fun seriesChannelAction(
 /** The "Add to Calendar" bell for a show (Live TV's Calendar). */
 @Composable
 private fun calendarBellAction(bell: com.nuvio.app.features.livetv.LiveTvBell) = DetailSecondaryAction(
-    label = if (bell.on) "On your Calendar" else "Add to Calendar",
+    label = if (bell.on) tr("On your Calendar") else tr("Add to Calendar"),
     icon = if (bell.on) Icons.Default.NotificationsActive else Icons.Default.Notifications,
     isActive = bell.on,
     onClick = bell.toggle,

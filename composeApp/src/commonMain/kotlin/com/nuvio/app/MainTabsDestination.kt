@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -457,7 +458,7 @@ internal fun mainFloatingNavigationItems(
                 selected = highlightedTab == AppScreenTab.Music,
                 onClick = { onTabSelected(AppScreenTab.Music) },
                 icon = Icons.Filled.LibraryMusic,
-                label = "Music",
+                label = tr("Music"),
             ),
         )
     }
@@ -870,7 +871,7 @@ internal fun MainClassicNavigationBar(
                 selected = highlightedTab == AppScreenTab.Music,
                 onClick = { onTabSelected(AppScreenTab.Music) },
                 icon = Icons.Filled.LibraryMusic,
-                contentDescription = "Music",
+                contentDescription = tr("Music"),
             )
         }
         if (AppScreenTab.LiveTv in barTabs) {

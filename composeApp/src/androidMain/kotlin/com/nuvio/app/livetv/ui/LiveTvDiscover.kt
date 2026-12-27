@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -143,7 +144,7 @@ fun LiveTvSearchSection(query: String, onPlay: (LiveTvPlayRequest) -> Unit) {
     openedVod?.let { OnDemandDetails(live.onDemand, it, onPlay = { r -> onPlay(r) }, onDismiss = { openedVod = null }) }
     if (movies.isNotEmpty()) {
         Column(Modifier.padding(bottom = 12.dp)) {
-            Text("On Demand", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+            Text(tr("On Demand"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(movies, key = { it.uid }) { m ->
                     Tile(m.name, listOfNotNull(m.year?.toString(), if (m.kind == VodKind.SERIES) "Series" else null).joinToString("  ·  ").ifBlank { null }, m.icon) { openedVod = m }
@@ -173,7 +174,7 @@ fun LiveTvHomeRow(onPlay: (LiveTvPlayRequest) -> Unit) {
         Text(stringResource(Res.string.live_tv_ui_continue_watching_u00b7_on_demand), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(resume, key = { it.key }) { e ->
-                val left = if (e.durationMs > 0) "${((e.durationMs - e.positionMs) / 60_000L).coerceAtLeast(1)} min left" else null
+                val left = if (e.durationMs > 0) tr("{0} min left", ((e.durationMs - e.positionMs) / 60_000L).coerceAtLeast(1)) else null
                 Tile(e.title, left, e.poster) {
                     onPlay(LiveTvPlayRequest(url = e.url, title = e.title, poster = e.poster, channelKey = e.key, headers = e.headers, startPositionMs = e.positionMs))
                 }

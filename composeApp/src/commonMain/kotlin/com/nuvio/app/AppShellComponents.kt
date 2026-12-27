@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -376,13 +377,13 @@ internal fun TabletFloatingTopBar(
                 )
                 if (com.nuvio.app.features.music.MusicHost.available && sections.music) {
                     TabletTopPillItem(
-                        label = "Music",
+                        label = tr("Music"),
                         selected = selectedTab == AppScreenTab.Music,
                         onClick = { onTabSelected(AppScreenTab.Music) },
                         icon = {
                             Icon(
                                 imageVector = Icons.Filled.LibraryMusic,
-                                contentDescription = "Music",
+                                contentDescription = tr("Music"),
                                 modifier = Modifier.size(18.dp),
                                 tint = if (selectedTab == AppScreenTab.Music) {
                                     MaterialTheme.colorScheme.onPrimaryContainer

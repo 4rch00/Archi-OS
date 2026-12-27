@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,7 +96,7 @@ internal fun NowNextHero(
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(
-                        "NOW · " + channel.name.uppercase(),
+                        tr("NOW · ") + channel.name.uppercase(),
                         color = Color(0xFFFFB4B2),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -148,7 +149,7 @@ internal fun NowNextHero(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 HeroAction(
-                    label = if (favorite) "★ Favorites" else "☆ Favorites",
+                    label = if (favorite) tr("★ Favorites") else tr("☆ Favorites"),
                     selected = favorite,
                     onClick = onFavorite,
                 )

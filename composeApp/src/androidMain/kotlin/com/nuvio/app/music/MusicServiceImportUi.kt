@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.core.i18n.tr
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -67,7 +68,7 @@ internal fun MusicServicePickerSheet(
         result.onSuccess { list ->
             playlists = list
             selected = list.filter { !it.library }.mapTo(HashSet()) { it.id }
-        }.onFailure { error = it.message ?: "Couldn't read the library." }
+        }.onFailure { error = it.message ?: tr("Couldn't read the library.") }
         loading = false
     }
 

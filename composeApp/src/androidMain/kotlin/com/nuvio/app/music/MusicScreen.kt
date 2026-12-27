@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1701,7 +1702,7 @@ private fun MusicBrand(modifier: Modifier = Modifier, compact: Boolean = false) 
         )
         Spacer(Modifier.width(if (compact) 7.dp else 9.dp))
         Text(
-            text = "Nuvio One Music",
+            text = tr("Nuvio One Music"),
             color = MusicPalette.text,
             fontSize = if (compact) 12.5.sp else 13.sp,
             fontWeight = FontWeight.Bold,

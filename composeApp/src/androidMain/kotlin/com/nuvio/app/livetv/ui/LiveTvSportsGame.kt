@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -595,7 +596,7 @@ private fun statusLabel(ev: SportsEvent): String = when (ev.state) {
 }
 
 private fun statusLine(ev: SportsEvent): String = when (ev.state) {
-    GameState.LIVE -> "In progress"
+    GameState.LIVE -> tr("In progress")
     GameState.POST -> "FT · " + SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault()).format(Date(ev.startMs))
     GameState.OFF -> ev.status ?: "Postponed"
     GameState.PRE -> if (ev.hasTime) SimpleDateFormat("EEE d MMM, h:mm a", java.util.Locale.getDefault()).format(Date(ev.startMs)) else kotlinx.coroutines.runBlocking { getString(Res.string.library_calendar_today) }

@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,7 +69,7 @@ internal fun PlaylistPickerDialog(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     PickerRow(
                         title = stringResource(Res.string.live_tv_ui_all_playlists),
-                        subtitle = channelCounts.values.sum().let { if (it == 1) "1 channel" else "$it channels" },
+                        subtitle = channelCounts.values.sum().let { if (it == 1) tr("1 channel") else "$it channels" },
                         selected = selected == null,
                         onClick = { onSelect(null) },
                     )

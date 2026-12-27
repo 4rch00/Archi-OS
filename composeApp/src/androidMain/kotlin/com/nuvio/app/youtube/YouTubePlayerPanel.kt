@@ -1,5 +1,6 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -192,7 +193,7 @@ private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onPlaylists: 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Action(
-                label = if (info?.likeCount != null) "Like  ${info.likeCount}" else stringResource(Res.string.music_ui_like),
+                label = if (info?.likeCount != null) tr("Like  {0}", info.likeCount) else stringResource(Res.string.music_ui_like),
                 highlighted = info?.liked == true,
                 modifier = Modifier.weight(1f),
                 onClick = vm::toggleLike,

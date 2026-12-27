@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -107,7 +108,7 @@ fun LiveTvPlayerExtras(channelKey: String) {
         val left = ((LiveTvSleep.endsAt - now) / 60_000L).toInt() + 1
         Box(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), contentAlignment = Alignment.TopStart) {
             Text(
-                "Sleep in $left min",
+                tr("Sleep in {0} min", left),
                 color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp,
                 modifier = Modifier.background(Color(0x66000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
             )
@@ -121,7 +122,7 @@ fun LiveTvPlayerExtras(channelKey: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     listOf(15, 30, 45, 60, 90, 120).forEach { m ->
                         Text(
-                            "Stop after $m minutes",
+                            tr("Stop after {0} minutes", m),
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.fillMaxWidth()
                                 .clickable { LiveTvSleep.endsAt = System.currentTimeMillis() + m * 60_000L; LiveTvSleep.asking = false }

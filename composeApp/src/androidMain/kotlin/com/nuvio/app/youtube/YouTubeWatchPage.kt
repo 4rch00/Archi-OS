@@ -1,5 +1,6 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.core.i18n.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -2077,7 +2078,7 @@ private fun WatchPlayerSurface(
                             )
                         }
                         TextButton(onClick = { com.nuvio.app.features.cast.CastHost.stop?.invoke() }) {
-                            Text("Stop casting", color = Color(0xFFFF6B6B))
+                            Text(tr("Stop casting"), color = Color(0xFFFF6B6B))
                         }
                     }
                 }
@@ -2119,7 +2120,7 @@ private fun WatchPlayerSurface(
                             val format = group.getTrackFormat(trackIndex)
                             val label = format.label?.takeIf { it.isNotBlank() }
                                 ?: format.language?.takeIf { it.isNotBlank() }
-                                ?: "Track ${trackIndex + 1}"
+                                ?: tr("Track {0}", trackIndex + 1)
                             val isSelected = selectedSub == (groupIndex to trackIndex)
                             TextButton(onClick = {
                                 holder.player?.let { active ->

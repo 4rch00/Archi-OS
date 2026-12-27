@@ -1,5 +1,6 @@
 package com.nuvio.app.music
 
+import com.nuvio.app.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -1625,8 +1626,8 @@ private fun MusicDetailHeader(
                                             stringResource(Res.string.music_ui_preparing)
                                         }
                                     }
-                                    downloadedCount > 0 -> "Download rest"
-                                    else -> "Download all"
+                                    downloadedCount > 0 -> tr("Download rest")
+                                    else -> tr("Download all")
                                 },
                                 color = when {
                                     downloadFocused -> MusicPalette.background

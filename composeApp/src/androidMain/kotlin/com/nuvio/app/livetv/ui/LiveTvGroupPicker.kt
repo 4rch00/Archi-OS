@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,7 +93,7 @@ internal fun GroupPickerDialog(
                                 )
                                 if (choice.count > 0) {
                                     Text(
-                                        if (choice.count == 1) "1 channel" else "${choice.count} channels",
+                                        if (choice.count == 1) tr("1 channel") else "${choice.count} channels",
                                         maxLines = 1,
                                         color = Color(0xFF9B9BA7),
                                         style = MaterialTheme.typography.bodySmall,

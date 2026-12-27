@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -186,12 +187,12 @@ fun OnDemandPage(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (status.loading) CircularProgressIndicator()
                     Text(
-                        status.message ?: "No movies or series yet.",
+                        status.message ?: tr("No movies or series yet."),
                         style = textAlignmentCentre(),
                         color = LocalContentColor.current.copy(alpha = 0.75f),
                     )
                     Text(
-                        "Add an Xtream login in Sources. Its movies and series are imported automatically.",
+                        tr("Add an Xtream login in Sources. Its movies and series are imported automatically."),
                         style = MaterialTheme.typography.bodySmall,
                         color = LocalContentColor.current.copy(alpha = 0.55f),
                     )
@@ -387,7 +388,7 @@ fun OnDemandPage(
             if (loading && items.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.Center))
             if (!loading && items.isEmpty()) {
                 Text(
-                    if (query.isNotBlank()) "Nothing matches." else "Nothing in this category.",
+                    if (query.isNotBlank()) tr("Nothing matches.") else tr("Nothing in this category."),
                     modifier = Modifier.align(Alignment.Center),
                     color = LocalContentColor.current.copy(alpha = 0.6f),
                 )
@@ -432,7 +433,7 @@ fun OnDemandPage(
                         if (isLocked) onLockCategory(c.uid, false)
                         else if (pin.length < 4) setPinFor = c else onLockCategory(c.uid, true)
                         categoryActions = null
-                    }) { Text(if (isLocked) "Remove lock" else "Lock") }
+                    }) { Text(if (isLocked) tr("Remove lock") else "Lock") }
                     TextButton(onClick = { categoryActions = null }) { Text(stringResource(Res.string.action_cancel)) }
                 }
             },
@@ -733,7 +734,7 @@ internal fun OnDemandDetails(repo: OnDemandRepository, item: VodItem, onPlay: (L
                 if (item.kind == VodKind.SERIES && episodes.isNotEmpty()) {
                     val seasons = episodes.map { it.season }.distinct()
                     LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(seasons) { s -> Chip("Season $s", season == s) { season = s } }
+                        items(seasons) { s -> Chip(tr("Season {0}", s), season == s) { season = s } }
                     }
                     LazyColumn(Modifier.height(240.dp).padding(top = 6.dp)) {
                         items(episodes.filter { it.season == season }, key = { it.id }) { ep ->
@@ -757,7 +758,7 @@ internal fun OnDemandDetails(repo: OnDemandRepository, item: VodItem, onPlay: (L
                         if (copies.size > 1) versions = copies
                         else repo.movieUrl(item)?.let { play(it, title, info?.cover) }
                     }
-                }) { Text(if (item.copies > 1) "Play (${item.copies} versions)" else stringResource(Res.string.action_play)) }
+                }) { Text(if (item.copies > 1) tr("Play ({0} versions)", item.copies) else stringResource(Res.string.action_play)) }
             } else {
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) }
             }

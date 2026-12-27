@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.home.MetaPreview
 import androidx.compose.animation.AnimatedVisibility
@@ -214,7 +215,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 )
                 PlayerQualitySelectionState(
                     sourceUrl = resolvingSourceUrl,
-                    errorMessage = error.message ?: "Unable to inspect HLS quality variants.",
+                    errorMessage = error.message ?: tr("Unable to inspect HLS quality variants."),
                 )
             }
 

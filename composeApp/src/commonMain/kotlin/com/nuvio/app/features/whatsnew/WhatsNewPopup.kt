@@ -1,5 +1,6 @@
 package com.nuvio.app.features.whatsnew
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -87,7 +88,7 @@ fun WhatsNewPopupHost() {
             AppUpdaterPlatform.setWhatsNewSeenVersion(shown.version)
             content = null
         },
-        title = { Text("What's new in ${shown.version}") },
+        title = { Text(tr("What's new in {0}", shown.version)) },
         text = {
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                 Text(shown.notes, style = MaterialTheme.typography.bodyMedium)
@@ -97,7 +98,7 @@ fun WhatsNewPopupHost() {
             TextButton(onClick = {
                 AppUpdaterPlatform.setWhatsNewSeenVersion(shown.version)
                 content = null
-            }) { Text("Got it") }
+            }) { Text(tr("Got it")) }
         },
     )
 }

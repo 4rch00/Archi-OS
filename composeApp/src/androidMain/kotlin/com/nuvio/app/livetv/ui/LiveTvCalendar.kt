@@ -1,5 +1,6 @@
 package com.nuvio.app.livetv.ui
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -238,14 +239,14 @@ fun CalendarPage(
                     else Text(
                         when {
                             filter == CalendarFilter.SPORTS && follows.teams.isEmpty() ->
-                                "Follow teams in Sports to see their games here."
+                                tr("Follow teams in Sports to see their games here.")
                             filter == CalendarFilter.SPORTS && tab == CalendarTab.TODAY -> stringResource(Res.string.live_tv_ui_no_games_today)
                             filter == CalendarFilter.SPORTS && tab == CalendarTab.RECENT -> stringResource(Res.string.live_tv_ui_no_games_lately)
                             filter == CalendarFilter.SPORTS -> stringResource(Res.string.live_tv_ui_no_games_upcoming)
-                            tab == CalendarTab.TODAY -> "Nothing found airing today."
+                            tab == CalendarTab.TODAY -> tr("Nothing found airing today.")
                             state.note != null -> state.note!!
-                            tab == CalendarTab.RECENT -> "Nothing aired lately from your shows."
-                            else -> "No new episodes coming up from your shows."
+                            tab == CalendarTab.RECENT -> tr("Nothing aired lately from your shows.")
+                            else -> tr("No new episodes coming up from your shows.")
                         },
                         color = LocalContentColor.current.copy(alpha = 0.65f),
                     )
@@ -465,8 +466,8 @@ private fun CalendarGameCard(
             )
             Text(
                 when {
-                    channels.isEmpty() -> "No channel"
-                    channels.size == 1 -> "1 channel"
+                    channels.isEmpty() -> tr("No channel")
+                    channels.size == 1 -> tr("1 channel")
                     else -> "${channels.size} channels"
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -545,7 +546,7 @@ private fun EpisodeRow(e: CalendarItem, timeFmt: SimpleDateFormat, onClick: () -
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(e.showName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (e.isMovie) "Movie  ·  ${e.title.orEmpty()}" else stringResource(Res.string.live_tv_ui_episode_short, e.season ?: 0, e.episode ?: 0) + (e.title?.let { "  $it" } ?: ""),
+                if (e.isMovie) tr("Movie  ·  {0}", e.title.orEmpty()) else stringResource(Res.string.live_tv_ui_episode_short, e.season ?: 0, e.episode ?: 0) + (e.title?.let { "  $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = LocalContentColor.current.copy(alpha = 0.75f),
             )

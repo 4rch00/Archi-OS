@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -882,7 +883,7 @@ private fun CenterControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SideControlButton(
-            contentDescription = if (live != null) "Previous channel" else stringResource(Res.string.compose_player_seek_back_seconds, skipBackwardSeconds),
+            contentDescription = if (live != null) tr("Previous channel") else stringResource(Res.string.compose_player_seek_back_seconds, skipBackwardSeconds),
             metrics = metrics,
             onClick = if (live != null) live.onPrevious else onSeekBack,
         ) {
@@ -896,7 +897,7 @@ private fun CenterControls(
             onClick = onTogglePlayback,
         )
         SideControlButton(
-            contentDescription = if (live != null) "Next channel" else stringResource(Res.string.compose_player_seek_forward_seconds, skipForwardSeconds),
+            contentDescription = if (live != null) tr("Next channel") else stringResource(Res.string.compose_player_seek_forward_seconds, skipForwardSeconds),
             metrics = metrics,
             onClick = if (live != null) live.onNext else onSeekForward,
         ) {
@@ -904,7 +905,7 @@ private fun CenterControls(
             else SkipStepIcon(seconds = skipForwardSeconds, forward = true, size = metrics.playIconSize)
         }
         live?.onStop?.let { stop ->
-            SideControlButton(contentDescription = "Stop", metrics = metrics, onClick = stop) {
+            SideControlButton(contentDescription = tr("Stop"), metrics = metrics, onClick = stop) {
                 Icon(Icons.Rounded.Stop, null, tint = Color.White, modifier = Modifier.size(metrics.playIconSize))
             }
         }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.i18n.tr
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -188,7 +189,7 @@ actual fun PlatformPlayerSurface(
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            val message = error.message ?: "VPN protection is not ready. Playback was not started."
+            val message = error.message ?: tr("VPN protection is not ready. Playback was not started.")
             vpnError = message
             onError(message)
         }
@@ -2032,7 +2033,7 @@ private fun LibmpvPlayerSurface(
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
             throw cancellation
         } catch (error: Throwable) {
-            latestOnError.value(error.message ?: "VPN protection is not ready. Playback was not started.")
+            latestOnError.value(error.message ?: tr("VPN protection is not ready. Playback was not started."))
             return@LaunchedEffect
         }
         vpnProxyLease.value?.close()
