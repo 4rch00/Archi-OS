@@ -259,7 +259,7 @@ internal fun StreamItem(
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
 
                     Text(
-                        text = stream.addonName,
+                        text = com.nuvio.tv.core.streams.SourceOrder.current().nameOf(stream.addonName),
                         style = MaterialTheme.typography.labelSmall.copy(
                             textDirection = stream.addonName.contentTextDirection()
                         ),

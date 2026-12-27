@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.player
 
 import com.nuvio.tv.core.build.AppFeaturePolicy
+import com.nuvio.tv.core.streams.SourceOrder
 import com.nuvio.tv.core.usenet.BuiltInUsenetService
 import com.nuvio.tv.data.local.BadStreamLinks
 import com.nuvio.tv.data.local.StreamAutoPlayMode
@@ -25,9 +26,18 @@ object StreamAutoPlaySelector {
             val rest = orderAddonStreams(streams.filter { it !== onDemand }, installedOrder, preferredNames)
             return com.nuvio.tv.livetv.ondemand.OnDemandStreams.placeTab(rest, onDemand)
         }
+        val natural = byInstalledOrder(streams, installedOrder, preferredNames)
+        return SourceOrder.current().sorted(natural, { it.addonName }, onTop = { group -> group.streams.any { it.isDirectDebrid() } })
+    }
+
+    private fun byInstalledOrder(
+        streams: List<AddonStreams>,
+        installedOrder: List<String>,
+        preferredNames: Set<String>
+    ): List<AddonStreams> {
         if (preferredNames.isNotEmpty()) {
             val (preferred, rest) = streams.partition { it.addonName in preferredNames }
-            return preferred + orderAddonStreams(rest, installedOrder)
+            return preferred + byInstalledOrder(rest, installedOrder, emptySet())
         }
 
         val addonRankByName = HashMap<String, Int>(installedOrder.size)

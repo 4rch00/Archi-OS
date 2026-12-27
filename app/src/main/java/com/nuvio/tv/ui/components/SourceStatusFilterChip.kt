@@ -136,7 +136,7 @@ fun SourceStatusFilterChip(
         shape = FilterChipDefaults.shape(shape = RoundedCornerShape(20.dp))
     ) {
         Text(
-            text = name,
+            text = com.nuvio.tv.core.streams.SourceOrder.current().nameOf(name),
             modifier = Modifier.shimmer(isLoading),
             style = MaterialTheme.typography.labelLarge.copy(
                 textDirection = name.contentTextDirection()

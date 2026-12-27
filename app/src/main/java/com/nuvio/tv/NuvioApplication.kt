@@ -65,6 +65,7 @@ interface StartupEntryPoint {
     fun plexArtworkSigner(): PlexArtworkSigner
     fun siloArtworkRefresher(): SiloArtworkRefresher
     fun supabaseClient(): SupabaseClient
+    fun profileManager(): com.nuvio.tv.core.profile.ProfileManager
     fun curioPicksSource(): com.nuvio.tv.core.curio.contract.CurioPicksSource
 }
 
@@ -121,6 +122,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Before super.onCreate(): Hilt creates injected services there, and the budget is read once.
         MemoryBudget.init(this)
         com.nuvio.tv.data.local.BadStreamLinks.init(this)
+        com.nuvio.tv.core.streams.SourceOrder.init(this) { startupEntryPoint().profileManager().activeProfileId.value }
         com.nuvio.tv.core.player.StreamThroughputStore.init(this)
         com.nuvio.tv.core.player.PlaybackDeviceSupport.init(this)
         // No codec/display warm-up here: enumerating every codec used to saturate a core

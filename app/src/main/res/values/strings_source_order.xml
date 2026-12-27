@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_order_title">Order and names of the sources</string>
+    <string name="source_order_hint">Add-ons, plugins and Jellyfin mixed, the way you want them</string>
+    <string name="source_order_how">▲ and ▼ move a source. Every profile has its own order.</string>
+    <string name="source_order_empty">Nothing here brings streams yet. Add an add-on, a plugin or a media server first.</string>
+    <string name="source_order_rename">Rename</string>
+    <string name="source_order_rename_hint">Leave empty for “%1$s”</string>
+    <string name="source_order_reset">Back to normal</string>
+    <string name="source_order_done">Done</string>
+    <string name="source_kind_addon">Add-on</string>
+    <string name="source_kind_plugin">Plugin</string>
+    <string name="source_kind_plugins">Plugin collection</string>
+    <string name="source_kind_server">Media server</string>
+</resources>

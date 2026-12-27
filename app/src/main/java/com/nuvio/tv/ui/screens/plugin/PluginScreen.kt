@@ -249,6 +249,8 @@ fun PluginScreenContent(
                 )
             }
 
+            item { com.nuvio.tv.ui.screens.addon.SourceOrderRow() }
+
             // Repositories section
             item {
                 Text(

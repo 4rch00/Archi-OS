@@ -621,6 +621,8 @@ fun AddonManagerScreen(
                     }
                 )
 
+                    SourceOrderRow()
+
                     val firstAddonToggleRequester = if (!viewModel.isReadOnly) {
                         uiState.installedAddons.firstOrNull()?.baseUrl?.let(::toggleFocusRequesterFor)
                     } else {

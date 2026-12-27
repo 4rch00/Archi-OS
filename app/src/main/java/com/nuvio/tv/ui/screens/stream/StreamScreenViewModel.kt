@@ -816,7 +816,7 @@ class StreamScreenViewModel @Inject constructor(
             autoPlayInstalledAddonNames = installedAddonOrder.toSet()
             // Includes built-in Usenet at its configured add-on position: the list body groups by
             // this same order, and unknown names rank last.
-            addonOrderNames = sourceOrder
+            addonOrderNames = com.nuvio.tv.core.streams.SourceOrder.current().ranking(sourceOrder)
             val directDebridSourceNames = emptyList<String>()
             val directDebridAvailable = false
             val persistedBingeGroup = if (playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode &&
@@ -1445,7 +1445,7 @@ class StreamScreenViewModel @Inject constructor(
             emptyList()
         }
 
-        val orderedNames = (directDebridSourceNames + serverSourceNames + addonNames + pluginNames).distinct()
+        val orderedNames = com.nuvio.tv.core.streams.SourceOrder.current().sorted((directDebridSourceNames + serverSourceNames + addonNames + pluginNames).distinct(), { it })
         if (orderedNames.isEmpty()) {
             updateUiStateIfChanged { it.copy(sourceChips = emptyList()) }
             return
