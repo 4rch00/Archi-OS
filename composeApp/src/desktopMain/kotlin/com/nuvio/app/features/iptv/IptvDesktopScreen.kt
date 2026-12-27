@@ -127,6 +127,9 @@ Color(0xFF5E35B1),
 Color(0xFFFB8C00),
 Color(0xFFD81B60),
 Color(0xFF3949AB),)
+/** So long without a new drop after another try, and it counts as playing. */
+private const val SHOWS_AGAIN_MS = 12_000L
+
 internal data class PlaybackTarget(
 val url: String,
 val headers: Map<String, String>,
@@ -316,7 +319,10 @@ var liveCaptionsEnabled by remember {
 LaunchedEffect(playing, playRetry) {
     val target = playing ?: return@LaunchedEffect
     val channel = playingChannel?.takeIf { it.name == target.title && !target.isArchive && !target.isRecording } ?: return@LaunchedEffect
-    delay(ChannelMemory.RUNS_WELL_MS)
+    delay(SHOWS_AGAIN_MS)
+    // It plays again: the reason why it did not is over.
+    if (!reconnecting) playbackError = null
+    delay(ChannelMemory.RUNS_WELL_MS - SHOWS_AGAIN_MS)
     if (playbackError == null && !reconnecting) withContext(Dispatchers.IO) { channelMemory.worked(channel.key) }
 }
 fun onLivePlayerReady(controller: PlayerEngineController) {
@@ -763,7 +769,7 @@ fun play(channel: LiveChannel, byItself: Boolean = false, instead: Boolean = fal
             // Another channel was chosen while this one was being looked up.
             if (selectedKey != null && selectedKey != channel.key) return@launch
             if (link == null) {
-                playbackError = "${channel.name}: there is no stream for this channel right now."
+                playbackError = getString(Res.string.live_trouble_no_stream, channel.name)
             } else {
                 playing = PlaybackTarget(link, emptyMap(), channel.name)
             }
@@ -1477,6 +1483,20 @@ else -> {
                                 reconnecting = false
                                 play(copy, byItself = true, instead = true)
                                 return@launch
+                            }
+                        }
+                        if (target != null && drops[0] >= LiveRetry.TRIES_BEFORE_REASON) {
+                            val (trouble, code) = withContext(Dispatchers.IO) { LiveRetry.why(target.url, target.headers) }
+                            val number = code?.toString().orEmpty()
+                            if (playing == target) playbackError = when (trouble) {
+                                LiveRetry.Trouble.OFFLINE -> getString(Res.string.live_trouble_offline)
+                                LiveRetry.Trouble.REFUSED -> getString(Res.string.live_trouble_refused, number)
+                                LiveRetry.Trouble.BUSY -> getString(Res.string.live_trouble_busy, number)
+                                LiveRetry.Trouble.GONE -> getString(Res.string.live_trouble_gone, number)
+                                LiveRetry.Trouble.SERVER -> getString(Res.string.live_trouble_server, number)
+                                LiveRetry.Trouble.CODE -> getString(Res.string.live_trouble_code, number)
+                                LiveRetry.Trouble.UNREACHABLE -> getString(Res.string.live_trouble_unreachable)
+                                LiveRetry.Trouble.BROKEN -> getString(Res.string.live_trouble_broken)
                             }
                         }
                         delay(LiveRetry.delayMs(drops[0]))

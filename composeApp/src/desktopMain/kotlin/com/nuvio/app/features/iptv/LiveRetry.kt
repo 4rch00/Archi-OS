@@ -10,6 +10,38 @@ internal object LiveRetry {
     /** Half an hour of looking now and then. */
     const val MAX_TRIES = QUICK_TRIES + 30
 
+    /** From this drop in a row on, the reason is on the screen. */
+    const val TRIES_BEFORE_REASON = 4
+
+    enum class Trouble { OFFLINE, REFUSED, BUSY, GONE, SERVER, CODE, UNREACHABLE, BROKEN }
+
+    fun trouble(status: Int): Trouble = when (status) {
+        in 200..399 -> Trouble.BROKEN
+        401, 403 -> Trouble.REFUSED
+        404, 410 -> Trouble.GONE
+        429, 456, 458, 509 -> Trouble.BUSY
+        in 500..599 -> Trouble.SERVER
+        else -> Trouble.CODE
+    }
+
+    /** Asks the provider once why nothing comes; the answer itself is not read. With the code, if there is one. */
+    fun why(url: String, headers: Map<String, String>): Pair<Trouble, Int?> {
+        if (!hasNetwork()) return Trouble.OFFLINE to null
+        if (!url.startsWith("http")) return Trouble.BROKEN to null
+        val connection = runCatching { java.net.URL(url).openConnection() as java.net.HttpURLConnection }.getOrNull() ?: return Trouble.UNREACHABLE to null
+        return try {
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            headers.forEach(connection::setRequestProperty)
+            val status = connection.responseCode
+            trouble(status) to status
+        } catch (_: java.io.IOException) {
+            Trouble.UNREACHABLE to null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     /** False only when this computer has no network at all; then no channel is at fault. */
     fun hasNetwork(): Boolean = runCatching {
         java.net.NetworkInterface.getNetworkInterfaces().asSequence().any { card ->

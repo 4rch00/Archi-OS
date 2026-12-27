@@ -2913,4 +2913,16 @@
     <string name="avatar_group_movie">Filme</string>
     <string name="avatar_group_gaming">Spiele</string>
     <string name="avatar_group_character">Figuren</string>
+    <string name="live_trouble_offline">Keine Internetverbindung. Sobald sie wieder da ist, geht es von selbst weiter.</string>
+    <string name="live_trouble_refused">Der Anbieter lässt diesen Sender nicht zu (Code %1$s). Der Zugang ist abgelaufen, gesperrt oder läuft schon auf einem anderen Gerät.</string>
+    <string name="live_trouble_busy">Dein Zugang läuft gerade woanders (Code %1$s). Beende ihn dort oder warte kurz.</string>
+    <string name="live_trouble_gone">Diesen Sender gibt es beim Anbieter nicht mehr (Code %1$s). Eine neue Senderliste hilft oft.</string>
+    <string name="live_trouble_server">Der Server des Anbieters hat gerade Probleme (Code %1$s). Das liegt nicht an dir.</string>
+    <string name="live_trouble_code">Der Anbieter antwortet mit Code %1$s.</string>
+    <string name="live_trouble_unreachable">Der Server des Anbieters antwortet nicht. Dein Internet funktioniert.</string>
+    <string name="live_trouble_broken">Der Anbieter schickt diesen Sender gerade nicht richtig.</string>
+    <string name="live_trouble_device">Dieses Gerät kann das Format des Senders nicht abspielen.</string>
+    <string name="live_trouble_other">Dieser Sender lässt sich gerade nicht abspielen.</string>
+    <string name="live_trouble_no_stream">%1$s: Für diesen Sender gibt es gerade keinen Stream.</string>
+    <string name="live_trouble_again">Neuer Versuch …</string>
 </resources>
