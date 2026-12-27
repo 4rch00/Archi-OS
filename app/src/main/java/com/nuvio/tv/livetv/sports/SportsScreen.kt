@@ -1081,11 +1081,9 @@ private fun SportsHub(
             // The page's button scrolled off the bar's end (a sport far along): bring it back first.
             val key: Any = effectiveChip
             val index = when (effectiveChip) {
-                CHIP_MINE -> 0
-                CHIP_ALL -> 1
-                CHIP_TABLES -> 7 + follows.teams.take(SportsClubs.SHOWN).size
-                CHIP_NETWORKS -> 8 + follows.teams.take(SportsClubs.SHOWN).size
-                else -> followedSports.indexOfFirst { CHIP_SPORT + it.name == effectiveChip }.takeIf { it >= 0 && followedSports.size > 1 }?.plus(10 + follows.teams.take(SportsClubs.SHOWN).size)
+                CHIP_MINE -> 1
+                CHIP_ALL -> 2
+                else -> 3 + SportsTab.entries.size + follows.teams.take(SportsClubs.SHOWN).size
             }
             if (index != null && topBarState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
                 runCatching { topBarState.scrollToItem(index) }
@@ -1153,10 +1151,56 @@ private fun SportsHub(
     // The button at the top: which sports and leagues show.
     var leaguesOpen by remember { mutableStateOf(false) }
     var leaguesClosed by remember { mutableIntStateOf(0) }
-    val leaguesReq = remember { FocusRequester() }
+    val chooserReq = remember { FocusRequester() }
+    var chooserOpen by remember { mutableStateOf(false) }
+    val tablesName = stringResource(R.string.iptv_sports_tables)
+    val networksName = stringResource(R.string.iptv_sports_league_networks)
     LaunchedEffect(leaguesClosed) {
         if (leaguesClosed == 0) return@LaunchedEffect
-        requestSportsFocus(leaguesReq)
+        requestSportsFocus(chooserReq)
+    }
+    val sportTitles = androidx.compose.ui.res.stringArrayResource(R.array.sport_titles)
+    if (chooserOpen) {
+        val tabNames = SportsTab.entries.associateWith { stringResource(it.label) }
+        fun close(then: () -> Unit) { chooserOpen = false; then() }
+        fun all(pick: String?) = close { onAllSportPick(pick); pickChip(CHIP_ALL) }
+        val onAll = effectiveChip == CHIP_ALL
+        val shownLeagues = remember { SportsCatalog.ordered(settings).filter { SportsCatalog.shown(it, settings) || it.id in SportsTab.entries.flatMap { t -> t.ids } }.take(18) }
+        SportsChooser(
+            sections = listOf(
+                SportsChoices(tr("Show"), items = listOf(
+                    SportsChoice("mine", stringResource(R.string.sports_page_mine), "⭐", on = effectiveChip == CHIP_MINE) { close { pickChip(CHIP_MINE) } },
+                    SportsChoice("all", stringResource(R.string.sports_page_all), "📅", on = onAll && allSport == null) { all(null) },
+                ) + SportsTab.entries.map { t -> SportsChoice(t.key, tabNames.getValue(t), t.icon, on = onAll && tab == t) { all(t.key) } }
+                    + allSports.map { sp -> SportsChoice("sport_" + sp.name, sportTitles.getOrElse(sp.ordinal) { sp.label }, sp.icon, on = onAll && allSport == sp.name) { all(sp.name) } }
+                    + followedSports.takeIf { it.size > 1 }.orEmpty().map { sp -> SportsChoice(CHIP_SPORT + sp.name, tr("My {0}", sportTitles.getOrElse(sp.ordinal) { sp.label }), "⭐", on = effectiveChip == CHIP_SPORT + sp.name) { close { pickChip(CHIP_SPORT + sp.name) } } }
+                    + listOf(
+                        SportsChoice("tables", tablesName, "📊", on = effectiveChip == CHIP_TABLES) { close { pickChip(CHIP_TABLES) } },
+                        SportsChoice("networks", networksName, "📡", on = effectiveChip == CHIP_NETWORKS) { close { pickChip(CHIP_NETWORKS) } },
+                    )),
+                SportsChoices(tr("My teams"), tr("OK shows all their games, hold OK removes the team"), follows.teams.map { t ->
+                    SportsChoice("team_" + t.key, t.name, logo = t.logo, icon = "🛡", on = onAll && club == t, onHold = { viewModel.repo.updateFollows { f -> f.copy(teams = f.teams - t) } }) { all(SportsClubs.pick(t)) }
+                } + SportsChoice("add", tr("Find a team or league"), "＋") { close(onPick) }),
+                SportsChoices(tr("Leagues"), tr("OK shows or hides a league"), shownLeagues.map { l ->
+                    SportsChoice("league_" + l.id, l.name, league = l, on = SportsCatalog.shown(l, settings), stays = true) { viewModel.repo.updateSettings { SportsCatalog.toggleShown(l, it) } }
+                } + SportsChoice("leagues", tr("All sports and leagues"), "☰") { close { leaguesOpen = true } }),
+                SportsChoices(tr("View"), items = listOf(
+                    SportsChoice("scores", tr("Show results"), "🔢", on = !settings.hideScores, stays = true) { viewModel.repo.updateSettings { it.copy(hideScores = !it.hideScores) } },
+                    SportsChoice("ok", tr("OK Shows a Game's Channels"), "👆", on = settings.tapOpensGameInfo, stays = true) { viewModel.repo.updateSettings { it.copy(tapOpensGameInfo = !it.tapOpensGameInfo) } },
+                    SportsChoice("multiview", "Multiview", "▦") { close(onOpenMultiview) },
+                )),
+            ),
+            onDismiss = { chooserOpen = false; leaguesClosed++ },
+        )
+    }
+    if (leaguesOpen) {
+        LeaguesPicker(
+            settings = settings,
+            followed = remember(follows) { viewModel.repo.followedLeagueIds(follows) },
+            onToggle = { l -> viewModel.repo.updateSettings { SportsCatalog.toggleShown(l, it) } },
+            onSetAll = { list, on -> viewModel.repo.updateSettings { SportsCatalog.setShown(list, on, viewModel.repo.followedLeagueIds(follows), it) } },
+            onDismiss = { leaguesOpen = false; leaguesClosed++ }
+        )
     }
 
     val windowInUse by viewModel.windowInUse.collectAsStateWithLifecycle()
@@ -1243,21 +1287,6 @@ private fun SportsHub(
         }
     }
     val sportBar: @Composable () -> Unit = {
-        // Sports you switched on besides the ones with a button of their own.
-        if (effectiveChip == CHIP_ALL && leagueView == null && allSports.isNotEmpty() && tab == null && club == null) {
-            Spacer(Modifier.height(SportsSpace.RowGap))
-            LazyRow(
-                Modifier.fillMaxWidth().keepFocusWhileHeld(vertical = false),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = SportsSpace.RowPad)
-            ) {
-                item(key = "sport_all") { FilterIcon("▦", "All", allSport == null, withLabel = true) { onAllSportPick(null); contentJump++ } }
-                items(allSports, key = { "sport_" + it.name }) { sp ->
-                    FilterIcon(sp.icon, sp.label, allSport == sp.name, withLabel = true) { onAllSportPick(sp.name); contentJump++ }
-                }
-            }
-        }
         // A sport picked: its leagues (the ones with games this day first). OK on one: only its
         // games; on a day it has none, its next match day.
         if (effectiveChip == CHIP_ALL && leagueView == null && allSport != null && leagueChoices.size > 1) {
@@ -1320,6 +1349,10 @@ private fun SportsHub(
         // each showing its name only while it has the highlight.
         Row(m.keepFocusWhileHeld(vertical = false).onFocusChanged { onTopBarFocus(it.hasFocus) }, verticalAlignment = Alignment.CenterVertically) {
             LazyRow(Modifier.weight(1f), state = topBarState, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically, contentPadding = PaddingValues(horizontal = 4.dp, vertical = SportsSpace.RowPad)) {
+                // Every sport, team, league and view in one place, instead of at the end of this row.
+                item(key = "choose") {
+                    FilterIcon("", tr("Choose"), false, Modifier.focusRequester(chooserReq), withLabel = true, labelPadding = labelPadding, vector = Icons.Outlined.Tune) { chooserOpen = true }
+                }
                 item(key = CHIP_MINE) { FilterIcon("", stringResource(R.string.sports_page_mine), effectiveChip == CHIP_MINE, Modifier.focusRequester(firstChip).then(on(CHIP_MINE)), withLabel = true, labelPadding = labelPadding, vector = Icons.Outlined.StarOutline) { pickChip(CHIP_MINE) } }
                 // Everything on, day by day (live games first), with how many are on now.
                 item(key = CHIP_ALL) {
@@ -1342,29 +1375,15 @@ private fun SportsHub(
                         pickChip(CHIP_ALL)
                     }
                 }
-                item(key = "club_add") { LeagueChip(null, stringResource(R.string.sports_add_club), false, onClick = onPick) }
-                // Your leagues' tables.
-                item(key = CHIP_TABLES) { FilterIcon("", stringResource(R.string.iptv_sports_tables), effectiveChip == CHIP_TABLES, on(CHIP_TABLES), withLabel = true, labelPadding = labelPadding, vector = Icons.Outlined.EmojiEvents) { pickChip(CHIP_TABLES) } }
-                // Each league's own channel (NFL Network, NBA TV…).
-                item(key = CHIP_NETWORKS) { FilterIcon("", stringResource(R.string.iptv_sports_league_networks), effectiveChip == CHIP_NETWORKS, on(CHIP_NETWORKS), withLabel = true, labelPadding = labelPadding, vector = Icons.Outlined.SettingsInputAntenna) { pickChip(CHIP_NETWORKS) } }
-                // Sports you follow: My Teams for that sport only.
-                if (followedSports.size > 1) {
-                    item(key = "sep1") { ChipGap() }
-                    items(followedSports, key = { CHIP_SPORT + it.name }) { s -> FilterIcon(s.icon, s.label, effectiveChip == CHIP_SPORT + s.name, on(CHIP_SPORT + s.name)) { pickChip(CHIP_SPORT + s.name) } }
+                // A page that only the chooser opens: its name stays here while it is on.
+                val other: Triple<String, String, androidx.compose.ui.graphics.vector.ImageVector>? = when {
+                    effectiveChip == CHIP_TABLES -> Triple(CHIP_TABLES, tablesName, Icons.Outlined.EmojiEvents)
+                    effectiveChip == CHIP_NETWORKS -> Triple(CHIP_NETWORKS, networksName, Icons.Outlined.SettingsInputAntenna)
+                    rowsSport != null -> Triple(effectiveChip, sportTitles.getOrElse(rowsSport.ordinal) { rowsSport.label }, Icons.Outlined.StarOutline)
+                    else -> null
                 }
-            }
-            Spacer(Modifier.width(gap))
-            Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                SportsScoresToggle(settings.hideScores, labelPadding = labelPadding) {
-                    viewModel.repo.updateSettings { it.copy(hideScores = !it.hideScores) }
-                }
-                FilterIcon("", "Multiview", false, labelPadding = labelPadding, vector = Icons.Outlined.GridView, labelOnFocus = true, onClick = onOpenMultiview)
-                FilterIcon(
-                    "", stringResource(R.string.sports_show_hide), false, Modifier.focusRequester(leaguesReq),
-                    labelPadding = labelPadding, vector = Icons.Outlined.Tune, labelOnFocus = true
-                ) { leaguesOpen = true }
-                if (rowsPage) {
-                    FilterIcon("", "Follow Teams & Leagues", false, labelPadding = labelPadding, vector = Icons.Outlined.Edit, labelOnFocus = true, onClick = onPick)
+                if (other != null) item(key = other.first) {
+                    FilterIcon("", other.second, true, on(other.first), withLabel = true, labelPadding = labelPadding, vector = other.third) { pickChip(other.first) }
                 }
             }
         }
@@ -1556,35 +1575,7 @@ private fun SportsHub(
         modifier = Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 8.dp)
     )
     statusLine()
-    if (leaguesOpen) {
-        LeaguesPicker(
-            settings = settings,
-            followed = remember(follows) { viewModel.repo.followedLeagueIds(follows) },
-            onToggle = { l -> viewModel.repo.updateSettings { SportsCatalog.toggleShown(l, it) } },
-            onSetAll = { list, on -> viewModel.repo.updateSettings { SportsCatalog.setShown(list, on, viewModel.repo.followedLeagueIds(follows), it) } },
-            onDismiss = { leaguesOpen = false; leaguesClosed++ }
-        )
     }
-    }
-}
-
-@Composable
-internal fun SportsScoresToggle(
-    hideScores: Boolean,
-    modifier: Modifier = Modifier,
-    labelPadding: Dp = 12.dp,
-    onToggle: () -> Unit
-) {
-    FilterIcon(
-        icon = "",
-        label = stringResource(if (hideScores) R.string.sports_hub_show_scores else R.string.sports_hub_hide_scores),
-        selected = hideScores,
-        modifier = modifier,
-        labelPadding = labelPadding,
-        vector = if (hideScores) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-        labelOnFocus = true,
-        onClick = onToggle
-    )
 }
 
 /** The bottom-left OK hint, following the tap/hold swap. */
@@ -1731,13 +1722,14 @@ private fun GameList(
                     Row(horizontalArrangement = Arrangement.spacedBy(SportsSpace.Card)) {
                         row.forEachIndexed { i, ev ->
                             val ms = matches[ev.id].orEmpty()
-                            UpcomingRow(
+                            GameCard(
                                 ev = ev,
-                                channel = ms.firstOrNull()?.channel?.name ?: ev.broadcasts.firstOrNull(),
                                 follows = follows,
-                                reminded = follows.reminders.any { it.eventId == ev.id },
+                                now = now,
                                 use24h = use24h,
+                                hideScores = settings.hideScores,
                                 playing = playing(ev),
+                                note = listOfNotNull("🔔".takeIf { follows.reminders.any { it.eventId == ev.id } }, ms.firstOrNull()?.channel?.name).joinToString(" "),
                                 modifier = Modifier.weight(1f).then(if (i == 0) rowFirst else Modifier).focusRequester(requesterFor(ev.id)),
                                 onClick = { if (settings.tapOpensGameInfo) onOpen(ev) else onPlay(ev) },
                                 onLongClick = { if (settings.tapOpensGameInfo) onPlay(ev) else onOpenHold(ev) }
@@ -2198,7 +2190,7 @@ private fun GamePage(
                 runCatching { channelListState.scrollToItem(playing) }
                 if (requestSportsFocus(playingRow)) return@LaunchedEffect
             }
-            requestSportsFocus(if (showWatch) watchFocus else first)
+            requestSportsFocus(first)
         } else requestSportsFocus(if (showWatch) watchFocus else firstAction)
     }
     DisposableEffect(lifecycleOwner, ev.id, settings.autoCheckChannels, ev.state, suspendChecks) {
@@ -2251,21 +2243,22 @@ private fun GamePage(
     val regionButton = matches.isNotEmpty() && (regionChoice.isNotBlank() || regionCodes.toSet().size > 1)
     // Up from the first channel and Down from the lower team go to it (it sits off to the right,
     // so the TV would otherwise jump past it).
-    val regionFocus = remember(ev.id) { FocusRequester() }
     val sortFocus = remember(ev.id) { FocusRequester() }
-    val recheckFocus = remember(ev.id) { FocusRequester() }
     val recheckButton = probeChannels.isNotEmpty() && (ev.state == GameState.PRE || ev.state == GameState.LIVE)
     val canRecheck = recheckButton && !rechecking && probeChannels.any { channelChecks[it.key].needsRecheck() }
     val recheckUnavailable = stringResource(R.string.iptv_sports_recheck_unavailable)
     var sortSources by remember(ev.id) { mutableStateOf(false) }
     var restoreSortFocus by remember(ev.id) { mutableStateOf(false) }
     val sortButton = liveSettings != null && playlists != null
+    // Order, check again and regions: seldom needed, so together behind one button.
+    val moreButton = matches.isNotEmpty() && (sortButton || recheckButton || regionButton)
+    var moreOpen by remember(ev.id) { mutableStateOf(false) }
     fun dismissSort() {
         sortSources = false
         restoreSortFocus = true
     }
     LaunchedEffect(sortSources, restoreSortFocus, sortButton) {
-        if (!sortSources && restoreSortFocus && sortButton && ev.state != GameState.POST) {
+        if (!sortSources && restoreSortFocus && moreButton && ev.state != GameState.POST) {
             androidx.compose.runtime.withFrameNanos { }
             sortFocus.requestFocus()
             restoreSortFocus = false
@@ -2279,6 +2272,20 @@ private fun GamePage(
             groupNames = viewModel::groupNames,
             onUpdate = viewModel::updateLiveSettings, onDismiss = ::dismissSort,
         )
+    }
+    if (moreOpen) {
+        val firstRow = remember { FocusRequester() }
+        SportsDialog(onDismiss = { moreOpen = false }, width = 420.dp) {
+            var given = false
+            fun row(): Modifier = if (!given) { given = true; Modifier.focusRequester(firstRow) } else Modifier
+            if (sortButton) SportsMenuRow(stringResource(R.string.iptv_sports_sort_sources), row()) { moreOpen = false; sortSources = true }
+            if (regionButton) SportsMenuRow(stringResource(R.string.iptv_sports_channels_from), row(), detail = ChannelRegions.shortName(regionChoice)) { moreOpen = false; pickRegion = true }
+            if (recheckButton) SportsMenuRow(stringResource(R.string.iptv_sports_recheck), row()) {
+                moreOpen = false
+                if (canRecheck && viewModel.recheckChannels(ev.id)) manuallyChecked = true else LiveTvNotice.show(recheckUnavailable)
+            }
+        }
+        LaunchedEffect(Unit) { requestSportsFocus(firstRow) }
     }
     // What each channel's guide says now (the "Watch on" list's coloured lines), checked every minute.
     var guideNow by remember(ev.id) { mutableStateOf<Map<String, com.nuvio.tv.livetv.model.EpgProgram?>>(emptyMap()) }
@@ -2368,27 +2375,12 @@ private fun GamePage(
                                 if (displayRows.isNotEmpty()) down = first
                             },
                         ) { onWatch(ev, displayRows.flatten()) }
-                        if (sortButton) SportsAction(
-                            androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.iptv_sports_sort_sources),
+                        if (moreButton) SportsAction(
+                            tr("More …"),
                             modifier = Modifier.padding(end = 6.dp).focusRequester(sortFocus).focusProperties {
                                 if (displayRows.isNotEmpty()) down = first
                             },
-                        ) { sortSources = true }
-                        if (recheckButton) SportsAction(
-                            stringResource(R.string.iptv_sports_recheck),
-                            modifier = Modifier.padding(end = 6.dp).focusRequester(recheckFocus).focusProperties { down = first },
-                            enabled = canRecheck,
-                        ) {
-                            if (viewModel.recheckChannels(ev.id)) {
-                                manuallyChecked = true
-                                val next = if (sortButton) sortFocus else first
-                                runCatching { next.requestFocus() }
-                            } else LiveTvNotice.show(recheckUnavailable)
-                        }
-                        if (regionButton) RegionButton(
-                            regionChoice,
-                            Modifier.padding(end = 6.dp).focusRequester(regionFocus).focusProperties { down = first }
-                        ) { pickRegion = true }
+                        ) { moreOpen = true }
                     }
                 }
             }
@@ -2445,14 +2437,8 @@ private fun GamePage(
                             best = m.channel.key == bestKey,
                             guide = if (ev.state == GameState.POST || m.channel.sourceId == SportsAddonSource.SOURCE_ID) null
                                 else guideLine(ev, m, guideNow[m.channel.key], now, use24h),
-                            modifier = (if (i == 0 && (regionButton || sortButton || canRecheck))
-                                Modifier.focusProperties {
-                                    up = when {
-                                        sortButton -> sortFocus
-                                        canRecheck -> recheckFocus
-                                        else -> regionFocus
-                                    }
-                                } else Modifier)
+                            modifier = (if (i == 0 && (showWatch || moreButton))
+                                Modifier.focusProperties { up = if (showWatch) watchFocus else sortFocus } else Modifier)
                                 .then(if (playingKey != null && g.any { it.channel.key == playingKey }) Modifier.focusRequester(playingRow) else Modifier),
                             starting = startingKey == m.channel.key,
                             onClick = { playAfterChecks(m.channel.key) { onChoose(m) } }

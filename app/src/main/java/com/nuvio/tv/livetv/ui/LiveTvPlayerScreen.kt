@@ -1307,7 +1307,7 @@ fun LiveTvPlayerScreen(
             PlayerStatusMessage(
                 title = if (playingRecording) tr("Couldn't play this recording · press OK to try again")
                     else if (playback.reconnectAttempt > 8) tr("Stream unavailable · press OK to retry")
-                    else stringResource(R.string.live_trouble_again),
+                    else androidx.compose.ui.res.stringResource(R.string.live_trouble_again),
                 detail = reason,
                 modifier = Modifier.align(Alignment.Center)
             )

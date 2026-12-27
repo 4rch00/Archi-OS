@@ -754,6 +754,17 @@ class SportsRepository @Inject constructor(
             val now = System.currentTimeMillis()
             val picks = SportsPickedChannels.resolve(saved, channelStore.displayChannels.value)
             val current = events.value.firstOrNull { it.id == ev.id } ?: ev
+            // Names and networks first, that takes a moment: the page has something to show while the guide is read.
+            sportsCatching {
+                matcher.match(SportsMatcher.Input(
+                    events = listOf(current), channels = channels, quality = user.channelQuality,
+                    shiftMs = live.epgOffsetMinutes * MINUTE, settings = picks, now = now, readGuide = false, cacheSlots = false,
+                    exclusions = SportsGuideTitleExclusions(follows.value.excludedGuideTitles),
+                    channelSort = SportsChannelSort.from(live)
+                )).matches[ev.id].orEmpty()
+            }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { quick ->
+                synchronized(gameSearches) { _matches.update { if (it[ev.id].isNullOrEmpty()) it + (ev.id to quick) else it } }
+            }
             val result = sportsCatching {
                 matcher.match(SportsMatcher.Input(
                     events = listOf(current), channels = channels, quality = user.channelQuality,

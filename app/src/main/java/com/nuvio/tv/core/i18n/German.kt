@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1598).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(1624).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
 
 private fun german1() = mapOf(
         "Bell on: you'll get a card on Home when {0} is out to watch at home" to "Glocke an: Du bekommst eine Karte auf der Startseite, sobald {0} für zu Hause da ist",
@@ -821,4 +821,17 @@ private fun german4() = mapOf(
         "{0} more channels match" to "{0} weitere Sender passen",
         "OK Shows a Game's Channels" to "OK zeigt die Sender zum Spiel",
         "OK on a game shows all its channels, hold OK to watch it in the video window. Off: the other way round" to "OK auf einem Spiel zeigt alle Sender, OK halten spielt es im Videofenster. Aus: umgekehrt",
+        "Choose" to "Auswählen",
+        "My teams" to "Meine Mannschaften",
+        "OK shows all their games, hold OK removes the team" to "OK zeigt alle Spiele, OK halten entfernt die Mannschaft",
+        "Find a team or league" to "Mannschaft oder Liga suchen",
+        "Leagues" to "Ligen",
+        "OK shows or hides a league" to "OK blendet eine Liga ein oder aus",
+        "All sports and leagues" to "Alle Sportarten und Ligen",
+        "View" to "Ansicht",
+        "Show results" to "Ergebnisse zeigen",
+        "More …" to "Mehr …",
+        "FINAL" to "BEENDET",
+        "POSTPONED" to "VERSCHOBEN",
+        "My {0}" to "Mein {0}",
 )
