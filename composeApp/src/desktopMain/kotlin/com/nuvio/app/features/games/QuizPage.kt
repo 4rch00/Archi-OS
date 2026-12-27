@@ -5,20 +5,77 @@ internal object QuizPage {
     const val TITLE = "Archi’s Quiz Time"
     val html: String = PhonePage.of(
         title = TITLE, icon = "🎤",
-        draw = """function lead(s){
- const pick=(what,list,now,unit)=>row(...list.map(n=>btn(n+(unit||''),()=>act(what,n),n===now?'on':'')));
+        draw = """let part='people';
+// One topic is open at a time, so there is never more on the screen than fits.
+const topic=(key,title,now,...inside)=>{const b=el('button',null,'topic'+(part===key?' on':''));b.append(el('span',title),el('small',part===key?'▲':now));b.onclick=()=>{part=part===key?'':key;shown='';draw(cur)};
+ if(part!==key)return[b];const d=el('div',null,'inside');d.append(...inside.flat().filter(x=>x!==''));return[b,d]};
+const line=(title,text,on,f)=>{const b=el('button',null,'opt'+(on?' on':'')),t=el('span');t.append(el('b',title),el('small',text));b.append(t,el('i'));b.setAttribute('aria-pressed',!!on);b.onclick=f;return b};
+function lead(s){
+ const pick=(what,list,now,name)=>row(...list.map(n=>btn(name(n),()=>act(what,n),n===now?'on':'')));
+ const flip=(what,on)=>()=>act(what,on?'0':'1');
  const people=s.people.map(([n,a,t,off,own])=>{const r=el('div',null,'man'+(off?' off':''));r.append(el('span',a+' '+n+(own?' 👑':'')));
   if(s.teams)r.append(btn(t==='1'?'Weiß':'Gold',()=>act('team',n)));if(!own)r.append(btn('👑',()=>act('lead',n)),btn('✕',()=>act('remove',n)));return r});
- const again=m.classList.contains('top'),y=scrollY;
- show(el('h1','Du bist Spielleiter 👑'),el('p',(handy?'Stell das Spiel hier ein.':'Stell das Spiel hier oder am großen Bildschirm ein.')+' Mit 👑 gibst du die Leitung weiter.'),btn("Los geht's!",()=>act('start'),'main'),rules(s),
-  el('h3','Mitspieler'),...people,el('h3','Spielart'),row(btn('Jeder gegen jeden',()=>act('teams','0'),s.teams?'':'on'),btn('Zwei Teams',()=>act('teams','1'),s.teams?'on':'')),
-  el('h3','Dauer'),pick('rounds',[5,10,15,20],s.minutes?0:s.roundsSet,' Fragen'),pick('minutes',[10,20,45],s.minutes,' Minuten'),el('p','Nach Minuten gespielt, gibt es eine Bestenliste.'),
-  el('h3','Extras'),row(btn('🎲 Sonderrunden',()=>act('surprises',s.surprises?'0':'1'),s.surprises?'on':''),btn('Viele Schätzfragen',()=>act('estimates',s.estimates?'0':'1'),s.estimates?'on':''),btn('🏰 Finale im Schloss',()=>act('finale',s.finale?'0':'1'),s.finale?'on':''),btn('💣 Oft Bombe',()=>act('bomb',s.bombs?'0':'1'),s.bombs?'on':''),btn('🧛 Alucard spielt mit',()=>act('bot',s.bot?'0':'1'),s.bot?'on':'')),
-  el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,' s'),
-  el('h3','Schwierigkeit'),row(...['Gemischt','Leicht','Mittel','Schwer'].map((n,i)=>btn(n,()=>act('level',i),i===s.level?'on':''))),
-  el('h3','Showmaster'),row(...['Brav','Frech','Gnadenlos','Aus'].map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),
-  el('h3','Kategorien'),row(btn('Alle',()=>act('category'),s.chosen.length?'':'on'),...s.categories.map(c=>btn(c,()=>act('category',c),s.chosen.includes(c)?'on':''))),
+ const levels=['Gemischt','Leicht','Mittel','Schwer'],tones=['Brav','Frech','Gnadenlos','Aus'],again=m.classList.contains('top'),y=scrollY;
+ show(el('h1','Du bist Spielleiter 👑'),btn("Los geht's!",()=>act('start'),'main'),
+  ...topic('people','Mitspieler',s.people.length+' dabei',...people,el('p','Mit 👑 gibst du die Leitung weiter.'),line('🧛 Alucard spielt mit','Allein ist er immer dabei.',s.bot,flip('bot',s.bot)),line('Zwei Teams','Es zählt der Schnitt der Punkte.',s.teams,flip('teams',s.teams))),
+  ...topic('length','Runde',s.minutes?s.minutes+' Minuten':s.roundsSet?s.roundsSet+' Fragen':'Nur Finale',el('h3','Wie viele Fragen?'),pick('rounds',[5,10,15,20,0],s.minutes?-1:s.roundsSet,n=>n||'Nur Finale'),el('h3','Oder nach Zeit, mit Bestenliste'),pick('minutes',[10,20,45],s.minutes,n=>n+' Minuten'),el('h3','Zeit pro Frage'),pick('seconds',[10,20,30],s.seconds,n=>n+' s')),
+  ...topic('kinds','Spielarten',[s.forms,s.surprises,s.estimates,s.bombs].filter(Boolean).length+' an',line('🧩 Zuordnen und Sortieren','Ohne Zeitdruck.',s.forms,flip('forms',s.forms)),line('🎲 Sonderrunden','Punkteklau, Bombe, Rennen, „Wer von euch?“ und mehr. Wann, weiß keiner.',s.surprises,flip('surprises',s.surprises)),line('🔢 Viele Schätzfragen','Jede fünfte Frage ist eine Zahl.',s.estimates,flip('estimates',s.estimates)),line('💣 Oft Bombe','Alle drei Fragen.',s.bombs,flip('bomb',s.bombs)),el('p','Ein Finale kommt immer, und jedes Mal ein anderes.')),
+  ...topic('topics','Fragen',levels[s.level],el('h3','Schwierigkeit'),row(...levels.map((n,i)=>btn(n,()=>act('level',i),i===s.level?'on':''))),el('h3','Kategorien'),row(btn('Alle',()=>act('category'),s.chosen.length?'':'on'),...s.categories.map(c=>btn(c,()=>act('category',c),s.chosen.includes(c)?'on':'')))),
+  ...topic('host','Showmaster',tones[s.tone],row(...tones.map((n,i)=>btn(n,()=>act('tone',i),i===s.tone?'on':''))),el('p','Gnadenlos ist wirklich gnadenlos.')),
+  ...topic('rules','So geht’s','',rules(s)),
   btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));m.className='top';if(again)scrollTo(0,y)}
+// An answer goes out again until the game has it.
+const sure=(where,what,n=0)=>post(where,{id,...what}).catch(()=>{if(n<20)setTimeout(()=>sure(where,what,n+1),150)});
+let work={round:-1,list:[]};
+/* Matching and sorting fill places one after the other, picking switches things on and off. */
+function solve(s){
+ const places=s.form==='MATCH'?s.side:s.form==='SORT'?s.items.map((x,i)=>i+1+'.'):null;
+ if(work.round!==s.round)work={round:s.round,list:places?places.map(()=>-1):[]};
+ if(s.mine.length||work.sent){show(asks(s),el('div','✅','big pop'),el('h1','Fertig!'),el('p','Die anderen haben jetzt noch kurz Zeit.','tip'),duo(hold(),s.leader?stop():''));if(!s.mine.length)sure('solve',{round:s.round,list:work.list.join()});return}
+ const buzz=()=>{if(navigator.vibrate)navigator.vibrate(15)};
+ const paint=()=>{
+  const l=work.list,full=places?!l.includes(-1):l.length===s.need,box=el('div',null,'chips'),left=l.indexOf(-1);
+  s.items.forEach((t,n)=>{const on=l.includes(n),b=btn(t,()=>{buzz();if(places){if(on)l[l.indexOf(n)]=-1;else if(left>=0)l[left]=n}else if(on)l.splice(l.indexOf(n),1);else if(!full)l.push(n);paint()},on?'on':'');box.append(b)});
+  const rows=places?places.map((t,i)=>{const r=btn('',()=>{if(l[i]>=0){buzz();l[i]=-1;paint()}},'place'+(s.form==='SORT'?' short':'')+(i===left?' next':''));r.append(el('b',t),el('span',l[i]>=0?s.items[l[i]]:i===left?'Tipp unten auf die Antwort':'…'));return r}):[];
+  const go=btn('Fertig',()=>{work.sent=true;sure('solve',{round:s.round,list:l.join()});solve(cur)},'main');go.disabled=!full;if(!full)go.classList.add('dim');
+  const y=scrollY;show(asks(s),el('p',places?'':l.length+' von '+s.need+' gewählt','gold'),...rows,box,go,duo(hold(),s.leader?stop():''));m.classList.add('top');scrollTo(0,y)};
+ paint()}
+function steal(s){
+ if(s.stage==='SHOW'){if(navigator.vibrate)navigator.vibrate(s.robbed?[200,80,200]:40);say1(el('div',s.robbed?'😱':s.mine?'🦊':'👀','big pop'),el('h1',s.robbed?s.holder+' klaut dir '+s.taken+' Punkte!':s.mine?'+'+s.taken+' Punkte!':s.holder+' bestiehlt '+s.victim),el('p',s.robbed?'Merk dir das Gesicht.':s.mine?s.victim+' schaut gerade gar nicht freundlich.':s.taken+' Punkte sind weg.','tip'));return}
+ if(!s.mine){show(el('div','🦊','big pop'),el('h1',s.holder+' darf klauen'),el('p','Schau unschuldig.','tip'),duo(hold(),s.leader?stop():''));return}
+ let done=false;const g=el('div',null,'throw');s.buttons.forEach((t,n)=>g.append(btn(t,e=>{if(done)return;done=true;[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));sure('steal',{round:s.round,choice:n})},'c'+n%4)));
+ show(el('div','🦊','big pop'),el('h1','Du warst am schnellsten!'),el('p','Wen bestiehlst du?','tip'),g,hold())}
+function race(s){
+ const n=(s.hits-s.misses)*100;
+ if(s.stage==='INTRO')return show(el('div','🏃','big pop'),el('h1','Wahr oder falsch?','gold'),el('p','30 Sekunden, so viele du schaffst. Richtig bringt 100 Punkte, falsch kostet 100.'),el('p','Mach dich bereit …','tip'),hold());
+ if(s.stage==='SHOW')return say1(el('div',s.gained>0?'🏁':'🐌','big pop'),el('h1',s.gained>0?'+'+s.gained+' Punkte':'Keine Punkte'),el('p',s.hits+' richtig, '+s.misses+' falsch','tip'),s.table?score(s.table):'');
+ if(!s.claim)return show(el('div','😳','big pop'),el('h1','Du hast alle geschafft!'),hold());
+ if(s.turn&&navigator.vibrate)navigator.vibrate(s.lastHit?20:[60,40,60]);
+ let done=false;const go=v=>()=>{if(done)return;done=true;box.classList.add('gone');sure('sprint',{turn:s.turn,value:v})},box=el('div',null,'race'),a=btn('✘ Falsch',go(0),'c3'),b=btn('✔ Stimmt',go(1),'c2');box.append(a,b);
+ show(el('p',s.turn?(s.lastHit?'✅ Richtig!':'❌ Falsch!')+'   Stand: '+Math.max(0,n):'Los!',s.turn&&!s.lastHit?'':'gold'),el('h2',s.topic),el('h1',s.claim,'claim'),box,hold())}
+let fogRun=0;
+const fog=(e,text)=>{const my=++fogRun,t=()=>{if(my!==fogRun||!e.isConnected&&t.n++>3)return;const p=Math.min(1,(1-Math.max(0,endAt-performance.now())/total)/.7);e.textContent=[...text].map((c,i)=>c===' '||(i*37+11)%100<p*100?c:'•').join('');if(p<1)setTimeout(t,120)};t.n=0;t()};
+let hunt=0;
+function finale(s){
+ const n=x=>(x<0?'−':'+')+Math.abs(x),end=()=>duo(hold(),s.leader?stop():''),mine=++hunt;
+ if(s.stage==='INTRO')return say1(el('p',s.final?'Das Finale':'Zwischendurch'),el('h1',s.finaleTitle,'gold pop'),rules(s));
+ if(s.stage==='DONE')return say1(el('div',s.gain>0?'💰':s.gain<0?'🦇':'🤷','big pop'),el('h1',s.gain?n(s.gain)+' Punkte im Finale':'Außer Spesen nichts gewesen'),s.table?score(s.table):'',el('p','Gleich kommt die Siegerehrung.','tip'));
+ if(s.stage==='SHOW'){if(navigator.vibrate)navigator.vibrate(s.mark<0?[200,60,300]:40);return say1(s.box?el('h1',s.box,'gold pop'):el('div',s.mark>0?'🎉':s.show==='HIGHER'&&!s.alive?'👋':s.show==='HIDE'?(s.alive?'🕯️':'👻'):s.mark<0?'😬':'🤷','big pop'),s.mark?el('h1',n(s.mark)+' Punkte'):'',el('p',s.found,'tip'),s.show==='HIDE'?el('p',s.alive?'Deine Kerzen: '+'🕯️'.repeat(s.candles):'Du bist ein Geist.','gold'):'')}
+ if(s.show==='BATS'){
+  let at=0,done=false;const pad=el('button','Warte …','pad');
+  const tap=()=>{if(done)return;const t=at?Math.round(performance.now()-at):-1;if(t>2000)return;done=true;pad.className='pad '+(t<0?'bad':'ok');pad.textContent=t<0?'Zu früh!':t+' ms';if(navigator.vibrate)navigator.vibrate(30);sure('show',{step:s.turn,value:t})};
+  pad.onpointerdown=tap;pad.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')tap()};
+  if(s.pick===-9)setTimeout(()=>{if(mine!==hunt||done)return;pad.textContent=s.sign;pad.className='pad sign';requestAnimationFrame(()=>{at=performance.now()})},s.go);
+  show(el('p','Nur bei der Fledermaus tippen!','gold'),pad,end());return}
+ if(s.pick!==-9)return show(el('div','🤫','big pop'),el('h1','Ist notiert'),el('p','Verrat es niemandem! Die anderen überlegen noch.','tip'),end());
+ if(s.show==='HIGHER'&&!s.alive)return show(el('div','🍿','big'),el('h1','Du bist raus'),el('p','Schau zu, wie die anderen auch noch danebenliegen.','tip'),end());
+ let done=false;const g=el('div',null,s.show==='BOXES'?'g boxes':s.show==='BET'&&s.stage==='PLAY'?'g':'throw');
+ s.buttons.forEach((t,k)=>g.append(btn(t,()=>{if(done)return;done=true;[...g.children].forEach((x,i)=>x.classList.add(i===k?'pick':'dim'));sure('show',{step:s.turn,value:k})},'c'+k%4)));
+ if(s.show==='HIDE')show(el('p',s.alive?'🕯️'.repeat(s.candles):'👻'),el('h1',s.alive?'Wo versteckst du dich?':'Du bist ein Geist. Wohin schickst du Alucard?'),g,end());
+ else if(s.show==='HIGHER')show(el('p',s.category),el('p',s.question,'q'),g,end());
+ else if(s.show==='BOXES')show(el('div','🎁','big pop'),el('h1','Welche Kiste nimmst du?'),g,end());
+ else if(s.stage==='BET')show(el('p','Frage '+s.turn+' von 3'),el('h1',s.category,'gold pop'),el('p','Wie viel setzt du?','tip'),g,end());
+ else show(el('p','Dein Einsatz: '+s.bet,'gold'),el('p',s.question,'q'),g,end())}
 const LOOK=()=>handy?'':'👀 Schau auf den großen Bildschirm!',SENT=()=>handy?'✅ Antwort ist drin.':'✅ Antwort ist drin. Schau auf den großen Bildschirm!';
 const took=()=>Math.max(0,Math.round(total-Math.max(0,endAt-performance.now()))),asks=s=>s.question?el('p',s.question,'q'):'';
 const say1=(...n)=>show(...n,duo(cur.leader?btn('Überspringen',()=>act('next'),'link'):'',hold(),cur.leader?stop():''));
@@ -47,12 +104,15 @@ function guess(s){
  show(asks(s),tip,i,b,duo(hold(),s.leader?stop():''));if(picked<0)i.focus()}
 const rules=s=>{const r=el('div',null,'rules');r.append(el('h3','So geht’s'),...(s.rules||[]).map(t=>el('p',t)));return r};
 function ask(s){
- const g=el('div',null,'g'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT();
+ const g=el('div',null,s.kind==='ODD'?'odd':'g'),tip=el('p',s.choice>=0?SENT():LOOK(),'tip');picked=s.choice>=0?s.choice:pend&&pend.round===s.round?pend.choice:-1;if(picked>=0)tip.textContent=SENT();
  s.choices.forEach((t,n)=>{const b=el('button',t,'c'+n);if(picked>=0)b.classList.add(picked===n?'pick':'dim');
   let at;b.onpointerdown=()=>{at=took()};
   b.onclick=()=>{if(picked>=0)return;const t=at??took();picked=n;tip.textContent=SENT();[...g.children].forEach((x,k)=>x.classList.add(k===n?'pick':'dim'));if(navigator.vibrate)navigator.vibrate(20);
    pend={round:s.round,choice:n,took:t};send()};g.append(b)});
- show(asks(s),s.special?el('p',s.special,'gold'):'',tip,g,duo(hold(),s.leader?stop():''))}
+ const q=asks(s);if(q&&s.kind==='FOG')fog(q,s.question);
+ // Nobody has to gamble.
+ const no=s.kind==='RISK'?btn(picked===9?'Gekniffen 🐔':'🐔 Lieber kneifen',()=>{if(picked>=0)return;picked=9;tip.textContent='Gekniffen. Sicher ist sicher.';[...g.children].forEach(x=>x.classList.add('dim'));pend={round:s.round,choice:9,took:took()};send()},'deeper'):'';
+ show(q,s.special?el('p',s.special,'gold'):'',tip,g,no,duo(hold(),s.leader?stop():''))}
 // The answer goes out again until the game has it: a short hiccup must not cost anyone the points.
 const send=(n=0)=>{const p=pend;if(p)post('number' in p?'guess':'answer',{id,...p}).catch(()=>{if(pend===p&&n<20)setTimeout(()=>send(n+1),150)})};
 function draw(s){
@@ -69,22 +129,37 @@ function draw(s){
  if(s.phase==='QUESTION'&&!s.paused&&s.choice<0&&pend&&pend.round===s.round)send();
  asked=false;if(s.avatar!==avatar){avatar=s.avatar;save('avatar',avatar)}
  who.textContent=s.avatar+' '+s.name+(s.teams?(s.team?' · Team Weiß':' · Team Gold'):'');pts.textContent=s.phase==='LOBBY'?'':s.score+' Punkte';
- endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION'||s.stage==='CHOOSE';bar.style.visibility=hot?'visible':'hidden';
+ endAt=performance.now()+s.left;total=s.total;hot=s.phase==='QUESTION'&&!s.relaxed||s.stage==='RUN'&&s.phase==='SPRINT'||s.stage==='CHOOSE'||s.stage==='BET'||s.stage==='PLAY'&&s.show!=='BATS';bar.style.visibility=hot?'visible':'hidden';
  if(s.paused){hot=false;bar.style.visibility='hidden'}
- const key=s.phase+s.round+[s.stage,s.turn,s.room,s.deeper]+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.minutes,s.estimates,s.bombs,s.finale,s.surprises,s.bot,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
+ const key=s.phase+s.round+[s.stage,s.turn,s.room,s.deeper,s.pick]+!!s.paused+!!s.leader+(s.paused?s.missing+'/'+s.goesOn+s.pausedBy:'')+(s.people?JSON.stringify([s.people,s.teams,s.roundsSet,s.minutes,s.estimates,s.bombs,s.forms,s.surprises,s.bot,s.seconds,s.level,s.tone,s.chosen]):'')+(s.phase==='LOBBY'?s.leadName+s.rules:'');if(key===shown)return;shown=key;
  if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'),el('p',LOOK(),'tip'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
   el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.stopped?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.stopped?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
  else if(s.phase==='LOBBY'){const c=el('button','Name und Gesicht ändern','link');c.onclick=()=>{editing=true;join()};show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),c,btn('Mein Spielerpass',passport,'link'))}
- else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+(s.rounds?' von '+s.rounds:s.minutesLeft>0?' · noch '+s.minutesLeft+(s.minutesLeft===1?' Minute':' Minuten'):'')),el('h1',s.category,'gold pop'),s.special?el('p',s.special,'gold pop'):'',el('p',s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK(),'tip'));
- else if(s.phase==='QUESTION')s.estimate?guess(s):ask(s);
+ else if(s.phase==='READY')show(el('p','Frage '+(s.round+1)+(s.rounds?' von '+s.rounds:s.minutesLeft>0?' · noch '+s.minutesLeft+(s.minutesLeft===1?' Minute':' Minuten'):'')),el('h1',s.category,'gold pop'),s.special?el('p',s.special,'gold pop'):'',s.form?el('h1',s.formTitle):'',el('p',s.form?s.how+' Ohne Zeitdruck!':s.double?'Letzte Frage: Sie zählt doppelt!':'Mach dich bereit …'),el('p',LOOK(),'tip'));
+ else if(s.phase==='QUESTION')s.form?solve(s):s.estimate?guess(s):ask(s);
  else if(s.phase==='BOMB')bomb(s);
- else if(s.phase==='FINALE')castle(s);
- else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':'😬'),'big pop'),el('h1',s.estimate&&s.choice>=0?(ok?'Am nächsten dran! +':'Geschätzt: +')+s.gained:ok?'Richtig! +'+s.gained:(s.choice<0?'Zu langsam':'Leider falsch')),
-  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):ok?'Du bist auf Platz '+s.rank+'.':'Richtig war: '+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
+ else if(s.phase==='STEAL')steal(s);
+ else if(s.phase==='SPRINT')race(s);
+ else if(s.phase==='SIDE')finale(s);
+ else if(s.phase==='FINALE')s.show?finale(s):castle(s);
+ else if(s.phase==='REVEAL'&&s.form){const ok=s.choice===0,l=el('div',null,'rules');l.append(el('h3',s.form==='OUT'?'Das gehörte nicht dazu':'So stimmt es'),...s.solved.map(t=>el('p',t)));if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);
+  show(el('div',ok?'🎉':s.gained?'👍':'😬','big pop'),el('h1',s.choice<0?'Nicht fertig geworden':ok?'Alles richtig! +'+s.gained:s.gained?'Teilweise richtig: +'+s.gained:'Leider nichts'),l,s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Weiter',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
+ else if(s.phase==='REVEAL'&&s.kind==='POLL'){const ok=s.gained>0;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:60);show(el('div',ok?'🙌':'🤷','big pop'),el('h1',ok?'Mit der Mehrheit! +'+s.gained:s.choice<0?'Enthalten':'Ganz allein mit der Meinung'),el('p','Die meisten sagen: '+s.choices[s.right],'tip'),s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next),...(s.leader?[btn('Weiter',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
+ else if(s.phase==='REVEAL'){const ok=s.choice===s.right;if(navigator.vibrate)navigator.vibrate(ok?[40,60,40]:120);show(el('div',ok?'🎉':(s.choice<0?'⏰':s.choice===9?'🐔':'😬'),'big pop'),el('h1',s.estimate&&s.choice>=0?(ok?'Am nächsten dran! +':'Geschätzt: +')+s.gained:ok?(s.gained?'Richtig! +'+s.gained:'Richtig, aber nicht als Erster'):s.choice<0?'Zu langsam':s.choice===9?'Gekniffen':'Leider falsch'+(s.gained<0?' −'+-s.gained:'')),
+  ok&&s.streak>1?el('p','🔥 '+s.streak+' richtige in Folge!','gold'):'',el('p',s.estimate?'Richtig war: '+s.solution+(s.guess?'. Du: '+s.guess:''):ok?'Du bist auf Platz '+s.rank+'.':(s.kind==='ODD'?'Das war das Bild: ':'Richtig war: ')+s.choices[s.right]),s.remark?el('p',s.remark,'say pop'):'',s.table?score(s.table.filter((r,i)=>i<5||r[3])):'',el('p',s.next,'tip'),...(s.leader?[btn('Überspringen',()=>act('next'),'main'),duo(hold(),stop())]:[hold()]))}
  else show(el('div',s.rank===1?'🏆':s.rank===2?'🥈':s.rank===3?'🥉':s.avatar,'big pop'),el('h1',s.rank===1?'Du hast gewonnen!':'Platz '+s.rank+' von '+s.players),el('p',s.score+' Punkte'),s.table?score(s.table):'',...(s.leader?[btn('Noch eine Runde',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[el('p','Vielleicht gibt es noch eine Runde.')]))}""",
         style = """.throw{display:grid;gap:12px}.throw button{font-size:23px;padding:20px 14px;overflow-wrap:anywhere}.deeper{background:#5a1a1a;font-size:19px;padding:17px}
+.topic{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#17140ecc;border:1px solid #ffffff14;padding:18px;font-size:19px;text-align:left}.topic small{color:#ffc857;font-size:15px;font-weight:600}.topic.on{border-color:#ffc857}
+.inside{display:flex;flex-direction:column;gap:14px;padding:6px 4px 18px}.opt{display:flex;align-items:center;gap:14px;background:#2a251b;padding:15px 16px;text-align:left}.opt span{flex:1;display:flex;flex-direction:column;gap:3px}.opt small{color:#b5ad9c;font-size:14px;font-weight:500}
+.opt i{width:50px;height:30px;border-radius:99px;background:#4a4232;position:relative;flex:none;transition:background .2s}.opt i::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#f7f4ec;transition:left .2s}.opt.on i{background:#ffc857}.opt.on i::after{left:24px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}.chips button{background:#2a251b;font-size:17px;padding:16px 10px;overflow-wrap:anywhere}.chips .on{background:#ffc857;color:#241a05}
+.place{display:flex;gap:10px;align-items:center;background:#ffffff0d;text-align:left;font-size:16px;padding:13px 14px;border:2px solid transparent}.g button,.throw button,.chips button{hyphens:auto;-webkit-hyphens:auto}.place b{flex:1;overflow-wrap:anywhere}.place.short b{flex:0 0 26px}.place span{flex:1.2;color:#ffc857;overflow-wrap:anywhere}.place.next{border-color:#ffc857}.place.next span{color:#a0a0a8;font-weight:500}
+.odd{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.odd button{background:#2a251b;font-size:32px;padding:10px 0;border-radius:14px}.odd .pick{background:#3d2e10}
+.g.boxes{flex:none;grid-template-columns:repeat(3,1fr)}.g.boxes button{min-height:84px;font-size:16px}
+.race{display:grid;grid-template-columns:1fr 1fr;gap:12px}.race button{font-size:22px;padding:46px 8px}.race.gone{opacity:.4}.claim{font-size:30px;min-height:110px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+.pad{flex:1;max-height:440px;min-height:260px;font-size:40px;background:#2a251b;border-radius:28px;touch-action:none}.pad.sign{font-size:130px;background:#3d2e10}.pad.ok{background:#219a63}.pad.bad{background:#8f2430}
 .shake{animation:shake .35s linear infinite}@keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}""",
     )
 }

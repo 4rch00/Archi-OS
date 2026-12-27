@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -151,6 +152,7 @@ internal fun IptvChannelBrowser(
     onPlay: (LiveChannel) -> Unit,
     onToggleFavorite: (LiveChannel) -> Unit,
     onEditFavorites: () -> Unit,
+    onHideRecent: () -> Unit = {},
     favoritesOffer: FavoritesOffer? = null,
     onRenameGroup: (String, String?) -> Unit,
     onMoveGroup: (String, String) -> Unit,
@@ -298,6 +300,7 @@ internal fun IptvChannelBrowser(
                     onPlace(next)
                 },
                 onEditFavorites = onEditFavorites,
+                onHideRecent = onHideRecent,
                 favoritesOffer = favoritesOffer,
                 onAddSource = onAddSource,
                 onAddonChannels = onAddonChannels,
@@ -325,6 +328,7 @@ private fun StartList(
     onBuiltIn: (String) -> Unit,
     onSource: (String) -> Unit,
     onEditFavorites: () -> Unit,
+    onHideRecent: () -> Unit = {},
     favoritesOffer: FavoritesOffer? = null,
     onAddSource: () -> Unit,
     onAddonChannels: () -> Unit,
@@ -356,6 +360,7 @@ private fun StartList(
                     onClick = { onBuiltIn(item.group) },
                 ) {
                     if (item.group == "Favorites") SmallIcon(Icons.Filled.Edit, stringResource(Res.string.browser_edit_favorites), onEditFavorites)
+                    if (item.group == "Recent") SmallIcon(Icons.Filled.VisibilityOff, stringResource(Res.string.browser_hide_recent), onHideRecent)
                 }
             }
             favoritesOffer?.let { offer ->

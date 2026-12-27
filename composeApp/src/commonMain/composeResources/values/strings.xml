@@ -2775,6 +2775,7 @@
     <string name="sports_club_no_games">No games in the next weeks.</string>
     <string name="sports_move_hint">Pull a league to where you want it</string>
     <string name="sports_next_match_day">Next match day: %1$s</string>
+    <string name="live_copy_took_over">%1$s didn\'t come through. Now playing it from %2$s.</string>
     <string name="sos_plan">SOS plan</string>
     <string name="sos_title">SOS plan: %1$s</string>
     <string name="sos_hint">The same station from another source, or a channel with the same programme. Your favorites stay as they are.</string>
@@ -2788,4 +2789,21 @@
     <string name="settings_player_clock_text">Shows the time and when the video ends</string>
     <string name="settings_stop_music">Pause music for videos</string>
     <string name="settings_stop_music_text">When a film, series or OneTube video starts</string>
+    <string name="addon_overlap_title">Add-ons that overlap</string>
+    <string name="addon_overlap_twice">%1$s is installed %2$s times.</string>
+    <string name="addon_overlap_catalogs">%1$s bring the same lists (%2$s of them).</string>
+    <string name="addon_overlap_details">Descriptions and pictures come from several add-ons: %1$s. One is usually enough.</string>
+    <string name="addon_overlap_subtitles">Many add-ons look for subtitles: %1$s. Fewer of them answer faster.</string>
+    <string name="alucard_door_1">Who is staying up late tonight?</string>
+    <string name="alucard_door_2">Come in. The coffin is still warm.</string>
+    <string name="alucard_door_3">I only watch after sunset. And you?</string>
+    <string name="alucard_door_4">Pick a face. Mine is taken.</string>
+    <string name="avatar_group_all">All</string>
+    <string name="avatar_group_surprise">Surprise me</string>
+    <string name="avatar_group_anime">Anime</string>
+    <string name="avatar_group_animation">Animation</string>
+    <string name="avatar_group_tv">Series</string>
+    <string name="avatar_group_movie">Films</string>
+    <string name="avatar_group_gaming">Games</string>
+    <string name="avatar_group_character">Characters</string>
 </resources>

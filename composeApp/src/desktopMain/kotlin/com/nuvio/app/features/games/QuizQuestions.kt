@@ -14,7 +14,15 @@ internal data class QuizQuestion(
 
 /** Archi OS' own questions: category | level | question | right answer | three wrong ones. */
 internal object QuizQuestions {
-    val all: List<QuizQuestion> by lazy { written + QuizFacts.questions }
+    private var known: Pair<List<QuizFacts.Table>, List<QuizQuestion>>? = null
+
+    /** Worked out again only when new facts have arrived. The built-in ones come first, and no question is there twice. */
+    val all: List<QuizQuestion>
+        @Synchronized get() {
+            val online = QuizOnline.tables
+            known?.let { (from, questions) -> if (from === online) return questions }
+            return (written + QuizFacts.questions(QuizFacts.tables)).distinctBy { it.text }.also { known = online to it }
+        }
 
     private val written: List<QuizQuestion> by lazy {
         Text.trim().lines().map { line ->

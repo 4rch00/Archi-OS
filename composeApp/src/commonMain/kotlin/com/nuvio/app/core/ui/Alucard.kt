@@ -22,6 +22,7 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.alucard
 import nuvio.composeapp.generated.resources.alucard_coffin
+import nuvio.composeapp.generated.resources.alucard_peek
 import org.jetbrains.compose.resources.painterResource
 
 private const val TAPS_TO_WAKE_HIM = 5
@@ -40,6 +41,11 @@ internal fun AlucardAsleep(modifier: Modifier = Modifier, height: Dp = 96.dp) {
 @Composable
 internal fun AlucardAwake(modifier: Modifier = Modifier, height: Dp = 110.dp) =
     Image(painterResource(Res.drawable.alucard), contentDescription = null, modifier = modifier.height(height))
+
+/** Looks over the edge of something. */
+@Composable
+internal fun AlucardPeek(modifier: Modifier = Modifier, height: Dp = 34.dp) =
+    Image(painterResource(Res.drawable.alucard_peek), contentDescription = null, modifier = modifier.height(height))
 
 /** Hides behind the logo: five taps wake him, on Halloween he is up anyway. */
 @Composable

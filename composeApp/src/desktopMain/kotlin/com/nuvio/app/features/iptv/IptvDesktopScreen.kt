@@ -1,6 +1,7 @@
 package com.nuvio.app.features.iptv
 import androidx.compose.material.icons.filled.History
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -298,12 +299,26 @@ var playRetry by remember {
     mutableStateOf(0) }
 var reconnecting by remember {
     mutableStateOf(false) }
+// How often the channel on now has dropped in a row, and when it last did.
+val drops = remember { intArrayOf(0) }
+val droppedAt = remember { longArrayOf(0L) }
+var playingChannel by remember { mutableStateOf<LiveChannel?>(null) }
+// Copies of the channel that were already tried since one was picked by hand.
+val triedCopies = remember { HashSet<String>() }
+val channelMemory = remember { ChannelMemory(IptvSourceStore.dataDir().resolve("channel-memory.txt").toFile()) }
 var livePlayerController by remember {
     mutableStateOf<PlayerEngineController?>(null) }
 var liveSubtitleTracks by remember {
     mutableStateOf<List<SubtitleTrack>>(emptyList()) }
 var liveCaptionsEnabled by remember {
     mutableStateOf(false) }
+// What ran for a while without a drop is remembered as working.
+LaunchedEffect(playing, playRetry) {
+    val target = playing ?: return@LaunchedEffect
+    val channel = playingChannel?.takeIf { it.name == target.title && !target.isArchive && !target.isRecording } ?: return@LaunchedEffect
+    delay(ChannelMemory.RUNS_WELL_MS)
+    if (playbackError == null && !reconnecting) withContext(Dispatchers.IO) { channelMemory.worked(channel.key) }
+}
 fun onLivePlayerReady(controller: PlayerEngineController) {
     livePlayerController = controller
     liveSubtitleTracks = controller.getSubtitleTracks()
@@ -734,8 +749,11 @@ fun chooseTile(index: Int, target: PlaybackTarget?) {
     multiview = multiview?.toMutableList()?.also {
         it[index] = target }
 }
-fun play(channel: LiveChannel, byItself: Boolean = false) {
+fun play(channel: LiveChannel, byItself: Boolean = false, instead: Boolean = false) {
+    if (!instead) triedCopies.clear()
     autoPlayed = true
+    playingChannel = channel
+    drops[0] = 0
     playbackError = null
     replaying = null
     if (IptvStreamLinks.needsLink(channel)) {
@@ -1009,6 +1027,10 @@ Box(Modifier.weight(1f).fillMaxWidth()) {
                     persistFavorites(if (channel.key in favorites) favorites - channel.key else favorites + channel.key)
                 },
                 onEditFavorites = { showFavoritesEditor = true },
+                onHideRecent = {
+                    settings = settings.copy(showRecentGroup = false)
+                    IptvSettingsStore.save(settings)
+                },
                 favoritesOffer = favoritesOffer,
                 onRenameGroup = ::renameGroup,
                 onMoveGroup = ::moveGroup,
@@ -1314,6 +1336,10 @@ else -> {
             )
         },
         onEditFavorites = { showFavoritesEditor = true },
+        onHideRecent = {
+            settings = settings.copy(showRecentGroup = false)
+            IptvSettingsStore.save(settings)
+        },
         favoritesOffer = favoritesOffer,
         onSelectGroup = { group ->
             onDemand = false
@@ -1426,11 +1452,43 @@ else -> {
             settings = settings,
             onLivePlayerReady = ::onLivePlayerReady,
             onReconnect = { message ->
-                if (settings.autoReconnect && !reconnecting) {
+                val time = System.currentTimeMillis()
+                // It ran well for a while: this is a new trouble, not the old one.
+                if (time - droppedAt[0] > 3 * 60_000L) drops[0] = 0
+                if (settings.autoReconnect && !reconnecting && drops[0] < LiveRetry.MAX_TRIES) {
                     reconnecting = true
+                    drops[0] += 1
+                    droppedAt[0] = time
+                    val target = playing
+                    val channel = playingChannel
                     scope.launch {
-                        delay(2_000)
-                        playRetry += 1
+                        // Third drop in a row: it isn't a hiccup. The same station from elsewhere takes over, if there is one.
+                        if (drops[0] == LiveRetry.TRIES_BEFORE_COPY && channel != null && target != null && channel.name == target.title &&
+                            !target.isArchive && !target.isRecording && withContext(Dispatchers.IO) { LiveRetry.hasNetwork() }
+                        ) {
+                            triedCopies += channel.key
+                            val copy = withContext(Dispatchers.Default) {
+                                channelMemory.failed(channel.key)
+                                channelMemory.order(SosPlan.copies(channel, guide.channels).filter { it.key !in triedCopies }) { it.key }.firstOrNull()
+                            }
+                            if (copy != null && playing == target) {
+                                IptvCalendarScheduler.showNotice(getString(Res.string.live_copy_took_over, channel.name, copy.sourceName))
+                                selectedKey = copy.key
+                                reconnecting = false
+                                play(copy, byItself = true, instead = true)
+                                return@launch
+                            }
+                        }
+                        delay(LiveRetry.delayMs(drops[0]))
+                        droppedAt[0] = System.currentTimeMillis()
+                        if (target != null && playing == target) {
+                            // Links of add-ons and portals run out: ask for a fresh one instead of knocking with the old.
+                            if (channel != null && channel.name == target.title && !target.isArchive && !target.isRecording && IptvStreamLinks.needsLink(channel)) {
+                                val link = runCatching { IptvStreamLinks.resolve(channel) }.getOrNull()
+                                if (link != null && playing == target) playing = target.copy(url = link)
+                            }
+                            playRetry += 1
+                        }
                         reconnecting = false
                     }
                 } else {

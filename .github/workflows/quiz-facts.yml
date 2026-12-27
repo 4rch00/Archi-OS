@@ -1,0 +1,33 @@
+name: Quiz facts
+
+# Every week a new list of facts from Wikidata for Archi's Quiz Time. It lies on a branch of its own,
+# and the apps fetch it from there. A list that is too short is thrown away and the old one stays.
+on:
+  schedule:
+    - cron: '23 4 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quiz-facts
+
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Collect and check
+        run: python3 scripts/quiz/facts.py /tmp/fragen.txt
+      - name: Keep the list
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan quiz-list
+          git rm -rfq .
+          cp /tmp/fragen.txt fragen.txt
+          git add fragen.txt
+          git commit -qm "Quiz facts of $(date +%F)"
+          git push -qf origin HEAD:quiz-data

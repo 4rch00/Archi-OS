@@ -21,7 +21,6 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 ## Noch offen
 ### Quellen und Live TV
 - [ ] Live-TV-Quellen am TV: dasselbe eine Feld
-- [ ] Status-Seite für Add-ons und Plugins: „Alles prüfen“
 - [ ] Mehrere Sender zusammen verschieben am PC und Handy
 - [ ] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite, wenn ein Add-on sie mitliefert
 - [ ] Filmreihen in richtiger Reihenfolge auch am PC und Handy (am TV schon da)
@@ -29,6 +28,23 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Ein Schalter: Add-ons und Plugins vom Hauptprofil übernehmen, geschützt mit dessen PIN
 - [x] Jellyfin und Emby vom Hauptprofil sind in jedem Profil von selbst da, gesehen wird getrennt gemerkt
 - [ ] Seerr: Liste „Meine Wünsche“
+
+### Stabilität und Sicherheit (Recherche vom 27.12.2026)
+- [x] Live TV: nach einem Netzausfall sofort weiter (TV, Handy), geduldiger wiederholen, am PC frischer Link
+- [x] PC: Zugangsdaten der Live-TV-Quellen verschlüsselt
+- [ ] TV: Abspieler Media3 von 1.8.0 auf 1.11.x (erkennt hängende Sender selbst), einzeln und mit Tests
+- [ ] TV: OkHttp 4.12 auf 5.x (IPv4 und IPv6 gleichzeitig, eingebautes sicheres DNS)
+- [ ] TV: Schlüssel und Anmeldungen (Trakt, Debrid, MDBList) mit Tink verschlüsseln
+- [x] Sender-Gedächtnis: beim Ausweichen zuerst die Kopie, die zuletzt gut lief (Filme bewusst nicht: dort zählt die eigene Reihenfolge)
+- [x] PC: toter Sender wechselt nach drei Ausfällen von selbst
+- [x] Abgleich: Änderungen während des Abgleichs gehen gleich mit, Gelöschtes bleibt gelöscht
+- [x] TV: Handy-Seiten nur mit dem Code vom Bildschirm
+- [x] Hinweis auf Add-ons, die sich überschneiden
+- [ ] Fehlermeldungen, die sagen, was los ist: Sender tot, Zugang läuft woanders, kein Netz
+- [ ] Zapp-Leiste: sehen, was nebenan läuft, ohne umzuschalten
+- [ ] Knopf „Alles prüfen“ mit kurzem Ergebnis (keine eigene Seite)
+- [ ] Sicherung: eine verschlüsselte Datei mit allem, dazu je Profil und Gerät
+- [ ] Bau auf GitHub: Bausteine fest anpinnen, Herkunftsnachweis für jede Version
 
 ### Filme und Bibliothek
 - [x] Eigene Playlists am PC und Handy: anlegen, „Zur Playlist“, mehrere markieren und verschieben, nächster oder zufälliger Titel, pro Profil, Zufallsrad füllt eine Liste
@@ -38,6 +54,27 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [ ] Bibliothek neu: Bereiche, eigener Bereich für Sender, Sortieren, Filter
 - [ ] Jellyfin leichter zu finden, Curio am PC
 
+### Startseite
+- [x] TV: Uhr mit dunklem Untergrund, im Menü umschalten; Menü links oder oben
+- Regel: nur, was die Startseite nicht langsamer und die App nicht größer macht
+- [x] Reihen laden erst beim Hinscrollen, Bilder in Kachelgröße (TV: war schon so)
+- [ ] „Heute für dich“: eine Reihe aus dem, was schon geladen ist
+- [ ] „Jetzt im Live TV“: Favoriten mit laufender Sendung, aus dem gespeicherten Guide
+- [ ] „Überrasch mich“, Vorlagen, ruhiger Modus
+
+### Aussehen und Profile
+- [x] Profilseite als Bühne: große Porträts, das gewählte in Farbe, Alucard schaut über den Rand, „4RCHI0S by Archi“ (PC, TV, Handy gleich)
+- [x] Bildauswahl: größere Bilder nach Themen, „Überrasch mich“, Vorschau als Porträt
+- [x] Profilwechsel zeigt das Profil statt noch einmal das Startlogo
+- [x] Sport: auf allen Geräten dieselben Farben, Rot nur für Live
+- [ ] Nach dem ersten Bau alle Seiten nebeneinander vergleichen und Reste angleichen
+
+### Akku und Daten
+- Regel: im Hintergrund läuft nur, was jemand gestartet hat (Musik, Aufnahme, Download, Erinnerungen)
+- [x] Handy: alle regelmäßigen Abfragen ruhen, solange die App nicht offen ist
+- [x] Handy: Playlists und Guides über mobile Daten nur, wenn Live TV geöffnet oder „Aktualisieren“ gedrückt wird
+- [ ] Am echten Handy den Akkuverbrauch über einen Tag messen
+
 ### Hilfe und Sicherheit
 - [ ] Hilfe mit Alucard: „?“ auf jeder Seite, Einrichtung Schritt für Schritt
 - [ ] Backup: eine Datei mit allem 1:1
@@ -45,6 +82,15 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [ ] Texteingabe per QR, Passwörter extra geschützt
 
 ### Spiele
+- [x] Quiz: Bombe als eigenes Minispiel, Finale in Alucards Schloss, Showmaster am Pult, klassische Showmusik
+- [x] Quiz: Zuordnen, Sortieren, Heraussuchen und Aussortieren ohne Zeitdruck
+- [x] Quiz: Punkteklau
+- [x] Quiz: immer ein Finale, vier verschiedene zufällig, auch als eigener Modus „Nur Finale“
+- [x] Quiz: Einstellungen nach Themen, kleiner QR-Code während der Runde, Männerstimme, giftigere Sprüche
+- [x] Quiz: Punkteklau, Wahr-oder-falsch-Rennen, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, Nur der Schnellste, „Wer von euch?“
+- [x] Quiz: Finale für alle, kleiner Vorsprung für den Führenden
+- [ ] Quiz: Fragenliste aus Wikidata (einmal pro Woche): nach dem Hochladen den ersten Lauf prüfen
+- [ ] Quiz: Bilderrätsel mit freien Fotos (keine Logos, keine Videos, keine echte Musik)
 - [ ] Archi stapelt hoch
 - [ ] Knapp am Archi vorbei
 - [ ] Optional: kleine Alucard-KI mit eigenem Schlüssel, normal aus

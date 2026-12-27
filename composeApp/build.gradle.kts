@@ -537,7 +537,7 @@ val desktopReleaseVersionName = (
         ?: System.getenv("NUVIO_DESKTOP_VERSION_NAME")
         ?: supabaseProps.getProperty("NUVIO_DESKTOP_VERSION_NAME")
         ?: desktopVersionProps.getProperty("VERSION_NAME")
-        ?: "0.1.0"
+        ?: error("VERSION_NAME is missing from ${desktopVersionConfigFile.path}")
     ).trim()
 require(desktopReleaseVersionName.isNotBlank()) {
     "Desktop version name must not be blank."

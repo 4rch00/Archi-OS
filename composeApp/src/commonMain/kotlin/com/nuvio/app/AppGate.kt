@@ -634,7 +634,9 @@ internal fun AppGate(
                     exit = fadeOut(tween(180)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    AppLoadingContent(modifier = Modifier.fillMaxSize())
+                    val entering = switchingProfile ?: profileState.activeProfile
+                    if (entering == null) AppLoadingContent(modifier = Modifier.fillMaxSize())
+                    else com.nuvio.app.features.profiles.ProfileEntering(entering, profileAvatars, Modifier.fillMaxSize())
                 }
             }
         }

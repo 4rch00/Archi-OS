@@ -103,8 +103,8 @@ import kotlinx.coroutines.withContext
 private val SportsPanel: Color get() = SectionPalette.surface
 private val SportsPanelRaised: Color get() = SectionPalette.raised
 private val SportsBorder: Color get() = SectionPalette.border
-private val SportsAccent = Color(0xFF4EA1FF)
-private val SportsLive = Color(0xFFFF3B4E)
+private val SportsAccent = Color(0xFFECECEE)
+private val SportsLive = Color(0xFFE53935)
 private val SportsMuted: Color get() = SectionPalette.muted
 private val SportsDim: Color get() = SectionPalette.muted
 
@@ -954,7 +954,7 @@ internal fun TeamMark(name: String?, badge: String?, color: Color, size: Dp) {
                     sportsTeamAbbr(name.orEmpty()),
                     fontSize = (size.value * 0.28f).sp,
                     fontWeight = FontWeight.Black,
-                    color = if (color.luminance() > 0.62f) Color(0xFF07101C) else Color.White,
+                    color = if (color.luminance() > 0.62f) Color(0xFF0B0B0C) else Color.White,
                     maxLines = 1,
                 )
             }
@@ -1021,7 +1021,7 @@ private fun SportsTab(label: String, active: Boolean, onClick: () -> Unit) {
             label,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (active) Color(0xFF07101C) else SportsMuted,
+            color = if (active) Color(0xFF0B0B0C) else SportsMuted,
         )
     }
 }
@@ -1180,14 +1180,14 @@ private fun TeamPane(
                     Icon(
                         Icons.Filled.PlayArrow,
                         contentDescription = null,
-                        tint = Color(0xFF07101C),
+                        tint = Color(0xFF0B0B0C),
                         modifier = Modifier.size(15.dp),
                     )
                     Text(
                         "Watch",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF07101C),
+                        color = Color(0xFF0B0B0C),
                     )
                 }
             }
@@ -1645,9 +1645,9 @@ private fun StreamSign(key: String) {
             CircularProgressIndicator(modifier = Modifier.size(14.dp), color = SportsMuted, strokeWidth = 1.5.dp)
         health != null -> {
             val (color, label) = when (health.level) {
-                IptvStreamCheck.Level.GOOD -> Color(0xFF5BD08A) to "Good"
-                IptvStreamCheck.Level.FAIR -> Color(0xFFE7B955) to "Fair"
-                IptvStreamCheck.Level.DEAD -> Color(0xFFE5636F) to "Offline"
+                IptvStreamCheck.Level.GOOD -> Color(0xFF5FD38D) to "Good"
+                IptvStreamCheck.Level.FAIR -> Color(0xFFFFCE54) to "Fair"
+                IptvStreamCheck.Level.DEAD -> Color(0xFFE05A4F) to "Offline"
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(8.dp).clip(RoundedCornerShape(999.dp)).background(color))
@@ -1910,8 +1910,8 @@ private fun EventVideoPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF07101C), modifier = Modifier.size(15.dp))
-                    Text("Watch live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF07101C))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF0B0B0C), modifier = Modifier.size(15.dp))
+                    Text("Watch live", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B0B0C))
                 }
             }
         }
@@ -1985,7 +1985,7 @@ private fun HighlightsPanel(
                             .clickable { onPlay(video) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Text("Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF07101C))
+                        Text("Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0B0B0C))
                     }
                 }
             }
@@ -2152,7 +2152,7 @@ private fun SportsSettingsBody(
                                     if (minutes == 0) "Off" else "$minutes min",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (active) Color(0xFF07101C) else SportsMuted,
+                                    color = if (active) Color(0xFF0B0B0C) else SportsMuted,
                                 )
                             }
                         }
@@ -2203,7 +2203,7 @@ private fun SportsSettingsBody(
                                         }
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                 ) {
-                                    Text("$group  ✕", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF07101C))
+                                    Text("$group  ✕", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0B0B0C))
                                 }
                             }
                         }
@@ -2389,7 +2389,7 @@ private fun <T> SportsSettingChips(
                         label,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (active) Color(0xFF07101C) else SportsMuted,
+                        color = if (active) Color(0xFF0B0B0C) else SportsMuted,
                     )
                 }
             }

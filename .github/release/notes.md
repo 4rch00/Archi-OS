@@ -1,19 +1,43 @@
-Your sources, in your order. This version is about deciding for yourself what comes first.
+A bigger show, one sign-in for everyone, and a fix for the start page on the TV.
 
-### Order of the sources
-- **Everything mixed:** add-ons, plugins, Jellyfin, Emby and Plex stand in one list, and you put them in any order you like. Jellyfin first, last or somewhere in between.
-- **Right where you choose a source:** a new button beside "refresh" (on the TV beside sort and filter) opens the list, and the sources follow at once. You also find it with the add-ons, the plugins and the media servers.
-- **Names of your own:** call a source whatever you like. Every profile has its own order and names.
-- The order also decides which source is played when the app picks one for you.
+### Fixed
+- **Windows no longer offers the same update again and again.** The installer of 0.3.11 carried a wrong version number. Just install this one over it; nothing is lost.
+- **Catalogs on the TV can be switched on and off again.** In profiles that take their add-ons from the main profile the switch did nothing. Now every profile arranges its own start page.
 
-### Request what is missing
-- **Seerr:** if whoever runs your Jellyfin has Seerr, sign in once under Settings, Media servers. A film or series that is missing there gets a "Request it" button. For series you choose the seasons, and what is already there or requested is not offered again.
-- Your password is not saved, only the sign-in.
+### Archi's Quiz Time
+- **The bomb is a game of its own.** Whoever has it solves a quick little task on the phone and throws it to somebody else, again and again, until it blows up.
+- **Questions without a clock.** Match pairs, put things in order, find everything that is right in a long list, or throw out what does not belong. The clock only starts once somebody has finished.
+- **Many more kinds of rounds**, and none comes twice before all the others had their turn: stealing points, a true-or-false race, larger or smaller where a mistake throws you out, lucky boxes, questions in the fog, find the odd one, gamble or pass, only the fastest counts, and "Which one of you ...?" where the majority is right.
+- **There is always a finale after the last question or when the time is up,** for everyone, whatever the place: Alucard's castle, hide and seek with candles, hunting bats, or betting your points. Whoever leads has a small head start, but no safe place. There is also a mode with only the finale.
+- **New questions every week.** The app fetches facts from Wikidata that are collected and checked in this project. Without internet the built-in ones are used.
+- **The settings are tidy:** one topic at a time, with a sentence about everything you can switch.
+- **A small QR code stays on the screen during a round.** Whoever was thrown out scans it and is back in with all points.
+- **The host looks for a man's voice** on your device, and his jokes got meaner.
+- **The host stands at his desk now**, much bigger, with the clock on the front.
+- **New music:** strings, brass and kettledrums, like in a classic evening show.
 
-### Playlists (Windows and phone)
-- **Your own playlists** in the library: add any film or series, mark several and move them together, and open the next or a random one.
-- **Wheel of chance:** films, series or both, from your library, the home page or your media server, 1 to 50 titles, only what you have not seen if you like. Save the result as a playlist.
-- They are not on the TV yet, and the next title does not start by itself yet.
+### TV and Live TV
+- **The clock on the start page has a dark ground,** so it can be read on bright pictures, and the menu has an entry that switches to the next clock.
+- **The menu can sit at the top** as a slim bar instead of on the left (Settings, Menu & Features).
+- **Recently watched channels can be hidden** right where they are: hold the group on the TV, or use the small eye on the PC.
+
+### Stability and safety
+- **Live TV comes back by itself after a Wi-Fi drop,** on the TV and the phone, the moment the network is there again. Before, it counted its tries down and gave up.
+- **Dropped channels are opened again more patiently:** quickly at first, then further apart. On the PC a channel from an add-on or portal gets a fresh link instead of the old one.
+- **The logins of your Live TV sources on the PC are encrypted** for your Windows account. Existing ones are encrypted the next time you change a source.
+- **A dead channel on the PC makes way by itself.** After three drops in a row the same station from another source takes over, never one marked for another country. The TV, the phone and the PC remember which copy ran well lately and take that one first.
+- **Changes made while syncing go out right away,** and a source removed on the phone at that moment no longer comes back.
+- **The TV's phone pages only open with the code on the screen.** Before, anyone on the same Wi-Fi could open some of them while they were shown.
+- **Add-ons that do the same job are pointed out** in the add-on settings: installed twice, the same lists, or several for descriptions. Nothing is removed by itself.
+- **The phone rests when the app is closed.** Regular look-ups wait until the app is open again, even while music plays. Playlists and guides no longer update by themselves on mobile data.
+
+### Profiles
+- **The profile page is new,** the same on every device: tall portraits, the chosen one in colour, and Alucard looks over its edge.
+- **Pictures are easier to pick:** bigger, sorted by topic, and "Surprise me" picks one for you.
+- **Changing the profile shows who comes in,** not the start-up logo once more.
+- **Sports has the same colours everywhere.** Red now only means live.
+- **Sign in to Jellyfin or Emby once.** What the main profile has is there in every other profile, on all devices with the same account. What everyone has watched stays apart. Any profile can remove it again.
+- **One switch for add-ons and plugins:** a profile takes both from the main profile and cannot add or remove any itself. Now on the TV too (hold a profile, then choose it). If the main profile has a PIN, it is needed to switch this off.
 
 The games are in German for now.
 

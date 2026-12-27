@@ -87,7 +87,9 @@ jobs:
         run: |
           sed -i -e "s/^VERSION_NAME=.*/VERSION_NAME=$VERSION/" -e "s/^VERSION_CODE=.*/VERSION_CODE=$CODE/" \
             composeApp/Configuration/DesktopVersion.properties
-          cat composeApp/Configuration/DesktopVersion.properties
+          # A wrong number here makes the app offer the same update for ever.
+          grep -qx "VERSION_NAME=$VERSION" composeApp/Configuration/DesktopVersion.properties
+          grep -qx "VERSION_CODE=$CODE" composeApp/Configuration/DesktopVersion.properties
 
       - name: Fetch Windows video player library
         shell: bash

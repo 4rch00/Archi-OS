@@ -77,7 +77,7 @@ private val Card = Color(0x12FFFFFF)
 private val CardHover = Color(0x20FFFFFF)
 private val Bright = Color(0xFFF3F3F5)
 private val Quiet = Color(0xFF9A9AA2)
-private val LiveRed = Color(0xFFFF4D5E)
+private val LiveRed = Color(0xFFE53935)
 
 /** What is on, in the order one looks for it. */
 internal enum class GameState(val title: StringResource) {

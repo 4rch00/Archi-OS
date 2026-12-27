@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -725,6 +726,8 @@ internal fun AppLoadingContent(
     }
 }
 
+private var startLogoSeen = false
+
 @Composable
 internal fun AppLaunchOverlay(
     profile: NuvioProfile?,
@@ -737,7 +740,15 @@ internal fun AppLaunchOverlay(
             profile = profile,
             modifier = Modifier.fillMaxSize(),
         )
-        AppLoadingContent(modifier = Modifier.fillMaxSize())
+        // The logo belongs to the start of the app. After that, whoever comes in is shown.
+        val again = remember { startLogoSeen }
+        DisposableEffect(Unit) { onDispose { startLogoSeen = true } }
+        if (again && profile != null) {
+            val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+            com.nuvio.app.features.profiles.ProfileEntering(profile, avatars, Modifier.fillMaxSize())
+        } else {
+            AppLoadingContent(modifier = Modifier.fillMaxSize())
+        }
     }
 }
 

@@ -473,8 +473,9 @@ internal object LiveTvCloudSync {
                         saved(uid, remote.data, emptySet())
                         return news
                     }
+                    val seen = localHash()
                     when (val result = put(remote.revision, merged)) {
-                        is Put.Saved -> { saved(uid, merged, removedHere); return news }
+                        is Put.Saved -> { saved(uid, merged, removedHere, seen); return news }
                         Put.Conflict -> Unit
                         else -> return putText(result)
                     }
@@ -482,8 +483,9 @@ internal object LiveTvCloudSync {
                 else -> {
                     if (!LiveTvSyncLocal.syncHasSources(local)) return null
                     val savedRevision = (remote as? Remote.Found)?.revision ?: 0
+                    val seen = localHash()
                     when (val result = put(savedRevision, local)) {
-                        is Put.Saved -> { saved(uid, local, removedHere); return null }
+                        is Put.Saved -> { saved(uid, local, removedHere, seen); return null }
                         Put.Conflict -> Unit
                         else -> return putText(result)
                     }
@@ -510,7 +512,10 @@ internal object LiveTvCloudSync {
         }
     }
 
-    private fun saved(uid: String, data: JsonObject, removedHere: Set<String>) {
+    private fun localHash() = sha(LiveTvSyncLocal.exportForSync().toString())
+
+    /** [seen]: this setup as it was when it was sent. What changed while sending still has to go. */
+    private fun saved(uid: String, data: JsonObject, removedHere: Set<String>, seen: String = localHash()) {
         runCatching {
             Files.createDirectories(baseFile().parent)
             Files.writeString(baseFile(), data.toString())
@@ -519,7 +524,7 @@ internal object LiveTvCloudSync {
         LiveTvSyncLocal.rememberShared(data)
         store.putString(KEY_BASE_USER, uid)
         store.putString(KEY_LAST_SYNC, System.currentTimeMillis().toString())
-        store.putString(KEY_LOCAL_HASH, sha(LiveTvSyncLocal.exportForSync().toString()))
+        store.putString(KEY_LOCAL_HASH, seen)
         if (removedHere.isNotEmpty()) LiveTvSyncLocal.forgetRemovedSources(removedHere)
     }
 

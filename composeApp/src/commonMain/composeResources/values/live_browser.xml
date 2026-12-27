@@ -41,4 +41,5 @@
     <string name="favorites_none">No favourites yet. Click channels in the middle to add them.</string>
     <string name="favorites_group_in">Add the whole group</string>
     <string name="favorites_group_out">Remove the whole group</string>
+    <string name="browser_hide_recent">Hide (bring it back in the Live TV settings)</string>
 </resources>

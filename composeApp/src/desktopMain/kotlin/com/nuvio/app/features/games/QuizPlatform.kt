@@ -84,6 +84,8 @@ private object DesktopQuizMemory : QuizMemory {
         runCatching { if (Files.isRegularFile(file)) Files.newBufferedReader(file).use(::load) }
     }
 
+    override val folder: java.io.File? get() = runCatching { file.parent.toFile() }.getOrNull()
+
     override fun get(key: String): String? = read().getProperty(key)
 
     override fun put(key: String, value: String) {
@@ -163,13 +165,35 @@ private class WindowsVoice {
     }
 
     private companion object {
-        const val Script = "Add-Type -AssemblyName System.Speech; " +
+/** Windows' newer voices first, among them the men; the old speech system only when there are none. A woman's voice is lowered. */
+        const val Script = "\$t = \$null; \$n = \$null; " +
+            "try { " +
+            "\$ErrorActionPreference = 'Stop'; " +
+            "Add-Type -AssemblyName System.Runtime.WindowsRuntime; " +
+            "\$null = [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType = WindowsRuntime]; " +
+            "\$t = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { \$_.Name -eq 'AsTask' -and \$_.GetParameters().Count -eq 1 -and \$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1; " +
+            "\$v = [Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices | Where-Object { \$_.Language -like 'de*' } | Sort-Object { [string]\$_.Gender -ne 'Male' }, { \$_.Language -ne 'de-AT' } | Select-Object -First 1; " +
+            "if (-not \$v) { throw 'none' }; " +
+            "\$n = New-Object Windows.Media.SpeechSynthesis.SpeechSynthesizer; \$n.Voice = \$v; " +
+            "try { if ([string]\$v.Gender -eq 'Male') { \$n.Options.AudioPitch = 0.92 } else { \$n.Options.AudioPitch = 0.6 }; \$n.Options.SpeakingRate = 1.08 } catch { }; " +
+            "\$p = New-Object System.Media.SoundPlayer " +
+            "} catch { \$n = \$null }; " +
+            "\$ErrorActionPreference = 'Continue'; " +
+            "if (-not \$n) { " +
+            "Add-Type -AssemblyName System.Speech; " +
             "\$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; " +
-            "\$v = \$s.GetInstalledVoices() | Where-Object { \$_.Enabled -and \$_.VoiceInfo.Culture.Name -like 'de*' } | Select-Object -First 1; " +
-            "if (-not \$v) { while ([Console]::In.ReadLine() -ne \$null) { } ; exit }; " +
-            "\$s.SelectVoice(\$v.VoiceInfo.Name); \$s.Rate = 1; " +
-            "while ((\$l = [Console]::In.ReadLine()) -ne \$null) { \$s.SpeakAsyncCancelAll(); " +
-            "[void]\$s.SpeakAsync([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\$l))) }"
+            "\$v = \$s.GetInstalledVoices() | Where-Object { \$_.Enabled -and \$_.VoiceInfo.Culture.Name -like 'de*' } | Sort-Object { [string]\$_.VoiceInfo.Gender -ne 'Male' } | Select-Object -First 1; " +
+            "if (-not \$v) { while ([Console]::In.ReadLine() -ne \$null) { }; exit }; " +
+            "\$s.SelectVoice(\$v.VoiceInfo.Name); \$s.Rate = 1 " +
+            "}; " +
+            "while ((\$l = [Console]::In.ReadLine()) -ne \$null) { " +
+            "\$x = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\$l)); " +
+            "if (\$n) { try { " +
+            "\$r = \$t.MakeGenericMethod([Windows.Media.SpeechSynthesis.SpeechSynthesisStream]).Invoke(\$null, @(\$n.SynthesizeTextToStreamAsync(\$x))); \$r.Wait(); " +
+            "\$m = New-Object System.IO.MemoryStream; [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead(\$r.Result).CopyTo(\$m); \$m.Position = 0; " +
+            "\$p.Stop(); \$p.Stream = \$m; \$p.Play() " +
+            "} catch { } } else { \$s.SpeakAsyncCancelAll(); [void]\$s.SpeakAsync(\$x) } " +
+            "} "
     }
 }
 

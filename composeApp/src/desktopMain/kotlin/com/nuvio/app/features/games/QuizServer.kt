@@ -23,6 +23,10 @@ internal class QuizServer(
             post && what == "pass" -> json(book.passJson(id))
             post && what == "answer" -> done(game.answer(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1, fields["took"]?.toLongOrNull()))
             post && what == "guess" -> done(game.guess(id, fields["round"]?.toIntOrNull() ?: -1, fields["number"]?.toLongOrNull() ?: -1, fields["took"]?.toLongOrNull()))
+            post && what == "solve" -> done(game.solve(id, fields["round"]?.toIntOrNull() ?: -1, fields["list"].orEmpty().split(',').mapNotNull { it.toIntOrNull() }))
+            post && what == "steal" -> done(game.steal(id, fields["round"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
+            post && what == "sprint" -> done(game.sprint(id, fields["turn"]?.toIntOrNull() ?: -1, fields["value"] == "1"))
+            post && what == "show" -> done(game.show(id, fields["step"]?.toIntOrNull() ?: -1, fields["value"]?.toIntOrNull() ?: -9))
             post && what == "hot" -> done(game.hot(id, fields["turn"]?.toIntOrNull() ?: -1, fields["choice"]?.toIntOrNull() ?: -1))
             post && what == "castle" -> done(game.castle(id, fields["room"]?.toIntOrNull() ?: -1, fields["go"] == "1"))
             post && what == "control" -> done(control(id, fields["do"].orEmpty(), fields["value"].orEmpty()))
@@ -61,7 +65,7 @@ internal class QuizServer(
             "estimates" -> game.change(s.copy(estimates = value == "1"))
             "bot" -> game.change(s.copy(bot = value == "1"))
             "surprises" -> game.change(s.copy(surprises = value == "1"))
-            "finale" -> game.change(s.copy(finale = value == "1"))
+            "forms" -> game.change(s.copy(forms = value == "1"))
             "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
@@ -89,7 +93,7 @@ internal class QuizServer(
             put("handy", handheld)
             if (handheld) {
                 if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) put("question", v.question)
-                if (v.phase == QuizPhase.REVEAL || v.phase == QuizPhase.FINALE || v.phase == QuizPhase.END) {
+                if (v.phase == QuizPhase.REVEAL || v.phase == QuizPhase.STEAL || v.phase == QuizPhase.SPRINT || v.phase == QuizPhase.SIDE || v.phase == QuizPhase.FINALE || v.phase == QuizPhase.END) {
                     put("table", JsonArray(v.ranking.map { p -> JsonArray(listOf(p.avatar + " " + p.name, "${p.score}", if (v.phase == QuizPhase.END) "" else "${p.lastPoints}", if (p.id == id) "1" else "").map(::JsonPrimitive)) }))
                 }
             }
@@ -103,14 +107,15 @@ internal class QuizServer(
             put("teams", v.settings.teams)
             put("players", v.players.size)
             // How long the fuse still burns stays a secret.
-            put("left", if (v.phase == QuizPhase.BOMB) 0L else v.left(now()))
+            put("left", if (v.phase == QuizPhase.BOMB || v.relaxed) 0L else v.left(now()))
             put("paused", v.paused)
             put("goesOn", v.countdown(now()) ?: 0)
             put("pausedBy", v.players.firstOrNull { it.id == v.pausedBy }?.name.orEmpty())
             put("stopped", v.pausedBy != null && v.pausedBy == id)
             put("missing", JsonArray(v.missing.map { JsonPrimitive(it.name) }))
             put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
-            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
+            put("relaxed", v.relaxed)
+            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else if (v.phase == QuizPhase.STEAL) QuizGame.STEAL_MS else if (v.phase == QuizPhase.SPRINT) QuizGame.SPRINT_MS else if (v.showdown != null) (if (v.showdown.stage == ShowStage.PLAY && v.showdown.kind == FinaleKind.BET) ShowdownRules.ANSWER_MS else ShowdownRules.HIDE_MS) else if (v.phase == QuizPhase.FINALE) QuizGame.CHOOSE_MS else v.millis)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("choices", JsonArray(v.choices.map(::JsonPrimitive)))
@@ -130,7 +135,70 @@ internal class QuizServer(
                     put("buttons", JsonArray((if (hot.solved) hot.targets(v.players).map { it.avatar + " " + it.name } else hot.task.choices).map(::JsonPrimitive)))
                 }
             }
+            v.task?.let { task ->
+                put("form", task.form.name)
+                put("formTitle", task.form.title)
+                put("how", task.form.how)
+                if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
+                    put("question", v.question)
+                    put("items", JsonArray(task.items.map(::JsonPrimitive)))
+                    put("side", JsonArray(task.left.map(::JsonPrimitive)))
+                    put("need", task.need)
+                    put("mine", JsonArray(me?.solved.orEmpty().map(::JsonPrimitive)))
+                }
+                if (v.phase == QuizPhase.REVEAL) put("solved", JsonArray(task.solved.map(::JsonPrimitive)))
+            }
+            v.sprint?.let { race ->
+                val turn = race.done[id].orEmpty().size
+                put("stage", race.stage.name)
+                put("turn", turn)
+                put("hits", race.right(id))
+                put("misses", race.wrong(id))
+                if (turn > 0) put("lastHit", race.done.getValue(id).last())
+                if (race.stage == SprintStage.RUN && !v.paused) race.claims.getOrNull(turn)?.let { claim ->
+                    put("topic", claim.topic)
+                    put("claim", claim.text)
+                }
+            }
+            v.theft?.let { theft ->
+                val mine = theft.thief == id
+                fun name(who: String?) = v.players.firstOrNull { it.id == who }?.let { it.avatar + " " + it.name }.orEmpty()
+                put("stage", if (theft.victim == null) "CHOOSE" else "SHOW")
+                put("mine", mine)
+                put("robbed", theft.victim == id)
+                put("holder", name(theft.thief))
+                put("victim", name(theft.victim))
+                put("taken", theft.taken)
+                if (mine && theft.victim == null && !v.paused) put("buttons", JsonArray(v.victims.map { it.avatar + " " + it.name + " · " + it.score }.map(::JsonPrimitive)))
+            }
+            v.showdown?.let { show ->
+                put("show", show.kind.name)
+                put("finaleTitle", show.kind.icon + " " + show.kind.title)
+                put("stage", show.stage.name)
+                put("turn", show.step)
+                put("unit", show.unit)
+                put("candles", show.lives[id] ?: 0)
+                put("alive", show.alive(id))
+                put("pick", if (show.stage == ShowStage.SHOW || show.kind == FinaleKind.BATS) -9 else show.picks[id] ?: -9)
+                put("bet", show.bets[id] ?: 0)
+                put("found", show.text)
+                put("mark", show.marks[id] ?: 0)
+                put("gain", show.gain[id] ?: 0)
+                put("category", show.category)
+                put("final", show.kind in FinaleKind.finales)
+                show.inside.getOrNull(show.picks[id] ?: -1)?.let { put("box", it.text) }
+                if (show.stage == ShowStage.INTRO) put("rules", JsonArray(show.rules.map(::JsonPrimitive)))
+                if (!v.paused && (show.stage == ShowStage.BET || show.stage == ShowStage.PLAY)) {
+                    put("buttons", JsonArray(show.options.map(::JsonPrimitive)))
+                    if ((show.kind == FinaleKind.BET || show.kind == FinaleKind.HIGHER) && show.stage == ShowStage.PLAY) put("question", show.question)
+                    if (show.kind == FinaleKind.BATS) {
+                        put("go", (show.goAt - now()).coerceAtLeast(0))
+                        put("sign", show.sign)
+                    }
+                }
+            }
             v.castle?.let { castle ->
+                put("finaleTitle", "🏰 " + FinaleKind.CASTLE.title)
                 put("stage", castle.stage.name)
                 put("room", castle.room)
                 put("inside", id in castle.inside)
@@ -145,9 +213,10 @@ internal class QuizServer(
             if (v.phase == QuizPhase.LOBBY) {
                 put("faces", JsonArray(QuizFaces.all.map { f -> JsonArray(listOf(f, QuizFaces.title(f), if (v.players.any { it.avatar == f && it.id != id }) "1" else "").map(::JsonPrimitive)) }))
             }
-            put("category", v.category)
+            if (v.showdown == null) put("category", v.category)
             put("double", v.double)
             put("special", v.special?.text.orEmpty())
+            put("kind", v.special?.name.orEmpty())
             if (v.phase == QuizPhase.LOBBY || v.phase == QuizPhase.READY && v.round == 0) put("rules", JsonArray(game.rules.map(::JsonPrimitive)))
             if (v.phase == QuizPhase.REVEAL) {
                 put("next", game.upNext)
@@ -164,7 +233,7 @@ internal class QuizServer(
                     put("minutes", v.settings.minutes)
                     put("estimates", v.settings.estimates)
                     put("bombs", v.settings.bomb)
-                    put("finale", v.settings.finale)
+                    put("forms", v.settings.forms)
                     put("surprises", v.settings.surprises)
                     put("bot", v.players.any { it.bot })
                     put("level", v.settings.level)
@@ -193,7 +262,8 @@ internal class QuizServer(
     }
 
     companion object {
-        val ROUNDS = listOf(5, 10, 15, 20)
+        /** 0: only the finale. */
+        val ROUNDS = listOf(5, 10, 15, 20, 0)
         val SECONDS = listOf(10, 20, 30)
     }
 }

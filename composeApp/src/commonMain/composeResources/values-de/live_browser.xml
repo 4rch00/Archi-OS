@@ -41,4 +41,5 @@
     <string name="favorites_none">Noch keine Favoriten. Klick in der Mitte auf Sender, um sie dazuzunehmen.</string>
     <string name="favorites_group_in">Ganze Gruppe dazu</string>
     <string name="favorites_group_out">Ganze Gruppe heraus</string>
+    <string name="browser_hide_recent">Ausblenden (zurück in den Live-TV-Einstellungen)</string>
 </resources>

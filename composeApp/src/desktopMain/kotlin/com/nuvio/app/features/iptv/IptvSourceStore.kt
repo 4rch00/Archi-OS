@@ -1,5 +1,6 @@
 package com.nuvio.app.features.iptv
 
+import com.nuvio.app.core.storage.DesktopSecretStore
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -48,7 +49,7 @@ internal object IptvSourceStore {
         json.parseToJsonElement(Files.readString(file)).jsonArray.mapNotNull { entry ->
             val o = entry.jsonObject
             val id = o.value("id") ?: return@mapNotNull null
-            val url = o.value("url") ?: return@mapNotNull null
+            val url = o.secret("url") ?: return@mapNotNull null
             // An addon catalog whose Edit turned it into an M3U source still has an "addon|" id.
             // Read it back as an addon, so it loads as channels instead of failing as a playlist.
             val isAddon = id.startsWith("addon|")
@@ -56,10 +57,10 @@ internal object IptvSourceStore {
                 id = id,
                 name = o.value("name") ?: "Playlist",
                 url = url,
-                epgUrl = o.value("epgUrl").orEmpty(),
+                epgUrl = o.secret("epgUrl").orEmpty(),
                 kind = if (isAddon) "addon" else o.value("kind") ?: "m3u",
-                username = o.value("username").orEmpty(),
-                password = o.value("password").orEmpty(),
+                username = o.secret("username").orEmpty(),
+                password = o.secret("password").orEmpty(),
                 catalogId = o.value("catalogId").orEmpty()
                     .ifBlank { if (isAddon) id.substringAfterLast('|') else "" },
                 catalogType = o.value("catalogType").orEmpty(),
@@ -74,22 +75,25 @@ internal object IptvSourceStore {
         val before = load()
         val file = path()
         Files.createDirectories(file.parent)
+        val locked = unreadable(file)
         val payload = buildJsonArray {
             sources.forEach { source ->
                 add(buildJsonObject {
                     put("id", JsonPrimitive(source.id))
                     put("name", JsonPrimitive(source.name))
-                    put("url", JsonPrimitive(source.url))
-                    put("epgUrl", JsonPrimitive(source.epgUrl))
+                    put("url", JsonPrimitive(DesktopSecretStore.protect(source.url)))
+                    put("epgUrl", JsonPrimitive(DesktopSecretStore.protect(source.epgUrl)))
                     put("kind", JsonPrimitive(source.kind))
-                    put("username", JsonPrimitive(source.username))
-                    put("password", JsonPrimitive(source.password))
+                    put("username", JsonPrimitive(DesktopSecretStore.protect(source.username)))
+                    put("password", JsonPrimitive(DesktopSecretStore.protect(source.password)))
                     put("catalogId", JsonPrimitive(source.catalogId))
                     put("enabled", JsonPrimitive(source.enabled))
                     put("enabledAt", JsonPrimitive(source.enabledAt))
                     put("catalogType", JsonPrimitive(source.catalogType))
                 })
             }
+            // Never thrown away, only because this Windows account can't read it at the moment.
+            locked.filter { entry -> sources.none { it.id == entry.jsonObject.value("id") } }.forEach { add(it) }
         }
         val temporary = Files.createTempFile(file.parent, "sources-", ".json")
         try {
@@ -120,6 +124,15 @@ internal object IptvSourceStore {
         com.nuvio.app.features.iptv.sync.LiveTvSyncLocal.noteRemoved(removed)
         com.nuvio.app.features.iptv.sync.LiveTvSyncLocal.noteChanged()
     }
+
+    /** Entries another Windows account has locked, for example after the folder was copied to a new PC. */
+    private fun unreadable(file: Path) = runCatching {
+        if (!Files.isRegularFile(file)) emptyList()
+        else json.parseToJsonElement(Files.readString(file)).jsonArray.filter { it.jsonObject.value("url") != null && it.jsonObject.secret("url") == null }
+    }.getOrDefault(emptyList())
+
+    /** Kept encrypted for this Windows account; older files have it as plain text. null: it can't be opened here. */
+    private fun JsonObject.secret(key: String): String? = value(key)?.let { kept -> DesktopSecretStore.unprotect(kept).takeIf { it.isNotEmpty() || kept.isEmpty() } }
 
     internal fun setOwnerOnly(file: Path) {
         runCatching {
