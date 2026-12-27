@@ -109,7 +109,7 @@ private fun MediaServerSettingsBody(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = rowPadding, vertical = if (isTablet) 16.dp else 14.dp),
+                    .padding(horizontal = rowPadding, vertical = if (isTablet) 9.dp else 11.dp),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
             ) {
                 Text(

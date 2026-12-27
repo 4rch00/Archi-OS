@@ -4457,4 +4457,24 @@
     <string name="stream_help_twins_none">No other entry with this name was found.</string>
     <string name="stream_help_searching">Looking for the same title in your other catalogues …</string>
     <string name="stream_help_wrong_title">Is this the wrong film?</string>
+    <string name="best_settings_title">Best settings</string>
+    <string name="best_settings_text">One press sets everything up. Your add-ons, sources, library and watchlist are never touched.</string>
+    <string name="best_settings_active">Active</string>
+    <string name="best_settings_changes">This will change:</string>
+    <string name="best_settings_on">On</string>
+    <string name="best_settings_off">Off</string>
+    <string name="best_settings_apply">Apply</string>
+    <string name="best_settings_undo">Undo</string>
+    <string name="best_settings_undo_text">Back to how it was before, as long as the app is open</string>
+    <string name="best_set_balanced">Balanced</string>
+    <string name="best_set_balanced_text">Another source when one fails, next episode by itself</string>
+    <string name="best_set_simple">Simple</string>
+    <string name="best_set_simple_text">Press play and it plays: the first good source is chosen for you</string>
+    <string name="best_setting_press_play">Start a source by itself</string>
+    <string name="best_setting_next_source">Try the next source when one fails</string>
+    <string name="best_setting_next_episode">Next episode plays by itself</string>
+    <string name="best_setting_prepare_episode">Prepare the next episode</string>
+    <string name="best_setting_skip_intro">Button to skip the intro</string>
+    <string name="best_setting_subtitles_off">Subtitles only when you want them</string>
+    <string name="best_setting_loading">Picture while a film loads</string>
 </resources>

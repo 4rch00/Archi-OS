@@ -64,6 +64,13 @@ internal fun LazyListScope.settingsRootContent(
                 when (group) {
                     SettingsCategory.You -> {
                         SettingsPageRow(
+                            page = SettingsPage.BestSettings,
+                            description = Res.string.best_settings_text,
+                            isTablet = isTablet,
+                            onPageClick = onPageClick,
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsPageRow(
                             page = SettingsPage.Account,
                             description = Res.string.compose_settings_root_account_description,
                             isTablet = isTablet,

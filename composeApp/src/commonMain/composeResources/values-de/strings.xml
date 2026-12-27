@@ -6807,4 +6807,24 @@
     <string name="stream_help_twins_none">Unter diesem Namen gibt es keinen anderen Eintrag.</string>
     <string name="stream_help_searching">Suche denselben Titel in deinen anderen Katalogen …</string>
     <string name="stream_help_wrong_title">Ist das der falsche Titel?</string>
+    <string name="best_settings_title">Beste Einstellungen</string>
+    <string name="best_settings_text">Ein Klick stellt alles passend ein. Add-ons, Quellen, Bibliothek und Merkliste bleiben unberührt.</string>
+    <string name="best_settings_active">Aktiv</string>
+    <string name="best_settings_changes">Das ändert sich:</string>
+    <string name="best_settings_on">An</string>
+    <string name="best_settings_off">Aus</string>
+    <string name="best_settings_apply">Übernehmen</string>
+    <string name="best_settings_undo">Rückgängig machen</string>
+    <string name="best_settings_undo_text">Alles wieder so wie davor, solange die App offen ist</string>
+    <string name="best_set_balanced">Ausgewogen</string>
+    <string name="best_set_balanced_text">Fällt eine Quelle aus, kommt die nächste. Die nächste Folge startet von selbst</string>
+    <string name="best_set_simple">Einfach</string>
+    <string name="best_set_simple_text">Auf Abspielen drücken und es läuft: Die erste passende Quelle wird für dich gewählt</string>
+    <string name="best_setting_press_play">Quelle von selbst starten</string>
+    <string name="best_setting_next_source">Nächste Quelle versuchen, wenn eine ausfällt</string>
+    <string name="best_setting_next_episode">Nächste Folge startet von selbst</string>
+    <string name="best_setting_prepare_episode">Nächste Folge vorbereiten</string>
+    <string name="best_setting_skip_intro">Knopf zum Überspringen des Vorspanns</string>
+    <string name="best_setting_subtitles_off">Untertitel nur, wenn du sie willst</string>
+    <string name="best_setting_loading">Bild, während ein Film lädt</string>
 </resources>

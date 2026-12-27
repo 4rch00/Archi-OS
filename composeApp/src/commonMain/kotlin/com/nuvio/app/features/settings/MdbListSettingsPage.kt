@@ -157,7 +157,7 @@ private fun MdbListApiKeyRow(
     onApiKeyCommitted: (String) -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
     var draft by rememberSaveable(value) { mutableStateOf(value) }
     val normalizedDraft = draft.trim()
 

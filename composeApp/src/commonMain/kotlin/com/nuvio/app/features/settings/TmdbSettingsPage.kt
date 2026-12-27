@@ -252,7 +252,7 @@ private fun TmdbApiKeyRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = if (isTablet) 16.dp else 14.dp),
+            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = if (isTablet) 9.dp else 11.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -294,7 +294,7 @@ private fun TmdbLanguageRow(
     onLanguageCommitted: (String) -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
     var draft by rememberSaveable(value) { mutableStateOf(value) }
     val normalizedDraft = normalizeLanguage(draft)
 

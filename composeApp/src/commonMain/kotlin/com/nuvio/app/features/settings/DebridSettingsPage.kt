@@ -714,7 +714,7 @@ private fun DebridPreferenceRow(
     onClick: () -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()

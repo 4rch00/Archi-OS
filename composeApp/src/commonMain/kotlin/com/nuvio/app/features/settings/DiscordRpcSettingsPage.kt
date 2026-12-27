@@ -304,7 +304,7 @@ private fun DiscordAccountRow(
     onLogoutClick: () -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
     val user = uiState.user
 
     Column(
@@ -456,7 +456,7 @@ private fun DiscordApplicationIdRow(
     onCommitted: (String) -> Unit,
 ) {
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
     var draft by rememberSaveable(value) { mutableStateOf(value) }
     val normalizedDraft = draft.trim().filter(Char::isDigit)
 
