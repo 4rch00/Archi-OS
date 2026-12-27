@@ -43,6 +43,8 @@ expect object AppUpdaterPlatform {
     suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
+        /** What the release says the file must be ("sha256:…"). */
+        assetDigest: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String>
 

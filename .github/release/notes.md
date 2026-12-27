@@ -22,6 +22,7 @@ Your favorites and channel lists stay where they are, channels are switched and 
 - **Arrange the start page:** all rows in one list, choose one and move it up and down.
 
 ### On Windows
+- **Safer updates:** every update is checked to be the genuine file before it is installed.
 - Channels that are in a list more than once keep their place on the TV when you edit favorites on the PC.
 
 Beta: please [tell me](https://github.com/4rch00/Archi-OS/issues) if something doesn't work.

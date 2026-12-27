@@ -2866,4 +2866,5 @@
     <string name="best_setting_skip_intro">Knopf zum Überspringen des Vorspanns</string>
     <string name="best_setting_subtitles_off">Untertitel nur, wenn du sie willst</string>
     <string name="best_setting_loading">Bild, während ein Film lädt</string>
+    <string name="updates_not_genuine">Das geladene Update ist nicht die echte Datei und wurde gelöscht. Bitte versuch es noch einmal.</string>
 </resources>

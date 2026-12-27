@@ -2759,4 +2759,5 @@
     <string name="best_setting_skip_intro">Button to skip the intro</string>
     <string name="best_setting_subtitles_off">Subtitles only when you want them</string>
     <string name="best_setting_loading">Picture while a film loads</string>
+    <string name="updates_not_genuine">The downloaded update is not the genuine file and was deleted. Please try again.</string>
 </resources>

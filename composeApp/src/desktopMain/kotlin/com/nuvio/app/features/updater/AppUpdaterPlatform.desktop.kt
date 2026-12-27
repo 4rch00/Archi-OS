@@ -10,6 +10,7 @@ import nuvio.composeapp.generated.resources.updates_download_failed
 import nuvio.composeapp.generated.resources.updates_download_failed_http
 import nuvio.composeapp.generated.resources.updates_downloaded_file_missing
 import nuvio.composeapp.generated.resources.updates_empty_download_body
+import nuvio.composeapp.generated.resources.updates_not_genuine
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
@@ -17,6 +18,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.security.MessageDigest
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -32,6 +34,12 @@ private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
     .connectTimeout(Duration.ofSeconds(60))
     .followRedirects(HttpClient.Redirect.NORMAL)
     .build()
+
+/** True only when the release names a SHA-256 for the file and it is this one. */
+internal fun matchesUpdateDigest(expected: String?, actual: ByteArray): Boolean {
+    val hex = expected?.trim()?.lowercase()?.removePrefix("sha256:") ?: return false
+    return hex == actual.joinToString("") { "%02x".format(it) }
+}
 
 actual object AppUpdaterPlatform {
     private val currentOs: DesktopUpdaterOs = DesktopUpdaterOs.current()
@@ -87,6 +95,7 @@ actual object AppUpdaterPlatform {
     actual suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
+        assetDigest: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
@@ -108,6 +117,7 @@ actual object AppUpdaterPlatform {
                 ?.toLongOrNull()
                 ?.takeIf { it > 0L }
             var downloadedBytes = 0L
+            val sha256 = MessageDigest.getInstance("SHA-256")
             try {
                 response.body()?.use { input ->
                     FileOutputStream(tempFile).use { output ->
@@ -116,6 +126,7 @@ actual object AppUpdaterPlatform {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
+                            sha256.update(buffer, 0, read)
                             downloadedBytes += read.toLong()
                             onProgress(downloadedBytes, totalBytes)
                         }
@@ -125,6 +136,11 @@ actual object AppUpdaterPlatform {
 
                 if (totalBytes != null && downloadedBytes != totalBytes) {
                     error(runBlocking { getString(Res.string.updates_download_failed) })
+                }
+
+                // Never installed unless it is exactly the file the release names.
+                if (!matchesUpdateDigest(assetDigest, sha256.digest())) {
+                    error(runBlocking { getString(Res.string.updates_not_genuine) })
                 }
 
                 if (!tempFile.renameTo(destination)) {
