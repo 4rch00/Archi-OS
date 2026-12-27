@@ -1,8 +1,8 @@
 package com.nuvio.app.features.games
 
-/** "Die Archi-Karte" on the phones: the own cards, and nobody else sees them. */
+/** "Die Arch-i-Karte" on the phones: the own cards, and nobody else sees them. */
 internal object CardPage {
-    const val TITLE = "Die Archi-Karte"
+    const val TITLE = "Die Arch-i-Karte"
     private const val STYLE = """
 .hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:9px;align-content:start}
 .card{position:relative;aspect-ratio:5/7;border-radius:14px;border:3px solid #f7f4ec;color:#fff;font-weight:900;font-size:36px;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 4px 10px #0006;transition:opacity .2s,transform .1s}
@@ -15,7 +15,7 @@ internal object CardPage {
 
     val html: String = PhonePage.of(
         title = TITLE, icon = "🃏", style = STYLE,
-        draw = """const SIGN=['★','●','▲','■'],COLOR=['Gold','Blau','Grün','Rot'],FACE={SKIP:'🚫',TURN:'🔄',TWO:'+2',WISH:'🎨',ARCHI:'+4',BITE:'🧛'},WORD={SKIP:'Aussetzen',TURN:'Kehrtwende',TWO:'Zieh zwei',WISH:'Farbwunsch',ARCHI:'Archi-Karte',BITE:'Alucard'};
+        draw = """const SIGN=['★','●','▲','■'],COLOR=['Gold','Blau','Grün','Rot'],FACE={SKIP:'🚫',TURN:'🔄',TWO:'+2',WISH:'🎨',ARCHI:'+4',BITE:'🧛'},WORD={SKIP:'Aussetzen',TURN:'Kehrtwende',TWO:'Zieh zwei',WISH:'Farbwunsch',ARCHI:'Arch-i-Karte',BITE:'Alucard'};
 const paint=(kind,color,number,tag)=>{const c=el(tag||'div',kind==='NUMBER'?number:FACE[kind],'card '+(color<0?'kw':'k'+color));
  c.append(el('i',color<0?'✦':SIGN[color]),el('b',color<0?'✦':SIGN[color]));c.setAttribute('aria-label',(kind==='NUMBER'?number:WORD[kind])+(color<0?'':' in '+COLOR[color]));return c};
 // Goes out once more if the answer gets lost; the game itself takes every card only once.
@@ -59,7 +59,7 @@ function draw(s){
  else if(s.phase==='LOBBY')show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));
  else if(s.phase==='PLAY')table(s);
  else{const end=s.phase==='END',t=el('div',null,'rules');t.append(...s.table.map(([n,w])=>el('p',n+' · '+w+(w===1?' Sieg':' Siege'))));
-  show(el('div',s.won?(end?'🏆':'🎉'):s.loser?'🃏':s.avatar,'big pop'),el('h1',s.won?(end?'Du hast gewonnen!':'Die Runde gehört dir!'):s.loser?'Tja, du hast die Archi-Karte!':s.winner?s.winner+' gewinnt'+(end?'!':' die Runde.'):'Das war’s!'),t,
+  show(el('div',s.won?(end?'🏆':'🎉'):s.loser?'🃏':s.avatar,'big pop'),el('h1',s.won?(end?'Du hast gewonnen!':'Die Runde gehört dir!'):s.loser?'Tja, du hast die Arch-i-Karte!':s.winner?s.winner+' gewinnt'+(end?'!':' die Runde.'):'Das war’s!'),t,
    ...(s.leader?(end?[btn('Noch ein Spiel',()=>act('start'),'main'),btn('Einstellungen',()=>act('lobby'),'link')]:[btn('Nächste Runde',()=>act('next'),'main'),stop()]):[el('p',end?'Vielleicht gibt es noch ein Spiel.':'Gleich wird neu gegeben.')]))}}""",
     )
 }
