@@ -25,7 +25,8 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [ ] Mehrere Sender zusammen verschieben am PC und Handy
 - [ ] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite, wenn ein Add-on sie mitliefert
 - [ ] Filmreihen in richtiger Reihenfolge auch am PC und Handy (am TV schon da)
-- [ ] Seerr: Wunsch-Knopf bei Filmen, die auf Jellyfin fehlen
+- [x] Seerr: Anfrage-Knopf bei Filmen und Serien, die auf Jellyfin fehlen (PC, Handy, TV)
+- [ ] Seerr: Liste „Meine Wünsche“
 
 ### Filme und Bibliothek
 - [ ] Eigene Playlists: anlegen, „Zur Playlist“ bei jedem Titel, mehrere markieren und verschieben, alles oder zufällig abspielen, Startseite, pro Profil und teilbar
