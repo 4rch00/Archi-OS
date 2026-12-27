@@ -191,8 +191,8 @@ fun SportsPage(
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    fun games(heading: String, list: List<SportsEvent>) {
-                        item(key = "h$heading${list.first().id}") {
+                    fun games(heading: String?, list: List<SportsEvent>) {
+                        if (heading != null) item(key = "h$heading${list.first().id}") {
                             Text(heading, style = MaterialTheme.typography.titleSmall, color = LocalContentColor.current.copy(alpha = 0.65f), modifier = Modifier.padding(top = 6.dp))
                         }
                         items(list, key = { it.id }) { ev ->
@@ -214,7 +214,7 @@ fun SportsPage(
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp),
                             )
                         }
-                        block.leagues.forEach { (league, list) -> games(league, list) }
+                        block.leagues.forEach { (league, list) -> games(league.takeUnless { it.equals(block.tab?.key, ignoreCase = true) }, list) }
                     }
                 }
             }
