@@ -194,3 +194,25 @@ private class DeviceVoice(context: android.content.Context) {
         speech = null
     }
 }
+
+/** Kept in the Nuvio account beside the start page. */
+@Composable
+internal fun rememberSharedPlayers(): SharedPlayers {
+    val context = LocalContext.current.applicationContext
+    return remember(context) { AccountPlayers(context) }
+}
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+internal interface GamePlayersEntryPoint {
+    fun homeCatalogSync(): com.nuvio.tv.core.sync.HomeCatalogSettingsSyncService
+}
+
+private class AccountPlayers(context: android.content.Context) : SharedPlayers {
+    private val account by lazy {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(context, GamePlayersEntryPoint::class.java).homeCatalogSync()
+    }
+
+    override suspend fun load(): String? = account.loadShared("archi_players")
+    override suspend fun save(text: String): Boolean = account.saveShared("archi_players", text)
+}

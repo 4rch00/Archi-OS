@@ -22,7 +22,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
@@ -194,6 +196,37 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             Log.e(TAG, "Failed to pull home catalog settings: ${sanitizeSyncError(e)}")
             Result.failure(e)
         }
+    }
+
+    /**
+     * Something of our own that belongs to the whole account and not to one device, kept beside the
+     * start page in the first profile. Every app leaves entries alone that it does not know.
+     * Empty: there is none yet; null: not signed in.
+     */
+    suspend fun loadShared(key: String): String? = withContext(Dispatchers.IO) {
+        if (authManager.authState.value !is AuthState.FullAccount) return@withContext null
+        (fetchRemoteBlob(1)?.settingsJson?.get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+    }
+
+    suspend fun saveShared(key: String, text: String): Boolean = withContext(Dispatchers.IO) {
+        val account = authManager.authState.value as? AuthState.FullAccount ?: return@withContext false
+        // Without a saved start page there is nothing to put it beside.
+        val there = fetchRemoteBlob(1)?.settingsJson ?: return@withContext false
+        val all = buildJsonObject {
+            there.forEach { (name, value) -> put(name, value) }
+            put(key, text)
+        }
+        val params = buildJsonObject {
+            put("p_profile_id", 1)
+            put("p_settings_json", all)
+            put("p_platform", HOME_CATALOG_SHARED_SYNC_PLATFORM)
+            putSyncOriginClientId(syncClientIdentity)
+        }
+        withJwtRefreshRetry { postgrest.rpc("sync_push_home_catalog_settings", params) }
+        // So the next change of the start page does not take it out again.
+        val scope = HomeCatalogSyncScope(account.userId, 1)
+        if (cachedSharedSettings?.scope == scope) cachedSharedSettings = CachedSharedSettings(scope = scope, settingsJson = all)
+        true
     }
 
     fun triggerPush() {

@@ -71,19 +71,19 @@ import kotlinx.coroutines.delay
 
 // This file is the same in the PC and the TV app; what differs is in QuizPlatform.kt.
 
-private val Stage = Color(0xFF0B0A08)
-private val Panel = Color(0xCC17140E)
-private val Raised = Color(0xFF2A251B)
-private val Light = Color(0xFFF7F4EC)
-private val Soft = Color(0xFFB5AD9C)
-private val Gold = Color(0xFFFFC857)
-private val Ink = Color(0xFF241A05)
+internal val Stage = Color(0xFF0B0A08)
+internal val Panel = Color(0xCC17140E)
+internal val Raised = Color(0xFF2A251B)
+internal val Light = Color(0xFFF7F4EC)
+internal val Soft = Color(0xFFB5AD9C)
+internal val Gold = Color(0xFFFFC857)
+internal val Ink = Color(0xFF241A05)
 private val Green = Color(0xFF5FD79A)
-private val Red = Color(0xFFFF5D5D)
+internal val Red = Color(0xFFFF5D5D)
 /** The same four colours as on the phones. */
 private val AnswerColors = listOf(Color(0xFF2F6FD6), Color(0xFFC98A12), Color(0xFF219A63), Color(0xFFCF3F4C))
 private val TeamNames = listOf("Team Gold", "Team Weiß")
-private val GoldBrush = Brush.verticalGradient(listOf(Color(0xFFFFD77D), Color(0xFFF0AB2E)))
+internal val GoldBrush = Brush.verticalGradient(listOf(Color(0xFFFFD77D), Color(0xFFF0AB2E)))
 
 /** A phone held upright: everything stands in one column, and whoever holds it can play along on it. */
 internal val LocalTallStage = staticCompositionLocalOf { false }
@@ -97,10 +97,20 @@ internal fun GamesStage(topPadding: Dp? = null) {
         val factor = if (tall) (maxWidth / 640.dp).coerceIn(0.3f, 1.6f) else minOf(maxWidth / 1600.dp, maxHeight / 900.dp).coerceIn(0.3f, 2.2f)
         CompositionLocalProvider(LocalDensity provides Density(density.density * factor, 1f), LocalTallStage provides tall) {
             val memory = rememberQuizMemory()
-            val room = QuizRoom.open
-            if (room == null) GamesHome { QuizRoom.open = QuizRoom(memory) } else QuizHost(room, memory) {
-                room.server?.stop()
-                QuizRoom.open = null
+            val book = remember { GamePlayers.book(memory) }
+            KeepPlayersTogether(book)
+            val quiz = QuizRoom.open
+            val cards = CardRoom.open
+            when {
+                quiz != null -> QuizHost(quiz, memory) {
+                    quiz.server?.stop()
+                    QuizRoom.open = null
+                }
+                cards != null -> CardHost(cards, memory) {
+                    cards.server?.stop()
+                    CardRoom.open = null
+                }
+                else -> GamesHome(onQuiz = { QuizRoom.open = QuizRoom(memory, book) }, onCards = { CardRoom.open = CardRoom(memory, book) })
             }
         }
     }
@@ -113,7 +123,7 @@ internal interface QuizMemory {
 }
 
 /** The open quiz. It outlives its screen, so points and places stay when you look at something else in between. */
-internal class QuizRoom(memory: QuizMemory) {
+internal class QuizRoom(memory: QuizMemory, val players: PlayerBook) {
     var view by mutableStateOf(QuizView())
         private set
     var sound by mutableStateOf(true)
@@ -134,13 +144,15 @@ internal class QuizRoom(memory: QuizMemory) {
         onChange = {
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
-            if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) fresh = board.add(it)
+            if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
+                fresh = board.add(it)
+                if (it.complete) it.ranking.forEachIndexed { place, p -> players.played(p.id, PlayerBook.QUIZ, won = place == 0 && it.players.size > 1, points = p.score.toLong()) }
+            }
             view = it
         },
     )
-    // Always the same address, so a page still open on a phone finds its way back, also another day.
-    private val code = memory.get("room")?.takeIf { Regex("[a-z0-9]{5}").matches(it) } ?: QuizServer.newCode().also { memory.put("room", it) }
-    val server: QuizServer? = runCatching { QuizServer(game, code).start() }.getOrNull()
+    private val code = GamePlayers.roomCode(memory)
+    val server: QuizServer? = runCatching { QuizServer(game, code, players).start() }.getOrNull()
 
     init {
         // The host talks the way he did last time.
@@ -153,28 +165,40 @@ internal class QuizRoom(memory: QuizMemory) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GamesHome(onQuiz: () -> Unit) {
+internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         StageLights(moving = true)
-        Column(Modifier.fillMaxSize().padding(if (LocalTallStage.current) 32.dp else 56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (LocalTallStage.current) 32.dp else 56.dp), verticalArrangement = Arrangement.spacedBy(30.dp)) {
             Column {
                 ShowText("Games", 48, weight = FontWeight.Bold)
                 ShowText("Der große Bildschirm zeigt das Spiel, eure Handys sind die Steuerung.", 21, color = Soft)
             }
-            Column(
-                Modifier.width(620.dp).press(RoundedCornerShape(28.dp), start = true, onClick = onQuiz).background(Panel)
-                    .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(36.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                ShowTitle(46)
-                ShowText(
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                GameTile(
                     "${QuizQuestions.all.size} Fragen aus ${QuizQuestions.categories.size} Kategorien. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute.",
-                    20, color = Soft,
-                )
+                    start = true, onClick = onQuiz,
+                ) { ShowTitle(46) }
+                GameTile(
+                    "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
+                    onClick = onCards,
+                ) { CardTitle(46) }
             }
             ShowText("Weitere Spiele kommen noch.", 18, color = Soft)
         }
+    }
+}
+
+@Composable
+private fun GameTile(text: String, start: Boolean = false, onClick: () -> Unit, title: @Composable () -> Unit) {
+    Column(
+        Modifier.width(if (LocalTallStage.current) 576.dp else 620.dp).press(RoundedCornerShape(28.dp), start = start, onClick = onClick).background(Panel)
+            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(36.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        title()
+        ShowText(text, 20, color = Soft)
     }
 }
 
@@ -248,7 +272,10 @@ private fun QuizHost(room: QuizRoom, memory: QuizMemory, onClose: () -> Unit) {
         onPause = { game.pause() }, onSettings = game::change, onStart = game::start, onNext = game::next, onLobby = game::lobby,
         onTeam = game::changeTeam, onRemove = game::remove, onClose = onClose,
         self = view.players.firstOrNull { it.id == room.self },
-        ownName = memory.get("name").orEmpty(), onJoin = { memory.put("name", it.trim()); room.self = game.join(it) },
+        ownName = memory.get("name").orEmpty(), onJoin = { name ->
+            memory.put("name", name.trim())
+            room.self = game.join(name)?.also { room.players.adopt(it, GamePlayers.ownKey(memory), name) }
+        },
         onAnswer = { choice -> room.self?.let { game.answer(it, view.round, choice) } },
         onGuess = { number -> room.self?.let { game.guess(it, view.round, number) } },
         board = room.board::top, fresh = room.fresh,
@@ -299,7 +326,7 @@ internal fun QuizStage(
 
 /** Spotlights from above, a lit floor and a row of bulbs along the top. */
 @Composable
-private fun StageLights(moving: Boolean) {
+internal fun StageLights(moving: Boolean) {
     // Read only while drawing: the lights move without anything else on the page being worked out again.
     val sweep = if (moving) {
         rememberInfiniteTransition(label = "lights")
@@ -337,7 +364,7 @@ private fun StageLights(moving: Boolean) {
 private class Piece(val x: Float, val delay: Float, val speed: Float, val drift: Float, val spin: Float, val color: Color, val size: Float)
 
 @Composable
-private fun Confetti(key: Any) {
+internal fun Confetti(key: Any) {
     val pieces = remember(key) {
         val random = Random(key.hashCode())
         val colors = AnswerColors + Gold + Light
@@ -362,7 +389,7 @@ private fun Confetti(key: Any) {
 
 /** Comes in with a little bounce, [index] steps after the first. */
 @Composable
-private fun Modifier.popIn(key: Any, index: Int = 0): Modifier {
+internal fun Modifier.popIn(key: Any, index: Int = 0): Modifier {
     val shown = remember(key) { Animatable(0f) }
     LaunchedEffect(key) {
         delay(index * 90L)
@@ -450,7 +477,7 @@ private fun HostSays(line: String, size: Int) {
 }
 
 @Composable
-private fun Bubble(line: String, size: Int, modifier: Modifier = Modifier) {
+internal fun Bubble(line: String, size: Int, modifier: Modifier = Modifier) {
     ShowText(
         line, size,
         modifier.popIn(line, 2).background(Light, RoundedCornerShape(26.dp)).padding(horizontal = 24.dp, vertical = 15.dp),
@@ -485,7 +512,7 @@ private fun ShowHost(line: String, size: Int) {
     }
 }
 
-private fun hostPath(data: String): Path = androidx.compose.ui.graphics.vector.PathParser().parsePathString(data).toPath()
+internal fun hostPath(data: String): Path = androidx.compose.ui.graphics.vector.PathParser().parsePathString(data).toPath()
 
 /** The host: a showman in a velvet jacket who thinks a lot of himself. Drawn on a field of 100 by 100. */
 private object HostArt {
@@ -605,10 +632,10 @@ private fun StartPill(view: QuizView, onStart: () -> Unit) {
 }
 
 @Composable
-private fun JoinCode(address: String?, size: Int) {
-    ShowTitle(64, TextAlign.Center)
+internal fun JoinCode(address: String?, size: Int, title: @Composable () -> Unit = { ShowTitle(64, TextAlign.Center) }) {
+    title()
     if (address == null) {
-        ShowText("Das Quiz konnte im Netzwerk nicht starten. Schließ es und versuch es noch einmal.", 20, color = Soft, align = TextAlign.Center)
+        ShowText("Das Spiel konnte im Netzwerk nicht starten. Schließ es und versuch es noch einmal.", 20, color = Soft, align = TextAlign.Center)
     } else {
         Box(Modifier.size(size.dp).background(GoldBrush, RoundedCornerShape(26.dp)).padding(10.dp)) { QuizCode(address, Modifier) }
         ShowText("Scannen und mitspielen!", 25, weight = FontWeight.Bold)
@@ -1068,7 +1095,7 @@ private fun Board(best: List<QuizBest>, fresh: List<QuizBest>, minutes: Int, mod
 /* ---------------------------------------------------------------- small parts */
 
 @Composable
-private fun Block(title: String, content: @Composable () -> Unit) {
+internal fun Block(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ShowText(title, 23, weight = FontWeight.Bold)
         content()
@@ -1077,7 +1104,7 @@ private fun Block(title: String, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Choices(options: List<Pair<T, String>>, selected: T, onChoose: (T) -> Unit) {
+internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onChoose: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         options.forEach { (value, label) -> Pill(label, value == selected) { onChoose(value) } }
     }
@@ -1089,7 +1116,7 @@ private fun Tag(label: String, color: Color, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Pill(label: String, strong: Boolean = false, large: Boolean = false, start: Boolean = false, onClick: () -> Unit) {
+internal fun Pill(label: String, strong: Boolean = false, large: Boolean = false, start: Boolean = false, onClick: () -> Unit) {
     ShowText(
         label, if (large) 27 else 19,
         Modifier.press(CircleShape, start, onClick).background(if (strong) GoldBrush else Brush.verticalGradient(listOf(Raised, Raised)), CircleShape)
