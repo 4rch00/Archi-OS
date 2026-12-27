@@ -2,7 +2,10 @@ package com.nuvio.app.features.iptv
 
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.nio.file.Files
 import java.util.concurrent.Executors
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,6 +18,30 @@ import kotlinx.coroutines.runBlocking
  * export showed ~20k movies and no series while a phone showed the full catalogue.
  */
 class IptvXtreamVodTest {
+    private val folder = Files.createTempDirectory("nuvio-iptv-vod-test-")
+
+    @BeforeTest
+    fun wanted() {
+        System.setProperty("nuvio.iptv.storageDir", folder.toString())
+        IptvSettingsStore.save(IptvSettings(vodShown = true))
+    }
+
+    @AfterTest
+    fun tidy() {
+        System.clearProperty("nuvio.iptv.storageDir")
+        folder.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun `without being wanted no movie is loaded`() = runBlocking {
+        IptvSettingsStore.save(IptvSettings())
+        withServer(Api(movies = """[{"stream_id":9,"name":"Some Film","category_id":"1"}]""")) { base, _ ->
+            val guide = IptvLoader.load(listOf(xtreamSource(base)))
+            assertTrue(guide.movies.isEmpty())
+            assertTrue(guide.channels.isNotEmpty())
+        }
+    }
+
     private class Api(
         val sources: List<IptvSource> = emptyList(),
         val movies: String = "[]",
