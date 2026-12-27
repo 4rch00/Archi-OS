@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_offer_title">Your favourites</string>
+    <string name="favorites_offer_hint">Every profile has its own list. Whatever you change in yours leaves the others alone.</string>
+    <string name="favorites_offer_own">Make my own favourites</string>
+    <string name="favorites_offer_take_over">Take over from %1$s</string>
+</resources>

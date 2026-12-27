@@ -2269,6 +2269,29 @@ class LiveTvPreferences @Inject constructor(
         store.edit { p -> if (!p[my(Keys.ownOrderLists)].isNullOrEmpty()) p[my(Keys.ownOrderLists)] = emptySet() }
     }
 
+    private fun favoritesAskedKey(id: Int) = booleanPreferencesKey("favorites_asked_p$id")
+
+    /**
+     * The first profile's name while this one has no favorites yet and was not asked: then it can
+     * start its own, or take over the first profile's. Null when there is nothing to ask.
+     */
+    val favoritesOffer: Flow<String?> = combine(store.data, profileManager.activeProfileId, profileManager.profiles) { p, id, profiles ->
+        if (id <= 1 || p[favoritesAskedKey(id)] == true || p[seededKey(id)] != true) return@combine null
+        if (decodeStringList(p[my(Keys.favorites, id, groupsOf(p))]).isNotEmpty() || decodeStringList(p[Keys.favorites]).isEmpty()) return@combine null
+        profiles.firstOrNull { it.id == 1 }?.name?.trim()?.ifEmpty { null }
+    }.distinctUntilChanged()
+
+    suspend fun answerFavoritesOffer(takeOver: Boolean) {
+        val id = currentProfile
+        if (id <= 1) return
+        store.edit { p ->
+            p[favoritesAskedKey(id)] = true
+            if (!takeOver) return@edit
+            p[Keys.favorites]?.let { p[my(Keys.favorites, id)] = it }
+            p[Keys.favoriteStubs]?.let { p[my(Keys.favoriteStubs, id)] = it }
+        }
+    }
+
     suspend fun clearFavorites() {
         store.edit {
             it[my(Keys.favorites)] = encodeStringList(emptyList())

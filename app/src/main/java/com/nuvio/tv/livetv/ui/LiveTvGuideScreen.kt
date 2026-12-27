@@ -2614,6 +2614,22 @@ private fun LiveTvGuideScreenBody(
                 }
             )
         }
+        val favoritesOffer by viewModel.favoritesOffer.collectAsStateWithLifecycle(null)
+        favoritesOffer?.let { first ->
+            fun answer(takeOver: Boolean) {
+                viewModel.answerFavoritesOffer(takeOver)
+                scope.launch { delay(60); runCatching { gridFocus.requestFocus() } }
+            }
+            ActionMenuDialog(
+                title = stringResource(R.string.favorites_offer_title),
+                actions = listOf(
+                    stringResource(R.string.favorites_offer_own) to { answer(false) },
+                    stringResource(R.string.favorites_offer_take_over, first) to { answer(true) },
+                ),
+                onDismiss = { answer(false) },
+                hint = stringResource(R.string.favorites_offer_hint),
+            )
+        }
         // "Choose stream": the grouped station's copies; picking one plays that copy.
         stationPickerFor?.let { pickerChannel ->
             val copies = ui.alternatives(pickerChannel.key)
@@ -5052,10 +5068,14 @@ internal fun GroupPickerDialog(
 }
 
 @Composable
-private fun ActionMenuDialog(title: String, actions: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) {
+private fun ActionMenuDialog(title: String, actions: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit, hint: String? = null) {
     val first = remember { FocusRequester() }
     LiveDialog(onDismiss = onDismiss, width = 420.dp) {
         LiveText(title, size = 20.sp, weight = FontWeight.Bold)
+        if (hint != null) {
+            Spacer(Modifier.height(6.dp))
+            LiveText(hint, size = 14.sp, maxLines = 4)
+        }
         Spacer(Modifier.height(14.dp))
         LazyColumn(
             modifier = Modifier.heightIn(max = 620.dp),

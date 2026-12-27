@@ -142,6 +142,10 @@ class LiveTvViewModel @Inject constructor(
     private val titleFixes: com.nuvio.tv.livetv.data.TitleMatchFixes
 ) : ViewModel(), com.nuvio.tv.livetv.player.LiveTvPlayerHooks.Owner {
 
+    /** The first profile's name while this profile can still choose how its favorites start. */
+    val favoritesOffer: kotlinx.coroutines.flow.Flow<String?> = prefs.favoritesOffer
+    fun answerFavoritesOffer(takeOver: Boolean) = viewModelScope.launch { prefs.answerFavoritesOffer(takeOver) }
+
     init {
         // Google Drive sync (if connected): pick up a newer setup from another TV.
         driveSync.start()
