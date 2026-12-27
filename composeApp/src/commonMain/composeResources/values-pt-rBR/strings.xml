@@ -1462,7 +1462,6 @@
 <string name="settings_playback_fallback_next_source_description">Se a fonte falhar ou não iniciar a tempo, tenta as próximas fontes correspondentes em silêncio.</string>
 <string name="settings_playback_fallback_max_sources">Fontes para tentar em caso de falha</string>
 <string name="settings_playback_fallback_startup_timeout">Tempo para uma fonte iniciar</string>
-<string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Desative a troca automática de motor em erro de reprodução para usar esta opção.</string>
 <string name="player_error_source_startup_timeout">A fonte não iniciou dentro de %1$d segundos.</string>
 <string name="settings_playback_threshold_mode_minutes_before_end">Minutos antes do fim</string>
 <string name="settings_playback_threshold_mode_percentage">Porcentagem</string>
@@ -2697,7 +2696,6 @@
 <string name="layout_overall_ratings_sub_off">Oculta as notas padrão e do TMDB. As configurações do provedor MDBList têm prioridade nas páginas de detalhes.</string>
 <string name="layout_episode_ratings">Notas dos episódios</string>
 <string name="layout_episode_ratings_sub">Escolha quais notas dos episódios ficam visíveis.</string>
-<string name="settings_playback_auto_switch_engine_blocked_by_fallback">Desative a alternativa para a próxima fonte correspondente para usar esta opção.</string>
 <string name="layout_ratings_show">Mostrar</string>
 <string name="layout_ratings_hide">Ocultar</string>
 <string name="layout_ratings_hide_unwatched">Ocultar não assistidos</string>

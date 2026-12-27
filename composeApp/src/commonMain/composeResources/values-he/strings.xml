@@ -1181,7 +1181,6 @@
 <string name="settings_playback_engine_libmpv_description">שימוש ב-libmpv להפעלה ב-Android.</string>
 <string name="settings_playback_auto_switch_engine_on_error">מעבר אוטומטי בין מנועים בעת שגיאת הפעלה</string>
 <string name="settings_playback_auto_switch_engine_on_error_description">מעבר למנוע ההפעלה השני כשההפעלה נכשלת, ללא קשר לאיזה מנוע נבחר.</string>
-<string name="settings_playback_auto_switch_engine_blocked_by_fallback">יש לכבות את המעבר למקור התואם הבא כדי להשתמש באפשרות זו.</string>
 <string name="settings_playback_libmpv_video_output">מעבד libmpv</string>
 <string name="settings_playback_libmpv_video_output_dialog">מעבד libmpv</string>
 <string name="settings_playback_libmpv_hardware_decoding">פענוח חומרה של libmpv</string>
@@ -1242,7 +1241,6 @@
 <string name="settings_playback_fallback_next_source_description">אם המקור שנבחר אוטומטית נכשל או אינו מתחיל בזמן, ינוסו בשקט המקורות התואמים הבאים.</string>
 <string name="settings_playback_fallback_max_sources">מספר מקורות לניסיון בעת כשל</string>
 <string name="settings_playback_fallback_startup_timeout">זמן להתחלת מקור</string>
-<string name="settings_playback_fallback_next_source_blocked_by_engine_switch">יש לכבות את המעבר האוטומטי בין מנועים בעת שגיאת הפעלה כדי להשתמש באפשרות זו.</string>
 <string name="player_error_source_startup_timeout">המקור לא התחיל תוך %1$d שניות.</string>
 <string name="settings_playback_threshold_minutes">דקות סף</string>
 <string name="settings_playback_threshold_mode">מצב סף פרק הבא</string>

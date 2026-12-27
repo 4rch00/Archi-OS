@@ -4396,12 +4396,10 @@
     <string name="settings_continue_watching_click_action_details_desc">Detailseite des Titels öffnen</string>
     <string name="settings_continue_watching_click_action_details_upcoming">Details nur für „Demnächst“</string>
     <string name="settings_continue_watching_click_action_details_upcoming_desc">Details für noch nicht ausgestrahlte Folgen öffnen, für alle anderen den Stream</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Schalte „Nächste passende Quelle“ aus, um das zu nutzen.</string>
     <string name="settings_playback_fallback_next_source">Bei Fehler auf nächste passende Quelle zurückgreifen</string>
-    <string name="settings_playback_fallback_next_source_description">Wenn die automatisch ausgewählte Quelle fehlschlägt oder nicht rechtzeitig startet, werden im Hintergrund die nächsten passenden Quellen versucht.</string>
+    <string name="settings_playback_fallback_next_source_description">Geht eine Quelle nicht, läuft die nächstbeste. Hast du sie selbst gewählt, kommt zuerst eine mit gleicher Auflösung, und du bekommst Bescheid.</string>
     <string name="settings_playback_fallback_max_sources">Quellen bei Fehler versuchen</string>
     <string name="settings_playback_fallback_startup_timeout">Zeit bis zum Start einer Quelle</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Schalte den automatischen Player-Wechsel bei Fehlern aus, um das zu verwenden.</string>
     <string name="player_error_source_startup_timeout">Die Quelle ist nicht innerhalb von %1$d Sekunden gestartet.</string>
     <string name="settings_playback_chapter_title">Kapiteltitel anzeigen</string>
     <string name="settings_playback_chapter_title_description">Den Namen des aktuellen Kapitels über der Fortschrittsleiste anzeigen.</string>
@@ -6827,4 +6825,5 @@
     <string name="best_setting_skip_intro">Knopf zum Überspringen des Vorspanns</string>
     <string name="best_setting_subtitles_off">Untertitel nur, wenn du sie willst</string>
     <string name="best_setting_loading">Bild, während ein Film lädt</string>
+    <string name="player_source_failed_next_one">Diese Quelle ging nicht. Jetzt läuft die nächste von %1$s.</string>
 </resources>

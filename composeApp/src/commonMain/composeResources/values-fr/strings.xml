@@ -1191,7 +1191,6 @@
     <string name="settings_playback_engine_libmpv_description">Utiliser libmpv pour la lecture Android.</string>
     <string name="settings_playback_auto_switch_engine_on_error">Changer automatiquement de moteur en cas d’erreur de lecture</string>
     <string name="settings_playback_auto_switch_engine_on_error_description">Passer à l’autre moteur de lecture lorsque la lecture échoue, quel que soit le moteur sélectionné.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Désactivez le repli vers la source correspondante suivante pour l’utiliser.</string>
     <string name="settings_playback_libmpv_video_output">Moteur de rendu libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">Moteur de rendu libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">Décodage matériel libmpv</string>
@@ -1252,7 +1251,6 @@
     <string name="settings_playback_fallback_next_source_description">Si la source sélectionnée automatiquement échoue ou ne démarre pas à temps, essayer discrètement les sources correspondantes suivantes.</string>
     <string name="settings_playback_fallback_max_sources">Sources à essayer en cas d’échec</string>
     <string name="settings_playback_fallback_startup_timeout">Délai de démarrage d’une source</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Désactivez le changement automatique de moteur en cas d’erreur de lecture pour l’utiliser.</string>
     <string name="player_error_source_startup_timeout">La source n’a pas démarré dans un délai de %1$d secondes.</string>
     <string name="settings_playback_threshold_minutes">Minutes du seuil</string>
     <string name="settings_playback_threshold_mode">Mode du seuil de l’épisode suivant</string>

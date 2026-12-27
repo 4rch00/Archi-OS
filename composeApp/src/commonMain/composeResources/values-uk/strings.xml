@@ -1191,7 +1191,6 @@
     <string name="settings_playback_engine_libmpv_description">Використовувати libmpv для відтворення на Android.</string>
     <string name="settings_playback_auto_switch_engine_on_error">Автоперемикання рушія в разі помилки відтворення</string>
     <string name="settings_playback_auto_switch_engine_on_error_description">Перемикатися на інший рушій відтворення у разі збою, незалежно від того, який рушій вибрано.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Вимкніть перехід до наступного відповідного джерела, щоб скористатися цією функцією.</string>
     <string name="settings_playback_libmpv_video_output">Рендерер libmpv</string>
     <string name="settings_playback_libmpv_video_output_dialog">Рендерер libmpv</string>
     <string name="settings_playback_libmpv_hardware_decoding">Апаратне декодування libmpv</string>
@@ -1252,7 +1251,6 @@
     <string name="settings_playback_fallback_next_source_description">Якщо автоматично вибране джерело не працює або не запускається вчасно, непомітно спробувати наступні відповідні джерела.</string>
     <string name="settings_playback_fallback_max_sources">Кількість джерел для спроби в разі збою</string>
     <string name="settings_playback_fallback_startup_timeout">Час на запуск джерела</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Вимкніть автоперемикання рушія в разі помилки відтворення, щоб скористатися цією функцією.</string>
     <string name="player_error_source_startup_timeout">Джерело не запустилося протягом %1$d с.</string>
     <string name="settings_playback_threshold_minutes">Поріг у хвилинах</string>
     <string name="settings_playback_threshold_mode">Режим порогу наступної серії</string>

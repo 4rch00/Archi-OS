@@ -33,7 +33,6 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
 import com.nuvio.app.features.usenet.UsenetRepository
-import com.nuvio.app.isIos
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SOURCE_FALLBACK_MAX_SOURCES_RANGE
 import com.nuvio.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE
@@ -114,38 +113,29 @@ internal fun PlaybackStreamSettings(
                         onClick = { showAutoPlayRegexDialog = true },
                     )
                 }
-                if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
-                    // Excludes the engine switch on error (Android only): both react to the same failure.
-                    // Only the switch that is off is locked, so both stay reachable if both ended up on.
-                    val blockedByEngineSwitch = !isIos && settings.autoSwitchPlaybackEngineOnError &&
-                        !settings.streamAutoPlayFallbackOnFailure
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_fallback_next_source),
+                    description = stringResource(Res.string.settings_playback_fallback_next_source_description),
+                    checked = settings.streamAutoPlayFallbackOnFailure,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure,
+                )
+                if (settings.streamAutoPlayFallbackOnFailure) {
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_fallback_next_source),
-                        description = stringResource(
-                            if (blockedByEngineSwitch) {
-                                Res.string.settings_playback_fallback_next_source_blocked_by_engine_switch
-                            } else {
-                                Res.string.settings_playback_fallback_next_source_description
-                            },
-                        ),
-                        checked = settings.streamAutoPlayFallbackOnFailure,
-                        enabled = !settings.externalPlayerEnabled && !blockedByEngineSwitch,
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_fallback_max_sources),
+                        value = settings.streamAutoPlayFallbackMaxSources,
+                        valueText = { count -> count.toString() },
+                        valueRange = SOURCE_FALLBACK_MAX_SOURCES_RANGE,
+                        step = 1,
                         isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayFallbackOnFailure,
+                        enabled = !settings.externalPlayerEnabled,
+                        onValueChange = PlayerSettingsRepository::setStreamAutoPlayFallbackMaxSources,
                     )
-                    if (settings.streamAutoPlayFallbackOnFailure && !blockedByEngineSwitch) {
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsSliderRow(
-                            title = stringResource(Res.string.settings_playback_fallback_max_sources),
-                            value = settings.streamAutoPlayFallbackMaxSources,
-                            valueText = { count -> count.toString() },
-                            valueRange = SOURCE_FALLBACK_MAX_SOURCES_RANGE,
-                            step = 1,
-                            isTablet = isTablet,
-                            enabled = !settings.externalPlayerEnabled,
-                            onValueChange = PlayerSettingsRepository::setStreamAutoPlayFallbackMaxSources,
-                        )
+                    // Only for a source chosen for you: one you picked may take its time.
+                    if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsSliderRow(
                             title = stringResource(Res.string.settings_playback_fallback_startup_timeout),
