@@ -24,6 +24,7 @@ import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.withoutPendingGroups
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.sortedForGroupedDisplay
+import com.nuvio.app.features.streams.SourceOrder
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.features.streams.supportsStream
 import com.nuvio.app.features.streams.toEmptyStateReason
@@ -267,7 +268,7 @@ object PlayerStreamsRepository {
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
 
                 InstalledStreamAddonTarget(
-                    addonName = addon.displayTitle.ifBlank { manifest.name },
+                    addonName = SourceOrder.current().nameOf(addon.streamAddonInstanceId(manifest.id), addon.displayTitle.ifBlank { manifest.name }),
                     addonId = addon.streamAddonInstanceId(manifest.id),
                     manifest = manifest,
                 )

@@ -10,6 +10,8 @@ object StreamAutoPlaySelector {
         preferredGroupIds: Set<String> = emptySet(),
     ): List<AddonStreamGroup> {
         if (groups.isEmpty()) return groups
+        val choice = SourceOrder.current()
+        if (choice.order.isNotEmpty()) return choice.sorted(groups, AddonStreamGroup::addonId, ::isDirectDebrid)
         if (preferredGroupIds.isNotEmpty()) {
             val (preferred, rest) = groups.partition { it.addonId in preferredGroupIds }
             return preferred + orderAddonStreams(rest, installedOrder)
@@ -22,10 +24,7 @@ object StreamAutoPlaySelector {
             }
         }
 
-        val (directDebridEntries, remainingEntries) = groups.partition { group ->
-            group.addonId.startsWith("debrid:") ||
-                group.streams.any { stream -> stream.isAddonDebridCandidate && stream.isDirectDebridStream }
-        }
+        val (directDebridEntries, remainingEntries) = groups.partition(::isDirectDebrid)
         if (installedOrder.isEmpty()) return directDebridEntries + remainingEntries
 
         val (addonEntries, pluginEntries) = remainingEntries.partition { group ->
@@ -36,6 +35,9 @@ object StreamAutoPlaySelector {
         }
         return directDebridEntries + orderedAddons + pluginEntries
     }
+
+    private fun isDirectDebrid(group: AddonStreamGroup): Boolean =
+        group.addonId.startsWith("debrid:") || group.streams.any { stream -> stream.isAddonDebridCandidate && stream.isDirectDebridStream }
 
     fun selectAutoPlayStream(
         streams: List<StreamItem>,
