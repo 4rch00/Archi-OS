@@ -22,4 +22,11 @@
     <string name="live_all_channels">All channels</string>
     <string name="live_favorites">Favorites</string>
     <string name="live_recent">Recently watched</string>
+    <string name="live_guide_until">until %1$s · %2$d min left</string>
+    <string name="live_guide_replay">Watch again</string>
+    <string name="live_guide_next">Next</string>
+    <string name="live_guide_watch">Watch</string>
+    <string name="live_guide_record">Record</string>
+    <string name="live_guide_stop">Stop</string>
+    <string name="live_guide_favorite">Favourite</string>
 </resources>

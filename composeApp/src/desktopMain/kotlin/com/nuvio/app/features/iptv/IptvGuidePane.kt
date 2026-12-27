@@ -50,13 +50,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -67,7 +71,9 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 private val guideChannelColumn = 330.dp
-private val guideRowHeight = 68.dp
+private val guideRowHeight = 62.dp
+/** Now stands near the left: what is on and what comes matters, not what is over. */
+private val guideNowInset = 130.dp
 private const val HOURS_BACK = EpgHoursBack
 private const val HOURS_FORWARD = EpgHoursForward
 private const val HALF_HOUR_MS = EpgHalfHourMs
@@ -139,9 +145,9 @@ internal fun IptvGuidePane(
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             val viewportWidth = maxWidth
             LaunchedEffect(viewportWidth, nowPx) {
-                viewportPx = with(density) { viewportWidth.toPx() }
+                viewportPx = with(density) { (viewportWidth - guideChannelColumn).toPx() }
                 if (!didInit) {
-                    offsetPx = clamp(nowPx - viewportPx * 0.3f)
+                    offsetPx = clamp(nowPx - with(density) { guideNowInset.toPx() })
                     didInit = true
                 } else {
                     offsetPx = clamp(offsetPx)
@@ -178,7 +184,7 @@ internal fun IptvGuidePane(
                             )
                         }
                         TextButton(
-                            onClick = { scope.launch { glideTo(nowPx - viewportPx * 0.3f) } },
+                            onClick = { scope.launch { glideTo(nowPx - with(density) { guideNowInset.toPx() }) } },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                             modifier = Modifier.height(28.dp),
                         ) {
@@ -218,19 +224,26 @@ internal fun IptvGuidePane(
                                         Modifier.offset(x = with(density) { (minute * pxPerMinute).toDp() })
                                             .fillMaxHeight(),
                                     ) {
-                                        Box(Modifier.fillMaxHeight().width(1.dp).background(IptvBorderSoft))
                                         Text(
                                             timeFormat(tick),
-                                            fontSize = 11.sp,
-                                            color = IptvDim,
-                                            modifier = Modifier.padding(start = 8.dp, top = 19.dp),
+                                            fontSize = 12.sp,
+                                            // The full hours guide the eye.
+                                            fontWeight = if (tick / HALF_HOUR_MS % 2 == 0L) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (tick / HALF_HOUR_MS % 2 == 0L) IptvMuted else IptvDim,
+                                            modifier = Modifier.padding(start = 6.dp, top = 19.dp),
                                         )
                                     }
                                     tick += HALF_HOUR_MS
                                 }
-                                Box(
-                                    Modifier.offset(x = with(density) { nowPx.toDp() })
-                                        .width(2.dp).fillMaxHeight().background(IptvAccent),
+                                // The time now, right above where the running programmes are filled up to.
+                                Text(
+                                    timeFormat(now), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF101012), maxLines = 1, softWrap = false,
+                                    modifier = Modifier.offset { IntOffset(nowPx.roundToInt(), 0) }
+                                        .layout { measurable, limits ->
+                                            val pill = measurable.measure(limits.copy(minWidth = 0, minHeight = 0))
+                                            layout(pill.width, pill.height) { pill.place(-pill.width / 2, 15.dp.roundToPx()) }
+                                        }
+                                        .clip(RoundedCornerShape(999.dp)).background(IptvText).padding(horizontal = 9.dp, vertical = 4.dp),
                                 )
                             }
                         }
@@ -246,7 +259,7 @@ internal fun IptvGuidePane(
                 }
 
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
+                LazyColumn(state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp), modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
                     items(channels, key = { it.key }) { channel ->
                         GuideRow(
                             channel = channel,
@@ -255,7 +268,6 @@ internal fun IptvGuidePane(
                             rangeEnd = rangeEnd,
                             pxPerMinute = pxPerMinute,
                             totalWidth = totalWidth,
-                            nowPx = nowPx,
                             now = now,
                             offsetPx = offsetPx,
                             selected = selectedChannel?.key == channel.key,
@@ -319,7 +331,6 @@ private fun GuideRow(
     rangeEnd: Long,
     pxPerMinute: Float,
     totalWidth: androidx.compose.ui.unit.Dp,
-    nowPx: Float,
     now: Long,
     offsetPx: Float,
     selected: Boolean,
@@ -340,8 +351,10 @@ private fun GuideRow(
     fun replayable(program: EpgProgram): Boolean =
         program.stopMs <= now && IptvCatchup.canReplay(channel.catchup, program.startMs, now, settings)
 
+    val mouse = remember { MutableInteractionSource() }
+    val hovered by mouse.collectIsHoveredAsState()
     Row(
-        Modifier.fillMaxWidth().height(guideRowHeight)
+        Modifier.fillMaxWidth().height(guideRowHeight).hoverable(mouse).padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
             .background(if (selected) Color(0x17FFFFFF) else Color.Transparent),
     ) {
         Row(
@@ -364,8 +377,10 @@ private fun GuideRow(
                 )
                 if (settings.showChannelNumbers && channel.number > 0) Text("${channel.number}", fontSize = 11.sp, lineHeight = 13.sp, color = IptvDim, maxLines = 1)
             }
+            // An empty star only where the mouse is, so the list stays calm.
             Icon(
-                if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null, tint = if (favorite) IptvStar else IptvDim,
+                if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null,
+                tint = if (favorite) IptvStar else if (hovered || selected) IptvDim else Color.Transparent,
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onToggleFavorite).padding(8.dp).size(17.dp),
             )
         }
@@ -399,38 +414,25 @@ private fun GuideRow(
                     } else {
                         0f
                     }
+                    val over = program.stopMs <= now
                     Column(
-                        Modifier.offset(x = left + 2.dp)
+                        Modifier.offset(x = left)
                             .width(blockWidth.coerceAtLeast(8.dp))
                             .fillMaxHeight()
-                            .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (live) {
-                                    Brush.linearGradient(
-                                        listOf(Color(0x33FFFFFF), Color(0x14FFFFFF)),
-                                    )
-                                } else {
-                                    Brush.linearGradient(listOf(IptvPanel, IptvPanel))
-                                },
-                            )
-                            .then(
-                                if (live) {
-                                    Modifier.border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(8.dp))
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (live) Color(0x1FFFFFFF) else if (over) Color(0x08FFFFFF) else Color(0x0FFFFFFF))
+                            // What has already run is filled in lighter, instead of a line through the words.
+                            .drawBehind { if (live && showNowLine) drawRect(Color(0x1FFFFFFF), size = size.copy(width = size.width * progress)) }
                             .clickable(onClick = { if (canReplay) onReplay(program) else onSelect() })
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                            .padding(horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                     ) {
                         Row(Modifier.padding(start = hidden), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 program.title,
                                 fontSize = 13.sp,
                                 fontWeight = if (live) FontWeight.SemiBold else FontWeight.Normal,
-                                color = IptvText,
+                                color = if (over) IptvDim else IptvText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -439,7 +441,7 @@ private fun GuideRow(
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
                                     Icons.Filled.Replay,
-                                    contentDescription = "Replay",
+                                    contentDescription = stringResource(Res.string.live_guide_replay),
                                     tint = IptvMuted,
                                     modifier = Modifier.size(12.dp),
                                 )
@@ -447,47 +449,24 @@ private fun GuideRow(
                         }
                         if (showTimes) {
                             Text(
-                                "${timeFormat(program.startMs)} – ${timeFormat(program.stopMs)}" +
-                                    if (live) " · Live now" else "",
+                                if (live) stringResource(Res.string.live_guide_until, timeFormat(program.stopMs), ((program.stopMs - now) / 60_000 + 1).toInt())
+                                else "${timeFormat(program.startMs)} – ${timeFormat(program.stopMs)}",
                                 fontSize = 11.sp,
                                 color = IptvMuted,
                                 maxLines = 1,
                                 modifier = Modifier.padding(start = hidden),
                             )
                         }
-                        if (live && showNowLine) {
-                            Box(
-                                Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp))
-                                    .background(Color(0x26FFFFFF)),
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth(progress).fillMaxHeight()
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(IptvText),
-                                )
-                            }
-                        }
                     }
                 }
 
-                if (visible.isEmpty()) {
-                    Text(
-                        stringResource(Res.string.live_guide_nothing), fontSize = 12.5.sp, color = IptvDim, maxLines = 1,
-                        modifier = Modifier.align(Alignment.CenterStart).offset(x = with(density) { offsetPx.toDp() } + 16.dp),
-                    )
-                }
-
-                if (showNowLine) {
-                    Box(
-                        Modifier.offset(x = with(density) { nowPx.toDp() })
-                            .width(2.dp).fillMaxHeight()
-                            .background(Color(0xD9FFFFFF)),
-                    )
-                }
-
             }
-            // Does not move along with the hours.
-            androidx.compose.material3.HorizontalDivider(Modifier.align(Alignment.BottomStart), color = IptvBorderSoft)
+            // One quiet bar over the whole width, so the row does not look broken. It does not move along with the hours.
+            if (visible.isEmpty()) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Color(0x08FFFFFF)).clickable(onClick = onSelect).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(stringResource(Res.string.live_guide_nothing), fontSize = 12.5.sp, color = IptvDim, maxLines = 1)
+                }
+            }
         }
     }
 }
@@ -543,7 +522,7 @@ private fun GuidePreview(
                 GuideBadge("Live", IptvLive)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (program?.isLive(now) == true) "Now" else "Next",
+                    stringResource(if (program?.isLive(now) == true) Res.string.live_guide_now else Res.string.live_guide_next),
                     fontSize = 10.5.sp,
                     color = IptvDim,
                 )
@@ -559,21 +538,21 @@ private fun GuidePreview(
                     Box(
                         Modifier.fillMaxWidth(progress).fillMaxHeight()
                             .clip(RoundedCornerShape(999.dp))
-                            .background(IptvAccent),
+                            .background(IptvText),
                     )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GuideActionPill("Watch", Icons.Filled.PlayArrow, primary = true, onClick = onWatch)
+                GuideActionPill(stringResource(Res.string.live_guide_watch), Icons.Filled.PlayArrow, primary = true, onClick = onWatch)
                 GuideActionPill(
-                    if (recording) "Stop" else "Record",
+                    stringResource(if (recording) Res.string.live_guide_stop else Res.string.live_guide_record),
                     Icons.Filled.RadioButtonChecked,
                     primary = false,
                     tint = if (recording) IptvLive else IptvText,
                     onClick = onRecord,
                 )
                 GuideActionPill(
-                    if (favorite) "Favorited" else "Favorite",
+                    stringResource(Res.string.live_guide_favorite),
                     Icons.Filled.Star,
                     primary = false,
                     tint = if (favorite) IptvStar else IptvText,

@@ -199,7 +199,8 @@ internal fun GamesPane(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             fun leagues(group: String, leagues: List<Pair<String, List<SportsEvent>>>) = leagues.forEach { (league, own) ->
-                item(key = "league:$group:$league:${own.first().id}", span = { GridItemSpan(maxLineSpan) }) {
+                // "NBA" under "NBA" would only say it twice.
+                if (!league.equals(group, ignoreCase = true)) item(key = "league:$group:$league:${own.first().id}", span = { GridItemSpan(maxLineSpan) }) {
                     Text(league, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Quiet, modifier = Modifier.padding(top = 6.dp))
                 }
                 items(own, key = { it.id }) { game -> GameTile(game, hideScores) { onOpen(game.id) } }
