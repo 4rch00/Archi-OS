@@ -49,6 +49,9 @@ Archi OS installs next to Nuvio One, so you can keep both.
 **Archi’s Quiz Time.** The big screen runs the show, your phones are the buzzers.<br>
 Scan the code and play. Nobody installs anything, and iPhones can join too.
 
+<img src="composeApp/src/desktopMain/resources/assets/games/quiz.webp" width="396" alt="Archi's Quiz Time">
+<img src="composeApp/src/desktopMain/resources/assets/games/karte.webp" width="396" alt="Die Arch-i-Karte">
+
 **Die Arch-i-Karte.** A mean little card game for up to eight. Your cards are on your phone, and Alucard has an opinion on everything.
 
 **No TV around?** The phone app runs the games by itself, and everyone plays on their own phone. **Alone?** Alucard takes you on.

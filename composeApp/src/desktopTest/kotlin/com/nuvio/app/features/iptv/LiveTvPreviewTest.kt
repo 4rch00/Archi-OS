@@ -139,7 +139,7 @@ class LiveTvPreviewTest {
     @Test fun withInfoAndGuide() = live("live-info-guide", "Favorites", IptvSettings(showLiveInfo = true, showLiveGuide = true, channelListSize = "small"))
 
     @Test
-    fun gamesHome() = draw("games-home") { com.nuvio.app.features.games.GamesHome({}, {}) }
+    fun gamesHome() = com.nuvio.app.features.games.GameLogo.entries.forEach { it.load() }.let { draw("games-home") { com.nuvio.app.features.games.GamesHome({}, {}) } }
 
     private fun quiz(name: String, view: com.nuvio.app.features.games.QuizView) = draw(name) {
         com.nuvio.app.features.games.QuizStage(view, 10, "http://192.168.0.20:8787/k7m2p", true, {}, true, {}, {}, {}, {}, {}, {}, {}, {}, {}, said = "Ben, die Frage war leicht. Du offenbar auch.")

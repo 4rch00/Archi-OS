@@ -95,6 +95,9 @@ class QuizTest {
             assertTrue("Archi’s Quiz Time" in get(base).body())
             assertTrue("\\/+\$/" in get(base).body(), "the page's script was changed by mistake")
             assertEquals(404, get("http://127.0.0.1:${server.port}/wrong").statusCode())
+            val logo = http.send(HttpRequest.newBuilder(URI("$base/logo")).build(), HttpResponse.BodyHandlers.ofByteArray())
+            assertEquals("image/webp", logo.headers().firstValue("Content-Type").get())
+            assertTrue(logo.body().contentEquals(GameLogo.QUIZ.bytes))
             val id = post("join", "name=J%C3%B6rg+%3Cb%3E").getValue("id").jsonPrimitive.content
             assertEquals("Jörg <b>", game.view.players.single().name)
             game.start()
@@ -110,6 +113,9 @@ class QuizTest {
             server.stop()
         }
     }
+
+    @Test
+    fun everyGameHasItsLogo() = GameLogo.entries.forEach { assertEquals(960, it.load()?.width, it.file) }
 
     @Test
     fun aPhoneKeepsItsPlace() {

@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,6 +183,9 @@ private object AccountPlayers : SharedPlayers {
     override suspend fun load(): String? = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.loadShared(KEY)
     override suspend fun save(text: String): Boolean = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.saveShared(KEY, text)
 }
+
+internal fun decodePicture(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap =
+    org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
 
 /** Only a phone can run a game without a big screen. */
 internal const val CanGoHandheld = false
