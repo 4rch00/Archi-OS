@@ -221,6 +221,7 @@ fun DesktopDetailHero(
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
+    onOpenMeta: ((com.nuvio.app.features.home.MetaPreview) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
@@ -362,6 +363,7 @@ fun DesktopDetailHero(
                 onPlayClick = onPlayClick,
                 onPlayLongClick = onPlayLongClick,
             )
+            FilmParts(meta, onOpenMeta, Modifier.padding(top = 14.dp))
             com.nuvio.app.features.playlists.AddToPlaylistButton(meta.toLibraryItem(0L).toMetaPreview(), Modifier.padding(top = 6.dp))
             com.nuvio.app.features.seerr.SeerrRequest(meta.type, meta.id, Modifier.padding(top = 14.dp), meta.imdbId)
         }

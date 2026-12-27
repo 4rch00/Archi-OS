@@ -44,6 +44,9 @@ The big screen shows the game, everybody's phone is the controller. On phones al
 - **The menu can sit at the top** as a slim bar instead of on the left (Settings, Menu & Features).
 - **Recently watched channels can be hidden** right where they are: hold the group on the TV, or use the small eye on the PC.
 
+### Films
+- **The film before and the sequel** are buttons on the page of a film that belongs to a series, on every device.
+
 ### Stability and safety
 - **Live TV comes back by itself after a Wi-Fi drop,** on the TV and the phone, the moment the network is there again. Before, it counted its tries down and gave up.
 - **Dropped channels are opened again more patiently:** quickly at first, then further apart. On the PC a channel from an add-on or portal gets a fresh link instead of the old one.

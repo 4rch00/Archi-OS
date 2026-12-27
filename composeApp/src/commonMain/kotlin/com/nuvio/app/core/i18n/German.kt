@@ -10,7 +10,7 @@ fun tr(text: String, vararg parts: Any?): String {
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(1904).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(1908).apply { putAll(german1()); putAll(german2()); putAll(german3()); putAll(german4()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -974,4 +974,6 @@ private fun german4() = mapOf(
         "Dutch" to "Niederländisch",
         "Polish" to "Polnisch",
         "Other languages" to "Andere Sprachen",
+        "‹ The film before" to "‹ Der Film davor",
+        "The sequel ›" to "Die Fortsetzung ›",
 )

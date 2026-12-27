@@ -22,8 +22,8 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 ### Quellen und Live TV
 - [x] Live-TV-Quellen am TV: dasselbe eine Feld
 - [ ] Mehrere Sender zusammen verschieben am PC und Handy
-- [ ] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite, wenn ein Add-on sie mitliefert
-- [ ] Filmreihen in richtiger Reihenfolge auch am PC und Handy (am TV schon da)
+- [x] Vorgänger und Fortsetzung als Knöpfe auf der Detailseite (PC, Handy, TV)
+- [x] Filmreihen in richtiger Reihenfolge (PC, Handy, TV)
 - [x] Seerr: Anfrage-Knopf bei Filmen und Serien, die auf Jellyfin fehlen (PC, Handy, TV)
 - [x] Ein Schalter: Add-ons und Plugins vom Hauptprofil übernehmen, geschützt mit dessen PIN
 - [x] Jellyfin und Emby vom Hauptprofil sind in jedem Profil von selbst da, gesehen wird getrennt gemerkt
