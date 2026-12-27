@@ -345,9 +345,10 @@ class CatalogOrderViewModel @Inject constructor(
     }
 
     fun toggleCatalogEnabled(disableKey: String) {
-        val updatedDisabled = persistedDisabledKeys.toMutableSet().apply {
-            if (disableKey in this) remove(disableKey) else add(disableKey)
-        }
+        val item = _uiState.value.items.firstOrNull { it.disableKey == disableKey }
+        val wasDisabled = disableKey in persistedDisabledKeys || item?.legacyDisableKey?.let { it in persistedDisabledKeys } == true
+        // An older version may have switched it off under another key: that one has to go as well.
+        val updatedDisabled = persistedDisabledKeys - setOfNotNull(disableKey, item?.legacyDisableKey) + if (wasDisabled) emptySet() else setOf(disableKey)
         persistedDisabledKeys = updatedDisabled
         viewModelScope.launch {
             withContext(NonCancellable) {
@@ -569,6 +570,7 @@ class CatalogOrderViewModel @Inject constructor(
             CatalogOrderItem(
                 key = entry.key,
                 disableKey = entry.disableKey,
+                legacyDisableKey = entry.legacyDisableKey,
                 catalogName = displayName,
                 addonName = entry.addonName,
                 addonId = entry.addonId,
@@ -751,6 +753,7 @@ data class CatalogOrderUiState(
 data class CatalogOrderItem(
     val key: String,
     val disableKey: String,
+    val legacyDisableKey: String? = null,
     val catalogName: String,
     val addonName: String,
     val addonId: String = "",

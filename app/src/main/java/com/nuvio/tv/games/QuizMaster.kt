@@ -8,6 +8,8 @@ internal enum class QuizTone(val label: String) { NICE("Brav"), CHEEKY("Frech"),
 /** What the host reacts to. PERSONAL goes to one phone only. */
 internal enum class QuizMoment { JOIN, START, LAST_QUESTION, ALL_RIGHT, ALL_WRONG, ONLY_ONE_RIGHT, WRONG, SLOW, STREAK, PRAISE, PERSONAL, NEW_LEADER, LAST_PLACE, PAUSE, BACK, WINNER, LOSER }
 
+internal enum class QuizExtraMoment { BOMB, BOOM, CASTLE, AWAKE, MIRROR }
+
 /**
  * The host's lines. He teases about answers, speed and places in the table, never about looks,
  * origin, faith, love life or anything else a person is.
@@ -35,12 +37,17 @@ internal class QuizMaster(private val random: Random = Random.Default) {
         return people.filter { it.choice == view.rightChoice && random.nextInt(3) == 0 }.associate { it.id to line(QuizMoment.PRAISE, tone, it.name) }
     }
 
+    /** For the parts of the show that are no quiz. */
+    fun extra(moment: QuizExtraMoment, tone: QuizTone, name: String = ""): String {
+        val lines = ExtraLines.getValue(moment).getValue(tone)
+        return lines[random.nextInt(lines.size)].replace("{a}", name)
+    }
+
     /** What is worth saying about a question that was just answered; the rarest thing wins. */
     fun afterQuestion(before: QuizView?, view: QuizView, tone: QuizTone): String? {
         val people = view.players.filter { !it.out }
         if (people.isEmpty()) return null
         fun pick(lines: List<String>, name: String) = lines[random.nextInt(lines.size)].replace("{a}", name)
-        people.firstOrNull { it.id == view.boom }?.let { return pick(BoomLines.getValue(tone), it.name) }
         if (view.estimate != null) return people.firstOrNull { it.choice == view.rightChoice }?.let { pick(GuessLines.getValue(tone), it.name) }
         val right = view.rightChoice?.let { view.choices.getOrNull(it) }.orEmpty()
         val hit = people.filter { it.choice == view.rightChoice }
@@ -73,10 +80,32 @@ internal class QuizMaster(private val random: Random = Random.Default) {
     }
 
     companion object {
-        private val BoomLines = mapOf(
-            QuizTone.NICE to listOf("Bumm! Kopf hoch, {a}, das holst du wieder auf.", "Oje, {a}, die Bombe war schneller."),
-            QuizTone.CHEEKY to listOf("Bumm! {a}, die Frisur sitzt jetzt anders.", "{a}, das war kein Weckerticken.", "Und da geht sie hoch. {a} riecht ein bisschen verbrannt."),
-            QuizTone.MERCILESS to listOf("Bumm! Endlich strahlt {a} auch einmal.", "Von {a} ist noch ein Schuh da. Der wusste mehr."),
+        private val ExtraLines: Map<QuizExtraMoment, Map<QuizTone, List<String>>> = mapOf(
+            QuizExtraMoment.BOOM to mapOf(
+                QuizTone.NICE to listOf("Bumm! Kopf hoch, {a}, das holst du wieder auf.", "Oje, {a}, die Bombe war schneller."),
+                QuizTone.CHEEKY to listOf("Bumm! {a}, die Frisur sitzt jetzt anders.", "{a}, das war kein Weckerticken.", "Und da geht sie hoch. {a} riecht ein bisschen verbrannt."),
+                QuizTone.MERCILESS to listOf("Bumm! Endlich strahlt {a} auch einmal.", "Von {a} ist noch ein Schuh da. Der wusste mehr."),
+            ),
+            QuizExtraMoment.BOMB to mapOf(
+                QuizTone.NICE to listOf("Achtung, die Bombe! Schnell rechnen und weiter damit, {a} fängt an.", "Keine Angst, sie tickt nur. {a}, du beginnst!"),
+                QuizTone.CHEEKY to listOf("Zeit für etwas Bewegung: {a}, fang!", "Die Bombe ist da. {a}, du siehst aus, als könntest du sie gebrauchen."),
+                QuizTone.MERCILESS to listOf("Genug gefragt, jetzt wird gesprengt. {a} hält kurz.", "{a}, halt das mal. Lang wird es nicht dauern."),
+            ),
+            QuizExtraMoment.CASTLE to mapOf(
+                QuizTone.NICE to listOf("Willkommen im Schloss! Hier kann noch jeder gewinnen.", "Das große Finale! Bleibt zusammen, und passt gut auf euch auf."),
+                QuizTone.CHEEKY to listOf("Willkommen im Schloss. Die Führung? Vergesst sie gleich wieder.", "Ab ins Schloss! Wer zu gierig wird, lernt den Hausherrn kennen."),
+                QuizTone.MERCILESS to listOf("Willkommen im Schloss. Der Letzte könnte noch gewinnen, der Erste noch weinen.", "Hinein mit euch! Der Hausherr hat Durst, und ihr habt genug Punkte."),
+            ),
+            QuizExtraMoment.AWAKE to mapOf(
+                QuizTone.NICE to listOf("Oje, er ist wach! Kopf hoch, das war mutig.", "Da war jemand zu laut. Schade um das schöne Gold!"),
+                QuizTone.CHEEKY to listOf("Guten Abend, Alucard! Und Gute Nacht, liebe Punkte.", "Einmal zu gierig. Der Hausherr sagt danke."),
+                QuizTone.MERCILESS to listOf("Er ist wach. Und satt.", "Gier frisst Hirn. Alucard frisst den Rest."),
+            ),
+            QuizExtraMoment.MIRROR to mapOf(
+                QuizTone.NICE to listOf("Der Spiegel! Jetzt ist alles anders, wie aufregend.", "Na so etwas, da tauschen zwei die Plätze!"),
+                QuizTone.CHEEKY to listOf("Der Spiegel hat gesprochen: Fleiß lohnt sich nicht.", "So schnell geht das. Schön war es an der Spitze, oder?"),
+                QuizTone.MERCILESS to listOf("Der Spiegel lügt nicht. Er stiehlt nur.", "Alles umsonst gewusst. Ich liebe diesen Spiegel."),
+            ),
         )
         private val GuessLines = mapOf(
             QuizTone.NICE to listOf("Gut geschätzt, {a}!", "{a} hat ein feines Gefühl für Zahlen."),

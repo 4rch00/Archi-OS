@@ -12,7 +12,7 @@ internal data class QuizBest(val points: Int, val right: Int, val asked: Int, va
 
 /**
  * The best ten for each playing time. Only rounds everyone plays under the same conditions count:
- * by time, all categories, mixed level, without a bomb, played to the end.
+ * by time, all categories, mixed level, without extra bombs, played to the end. What happens in the finale does not count.
  */
 internal class QuizBoard(private val memory: QuizMemory) {
     fun top(minutes: Int): List<QuizBest> = memory.get("board$minutes").orEmpty().lines().mapNotNull(::read)
@@ -21,7 +21,7 @@ internal class QuizBoard(private val memory: QuizMemory) {
     fun add(view: QuizView, today: String = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date())): List<QuizBest> {
         if (!counts(view.settings) || !view.complete) return emptyList()
         val fresh = view.players.filter { it.score > 0 && !it.out && !it.bot }
-            .map { QuizBest(it.score, it.right, view.round + 1, today, it.avatar, it.name) }
+            .map { QuizBest(it.before ?: it.score, it.right, view.round + 1, today, it.avatar, it.name) }
         val best = (top(view.settings.minutes) + fresh).sortedByDescending { it.points }.take(PLACES)
         memory.put("board${view.settings.minutes}", best.joinToString("\n", transform = ::write))
         return fresh.filter { it in best }

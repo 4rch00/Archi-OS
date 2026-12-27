@@ -138,6 +138,8 @@ class HomeCatalogSettingsSyncService @Inject constructor(
             val profileId = profileManager.activeProfileId.value
             val syncScope = currentScope(profileId)
                 ?: return@withContext Result.success(false)
+            // A change made here goes out first; the account must not undo it before.
+            if (unsavedFor == syncScope) return@withContext Result.success(false).also { triggerPush() }
             val localState = layoutPreferenceDataStore.getHomeCatalogSettingsState()
             Log.d(TAG, "Pull start profile=$profileId ${localState.summary()}")
 

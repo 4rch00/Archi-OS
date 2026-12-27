@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -41,6 +42,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -225,32 +228,32 @@ class LayoutPreferenceDataStore @Inject constructor(
         selections.firstOrNull()
     }
 
-    val homeCatalogOrderKeys: Flow<List<String>> = profileManager.activeProfileId.flatMapLatest { pid ->
-        val profile = profileManager.profiles.value.find { it.id == pid }
-        val usePrimary = profile != null && !profile.isPrimary && profile.usesPrimaryAddons
-        val effectivePid = if (usePrimary) 1 else pid
-        factory.get(effectivePid, FEATURE).data.map { prefs ->
-            parseCatalogKeys(prefs.getStringOrMigrateSet(homeCatalogOrderKeysKey))
-        }
+    private fun takesMainAddons(profileId: Int): Boolean =
+        profileManager.profiles.value.any { it.id == profileId && !it.isPrimary && it.usesPrimaryAddons }
+
+    /**
+     * How the start page is arranged. A profile that takes its add-ons from the main one starts with that one's
+     * arrangement, and has its own from the first change on.
+     */
+    private fun arrangement(key: Preferences.Key<String>): Flow<String?> =
+        combine(profileManager.activeProfileId, profileManager.profiles) { id, _ -> id to takesMainAddons(id) }
+            .distinctUntilChanged()
+            .flatMapLatest { (id, shared) ->
+                val own = store(id).data.map { it.getStringOrMigrateSet(key) }
+                if (shared) combine(own, store(1).data.map { it.getStringOrMigrateSet(key) }) { mine, main -> mine ?: main } else own
+            }
+            .distinctUntilChanged()
+
+    /** Nothing at all is a choice too: without it the main profile's would show again. */
+    private fun MutablePreferences.keep(key: Preferences.Key<String>, json: String?, profileId: Int = profileManager.activeProfileId.value) {
+        if (json != null) this[key] = json else if (takesMainAddons(profileId)) this[key] = "" else remove(key)
     }
 
-    val disabledHomeCatalogKeys: Flow<List<String>> = profileManager.activeProfileId.flatMapLatest { pid ->
-        val profile = profileManager.profiles.value.find { it.id == pid }
-        val usePrimary = profile != null && !profile.isPrimary && profile.usesPrimaryAddons
-        val effectivePid = if (usePrimary) 1 else pid
-        factory.get(effectivePid, FEATURE).data.map { prefs ->
-            parseCatalogKeys(prefs.getStringOrMigrateSet(disabledHomeCatalogKeysKey))
-        }
-    }
+    val homeCatalogOrderKeys: Flow<List<String>> = arrangement(homeCatalogOrderKeysKey).map(::parseCatalogKeys)
 
-    val customCatalogTitles: Flow<Map<String, String>> = profileManager.activeProfileId.flatMapLatest { pid ->
-        val profile = profileManager.profiles.value.find { it.id == pid }
-        val usePrimary = profile != null && !profile.isPrimary && profile.usesPrimaryAddons
-        val effectivePid = if (usePrimary) 1 else pid
-        factory.get(effectivePid, FEATURE).data.map { prefs ->
-            parseCustomTitles(prefs.getStringOrMigrateSet(customCatalogTitlesKey))
-        }
-    }
+    val disabledHomeCatalogKeys: Flow<List<String>> = arrangement(disabledHomeCatalogKeysKey).map(::parseCatalogKeys)
+
+    val customCatalogTitles: Flow<Map<String, String>> = arrangement(customCatalogTitlesKey).map(::parseCustomTitles)
 
     val sidebarCollapsedByDefault: Flow<Boolean> = profileFlow { prefs ->
         prefs[sidebarCollapsedKey] ?: false
@@ -657,22 +660,14 @@ class LayoutPreferenceDataStore @Inject constructor(
     suspend fun setHomeCatalogOrderKeys(keys: List<String>) {
         val normalizedKeys = normalizeCatalogOrderKeys(keys)
         store().edit { prefs ->
-            if (normalizedKeys.isEmpty()) {
-                prefs.remove(homeCatalogOrderKeysKey)
-            } else {
-                prefs[homeCatalogOrderKeysKey] = gson.toJson(normalizedKeys)
-            }
+            prefs.keep(homeCatalogOrderKeysKey, gson.toJson(normalizedKeys).takeIf { normalizedKeys.isNotEmpty() })
         }
     }
 
     suspend fun setDisabledHomeCatalogKeys(keys: List<String>) {
         val normalizedKeys = normalizeCatalogOrderKeys(keys)
         store().edit { prefs ->
-            if (normalizedKeys.isEmpty()) {
-                prefs.remove(disabledHomeCatalogKeysKey)
-            } else {
-                prefs[disabledHomeCatalogKeysKey] = gson.toJson(normalizedKeys)
-            }
+            prefs.keep(disabledHomeCatalogKeysKey, gson.toJson(normalizedKeys).takeIf { normalizedKeys.isNotEmpty() })
         }
     }
 
@@ -1073,16 +1068,14 @@ class LayoutPreferenceDataStore @Inject constructor(
     suspend fun setCustomCatalogTitles(titles: Map<String, String>) {
         store().edit { prefs ->
             val filtered = titles.filterValues { it.isNotBlank() }
-            if (filtered.isEmpty()) {
-                prefs.remove(customCatalogTitlesKey)
-            } else {
-                prefs[customCatalogTitlesKey] = gson.toJson(filtered)
-            }
+            prefs.keep(customCatalogTitlesKey, gson.toJson(filtered).takeIf { filtered.isNotEmpty() })
         }
     }
 
     internal suspend fun getHomeCatalogSettingsState(): LocalHomeCatalogSettingsState {
-        return readHomeCatalogSettingsState(store().data.first())
+        val own = readHomeCatalogSettingsState(store().data.first())
+        // What is shown, also while this profile still has the main one's arrangement.
+        return own.copy(orderKeys = homeCatalogOrderKeys.first(), disabledKeys = disabledHomeCatalogKeys.first().toSet(), customTitles = customCatalogTitles.first())
     }
 
     internal suspend fun exportCatalogSettingsToSyncPayload(
@@ -1118,21 +1111,9 @@ class LayoutPreferenceDataStore @Inject constructor(
             val disabledKeys = remoteDisabledKeys + local.disabledKeys.filter(ServerCatalog::isServerKey)
             val titles = remoteTitles + local.customTitles.filterKeys(ServerCatalog::isServerKey)
             prefs[hideUnreleasedContentKey] = payload.hideUnreleasedContent
-            if (orderKeys.isNotEmpty()) {
-                prefs[homeCatalogOrderKeysKey] = gson.toJson(orderKeys)
-            } else {
-                prefs.remove(homeCatalogOrderKeysKey)
-            }
-            if (disabledKeys.isNotEmpty()) {
-                prefs[disabledHomeCatalogKeysKey] = gson.toJson(disabledKeys)
-            } else {
-                prefs.remove(disabledHomeCatalogKeysKey)
-            }
-            if (titles.isNotEmpty()) {
-                prefs[customCatalogTitlesKey] = gson.toJson(titles)
-            } else {
-                prefs.remove(customCatalogTitlesKey)
-            }
+            prefs.keep(homeCatalogOrderKeysKey, gson.toJson(orderKeys).takeIf { orderKeys.isNotEmpty() })
+            prefs.keep(disabledHomeCatalogKeysKey, gson.toJson(disabledKeys).takeIf { disabledKeys.isNotEmpty() })
+            prefs.keep(customCatalogTitlesKey, gson.toJson(titles).takeIf { titles.isNotEmpty() })
         }
     }
 
