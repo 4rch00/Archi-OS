@@ -84,10 +84,10 @@ internal fun IptvFavoritesDialog(
     groupNames: Map<String, String>,
     /** The favourites now, in their order. They can hold channels that [channels] hides. */
     current: List<LiveChannel>,
-    /** The first profile's name and favourites, for one that has none of its own yet. */
-    others: Pair<String, List<LiveChannel>>? = null,
     onDismiss: () -> Unit,
     onSave: (List<LiveChannel>) -> Unit,
+    /** The first profile's name and favourites, for one that has none of its own yet. */
+    others: Pair<String, List<LiveChannel>>? = null,
 ) {
     // The list can still grow while the dialog is open (sources loading); the choice stays.
     var chosen by remember { mutableStateOf(current) }

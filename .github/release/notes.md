@@ -22,6 +22,9 @@ Quieter, tidier, and everyone keeps their own place. This version cleans up the 
 - **Special rounds come by surprise** in every quiz: double points, lightning questions, a number to guess or the bomb. You can switch them off, or play a whole game with the bomb.
 - New logos for all games.
 
+### Sources
+- **Every plugin's streams are shown**, on the TV too, even if another plugin found the very same one.
+
 ### Look
 - **Six clocks to choose from**, on Windows and now on the TV too (Settings, Appearance).
 - The page where you choose your profile is black and grey like everything else.
