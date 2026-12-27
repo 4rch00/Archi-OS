@@ -161,6 +161,7 @@ internal fun LayoutDetailPageSection(
 @Composable
 internal fun LayoutStreamsSection(
     streamBadgeUiState: StreamBadgeSettingsUiState,
+    onReadyBadgesChange: (Boolean) -> Unit,
     onShowFileSizeBadgesChange: (Boolean) -> Unit,
     onShowAddonLogoChange: (Boolean) -> Unit,
     onBadgePlacementSelected: (StreamBadgePlacement) -> Unit,
@@ -173,6 +174,12 @@ internal fun LayoutStreamsSection(
     var showPlayerBadgesDialog by rememberSaveable { mutableStateOf(false) }
 
     SettingsSectionLabel(text = stringResource(R.string.settings_stream_badges_section))
+    SettingsToggleRow(
+        title = stringResource(R.string.settings_ready_badges_title),
+        subtitle = stringResource(R.string.settings_ready_badges_description),
+        checked = streamBadgeUiState.rules.readyBadgesOn,
+        onToggle = { onReadyBadgesChange(!streamBadgeUiState.rules.readyBadgesOn) }
+    )
     SettingsToggleRow(
         title = stringResource(R.string.settings_stream_size_badges_title),
         subtitle = stringResource(R.string.settings_stream_size_badges_description),

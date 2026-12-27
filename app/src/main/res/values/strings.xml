@@ -1662,7 +1662,7 @@
     <string name="debrid_formatter_reset_title">Reset formatting</string>
     <string name="debrid_formatter_reset_subtitle">Restore default source formatting.</string>
     <string name="debrid_formatter_qr_instruction">Scan this QR code on your phone to configure Debrid source settings.</string>
-    <string name="settings_stream_badges_section">Fusion Style</string>
+    <string name="settings_stream_badges_section">Badges on sources</string>
     <string name="settings_stream_size_badges_title">Size badges</string>
     <string name="settings_stream_size_badges_description">Show file size badges in stream results and player source panels.</string>
     <string name="settings_stream_badges_in_player_title">Show in player</string>
@@ -1679,7 +1679,7 @@
     <string name="settings_stream_badge_position_dialog_description">Select where stream badges appear on stream cards.</string>
     <string name="settings_stream_badge_position_top">Top</string>
     <string name="settings_stream_badge_position_bottom">Bottom</string>
-    <string name="settings_stream_badge_urls_title">Fusion badge URLs</string>
+    <string name="settings_stream_badge_urls_title">Badges from your own link</string>
     <string name="settings_stream_badge_urls_description">Import up to %1$d Fusion-style stream badge JSON URLs. Each URL can be updated or deleted separately.</string>
     <string name="settings_stream_badge_urls_search_description">Manage imported Fusion-style stream badge JSON URLs.</string>
     <string name="settings_fusion_badges_summary">%1$d/%2$d URLs, %3$d active Fusion badges</string>
@@ -4064,4 +4064,7 @@
     <string name="search_year_show">Show</string>
     <string name="search_still_title">Still searching…</string>
     <string name="search_still_subtitle">Looking through your On Demand movies and series</string>
+    <string name="settings_ready_badges_title">Colored badges</string>
+    <string name="settings_ready_badges_description">Small pictures for 4K, HDR, sound and service. They come from xperience-app.com.</string>
+    <string name="settings_ready_badges_failed">The badges could not be loaded right now.</string>
 </resources>

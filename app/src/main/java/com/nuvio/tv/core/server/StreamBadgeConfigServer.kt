@@ -118,7 +118,7 @@ class StreamBadgeConfigServer(
         }
 
         return try {
-            val payload = pastedPayload.ifBlank { fetchText(sourceUrl) }
+            val payload = pastedPayload.ifBlank { fetchBadgeRules(sourceUrl) }
             val parsedImport = StreamBadgeRulesParser.parse(
                 sourceUrl = sourceUrl,
                 payload = payload
@@ -185,22 +185,6 @@ class StreamBadgeConfigServer(
             placement.name.equals(this, ignoreCase = true)
         }
 
-    private fun fetchText(url: String): String {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
-        connection.requestMethod = "GET"
-        return try {
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                throw IllegalArgumentException(badgeImportFailedMessage())
-            }
-            connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     private fun badgeImportFailedMessage(): String =
         context?.getString(com.nuvio.tv.R.string.web_stream_badge_import_error) ?: "Badge import failed."
 
@@ -249,5 +233,22 @@ class StreamBadgeConfigServer(
             }
             return null
         }
+    }
+}
+
+/** The text behind a badge link. */
+internal fun fetchBadgeRules(url: String): String {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 10_000
+    connection.readTimeout = 15_000
+    connection.requestMethod = "GET"
+    return try {
+        val code = connection.responseCode
+        if (code !in 200..299) {
+            throw java.io.IOException()
+        }
+        connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+    } finally {
+        connection.disconnect()
     }
 }

@@ -12,6 +12,11 @@ import com.nuvio.tv.core.server.DeviceIpAddress
 import com.nuvio.tv.core.server.StreamBadgeConfigServer
 import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.core.streams.StreamBadgeRules
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.nuvio.tv.core.server.fetchBadgeRules
+import com.nuvio.tv.core.streams.StreamBadgeRulesParser
+import com.nuvio.tv.core.streams.READY_BADGES_URL
 import com.nuvio.tv.core.sync.HomeCatalogSettingsSyncService
 import com.nuvio.tv.core.streams.StreamBadgeSettings
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
@@ -680,6 +685,25 @@ class LayoutSettingsViewModel @Inject constructor(
                 qrCodeBitmap = null,
                 serverUrl = null
             )
+        }
+    }
+
+    fun setReadyBadges(on: Boolean) {
+        viewModelScope.launch {
+            val rules = _streamBadgeUiState.value.rules.normalized()
+            if (!on) {
+                streamBadgeSettingsDataStore.setStreamBadgeRules(rules.removeSource(READY_BADGES_URL))
+                return@launch
+            }
+            val saved = runCatching {
+                val loaded = withContext(Dispatchers.IO) {
+                    StreamBadgeRulesParser.parse(READY_BADGES_URL, fetchBadgeRules(READY_BADGES_URL))
+                }
+                rules.upsert(loaded).takeIf { it.readyBadgesOn }?.also { streamBadgeSettingsDataStore.setStreamBadgeRules(it) }
+            }.getOrNull()
+            if (saved == null) {
+                android.widget.Toast.makeText(context, R.string.settings_ready_badges_failed, android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 

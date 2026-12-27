@@ -3077,7 +3077,7 @@
     <string name="debrid_formatter_reset_title">Formatierung zurücksetzen</string>
     <string name="debrid_formatter_reset_subtitle">Standard-Quellenformatierung wiederherstellen.</string>
     <string name="debrid_formatter_qr_instruction">Diesen QR-Code mit dem Smartphone scannen, um die Debrid-Quelleneinstellungen zu konfigurieren.</string>
-    <string name="settings_stream_badges_section">Fusion-Stil</string>
+    <string name="settings_stream_badges_section">Abzeichen an den Quellen</string>
     <string name="settings_stream_size_badges_title">Größen-Badges</string>
     <string name="settings_stream_size_badges_description">Dateigrößen-Badges in Stream-Ergebnissen und Quellenbereichen im Player anzeigen.</string>
     <string name="settings_stream_badges_in_player_title">Im Player anzeigen</string>
@@ -3094,7 +3094,7 @@
     <string name="settings_stream_badge_position_dialog_description">Wähle, wo Stream-Badges auf Stream-Karten erscheinen.</string>
     <string name="settings_stream_badge_position_top">Spitze</string>
     <string name="settings_stream_badge_position_bottom">Unten</string>
-    <string name="settings_stream_badge_urls_title">Fusion-Badge-URLs</string>
+    <string name="settings_stream_badge_urls_title">Abzeichen über eigenen Link</string>
     <string name="settings_stream_badge_urls_description">Bis zu %1$d JSON-URLs für Stream-Badges im Fusion-Stil importieren. Jede URL kann einzeln aktualisiert oder gelöscht werden.</string>
     <string name="settings_stream_badge_urls_search_description">Importierte JSON-URLs für Stream-Badges im Fusion-Stil verwalten.</string>
     <string name="settings_fusion_badges_summary">%1$d/%2$d URLs, %3$d aktive Fusion-Badges</string>
@@ -4265,4 +4265,7 @@
     <string name="search_year_show">Anzeigen</string>
     <string name="search_still_title">Ich suche noch …</string>
     <string name="search_still_subtitle">Die Filme und Serien deines Anbieters werden durchsucht</string>
+    <string name="settings_ready_badges_title">Farbige Abzeichen</string>
+    <string name="settings_ready_badges_description">Kleine Bilder für 4K, HDR, Ton und Anbieter. Sie kommen von xperience-app.com.</string>
+    <string name="settings_ready_badges_failed">Die Abzeichen konnten gerade nicht geladen werden.</string>
 </resources>

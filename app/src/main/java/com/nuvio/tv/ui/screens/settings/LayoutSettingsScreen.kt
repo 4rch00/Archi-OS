@@ -189,6 +189,7 @@ private fun LayoutSectionContent(
         LayoutSection.DETAIL_PAGE -> LayoutDetailPageSection(uiState, onEvent)
         LayoutSection.STREAMS -> LayoutStreamsSection(
             streamBadgeUiState = streamBadgeUiState,
+            onReadyBadgesChange = viewModel::setReadyBadges,
             onShowFileSizeBadgesChange = viewModel::setShowFileSizeBadges,
             onShowAddonLogoChange = viewModel::setShowAddonLogo,
             onBadgePlacementSelected = viewModel::setStreamBadgePlacement,

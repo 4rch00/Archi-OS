@@ -15,6 +15,9 @@ import kotlinx.serialization.json.JsonNames
 
 const val STREAM_BADGE_IMPORT_LIMIT = 3
 
+/** Badges to switch on without typing a link. Loaded from there, not part of the app. */
+const val READY_BADGES_URL = "https://xperience-app.com/badges/7e2dd228-b40c-411a-8e7f-6706ff778f25.json"
+
 @Serializable
 data class StreamBadgeRules(
     val imports: List<StreamBadgeImport> = emptyList()
@@ -24,6 +27,9 @@ data class StreamBadgeRules(
 
     val activeImport: StreamBadgeImport?
         get() = imports.firstOrNull { it.isActive } ?: imports.firstOrNull()
+
+    val readyBadgesOn: Boolean
+        get() = activeImport?.sourceUrl.equals(READY_BADGES_URL, ignoreCase = true)
 
     val enabledFilterCount: Int
         get() = activeImport?.enabledFilterCount ?: 0
