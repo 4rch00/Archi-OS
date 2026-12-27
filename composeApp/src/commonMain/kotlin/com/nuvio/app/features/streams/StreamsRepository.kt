@@ -579,6 +579,11 @@ object StreamsRepository {
         }
     }
 
+    /** The order was changed while the list is open. */
+    fun applySourceOrder() {
+        _uiState.update { it.copy(groups = StreamAutoPlaySelector.orderAddonStreams(it.groups, emptyList())) }
+    }
+
     fun selectFilter(addonId: String?) {
         _uiState.update { it.copy(selectedFilter = addonId) }
     }

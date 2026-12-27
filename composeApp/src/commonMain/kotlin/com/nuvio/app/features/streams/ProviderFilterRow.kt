@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import com.nuvio.app.core.ui.nuvioDesktopDragScroll
 import com.nuvio.app.core.ui.backdropControlColor
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
+import nuvio.composeapp.generated.resources.source_order_title
 import nuvio.composeapp.generated.resources.streams_refresh
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -56,6 +58,7 @@ internal fun ProviderFilterRow(
     selectedFilter: String?,
     onFilterSelected: (String?) -> Unit,
     onRefresh: (() -> Unit)? = null,
+    orderable: Boolean = false,
     isRefreshing: Boolean = groups.any { it.isLoading },
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -91,6 +94,7 @@ internal fun ProviderFilterRow(
         if (onRefresh != null) {
             refreshChip(isRefreshing, onRefresh)
         }
+        if (orderable) OrderChip(onRefresh)
         filterChip(null, selectedFilter == null) { onFilterSelected(null) }
         addonGroups.forEach { group ->
             filterChip(group, selectedFilter == group.addonId) { onFilterSelected(group.addonId) }
@@ -123,6 +127,25 @@ internal fun rememberRefreshRotation(isLoading: Boolean): Animatable<Float, Anim
 
 private fun remainingTurn(rotation: Float) =
     tween<Float>(durationMillis = ((360f - rotation) / 360f * 1000).toInt(), easing = LinearEasing)
+
+/** Puts the sources in order right where they are listed; the list follows at once. */
+@Composable
+private fun OrderChip(onRefresh: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    FilterChip(
+        icon = Icons.Rounded.SwapVert,
+        contentDescription = stringResource(Res.string.source_order_title),
+        isSelected = false,
+        onClick = { open = true },
+    )
+    if (!open) return
+    val names = remember { SourceOrder.current().names }
+    SourceOrderDialog {
+        open = false
+        // New names reach the links only when they are fetched again.
+        if (SourceOrder.current().names != names && onRefresh != null) onRefresh() else StreamsRepository.applySourceOrder()
+    }
+}
 
 @Composable
 private fun RefreshChip(

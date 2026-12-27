@@ -276,6 +276,7 @@ internal fun TabletStreamsLayout(
                         groups = uiState.groups,
                         selectedFilter = uiState.selectedFilter,
                         onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
+                        orderable = true,
                         onRefresh = onRefresh,
                     )
 
@@ -455,6 +456,7 @@ private fun LegacyTabletStreamsLayout(
                                 groups = uiState.groups,
                                 selectedFilter = uiState.selectedFilter,
                                 onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
+                                orderable = true,
                                 onRefresh = onRefresh,
                             )
 

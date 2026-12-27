@@ -98,6 +98,8 @@ internal fun LazyListScope.mediaServersSettingsContent(
 
         Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
         com.nuvio.app.features.seerr.SeerrSettingsRow(isTablet)
+        Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
+        com.nuvio.app.features.streams.SourceOrderRow()
 
         signIn?.let { request ->
             ServerSignInSheet(

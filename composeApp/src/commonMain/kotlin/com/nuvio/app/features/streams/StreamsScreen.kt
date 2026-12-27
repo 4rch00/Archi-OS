@@ -517,6 +517,7 @@ private fun MobileStreamsLayout(
                     groups = uiState.groups,
                     selectedFilter = uiState.selectedFilter,
                     onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
+                    orderable = true,
                     onRefresh = onRefresh,
                 )
                 StreamList(
