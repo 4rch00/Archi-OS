@@ -77,7 +77,7 @@ internal data class CardView(
 }
 
 /**
- * "Die Archi-Karte": the old game of Mau-Mau with a deck of its own. The rules only, without any
+ * "Die Arch-i-Karte": the old game of Mau-Mau with a deck of its own. The rules only, without any
  * screen or network; every call may come from another thread.
  */
 internal class CardGame(
@@ -286,7 +286,7 @@ internal class CardGame(
             CardKind.TURN -> "$name dreht die Runde um." to CardMoment.TURN
             CardKind.TWO -> "$victim soll $pending ziehen." to CardMoment.TWO
             CardKind.WISH -> "$name wünscht sich ${colorName(view.color)}." to CardMoment.WISH
-            CardKind.ARCHI -> "Die Archi-Karte! $victim soll $pending ziehen." to CardMoment.ARCHI
+            CardKind.ARCHI -> "Die Arch-i-Karte! $victim soll $pending ziehen." to CardMoment.ARCHI
             CardKind.BITE -> "Alucard beißt zu: Alle außer $name ziehen eine." to CardMoment.BITE
         }
         begin(next, news, moment?.let { talk.line(it, name, victim, pending) } ?: view.said)
@@ -500,9 +500,9 @@ internal class CardGame(
         "Leg eine Karte mit gleicher Farbe, gleicher Zahl oder gleichem Zeichen. Passt keine, zieh eine.",
         "Wer zuerst alle Karten los ist, gewinnt die Runde. Gespielt wird bis ${view.settings.wins} ${if (view.settings.wins == 1) "Sieg" else "Siege"}.",
         "Vor deiner vorletzten Karte tippst du auf „Archi!“. Vergisst du es, können dich die anderen erwischen: zwei Karten.",
-        "Die Archi-Karte: Du wünschst dir eine Farbe, und der Nächste zieht vier.",
+        "Die Arch-i-Karte: Du wünschst dir eine Farbe, und der Nächste zieht vier.",
         "Alucard 🧛 beißt alle außer dir: Jeder zieht eine.",
-    ) + listOfNotNull("Auf „Zieh zwei“ darfst du „Zieh zwei“ legen, auf die Archi-Karte eine Archi-Karte. Dann trifft es den Nächsten, und zwar mit allem.".takeIf { view.settings.stack })
+    ) + listOfNotNull("Auf „Zieh zwei“ darfst du „Zieh zwei“ legen, auf die Arch-i-Karte eine Arch-i-Karte. Dann trifft es den Nächsten, und zwar mit allem.".takeIf { view.settings.stack })
 
     companion object {
         const val MAX_PLAYERS = 8

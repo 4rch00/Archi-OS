@@ -1,6 +1,6 @@
 package com.nuvio.tv.games
 
-/** What "Die Archi-Karte" answers its phones. */
+/** What "Die Arch-i-Karte" answers its phones. */
 internal class CardServer(
     private val game: CardGame,
     code: String = GameHttp.newCode(),

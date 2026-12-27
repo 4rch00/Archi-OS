@@ -81,7 +81,7 @@ internal class CardRoom(memory: QuizMemory, val players: PlayerBook) {
 internal fun CardTitle(size: Int, align: TextAlign = TextAlign.Start) {
     Column(horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
         ShowText("Die", (size * 0.6f).toInt(), weight = FontWeight.SemiBold)
-        ShowText("ARCHI-KARTE", size, color = Gold, weight = FontWeight.Black)
+        ShowText("ARCH-I-KARTE", size, color = Gold, weight = FontWeight.Black)
     }
 }
 
@@ -174,7 +174,7 @@ private fun CardLobby(view: CardView, address: String?, room: CardRoom, self: Se
                 Pill("Sprüche", s.talk) { game.change(s.copy(talk = !s.talk)) }
                 if (s.talk) Pill(if (room.voice) "🔊 spricht" else "🔇 nur Text", onClick = onVoice)
             }
-            if (s.stack) ShowText("Auf „Zieh zwei“ darf „Zieh zwei“, auf die Archi-Karte eine Archi-Karte. Dann trifft alles den Nächsten.", 16, color = Soft)
+            if (s.stack) ShowText("Auf „Zieh zwei“ darf „Zieh zwei“, auf die Arch-i-Karte eine Arch-i-Karte. Dann trifft alles den Nächsten.", 16, color = Soft)
         }
         Block("So geht’s") { game.rules.forEach { ShowText("·  $it", 18, color = Soft) } }
     }
@@ -388,7 +388,7 @@ private fun CardResult(view: CardView, onNext: () -> Unit, onAgain: () -> Unit, 
         if (loser != null) {
             Row(Modifier.popIn("l${view.round}", 8), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 CardFace(PlayCard(0, CardKind.ARCHI), 84)
-                ShowText("Tja, ${loser.name}, du hast die Archi-Karte!", if (tall) 25 else 32, color = Light, weight = FontWeight.Bold)
+                ShowText("Tja, ${loser.name}, du hast die Arch-i-Karte!", if (tall) 25 else 32, color = Light, weight = FontWeight.Bold)
             }
         }
         view.said?.let { AlucardSays(it, if (tall) 104 else 140) }
@@ -469,7 +469,7 @@ internal fun CardFace(card: PlayCard, width: Int, color: CardColor? = null) {
             CardKind.BITE -> "🧛"
         }
         ShowText(face, (width * if (card.kind == CardKind.NUMBER) 0.56f else 0.42f).toInt(), Modifier.align(Alignment.Center), color = Color.White, weight = FontWeight.Black, align = TextAlign.Center)
-        if (card.kind == CardKind.ARCHI) ShowText("ARCHI", (width * 0.13f).toInt(), Modifier.align(Alignment.TopCenter).padding(top = (width * 0.17f).dp), color = Gold, weight = FontWeight.Black)
+        if (card.kind == CardKind.ARCHI) ShowText("ARCH-I", (width * 0.13f).toInt(), Modifier.align(Alignment.TopCenter).padding(top = (width * 0.17f).dp), color = Gold, weight = FontWeight.Black)
     }
 }
 
