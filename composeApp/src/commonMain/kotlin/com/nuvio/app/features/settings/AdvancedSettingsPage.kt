@@ -26,6 +26,8 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_stop_music_text
+import nuvio.composeapp.generated.resources.settings_stop_music
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
@@ -37,11 +39,6 @@ import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer_de
 import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer_external_description
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile_description
-import nuvio.composeapp.generated.resources.settings_advanced_section_cache
-import nuvio.composeapp.generated.resources.settings_advanced_section_diagnostics
-import nuvio.composeapp.generated.resources.settings_advanced_section_discord
-import nuvio.composeapp.generated.resources.settings_advanced_section_startup
-import nuvio.composeapp.generated.resources.settings_advanced_section_windows_graphics
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle
 import nuvio.composeapp.generated.resources.settings_advanced_sentry_reports_subtitle_desktop
@@ -69,10 +66,7 @@ internal fun LazyListScope.advancedSettingsContent(
     rememberLastProfileEnabled: Boolean,
 ) {
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_advanced_section_startup),
-            isTablet = isTablet,
-        ) {
+        Column {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_advanced_remember_last_profile),
@@ -87,11 +81,11 @@ internal fun LazyListScope.advancedSettingsContent(
     if (MediaInterruptSettings.isSupported) {
         item {
             var stopMusic by remember { mutableStateOf(MediaInterruptSettings.stopMusicOnOtherMedia) }
-            SettingsSection(title = "Playback", isTablet = isTablet) {
+            Column {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
-                        title = "Stop music for other media",
-                        description = "Starting a movie, series or video from OneTube stops Music playback",
+                        title = stringResource(Res.string.settings_stop_music),
+                        description = stringResource(Res.string.settings_stop_music_text),
                         checked = stopMusic,
                         isTablet = isTablet,
                         onCheckedChange = {
@@ -108,10 +102,7 @@ internal fun LazyListScope.advancedSettingsContent(
             val externallyControlled = remember { DesktopRendererSettings.isExternallyControlled }
             var useOpenGl by remember { mutableStateOf(DesktopRendererSettings.useOpenGl) }
 
-            SettingsSection(
-                title = stringResource(Res.string.settings_advanced_section_windows_graphics),
-                isTablet = isTablet,
-            ) {
+            Column {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_advanced_opengl_renderer),
@@ -143,10 +134,7 @@ internal fun LazyListScope.advancedSettingsContent(
             val sentryEnabled by sentryEnabledFlow.collectAsStateWithLifecycle()
             var showSentryDialog by rememberSaveable { mutableStateOf(false) }
 
-            SettingsSection(
-                title = stringResource(Res.string.settings_advanced_section_diagnostics),
-                isTablet = isTablet,
-            ) {
+            Column {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_advanced_sentry_reports),
@@ -185,10 +173,7 @@ internal fun LazyListScope.advancedSettingsContent(
             }
             val discordEnabled by discordEnabledFlow.collectAsStateWithLifecycle()
 
-            SettingsSection(
-                title = stringResource(Res.string.settings_advanced_section_discord),
-                isTablet = isTablet,
-            ) {
+            Column {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_advanced_discord_rich_presence),
@@ -202,10 +187,7 @@ internal fun LazyListScope.advancedSettingsContent(
         }
     }
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_advanced_section_cache),
-            isTablet = isTablet,
-        ) {
+        Column {
             SettingsGroup(isTablet = isTablet) {
                 val scope = rememberCoroutineScope()
                 var cleared by rememberSaveable { mutableStateOf(false) }

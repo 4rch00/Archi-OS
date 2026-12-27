@@ -43,6 +43,8 @@ import nuvio.composeapp.generated.resources.settings_appearance_sidebar_style_sh
 import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style
 import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sheet_title
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_menu_items_text
+import nuvio.composeapp.generated.resources.settings_menu_items
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
@@ -211,8 +213,8 @@ internal fun LazyListScope.layoutSettingsContent(
                         com.nuvio.app.LocalDesktopSectionNavigation.current?.let { sections ->
                             SettingsGroupDivider(isTablet = isTablet)
                             SettingsNavigationRow(
-                                title = "Menu items",
-                                description = "Sort or hide Live TV, Sports, OneTube and Music. Or hold one of them down in the menu.",
+                                title = stringResource(Res.string.settings_menu_items),
+                                description = stringResource(Res.string.settings_menu_items_text),
                                 isTablet = isTablet,
                                 onClick = sections.editMenu,
                             )

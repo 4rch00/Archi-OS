@@ -67,6 +67,9 @@ import com.nuvio.app.features.details.desktopHeroOwnedMetaSectionKeys
 import com.nuvio.app.isDesktop
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_full_date_text
+import nuvio.composeapp.generated.resources.settings_full_date
+import nuvio.composeapp.generated.resources.settings_trailer_wait
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
 import nuvio.composeapp.generated.resources.settings_homescreen_hidden
@@ -172,7 +175,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     if (uiState.heroTrailerPlayback) {
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsSwitchRow(
-                            title = "Wait before playing the trailer",
+                            title = stringResource(Res.string.settings_trailer_wait),
                             description = if (uiState.heroTrailerDelaySeconds > 0) {
                                 "Starts after ${uiState.heroTrailerDelaySeconds} seconds on the page. Click to change."
                             } else {
@@ -195,8 +198,8 @@ internal fun LazyListScope.metaScreenSettingsContent(
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = "Full release date",
-                    description = "Show the day a title came out (March 3, 2026), not just the year",
+                    title = stringResource(Res.string.settings_full_date),
+                    description = stringResource(Res.string.settings_full_date_text),
                     checked = uiState.showFullReleaseDate,
                     isTablet = isTablet,
                     onCheckedChange = { MetaScreenSettingsRepository.setShowFullReleaseDate(it) },

@@ -88,8 +88,8 @@ internal fun PlaybackInterfaceSettings(
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = "On-screen clock",
-                    description = "Show the time, and when the video ends, with the player controls",
+                    title = stringResource(Res.string.settings_player_clock),
+                    description = stringResource(Res.string.settings_player_clock_text),
                     checked = settings.osdClockEnabled,
                     enabled = !settings.externalPlayerEnabled,
                     isTablet = isTablet,
