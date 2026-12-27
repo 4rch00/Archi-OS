@@ -5,12 +5,12 @@ package com.nuvio.app.core.i18n
  * above all, never comes here. With another language the English text stays.
  */
 fun tr(text: String, vararg parts: Any?): String {
-    var out = if (java.util.Locale.getDefault().language == "de") German[text] ?: text else text
+    var out = if (androidx.compose.ui.text.intl.Locale.current.language == "de") German[text] ?: text else text
     parts.forEachIndexed { i, part -> out = out.replace("{$i}", part.toString()) }
     return out
 }
 
-private val German: Map<String, String> by lazy { HashMap<String, String>(778).apply { putAll(german1()); putAll(german2()) } }
+private val German: Map<String, String> by lazy { HashMap<String, String>(790).apply { putAll(german1()); putAll(german2()) } }
 
 private fun german1() = mapOf(
         "Upcoming" to "Demnächst",
@@ -405,4 +405,10 @@ private fun german2() = mapOf(
         "■  Stop" to "■  Stoppen",
         "Stop" to "Stoppen",
         "Updates" to "Aktualisierung",
+        "Modern libmpv renderer with higher quality processing." to "Moderne Bildausgabe in höherer Qualität.",
+        "Compatibility renderer for devices that have issues with GPU next." to "Für Geräte, die mit „GPU next“ Probleme haben.",
+        "Compatibility" to "Kompatibel",
+        "Custom" to "Eigene",
+        "Use your advanced values below." to "Nimmt deine eigenen Werte weiter unten.",
+        "SIZE {0}" to "GRÖSSE {0}",
 )
