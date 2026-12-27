@@ -179,11 +179,18 @@
     <string name="sports_move_hint">Hold OK on a league to move it</string>
     <string name="sports_moving_hint">◀ ▶ move · OK: done</string>
     <string name="sports_no_games_day">%1$s: no games that day</string>
-    <string name="sports_next_match_day">Showing the next match day: %1$s</string>
+    <string name="sports_next_match_day">Next match day: %1$s</string>
     <string name="sports_no_games_week">%1$s: no games this day or in the week ahead.</string>
     <string name="sports_hint_watch">OK: watch · Hold OK: game info</string>
     <string name="sports_hint_info">OK: game info · Hold OK: watch</string>
     <string name="sports_hint_row">◀ ▶ through a row</string>
     <string name="sports_add_club">＋ Club</string>
     <string name="sports_club_games">All games of %1$s, in every competition</string>
+    <string name="sports_getting">Getting the games…</string>
+    <string name="sports_no_teams">You don\'t follow a team yet.</string>
+    <string name="sports_teams_rest">None of your teams plays on this day.</string>
+    <string name="sports_nothing_live">Nothing on right now.</string>
+    <string name="sports_nothing">No games on this day.</string>
+    <string name="sports_see_all">Show everything</string>
+    <string name="sports_follow">Follow teams and leagues</string>
 </resources>

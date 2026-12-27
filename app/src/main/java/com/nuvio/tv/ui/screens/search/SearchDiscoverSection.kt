@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MenuDefaults
@@ -270,16 +269,14 @@ internal fun DiscoverSection(
             uiState.discoverInitialized && selectedCatalog == null -> {
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_catalog_title),
-                    subtitle = stringResource(R.string.discover_empty_no_catalog_subtitle),
-                    icon = Icons.Default.Search
+                    subtitle = stringResource(R.string.discover_empty_no_catalog_subtitle)
                 )
             }
 
             uiState.discoverInitialized && !uiState.discoverLoading && selectedCatalog != null -> {
                 EmptyScreenState(
                     title = stringResource(R.string.discover_empty_no_content_title),
-                    subtitle = stringResource(R.string.discover_empty_no_content_subtitle),
-                    icon = Icons.Default.Search
+                    subtitle = stringResource(R.string.discover_empty_no_content_subtitle)
                 )
             }
         }

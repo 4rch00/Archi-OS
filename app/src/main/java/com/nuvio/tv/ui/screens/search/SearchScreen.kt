@@ -814,8 +814,7 @@ fun SearchScreen(
                     item(key = "search_start") {
                         EmptyScreenState(
                             title = stringResource(R.string.search_start_title),
-                            subtitle = stringResource(R.string.search_start_subtitle),
-                            icon = Icons.Default.Search
+                            subtitle = stringResource(R.string.search_start_subtitle)
                         )
                     }
                 }
@@ -887,8 +886,7 @@ fun SearchScreen(
                                         stringResource(R.string.search_start_subtitle_no_discover)
                                     } else {
                                         stringResource(R.string.search_start_subtitle)
-                                    },
-                                    icon = Icons.Default.Search
+                                    }
                                 )
                             }
                         }
@@ -954,8 +952,7 @@ fun SearchScreen(
                         item {
                             EmptyScreenState(
                                 title = stringResource(R.string.search_still_title),
-                                subtitle = stringResource(R.string.search_still_subtitle),
-                                icon = Icons.Default.Search
+                                subtitle = stringResource(R.string.search_still_subtitle)
                             )
                         }
                     }
@@ -966,8 +963,7 @@ fun SearchScreen(
                         item {
                             EmptyScreenState(
                                 title = stringResource(R.string.search_no_results_title),
-                                subtitle = stringResource(R.string.search_no_results_subtitle),
-                                icon = Icons.Default.Search
+                                subtitle = stringResource(R.string.search_no_results_subtitle)
                             )
                         }
                     }

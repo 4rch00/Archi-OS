@@ -56,6 +56,7 @@ internal class QuizServer(
             "minutes" -> value.toIntOrNull()?.takeIf { it in QuizBoard.MINUTES }?.let { game.change(s.copy(minutes = it)) }
             "estimates" -> game.change(s.copy(estimates = value == "1"))
             "bot" -> game.change(s.copy(bot = value == "1"))
+            "surprises" -> game.change(s.copy(surprises = value == "1"))
             "bomb" -> game.change(s.copy(bomb = value == "1"))
             "seconds" -> value.toIntOrNull()?.takeIf { it in SECONDS }?.let { game.change(s.copy(seconds = it)) }
             "level" -> value.toIntOrNull()?.takeIf { it in 0..3 }?.let { game.change(s.copy(level = it)) }
@@ -103,7 +104,7 @@ internal class QuizServer(
             put("mine", v.pausedBy != null && v.pausedBy == id)
             put("missing", JSONArray(v.missing.map { it.name }))
             put("leadName", v.players.firstOrNull { it.id == v.leader }?.let { it.avatar + " " + it.name }.orEmpty())
-            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.settings.seconds * 1000L)
+            put("total", if (v.phase == QuizPhase.READY) QuizGame.READY_MS else v.millis)
             // Nobody gets more time to think while the game stands still.
             if (!v.paused && (v.phase == QuizPhase.QUESTION || v.phase == QuizPhase.REVEAL)) {
                 put("choices", JSONArray(v.choices))
@@ -118,6 +119,7 @@ internal class QuizServer(
             }
             put("category", v.category)
             put("double", v.double)
+            put("special", v.special?.text.orEmpty())
             if (v.phase == QuizPhase.LOBBY || v.phase == QuizPhase.READY && v.round == 0) put("rules", JSONArray(game.rules))
             if (v.phase == QuizPhase.REVEAL) {
                 put("next", game.upNext)
@@ -134,6 +136,7 @@ internal class QuizServer(
                     put("minutes", v.settings.minutes)
                     put("estimates", v.settings.estimates)
                     put("bombs", v.settings.bomb)
+                    put("surprises", v.settings.surprises)
                     put("bot", v.players.any { it.bot })
                     put("level", v.settings.level)
                     put("tone", v.settings.tone?.ordinal ?: QuizTone.entries.size)

@@ -178,11 +178,18 @@
     <string name="sports_move_hint">OK halten: Liga verschieben</string>
     <string name="sports_moving_hint">◀ ▶ verschieben · OK: fertig</string>
     <string name="sports_no_games_day">%1$s: an diesem Tag keine Spiele</string>
-    <string name="sports_next_match_day">Hier ist der nächste Spieltag: %1$s</string>
+    <string name="sports_next_match_day">Nächster Spieltag: %1$s</string>
     <string name="sports_no_games_week">%1$s: keine Spiele in den nächsten Tagen.</string>
     <string name="sports_hint_watch">OK: ansehen · OK halten: Infos zum Spiel</string>
     <string name="sports_hint_info">OK: Infos zum Spiel · OK halten: ansehen</string>
     <string name="sports_hint_row">◀ ▶ durch die Reihe</string>
     <string name="sports_add_club">＋ Verein</string>
     <string name="sports_club_games">Alle Spiele von %1$s, in jedem Wettbewerb</string>
+    <string name="sports_getting">Die Spiele werden geladen …</string>
+    <string name="sports_no_teams">Du folgst noch keiner Mannschaft.</string>
+    <string name="sports_teams_rest">Deine Mannschaften haben an diesem Tag frei.</string>
+    <string name="sports_nothing_live">Gerade läuft nichts.</string>
+    <string name="sports_nothing">An diesem Tag gibt es keine Spiele.</string>
+    <string name="sports_see_all">Alles zeigen</string>
+    <string name="sports_follow">Mannschaften und Ligen folgen</string>
 </resources>

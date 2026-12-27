@@ -81,7 +81,7 @@ internal fun LeagueChip(league: League?, label: String, selected: Boolean, modif
     }
 }
 
-/** "No Premier League games today · Showing the next match day: Saturday 29 November". */
+/** "No Premier League games today · Next match day: Saturday 29 November". */
 @Composable
 internal fun NextMatchDayNote(text: String, sub: String) {
     Column(
@@ -92,7 +92,8 @@ internal fun NextMatchDayNote(text: String, sub: String) {
             .border(1.dp, NuvioTheme.colors.Secondary.copy(alpha = 0.35f), SportsLook.SmallShape)
             .padding(horizontal = 14.dp, vertical = 9.dp)
     ) {
-        LiveText(text, color = Color.White, size = 13.sp, weight = FontWeight.Bold)
+        com.nuvio.tv.ui.components.AlucardAsleep(Modifier.padding(bottom = 8.dp))
+        LiveText(text, color = Color.White, size = 15.sp, weight = FontWeight.Bold)
         LiveText(sub, color = SportsLook.Dim, size = 11.sp)
     }
 }

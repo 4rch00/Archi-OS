@@ -53,8 +53,8 @@ internal class SportsPageData(
     /** The league picked on that row, if it's one of them. */
     val league: String? = null,
     /**
-     * The picked league has no games this day: the day (offset from today) of its next games,
-     * which the sections hold instead. Null when it has games this day, or none coming up.
+     * The picked league has no games this day: the day (offset from today) of its next games.
+     * Only a hint, the page stays on the chosen day. Null when it has games, or none coming up.
      */
     val nextDay: Int? = null,
     /** How many games each league has this day. */
@@ -141,7 +141,7 @@ internal object SportsPageLists {
         } else emptyList()
         val league = q.leaguePick?.takeIf { p -> sportLeagues.any { it.id == p } }
         val wanted: Collection<String>? = league?.let(::listOf) ?: sportLeagues.takeIf { tab != null && q.chip == CHIP_ALL }?.map { it.id }
-        // The picked league with nothing this day: its next match day instead (up to a week ahead).
+        // The picked league with nothing this day: when its next match day is (up to a week ahead).
         var nextDay: Int? = null
         val leagueGames: List<SportsEvent>? = wanted?.let { ids ->
             val today = dayEvents.filter { SportsConference.belongs(it, ids) }
@@ -149,8 +149,7 @@ internal object SportsPageLists {
             for (d in (q.day + 1)..SportsRepository.DAYS_AHEAD) {
                 val s = repo.dayStart(d)
                 val e = repo.dayStart(d + 1)
-                val games = listings.filter { SportsConference.belongs(it, ids) && onDay(it, s, e) }
-                if (games.isNotEmpty()) { nextDay = d; return@let games }
+                if (listings.any { SportsConference.belongs(it, ids) && onDay(it, s, e) }) { nextDay = d; break }
             }
             emptyList()
         }

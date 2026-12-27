@@ -1292,6 +1292,7 @@ private fun EmptyState() {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.padding(NuvioTheme.spacing.xxl)
     ) {
+        com.nuvio.tv.ui.components.AlucardAsleep(Modifier.padding(bottom = NuvioTheme.spacing.lg))
         Text(
             text = stringResource(R.string.stream_no_streams),
             style = MaterialTheme.typography.bodyLarge,

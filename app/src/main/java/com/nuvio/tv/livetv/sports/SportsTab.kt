@@ -29,3 +29,23 @@ enum class SportsTab(val key: String, val icon: String, @StringRes val label: In
         fun of(pick: String?): SportsTab? = entries.firstOrNull { it.key == pick }
     }
 }
+
+/** One sport of a day: its leagues in your order, in each the running games first, then by time. */
+internal class SportBlock(val tab: SportsTab?, val sport: Sport, val leagues: List<Pair<String, List<SportsEvent>>>)
+
+internal fun sportBlocks(events: List<SportsEvent>, settings: SportsSettings): List<SportBlock> {
+    val rank = SportsCatalog.ordered(settings).withIndex().associate { (i, l) -> l.id to i }
+    // A conference comes right before the games it shows.
+    fun place(id: String): Int = SportsCatalog.league(id)?.conferenceOf?.takeIf { it.isNotEmpty() }?.minOf { (rank[it] ?: 9_999) * 2 } ?: ((rank[id] ?: 9_999) * 2 + 1)
+    fun tab(id: String): SportsTab? {
+        val league = SportsCatalog.league(id)
+        val ids = league?.conferenceOf?.takeIf { it.isNotEmpty() } ?: setOf(id)
+        return SportsTab.entries.firstOrNull { tab -> tab.ids.any { it in ids } } ?: SportsTab.FOOTBALL.takeIf { league?.sport == Sport.FOOTBALL }
+    }
+    fun turn(ev: SportsEvent) = when (ev.state) { GameState.LIVE -> 0; GameState.POST -> 2; else -> 1 }
+    return events.groupBy { ev -> tab(ev.leagueId) to (SportsCatalog.league(ev.leagueId)?.sport ?: Sport.OTHER) }.map { (kind, games) ->
+        SportBlock(kind.first, kind.second, games.groupBy { it.leagueId }.toList().sortedBy { (id, _) -> place(id) }.map { (id, own) ->
+            (SportsCatalog.league(id)?.name ?: "") to own.sortedWith(compareBy<SportsEvent> { turn(it) }.thenBy { it.startMs })
+        })
+    }.sortedBy { it.tab?.ordinal ?: (100 + it.sport.ordinal) }
+}

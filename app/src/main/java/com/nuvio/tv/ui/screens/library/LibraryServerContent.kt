@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -45,7 +43,6 @@ internal fun LazyGridScope.libraryServerContent(
             EmptyScreenState(
                 title = stringResource(R.string.library_servers_empty_title),
                 subtitle = stringResource(R.string.library_servers_empty_message),
-                icon = Icons.Default.Dns,
                 height = 260.dp
             )
         }
@@ -76,7 +73,6 @@ internal fun LazyGridScope.libraryServerContent(
                     EmptyScreenState(
                         title = stringResource(R.string.library_server_load_failed, shelf.title),
                         subtitle = stringResource(failure.messageRes()),
-                        icon = Icons.Default.Dns,
                         height = 180.dp
                     )
                 }

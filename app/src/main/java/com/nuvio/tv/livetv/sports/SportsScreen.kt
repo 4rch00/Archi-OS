@@ -1395,7 +1395,8 @@ private fun SportsHub(
             firstContent = firstContent,
             requesterFor = requesterFor,
             emptyChip = effectiveChip,
-            byDate = leagueView != null || pageData?.nextDay != null || club != null,
+            byDate = leagueView != null || club != null,
+            sportTitles = tab == null,
             notice = leagueNotice,
             emptyText = leagueEmpty,
             anyToday = dayEvents.isNotEmpty(),
@@ -1610,6 +1611,10 @@ internal fun SportsHubHeader(
     }
 }
 
+/** A sport's heading, the largest on the page. */
+@Composable
+private fun SportTitle(text: String) = LiveText(text, modifier = Modifier.padding(top = 14.dp), size = 18.sp, weight = FontWeight.Black)
+
 @Composable
 private fun GameList(
     modifier: Modifier,
@@ -1629,6 +1634,8 @@ private fun GameList(
     requesterFor: (String) -> FocusRequester,
     emptyChip: String,
     byDate: Boolean,
+    /** Every sport under its own heading; not behind a sport's own button, where it stands already. */
+    sportTitles: Boolean,
     anyToday: Boolean,
     /** A picked league with nothing this day: the note above its next match day's games. */
     notice: Pair<String, String>? = null,
@@ -1648,6 +1655,9 @@ private fun GameList(
 ) {
     val playingId = playingEventId(playingKey, sections.live + sections.upcoming + sections.weekLong + sections.finished, matches, now)
     fun playing(ev: SportsEvent) = ev.id == playingId
+    val blocks = remember(sections, settings, byDate) {
+        if (byDate) emptyList() else sportBlocks(sections.live + sections.upcoming + sections.weekLong + sections.finished, settings)
+    }
     val plainHeading = stringResource(if (day == 0) R.string.iptv_sports_coming_up else if (day > 0) R.string.iptv_sports_schedule else R.string.iptv_sports_didnt_start)
     LazyColumn(
         state = listState,
@@ -1713,18 +1723,8 @@ private fun GameList(
                 }
             }
         }
-        if (sections.live.isNotEmpty()) {
-            item(key = "live_label") { SectionHeader(stringResource(R.string.iptv_sports_live_now), live = true, count = sections.live.size, bottom = 0.dp) }
-            cardRows("live_", sections.live)
-        }
-        if (sections.upcoming.isNotEmpty()) {
-            // A league's week: a heading per day ("SATURDAY 24 OCT"); a day: one heading.
-            val groups: List<Pair<String, List<SportsEvent>>> =
-                if (byDate) sections.upcoming.groupBy { dayWord(it.startMs, now) }.toList()
-                else listOf(plainHeading to sections.upcoming)
-            groups.forEach { (label, groupList) ->
-            item(key = "up_label_$label") { SectionHeader(label.uppercase(), count = groupList.size, bottom = 0.dp) }
-            groupList.chunked(columns).forEachIndexed { ri, row ->
+        fun upcomingRows(list: List<SportsEvent>) {
+            list.chunked(columns).forEachIndexed { ri, row ->
                 val rowFirst = if (ri == 0) firstMod() else Modifier
                 item(key = "up_" + row.first().id) {
                     Row(horizontalArrangement = Arrangement.spacedBy(SportsSpace.Card)) {
@@ -1746,18 +1746,46 @@ private fun GameList(
                     }
                 }
             }
+        }
+        if (!byDate) {
+            blocks.forEach { block ->
+                val name = block.tab?.key ?: block.sport.name
+                if (sportTitles) item(key = "sport_$name") {
+                    SportTitle(block.tab?.let { "${it.icon}  ${stringResource(it.label)}" } ?: "${block.sport.icon}  ${sportTitle(block.sport)}")
+                }
+                block.leagues.forEach { (league, games) ->
+                    item(key = "league_${games.first().leagueId}") { SectionHeader(league, live = games.first().state == GameState.LIVE, count = games.size, bottom = 0.dp) }
+                    val (ahead, rest) = games.partition { it.state == GameState.PRE || it.state == GameState.OFF }
+                    cardRows("live_", rest.filter { it.state == GameState.LIVE })
+                    upcomingRows(ahead)
+                    cardRows("done_", rest.filter { it.state != GameState.LIVE })
+                }
+            }
+        } else {
+            if (sections.live.isNotEmpty()) {
+                item(key = "live_label") { SectionHeader(stringResource(R.string.iptv_sports_live_now), live = true, count = sections.live.size, bottom = 0.dp) }
+                cardRows("live_", sections.live)
+            }
+            if (sections.upcoming.isNotEmpty()) {
+                // A league's week: a heading per day ("SATURDAY 24 OCT"); a day: one heading.
+                val groups: List<Pair<String, List<SportsEvent>>> =
+                    sections.upcoming.groupBy { dayWord(it.startMs, now) }.toList()
+                groups.forEach { (label, groupList) ->
+                item(key = "up_label_$label") { SectionHeader(label.uppercase(), count = groupList.size, bottom = 0.dp) }
+                upcomingRows(groupList)
+                }
+            }
+            if (sections.weekLong.isNotEmpty()) {
+                item(key = "week_label") { SectionHeader(stringResource(R.string.iptv_sports_this_week), count = sections.weekLong.size, bottom = 0.dp) }
+                cardRows("week_", sections.weekLong)
+            }
+            if (sections.finished.isNotEmpty()) {
+                item(key = "done_label") { SectionHeader(stringResource(if (day < 0 || byDate) R.string.iptv_sports_results else R.string.sports_finished), count = sections.finished.size, bottom = 0.dp) }
+                cardRows("done_", sections.finished)
             }
         }
-        if (sections.weekLong.isNotEmpty()) {
-            item(key = "week_label") { SectionHeader(stringResource(R.string.iptv_sports_this_week), count = sections.weekLong.size, bottom = 0.dp) }
-            cardRows("week_", sections.weekLong)
-        }
-        if (sections.finished.isNotEmpty()) {
-            item(key = "done_label") { SectionHeader(stringResource(if (day < 0 || byDate) R.string.iptv_sports_results else R.string.sports_finished), count = sections.finished.size, bottom = 0.dp) }
-            cardRows("done_", sections.finished)
-        }
         val hasContent = sections.live.isNotEmpty() || sections.upcoming.isNotEmpty() || sections.finished.isNotEmpty() || sections.weekLong.isNotEmpty()
-        if (!hasContent) item(key = "empty") {
+        if (!hasContent && notice == null) item(key = "empty") {
             EmptyDay(chip = emptyChip, loading = false, anyToday = anyToday, followsEmpty = follows.isEmpty, onShowAll = onShowAll, onPick = onPick, text = emptyText)
         }
     }
@@ -1936,20 +1964,21 @@ internal fun ScoreboardStrip(
 @Composable
 private fun EmptyDay(chip: String, loading: Boolean, anyToday: Boolean, followsEmpty: Boolean, onShowAll: () -> Unit, onPick: () -> Unit, text: String? = null) {
     Column(Modifier.padding(top = 24.dp, start = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!loading) com.nuvio.tv.ui.components.AlucardAsleep()
         LiveText(
             when {
                 text != null -> text
-                loading && !anyToday -> "Getting today's games…"
-                chip == CHIP_MINE && followsEmpty -> "You're not following any teams yet."
-                chip == CHIP_MINE -> "Nothing from your teams on this day."
-                chip == CHIP_LIVE -> "Nothing on right now."
-                else -> "Nothing on this day."
+                loading && !anyToday -> stringResource(R.string.sports_getting)
+                chip == CHIP_MINE && followsEmpty -> stringResource(R.string.sports_no_teams)
+                chip == CHIP_MINE -> stringResource(R.string.sports_teams_rest)
+                chip == CHIP_LIVE -> stringResource(R.string.sports_nothing_live)
+                else -> stringResource(R.string.sports_nothing)
             },
             size = 17.sp, weight = FontWeight.Bold, maxLines = 2
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (chip != CHIP_ALL && anyToday) SportsAction("See Everything", onClick = onShowAll)
-            if (chip == CHIP_MINE) SportsAction("✎  Follow Teams & Leagues", onClick = onPick)
+            if (chip != CHIP_ALL && anyToday) SportsAction(stringResource(R.string.sports_see_all), onClick = onShowAll)
+            if (chip == CHIP_MINE) SportsAction("✎  " + stringResource(R.string.sports_follow), onClick = onPick)
         }
     }
 }

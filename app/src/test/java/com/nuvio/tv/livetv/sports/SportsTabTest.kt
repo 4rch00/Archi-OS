@@ -53,12 +53,20 @@ class SportsTabTest {
     }
 
     @Test
-    fun aTabWithoutGamesTodayShowsItsNextMatchDay() {
+    fun aTabWithoutGamesTodayStaysOnTodayAndNamesTheNextMatchDay() {
         val events = listOf(game("cl", "soccer/uefa.champions", now + 2 * day), game("bl", bundesliga, now + hour))
         val europe = page(events, SportsTab.EUROPE.key)
         assertEquals(2, europe.nextDay)
-        assertEquals(listOf("cl"), europe.sections.upcoming.map { it.id })
+        assertTrue(europe.sections.upcoming.isEmpty())
         assertNull(page(events, SportsTab.FOOTBALL.key).nextDay)
+    }
+
+    @Test
+    fun theDayStandsBySportNotByTime() {
+        val events = listOf(game("nba", "basketball/nba", now), game("late", bundesliga, now + 5 * hour), game("cl", "soccer/uefa.champions", now + hour), game("early", bundesliga, now + hour))
+        val blocks = sportBlocks(events, SportsSettings())
+        assertEquals(listOf(SportsTab.FOOTBALL, SportsTab.EUROPE, SportsTab.NBA), blocks.map { it.tab })
+        assertEquals(listOf("early", "late"), blocks.first().leagues.single().second.map { it.id })
     }
 
     @Test

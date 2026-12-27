@@ -1,11 +1,15 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -27,11 +31,14 @@ fun HomeClock(modifier: Modifier = Modifier) {
             value = format.format(Date())
         }
     }
-    Text(
-        text = time,
-        modifier = modifier,
-        style = MaterialTheme.typography.titleMedium,
-        color = NuvioTheme.colors.TextSecondary,
-        maxLines = 1,
-    )
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Read again with every new minute.
+        AlucardByTheClock(remember(time) { java.time.LocalTime.now().hour })
+        Text(
+            text = time,
+            style = MaterialTheme.typography.titleMedium,
+            color = NuvioTheme.colors.TextSecondary,
+            maxLines = 1,
+        )
+    }
 }

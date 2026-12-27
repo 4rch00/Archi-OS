@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -334,8 +332,7 @@ fun CatalogSeeAllScreen(
         } else {
             EmptyScreenState(
                 title = stringResource(R.string.catalog_see_all_empty_title),
-                subtitle = stringResource(R.string.catalog_see_all_empty_subtitle),
-                icon = Icons.Default.GridView
+                subtitle = stringResource(R.string.catalog_see_all_empty_subtitle)
             )
         }
 

@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.focusable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -533,7 +532,6 @@ fun LibraryScreen(
                     EmptyScreenState(
                         title = title,
                         subtitle = subtitle,
-                        icon = Icons.Default.BookmarkBorder,
                         modifier = Modifier.padding(vertical = NuvioTheme.spacing.xl),
                         height = Dp.Unspecified
                     )
@@ -662,7 +660,6 @@ fun LibraryScreen(
                     EmptyScreenState(
                         title = stringResource(R.string.cloud_library_disabled_title),
                         subtitle = stringResource(R.string.cloud_library_disabled_message),
-                        icon = Icons.Default.BookmarkBorder,
                         height = 260.dp
                     )
                 }
@@ -671,7 +668,6 @@ fun LibraryScreen(
                     EmptyScreenState(
                         title = stringResource(R.string.cloud_library_connect_title),
                         subtitle = stringResource(R.string.cloud_library_connect_message),
-                        icon = Icons.Default.BookmarkBorder,
                         height = 260.dp
                     )
                 }
@@ -680,7 +676,6 @@ fun LibraryScreen(
                     EmptyScreenState(
                         title = stringResource(R.string.cloud_library_empty_title),
                         subtitle = stringResource(R.string.cloud_library_empty_message),
-                        icon = Icons.Default.BookmarkBorder,
                         height = 260.dp
                     )
                 }
