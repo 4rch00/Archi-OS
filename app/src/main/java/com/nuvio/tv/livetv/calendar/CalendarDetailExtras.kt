@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.calendar
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,8 +97,8 @@ private fun rememberMovieBell(meta: Meta): CalendarBell? {
         scope.launch {
             val on = repo.toggleFollow(follow)
             LiveTvNotice.show(
-                if (on) "Bell on: you'll get a card on Home when ${meta.name} is out to watch at home"
-                else "Bell turned off for ${meta.name}"
+                if (on) tr("Bell on: you'll get a card on Home when {0} is out to watch at home", meta.name)
+                else tr("Bell turned off for {0}", meta.name)
             )
         }
     })
@@ -134,7 +135,7 @@ fun rememberShowBell(
         val follow = existing ?: CalendarFollow(id = imdb ?: id, type = "series", name = name, poster = poster, background = background, imdbId = imdb)
         bellScope.launch {
             val on = repo.toggleFollow(follow)
-            LiveTvNotice.show(if (on) "Bell on: new episodes of $name will show on Home and in your Calendar" else "Bell turned off for $name")
+            LiveTvNotice.show(if (on) tr("Bell on: new episodes of {0} will show on Home and in your Calendar", name) else tr("Bell turned off for {0}", name))
         }
     })
 }
@@ -175,10 +176,10 @@ fun CalendarNextLine(meta: Meta, onFocused: () -> Unit = {}) {
             val today = LocalDate.now()
             fun fmt(x: LocalDate) = x.format(DateTimeFormatter.ofPattern(if (x.year == today.year) "MMM d" else "MMM d, yyyy"))
             val parts = buildList {
-                d.theater?.let { add((if (it.isAfter(today)) "In theaters " else "Was in theaters ") + fmt(it)) }
+                d.theater?.let { add((if (it.isAfter(today)) tr("In theaters ") else tr("Was in theaters ")) + fmt(it)) }
                 when {
-                    d.digital != null -> add((if (d.digital.isAfter(today)) "Out to watch at home " else "Out at home since ") + fmt(d.digital))
-                    d.disc != null -> add((if (d.disc.isAfter(today)) "On disc " else "On disc since ") + fmt(d.disc))
+                    d.digital != null -> add((if (d.digital.isAfter(today)) tr("Out to watch at home ") else tr("Out at home since ")) + fmt(d.digital))
+                    d.disc != null -> add((if (d.disc.isAfter(today)) tr("On disc ") else tr("On disc since ")) + fmt(d.disc))
                     d.theater != null && !d.theater.isBefore(today.minusDays(120)) -> add("No date yet to watch at home")
                 }
             }
@@ -210,11 +211,11 @@ fun CalendarNextLine(meta: Meta, onFocused: () -> Unit = {}) {
         if (settings.pageLiveTvOptions && e != null && hasLiveTv && series) {
             GuideChip(
                 text = when {
-                    st.recording && g != null -> "Recording on ${repo.channelLabel(g)}"
-                    st.series -> "Recording new episodes"
-                    g != null && g.stopMs > now -> "Record on ${repo.channelLabel(g)}"
-                    st.waitRecord -> "Records when it's in your guide"
-                    else -> "Live TV options"
+                    st.recording && g != null -> tr("Recording on {0}", repo.channelLabel(g))
+                    st.series -> tr("Recording new episodes")
+                    g != null && g.stopMs > now -> tr("Record on {0}", repo.channelLabel(g))
+                    st.waitRecord -> tr("Records when it's in your guide")
+                    else -> tr("Live TV options")
                 },
                 onFocused = onFocused,
                 onClick = { live.entry = e; live.menu = true },
@@ -265,7 +266,7 @@ fun rememberEpisodeLiveTv(videoId: String?, season: Int?, episode: Int?): List<P
     return buildList {
         if (g != null && g.stopMs > now) {
             add(
-                (if (st.recording) "Cancel the recording" else "Record on ${repo.channelLabel(g)} · ${whenLabel(g.startMs, now, false)}") to
+                (if (st.recording) tr("Cancel the recording") else tr("Record on {0} · {1}", repo.channelLabel(g), whenLabel(g.startMs, now, false))) to
                     { liveAct(repo, entryPoint, live, scope, e, record = true) }
             )
         }
@@ -310,10 +311,10 @@ private fun describe(e: CalendarEntry): String {
         DateTimeFormatter.ofPattern("h:mm a").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
     }
     val lead = when {
-        CalendarTag.SERIES_PREMIERE in e.tags -> "Series premiere"
-        CalendarTag.SEASON_PREMIERE in e.tags -> "Season ${e.season} premieres"
-        CalendarTag.SEASON_FINALE in e.tags || CalendarTag.SERIES_FINALE in e.tags -> "Next episode (finale)"
-        else -> "Next episode"
+        CalendarTag.SERIES_PREMIERE in e.tags -> tr("Series premiere")
+        CalendarTag.SEASON_PREMIERE in e.tags -> tr("Season {0} premieres", e.season)
+        CalendarTag.SEASON_FINALE in e.tags || CalendarTag.SERIES_FINALE in e.tags -> tr("Next episode (finale)")
+        else -> tr("Next episode")
     }
     return buildString {
         append(lead).append(": ")

@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -129,11 +130,11 @@ internal fun gameExtrasTabs(
     val homeColor = teamColor(ev.home, Color(0xFFE5484D))
     val us = SportsCatalog.regionOf(settings) == "US"
     val info = if (x.hasMatchInfo || (x.hasOdds && !settings.hideScores))
-        "Match Info" to ExtrasPanel("info") { InfoPanel(ev, x, us, showOdds = !settings.hideScores, awayColor, homeColor) } else null
+        tr("Match Info") to ExtrasPanel("info") { InfoPanel(ev, x, us, showOdds = !settings.hideScores, awayColor, homeColor) } else null
     if (settings.hideScores) return listOfNotNull(info)
 
     val form = if (x.form.isNotEmpty() || x.meetings.isNotEmpty())
-        (if (x.meetings.isNotEmpty()) "Head to Head" else "Form") to ExtrasPanel("form") { FormPanel(x) } else null
+        (if (x.meetings.isNotEmpty()) tr("Head to Head") else "Form") to ExtrasPanel("form") { FormPanel(x) } else null
     val table = if (x.table.isNotEmpty()) "Table" to ExtrasPanel("table") { TablePanel(x, opens = true) } else null
     if (ev.state == GameState.PRE) {
         return listOfNotNull(form, table, info)
@@ -198,7 +199,7 @@ private val meetingDate = SimpleDateFormat("MMM yyyy", Locale.getDefault())
 @Composable
 private fun FormPanel(x: GameExtras) {
     if (x.form.isNotEmpty()) {
-        PanelTitle("FORM · LAST FIVE")
+        PanelTitle(tr("FORM · LAST FIVE"))
         x.form.forEach { f ->
             Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 LiveText(f.team, color = Color.White, size = 12.sp, weight = FontWeight.ExtraBold, modifier = Modifier.width(92.dp))
@@ -215,7 +216,7 @@ private fun FormPanel(x: GameExtras) {
     }
     if (x.meetings.isNotEmpty()) {
         if (x.form.isNotEmpty()) Spacer(Modifier.height(8.dp))
-        PanelTitle("LAST MEETINGS")
+        PanelTitle(tr("LAST MEETINGS"))
         x.meetings.forEach { m ->
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 LiveText(m.dateMs?.let { synchronized(meetingDate) { meetingDate.format(Date(it)) } } ?: "", color = SportsLook.Dim, size = 11.sp, modifier = Modifier.width(70.dp))
@@ -228,7 +229,7 @@ private fun FormPanel(x: GameExtras) {
 @Composable
 private fun InfoPanel(ev: SportsEvent, x: GameExtras, us: Boolean, showOdds: Boolean, awayColor: Color, homeColor: Color) {
     if (x.hasMatchInfo) {
-        PanelTitle("MATCH INFO")
+        PanelTitle(tr("MATCH INFO"))
         val lines = listOfNotNull(
             listOfNotNull(x.venue, x.city).joinToString(", ").ifBlank { null },
             x.tempF?.let { f ->
@@ -245,7 +246,7 @@ private fun InfoPanel(ev: SportsEvent, x: GameExtras, us: Boolean, showOdds: Boo
     }
     if (showOdds && x.hasOdds) {
         Spacer(Modifier.height(8.dp))
-        PanelTitle("WIN PROBABILITY")
+        PanelTitle(tr("WIN PROBABILITY"))
         ChanceBar(ev, x, awayColor, homeColor)
     }
 }
@@ -309,7 +310,7 @@ private fun TablePanel(x: GameExtras, opens: Boolean) {
 
 @Composable
 private fun StatsPanel(x: GameExtras, sides: List<Side>, awayColor: Color, homeColor: Color) {
-    PanelTitle("TEAM STATS")
+    PanelTitle(tr("TEAM STATS"))
     // In the order the page shows the teams (home first for football).
     val homeFirst = sides.firstOrNull()?.home == true
     x.stats.forEach { s ->
@@ -336,7 +337,7 @@ private fun StatsPanel(x: GameExtras, sides: List<Side>, awayColor: Color, homeC
 
 @Composable
 private fun LineupsPanel(x: GameExtras) {
-    PanelTitle("LINE-UPS")
+    PanelTitle(tr("LINE-UPS"))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         x.lineups.forEach { l ->
             Column(Modifier.weight(1f)) {
@@ -350,7 +351,7 @@ private fun LineupsPanel(x: GameExtras) {
 
 @Composable
 private fun ChancePanel(ev: SportsEvent, x: GameExtras, awayColor: Color, homeColor: Color) {
-    PanelTitle("WIN PROBABILITY")
+    PanelTitle(tr("WIN PROBABILITY"))
     val home = x.homeWin
     val away = x.awayWin
     if (home != null && away != null) {

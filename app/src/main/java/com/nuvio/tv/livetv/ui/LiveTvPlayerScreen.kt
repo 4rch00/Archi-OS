@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.ui
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.livetv.data.LiveTvRepository
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
@@ -1119,7 +1120,7 @@ fun LiveTvPlayerScreen(
                                 PanelControl.GAME -> openGamePanel(null)
                                 PanelControl.PIN -> pinGame?.let { g ->
                                     val pinned = com.nuvio.tv.livetv.sports.SportsLive.togglePin(g.id)
-                                    com.nuvio.tv.livetv.record.LiveTvNotice.show(if (pinned) "Score pinned to the corner" else "Score unpinned")
+                                    com.nuvio.tv.livetv.record.LiveTvNotice.show(if (pinned) tr("Score pinned to the corner") else tr("Score unpinned"))
                                 }
                                 PanelControl.BACKUPS -> dialog = PlayerDialog.BACKUPS
                                 PanelControl.SPORTS -> openMultiview()
@@ -1296,16 +1297,16 @@ fun LiveTvPlayerScreen(
         val slowLoading = rememberDelayedTrue(playback.isBuffering, 1_200)
         val recStarting by viewModel.playback.recordingStarting.collectAsStateWithLifecycle()
         val centerMessage = when {
-            current == null -> "Nothing playing"
+            current == null -> tr("Nothing playing")
             playback.error != null -> null // shown with its reason below
-            recStarting -> "Starting the recording…"
+            recStarting -> tr("Starting the recording…")
             else -> if (slowLoading) "Loading…" else null
         }
         // A problem: what's happening, and why underneath (wrapped, so it isn't cut off).
         playback.error?.let { reason ->
             PlayerStatusMessage(
-                title = if (playingRecording) "Couldn't play this recording · press OK to try again"
-                    else if (playback.reconnectAttempt > 8) "Stream unavailable · press OK to retry"
+                title = if (playingRecording) tr("Couldn't play this recording · press OK to try again")
+                    else if (playback.reconnectAttempt > 8) tr("Stream unavailable · press OK to retry")
                     else stringResource(R.string.live_trouble_again),
                 detail = reason,
                 modifier = Modifier.align(Alignment.Center)
@@ -1378,7 +1379,7 @@ fun LiveTvPlayerScreen(
             // What's actually playing, top right.
             current?.let { playingCh ->
                 LiveText(
-                    "●  Now watching: " + (if (settings.showChannelNumbers) "${playingCh.number} · " else "") + playingCh.name,
+                    tr("●  Now watching: ") + (if (settings.showChannelNumbers) "${playingCh.number} · " else "") + playingCh.name,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 24.dp, end = 32.dp)
@@ -1761,11 +1762,11 @@ fun LiveTvPlayerScreen(
                     .padding(horizontal = 22.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                LiveText("Up next in $upNextSec", size = 13.sp, weight = FontWeight.Medium, color = Color.White.copy(alpha = 0.7f))
+                LiveText(tr("Up next in {0}", upNextSec), size = 13.sp, weight = FontWeight.Medium, color = Color.White.copy(alpha = 0.7f))
                 LiveText(titleMarks(n.title).title, size = 20.sp, weight = FontWeight.Bold, color = Color.White)
                 LiveText(n.episode, size = 15.sp, color = Color.White.copy(alpha = 0.85f))
                 Spacer(Modifier.height(6.dp))
-                LiveText("OK to play now · Back to stop", size = 12.sp, color = Color.White.copy(alpha = 0.6f))
+                LiveText(tr("OK to play now · Back to stop"), size = 12.sp, color = Color.White.copy(alpha = 0.6f))
             }
         }
         toast?.let {
@@ -1889,10 +1890,10 @@ fun LiveTvPlayerScreen(
             val canRestart = !archive && viewModel.canWatchFromStart(ch)
             val shifting = shiftStartedAt != null || (ownTimeline && viewModel.playback.ownTimelineNow()?.live == true && viewModel.playback.shiftIsBehind())
             val timeAction = when {
-                playingRecording -> "Stop watching"
-                archive -> "Back to live"
+                playingRecording -> tr("Stop watching")
+                archive -> tr("Back to live")
                 canRestart -> viewModel.restartLabel(ch)
-                shifting -> "Go live"
+                shifting -> tr("Go live")
                 else -> null
             }
             GearPanel(
@@ -1913,7 +1914,7 @@ fun LiveTvPlayerScreen(
                 },
                 onPickSleep = { minutes ->
                     viewModel.setSleepTimer(minutes)
-                    toast = if (minutes == null) "Sleep timer off" else "Sleep timer: $minutes min"
+                    toast = if (minutes == null) tr("Sleep timer off") else tr("Sleep timer: {0} min", minutes)
                     dialog = PlayerDialog.NONE
                     scope.launch { delay(60); runCatching { rootFocus.requestFocus() } }
                 },
@@ -1938,7 +1939,7 @@ fun LiveTvPlayerScreen(
                         .filter { it != com.nuvio.tv.ui.screens.player.AspectMode.CUSTOM }[i]
                     viewModel.updateSettings { it.copy(aspectMode = mode.name) }
                 },
-                sleepLabel = sleepAt?.let { "${((it - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)} min left" } ?: "Off",
+                sleepLabel = sleepAt?.let { tr("{0} min left", ((it - System.currentTimeMillis()) / 60_000 + 1).coerceAtLeast(1)) } ?: "Off",
                 timeAction = timeAction,
                 hidden = BarPart.hiddenOf(settings.barHidden),
                 quickSettings = settings,
@@ -2021,7 +2022,7 @@ fun LiveTvPlayerScreen(
         PlayerDialog.SLEEP -> SleepTimerDialog(
             onPick = { minutes ->
                 viewModel.setSleepTimer(minutes)
-                toast = if (minutes == null) "Sleep timer off" else "Sleep timer: $minutes min"
+                toast = if (minutes == null) tr("Sleep timer off") else tr("Sleep timer: {0} min", minutes)
                 dialog = PlayerDialog.NONE
                 scope.launch { delay(60); runCatching { rootFocus.requestFocus() } }
             },
@@ -2153,7 +2154,7 @@ private fun BackupChannelsDialog(
         ?: all.firstOrNull { it.key != playingKey }?.key ?: all.first().key
     // A small flyout above the button (a centered panel if the button's spot isn't known yet).
     LiveDialog(onDismiss = onDismiss, width = 260.dp, anchor = anchor, minWidth = 240.dp, corner = 12.dp, pad = 10.dp) {
-        LiveText("Backups", size = 13.sp, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+        LiveText(tr("Backups"), size = 13.sp, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
         if (gameTitle.isNotBlank() && gameChannels.isNotEmpty()) LiveText(
             androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.livetv_backups_also_showing, gameTitle),
             size = 10.sp, color = colors.TextSecondary, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp)
@@ -2186,7 +2187,7 @@ private fun BackupChannelsDialog(
                                 }
                                 if (playing) {
                                     Spacer(Modifier.width(6.dp))
-                                    LiveText("Watching", size = 9.sp, color = focusedTextColor(f))
+                                    LiveText(tr("Watching"), size = 9.sp, color = focusedTextColor(f))
                                 }
                                 if (ch.key in sameKeys) {
                                     Spacer(Modifier.width(6.dp))
@@ -2242,7 +2243,7 @@ private fun ScreenSizeDialog(
 ) {
     val first = remember { FocusRequester() }
     LiveDialog(onDismiss = onDismiss, width = 420.dp) {
-        LiveText("Screen size", size = 20.sp, weight = FontWeight.Bold)
+        LiveText(tr("Screen size"), size = 20.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             com.nuvio.tv.ui.screens.player.AspectMode.entries
@@ -2282,7 +2283,7 @@ private fun StreamInfoDialog(
     val rows = streamInfoRows(player, channel, shape, captions)
     val first = remember { FocusRequester() }
     LiveDialog(onDismiss = onDismiss, width = 520.dp) {
-        LiveText("Stream info", size = 20.sp, weight = FontWeight.Bold)
+        LiveText(tr("Stream info"), size = 20.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         rows.forEach { (k, value) ->
             Row(modifier = Modifier.padding(vertical = 3.dp)) {
@@ -2291,7 +2292,7 @@ private fun StreamInfoDialog(
             }
         }
         Spacer(Modifier.height(12.dp))
-        MenuItem("Close", Modifier.focusRequester(first), onDismiss)
+        MenuItem(tr("Close"), Modifier.focusRequester(first), onDismiss)
     }
     LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
 }
@@ -2355,13 +2356,13 @@ private fun qualityName(height: Int): String? = when {
 private fun SleepTimerDialog(onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     LiveDialog(onDismiss = onDismiss, width = 380.dp) {
-        LiveText("Sleep timer", size = 20.sp, weight = FontWeight.Bold)
-        LiveText("Stops playback after", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
+        LiveText(tr("Sleep timer"), size = 20.sp, weight = FontWeight.Bold)
+        LiveText(tr("Stops playback after"), color = NuvioTheme.colors.TextSecondary, size = 13.sp)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MenuItem("Off", Modifier.focusRequester(first)) { onPick(null) }
+            MenuItem(tr("Off"), Modifier.focusRequester(first)) { onPick(null) }
             listOf(15, 30, 45, 60, 90, 120).forEach { m ->
-                MenuItem(if (m < 60) "$m minutes" else if (m == 60) "1 hour" else "${m / 60.0} hours".replace(".0 ", " ")) { onPick(m) }
+                MenuItem(if (m < 60) tr("{0} minutes", m) else if (m == 60) tr("1 hour") else tr("{0} hours", (m / 60.0).toString().removeSuffix(".0"))) { onPick(m) }
             }
         }
     }

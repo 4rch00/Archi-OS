@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,7 +123,7 @@ internal fun RecordDialog(
                 SportsMenuRow(
                     (if (i == pick) "✓  " else "     ") + m.channel.name,
                     if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    detail = listOfNotNull(src, if (m.sure) "SHOWING IT" else "MAYBE").joinToString(" · ")
+                    detail = listOfNotNull(src, if (m.sure) tr("SHOWING IT") else "MAYBE").joinToString(" · ")
                 ) { pick = i }
             }
         }
@@ -130,14 +131,14 @@ internal fun RecordDialog(
         LengthPicker(minutes) { minutes = it }
         Spacer(Modifier.height(8.dp))
         LiveText(
-            (if (live) "Starts now" else "Starts ${formatClock(startAt, use24h)} (${early / 60_000} min early)") +
-                "  ·  Ends ${formatClock(endAt, use24h)}" + (if (postMin > 0) " (with $postMin min extra)" else ""),
+            (if (live) tr("Starts now") else tr("Starts {0} ({1} min early)", formatClock(startAt, use24h), early / 60_000)) +
+                "  ·  Ends ${formatClock(endAt, use24h)}" + (if (postMin > 0) tr(" (with {0} min extra)", postMin) else ""),
             color = SportsLook.Dim, size = 12.sp
         )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SportsAction("●  Record") { channels.getOrNull(pick)?.let { onRecord(it, minutes) } }
-            SportsAction("Cancel") { onDismiss() }
+            SportsAction(tr("●  Record")) { channels.getOrNull(pick)?.let { onRecord(it, minutes) } }
+            SportsAction(tr("Cancel")) { onDismiss() }
         }
     }
     LaunchedEffect(ev.id) { delay(80); runCatching { first.requestFocus() } }

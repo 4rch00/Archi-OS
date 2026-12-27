@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports.probe
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,8 +25,8 @@ internal fun SportsProbeStatusLine(result: SportsProbeResult?, now: Long, modifi
         SportsProbeStatus.UNAVAILABLE -> "Unavailable"
         SportsProbeStatus.UNVERIFIED -> "Unverified"
         SportsProbeStatus.PROTECTED -> "Protected"
-        SportsProbeStatus.DEFERRED -> "On hold"
-        null -> "Not checked"
+        SportsProbeStatus.DEFERRED -> tr("On hold")
+        null -> tr("Not checked")
     }
     val unknownSize = "Size unknown".takeIf { result?.status == SportsProbeStatus.WORKING && result.height <= 0 }
     val check = result?.takeUnless { it.playbackVerified }
@@ -34,8 +35,8 @@ internal fun SportsProbeStatusLine(result: SportsProbeResult?, now: Long, modifi
         val seconds = (now - it).coerceAtLeast(0) / 1_000
         when {
             seconds < 60 -> null
-            seconds < 3_600 -> "${seconds / 60}m ago"
-            else -> "${seconds / 3_600}h ago"
+            seconds < 3_600 -> tr("{0}m ago", seconds / 60)
+            else -> tr("{0}h ago", seconds / 3_600)
         }
     }
     LiveText(
@@ -62,20 +63,20 @@ internal fun checkSummary(results: List<SportsProbeResult?>, now: Long): Pair<St
     val notChecked = total - working - broken -
         done.count { it.status == SportsProbeStatus.QUEUED || it.status == SportsProbeStatus.CHECKING }
     val count = when {
-        working == total -> if (total == 1) "Working" else "All $total working"
+        working == total -> if (total == 1) "Working" else tr("All {0} working", total)
         working + broken == 0 -> null
         broken == 0 -> "$working working"
-        else -> "$working of ${working + broken} working"
+        else -> tr("{0} of {1} working", working, working + broken)
     }
-    val unchecked = if (!busy && notChecked > 0) "$notChecked not checked" else null
+    val unchecked = if (!busy && notChecked > 0) tr("{0} not checked", notChecked) else null
     val newest = done.maxOf { it.checkedAtMs }
     val seconds = if (newest > 0) (now - newest).coerceAtLeast(0) / 1_000 else -1
     val age = when {
         busy -> "checking…"
         seconds < 0 -> null
-        seconds < 60 -> "checked just now"
-        seconds < 3_600 -> "checked ${seconds / 60}m ago"
-        else -> "checked ${seconds / 3_600}h ago"
+        seconds < 60 -> tr("checked just now")
+        seconds < 3_600 -> tr("checked {0}m ago", seconds / 60)
+        else -> tr("checked {0}h ago", seconds / 3_600)
     }
     val color = if (broken == 0) Color(0xFF5FD38D) else Color(0xFFF0C36A)
     val parts = listOfNotNull(count, unchecked, age)

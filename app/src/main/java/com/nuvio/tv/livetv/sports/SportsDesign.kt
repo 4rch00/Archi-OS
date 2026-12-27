@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateContentSize
@@ -348,7 +349,7 @@ internal fun ScoreLabel(eventId: String, score: String, dim: Boolean, size: Text
 @Composable
 internal fun OffensiveMarker(sport: Sport?, side: Side, size: TextUnit) {
     val label = when (sport) {
-        Sport.AMERICAN_FOOTBALL -> "${side.team.name} has possession"
+        Sport.AMERICAN_FOOTBALL -> tr("{0} has possession", side.team.name)
         Sport.BASEBALL, Sport.CRICKET -> "${side.team.name} batting"
         else -> return
     }
@@ -596,7 +597,7 @@ internal fun eventLook(ev: SportsEvent, league: League?): EventLook {
             has("tna") || has("impact") -> Color(0xFF1E5AC8) to Color.White
             else -> leagueColor(league) to Color.White
         }
-        return EventLook(headline, color, text, if (premium) "★ PREMIUM LIVE EVENT" else "WEEKLY SHOW", premium)
+        return EventLook(headline, color, text, if (premium) tr("★ PREMIUM LIVE EVENT") else tr("WEEKLY SHOW"), premium)
     }
     return EventLook(ev.title, leagueColor(league), Color.White, league?.name?.uppercase(), false)
 }
@@ -1109,11 +1110,11 @@ internal fun SportsChannelRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LiveText(name, modifier = Modifier.weight(1f, fill = false), color = ink, size = 13.sp, weight = FontWeight.ExtraBold, maxLines = 1)
                     when {
-                        starting && !playing -> { Spacer(Modifier.width(7.dp)); PlayingBadge(accent, text = "STARTING…") }
+                        starting && !playing -> { Spacer(Modifier.width(7.dp)); PlayingBadge(accent, text = tr("STARTING…")) }
                         playing -> { Spacer(Modifier.width(7.dp)); PlayingBadge(accent) }
                         // The guide line already says whether it's on: the badge only flags a guess.
                         m.sure && withGuide -> Unit
-                        m.sure -> { Spacer(Modifier.width(7.dp)); SportsBadge("SHOWING IT", accent, NuvioTheme.colors.OnSecondary) }
+                        m.sure -> { Spacer(Modifier.width(7.dp)); SportsBadge(tr("SHOWING IT"), accent, NuvioTheme.colors.OnSecondary) }
                         else -> {
                             Spacer(Modifier.width(7.dp))
                             LiveText(
@@ -1131,13 +1132,13 @@ internal fun SportsChannelRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 val line = when {
-                    focused && !m.sure -> "Guess: ${m.how}"
-                    finished -> if (m.catchup) "Replay from the start" else "No replay on this channel"
+                    focused && !m.sure -> tr("Guess: {0}", m.how)
+                    finished -> if (m.catchup) tr("Replay from the start") else tr("No replay on this channel")
                     else -> m.program?.title?.takeIf { it != m.channel.name } ?: m.channel.group
                 }.let { base ->
                     val p = m.program
                     if (p != null && eventStartMs != null && kotlin.math.abs(p.startMs - eventStartMs) > 20 * 60_000L)
-                        "Airs ${com.nuvio.tv.livetv.ui.formatClock(p.startMs, use24h)} · $base" else base
+                        tr("Airs {0} · {1}", com.nuvio.tv.livetv.ui.formatClock(p.startMs, use24h), base) else base
                 }
                 when {
                     problem -> SportsProbeStatusLine(check, now)

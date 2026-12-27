@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -298,14 +299,14 @@ internal fun MyTeamsRows(
                 ) {
                     LiveText(
                         when {
-                            follows.isEmpty -> "Follow teams and leagues to see their games here."
-                            sport != null -> "Nothing coming up in ${sport.label} yet."
-                            else -> "Nothing coming up yet."
+                            follows.isEmpty -> tr("Follow teams and leagues to see their games here.")
+                            sport != null -> tr("Nothing coming up in {0} yet.", sport.label)
+                            else -> tr("Nothing coming up yet.")
                         },
                         size = 18.sp, weight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(10.dp))
-                    SportsAction("✎  Follow Teams & Leagues", modifier = Modifier.focusRequester(heroReq), onClick = onPick)
+                    SportsAction(tr("✎  Follow Teams & Leagues"), modifier = Modifier.focusRequester(heroReq), onClick = onPick)
                 }
                 if (videoOn) {
                     Spacer(Modifier.width(16.dp))
@@ -325,7 +326,7 @@ internal fun MyTeamsRows(
                         RowHeader(row, follows, row.team?.let { places[it.key] })
                         if (row.events.isEmpty()) {
                             LiveText(
-                                "No games found for ${row.title} yet. They show here as soon as the schedule has them.",
+                                tr("No games found for {0} yet. They show here as soon as the schedule has them.", row.title),
                                 color = SportsLook.Dim, size = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
                             )
                         } else {
@@ -408,9 +409,9 @@ private fun RowHeader(row: SportsRow, follows: SportsFollows, place: String? = n
         val ahead = row.events.count { it.state != GameState.POST }
         LiveText(
             when (row.kind) {
-                SportsRow.Kind.UPCOMING -> "Everything you follow, soonest first"
-                SportsRow.Kind.LEAGUE -> if (ahead == 1) "1 game ahead" else "$ahead games ahead"
-                else -> if (ahead == 1) "1 game ahead" else "$ahead games ahead"
+                SportsRow.Kind.UPCOMING -> tr("Everything you follow, soonest first")
+                SportsRow.Kind.LEAGUE -> if (ahead == 1) tr("1 game ahead") else tr("{0} games ahead", ahead)
+                else -> if (ahead == 1) tr("1 game ahead") else tr("{0} games ahead", ahead)
             },
             color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold
         )
@@ -582,10 +583,10 @@ private fun HeroCard(
     val mine = sides.firstOrNull { follows.followsTeam(ev.leagueId, it.team.id) }
     val look = if (sides.size != 2) eventLook(ev, league) else null
     val label = when {
-        ev.state == GameState.LIVE -> "● LIVE NOW"
-        ev.state == GameState.POST -> "FINAL · ${dayWord(ev.startMs, now).uppercase()}"
-        mine != null -> "NEXT FOR ${mine.team.name.uppercase()} · ${dayWord(ev.startMs, now).uppercase()}"
-        else -> "COMING UP · ${dayWord(ev.startMs, now).uppercase()}"
+        ev.state == GameState.LIVE -> tr("● LIVE NOW")
+        ev.state == GameState.POST -> tr("FINAL · {0}", dayWord(ev.startMs, now).uppercase())
+        mine != null -> tr("NEXT FOR {0} · {1}", mine.team.name.uppercase(), dayWord(ev.startMs, now).uppercase())
+        else -> tr("COMING UP · {0}", dayWord(ev.startMs, now).uppercase())
     }
     val (round, place) = remember(ev.subtitle) { splitSubtitle(ev) }
     Box(

@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.calendar
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,34 +88,34 @@ internal fun liveActions(
     // Already aired: nothing about this airing can be recorded or picked any more; only the
     // show-wide things (every new episode, the show's channel) still mean something.
     val over = e.airMs?.let { it + (e.runtimeMin ?: 30) * 60_000L <= now } ?: e.day.isBefore(java.time.LocalDate.now())
-    if (onNow != null) add(MenuAction("Watch live on ${onNow.channelName}", if (channels.size > 1) "Or choose the channel below" else null, h.watch))
-    if (replay != null) add(MenuAction("Watch from the start", "Through ${replay.channelName}'s catch-up", h.fromStart))
-    if (st.recordedId != null && h.playRecording != null) add(MenuAction("Play the recording", null, h.playRecording))
+    if (onNow != null) add(MenuAction(tr("Watch live on {0}", onNow.channelName), if (channels.size > 1) tr("Or choose the channel below") else null, h.watch))
+    if (replay != null) add(MenuAction(tr("Watch from the start"), "Through ${replay.channelName}'s catch-up", h.fromStart))
+    if (st.recordedId != null && h.playRecording != null) add(MenuAction(tr("Play the recording"), null, h.playRecording))
     if (best != null && best.stopMs > now) {
         add(
-            if (st.recording) MenuAction("Cancel the recording", null, h.record)
+            if (st.recording) MenuAction(tr("Cancel the recording"), null, h.record)
             else MenuAction("Record this ${when (e.kind) { CalendarKind.MOVIE -> "movie"; CalendarKind.GAME -> "game"; else -> "episode" }}",
                 "On ${best.channelName} · ${whenLabel(best.startMs, now, use24h)}", h.record)
         )
     }
     if (e.kind == CalendarKind.EPISODE) {
         add(
-            if (st.series) MenuAction("Stop recording new episodes", "Recordings already made are kept", h.series)
-            else MenuAction("Record every new episode",
-                if (over) "From now on: each new one, as it shows up in your guide (not repeats)" else "Each new one, as it shows up in your guide (not repeats)", h.series)
+            if (st.series) MenuAction(tr("Stop recording new episodes"), "Recordings already made are kept", h.series)
+            else MenuAction(tr("Record every new episode"),
+                if (over) tr("From now on: each new one, as it shows up in your guide (not repeats)") else tr("Each new one, as it shows up in your guide (not repeats)"), h.series)
         )
     }
     if (best != null && best.startMs > now) {
-        add(if (st.reminder) MenuAction("Cancel the reminder", null, h.remind) else MenuAction("Remind me when it starts", "A message a minute before, with Watch", h.remind))
+        add(if (st.reminder) MenuAction(tr("Cancel the reminder"), null, h.remind) else MenuAction(tr("Remind me when it starts"), "A message a minute before, with Watch", h.remind))
     }
     if (!over && (e.kind != CalendarKind.GAME || channels.size > 1) && (channels.isEmpty() || channels.any { it.stopMs > now })) {
         add(
             MenuAction(
-                "Choose the channel",
+                tr("Choose the channel"),
                 when (channels.size) {
-                    0 -> "Not found in your guide: search all your channels"
-                    1 -> "Found on 1 of your channels · or search all of them"
-                    else -> "Found on ${channels.size} of your channels · or search all of them"
+                    0 -> tr("Not found in your guide: search all your channels")
+                    1 -> tr("Found on 1 of your channels · or search all of them")
+                    else -> tr("Found on {0} of your channels · or search all of them", channels.size)
                 },
                 h.choose
             )
@@ -123,21 +124,21 @@ internal fun liveActions(
     if (h.setChannel != null && e.kind == CalendarKind.EPISODE && !e.streaming) {
         add(
             MenuAction(
-                if (h.myChannel != null) "Change the channel for this show" else "Set the channel for this show",
-                if (h.myChannel != null) "Now: ${h.myChannel} (pick \"Use the guide's channels\" to undo)"
-                else "When it isn't found in your guide, or on the wrong channel",
+                if (h.myChannel != null) tr("Change the channel for this show") else tr("Set the channel for this show"),
+                if (h.myChannel != null) tr("Now: {0} (pick \"Use the guide's channels\" to undo)", h.myChannel)
+                else tr("When it isn't found in your guide, or on the wrong channel"),
                 h.setChannel
             )
         )
     }
     if (canWait || st.waitRecord || st.waitRemind) {
         add(
-            if (st.waitRecord) MenuAction("Don't record it when it's in my guide", null, h.waitRecord)
-            else MenuAction("Record it when it's in my guide", "Your guide doesn't go that far ahead yet: it's set the moment it does", h.waitRecord)
+            if (st.waitRecord) MenuAction(tr("Don't record it when it's in my guide"), null, h.waitRecord)
+            else MenuAction(tr("Record it when it's in my guide"), "Your guide doesn't go that far ahead yet: it's set the moment it does", h.waitRecord)
         )
         add(
-            if (st.waitRemind) MenuAction("Don't remind me when it's in my guide", null, h.waitRemind)
-            else MenuAction("Remind me when it's in my guide", null, h.waitRemind)
+            if (st.waitRemind) MenuAction(tr("Don't remind me when it's in my guide"), null, h.waitRemind)
+            else MenuAction(tr("Remind me when it's in my guide"), null, h.waitRemind)
         )
     }
 }
@@ -162,10 +163,10 @@ internal fun LiveBadges(st: CalendarLiveStatus, compact: Boolean = false) {
     val dim = Color.Black.copy(alpha = 0.78f)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (st.recording) LiveTag("● REC", LIVE_RED, Color.White)
-        if (st.series) LiveTag(if (compact) "SERIES" else "● SERIES", if (st.recording) dim else LIVE_RED.copy(alpha = 0.85f), Color.White)
-        if (st.reminder) LiveTag(if (compact) "⏰" else "⏰ REMINDER", dim, Color.White)
-        if (st.waitRecord || st.waitRemind) LiveTag(if (compact) "WAITING" else "WAITING FOR GUIDE", dim, Color(0xFFFFD27A))
-        if (st.recordedId != null) LiveTag("▶ RECORDED", Color(0xFF1C6B45), Color.White)
+        if (st.series) LiveTag(if (compact) "SERIES" else tr("● SERIES"), if (st.recording) dim else LIVE_RED.copy(alpha = 0.85f), Color.White)
+        if (st.reminder) LiveTag(if (compact) "⏰" else tr("⏰ REMINDER"), dim, Color.White)
+        if (st.waitRecord || st.waitRemind) LiveTag(if (compact) "WAITING" else tr("WAITING FOR GUIDE"), dim, Color(0xFFFFD27A))
+        if (st.recordedId != null) LiveTag(tr("▶ RECORDED"), Color(0xFF1C6B45), Color.White)
     }
 }
 
@@ -237,7 +238,7 @@ internal fun ChannelPicker(
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     LiveDialog(onDismiss = onDismiss, width = 600.dp) {
-        LiveText(if (record) "RECORD · CHOOSE THE CHANNEL" else "WATCH · CHOOSE THE CHANNEL", size = 11.sp, weight = FontWeight.Bold, color = NuvioTheme.colors.TextSecondary)
+        LiveText(if (record) tr("RECORD · CHOOSE THE CHANNEL") else tr("WATCH · CHOOSE THE CHANNEL"), size = 11.sp, weight = FontWeight.Bold, color = NuvioTheme.colors.TextSecondary)
         LiveText(entry.title, size = 21.sp, weight = FontWeight.Bold, maxLines = 2)
         LiveText(
             listOfNotNull(
@@ -557,7 +558,7 @@ internal fun LiveMenuHost(state: LiveMenuState, kicker: String) {
                 scope.launch {
                     repo.setShowChannel(e.contentId, ch?.key)
                     state.entry = repo.rematch(e)
-                    LiveTvNotice.show(if (ch != null) "${e.title} uses ${ch.name} from now on" else "${e.title} uses the channels found in your guide again")
+                    LiveTvNotice.show(if (ch != null) tr("{0} uses {1} from now on", e.title, ch.name) else tr("{0} uses the channels found in your guide again", e.title))
                 }
             },
             onDismiss = { state.search = false }
@@ -594,7 +595,7 @@ fun CalendarSavedChannelsDialog(onDismiss: () -> Unit) {
                             LiveText(if (c.forShow) c.label else "${c.label} (network)", size = 15.sp, weight = FontWeight.SemiBold, color = focusedTextColor(focused))
                             LiveText(c.channel, size = 12.sp, color = focusedTextColor(focused).copy(alpha = 0.7f))
                         }
-                        LiveText(if (focused) "OK: forget" else "", size = 11.sp, color = focusedTextColor(focused).copy(alpha = 0.7f))
+                        LiveText(if (focused) tr("OK: forget") else "", size = 11.sp, color = focusedTextColor(focused).copy(alpha = 0.7f))
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.multiview
 
+import com.nuvio.tv.core.i18n.tr
 import kotlinx.coroutines.delay
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -268,7 +269,7 @@ internal fun MultiviewPane(
         }
         if (showReconnecting && pane.isReconnecting) {
             LiveText(
-                "Reconnecting…",
+                tr("Reconnecting…"),
                 Modifier.align(Alignment.BottomEnd).padding(9.dp).clip(RoundedCornerShape(6.dp))
                     .background(LabelChip).padding(horizontal = 7.dp, vertical = 2.dp),
                 color = NuvioTheme.colors.TextSecondary, size = 9.sp, weight = FontWeight.SemiBold

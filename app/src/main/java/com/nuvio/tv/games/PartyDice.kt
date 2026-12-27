@@ -139,7 +139,7 @@ internal class PartyDice(table: PartyTable) : PartyRules(table), PartyGame.Retur
 
     override fun stage(): List<Block> = listOfNotNull(
         Block.Title(if (over == null) "${t.name(turn)} ${if (last) "hat die letzte Chance" else "ist dran"}" else "Der Becher ist leer"),
-        if (dice.isEmpty()) Block.Big("🥤") else Block.Dice("", dice.mapIndexed { i, v -> Die(v, i in held) }),
+        if (dice.isEmpty()) Block.Big("🎲") else Block.Dice("", dice.mapIndexed { i, v -> Die(v, i in held) }),
         Block.Line(if (bust) "Daneben! Alles weg." else "Im Topf: ${pot + if (dice.isEmpty()) 0 else kept()}", if (bust) Tone.RED else Tone.GOLD),
         news.takeIf { it.isNotEmpty() }?.let { Block.Line(it, Tone.PLAIN) },
         Block.Line("Ziel: ${t.option("goal")} Punkte"),
@@ -148,7 +148,7 @@ internal class PartyDice(table: PartyTable) : PartyRules(table), PartyGame.Retur
     override fun hand(id: String): List<Block> {
         if (id != turn) return listOf(Block.Title("${t.name(turn)} würfelt"), Block.Line(news), Block.Line("Du hast ${t.points[id] ?: 0} Punkte.", Tone.GOLD))
         if (bust) return listOf(Block.Big("💥"), Block.Title("Nichts dabei"), Block.Line("Die Punkte dieser Runde sind weg."))
-        if (dice.isEmpty()) return listOf(Block.Big("🥤"), Block.Title("Du bist dran!"), Block.Choices("roll", listOf(Choice("1", "Würfeln", on = true))), table)
+        if (dice.isEmpty()) return listOf(Block.Big("🎲"), Block.Title("Du bist dran!"), Block.Choices("roll", listOf(Choice("1", "Würfeln", on = true))), table)
         val more = kept()
         val sum = pot + more
         val all = held.size == free

@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -176,8 +177,8 @@ internal fun TablesPage(
         Column(m) {
             if (shown.isEmpty()) {
                 LiveText(
-                    if (follows.isEmpty) "Follow a team or a league and its table shows here."
-                    else "None of your leagues has a table (cups, golf, tennis and fights don't).",
+                    if (follows.isEmpty) tr("Follow a team or a league and its table shows here.")
+                    else tr("None of your leagues has a table (cups, golf, tennis and fights don't)."),
                     color = SportsLook.Dim, size = 13.sp, maxLines = 3, modifier = Modifier.padding(top = 18.dp, start = 4.dp)
                 )
                 return@Column
@@ -198,8 +199,8 @@ internal fun TablesPage(
             }
             if (settings.hideScores) {
                 LiveText(
-                    if (request == null) "Choose Show Scores in the Sports bar to see tables."
-                    else "Return to Sports Hub and choose Show Scores to see tables.",
+                    if (request == null) tr("Choose Show Scores in the Sports bar to see tables.")
+                    else tr("Return to Sports Hub and choose Show Scores to see tables."),
                     color = SportsLook.Dim, size = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 14.dp, start = 4.dp)
                 )
                 return@Column
@@ -264,7 +265,7 @@ internal fun TablesPage(
             }
         }
         LiveText(
-            "OK on a team: its card  ·  ◀ ▶ on the leagues: another table",
+            tr("OK on a team: its card  ·  ◀ ▶ on the leagues: another table"),
             color = NuvioTheme.colors.TextTertiary, size = 10.sp,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 60.dp, bottom = 8.dp)
         )
@@ -623,7 +624,7 @@ private fun summaryLine(table: Standings, r: StandingsRow): String {
 private fun streakWords(s: String?): String? {
     val n = s?.drop(1)?.toIntOrNull() ?: return null
     if (n < 2) return null
-    return when (s.first()) { 'W' -> "$n wins in a row"; 'L' -> "$n losses in a row"; else -> null }
+    return when (s.first()) { 'W' -> tr("{0} wins in a row", n); 'L' -> tr("{0} losses in a row", n); else -> null }
 }
 
 /** What the coloured edges and letters mean. */
@@ -658,12 +659,12 @@ private fun TableKey(table: Standings, view: StandingsView) {
 }
 
 private fun clinchWords(l: String): String = when (l) {
-    "x" -> "Clinched a playoff place"
-    "y" -> "Clinched the division"
-    "z" -> "Clinched first in the conference"
-    "*" -> "Clinched first in the league"
-    "e" -> "Out of the playoffs"
-    "p" -> "Clinched the Presidents' Trophy"
+    "x" -> tr("Clinched a playoff place")
+    "y" -> tr("Clinched the division")
+    "z" -> tr("Clinched first in the conference")
+    "*" -> tr("Clinched first in the league")
+    "e" -> tr("Out of the playoffs")
+    "p" -> tr("Clinched the Presidents' Trophy")
     else -> "Clinched"
 }
 
@@ -752,13 +753,13 @@ internal fun TeamCard(
                 PlayerProfile(who, team)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SportsAction("‹  Back", modifier = Modifier.focusRequester(first), onClick = { picked = null })
+                    SportsAction(tr("‹  Back"), modifier = Modifier.focusRequester(first), onClick = { picked = null })
                 }
             } else {
                 PlayerList(roster!!, first, onPick = { picked = it })
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SportsAction("‹  Back", onClick = { playersView = false })
+                    SportsAction(tr("‹  Back"), onClick = { playersView = false })
                 }
             }
             return@SportsDialog
@@ -767,7 +768,7 @@ internal fun TeamCard(
             AllGames(team, list, hide, now, use24h, first, onOpen)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SportsAction("‹  Back", onClick = { allGames = false })
+                SportsAction(tr("‹  Back"), onClick = { allGames = false })
             }
             return@SportsDialog
         }
@@ -784,7 +785,7 @@ internal fun TeamCard(
             CardGame(ev, team, hide, now, use24h, live = true)
         }
         if (last.isNotEmpty() && !hide) {
-            CardHeading("LAST ${last.size}")
+            CardHeading(tr("LAST {0}", last.size))
             last.forEach { ev -> CardGame(ev, team, hide, now, use24h) }
         }
         next?.let { ev ->
@@ -800,17 +801,17 @@ internal fun TeamCard(
             fun f(): Modifier = if (!firstSet) { firstSet = true; Modifier.focusRequester(first) } else Modifier
             val liveMatch = live?.let { matches[it.id]?.firstOrNull() }
             if (live != null && liveMatch != null) {
-                SportsAction("▶  Watch now", modifier = f(), onClick = { onWatch(live) })
+                SportsAction(tr("▶  Watch now"), modifier = f(), onClick = { onWatch(live) })
             } else if (next != null && next.hasTime) {
                 val on = follows.reminders.any { it.eventId == next.id }
-                SportsAction(if (on) "🔔  Reminder set" else "🔔  Remind me", modifier = f(), selected = on, onClick = {
+                SportsAction(if (on) tr("🔔  Reminder set") else tr("🔔  Remind me"), modifier = f(), selected = on, onClick = {
                     viewModel.repo.toggleReminder(next)
-                    LiveTvNotice.show(if (on) "Reminder cancelled" else "We'll remind you before it starts")
+                    LiveTvNotice.show(if (on) tr("Reminder cancelled") else tr("We'll remind you before it starts"))
                 })
             }
-            SportsAction(if (following) "★  Following" else "☆  Follow", modifier = f(), selected = following, onClick = { viewModel.repo.toggleTeam(team) })
-            if (list.isNotEmpty()) SportsAction("All their games", modifier = f(), onClick = { allGames = true })
-            if (roster != null) SportsAction("Players", modifier = f(), onClick = { playersView = true })
+            SportsAction(if (following) tr("★  Following") else tr("☆  Follow"), modifier = f(), selected = following, onClick = { viewModel.repo.toggleTeam(team) })
+            if (list.isNotEmpty()) SportsAction(tr("All their games"), modifier = f(), onClick = { allGames = true })
+            if (roster != null) SportsAction(tr("Players"), modifier = f(), onClick = { playersView = true })
             (live ?: next)?.let { ev -> SportsAction(stringResource(R.string.iptv_sports_game_info), modifier = f(), onClick = { onOpen(ev) }) }
         }
     }

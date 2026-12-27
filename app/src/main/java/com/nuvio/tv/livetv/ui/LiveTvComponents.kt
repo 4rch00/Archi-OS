@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.ui
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.livetv.model.EpgProgram
 import com.nuvio.tv.livetv.model.subTitle
 import com.nuvio.tv.livetv.model.LiveSubtitleAppearance
@@ -202,9 +203,9 @@ internal fun ReadableDescription(
             val atTop = scroll.value <= 0
             val atEnd = scroll.value >= scroll.maxValue
             val hint = when {
-                atTop -> "▼  Down to read more"
-                atEnd -> "▲  Up to go back"
-                else -> "▲ ▼  Up / Down to read"
+                atTop -> tr("▼  Down to read more")
+                atEnd -> tr("▲  Up to go back")
+                else -> tr("▲ ▼  Up / Down to read")
             }
             LiveText(
                 hint,
@@ -269,7 +270,7 @@ internal object GuideBackdrops {
         else -> "auto"
     }
 
-    fun label(key: String): String = all.firstOrNull { it.first == normalize(key) }?.second ?: "Match Theme"
+    fun label(key: String): String = all.firstOrNull { it.first == normalize(key) }?.second ?: tr("Match Theme")
 
     fun next(key: String): String {
         val i = all.indexOfFirst { it.first == normalize(key) }.coerceAtLeast(0)
@@ -835,7 +836,7 @@ internal fun formatRange(startMs: Long, stopMs: Long, use24h: Boolean): String =
 
 internal fun minutesLeftLabel(stopMs: Long, now: Long): String {
     val min = ((stopMs - now) / 60_000L).coerceAtLeast(0)
-    val time = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+    val time = if (min >= 60) tr("{0} h {1} min", min / 60, min % 60) else "$min min"
     return if (Locale.getDefault().language == "de") "noch $time" else "$time left"
 }
 
@@ -1094,7 +1095,7 @@ internal fun FrameMeter(label: String) {
         fun flush(final: Boolean) {
             if (total >= 30) {
                 com.nuvio.tv.livetv.model.LiveTvLoadReport.add(
-                    "$label frames: $drawn drawn of $total screen refreshes, $slow slower than 35 ms, $bad slower than 100 ms, worst $worst ms" + if (final) " (screen closed)" else ""
+                    "$label frames: $drawn drawn of $total screen refreshes, $slow slower than 35 ms, $bad slower than 100 ms, worst $worst ms" + if (final) tr(" (screen closed)") else ""
                 )
                 // How full the app's memory is (a full one makes everything stall while it cleans up).
                 val rt = Runtime.getRuntime()

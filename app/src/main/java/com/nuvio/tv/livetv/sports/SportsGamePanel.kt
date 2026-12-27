@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -249,7 +250,7 @@ internal fun LiveGamePanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val shape = RoundedCornerShape(50)
                 LiveText(
-                    "Open full game page",
+                    tr("Open full game page"),
                     modifier = Modifier.clip(shape)
                         .background(if (zone == 2) Color.White else SportsLook.Card)
                         .border(if (zone == 2) NuvioTheme.focusRing.border(2.dp) else androidx.compose.foundation.BorderStroke(1.dp, SportsLook.Border), shape)
@@ -257,7 +258,7 @@ internal fun LiveGamePanel(
                     color = if (zone == 2) SportsLook.Ink else Color.White, size = 12.sp, weight = FontWeight.ExtraBold
                 )
                 Spacer(Modifier.weight(1f))
-                LiveText("◀ ▶ tabs · Back: close", color = SportsLook.Dim, size = 11.sp)
+                LiveText(tr("◀ ▶ tabs · Back: close"), color = SportsLook.Dim, size = 11.sp)
             }
         }
     }
@@ -307,10 +308,10 @@ private fun PanelHeader(game: SportsEvent, sport: Sport?, hideScores: Boolean) {
 private fun LiveTableView(t: LiveTable, leagueId: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
         LiveText(
-            if (t.liveGames > 0) "If every game ended now · ${t.title}" else t.title,
+            if (t.liveGames > 0) tr("If every game ended now · {0}", t.title) else t.title,
             color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f)
         )
-        if (t.liveGames > 0) LiveText("▲▼ places moved", color = SportsLook.Dim, size = 11.sp)
+        if (t.liveGames > 0) LiveText(tr("▲▼ places moved"), color = SportsLook.Dim, size = 11.sp)
     }
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -362,18 +363,18 @@ private fun LiveTableView(t: LiveTable, leagueId: String) {
 @Composable
 internal fun EventsView(moments: List<GameMoment>, incidents: List<MatchIncident>, plays: List<ScoringPlay>, home: TeamInfo?, away: TeamInfo?) {
     if (moments.isNotEmpty()) {
-        EventsHeading("Newest first")
+        EventsHeading(tr("Newest first"))
         withExtraMoments(moments, incidents, home?.id).asReversed().forEach { m -> MomentRow(m, if (m.home == true) home else if (m.home == false) away else null) }
         return
     }
     // Hockey, basketball, baseball and the rest: what the feed reports (scores, penalties, subs…).
     if (incidents.isNotEmpty()) {
-        EventsHeading("Newest first")
+        EventsHeading(tr("Newest first"))
         incidents.asReversed().take(MAX_EVENT_ROWS).forEach { i -> IncidentRow(i, teamOf(i, home, away)) }
         return
     }
     // Other sports: the scoring plays (touchdowns, goals, runs…), newest first.
-    EventsHeading("Scoring, newest first")
+    EventsHeading(tr("Scoring, newest first"))
     plays.asReversed().forEach { p -> PlayRow(p) }
 }
 
@@ -426,7 +427,7 @@ private fun PlayRow(p: ScoringPlay) {
 @Composable
 private fun CatchingUp() {
     LiveText(
-        "Catching up to your Score Delay. This shows as soon as it's due.",
+        tr("Catching up to your Score Delay. This shows as soon as it's due."),
         color = SportsLook.Dim, size = 13.sp, modifier = Modifier.padding(6.dp)
     )
 }
@@ -546,7 +547,7 @@ internal fun GoalPopup(ev: SportsEvent, team: TeamInfo, table: LiveTable?, modif
     Column(modifier.padding(top = 28.dp, end = 32.dp).width(320.dp).sportsFrame(focused = false, playing = true, accent = SportsLook.Flash)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             val goal = sport == Sport.FOOTBALL || sport == Sport.HOCKEY || sport == Sport.HANDBALL
-            SportsBadge(if (goal) "GOAL · ${team.name.uppercase()}" else "${team.name.uppercase()} SCORE!", SportsLook.Flash, SportsLook.Ink)
+            SportsBadge(if (goal) tr("GOAL · {0}", team.name.uppercase()) else tr("{0} SCORE!", team.name.uppercase()), SportsLook.Flash, SportsLook.Ink)
             Spacer(Modifier.weight(1f))
             ev.status?.let { LiveText(it, color = Color.White, size = 11.sp, weight = FontWeight.Black) }
         }
@@ -562,13 +563,13 @@ internal fun GoalPopup(ev: SportsEvent, team: TeamInfo, table: LiveTable?, modif
             if (row != null && table != null && table.liveGames > 0) {
                 val move = when {
                     row.move > 0 -> " ▲ up to ${ordinal(row.pos)}"
-                    row.move < 0 -> " ▼ down to ${ordinal(row.pos)}"
+                    row.move < 0 -> tr(" ▼ down to {0}", ordinal(row.pos))
                     else -> " stays ${ordinal(row.pos)}"
                 }
-                LiveText("Live table: ${row.name}$move", color = Color.White, size = 12.sp, weight = FontWeight.Bold)
+                LiveText(tr("Live table: {0}{1}", row.name, move), color = Color.White, size = 12.sp, weight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
             }
-            LiveText(if (table != null) "OK · Live table" else "OK · Game info", color = NuvioTheme.colors.Secondary, size = 11.sp, weight = FontWeight.Black)
+            LiveText(if (table != null) tr("OK · Live table") else tr("OK · Game info"), color = NuvioTheme.colors.Secondary, size = 11.sp, weight = FontWeight.Black)
         }
     }
 }

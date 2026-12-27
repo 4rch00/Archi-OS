@@ -1,6 +1,7 @@
 package com.nuvio.tv.livetv.multiview
 
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -565,8 +566,8 @@ fun MultiviewScreen(
                         // Two video windows cannot be stacked reliably, so the covered one is put away.
                         hideVideo = fullPane != null && !isFull,
                         hint = when {
-                            isFull -> "Back: all panes"
-                            pane.channelKey != null || pane.error != null -> "Hold OK: full screen"
+                            isFull -> tr("Back: all panes")
+                            pane.channelKey != null || pane.error != null -> tr("Hold OK: full screen")
                             else -> null
                         },
                         audible = pane.id == state.focusedPane && state.hasAudioFocus,
@@ -576,9 +577,9 @@ fun MultiviewScreen(
                         use24h = use24h,
                         errorHint = nextUp?.let {
                             when (it.size) {
-                                0 -> "OK: pick another game"
-                                1 -> "OK: try another stream · Next: ${it.first().channel.name}"
-                                else -> "OK: try another stream · Next: ${it.first().channel.name} · ${it.size - 1} more"
+                                0 -> tr("OK: pick another game")
+                                1 -> tr("OK: try another stream · Next: {0}", it.first().channel.name)
+                                else -> tr("OK: try another stream · Next: {0} · {1} more", it.first().channel.name, it.size - 1)
                             }
                         },
                         emptyHint = if (sportsMode) stringResource(R.string.iptv_mv_pick_game) else stringResource(R.string.iptv_mv_pick_channel),
@@ -670,13 +671,13 @@ fun MultiviewScreen(
                 editedPane = state.focusedPane
                 editorOpen = true
             }
-            MultiviewChip(if (fullPane != null) "All panes" else "Full screen",
+            MultiviewChip(if (fullPane != null) tr("All panes") else tr("Full screen"),
                 enabled = fullPane != null || paneHasVideo(state.focusedPane)) {
                 showFullScreen(if (fullPane != null) null else state.focusedPane)
             }
-            MultiviewChip("Exit", onClick = ::exitMultiview)
+            MultiviewChip(tr("Exit"), onClick = ::exitMultiview)
             MultiviewBarDivider()
-            LiveText(if (soundPaused) "Paused" else "Sound: P${state.focusedPane + 1}",
+            LiveText(if (soundPaused) "Paused" else tr("Sound: P{0}", state.focusedPane + 1),
                 size = 11.sp, color = NuvioTheme.colors.TextSecondary, modifier = Modifier.padding(end = 6.dp))
         }
         if (soundPaused) {

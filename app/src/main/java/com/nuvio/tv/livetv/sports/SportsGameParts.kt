@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -293,7 +294,7 @@ internal fun GameChannelsDialog(
         )
         Spacer(Modifier.height(10.dp))
         if (rows.isEmpty()) {
-            LiveText("None of your channels or add-ons show this game right now.", color = SportsLook.Dim, size = 13.sp)
+            LiveText(tr("None of your channels or add-ons show this game right now."), color = SportsLook.Dim, size = 13.sp)
             return@SportsDialog
         }
         androidx.compose.foundation.lazy.LazyColumn(
@@ -332,11 +333,11 @@ internal fun GameChannelsDialog(
                             }
                         }
                         if (guide != null) GuideLineText(guide, modifier = Modifier.padding(top = 2.dp))
-                        else if (m.channel.sourceId == SportsAddonSource.SOURCE_ID) LiveText("Add-on stream · ${m.channel.sourceName}", color = SportsLook.Dim, size = 10.sp)
-                        else if (!m.sure) LiveText("Might be showing it", color = SportsLook.Dim, size = 10.sp)
+                        else if (m.channel.sourceId == SportsAddonSource.SOURCE_ID) LiveText(tr("Add-on stream · {0}", m.channel.sourceName), color = SportsLook.Dim, size = 10.sp)
+                        else if (!m.sure) LiveText(tr("Might be showing it"), color = SportsLook.Dim, size = 10.sp)
                     }
                     Spacer(Modifier.width(8.dp))
-                    SportsAction("▶  Watch", modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { onWatch(m) }
+                    SportsAction(tr("▶  Watch"), modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { onWatch(m) }
                     Spacer(Modifier.width(6.dp))
                     SportsAction("▦  Multiview") { onMultiview(m) }
                 }

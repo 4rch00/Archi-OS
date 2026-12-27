@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,7 +95,7 @@ internal fun countdownLabel(startMs: Long, now: Long): String {
     val m = ((startMs - now) / 60_000L).toInt()
     return when {
         m <= 0 -> "Starting"
-        m < 60 -> "in $m min"
+        m < 60 -> tr("in {0} min", m)
         m < 24 * 60 -> "in ${m / 60} h ${m % 60}"
         else -> { val d = m / (24 * 60); val h = (m % (24 * 60)) / 60; "in $d day${if (d == 1) "" else "s"}" + (if (h > 0) " $h h" else "") }
     }

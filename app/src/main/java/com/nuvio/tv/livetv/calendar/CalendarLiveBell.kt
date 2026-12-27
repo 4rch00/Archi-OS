@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.calendar
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,10 +73,10 @@ fun rememberLiveBell(program: EpgProgram?, channel: LiveChannel?): LiveBell? {
     if (movie && program.stopMs <= System.currentTimeMillis()) return null
     val on = follows.let { repo.isLiveBellOn(title, program, channel) }
     val label = when {
-        movie && on -> "Take this movie off your Calendar"
-        movie -> "Ring the bell: put this movie on your Calendar"
-        on -> "Turn off the bell for this show"
-        else -> "Ring the bell: follow this show"
+        movie && on -> tr("Take this movie off your Calendar")
+        movie -> tr("Ring the bell: put this movie on your Calendar")
+        on -> tr("Turn off the bell for this show")
+        else -> tr("Ring the bell: follow this show")
     }
     return LiveBell(on = on, label = label, value = if (on) "On" else "Off", isMovie = movie) {
         scope.launch { LiveTvNotice.show(repo.toggleLiveBell(title, program, channel)) }

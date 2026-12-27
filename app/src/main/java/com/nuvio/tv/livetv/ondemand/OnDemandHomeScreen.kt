@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.ondemand
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -549,8 +550,8 @@ fun OnDemandHomeScreen(
             TidySwitch(on = tidyOn) { viewModel.setTidy(!tidyOn) }
             Spacer(Modifier.size(6.dp))
             if (hasMovies && hasSeries && !tidyOn) {
-                KindTab("Movies", selected = shownKind == VodKind.MOVIE) { switchTo(VodKind.MOVIE) }
-                KindTab("Series", selected = shownKind == VodKind.SERIES) { switchTo(VodKind.SERIES) }
+                KindTab(tr("Movies"), selected = shownKind == VodKind.MOVIE) { switchTo(VodKind.MOVIE) }
+                KindTab(tr("Series"), selected = shownKind == VodKind.SERIES) { switchTo(VodKind.SERIES) }
                 Spacer(Modifier.size(6.dp))
             }
             TopButton(Icons.Default.Search, onClick = onOpenSearch)

@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +25,7 @@ object SideMenuEditor {
 fun SideMenuEditorDialog() {
     if (!SideMenuEditor.open) return
     val first = remember { FocusRequester() }
-    NuvioDialog(onDismiss = { SideMenuEditor.open = false }, title = "Edit the menu", width = 820.dp, usePlatformDefaultWidth = false) {
+    NuvioDialog(onDismiss = { SideMenuEditor.open = false }, title = tr("Edit the menu"), width = 820.dp, usePlatformDefaultWidth = false) {
         Box(Modifier.fillMaxWidth().height(380.dp)) { SideMenuSettingsContent(first) }
     }
     LaunchedEffect(Unit) {

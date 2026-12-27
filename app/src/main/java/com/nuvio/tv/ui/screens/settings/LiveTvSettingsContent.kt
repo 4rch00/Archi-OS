@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.settings
 
+import com.nuvio.tv.core.i18n.tr
 import android.content.Context
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -634,7 +635,7 @@ internal fun LiveTvSettingsContent(
                             onClick = {}
                         )
                     }
-                    SubHeading("Custom 24/7")
+                    SubHeading(tr("Custom 24/7"))
                     // Series channels made with the 24/7 option on a series page. They are
                     // generated on this device and never refreshed with the playlists above.
                     val customSeries = buildList {
@@ -647,8 +648,8 @@ internal fun LiveTvSettingsContent(
                     }
                     if (customSeries.isEmpty()) {
                         SettingsActionRow(
-                            title = "None yet",
-                            subtitle = "Add one from a series page with the 24/7 channel option.",
+                            title = tr("None yet"),
+                            subtitle = tr("Add one from a series page with the 24/7 channel option."),
                             leadingIcon = Icons.Default.LiveTv,
                             enabled = false,
                             onClick = {}
@@ -657,8 +658,8 @@ internal fun LiveTvSettingsContent(
                     customSeries.forEach { (seriesId, name) ->
                         SettingsActionRow(
                             title = name.ifBlank { seriesId },
-                            subtitle = "Custom 24/7 channel",
-                            value = "Remove",
+                            subtitle = tr("Custom 24/7 channel"),
+                            value = tr("Remove"),
                             leadingIcon = Icons.Default.LiveTv,
                             trailingIcon = Icons.Default.Delete,
                             onClick = {
@@ -687,15 +688,15 @@ internal fun LiveTvSettingsContent(
                     customChannels.forEach { def ->
                         SettingsActionRow(
                             title = def.name,
-                            subtitle = "Custom 24/7 channel · ${def.entries.size} items · ${if (def.shuffle) "Shuffle" else "In order"}",
-                            value = "Edit",
+                            subtitle = "Custom 24/7 channel · ${def.entries.size} items · ${if (def.shuffle) "Shuffle" else tr("In order")}",
+                            value = tr("Edit"),
                             leadingIcon = Icons.Default.LiveTv,
                             onClick = { editChannel = def },
                         )
                     }
                     SettingsActionRow(
-                        title = "+ New custom channel",
-                        subtitle = "Build a channel from shows and films",
+                        title = tr("+ New custom channel"),
+                        subtitle = tr("Build a channel from shows and films"),
                         leadingIcon = Icons.Default.Add,
                         onClick = { catalogTargetId = null; showCatalog = true },
                     )
@@ -752,20 +753,20 @@ internal fun LiveTvSettingsContent(
                         leadingIcon = Icons.Default.Add,
                         onClick = { dialog = LiveDialog.AddXtream }
                     )
-                    SubHeading("Add-on Channels")
+                    SubHeading(tr("Add-on Channels"))
                     // A count only (not clickable): the lists are seen and changed in the row below.
                     val addonListsOn = playlists.count { it.isAddon && it.enabled }
                     SettingsActionRow(
-                        title = "Add-on channel lists",
-                        subtitle = "Lists currently in the guide. Change them with Add Live TV from Add-ons.",
+                        title = tr("Add-on channel lists"),
+                        subtitle = tr("Lists currently in the guide. Change them with Add Live TV from Add-ons."),
                         value = addonListsOn.toString(),
                         leadingIcon = Icons.Default.LiveTv,
                         enabled = false,
                         onClick = {}
                     )
                     SettingsActionRow(
-                        title = "Add Live TV from Add-ons",
-                        subtitle = "Use the Live TV catalogs your installed addons provide. A channel's stream is looked up when you open it.",
+                        title = tr("Add Live TV from Add-ons"),
+                        subtitle = tr("Use the Live TV catalogs your installed addons provide. A channel's stream is looked up when you open it."),
                         leadingIcon = Icons.Default.Add,
                         onClick = { dialog = LiveDialog.AddonChannels }
                     )
@@ -943,9 +944,9 @@ internal fun LiveTvSettingsContent(
                     )
                     SubHeading(context.getString(R.string.iptv_settings_the_list))
                     SettingsActionRow(
-                        title = "Playlist style",
+                        title = tr("Playlist style"),
                         subtitle = context.getString(R.string.iptv_settings_with_more_than_one_playlist_each_playlist_s),
-                        value = if (s.groupPlaylistHeadings) "Collapsed headings" else "Separate column",
+                        value = if (s.groupPlaylistHeadings) tr("Collapsed headings") else tr("Separate column"),
                         onClick = { dialog = LiveDialog.PlaylistStyleChoice }
                     )
                     SettingsToggleRow(
@@ -1594,10 +1595,10 @@ internal fun LiveTvSettingsContent(
                         hoursLabel(context, s.epgPastHours), onClick = { dialog = LiveDialog.PastHours }
                     )
                     SettingsActionRow(
-                        "Catch-up limit", "How many days back catch-up and restart stay available (channels that offer less keep their own amount)",
+                        tr("Catch-up limit"), "How many days back catch-up and restart stay available (channels that offer less keep their own amount)",
                         when (s.catchupDaysCap) {
-                            0 -> "Provider default"
-                            1 -> "1 day"
+                            0 -> tr("Provider default")
+                            1 -> tr("1 day")
                             else -> "${s.catchupDaysCap} days"
                         },
                         onClick = { dialog = LiveDialog.CatchupLimitChoice }
@@ -2557,7 +2558,7 @@ internal fun LiveTvSettingsContent(
             onDismiss = close
         )
         LiveDialog.GroupSortChoice -> SettingsSingleChoiceDialog(
-            title = "Group order",
+            title = tr("Group order"),
             options = listOf(
                 SettingsPickerOption("custom", "Your order", "Follows Reorder Groups; anything you haven't moved stays in playlist order"),
                 SettingsPickerOption("playlist", "Playlist order", "The groups in the order the playlist lists them"),
@@ -2568,7 +2569,7 @@ internal fun LiveTvSettingsContent(
             onDismiss = close
         )
         LiveDialog.PlaylistStyleChoice -> SettingsSingleChoiceDialog(
-            title = "Playlist style",
+            title = tr("Playlist style"),
             options = listOf(
                 SettingsPickerOption(true, "Collapsed headings", "Each playlist folds away under its own heading in the group list"),
                 SettingsPickerOption(false, "Separate column", "Playlists in their own column left of the groups")
@@ -2630,13 +2631,13 @@ internal fun LiveTvSettingsContent(
             onDismiss = close
         )
         LiveDialog.CatchupLimitChoice -> SettingsSingleChoiceDialog(
-            title = "Catch-up limit",
+            title = tr("Catch-up limit"),
             options = (0..7).map { days ->
                 SettingsPickerOption(
                     days,
                     when (days) {
-                        0 -> "Provider default"
-                        1 -> "1 day"
+                        0 -> tr("Provider default")
+                        1 -> tr("1 day")
                         else -> "$days days"
                     },
                 )
@@ -3568,13 +3569,13 @@ private fun AddonChannelsDialog(
     }
     NuvioDialog(
         onDismiss = onDismiss,
-        title = "Add-on channels",
-        subtitle = "Pick the Live TV and sports catalogs to show in the guide. A channel's stream is looked up when you open it.",
+        title = tr("Add-on channels"),
+        subtitle = tr("Pick the Live TV and sports catalogs to show in the guide. A channel's stream is looked up when you open it."),
         width = 620.dp
     ) {
         if (options.isEmpty()) {
             Text(
-                "No installed add-on has a Live TV catalog.",
+                tr("No installed add-on has a Live TV catalog."),
                 color = NuvioTheme.colors.TextSecondary
             )
         } else {
@@ -3602,7 +3603,7 @@ private fun AddonChannelsDialog(
             }
         }
         SettingsDialogActionRow {
-            SettingsDialogActionButton(text = "Done", onClick = onDismiss, primary = true)
+            SettingsDialogActionButton(text = tr("Done"), onClick = onDismiss, primary = true)
         }
     }
 }

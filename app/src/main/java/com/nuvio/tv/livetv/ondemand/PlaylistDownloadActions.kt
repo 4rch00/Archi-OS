@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.ondemand
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.R
 import androidx.compose.ui.res.stringResource
 import android.widget.Toast
@@ -189,7 +190,7 @@ internal fun rememberCatalogDownloadAction(): (CatalogDownloadPick) -> Unit {
                         choosingFolder = true
                         return@LaunchedEffect
                     }
-                    notify(downloads.enqueue(profile, pick) ?: "Added to Downloads")
+                    notify(downloads.enqueue(profile, pick) ?: tr("Added to Downloads"))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

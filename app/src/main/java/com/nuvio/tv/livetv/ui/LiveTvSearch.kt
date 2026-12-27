@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.ui
 
+import com.nuvio.tv.core.i18n.tr
 import com.nuvio.tv.livetv.data.LiveTvRepository
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -316,7 +317,7 @@ fun LiveTvSearchRow(
             )
             Spacer(Modifier.width(18.dp))
             ViewChip(
-                label = "View: $viewName",
+                label = tr("View: {0}", viewName),
                 modifier = Modifier
                     .focusRequester(chipFocus)
                     .focusProperties { if (upFocusRequester != null) up = upFocusRequester },
@@ -349,8 +350,8 @@ fun LiveTvSearchRow(
                     Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
                         Box(Modifier.weight(1f)) {
                             SearchResultWideCard(
-                                title = "Show $more more",
-                                lines = listOf("${results.hits.size - count} more channels match"),
+                                title = tr("Show {0} more", more),
+                                lines = listOf(tr("{0} more channels match", results.hits.size - count)),
                                 poster = null, logo = null, thumbText = "+$more",
                                 posterCardStyle = posterCardStyle,
                                 onClick = { shown = count + more }
@@ -533,9 +534,9 @@ private fun LiveSearchCard(
 private fun startsInLabel(ms: Long): String {
     val min = (ms / 60_000L).coerceAtLeast(1)
     return when {
-        min < 60 -> "in $min min"
+        min < 60 -> tr("in {0} min", min)
         min < 24 * 60 -> "in ${min / 60}h ${min % 60}m"
-        else -> "in ${min / (24 * 60)} days"
+        else -> tr("in {0} days", min / (24 * 60))
     }
 }
 
@@ -655,7 +656,7 @@ private fun ChannelQuickMenu(channel: LiveChannel, viewModel: LiveTvViewModel, p
         "group" -> GroupPickerDialog(
             channel = channel,
             groups = viewModel.copyTargets(channel),
-            title = "Copy \"${channel.name}\" to…",
+            title = tr("Copy \"{0}\" to…", channel.name),
             onDismiss = onDismiss,
             onPick = { g -> viewModel.copyToGroup(g.id, channel); onDismiss() },
             onNewGroup = { step = "newgroup" }

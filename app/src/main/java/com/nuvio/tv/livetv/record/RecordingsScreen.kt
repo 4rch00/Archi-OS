@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.livetv.record
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -220,7 +221,7 @@ class RecordingsViewModel @Inject constructor(
     /** Saves a new label (off the main thread). Returns why it couldn't be saved, or null when it was. */
     suspend fun rename(rec: LiveTvRecording, title: String): String? =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { recorder.rename(rec, title) }.exceptionOrNull()?.let { it.message ?: "The name could not be saved" }
+            runCatching { recorder.rename(rec, title) }.exceptionOrNull()?.let { it.message ?: tr("The name could not be saved") }
         }
 
     fun freeBytes(): Long = recorder.freeBytes()
@@ -272,8 +273,8 @@ fun RecordingsScreen(
     val liveSettings by viewModel.look.collectAsStateWithLifecycle()
     fun minLabel(m: Int): String = if (m <= 0) "Off" else "$m min"
     fun padLine(r: SeriesRule): String? = if (!r.hasOwnTimes) null else listOfNotNull(
-        r.preMin.takeIf { it >= 0 }?.let { if (it == 0) "No early start" else "+$it min before" },
-        r.postMin.takeIf { it >= 0 }?.let { if (it == 0) "No extra after" else "+$it min after" }
+        r.preMin.takeIf { it >= 0 }?.let { if (it == 0) tr("No early start") else tr("+{0} min before", it) },
+        r.postMin.takeIf { it >= 0 }?.let { if (it == 0) tr("No extra after") else tr("+{0} min after", it) }
     ).joinToString(" · ")
     var repeatMenu by remember { mutableStateOf<RepeatRule?>(null) }
     // Which playlist each recording uses: shown on the cards when there's more than one (handy
@@ -588,10 +589,10 @@ fun RecordingsScreen(
     // pushed off the bottom by the keep choices).
     seriesMenu?.let { r ->
         val ruleDetail = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_rule_detail, r.channel.name)
-            else (if (r.newOnly) "Only airings the guide marks as NEW on " else "Every episode on ") + r.channel.name +
+            else (if (r.newOnly) tr("Only airings the guide marks as NEW on ") else tr("Every episode on ")) + r.channel.name +
                 " (repeats of episodes already recorded are skipped). Stopping it also cancels the airings it set that haven't started; what's recorded is kept."
-        val stopLabel = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_stop) else "Stop Recording Series"
-        val keepLabel = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_keep) else "Episodes to Keep"
+        val stopLabel = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_stop) else tr("Stop Recording Series")
+        val keepLabel = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_keep) else tr("Episodes to Keep")
         // Backup channels: the same channel in other playlists, for when catch-up fails here.
         var backupCopies by remember(r.id) { mutableStateOf<List<SeriesBackupCopy>?>(null) }
         LaunchedEffect(r) { if (!r.matchKeyword) backupCopies = runCatching { viewModel.scheduler.backupCopies(r) }.getOrNull() }
@@ -614,14 +615,14 @@ fun RecordingsScreen(
                 (backupLine?.let { "\n$it" } ?: ""),
             actions = buildList {
                 add(stopLabel to { seriesMenu = null; viewModel.scheduler.removeSeries(r.id) })
-                if (!r.matchKeyword) add(("Record: " + (if (r.newOnly) "New Episodes Only" else "All Episodes")) to {
+                if (!r.matchKeyword) add(("Record: " + (if (r.newOnly) tr("New Episodes Only") else tr("All Episodes"))) to {
                     seriesMenu = null; viewModel.scheduler.setNewOnly(r.id, !r.newOnly)
                 })
-                add(("$keepLabel: " + (if (r.keepLast == 0) "All" else "Last ${r.keepLast}")) to { seriesMenu = null; seriesKeepMenu = r })
-                add(("Start Recording Early: " + (if (r.preMin < 0) "Default (${minLabel(liveSettings.recordPreMinutes)})" else minLabel(r.preMin))) to {
+                add(("$keepLabel: " + (if (r.keepLast == 0) "All" else tr("Last {0}", r.keepLast))) to { seriesMenu = null; seriesKeepMenu = r })
+                add(("Start Recording Early: " + (if (r.preMin < 0) tr("Default ({0})", minLabel(liveSettings.recordPreMinutes)) else minLabel(r.preMin))) to {
                     seriesMenu = null; seriesPadMenu = r to "pre"
                 })
-                add(("Keep Recording After: " + (if (r.postMin < 0) "Default (${minLabel(liveSettings.recordPostMinutes)})" else minLabel(r.postMin))) to {
+                add(("Keep Recording After: " + (if (r.postMin < 0) tr("Default ({0})", minLabel(liveSettings.recordPostMinutes)) else minLabel(r.postMin))) to {
                     seriesMenu = null; seriesPadMenu = r to "post"
                 })
                 if (!r.matchKeyword) add(recContext.getString(R.string.iptv_series_backup_row, backupState) to {
@@ -692,12 +693,12 @@ fun RecordingsScreen(
         val default = if (pre) liveSettings.recordPreMinutes else liveSettings.recordPostMinutes
         val choices = if (pre) listOf(0, 1, 2, 5, 10, 15, 30) else listOf(0, 2, 5, 10, 15, 20, 30, 45, 60)
         RecordingActionDialog(
-            title = if (pre) "Start Recording Early" else "Keep Recording After",
+            title = if (pre) tr("Start Recording Early") else tr("Keep Recording After"),
             detail = if (r.matchKeyword) recContext.getString(R.string.iptv_keyword_recording_padding_help)
-                else r.title + ": " + (if (pre) "starts this long before each episode." else "keeps going this long after each episode, for shows that often run over.") +
+                else r.title + ": " + (if (pre) tr("starts this long before each episode.") else tr("keeps going this long after each episode, for shows that often run over.")) +
                     " Episodes already set change too. Default follows Settings › Live TV › Recordings.",
             actions = (listOf(-1) + choices).map { m ->
-                val label = (if (m < 0) "Default (${minLabel(default)})" else minLabel(m)) + if (current == m) "  ✓" else ""
+                val label = (if (m < 0) tr("Default ({0})", minLabel(default)) else minLabel(m)) + if (current == m) "  ✓" else ""
                 label to {
                     seriesPadMenu = null
                     if (pre) viewModel.scheduler.setPadding(r.id, m, r.postMin) else viewModel.scheduler.setPadding(r.id, r.preMin, m)
@@ -748,7 +749,7 @@ fun RecordingsScreen(
             detail = stringResource(R.string.iptv_rec_move_detail),
             actions = places.map { c ->
                 val label = c.label + " · " + RecordingStorage.sizeLabel(c.freeBytes) + " free" +
-                    if (here.size == 1 && here.first() == c.id) "  (already here)" else ""
+                    if (here.size == 1 && here.first() == c.id) tr("  (already here)") else ""
                 label to { movePick = null; viewModel.moveTo(recs, c) }
             } + listOf(stringResource(R.string.action_cancel) to { movePick = null }),
             onDismiss = { movePick = null }
@@ -1286,7 +1287,7 @@ internal fun shortDayLabel(context: android.content.Context, ms: Long): String {
 
 internal fun durationLabel(sec: Double): String {
     val m = (sec / 60).toInt()
-    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    return if (m >= 60) tr("{0} h {1} min", m / 60, m % 60) else "$m min"
 }
 
 internal fun sizeLabel(bytes: Long): String = when {

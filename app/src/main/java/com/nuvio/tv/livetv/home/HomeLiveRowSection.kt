@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.livetv.home
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -815,7 +816,7 @@ private fun TallGameCard(
             LiveText(channel?.name ?: ev.broadcasts.take(3).joinToString(" · "), color = NuvioTheme.colors.TextPrimary, size = 11.sp, weight = FontWeight.SemiBold, marquee = focused)
             if (others > 0) {
                 SportsBadge(
-                    if (others == 1) "+1 stream" else "+$others streams",
+                    if (others == 1) tr("+1 stream") else tr("+{0} streams", others),
                     Color.White.copy(alpha = 0.12f), NuvioTheme.colors.TextPrimary
                 )
             }

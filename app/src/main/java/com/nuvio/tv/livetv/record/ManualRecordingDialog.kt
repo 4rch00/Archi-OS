@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.record
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,7 +105,7 @@ internal fun ManualRecordingDialog(
         else -> emptySet()
     }
     fun repeatLabel(): String = when (REPEATS[repeat]) {
-        "Custom" -> if (customDays.isEmpty()) "Pick days" else RepeatRule.daysLabel(customDays)
+        "Custom" -> if (customDays.isEmpty()) tr("Pick days") else RepeatRule.daysLabel(customDays)
         else -> REPEATS[repeat]
     }
 
@@ -126,7 +127,7 @@ internal fun ManualRecordingDialog(
     fun lengthLabel(m: Int): String = when {
         m < 60 -> "$m min"
         m % 60 == 0 -> "${m / 60} h"
-        else -> "${m / 60} h ${m % 60} min"
+        else -> tr("{0} h {1} min", m / 60, m % 60)
     }
     val defaultName = if (repeat == 0) "${channel.name} — ${SimpleDateFormat("EEE", Locale.getDefault()).format(Date(startMs()))} ${timeFmt.format(Date(startMs()))}"
         else "${channel.name} — ${timeFmt.format(Date(startMs()))}"
@@ -150,13 +151,13 @@ internal fun ManualRecordingDialog(
     }
 
     LiveDialog(onDismiss = onDismiss, width = 520.dp) {
-        LiveText("Schedule a Recording", size = 20.sp, weight = FontWeight.Bold)
-        LiveText("◀ ▶ change the highlighted setting", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
+        LiveText(tr("Schedule a Recording"), size = 20.sp, weight = FontWeight.Bold)
+        LiveText(tr("◀ ▶ change the highlighted setting"), color = NuvioTheme.colors.TextSecondary, size = 13.sp)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ValueRow("Channel", "${channel.number}  ${channel.name}", onChange = null, onClick = {})
+            ValueRow(tr("Channel"), "${channel.number}  ${channel.name}", onChange = null, onClick = {})
             ValueRow(
-                "Repeat", repeatLabel(),
+                tr("Repeat"), repeatLabel(),
                 onChange = { d -> repeat = Math.floorMod(repeat + d, REPEATS.size); problem = null },
                 onClick = {
                     if (REPEATS[repeat] == "Custom") pickingDays = true
@@ -165,27 +166,27 @@ internal fun ManualRecordingDialog(
             )
             // Repeating: it starts on the next day picked, so there's no day to choose.
             if (repeat == 0) ValueRow(
-                "Day", dayLabel(dayOffset),
+                tr("Day"), dayLabel(dayOffset),
                 modifier = Modifier.focusRequester(first),
                 onChange = { d -> dayOffset = (dayOffset + d).coerceIn(0, 7); problem = null },
                 onClick = { dayOffset = (dayOffset + 1) % 8; problem = null }
             )
             ValueRow(
-                "Start time", timeFmt.format(Date(startMs())),
+                tr("Start time"), timeFmt.format(Date(startMs())),
                 onChange = { d -> minuteOfDay = Math.floorMod(minuteOfDay + d * 5, 24 * 60); problem = null },
                 onClick = { editing = "time" }
             )
             ValueRow(
-                "Length", lengthLabel(lengthMin),
+                tr("Length"), lengthLabel(lengthMin),
                 onChange = { d -> lengthMin = (lengthMin + d * 30).coerceIn(30, 8 * 60) },
                 onClick = { lengthMin = if (lengthMin >= 8 * 60) 30 else lengthMin + 30 }
             )
-            ValueRow("Name", name, onChange = null, onClick = { editing = "name" })
+            ValueRow(tr("Name"), name, onChange = null, onClick = { editing = "name" })
         }
         Spacer(Modifier.height(6.dp))
         LiveText(
-            "Ends at ${timeFmt.format(Date(startMs() + lengthMin * 60_000L))}. Your Start Early and Keep Recording After times are added." +
-                if (repeat != 0) " Records every week on these days until you stop it in Recordings." else "",
+            tr("Ends at {0}. Your Start Early and Keep Recording After times are added.", timeFmt.format(Date(startMs() + lengthMin * 60_000L))) +
+                if (repeat != 0) tr(" Records every week on these days until you stop it in Recordings.") else "",
             color = NuvioTheme.colors.TextSecondary, size = 13.sp, maxLines = 3
         )
         problem?.let {
@@ -210,8 +211,8 @@ internal fun ManualRecordingDialog(
                         problem = "That time has already passed. Pick a later day or time."
                     } else onSchedule(name, start, stop, emptySet())
                 }
-            }) { f -> LiveText("Schedule", color = focusedTextColor(f)) }
-            LiveFocusRow(onClick = onDismiss) { f -> LiveText("Cancel", color = focusedTextColor(f)) }
+            }) { f -> LiveText(tr("Schedule"), color = focusedTextColor(f)) }
+            LiveFocusRow(onClick = onDismiss) { f -> LiveText(tr("Cancel"), color = focusedTextColor(f)) }
             LiveFocusRow(modifier = Modifier.focusRequester(keywordButton), onClick = { enteringKeyword = true }) { focused ->
                 LiveText(stringResource(R.string.iptv_keyword_recording_dialog_title), color = focusedTextColor(focused))
             }
@@ -230,7 +231,7 @@ internal fun ManualRecordingDialog(
 
     when (editing) {
         "time" -> TextInputDialog(
-            title = "Start time",
+            title = tr("Start time"),
             initial = timeFmt.format(Date(startMs())),
             hint = if (use24h) "20:30" else "8:30 PM",
             confirmLabel = "Set",
@@ -242,7 +243,7 @@ internal fun ManualRecordingDialog(
             }
         )
         "name" -> TextInputDialog(
-            title = "Recording name",
+            title = tr("Recording name"),
             initial = customName ?: "",
             hint = defaultName,
             confirmLabel = "Set",
@@ -367,8 +368,8 @@ private fun RepeatDaysPicker(selected: Set<Int>, onToggle: (Int) -> Unit, onDone
     val first = remember { FocusRequester() }
     val names = remember { java.text.DateFormatSymbols.getInstance().weekdays }
     LiveDialog(onDismiss = onDone, width = 420.dp) {
-        LiveText("Repeat on", size = 20.sp, weight = FontWeight.Bold)
-        LiveText("OK ticks a day", color = NuvioTheme.colors.TextSecondary, size = 13.sp)
+        LiveText(tr("Repeat on"), size = 20.sp, weight = FontWeight.Bold)
+        LiveText(tr("OK ticks a day"), color = NuvioTheme.colors.TextSecondary, size = 13.sp)
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Monday first, Sunday last.
@@ -379,7 +380,7 @@ private fun RepeatDaysPicker(selected: Set<Int>, onToggle: (Int) -> Unit, onDone
                 ) { onToggle(d) }
             }
             Spacer(Modifier.height(6.dp))
-            MenuItem("Done", onClick = onDone)
+            MenuItem(tr("Done"), onClick = onDone)
         }
     }
     LaunchedEffect(Unit) { delay(60); runCatching { first.requestFocus() } }
@@ -449,16 +450,16 @@ internal fun ManualRecordingChannelPicker(
 ) {
     val first = remember { FocusRequester() }
     LiveDialog(onDismiss = onDismiss, width = 520.dp) {
-        LiveText("New Recording", size = 20.sp, weight = FontWeight.Bold)
+        LiveText(tr("New Recording"), size = 20.sp, weight = FontWeight.Bold)
         LiveText(
-            "Your favorites and recent channels. For any other channel, long-press it in the guide and choose Schedule a Recording.",
+            tr("Your favorites and recent channels. For any other channel, long-press it in the guide and choose Schedule a Recording."),
             color = NuvioTheme.colors.TextSecondary, size = 13.sp, maxLines = 3
         )
         Spacer(Modifier.height(12.dp))
         if (channels.isEmpty()) {
-            LiveText("No favorites or recent channels yet.", color = NuvioTheme.colors.TextSecondary)
+            LiveText(tr("No favorites or recent channels yet."), color = NuvioTheme.colors.TextSecondary)
             Spacer(Modifier.height(8.dp))
-            MenuItem("Close", Modifier.focusRequester(first), onDismiss)
+            MenuItem(tr("Close"), Modifier.focusRequester(first), onDismiss)
         } else {
             LazyColumn(modifier = Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(channels, key = { it.key }) { ch ->

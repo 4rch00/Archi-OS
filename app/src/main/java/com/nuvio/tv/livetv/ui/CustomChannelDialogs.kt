@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.ui
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,7 +121,7 @@ fun AddToChannelDialog(
         LiveText(title, size = 18.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         LiveText(
-            if (movie != null) "Add this film to a 24/7 channel" else "Pick seasons to add",
+            if (movie != null) tr("Add this film to a 24/7 channel") else tr("Pick seasons to add"),
             size = 13.sp,
         )
         Spacer(Modifier.height(12.dp))
@@ -161,7 +162,7 @@ fun AddToChannelDialog(
             }
         }
         Spacer(Modifier.height(14.dp))
-        LiveText("Add to", size = 14.sp, weight = FontWeight.Bold)
+        LiveText(tr("Add to"), size = 14.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         LazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(max = 90.dp),
@@ -209,8 +210,8 @@ fun AddToChannelDialog(
                 )
             }
             LiveText(
-                if (shuffle) "Every episode once per pass, in a new order each pass."
-                else "Episodes play in the order shown, starting from centre now.",
+                if (shuffle) tr("Every episode once per pass, in a new order each pass.")
+                else tr("Episodes play in the order shown, starting from centre now."),
                 size = 12.sp,
             )
             Spacer(Modifier.height(6.dp))
@@ -228,9 +229,9 @@ fun AddToChannelDialog(
             }
             if (nameDialogVisible) {
                 TextInputDialog(
-                    title = "Channel name",
+                    title = tr("Channel name"),
                     initial = newName,
-                    hint = "Channel name",
+                    hint = tr("Channel name"),
                     confirmLabel = "OK",
                     onDismiss = { nameDialogVisible = false },
                     onConfirm = { value ->
@@ -254,13 +255,13 @@ fun AddToChannelDialog(
                 },
             ) { focused ->
                 LiveText(
-                    "Add · ${entries.size} items · ${formatMinutes(totalMinutes)}",
+                    tr("Add · {0} items · {1}", entries.size, formatMinutes(totalMinutes)),
                     color = focusedTextColor(focused),
                     size = 16.sp,
                 )
             }
             LiveFocusRow(onClick = onDismiss) { focused ->
-                LiveText("Cancel", color = focusedTextColor(focused), size = 16.sp)
+                LiveText(tr("Cancel"), color = focusedTextColor(focused), size = 16.sp)
             }
         }
     }
@@ -282,12 +283,12 @@ fun CatalogTitlePickerDialog(
         matches.take(60)
     }
     LiveDialog(onDismiss = onDismiss, width = 460.dp, pad = 14.dp) {
-        LiveText("Add a title", size = 18.sp, weight = FontWeight.Bold)
+        LiveText(tr("Add a title"), size = 18.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         LiveTextField(
             value = query,
             onValueChange = { query = it },
-            hint = "Search titles",
+            hint = tr("Search titles"),
             focusRequester = fieldFocus,
             onDone = {},
         )
@@ -330,7 +331,7 @@ fun EditCustomChannelDialog(
         .filter { it.first !in removedParents }
 
     LiveDialog(onDismiss = onDismiss, width = 460.dp, pad = 14.dp) {
-        LiveText("Edit channel", size = 18.sp, weight = FontWeight.Bold)
+        LiveText(tr("Edit channel"), size = 18.sp, weight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         LiveFocusRow(
             modifier = Modifier.fillMaxWidth().focusRequester(firstFocus),
@@ -350,9 +351,9 @@ fun EditCustomChannelDialog(
         }
         if (nameDialogVisible) {
             TextInputDialog(
-                title = "Channel name",
+                title = tr("Channel name"),
                 initial = name,
-                hint = "Channel name",
+                hint = tr("Channel name"),
                 confirmLabel = "OK",
                 onDismiss = { nameDialogVisible = false },
                 onConfirm = { value ->
@@ -372,7 +373,7 @@ fun EditCustomChannelDialog(
                     onClick = { removedParents = removedParents + parentId },
                 ) { focused ->
                     LiveText(
-                        "$title · $count items — Remove",
+                        tr("{0} · {1} items — Remove", title, count),
                         color = focusedTextColor(focused),
                         size = 16.sp,
                     )
@@ -381,13 +382,13 @@ fun EditCustomChannelDialog(
         }
         Spacer(Modifier.height(10.dp))
         LiveFocusRow(modifier = Modifier.fillMaxWidth(), onClick = onAddTitle) { focused ->
-            LiveText("+ Add a title…", color = focusedTextColor(focused), size = 16.sp)
+            LiveText(tr("+ Add a title…"), color = focusedTextColor(focused), size = 16.sp)
         }
-        LiveText("Saving restarts the channel from the beginning of the new lineup.", size = 12.sp)
+        LiveText(tr("Saving restarts the channel from the beginning of the new lineup."), size = 12.sp)
         if (onRemoveChannel != null) {
             Spacer(Modifier.height(10.dp))
             LiveFocusRow(modifier = Modifier.fillMaxWidth(), onClick = onRemoveChannel) { focused ->
-                LiveText("Remove this channel", color = focusedTextColor(focused), size = 16.sp)
+                LiveText(tr("Remove this channel"), color = focusedTextColor(focused), size = 16.sp)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -404,10 +405,10 @@ fun EditCustomChannelDialog(
                     )
                 },
             ) { focused ->
-                LiveText("Save", color = focusedTextColor(focused), size = 16.sp)
+                LiveText(tr("Save"), color = focusedTextColor(focused), size = 16.sp)
             }
             LiveFocusRow(onClick = onDismiss) { focused ->
-                LiveText("Cancel", color = focusedTextColor(focused), size = 16.sp)
+                LiveText(tr("Cancel"), color = focusedTextColor(focused), size = 16.sp)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -130,10 +131,10 @@ internal fun HubIdlePanel(
     Column(modifier) {
         if (ev == null) {
             Column(Modifier.fillMaxWidth().sportsFrame(false, accent = NuvioTheme.colors.Secondary).padding(16.dp)) {
-                LiveText("Pick a game to see it here", color = Color.White, size = 14.sp, weight = FontWeight.Bold)
+                LiveText(tr("Pick a game to see it here"), color = Color.White, size = 14.sp, weight = FontWeight.Bold)
                 LiveText(
-                    if (settings.tapOpensGameInfo) "Hold OK on a game to watch it here while you browse. OK opens its game stats."
-                    else "OK on a game to watch it here while you browse. Hold OK opens its game stats.",
+                    if (settings.tapOpensGameInfo) tr("Hold OK on a game to watch it here while you browse. OK opens its game stats.")
+                    else tr("OK on a game to watch it here while you browse. Hold OK opens its game stats."),
                     color = SportsLook.Dim, size = 11.sp,
                 )
             }
@@ -149,13 +150,13 @@ internal fun HubIdlePanel(
         Spacer(Modifier.height(6.dp))
         LiveText(
             when {
-                !hasChannels -> "No playlist yet: add one in Settings › Live TV › Playlists & Guides to watch games here"
-                ms.isEmpty() && ev.state == GameState.POST -> "Finished  ·  OK: results, highlights and replays"
-                ms.isEmpty() -> "Not found on your channels yet  ·  OK: game page"
-                ms.size == 1 -> if (settings.tapOpensGameInfo) "On ${ms[0].channel.name}  ·  Hold OK to watch it here  ·  OK: game stats"
-                    else "On ${ms[0].channel.name}  ·  OK to watch it here  ·  Hold OK: game stats"
-                else -> if (settings.tapOpensGameInfo) "On ${ms.size} of your channels  ·  Hold OK to watch it here  ·  OK: game stats"
-                    else "On ${ms.size} of your channels  ·  OK to watch it here  ·  Hold OK: game stats"
+                !hasChannels -> tr("No playlist yet: add one in Settings › Live TV › Playlists & Guides to watch games here")
+                ms.isEmpty() && ev.state == GameState.POST -> tr("Finished  ·  OK: results, highlights and replays")
+                ms.isEmpty() -> tr("Not found on your channels yet  ·  OK: game page")
+                ms.size == 1 -> if (settings.tapOpensGameInfo) tr("On {0}  ·  Hold OK to watch it here  ·  OK: game stats", ms[0].channel.name)
+                    else tr("On {0}  ·  OK to watch it here  ·  Hold OK: game stats", ms[0].channel.name)
+                else -> if (settings.tapOpensGameInfo) tr("On {0} of your channels  ·  Hold OK to watch it here  ·  OK: game stats", ms.size)
+                    else tr("On {0} of your channels  ·  OK to watch it here  ·  Hold OK: game stats", ms.size)
             },
             color = SportsLook.Dim, size = 11.sp, weight = FontWeight.Bold, maxLines = 1,
             modifier = Modifier.padding(start = 4.dp)
@@ -209,7 +210,7 @@ internal fun GameTablePanel(
 private fun ChannelsList(ev: SportsEvent, ms: List<ChannelMatch>, viewModel: SportsViewModel, now: Long, use24h: Boolean) {
     if (ms.isEmpty()) {
         LiveText(
-            if (ev.state == GameState.POST) "Finished  ·  OK: results, highlights and replays" else "Not found on your channels yet",
+            if (ev.state == GameState.POST) tr("Finished  ·  OK: results, highlights and replays") else tr("Not found on your channels yet"),
             color = SportsLook.Dim, size = 11.sp, modifier = Modifier.padding(start = 4.dp)
         )
         return
@@ -222,7 +223,7 @@ private fun ChannelsList(ev: SportsEvent, ms: List<ChannelMatch>, viewModel: Spo
         if (ev.state == GameState.POST || keys.isEmpty()) return@LaunchedEffect
         guideNow = runCatching { viewModel.repo.nowAndNext(keys).mapValues { it.value.first } }.getOrDefault(guideNow)
     }
-    LiveText("ON YOUR CHANNELS", color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+    LiveText(tr("ON YOUR CHANNELS"), color = SportsLook.Dim, size = 10.sp, weight = FontWeight.Black, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
     shown.forEach { m ->
         val line = if (ev.state == GameState.POST || m.channel.sourceId == SportsAddonSource.SOURCE_ID) null
         else guideLine(ev, m, guideNow[m.channel.key], clock, use24h)

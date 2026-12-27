@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.sports
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,7 +63,7 @@ internal object ChannelRegions {
 
     /** The short form, for the button on the game page. */
     fun shortName(code: String): String = when (code) {
-        "" -> "All regions"
+        "" -> tr("All regions")
         ENGLISH -> "English"
         "UK" -> "UK"
         "US" -> "USA"
@@ -174,7 +175,7 @@ internal fun RegionDialog(
 ) {
     val choices = remember(codes, current) { ChannelRegions.choicesFor(codes, current) }
     val selected = remember { FocusRequester() }
-    fun count(n: Int) = if (n == 1) "1 channel" else "$n channels"
+    fun count(n: Int) = if (n == 1) tr("1 channel") else "$n channels"
     SportsDialog(onDismiss = onDismiss, width = 520.dp) {
         LiveText(stringResource(R.string.iptv_sports_channels_from), color = Color.White, size = 20.sp, weight = FontWeight.Bold)
         LiveText(
@@ -192,7 +193,7 @@ internal fun RegionDialog(
             SportsMenuRow(
                 (if (code == current) "✓  " else "     ") + ChannelRegions.name(code),
                 if (code == current) Modifier.focusRequester(selected) else Modifier,
-                detail = if (n == 0) "None for this game" else count(n)
+                detail = if (n == 0) tr("None for this game") else count(n)
             ) { onPick(code) }
         }
     }

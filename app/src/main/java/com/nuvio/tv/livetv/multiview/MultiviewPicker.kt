@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.multiview
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -454,11 +455,11 @@ internal fun MultiviewChannelPicker(
         else -> "Channels"
     }
     val hint = when {
-        searching -> "OK: play in P${paneId + 1} · Back: close search"
-        sportsMode && optionsGame != null -> "OK: choose · Back: games"
-        sportsMode && streamsGame != null -> "OK: play this stream in P${paneId + 1} · Back: games"
-        sportsMode -> "OK: play in P${paneId + 1} · Hold OK: more options · Back: close"
-        else -> "OK: open or play in P${paneId + 1} · Left: fold · Back: close"
+        searching -> tr("OK: play in P{0} · Back: close search", paneId + 1)
+        sportsMode && optionsGame != null -> tr("OK: choose · Back: games")
+        sportsMode && streamsGame != null -> tr("OK: play this stream in P{0} · Back: games", paneId + 1)
+        sportsMode -> tr("OK: play in P{0} · Hold OK: more options · Back: close", paneId + 1)
+        else -> tr("OK: open or play in P{0} · Left: fold · Back: close", paneId + 1)
     }
 
     Dialog(
@@ -471,7 +472,7 @@ internal fun MultiviewChannelPicker(
                     .fillMaxHeight().padding(10.dp).width(PickerWidth).multiviewPanel(panelBackground)
             ) {
                 Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp)) {
-                    LiveText("Pane ${paneId + 1}", size = 10.sp, color = NuvioTheme.colors.TextSecondary)
+                    LiveText(tr("Pane {0}", paneId + 1), size = 10.sp, color = NuvioTheme.colors.TextSecondary)
                     LiveText(title, size = 17.sp, weight = FontWeight.SemiBold)
                 }
                 Column(
@@ -498,7 +499,7 @@ internal fun MultiviewChannelPicker(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         MultiviewChip(
-                            "Channels",
+                            tr("Channels"),
                             Modifier.weight(1f).then(if (!sportsMode) Modifier.focusRequester(tabFocus) else Modifier),
                             selected = !sportsMode, center = true
                         ) {
@@ -506,7 +507,7 @@ internal fun MultiviewChannelPicker(
                             onSportsMode(false)
                         }
                         MultiviewChip(
-                            "Sports",
+                            tr("Sports"),
                             Modifier.weight(1f).then(if (sportsMode) Modifier.focusRequester(tabFocus) else Modifier),
                             selected = sportsMode, icon = Icons.Default.SportsSoccer, center = true
                         ) {
@@ -527,12 +528,12 @@ internal fun MultiviewChannelPicker(
                         ) {
                             Box(Modifier.weight(1f)) {
                                 LiveTextField(
-                                    value = query, onValueChange = { query = it }, hint = "Search channels",
+                                    value = query, onValueChange = { query = it }, hint = tr("Search channels"),
                                     focusRequester = fieldFocus,
                                     onDone = { if (results.isNotEmpty()) runCatching { listFocus.requestFocus() } }
                                 )
                             }
-                            MultiviewChip("Done", onClick = ::closeSearch)
+                            MultiviewChip(tr("Done"), onClick = ::closeSearch)
                         }
                         LaunchedEffect(Unit) { runCatching { fieldFocus.requestFocus() } }
                     } else if (showActions) {
@@ -550,20 +551,20 @@ internal fun MultiviewChannelPicker(
                         ) {
                             if (!sportsMode) {
                                 MultiviewChip(
-                                    "Search",
+                                    tr("Search"),
                                     Modifier.weight(1f).focusRequester(actionFocus),
                                     icon = Icons.Default.Search, center = true, onClick = ::openSearch
                                 )
                             }
                             if (hasChannel || failed) {
                                 MultiviewChip(
-                                    "Clear",
+                                    tr("Clear"),
                                     if (sportsMode) Modifier.focusRequester(actionFocus) else Modifier,
                                     icon = Icons.Default.Close, onClick = onClear
                                 )
                             }
-                            if (failed) MultiviewChip("Retry", icon = Icons.Default.Refresh, onClick = onRetry)
-                            if (onMakePrimary != null) MultiviewChip("Make primary", onClick = onMakePrimary)
+                            if (failed) MultiviewChip(tr("Retry"), icon = Icons.Default.Refresh, onClick = onRetry)
+                            if (onMakePrimary != null) MultiviewChip(tr("Make primary"), onClick = onMakePrimary)
                         }
                     }
                     if (filtersShown) {
@@ -709,16 +710,16 @@ internal fun MultiviewChannelPicker(
                 ) {
                     when {
                         sportsMode && optionsGame != null -> Column(Modifier.fillMaxSize().padding(vertical = 4.dp)) {
-                            PickerOptionRow("Change stream", "Pick another broadcast of this game", optionIndex == 0, hasFocus) {
+                            PickerOptionRow(tr("Change stream"), "Pick another broadcast of this game", optionIndex == 0, hasFocus) {
                                 optionsGame?.let { g -> optionsGame = null; openStreams(g) }
                             }
-                            PickerOptionRow("View in Sports hub", "Open the game's page; Back returns here", optionIndex == 1, hasFocus) {
+                            PickerOptionRow(tr("View in Sports hub"), "Open the game's page; Back returns here", optionIndex == 1, hasFocus) {
                                 optionsGame?.let(onGameInfo)
                             }
                         }
                         sportsMode && streamsGame != null -> {
                             if (streams.isEmpty()) {
-                                LiveText("No streams available for this game.", Modifier.padding(18.dp),
+                                LiveText(tr("No streams available for this game."), Modifier.padding(18.dp),
                                     color = NuvioTheme.colors.TextSecondary, maxLines = 3)
                             } else LazyColumn(state = streamState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
                                 itemsIndexed(streams, key = { _, m -> m.channel.key }) { i, match ->
@@ -737,12 +738,12 @@ internal fun MultiviewChannelPicker(
                             if (gameAt.isEmpty()) {
                                 Column(Modifier.padding(18.dp)) {
                                     if (loadingGames) {
-                                        LiveText("Loading games…", size = 15.sp, weight = FontWeight.SemiBold)
-                                        LiveText("Fetching today's games and finding their channels. The first time can take a moment.",
+                                        LiveText(tr("Loading games…"), size = 15.sp, weight = FontWeight.SemiBold)
+                                        LiveText(tr("Fetching today's games and finding their channels. The first time can take a moment."),
                                             size = 12.sp, color = NuvioTheme.colors.TextSecondary, maxLines = 4)
                                     } else {
-                                        LiveText("No live games available", size = 15.sp, weight = FontWeight.SemiBold)
-                                        LiveText("Your Sports games appear here when they are live or about to start.",
+                                        LiveText(tr("No live games available"), size = 15.sp, weight = FontWeight.SemiBold)
+                                        LiveText(tr("Your Sports games appear here when they are live or about to start."),
                                             size = 12.sp, color = NuvioTheme.colors.TextSecondary, maxLines = 3)
                                     }
                                 }
@@ -774,7 +775,7 @@ internal fun MultiviewChannelPicker(
                         }
                         searching -> {
                             if (results.isEmpty()) LiveText(
-                                if (optionsSource.isEmpty()) "No available channels. Add a playlist in Live TV settings." else "No matching channels.",
+                                if (optionsSource.isEmpty()) tr("No available channels. Add a playlist in Live TV settings.") else tr("No matching channels."),
                                 Modifier.padding(18.dp), color = NuvioTheme.colors.TextSecondary, maxLines = 3
                             ) else LazyColumn(state = searchState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
                                 itemsIndexed(results, key = { _, option -> option.key }) { i, option ->
@@ -793,7 +794,7 @@ internal fun MultiviewChannelPicker(
                             }
                         }
                         optionsSource.isEmpty() -> LiveText(
-                            "No available channels. Add a playlist in Live TV settings.",
+                            tr("No available channels. Add a playlist in Live TV settings."),
                             Modifier.padding(18.dp), color = NuvioTheme.colors.TextSecondary, maxLines = 3
                         )
                         else -> LazyColumn(state = treeState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -890,7 +891,7 @@ private fun PickerStreamRow(
             )
         }
         if (playing) com.nuvio.tv.livetv.sports.PlayingBadge(text = "PLAYING")
-        else if (best) SportsBadge("BEST MATCH", MultiviewNeutralTag, NuvioTheme.colors.TextPrimary)
+        else if (best) SportsBadge(tr("BEST MATCH"), MultiviewNeutralTag, NuvioTheme.colors.TextPrimary)
     }
 }
 
@@ -927,14 +928,14 @@ private fun PickerChannelRow(
         Column(Modifier.weight(1f)) {
             LiveText(option.title, color = colors.text, size = 15.sp, marquee = selected && active)
             LiveText(
-                show?.title ?: "No program information",
+                show?.title ?: tr("No program information"),
                 color = if (show == null) NuvioTheme.colors.TextTertiary else accent,
                 size = 12.sp, marquee = selected && active
             )
             if (show != null) MultiviewProgress(show.progress(now), Modifier.padding(top = 3.dp))
         }
         when {
-            playingHere -> Icon(Icons.Default.PlayArrow, contentDescription = "Playing here", tint = accent, modifier = Modifier.size(20.dp))
+            playingHere -> Icon(Icons.Default.PlayArrow, contentDescription = tr("Playing here"), tint = accent, modifier = Modifier.size(20.dp))
             otherPane != null -> SportsBadge("P${otherPane + 1}", MultiviewNeutralTag, NuvioTheme.colors.TextPrimary)
         }
     }
@@ -1004,7 +1005,7 @@ internal fun MultiviewLayoutPicker(
             ) {
                 Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp)) {
                     LiveText("MULTIVIEW", size = 10.sp, color = NuvioTheme.colors.TextSecondary)
-                    LiveText("Layout", size = 17.sp, weight = FontWeight.SemiBold)
+                    LiveText(tr("Layout"), size = 17.sp, weight = FontWeight.SemiBold)
                 }
                 Box(
                     Modifier.weight(1f).fillMaxWidth()
@@ -1052,7 +1053,7 @@ internal fun MultiviewLayoutPicker(
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
-                    LiveText("OK: apply · Back: close", size = 10.sp, color = NuvioTheme.colors.TextSecondary)
+                    LiveText(tr("OK: apply · Back: close"), size = 10.sp, color = NuvioTheme.colors.TextSecondary)
                 }
             }
         }

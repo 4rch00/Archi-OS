@@ -454,11 +454,17 @@ internal fun alike(a: String, b: String): Boolean {
     if (x == y) return x.isNotEmpty()
     val allowed = when (maxOf(x.length, y.length)) { in 0..4 -> 0; in 5..9 -> 1; else -> 2 }
     if (kotlin.math.abs(x.length - y.length) > allowed) return false
+    var before = IntArray(0)
     var row = IntArray(y.length + 1) { it }
     for (i in 1..x.length) {
         val next = IntArray(y.length + 1)
         next[0] = i
-        for (j in 1..y.length) next[j] = minOf(row[j] + 1, next[j - 1] + 1, row[j - 1] + if (x[i - 1] == y[j - 1]) 0 else 1)
+        for (j in 1..y.length) {
+            next[j] = minOf(row[j] + 1, next[j - 1] + 1, row[j - 1] + if (x[i - 1] == y[j - 1]) 0 else 1)
+            // Two letters the wrong way round are one slip.
+            if (i > 1 && j > 1 && x[i - 1] == y[j - 2] && x[i - 2] == y[j - 1]) next[j] = minOf(next[j], before[j - 2] + 1)
+        }
+        before = row
         row = next
     }
     return row[y.length] <= allowed

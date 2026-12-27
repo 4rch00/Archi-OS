@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.reminders
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -99,7 +100,7 @@ fun LiveTvReminderHost(navController: NavController) {
     LiveDialog(onDismiss = { finish() }, width = 460.dp) {
         val now = System.currentTimeMillis()
         LiveText(
-            if (now < r.startMs) "Starting in a minute" else "Starting now",
+            if (now < r.startMs) tr("Starting in a minute") else tr("Starting now"),
             color = NuvioTheme.colors.Secondary, size = 13.sp, weight = FontWeight.SemiBold
         )
         LiveText(r.title, size = 22.sp, weight = FontWeight.Bold, maxLines = 2)
@@ -109,7 +110,7 @@ fun LiveTvReminderHost(navController: NavController) {
         )
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MenuItem("Watch", Modifier.focusRequester(first)) {
+            MenuItem(tr("Watch"), Modifier.focusRequester(first)) {
                 val channel = entry.liveTvRepository().channels.value.firstOrNull { it.key == r.channelKey }
                 finish()
                 if (channel != null) {
@@ -122,7 +123,7 @@ fun LiveTvReminderHost(navController: NavController) {
                     navController.navigate(Screen.LiveTvPlayer.route) { launchSingleTop = true }
                 }
             }
-            MenuItem("Dismiss") { finish() }
+            MenuItem(tr("Dismiss")) { finish() }
         }
     }
     LaunchedEffect(r) { delay(80); runCatching { first.requestFocus() } }

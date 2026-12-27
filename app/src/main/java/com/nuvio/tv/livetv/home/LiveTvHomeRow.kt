@@ -1,5 +1,6 @@
 package com.nuvio.tv.livetv.home
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
@@ -531,7 +532,7 @@ private fun HomeCard(
             }
             if (!compact && showNext && next != null) {
                 LiveText(
-                    "Next: ${formatClock(next.startMs, use24h)} ${next.title}",
+                    tr("Next: {0} {1}", formatClock(next.startMs, use24h), next.title),
                     color = NuvioTheme.colors.TextSecondary,
                     size = 12.sp,
                     marquee = focused
