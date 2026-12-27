@@ -464,7 +464,7 @@ private fun LiveTvGuideScreenBody(
     var lastHeldLeftAt by remember { mutableStateOf(0L) }
     // "Browse by channel name": the highlight is on the channel name itself (OK plays it,
     // Right steps into its shows, Left opens the groups).
-    var nameFocus by remember { mutableStateOf(false) }
+    var nameFocus by remember { mutableStateOf(viewModel.settings.value.browseByChannelName) }
     var focusGroupsOnOpen by remember { mutableStateOf(false) }
     // Manage visibility (TiviMate style): every channel in the group, hidden ones included.
     var visibilityMode by remember { mutableStateOf(false) }

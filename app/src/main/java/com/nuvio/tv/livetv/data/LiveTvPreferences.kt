@@ -308,7 +308,8 @@ class LiveTvPreferences @Inject constructor(
         val nameRemovals = stringPreferencesKey("name_removals")
         val cleanGroupNames = booleanPreferencesKey("clean_group_names")
         val developerTools = booleanPreferencesKey("developer_tools")
-        val browseByChannelName = booleanPreferencesKey("browse_by_channel_name")
+        // A new name: the old one was saved as off for everyone who ever changed any setting.
+        val browseByChannelName = booleanPreferencesKey("channel_names_first")
         val showPlaylistInInfo = booleanPreferencesKey("show_playlist_in_info")
         val showNowLine = booleanPreferencesKey("show_now_line")
         val audioPassthrough = booleanPreferencesKey("audio_passthrough")

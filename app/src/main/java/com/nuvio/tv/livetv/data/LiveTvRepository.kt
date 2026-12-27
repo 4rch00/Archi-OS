@@ -5425,14 +5425,17 @@ class LiveTvRepository @Inject constructor(
                     val real = m.placeholders * 10 < m.count * 8
                     // Higher is better; then more days ahead, then the guide's position.
                     val score = guideRank(real, idMatch, m.lastStop, read.order)
+                    // The UHD edition has a programme of its own, mostly pauses: no guide for the HD channel while it has another.
+                    val forUhd = if (isUhd(xmlId)) guideRank(false, idMatch, m.lastStop, read.order) else score
                     chans.forEach { c ->
                         if (!guideFor(read.target.fileId, c.sourceId)) return@forEach // switched off for its playlist
                         if (fallbackCountry != null && CountryGuides.countryOf(c.name, c.tvgId) != fallbackCountry) return@forEach
                         val cur = best[c.key]
                         val fallback = fallbackCountry != null
                         // A fill-in only takes a channel no ordinary guide has; otherwise the best score wins.
-                        val wins = cur == null || (!fallback && cur.fallback) || (fallback == cur.fallback && score > cur.score)
-                        if (wins) best[c.key] = Candidate(score, read.target.fileId, xmlId, fallback)
+                        val own = if (isUhd(c.name)) score else forUhd
+                        val wins = cur == null || (!fallback && cur.fallback) || (fallback == cur.fallback && own > cur.score)
+                        if (wins) best[c.key] = Candidate(own, read.target.fileId, xmlId, fallback)
                     }
                 }
                 read.idHits.forEach { (xmlId, chans) -> offer(xmlId, chans, idMatch = true) }
@@ -7306,7 +7309,8 @@ private const val MAX_DIRECT_BASE_KEYS = 1_024
         private val PLACEHOLDER_TITLES = Regex(
             """(programming|program|programme|no information|no info|no program information|no programme information|""" +
                 """to be announced|tba|tbd|n/?a|off air|no data|no epg|not available|information not available|""" +
-                """regular programming|scheduled programming|paid programming|coming soon|no program guide available)\.?"""
+                """regular programming|scheduled programming|paid programming|coming soon|no program guide available|""" +
+                """aktuell keine uhd.sendung.*|derzeit keine sendung.*|keine (programm)?informationen?( verfügbar)?|sendepause)\.?"""
         )
         /** A movie or episode in an M3U (by its link), not a live channel. */
         /** An Xtream channel, movie or episode link, with the login in it. */
@@ -7346,6 +7350,8 @@ private const val MAX_DIRECT_BASE_KEYS = 1_024
         private val GUIDE_AGENT_RETRY_CODES = setOf(401, 403, 404, 406, 451, 884)
 
         private val qualityTokens = Regex("""\b(fhd|uhd|hd|sd|4k|8k|hevc|h265|h264|1080p|720p|backup|raw)\b|\b(?:fhd|uhd|hd|sd)?\s?\d{2,3}\s?fps\b""")
+        private val uhdMark = Regex("""uhd|(?<!\d)4k""", RegexOption.IGNORE_CASE)
+        internal fun isUhd(name: String): Boolean = uhdMark.containsMatchIn(name)
         private val prefixToken = Regex("""^[a-z]{2,3}\s*[:|]\s*""")
         private val leadingSymbols = Regex("""^[^\p{L}\p{N}\[(|]+""")
         private val bracketed = Regex("""\[.*?]|\(.*?\)""")

@@ -835,7 +835,8 @@ internal fun formatRange(startMs: Long, stopMs: Long, use24h: Boolean): String =
 
 internal fun minutesLeftLabel(stopMs: Long, now: Long): String {
     val min = ((stopMs - now) / 60_000L).coerceAtLeast(0)
-    return if (min >= 60) "${min / 60}h ${min % 60}m left" else "${min}m left"
+    val time = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+    return if (Locale.getDefault().language == "de") "noch $time" else "$time left"
 }
 
 /**

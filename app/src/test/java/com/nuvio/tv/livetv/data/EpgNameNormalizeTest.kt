@@ -2,6 +2,8 @@ package com.nuvio.tv.livetv.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
@@ -47,5 +49,14 @@ class EpgNameNormalizeTest {
     fun `a word that merely starts like a frame rate is kept`() {
         // "fps" only counts as a frame rate when it follows a number.
         assertEquals("fpsone", norm("FPS One"))
+    }
+
+    @Test
+    fun `a uhd edition and its pauses are recognised`() {
+        assertTrue(LiveTvRepository.isUhd("RTLUHD.de"))
+        assertTrue(LiveTvRepository.isUhd("DE| RTL 4K"))
+        assertFalse(LiveTvRepository.isUhd("DE| RTL FHD"))
+        assertTrue(LiveTvRepository.isPlaceholderTitle("Aktuell keine UHD-Sendung im Programm"))
+        assertFalse(LiveTvRepository.isPlaceholderTitle("Punkt 12"))
     }
 }
