@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playlists">Playlists</string>
+    <string name="playlist_new">Neue Playlist</string>
+    <string name="playlist_name">Name</string>
+    <string name="playlist_create">Anlegen</string>
+    <string name="playlist_add">Zur Playlist</string>
+    <string name="playlist_which">In welche Playlists?</string>
+    <string name="playlist_done">Fertig</string>
+    <string name="playlist_empty">Noch keine Playlist</string>
+    <string name="playlist_empty_hint">Leg selbst eine an, oder lass das Zufallsrad eine für dich füllen.</string>
+    <string name="playlist_no_titles">Noch leer. Öffne einen Titel und tippe auf „Zur Playlist“.</string>
+    <string name="playlist_count">%1$d Titel</string>
+    <string name="playlist_next">Nächster Titel</string>
+    <string name="playlist_random">Zufälliger Titel</string>
+    <string name="playlist_edit">Bearbeiten</string>
+    <string name="playlist_edit_hint">Markiere einen oder mehrere Titel und verschiebe oder entferne sie dann.</string>
+    <string name="playlist_up">Nach oben</string>
+    <string name="playlist_down">Nach unten</string>
+    <string name="playlist_remove">Entfernen</string>
+    <string name="playlist_delete">Playlist löschen</string>
+    <string name="playlist_delete_sure">Wirklich löschen?</string>
+    <string name="wheel_title">Zufallsrad</string>
+    <string name="wheel_what">Was darf es sein?</string>
+    <string name="wheel_both">Beides</string>
+    <string name="wheel_films">Filme</string>
+    <string name="wheel_series">Serien</string>
+    <string name="wheel_from">Woher?</string>
+    <string name="wheel_library">Meine Bibliothek</string>
+    <string name="wheel_home">Startseite</string>
+    <string name="wheel_servers">Medienserver</string>
+    <string name="wheel_unseen">Nur, was ich noch nicht gesehen habe</string>
+    <string name="wheel_count">Wie viele: %1$d</string>
+    <string name="wheel_spin">Drehen</string>
+    <string name="wheel_again">Nochmal drehen</string>
+    <string name="wheel_save">Als Playlist speichern</string>
+    <string name="wheel_nothing">Da passt gerade nichts. Nimm eine andere Quelle oder erlaube schon gesehene Titel.</string>
+    <string name="wheel_less">Es passen nur %1$d Titel.</string>
+</resources>

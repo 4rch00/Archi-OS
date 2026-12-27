@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import com.nuvio.app.core.ui.graphiteBackdrop
+import com.nuvio.app.features.playlists.playlistsContent
 import com.nuvio.app.features.sports.EventPageData
 import com.nuvio.app.features.sports.EventPane
 import com.nuvio.app.features.sports.PinnedTeam
@@ -272,5 +273,19 @@ class LiveTvPreviewTest {
                 nextDay = java.time.LocalDate.of(2027, 1, 2), loading = false, hideScores = false, onOpen = {}, onCategories = {}, onSettings = {},
             )
         }
+    }
+
+    @Test
+    fun playlists() {
+        fun titles(vararg names: String) = names.map { com.nuvio.app.features.home.MetaPreview(id = it, type = "movie", name = it) }
+        val lists = listOf(
+            com.nuvio.app.features.playlists.Playlist("1", "Filmabend mit Freunden", titles("Red Harbour", "The Last Train", "Night Owls", "Green Valley", "Old Mill")),
+            com.nuvio.app.features.playlists.Playlist("2", "Für Regentage"),
+        )
+        draw("playlists", 1200, 760) {
+            androidx.compose.foundation.lazy.LazyColumn { playlistsContent(lists, emptySet(), emptySet(), {}, {}) }
+        }
+        draw("playlist-editor", 900, 700) { com.nuvio.app.features.playlists.PlaylistEditor(lists[0]) {} }
+        draw("wheel", 900, 700) { com.nuvio.app.features.playlists.WheelDialog({ false }) {} }
     }
 }

@@ -16,7 +16,7 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Add-ons und Plugins als schlanke Zeilen (PC, Handy)
 
 ## In Arbeit
-- [ ] Reihenfolge gemischt (Add-ons, Plugins, Jellyfin) und umbenennen. PC und Handy geschrieben, TV fehlt
+- [x] Reihenfolge gemischt (Add-ons, Plugins, Jellyfin) und umbenennen (PC, Handy, TV)
 
 ## Noch offen
 ### Quellen und Live TV
@@ -29,8 +29,9 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [ ] Seerr: Liste „Meine Wünsche“
 
 ### Filme und Bibliothek
-- [ ] Eigene Playlists: anlegen, „Zur Playlist“ bei jedem Titel, mehrere markieren und verschieben, alles oder zufällig abspielen, Startseite, pro Profil und teilbar
-- [ ] Filmabend: Zufallsrad für Film, Serie oder Doku, Abstimmung per QR, füllt auf Wunsch eine ganze Playlist mit einstellbarer Anzahl
+- [x] Eigene Playlists am PC und Handy: anlegen, „Zur Playlist“, mehrere markieren und verschieben, nächster oder zufälliger Titel, pro Profil, Zufallsrad füllt eine Liste
+- [ ] Playlists: am TV, auf der Startseite, von selbst weiterspielen, teilen
+- [ ] Filmabend: Zufallsrad für Film, Serie oder Doku, Abstimmung per QR
 - [ ] Bereich Dokus
 - [ ] Bibliothek neu: Bereiche, eigener Bereich für Sender, Sortieren, Filter
 - [ ] Jellyfin leichter zu finden, Curio am PC

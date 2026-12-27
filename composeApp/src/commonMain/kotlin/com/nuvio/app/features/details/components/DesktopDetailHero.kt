@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -360,6 +362,7 @@ fun DesktopDetailHero(
                 onPlayClick = onPlayClick,
                 onPlayLongClick = onPlayLongClick,
             )
+            com.nuvio.app.features.playlists.AddToPlaylistButton(meta.toLibraryItem(0L).toMetaPreview(), Modifier.padding(top = 6.dp))
             com.nuvio.app.features.seerr.SeerrRequest(meta.type, meta.id, Modifier.padding(top = 14.dp), meta.imdbId)
         }
 

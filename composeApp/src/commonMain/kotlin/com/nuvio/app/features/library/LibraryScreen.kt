@@ -93,6 +93,8 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.features.playlists.Playlists
+import com.nuvio.app.features.playlists.playlistsContent
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watched.WatchedRepository
@@ -155,6 +157,7 @@ fun LibraryScreen(
         ServerRepository.uiState
     }.collectAsStateWithLifecycle()
     val hasServers = serversUiState.connections.any { it.enabled }
+    val playlists by Playlists.all.collectAsStateWithLifecycle()
     var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
     val sourceMode = remember(sourceModeName, hasServers) {
         runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
@@ -430,6 +433,14 @@ fun LibraryScreen(
                     onBackToItems = { selectedCloudItemKey = null },
                     onRefresh = { CloudLibraryRepository.refresh() },
                     onConnectCloudClick = onConnectCloudClick,
+                )
+            } else if (sourceMode == LibraryViewMode.Playlists) {
+                playlistsContent(
+                    playlists = playlists,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    onOpen = onPreviewClick,
+                    onLongClick = onPreviewLongClick,
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(
@@ -766,6 +777,11 @@ private fun LibrarySourceSwitch(
             label = stringResource(Res.string.library_source_saved),
             selected = selectedMode == LibraryViewMode.Saved,
             onClick = { onModeSelected(LibraryViewMode.Saved) },
+        )
+        LibraryChip(
+            label = stringResource(Res.string.playlists),
+            selected = selectedMode == LibraryViewMode.Playlists,
+            onClick = { onModeSelected(LibraryViewMode.Playlists) },
         )
         LibraryChip(
             label = stringResource(Res.string.library_source_cloud),
@@ -1241,6 +1257,7 @@ private fun CloudLibrarySkeletonRow(
 
 private enum class LibraryViewMode {
     Saved,
+    Playlists,
     Cloud,
     Servers,
 }

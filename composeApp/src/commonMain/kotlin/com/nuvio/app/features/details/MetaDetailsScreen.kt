@@ -146,6 +146,7 @@ import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
 import com.nuvio.app.features.library.showTrackingMembershipRewriteFeedback
 import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
 import com.nuvio.app.features.shuffle.EpisodeShuffleSheet
@@ -2646,6 +2647,7 @@ private fun ConfiguredMetaSections(
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
                 )
+                com.nuvio.app.features.playlists.AddToPlaylistButton(meta.toLibraryItem(0L).toMetaPreview(), Modifier.padding(horizontal = horizontalScrollPadding))
                 com.nuvio.app.features.seerr.SeerrRequest(meta.type, meta.id, Modifier.padding(horizontal = horizontalScrollPadding, vertical = 8.dp), meta.imdbId)
             }
             MetaScreenSectionKey.OVERVIEW -> {
