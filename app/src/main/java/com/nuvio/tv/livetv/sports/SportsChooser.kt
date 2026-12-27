@@ -74,7 +74,16 @@ internal fun SportsChooser(sections: List<SportsChoices>, onDismiss: () -> Unit)
     val first = remember { FocusRequester() }
     // The one that is on now, else the very first.
     val start = remember { sections.flatMap { it.items }.let { all -> (all.firstOrNull { it.on && !it.stays } ?: all.firstOrNull())?.key } }
-    val list = rememberLazyListState()
+    // Opens where that one is, or it could not take the highlight.
+    val list = rememberLazyListState(remember {
+        var line = 0
+        sections.filter { it.items.isNotEmpty() }.forEach { section ->
+            val at = section.items.indexOfFirst { it.key == start }
+            if (at >= 0) return@remember if (line == 0 && at < 2 * COLUMNS) 0 else line + 1 + at / COLUMNS
+            line += 1 + (section.items.size + COLUMNS - 1) / COLUMNS
+        }
+        0
+    })
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             Column(Modifier.width(560.dp).fillMaxHeight().background(Color(0xF2131316)).padding(start = 28.dp, end = 28.dp, top = 26.dp)) {
