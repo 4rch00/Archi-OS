@@ -241,7 +241,10 @@ internal fun SettingsRailButton(
                 role = Role.Tab
                 this.selected = isSelected
             },
-        colors = settingsRowColors(filled = true),
+        colors = CardDefaults.colors(
+            containerColor = if (showSelected) NuvioTheme.colors.TextPrimary.copy(alpha = 0.08f) else Color.Transparent,
+            focusedContainerColor = NuvioTheme.colors.TextPrimary
+        ),
         border = settingsRowBorder(),
         shape = CardDefaults.shape(SettingsRowShape),
         scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
