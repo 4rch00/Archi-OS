@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,7 @@ internal fun EmbyMusicSetupDialog(
             }
             busy = false
             result.onSuccess { onDismiss() }
-                .onFailure { error = it.message ?: "Couldn't connect." }
+                .onFailure { error = it.message ?: tr("Couldn't connect.") }
         }
     }
 
@@ -74,10 +75,10 @@ internal fun EmbyMusicSetupDialog(
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Emby / Jellyfin music", color = MusicPalette.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Emby / Jellyfin music"), color = MusicPalette.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Signs in to your server and lists its folders and audio files. " +
-                    "Your password is used once and is not saved; only the access token is kept.",
+                tr("Signs in to your server and lists its folders and audio files. ") +
+                    tr("Your password is used once and is not saved; only the access token is kept."),
                 color = MusicPalette.textMuted,
                 fontSize = 12.sp
             )
@@ -99,7 +100,7 @@ internal fun EmbyMusicSetupDialog(
             }
 
             MusicTextField(
-                label = "Username",
+                label = tr("Username"),
                 value = username,
                 placeholder = "",
                 onValueChange = { username = it },
@@ -107,7 +108,7 @@ internal fun EmbyMusicSetupDialog(
                 onDone = { connect() },
             )
             MusicTextField(
-                label = "Password",
+                label = tr("Password"),
                 value = password,
                 placeholder = "",
                 onValueChange = { password = it },
@@ -127,10 +128,10 @@ internal fun EmbyMusicSetupDialog(
                     selected = true,
                     onClick = { connect() },
                 )
-                MusicChoicePill(label = "Cancel", selected = false, onClick = onDismiss)
+                MusicChoicePill(label = tr("Cancel"), selected = false, onClick = onDismiss)
                 if (initial.configured) {
                     MusicChoicePill(
-                        label = "Disconnect",
+                        label = tr("Disconnect"),
                         selected = false,
                         onClick = {
                             MusicEmby.disconnect(context)

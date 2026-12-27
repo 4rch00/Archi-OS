@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -461,7 +462,7 @@ private fun DetailHeader(
                             allDownloaded -> stringResource(R.string.music_p2_downloaded)
                             downloadActive -> {
                                 val percent = (downloadProgress * 100).roundToInt()
-                                if (percent > 0) "Downloading $percent%" else stringResource(R.string.music_p2_preparing)
+                                if (percent > 0) tr("Downloading {0}%", percent) else stringResource(R.string.music_p2_preparing)
                             }
                             downloadedCount > 0 -> stringResource(R.string.music_p2_download_rest)
                             else -> stringResource(R.string.music_p2_download_all)

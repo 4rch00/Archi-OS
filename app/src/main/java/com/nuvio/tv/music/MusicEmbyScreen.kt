@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +87,7 @@ internal fun MusicEmbyScreen(
         entries = emptyList()
         withContext(Dispatchers.IO) { MusicEmby.list(folderPath.lastOrNull()?.id) }.fold(
             onSuccess = { entries = it },
-            onFailure = { error = it.message ?: "Couldn't read this folder." },
+            onFailure = { error = it.message ?: tr("Couldn't read this folder.") },
         )
         loading = false
     }
@@ -124,14 +125,14 @@ internal fun MusicEmbyScreen(
                 ) {
                     androidx.compose.material3.Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Close",
+                        contentDescription = tr("Close"),
                         tint = MusicPalette.text,
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = folderPath.lastOrNull()?.name ?: "Emby music",
+                        text = folderPath.lastOrNull()?.name ?: tr("Emby music"),
                         color = MusicPalette.text,
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
@@ -139,17 +140,17 @@ internal fun MusicEmbyScreen(
                     Text(
                         text = when {
                             config.configured ->
-                                "Connected to ${config.server}" + if (config.isJellyfin) " (Jellyfin)" else " (Emby)"
-                            else -> "Not connected"
+                                tr("Connected to {0}", config.server) + if (config.isJellyfin) " (Jellyfin)" else " (Emby)"
+                            else -> tr("Not connected")
                         },
                         color = MusicPalette.textMuted,
                         fontSize = 12.sp,
                     )
                 }
                 if (!config.configured) {
-                    PillButton("Connect") { showSetup = true }
+                    PillButton(tr("Connect")) { showSetup = true }
                 } else if (folderPath.isEmpty()) {
-                    PillButton("Disconnect") {
+                    PillButton(tr("Disconnect")) {
                         MusicEmby.disconnect(context)
                         entries = emptyList()
                     }
@@ -160,7 +161,7 @@ internal fun MusicEmbyScreen(
 
             when {
                 !config.configured && !showSetup -> Unit
-                loading -> CenteredMessage("Reading this folder…")
+                loading -> CenteredMessage(tr("Reading this folder…"))
                 error != null -> Column(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
@@ -168,10 +169,10 @@ internal fun MusicEmbyScreen(
                 ) {
                     Text(error.orEmpty(), color = MusicPalette.error, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
-                    PillButton("Try again") { reload++ }
+                    PillButton(tr("Try again")) { reload++ }
                 }
                 visibleEntries.isEmpty() -> CenteredMessage(
-                    if (folderPath.isEmpty()) "No folders shared with this user." else "This folder is empty."
+                    if (folderPath.isEmpty()) tr("No folders shared with this user.") else tr("This folder is empty.")
                 )
                 else -> LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(4.dp),

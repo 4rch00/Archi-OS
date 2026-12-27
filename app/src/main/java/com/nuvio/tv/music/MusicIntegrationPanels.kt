@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -284,7 +285,7 @@ internal fun EmbySheetPanel(onOpenLibrary: () -> Unit) {
                                     password = ""
                                     editing = false
                                 },
-                                onFailure = { error = it.message ?: "Couldn't connect." }
+                                onFailure = { error = it.message ?: tr("Couldn't connect.") }
                             )
                         }
                     }

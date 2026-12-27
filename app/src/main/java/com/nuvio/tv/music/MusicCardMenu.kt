@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
@@ -65,11 +66,11 @@ internal fun MusicRelease.toShelfItem() = ShelfItem(
 )
 
 internal fun MusicRelatedArtist.toShelfItem() = ShelfItem(
-    title = name, subtitle = "Artist", thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId
+    title = name, subtitle = tr("Artist"), thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId
 )
 
 internal fun MusicAccountArtist.toShelfItem() = ShelfItem(
-    title = name, subtitle = "Artist", thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId
+    title = name, subtitle = tr("Artist"), thumbnailUrl = thumbnailUrl, videoId = null, browseId = browseId
 )
 
 internal fun MusicAccountPlaylist.toShelfItem() = ShelfItem(

@@ -1,5 +1,6 @@
 package com.nuvio.tv.music
 
+import com.nuvio.tv.core.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,7 @@ internal fun MusicGeminiCard(
                 )
                 SourcePill(
                     icon = Icons.Default.PlayArrow,
-                    label = if (state.enabled) "Suggestions on" else "Suggestions off",
+                    label = if (state.enabled) tr("Suggestions on") else tr("Suggestions off"),
                     primary = state.enabled,
                     onClick = { onSetEnabled(!state.enabled) },
                 )

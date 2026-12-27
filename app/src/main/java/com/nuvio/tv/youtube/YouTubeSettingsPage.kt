@@ -1,5 +1,6 @@
 package com.nuvio.tv.youtube
 
+import com.nuvio.tv.core.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,15 +79,15 @@ private class SetRow(
 private class SetCategory(val name: String, val icon: ImageVector, val sub: String)
 
 private val Categories = listOf(
-    SetCategory("Appearance", Icons.Default.Palette, "Color theme and AMOLED come from Nuvio Appearance and apply here. These are only for OneTube."),
-    SetCategory("Home rows", Icons.Default.Home, "Choose which rows Home shows."),
-    SetCategory("Tabs", Icons.Default.Tab, "The strip at the top. Turning one off hides it everywhere."),
-    SetCategory("Feeds", Icons.Default.Tune, "What appears in the rows and grids."),
-    SetCategory("Playback", Icons.Default.PlayArrow, "How videos start and play."),
-    SetCategory("SponsorBlock", Icons.Default.Shield, "Skips the parts people have marked as sponsors, intros and reminders."),
-    SetCategory("Player controls", Icons.Default.Dashboard, "Choose which buttons the player shows."),
-    SetCategory("Live chat", Icons.Default.Forum, "The chat shown over live videos. OK steps to the next choice."),
-    SetCategory("Account", Icons.Default.Person, "Who is signed in to OneTube.")
+    SetCategory(tr("Appearance"), Icons.Default.Palette, tr("Color theme and AMOLED come from Nuvio Appearance and apply here. These are only for OneTube.")),
+    SetCategory(tr("Home rows"), Icons.Default.Home, tr("Choose which rows Home shows.")),
+    SetCategory(tr("Tabs"), Icons.Default.Tab, tr("The strip at the top. Turning one off hides it everywhere.")),
+    SetCategory("Feeds", Icons.Default.Tune, tr("What appears in the rows and grids.")),
+    SetCategory(tr("Playback"), Icons.Default.PlayArrow, tr("How videos start and play.")),
+    SetCategory("SponsorBlock", Icons.Default.Shield, tr("Skips the parts people have marked as sponsors, intros and reminders.")),
+    SetCategory(tr("Player controls"), Icons.Default.Dashboard, tr("Choose which buttons the player shows.")),
+    SetCategory(tr("Live chat"), Icons.Default.Forum, tr("The chat shown over live videos. OK steps to the next choice.")),
+    SetCategory(tr("Account"), Icons.Default.Person, tr("Who is signed in to OneTube."))
 )
 
 /** A short list of regions to step through; the full list stays in Nuvio's own Settings. */
@@ -308,19 +309,19 @@ private fun settingsRows(
         0 -> {
             val columns = YouTubeSettings.posterColumns(context)
             listOf(
-                toggle("Stage header on Home", "The large title and preview that follow your focus. Off gives plain rows.", YouTubeSettings.homeStage(context)) {
+                toggle(tr("Stage header on Home"), tr("The large title and preview that follow your focus. Off gives plain rows."), YouTubeSettings.homeStage(context)) {
                     YouTubeSettings.setHomeStage(context, it)
                 },
-                toggle("Video previews", "The picture plays while a video is in focus.", YouTubeSettings.videoPreviews(context)) {
+                toggle(tr("Video previews"), tr("The picture plays while a video is in focus."), YouTubeSettings.videoPreviews(context)) {
                     YouTubeSettings.setVideoPreviews(context, it)
                 },
-                choice("Videos per row", "In grids. Rows keep their own size.", "$columns") {
+                choice(tr("Videos per row"), tr("In grids. Rows keep their own size."), "$columns") {
                     YouTubeSettings.setPosterColumns(context, if (columns >= 5) 3 else columns + 1)
                 },
-                toggle("Show clock", "In the top bar.", YouTubeSettings.showClock(context)) {
+                toggle(tr("Show clock"), tr("In the top bar."), YouTubeSettings.showClock(context)) {
                     YouTubeSettings.setShowClock(context, it)
                 },
-                toggle("Continue watching on Nuvio Home", "Also show OneTube videos you started in their own row on Nuvio Home.", YouTubeSettings.continueWatchingOnHome(context)) {
+                toggle(tr("Continue watching on Nuvio Home"), tr("Also show OneTube videos you started in their own row on Nuvio Home."), YouTubeSettings.continueWatchingOnHome(context)) {
                     YouTubeSettings.setContinueWatchingOnHome(context, it)
                 }
             )
@@ -336,20 +337,20 @@ private fun settingsRows(
             val order = YouTubeSettings.tabOrder(context)
             val shownCount = order.count { it.name !in hiddenTabs }
             listOf(
-                toggle("Open on the last tab", "Off: the page always opens on the first tab.", YouTubeSettings.rememberLastTab(context)) {
+                toggle(tr("Open on the last tab"), tr("Off: the page always opens on the first tab."), YouTubeSettings.rememberLastTab(context)) {
                     YouTubeSettings.setRememberLastTab(context, it)
                 },
-                toggle("Refresh a tab when you return to it", "If it has gone stale, after an hour.", YouTubeSettings.autoRefreshTabs(context)) {
+                toggle(tr("Refresh a tab when you return to it"), tr("If it has gone stale, after an hour."), YouTubeSettings.autoRefreshTabs(context)) {
                     YouTubeSettings.setAutoRefreshTabs(context, it)
                 },
-                toggle("Switch tabs as you move", "Moving the remote onto a tab selects it without pressing OK.", YouTubeSettings.switchTabsOnFocus(context)) {
+                toggle(tr("Switch tabs as you move"), tr("Moving the remote onto a tab selects it without pressing OK."), YouTubeSettings.switchTabsOnFocus(context)) {
                     YouTubeSettings.setSwitchTabsOnFocus(context, it)
                 }
             ) + order.map { tab ->
                 val shown = tab.name !in hiddenTabs
                 SetRow(
                     context.getString(tab.titleRes),
-                    if (tab.needsSignIn) "Needs sign-in" else "",
+                    if (tab.needsSignIn) tr("Needs sign-in") else "",
                     RowKind.TOGGLE,
                     on = shown,
                     run = {
@@ -365,30 +366,30 @@ private fun settingsRows(
             val blocked = YouTubeSettings.hiddenChannels(context)
             val words = YouTubeSettings.hiddenKeywords(context)
             listOf(
-                toggle("Hide Shorts", "Removes the tab, the Home row and Shorts in channels.", YouTubeSettings.hideShorts(context)) {
+                toggle(tr("Hide Shorts"), tr("Removes the tab, the Home row and Shorts in channels."), YouTubeSettings.hideShorts(context)) {
                     YouTubeSettings.setHideShorts(context, it)
                 },
-                toggle("Hide watched videos", "Anything you have seen most of.", YouTubeSettings.hideWatched(context)) {
+                toggle(tr("Hide watched videos"), tr("Anything you have seen most of."), YouTubeSettings.hideWatched(context)) {
                     YouTubeSettings.setHideWatched(context, it)
                 },
-                toggle("Hide upcoming premieres", "Premieres and streams that have not started yet.", YouTubeSettings.hideUpcoming(context)) {
+                toggle(tr("Hide upcoming premieres"), tr("Premieres and streams that have not started yet."), YouTubeSettings.hideUpcoming(context)) {
                     YouTubeSettings.setHideUpcoming(context, it)
                 },
-                toggle("DeArrow titles", "Replaces clickbait titles with plain descriptions.", YouTubeSettings.deArrowTitles(context)) {
+                toggle(tr("DeArrow titles"), tr("Replaces clickbait titles with plain descriptions."), YouTubeSettings.deArrowTitles(context)) {
                     YouTubeSettings.setDeArrowTitles(context, it)
                 },
-                toggle("DeArrow thumbnails", "Pictures picked from the video itself.", YouTubeSettings.deArrowThumbnails(context)) {
+                toggle(tr("DeArrow thumbnails"), tr("Pictures picked from the video itself."), YouTubeSettings.deArrowThumbnails(context)) {
                     YouTubeSettings.setDeArrowThumbnails(context, it)
                 },
-                choice("Content region", "Sets what is trending in News and Live. More regions are in Nuvio Settings.", regionName(region)) {
+                choice(tr("Content region"), tr("Sets what is trending in News and Live. More regions are in Nuvio Settings."), regionName(region)) {
                     val cycle = if (region in RegionCycle) RegionCycle else RegionCycle + region
                     val to = next(cycle, region)
                     YouTubeSettings.setContentRegion(context, to)
                     YouTubeContentRegion.apply(context)
                 },
                 SetRow(
-                    "Hidden channels",
-                    if (blocked.isEmpty()) "None hidden." else "OK brings them all back.",
+                    tr("Hidden channels"),
+                    if (blocked.isEmpty()) tr("None hidden.") else tr("OK brings them all back."),
                     RowKind.ACTION,
                     value = "${blocked.size}",
                     run = {
@@ -397,8 +398,8 @@ private fun settingsRows(
                     }
                 ),
                 SetRow(
-                    "Hidden words",
-                    if (words.isEmpty()) "None. Add words in Nuvio Settings." else "OK stops hiding all of them.",
+                    tr("Hidden words"),
+                    if (words.isEmpty()) tr("None. Add words in Nuvio Settings.") else tr("OK stops hiding all of them."),
                     RowKind.ACTION,
                     value = "${words.size}",
                     run = {
@@ -414,39 +415,39 @@ private fun settingsRows(
             val quality = YouTubeSettings.preferredHeight(context)
             val offset = YouTubeSettings.volumeOffsetDb(context)
             listOf(
-                toggle("Autoplay next video", "When a video ends, play a related video or the next one in the list.", YouTubeSettings.autoplayNext(context)) {
+                toggle(tr("Autoplay next video"), tr("When a video ends, play a related video or the next one in the list."), YouTubeSettings.autoplayNext(context)) {
                     YouTubeSettings.setAutoplayNext(context, it)
                 },
-                toggle("Autoplay in row order", "Play the next video to the right in the same row, instead of a related one. Needs Autoplay next video.", YouTubeSettings.autoplayRowOrder(context)) {
+                toggle(tr("Autoplay in row order"), tr("Play the next video to the right in the same row, instead of a related one. Needs Autoplay next video."), YouTubeSettings.autoplayRowOrder(context)) {
                     YouTubeSettings.setAutoplayRowOrder(context, it)
                 },
-                choice("Default quality", "The size to start at. You can still change it in the player.", YouTubeSettings.qualityLabel(quality)) {
+                choice(tr("Default quality"), tr("The size to start at. You can still change it in the player."), YouTubeSettings.qualityLabel(quality)) {
                     val to = next(YouTubeSettings.qualityCycle(context), quality)
                     YouTubeSettings.setPreferredHeight(context, to)
                     YouTubeSettings.onUserSelectedQuality(context, to)
                     if (compat != "off" && YouTubeSettings.compatibilityMode(context) == "off") {
-                        Toast.makeText(context, "Compatibility mode off for higher quality", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("Compatibility mode off for higher quality"), Toast.LENGTH_SHORT).show()
                     }
                 },
-                choice("Video format", "Auto prefers VP9, then H.264. Pick H.264 if video stutters.", YouTubeSettings.codecLabel(codec)) {
+                choice(tr("Video format"), tr("Auto prefers VP9, then H.264. Pick H.264 if video stutters."), YouTubeSettings.codecLabel(codec)) {
                     val to = next(YouTubeSettings.codecChoices, codec)
                     YouTubeSettings.setCodecPreference(context, to)
                     YouTubeSettings.onUserSelectedCodec(context, to)
                 },
-                choice("Compatibility mode", YouTubeSettings.compatibilityDescription(context, compat), YouTubeSettings.compatibilityLabel(context, compat)) {
+                choice(tr("Compatibility mode"), YouTubeSettings.compatibilityDescription(context, compat), YouTubeSettings.compatibilityLabel(context, compat)) {
                     YouTubeSettings.setCompatibilityMode(context, when (compat) {
                         "auto" -> "on"
                         "on" -> "off"
                         else -> "auto"
                     })
                 },
-                toggle("Turn on subtitles automatically", "Start with your preferred subtitles when there are some.", YouTubeSettings.autoSubtitles(context)) {
+                toggle(tr("Turn on subtitles automatically"), tr("Start with your preferred subtitles when there are some."), YouTubeSettings.autoSubtitles(context)) {
                     YouTubeSettings.setAutoSubtitles(context, it)
                 },
-                toggle("Preview pictures when you seek", "A thumbnail above the seek bar while you scrub.", YouTubeSettings.seekPreviewEnabled(context)) {
+                toggle(tr("Preview pictures when you seek"), tr("A thumbnail above the seek bar while you scrub."), YouTubeSettings.seekPreviewEnabled(context)) {
                     YouTubeSettings.setSeekPreviewEnabled(context, it)
                 },
-                choice("Volume offset", "Makes OneTube quieter or louder than the other sections.", YouTubeSettings.volumeOffsetLabel(offset)) {
+                choice(tr("Volume offset"), tr("Makes OneTube quieter or louder than the other sections."), YouTubeSettings.volumeOffsetLabel(offset)) {
                     YouTubeSettings.setVolumeOffsetDb(context, next(YouTubeSettings.volumeOffsetChoices, offset))
                 }
             )
@@ -455,18 +456,18 @@ private fun settingsRows(
             val on = YouTubeSettings.sponsorBlockEnabled(context)
             val categories = YouTubeSettings.sponsorCategoriesOn(context)
             buildList {
-                add(toggle("Skip marked segments", "Jumps past them and shows what was skipped.", on) {
+                add(toggle(tr("Skip marked segments"), tr("Jumps past them and shows what was skipped."), on) {
                     YouTubeSettings.setSponsorBlockEnabled(context, it)
                 })
                 if (on) {
-                    add(toggle("Ask before skipping", "A card shows when a marked part starts; OK skips it.", YouTubeSettings.sponsorAsk(context)) {
+                    add(toggle(tr("Ask before skipping"), tr("A card shows when a marked part starts; OK skips it."), YouTubeSettings.sponsorAsk(context)) {
                         YouTubeSettings.setSponsorAsk(context, it)
                     })
-                    add(toggle("Tell me when something is skipped", "A short message such as Skipped: Sponsor.", YouTubeSettings.sponsorNotice(context)) {
+                    add(toggle(tr("Tell me when something is skipped"), tr("A short message such as Skipped: Sponsor."), YouTubeSettings.sponsorNotice(context)) {
                         YouTubeSettings.setSponsorNotice(context, it)
                     })
                     YouTubeSettings.sponsorCategories.forEach { (key, label) ->
-                        add(toggle(label, "Skip automatically", key in categories) {
+                        add(toggle(label, tr("Skip automatically"), key in categories) {
                             YouTubeSettings.setSponsorCategory(context, key, it)
                         })
                     }
@@ -493,10 +494,10 @@ private fun settingsRows(
                 choice("Size", "", chatSizeLabel(appearance.size)) {
                     update(appearance.copy(size = nextSize(appearance.size)))
                 },
-                choice("Text colour", "", chatColorLabel(appearance.textColor)) {
+                choice(tr("Text colour"), "", chatColorLabel(appearance.textColor)) {
                     update(appearance.copy(textColor = nextColor(appearance.textColor)))
                 },
-                choice("Name colour", "", chatColorLabel(appearance.nameColor)) {
+                choice(tr("Name colour"), "", chatColorLabel(appearance.nameColor)) {
                     update(appearance.copy(nameColor = nextColor(appearance.nameColor)))
                 },
                 choice("Background", "", "${appearance.backgroundOpacity}%") {
@@ -505,8 +506,8 @@ private fun settingsRows(
             )
         }
         else -> listOf(
-            SetRow("Accounts", "Switch or add an account, or sign out.", RowKind.ACTION, run = onAccounts),
-            SetRow("More in Nuvio Settings", "Type hidden words, change the tab order, pick any region.", RowKind.ACTION, run = onNuvioSettings)
+            SetRow(tr("Accounts"), tr("Switch or add an account, or sign out."), RowKind.ACTION, run = onAccounts),
+            SetRow(tr("More in Nuvio Settings"), tr("Type hidden words, change the tab order, pick any region."), RowKind.ACTION, run = onNuvioSettings)
         )
     }
 }
