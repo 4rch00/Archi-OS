@@ -131,7 +131,7 @@ class SportsFindGameChannelsTest {
     }
 
     private fun bundesliga(home: String, away: String): SportsEvent {
-        fun side(name: String, isHome: Boolean) = Side(TeamInfo("soccer/ger.1", name, name, name, name.take(3), name, null, null, null), null, null, false, isHome)
+        fun side(name: String, isHome: Boolean) = Side(TeamInfo("soccer/ger.1", name, name, name, name.substringAfterLast(' ').take(3).uppercase(), name, null, null, null), null, null, false, isHome)
         return card.copy(id = "bl", leagueId = "soccer/ger.1", title = "$away at $home", away = side(away, false), home = side(home, true))
     }
 
