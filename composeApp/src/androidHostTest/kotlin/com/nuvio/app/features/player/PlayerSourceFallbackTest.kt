@@ -103,16 +103,8 @@ class PlayerSourceFallbackTest {
     }
 
     @Test
-    fun sourcePickedByTheUserNeverFallsBack() {
-        assertFalse(runtime(autoSelected = false).tryFallbackToNextSourceAfterError("failed"))
-    }
-
-    @Test
-    fun engineSwitchOnErrorExcludesTheFallback() {
-        val runtime = runtime()
-        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(autoSwitchPlaybackEngineOnError = true)
-
-        assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
+    fun sourcePickedByTheUserMayTakeItsTime() {
+        assertFalse(runtime(autoSelected = false).tryFallbackToNextSourceAfterError("too slow", tooSlow = true))
     }
 
     @Test
@@ -124,11 +116,15 @@ class PlayerSourceFallbackTest {
     }
 
     @Test
-    fun manualSourceSelectionModeNeverFallsBack() {
-        val runtime = runtime()
-        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL)
+    fun afterASourcePickedByHandComesOneOfTheSameResolution() {
+        val manual = settings().copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL)
+        fun stream(name: String, url: String) = StreamItem(name = name, url = url, addonName = "Test", addonId = "test")
+        val uhd = stream("Film 2160p", "https://example.com/uhd.mkv")
+        val hd = stream("Film 1080p", "https://example.com/hd.mkv")
+        val next = nextSourceFallbackCandidate(listOf(uhd, hd), manual, emptySet(), likeResolution = 1080)
 
-        assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
+        assertEquals("Film 1080p", next?.name)
+        assertEquals(2160, stream("Film 4K", "https://example.com/4k.mkv").resolutionInText())
     }
 
     private fun settings() = PlayerSettingsUiState(
@@ -143,12 +139,14 @@ class PlayerSourceFallbackTest {
         settings: PlayerSettingsUiState,
         triedKeys: Set<String>,
         failedInfoHash: String? = null,
+        likeResolution: Int? = null,
     ) = nextSourceFallbackCandidate(
         streams = streams,
         settings = settings,
         triedKeys = triedKeys,
         failedAddonId = "test",
         failedInfoHash = failedInfoHash,
+        likeResolution = likeResolution,
         installedAddonNames = setOf("Test"),
         debridEnabled = false,
         activeResolverProviderId = null,

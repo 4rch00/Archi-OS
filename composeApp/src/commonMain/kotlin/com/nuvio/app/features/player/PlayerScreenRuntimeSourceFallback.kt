@@ -1,16 +1,20 @@
 package com.nuvio.app.features.player
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.isIos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_source_failed_next_one
+import org.jetbrains.compose.resources.getString
 
 private const val SOURCE_FALLBACK_POLL_COUNT = 30
 private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
@@ -62,26 +66,30 @@ internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?)
 }
 
 /**
- * When the auto-selected source fails before playback starts, quietly plays the next source that
- * auto source selection would pick, up to the configured number of further sources. It never
- * applies to a source the user picked, and it excludes the engine switch on error.
+ * When a source fails before playback starts, plays the next best one, up to the configured number
+ * of further sources. For a source the user picked, the next one has the same resolution where
+ * there is one, the user is told, and being slow ([tooSlow]) is no reason: they chose it, so it
+ * may take its time.
  *
  * Returns `true` when a fallback was started and the error must not be shown yet.
  */
-internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
+internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?, tooSlow: Boolean = false): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
-    if (!settings.streamAutoPlayFallbackActive) return false
-    if (!isIos && settings.autoSwitchPlaybackEngineOnError) return false
+    if (!settings.sourceFallbackEnabled) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
+    if (failedUrl.isBlank()) return false
+    val ownChoice = failedUrl != autoSelectedSourceUrl
+    // Downloads and trailers have no list of other sources to go on with.
+    if (ownChoice && (tooSlow || !failedUrl.startsWith("http") || activeProviderAddonId.isNullOrBlank())) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
     val videoId = activeVideoId ?: return false
 
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
     val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
     val failedAddonId = activeProviderAddonId
+    val failedResolution = activeStream?.resolutionInText()
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
     errorMessage = null
@@ -104,6 +112,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     triedKeys = sourceFallbackTriedKeys,
                     failedAddonId = failedAddonId,
                     failedInfoHash = failedInfoHash,
+                    likeResolution = failedResolution,
                 )
                 if (next == null) {
                     val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
@@ -128,6 +137,9 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 }
                 log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
                 playReplacementSource(playable, url, videoId)
+                // From here on the sources are picked for the user, by the same rules.
+                autoSelectedSourceUrl = url
+                if (ownChoice) NuvioToastController.show(getString(Res.string.player_source_failed_next_one, playable.addonName))
                 return@launch
             }
         } finally {
@@ -151,6 +163,7 @@ internal fun nextSourceFallbackCandidate(
     triedKeys: Set<String>,
     failedAddonId: String?,
     failedInfoHash: String?,
+    likeResolution: Int? = null,
     installedAddonNames: Set<String> = AddonRepository.uiState.value.addons.enabledAddons().map { it.displayTitle }.toSet(),
     debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
     activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
@@ -161,9 +174,10 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
-    return StreamAutoPlaySelector.evaluateAutoPlayStream(
-        streams = untried,
-        mode = settings.streamAutoPlayMode,
+    fun best(from: List<StreamItem>): StreamItem? = StreamAutoPlaySelector.evaluateAutoPlayStream(
+        streams = from,
+        // Picking by hand has no rule of its own: the list's order is the next best thing.
+        mode = settings.streamAutoPlayMode.takeIf { it != StreamAutoPlayMode.MANUAL } ?: StreamAutoPlayMode.FIRST_STREAM,
         regexPattern = settings.streamAutoPlayRegex,
         source = settings.streamAutoPlaySource,
         installedAddonNames = installedAddonNames,
@@ -172,4 +186,13 @@ internal fun nextSourceFallbackCandidate(
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
     ).readyStreams.firstOrNull()
+    val alike = if (likeResolution == null) emptyList() else untried.filter { it.resolutionInText() == likeResolution }
+    return best(alike) ?: best(untried)
 }
+
+private val RESOLUTION = Regex("""\b(2160|1440|1080|720|576|480)[pi]\b|\b(4k|uhd)\b""", RegexOption.IGNORE_CASE)
+
+/** The resolution a source names itself with, in lines. */
+internal fun StreamItem.resolutionInText(): Int? =
+    RESOLUTION.find("$streamLabel ${streamSubtitle.orEmpty()} ${behaviorHints.filename.orEmpty()}")
+        ?.let { it.groupValues[1].toIntOrNull() ?: 2160 }

@@ -1804,7 +1804,6 @@
     <string name="settings_playback_engine_libmpv_description">Nutzt libmpv auf Android.</string>
     <string name="settings_playback_auto_switch_engine_on_error">Auto-Switch-Engine bei Wiedergabefehler</string>
     <string name="settings_playback_auto_switch_engine_on_error_description">Wechselt zum anderen Player, wenn die Wiedergabe nicht klappt, egal welcher gewählt ist.</string>
-    <string name="settings_playback_auto_switch_engine_blocked_by_fallback">Schalte „Nächste passende Quelle“ aus, um das zu nutzen.</string>
     <string name="settings_playback_libmpv_video_output">libmpv-Renderer</string>
     <string name="settings_playback_libmpv_video_output_dialog">libmpv-Renderer</string>
     <string name="settings_playback_libmpv_hardware_decoding">libmpv-Hardware-Dekodierung</string>
@@ -1841,10 +1840,9 @@
     <string name="settings_playback_auto_skip_outro">Outro / Ende</string>
     <string name="settings_playback_auto_skip_outro_description">Outros und Anime-Outros automatisch überspringen.</string>
     <string name="settings_playback_fallback_next_source">Bei Fehler auf nächste passende Quelle zurückgreifen</string>
-    <string name="settings_playback_fallback_next_source_description">Wenn die automatisch ausgewählte Quelle fehlschlägt oder nicht rechtzeitig startet, werden im Hintergrund die nächsten passenden Quellen versucht.</string>
+    <string name="settings_playback_fallback_next_source_description">Geht eine Quelle nicht, läuft die nächstbeste. Hast du sie selbst gewählt, kommt zuerst eine mit gleicher Auflösung, und du bekommst Bescheid.</string>
     <string name="settings_playback_fallback_max_sources">Quellen bei Fehler versuchen</string>
     <string name="settings_playback_fallback_startup_timeout">Zeit bis zum Start einer Quelle</string>
-    <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Schalte den automatischen Player-Wechsel bei Fehlern aus, um das zu verwenden.</string>
     <string name="player_error_source_startup_timeout">Die Quelle ist nicht innerhalb von %1$d Sekunden gestartet.</string>
     <string name="settings_playback_exo_native_memory">Nativer ExoPlayer-Speicher</string>
     <string name="settings_playback_exo_native_memory_description">Legt den Videopuffer außerhalb des App-Speichers ab, damit große Dateien weiter vorausladen können.</string>
@@ -2867,4 +2865,5 @@
     <string name="best_setting_subtitles_off">Untertitel nur, wenn du sie willst</string>
     <string name="best_setting_loading">Bild, während ein Film lädt</string>
     <string name="updates_not_genuine">Das geladene Update ist nicht die echte Datei und wurde gelöscht. Bitte versuch es noch einmal.</string>
+    <string name="player_source_failed_next_one">Diese Quelle ging nicht. Jetzt läuft die nächste von %1$s.</string>
 </resources>
