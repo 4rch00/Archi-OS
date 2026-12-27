@@ -680,39 +680,26 @@ private fun ChannelListRow(
             ChannelTile(channel.name, channel.logo, size.row - 14.dp)
             Spacer(Modifier.width(12.dp))
         }
-        // What is left for the name beside the logo, number, quality and star.
-        val name = wholeNameSize(channel.name, size.column.value - 112f - (if (settings.showChannelLogos) (size.row.value - 14f) * 1.45f else 0f), size.text, smallest = 11f)
+        // What is left for the name beside the logo and the star.
+        val name = wholeNameSize(channel.name, size.column.value - 86f - (if (settings.showChannelLogos) (size.row.value - 14f) * 1.45f else 0f), size.text, smallest = 11f)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (settings.showChannelNumbers && channel.number > 0) {
-                    Text("${channel.number}", fontSize = (size.text - 2.5f).sp, color = IptvDim, maxLines = 1)
-                }
-                Text(
-                    channel.name,
-                    fontSize = name.sp,
-                    lineHeight = (name * 1.15f).sp,
-                    fontWeight = FontWeight.Medium,
-                    color = IptvText,
-                    maxLines = 3,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (settings.showQualityBadges) {
-                    (channel.quality ?: qualityOf(channel.name))?.let {
-                        Text(it, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = IptvDim, maxLines = 1)
-                    }
-                }
+            Text(
+                channel.name,
+                fontSize = name.sp,
+                lineHeight = (name * 1.15f).sp,
+                fontWeight = FontWeight.Medium,
+                color = IptvText,
+                maxLines = 3,
+            )
+            val number = "${channel.number}".takeIf { settings.showChannelNumbers && channel.number > 0 }
+            // Most names already say how sharp the picture is.
+            val quality = (channel.quality ?: qualityOf(channel.name))?.takeIf { settings.showQualityBadges && !channel.name.contains(it, ignoreCase = true) }
+            val below = listOfNotNull(number, quality, program?.title).joinToString(" · ")
+            if (below.isNotEmpty()) {
+                Text(below, fontSize = (size.text - 2f).sp, lineHeight = (size.text + 1f).sp, color = IptvMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (program != null) {
-                Text(
-                    program.title,
-                    fontSize = (size.text - 2f).sp,
-                    color = IptvMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (size != ChannelListSize.SMALL) {
-                    ProgressLine(programProgress(program, now), Modifier.fillMaxWidth(0.9f), Color(0xFFB9B9BE))
-                }
+            if (program != null && size != ChannelListSize.SMALL) {
+                ProgressLine(programProgress(program, now), Modifier.fillMaxWidth(0.9f), Color(0xFFB9B9BE))
             }
         }
         if (favorite || hovered) {

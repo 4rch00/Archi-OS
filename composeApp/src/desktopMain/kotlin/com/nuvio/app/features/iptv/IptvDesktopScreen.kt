@@ -486,12 +486,13 @@ LaunchedEffect(Unit) {
     }
 }
 val offsetMs = settings.epgOffsetMinutes * 60_000L
-val shiftedPrograms = remember(guide.programs, offsetMs) {
+val shiftedPrograms = remember(guide.programs, guide.channels, offsetMs) {
+    val told = withoutEmptyListings(guide.programs, guide.channels)
     if (offsetMs == 0L) {
-        guide.programs
+        told
     }
 else {
-    guide.programs.mapValues {
+    told.mapValues {
         (_, list) ->
         list.map {
             it.copy(startMs = it.startMs - offsetMs, stopMs = it.stopMs - offsetMs)
@@ -957,6 +958,19 @@ Box(Modifier.weight(1f).fillMaxWidth()) {
         channels = remember(filteredChannels, sourceId) {
             if (sourceId == null) filteredChannels else filteredChannels.filter { it.sourceId == sourceId } },
         programs = shiftedPrograms,
+        // While a list is open the guide itself shows its channels; the column only helps to choose one.
+        title = if (search.isNotBlank()) stringResource(Res.string.live_search_results)
+            else if (place !is BrowserPlace.Channels) null
+            else if (selectedGroup == "All") sources.firstOrNull { it.id == sourceId }?.name ?: stringResource(Res.string.live_all_channels)
+            else settings.groupNames[selectedGroup] ?: groupLabel(selectedGroup),
+        onBack = {
+            if (search.isNotBlank()) search = ""
+            else {
+                val folders = IptvSourceFolders.of(sources.toList())
+                guidePlace = (if (sourceId == null) BrowserPlace.Start
+                    else BrowserPlace.ofSource(sourceId, browserItems).first.takeIf { it is BrowserPlace.Groups } ?: BrowserPlace.above(sourceId, browserItems, folders)).save()
+            }
+        },
         browser = {
             IptvChannelBrowser(
                 place = place,
@@ -1811,7 +1825,7 @@ private fun HeaderTab(label: String, active: Boolean, onClick: () -> Unit) {
     Modifier.clip(RoundedCornerShape(999.dp))
     .background(
         when {
-            active -> IptvAccent
+            active -> IptvText
             hovered -> IptvRaised
             else -> Color.Transparent
         },
@@ -1825,7 +1839,7 @@ private fun HeaderTab(label: String, active: Boolean, onClick: () -> Unit) {
         fontSize = 12.5.sp,
         fontWeight = FontWeight.SemiBold,
         color = when {
-            active -> Color.White
+            active -> Color(0xFF101012)
             hovered -> IptvText
             else -> IptvMuted
         },
@@ -1996,18 +2010,23 @@ internal fun SearchBox(value: String, placeholder: String, onValueChange: (Strin
         modifier = Modifier.fillMaxWidth(),
         )
     }
-}}/** How a built-in group is shown ("Recent" is kept as the id: it is what's saved). */
+}}
+
+/** How a built-in group is shown ("Recent" is kept as the id: it is what's saved). */
+@Composable
 internal fun groupLabel(group: String): String = when (group) {
-    "Recent" -> "Recently watched"
+    "Recent" -> stringResource(Res.string.live_recent)
     "Favorites" -> favoritesTitle()
     else -> group}
 
 /** With the profile's name when there is more than one: everyone has favorites of their own. */
+@Composable
 private fun favoritesTitle(): String {
     val profiles = com.nuvio.app.features.profiles.ProfileRepository.state.value.profiles
     val owner = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         .let { id -> profiles.takeIf { it.size > 1 }?.firstOrNull { it.profileIndex == id }?.name?.trim() }
-    return if (owner.isNullOrEmpty()) "Favorites" else "Favorites · $owner"
+    val title = stringResource(Res.string.live_favorites)
+    return if (owner.isNullOrEmpty()) title else "$title · $owner"
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable

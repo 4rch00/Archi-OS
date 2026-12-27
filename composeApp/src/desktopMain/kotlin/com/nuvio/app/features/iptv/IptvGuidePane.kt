@@ -24,15 +24,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -62,9 +63,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
-private val guideChannelColumn = 232.dp
-private val guideRowHeight = 84.dp
+private val guideChannelColumn = 330.dp
+private val guideRowHeight = 68.dp
 private const val HOURS_BACK = EpgHoursBack
 private const val HOURS_FORWARD = EpgHoursForward
 private const val HALF_HOUR_MS = EpgHalfHourMs
@@ -79,7 +82,10 @@ internal fun IptvGuidePane(
     modifier: Modifier,
     channels: List<LiveChannel>,
     programs: Map<String, List<EpgProgram>>,
-    /** The same left column as in Live TV. */
+    /** The open list; null while one is being chosen in [browser]. */
+    title: String?,
+    onBack: () -> Unit,
+    /** The same left column as in Live TV, to choose a list. */
     browser: @Composable () -> Unit,
     selectedChannel: LiveChannel?,
     favorites: Set<String>,
@@ -117,15 +123,17 @@ internal fun IptvGuidePane(
     }
 
     val listState = rememberLazyListState()
-    // A channel chosen on the left is brought into view here.
+    // The chosen channel is brought into view, also when another list opens.
     LaunchedEffect(selectedChannel?.key, channels.size) {
         val index = channels.indexOfFirst { it.key == selectedChannel?.key }
         if (index >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollToItem(index)
     }
 
     Row(modifier) {
-        browser()
-        Spacer(Modifier.width(1.dp).fillMaxHeight().background(IptvBorderSoft))
+        if (title == null) {
+            browser()
+            Spacer(Modifier.width(1.dp).fillMaxHeight().background(IptvBorderSoft))
+        }
 
         // ---------------------------------------------------------------- grid
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
@@ -141,19 +149,30 @@ internal fun IptvGuidePane(
             }
 
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0x40000000))) {
+                Row(Modifier.fillMaxWidth().height(54.dp).background(Color(0x40000000))) {
                     Row(
                         Modifier.width(guideChannelColumn).fillMaxHeight().padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
+                        if (title != null) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.live_guide_back), Modifier.size(18.dp), tint = IptvMuted)
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            if (title != null) {
+                                Text(title, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = IptvText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(Res.string.live_channel_count, channels.size), fontSize = 11.sp, lineHeight = 14.sp, color = IptvDim, maxLines = 1)
+                            }
+                        }
                         IconButton(
                             onClick = { scope.launch { glideTo(offsetPx - 60 * pxPerMinute) } },
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
                                 Icons.Filled.ChevronLeft,
-                                contentDescription = "Earlier",
+                                contentDescription = stringResource(Res.string.live_guide_earlier),
                                 tint = IptvMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -163,7 +182,7 @@ internal fun IptvGuidePane(
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                             modifier = Modifier.height(28.dp),
                         ) {
-                            Text("Now", fontSize = 11.5.sp, color = IptvMuted)
+                            Text(stringResource(Res.string.live_guide_now), fontSize = 12.sp, color = IptvText)
                         }
                         IconButton(
                             onClick = { scope.launch { glideTo(offsetPx + 60 * pxPerMinute) } },
@@ -171,7 +190,7 @@ internal fun IptvGuidePane(
                         ) {
                             Icon(
                                 Icons.Filled.ChevronRight,
-                                contentDescription = "Later",
+                                contentDescription = stringResource(Res.string.live_guide_later),
                                 tint = IptvMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -204,7 +223,7 @@ internal fun IptvGuidePane(
                                             timeFormat(tick),
                                             fontSize = 11.sp,
                                             color = IptvDim,
-                                            modifier = Modifier.padding(start = 8.dp, top = 14.dp),
+                                            modifier = Modifier.padding(start = 8.dp, top = 19.dp),
                                         )
                                     }
                                     tick += HALF_HOUR_MS
@@ -219,6 +238,12 @@ internal fun IptvGuidePane(
                 }
 
                 androidx.compose.material3.HorizontalDivider(color = IptvBorderSoft)
+                if (channels.isNotEmpty() && channels.none { !programs[it.key].isNullOrEmpty() }) {
+                    Text(
+                        stringResource(Res.string.live_guide_nothing_hint), fontSize = 12.5.sp, color = IptvMuted,
+                        modifier = Modifier.fillMaxWidth().background(IptvPanel).padding(horizontal = 18.dp, vertical = 9.dp),
+                    )
+                }
 
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(end = 9.dp)) {
@@ -234,11 +259,13 @@ internal fun IptvGuidePane(
                             now = now,
                             offsetPx = offsetPx,
                             selected = selectedChannel?.key == channel.key,
+                            favorite = channel.key in favorites,
+                            onToggleFavorite = { onToggleFavorite(channel) },
                             showNowLine = settings.showNowLine,
                             showTimes = settings.showProgramTimes,
-                            showQuality = settings.showQualityBadges,
                             timeFormat = timeFormat,
-                            onSelect = { onSelect(channel) },
+                            // The first click shows the channel, the next one plays it.
+                            onSelect = { if (selectedChannel?.key == channel.key) onWatch(channel) else onSelect(channel) },
                             onReplay = { program -> onReplay(channel, program) },
                             settings = settings,
                             onDrag = { delta -> offsetPx = clamp(offsetPx - delta) },
@@ -247,7 +274,7 @@ internal fun IptvGuidePane(
                     if (channels.isEmpty()) {
                         item {
                             Text(
-                                "No channels match this filter.",
+                                stringResource(Res.string.live_guide_empty),
                                 color = IptvDim,
                                 fontSize = 12.5.sp,
                                 modifier = Modifier.padding(24.dp),
@@ -296,9 +323,10 @@ private fun GuideRow(
     now: Long,
     offsetPx: Float,
     selected: Boolean,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
     showNowLine: Boolean,
     showTimes: Boolean,
-    showQuality: Boolean,
     timeFormat: (Long) -> String,
     onSelect: () -> Unit,
     onReplay: (EpgProgram) -> Unit,
@@ -319,20 +347,26 @@ private fun GuideRow(
         Row(
             Modifier.width(guideChannelColumn).fillMaxHeight()
                 .clickable(onClick = onSelect)
-                .padding(horizontal = 14.dp),
+                .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GuideLogo(channel, 32.dp)
-            val size = wholeNameSize(channel.name, guideChannelColumn.value - 76f, 13.5f)
-            Text(
-                channel.name,
-                fontSize = size.sp,
-                lineHeight = (size * 1.2f).sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = IptvText,
-                maxLines = 3,
-                modifier = Modifier.weight(1f),
+            if (settings.showChannelLogos) ChannelTile(channel.name, channel.logo, 40.dp)
+            val size = wholeNameSize(channel.name, guideChannelColumn.value - if (settings.showChannelLogos) 150f else 80f, 14f)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    channel.name,
+                    fontSize = size.sp,
+                    lineHeight = (size * 1.2f).sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = IptvText,
+                    maxLines = 3,
+                )
+                if (settings.showChannelNumbers && channel.number > 0) Text("${channel.number}", fontSize = 11.sp, lineHeight = 13.sp, color = IptvDim, maxLines = 1)
+            }
+            Icon(
+                if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null, tint = if (favorite) IptvStar else IptvDim,
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(onClick = onToggleFavorite).padding(8.dp).size(17.dp),
             )
         }
 
@@ -356,6 +390,8 @@ private fun GuideRow(
                     val blockWidth = with(density) {
                         ((((to - from) / 60_000f) * pxPerMinute).toDp()) - 4.dp
                     }
+                    // A programme that began before the visible part keeps its title in sight.
+                    val hidden = with(density) { offsetPx.toDp() - left }.coerceIn(0.dp, (blockWidth - 110.dp).coerceAtLeast(0.dp))
                     val live = program.isLive(now)
                     val canReplay = replayable(program)
                     val progress = if (live && program.stopMs > program.startMs) {
@@ -367,7 +403,7 @@ private fun GuideRow(
                         Modifier.offset(x = left + 2.dp)
                             .width(blockWidth.coerceAtLeast(8.dp))
                             .fillMaxHeight()
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = 4.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(
                                 if (live) {
@@ -386,13 +422,13 @@ private fun GuideRow(
                                 },
                             )
                             .clickable(onClick = { if (canReplay) onReplay(program) else onSelect() })
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(start = hidden), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 program.title,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = if (live) FontWeight.SemiBold else FontWeight.Normal,
                                 color = IptvText,
                                 maxLines = 1,
@@ -413,9 +449,10 @@ private fun GuideRow(
                             Text(
                                 "${timeFormat(program.startMs)} – ${timeFormat(program.stopMs)}" +
                                     if (live) " · Live now" else "",
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 color = IptvMuted,
                                 maxLines = 1,
+                                modifier = Modifier.padding(start = hidden),
                             )
                         }
                         if (live && showNowLine) {
@@ -431,6 +468,13 @@ private fun GuideRow(
                             }
                         }
                     }
+                }
+
+                if (visible.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.live_guide_nothing), fontSize = 12.5.sp, color = IptvDim, maxLines = 1,
+                        modifier = Modifier.align(Alignment.CenterStart).offset(x = with(density) { offsetPx.toDp() } + 16.dp),
+                    )
                 }
 
                 if (showNowLine) {
@@ -495,7 +539,7 @@ private fun GuidePreview(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GuideLogo(channel, 26.dp)
+                ChannelTile(channel.name, channel.logo, 26.dp)
                 Text(channel.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 GuideBadge("${channel.number}", Color(0x1FFFFFFF), Color(0xFFDCDCE6))
                 GuideBadge("Live", IptvLive)
@@ -621,30 +665,6 @@ private fun GuideBadge(text: String, background: Color, foreground: Color = Colo
 }
 
 @Composable
-private fun GuideLogo(channel: LiveChannel, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.22f))
-            .background(channelTileColor(channel.name)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            guideInitials(channel.name),
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = (size.value * 0.3f).sp,
-        )
-        channel.logo?.takeIf { it.isNotBlank() }?.let { url ->
-            com.nuvio.app.core.ui.NuvioAsyncImage(
-                model = url,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        }
-    }
-}
-
-@Composable
 private fun GuideActionPill(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -673,23 +693,5 @@ private fun GuideActionPill(
             fontWeight = FontWeight.SemiBold,
             color = if (primary) Color.White else tint,
         )
-    }
-}
-
-private fun channelTileColor(name: String): Color {
-    val palette = listOf(
-        Color(0xFFE53935), Color(0xFF1E88E5), Color(0xFF26A69A), Color(0xFF8E24AA),
-        Color(0xFF43A047), Color(0xFF00ACC1), Color(0xFF7CB342), Color(0xFFF4511E),
-        Color(0xFF5E35B1), Color(0xFFFB8C00), Color(0xFFD81B60), Color(0xFF3949AB),
-    )
-    return palette[(name.hashCode() and 0x7fffffff) % palette.size]
-}
-
-private fun guideInitials(name: String): String {
-    val words = name.split(' ', '-', '|', '/').filter { it.isNotBlank() }
-    return if (words.size >= 2) {
-        "${words[0].first()}${words[1].first()}".uppercase(Locale.US)
-    } else {
-        name.trim().take(2).uppercase(Locale.US)
     }
 }

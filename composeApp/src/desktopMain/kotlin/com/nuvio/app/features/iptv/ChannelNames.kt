@@ -14,3 +14,14 @@ internal fun wholeNameSize(name: String, width: Float, base: Float, smallest: Fl
     }
     return smallest
 }
+
+/** Some sources fill their guide with the channel's own name. That says nothing, so it counts as no programme. */
+internal fun withoutEmptyListings(programs: Map<String, List<EpgProgram>>, channels: List<LiveChannel>): Map<String, List<EpgProgram>> {
+    val silent = channels.filter { c -> programs[c.key]?.let { list -> list.isNotEmpty() && list.all { it.isOnlyName(c) } } == true }
+    return if (silent.isEmpty()) programs else programs - silent.mapTo(HashSet()) { it.key }
+}
+
+private fun EpgProgram.isOnlyName(channel: LiveChannel): Boolean {
+    val text = title.trim()
+    return text.isEmpty() || text.equals(channel.name.trim(), ignoreCase = true) || text.equals(channel.tvgName?.trim(), ignoreCase = true)
+}

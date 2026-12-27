@@ -138,6 +138,29 @@ class LiveTvPreviewTest {
     @Test fun startPage() = live("live-start", "All")
     @Test fun withInfoAndGuide() = live("live-info-guide", "Favorites", IptvSettings(showLiveInfo = true, showLiveGuide = true, channelListSize = "small"))
 
+    @Test fun guide() = draw("live-guide") {
+        IptvGuidePane(
+            modifier = Modifier.fillMaxSize(), channels = gameChannels, programs = programs, title = "Favoriten", onBack = {}, browser = {},
+            selectedChannel = null, favorites = setOf("pl1:0", "pl1:4"), now = now, settings = IptvSettings(), timeFormat = { "20:15" },
+            onSelect = {}, onReplay = { _, _ -> }, onWatch = {}, onToggleFavorite = {}, recording = false, onRecord = {},
+        )
+    }
+
+    @Test fun guideWithoutProgrammes() = draw("live-guideWithoutProgrammes") {
+        IptvGuidePane(
+            modifier = Modifier.fillMaxSize(), channels = gameChannels, programs = emptyMap(), title = "Favoriten", onBack = {}, browser = {},
+            selectedChannel = null, favorites = setOf("pl1:0", "pl1:4"), now = now, settings = IptvSettings(), timeFormat = { "20:15" },
+            onSelect = {}, onReplay = { _, _ -> }, onWatch = {}, onToggleFavorite = {}, recording = false, onRecord = {},
+        )
+    }
+
+    @Test
+    fun aGuideThatOnlyRepeatsTheNameIsNone() {
+        val echo = channels.take(2).associate { it.key to listOf(EpgProgram(now - 1, now + 1, it.name)) }
+        assertTrue(withoutEmptyListings(echo, channels).isEmpty())
+        assertTrue(withoutEmptyListings(programs, channels) == programs)
+    }
+
     @Test fun clocks() = draw("clocks", 820, 360) { com.nuvio.app.core.ui.ClockOverview() }
 
     @Test
