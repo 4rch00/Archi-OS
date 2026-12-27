@@ -402,6 +402,34 @@ class QuizTest {
     }
 
     @Test
+    fun specialRoundsComeByThemselvesInAnOrdinaryGame() {
+        val met = HashSet<String>()
+        for (seed in 1..12) {
+            val game = QuizGame({ time }, Random(seed), questions)
+            val ids = listOf("Anna", "Ben").map { assertNotNull(game.join(it)) }
+            game.change(QuizSettings(rounds = 8, surprises = true))
+            game.start()
+            assertEquals(null, game.view.special, "the first question is an ordinary one")
+            while (game.view.phase != QuizPhase.END) {
+                val view = game.view
+                view.special?.let { met += it.name }
+                if (view.estimate != null) met += "ESTIMATE"
+                if (view.bomb != null) met += "BOMB"
+                if (view.special == QuizSpecial.FAST) assertEquals(view.settings.seconds * 500L, view.millis)
+                if (view.double) assertEquals(null, view.special)
+                game.next()
+                if (view.special == QuizSpecial.DOUBLE) {
+                    game.answer(ids[0], game.view.round, game.rightNow())
+                    assertTrue(game.view.players.first { it.id == ids[0] }.lastPoints >= 1_000)
+                }
+                game.next()
+                game.next()
+            }
+        }
+        assertEquals(QuizSpecial.entries.map { it.name }.toSet(), met)
+    }
+
+    @Test
     fun theBombBlowsUpAndNeverTakesMoreThanThereIs() {
         val game = game()
         val ids = listOf("Anna", "Ben", "Cem").map { assertNotNull(game.join(it)) }

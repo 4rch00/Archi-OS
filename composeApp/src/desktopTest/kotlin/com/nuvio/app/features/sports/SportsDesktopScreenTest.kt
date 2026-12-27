@@ -16,12 +16,16 @@ class SportsDesktopScreenTest {
     }
 
     @Test
-    fun liveGamesComeFirstAndBigLeaguesBeforeOthers() {
+    fun theDayStandsBySportAndInItRunningGamesFirst() {
         fun game(id: String, league: String, state: String) =
             SportsEvent(id, leagueId = league, leagueName = "L $league", sport = "Soccer", title = id, homeTeam = "A$id", awayTeam = "B$id", state = state)
-        val sections = gameSections(listOf(game("1", "x", "post"), game("2", "x", "in"), game("3", "4328", "in"), game("4", "4331", "pre")))
-        kotlin.test.assertEquals(listOf(GameState.LIVE, GameState.NEXT, GameState.OVER), sections.map { it.first })
-        kotlin.test.assertEquals(listOf("Premier League", "L x"), sections[0].second.map { it.first })
+        val blocks = sportBlocks(listOf(
+            game("nba", "4387", "in").copy(sport = "Basketball"), game("1", "x", "post"), game("2", "x", "in"), game("3", "4328", "in"),
+            game("cl", "4480", "pre"), game("4", "4331", "pre"),
+        ))
+        kotlin.test.assertEquals(listOf(SportsTab.FOOTBALL, SportsTab.EUROPE, SportsTab.NBA), blocks.map { it.tab })
+        kotlin.test.assertEquals(listOf("Bundesliga", "Premier League", "L x"), blocks[0].leagues.map { it.first })
+        kotlin.test.assertEquals(listOf("2", "1"), blocks[0].leagues.last().second.map { it.id })
     }
 
     @Test

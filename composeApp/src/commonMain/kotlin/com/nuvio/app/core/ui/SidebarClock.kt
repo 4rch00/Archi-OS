@@ -78,7 +78,7 @@ enum class ClockStyle(val key: String, internal val label: StringResource?, inte
     ALUCARD("alucard", null, 66.dp);
 
     companion object {
-        fun fromKey(key: String?): ClockStyle = entries.firstOrNull { it.key == key } ?: SIMPLE
+        fun fromKey(key: String?): ClockStyle = entries.firstOrNull { it.key == key } ?: ALUCARD
     }
 }
 

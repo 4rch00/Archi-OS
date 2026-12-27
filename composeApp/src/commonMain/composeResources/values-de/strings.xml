@@ -2881,7 +2881,7 @@
     <string name="sports_find_club">Verein suchen</string>
     <string name="sports_club_no_games">In den nächsten Wochen gibt es keine Spiele.</string>
     <string name="sports_move_hint">Liga anklicken und an ihren Platz ziehen</string>
-    <string name="sports_next_match_day">An diesem Tag keine Spiele. Nächster Spieltag: %1$s</string>
+    <string name="sports_next_match_day">Nächster Spieltag: %1$s</string>
     <string name="sos_plan">SOS-Plan</string>
     <string name="sos_title">SOS-Plan: %1$s</string>
     <string name="sos_hint">Derselbe Sender aus einer anderen Quelle oder ein Sender mit derselben Sendung. Deine Favoriten bleiben, wie sie sind.</string>

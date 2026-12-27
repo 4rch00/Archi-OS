@@ -79,23 +79,40 @@ private val Bright = Color(0xFFF3F3F5)
 private val Quiet = Color(0xFF9A9AA2)
 private val LiveRed = Color(0xFFFF4D5E)
 
-/** What is on a day, in the order one looks for it. */
+/** What is on, in the order one looks for it. */
 internal enum class GameState(val title: StringResource) {
-    LIVE(Res.string.sports_live_now), NEXT(Res.string.sports_coming_up), OVER(Res.string.sports_finished)
+    LIVE(Res.string.sports_live_now), NEXT(Res.string.sports_coming_up), OVER(Res.string.sports_finished);
+
+    companion object {
+        fun of(event: SportsEvent) = if (event.isLive) LIVE else if (event.isFinished) OVER else NEXT
+    }
 }
 
-/** By state, then by league in your order; one club's games ([byDay]) by their day instead. */
-internal fun gameSections(events: List<SportsEvent>, top: List<String> = emptyList(), byDay: Boolean = false): List<Pair<GameState, List<Pair<String, List<SportsEvent>>>>> =
-    events.groupBy { if (it.isLive) GameState.LIVE else if (it.isFinished) GameState.OVER else GameState.NEXT }.toSortedMap().map { (state, own) ->
-        if (byDay) return@map state to own.sortedBy { it.startEpochMs }.let { if (state == GameState.OVER) it.reversed() else it }
-            .groupBy { game -> game.day()?.let(DayName::format).orEmpty() }.toList()
-        val place = SportsLeagueChoice.places(top)
-        state to own.groupBy { it.leagueId ?: it.leagueName.orEmpty() }.toList()
+/** One sport of a day: its leagues in your order, in each the running games first, then by time. */
+internal class SportBlock(val tab: SportsTab?, val sport: SportCategory?, val leagues: List<Pair<String, List<SportsEvent>>>)
+
+internal fun sportBlocks(events: List<SportsEvent>, top: List<String> = emptyList()): List<SportBlock> {
+    val place = SportsLeagueChoice.places(top)
+    fun tab(event: SportsEvent): SportsTab? {
+        val ids = SportsConference.leaguesOf(event.leagueId) ?: setOf(event.leagueId)
+        return SportsTab.entries.firstOrNull { tab -> tab.ids.any(ids::contains) } ?: SportsTab.FOOTBALL.takeIf { it.sport == event.sport }
+    }
+    return events.groupBy { event -> tab(event) to event.sport.takeIf { tab(event) == null } }.map { (kind, games) ->
+        val leagues = games.groupBy { it.leagueId ?: it.leagueName.orEmpty() }.toList()
             .sortedWith(compareBy({ place(it.first) }, { it.second.first().leagueName.orEmpty() }))
-            .map { (id, games) ->
-                val name = SportsCatalog.leagues.firstOrNull { it.id == id }?.shortName ?: games.first().leagueName ?: ""
-                name to games.sortedBy { it.startEpochMs ?: Long.MAX_VALUE }
+            .map { (id, own) ->
+                val name = SportsCatalog.leagues.firstOrNull { it.id == id }?.shortName ?: own.first().leagueName ?: ""
+                name to own.sortedWith(compareBy({ GameState.of(it) }, { it.startEpochMs ?: Long.MAX_VALUE }))
             }
+        SportBlock(kind.first, SportsCatalog.sports.firstOrNull { it.apiName == kind.second }, leagues)
+    }.sortedBy { it.tab?.ordinal ?: (100 + SportsCatalog.sports.indexOf(it.sport)) }
+}
+
+/** One club's games come from several days, so they stand by their day. */
+internal fun clubSections(events: List<SportsEvent>): List<Pair<GameState, List<Pair<String, List<SportsEvent>>>>> =
+    events.groupBy(GameState::of).toSortedMap().map { (state, own) ->
+        state to own.sortedBy { it.startEpochMs }.let { if (state == GameState.OVER) it.reversed() else it }
+            .groupBy { game -> game.day()?.let(DayName::format).orEmpty() }.toList()
     }
 
 /** The Sports page: the day's games and nothing else. A click opens a game with its channels. */
@@ -156,18 +173,24 @@ internal fun GamesPane(
             others.forEach { sport -> Chip("${sport.icon}  ${sportTitle(sport)}", pick == sport.apiName) { onPick(sport.apiName) } }
         }
         SportsTab.of(pick)?.takeIf { picked.leagues.size > 1 }?.let { tab -> LeagueRow(tab, picked, league, onLeague, onOrder) }
-        nextDay?.let { day -> Text(stringResource(Res.string.sports_next_match_day, DayName.format(day)), fontSize = 13.5.sp, color = Quiet, modifier = Modifier.padding(top = 8.dp)) }
+        // The page stays on the chosen day; another match day only for whoever asks for it.
+        var showNext by remember(pick, league, day) { mutableStateOf(false) }
+        val games = if (nextDay == null || showNext) picked.games else emptyList()
+        if (showNext && nextDay != null) Text(stringResource(Res.string.sports_next_match_day, DayName.format(nextDay)), fontSize = 13.5.sp, color = Quiet, modifier = Modifier.padding(top = 8.dp))
         val club = SportsClubs.of(pick, clubs) != null
-        val sections = remember(picked, top, club) { gameSections(picked.games, top, byDay = club) }
-        if (sections.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (games.isEmpty()) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+                if (!loading) com.nuvio.app.core.ui.AlucardAsleep(height = 130.dp)
                 Text(
                     stringResource(if (loading) Res.string.sports_looking else if (club) Res.string.sports_club_no_games else Res.string.sports_no_games),
                     fontSize = 15.sp, color = Quiet,
                 )
+                if (nextDay != null && !loading) Chip(stringResource(Res.string.sports_next_match_day, DayName.format(nextDay)), true) { showNext = true }
             }
             return@Column
         }
+        val byClub = remember(games, club) { if (club) clubSections(games) else emptyList() }
+        val blocks = remember(games, top, club) { if (club) emptyList() else sportBlocks(games, top) }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(340.dp),
             modifier = Modifier.fillMaxSize(),
@@ -175,19 +198,29 @@ internal fun GamesPane(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            sections.forEach { (state, leagues) ->
-                item(key = "state:$state", span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        if (state == GameState.LIVE) Box(Modifier.size(9.dp).background(LiveRed, CircleShape))
-                        Text(stringResource(state.title), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Bright)
-                    }
+            fun leagues(group: String, leagues: List<Pair<String, List<SportsEvent>>>) = leagues.forEach { (league, own) ->
+                item(key = "league:$group:$league:${own.first().id}", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(league, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Quiet, modifier = Modifier.padding(top = 6.dp))
                 }
-                leagues.forEach { (league, games) ->
-                    item(key = "league:$state:$league:${games.first().id}", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(league, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Quiet, modifier = Modifier.padding(top = 4.dp))
-                    }
-                    items(games, key = { "$state:${it.id}" }) { game -> GameTile(game, hideScores) { onOpen(game.id) } }
+                items(own, key = { it.id }) { game -> GameTile(game, hideScores) { onOpen(game.id) } }
+            }
+            fun title(key: String, live: Boolean = false, text: @Composable () -> String) = item(key = key, span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    if (live) Box(Modifier.size(9.dp).background(LiveRed, CircleShape))
+                    Text(text(), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Bright)
                 }
+            }
+            byClub.forEach { (state, days) ->
+                title("state:$state", live = state == GameState.LIVE) { stringResource(state.title) }
+                leagues("$state", days)
+            }
+            blocks.forEach { block ->
+                val key = block.tab?.key ?: block.sport?.apiName.orEmpty()
+                // Behind a sport's own button its name stands there already.
+                if (pick == null) title("sport:$key") {
+                    block.tab?.let { "${it.icon}  ${tabTitle(it)}" } ?: block.sport?.let { "${it.icon}  ${sportTitle(it)}" }.orEmpty()
+                }
+                leagues(key, block.leagues)
             }
         }
     }

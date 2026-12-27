@@ -162,6 +162,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         grace = 400,
         onChange = {
             if (it.settings.tone != view.settings.tone) memory.put("tone", it.settings.tone?.name ?: "OFF")
+            if (it.settings.surprises != view.settings.surprises) memory.put("surprises", if (it.settings.surprises) "on" else "off")
             if (it.settings.estimates != view.settings.estimates) memory.put("estimates", if (it.settings.estimates) "on" else "off")
             if (it.phase == QuizPhase.END && view.phase != QuizPhase.END) {
                 fresh = board.add(it)
@@ -177,7 +178,7 @@ internal class QuizRoom(memory: QuizMemory, val players: PlayerBook, val handhel
         // The host talks the way he did last time.
         game.handheld = handheld
         // Whoever is alone plays against Alucard.
-        game.change(game.view.settings.copy(estimates = memory.get("estimates") != "off", bot = null))
+        game.change(game.view.settings.copy(estimates = memory.get("estimates") == "on", surprises = memory.get("surprises") != "off", bot = null))
         memory.get("tone")?.let { name -> game.change(game.view.settings.copy(tone = QuizTone.entries.firstOrNull { it.name == name })) }
     }
 
@@ -764,11 +765,13 @@ private fun LobbySettings(view: QuizView, self: QuizPlayer?, said: String?, voic
     }
     Block("Extras") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Pill("Schätzfragen", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
+            Pill("🎲 Sonderrunden", s.surprises) { onSettings(s.copy(surprises = !s.surprises)) }
+            Pill("Viele Schätzfragen", s.estimates) { onSettings(s.copy(estimates = !s.estimates)) }
             val alucard = view.players.any { it.bot }
             Pill("🧛 Alucard spielt mit", alucard) { onSettings(s.copy(bot = !alucard)) }
-            Pill("💣 Bombe", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
+            Pill("💣 Bombe von Anfang an", s.bomb) { onSettings(s.copy(bomb = !s.bomb)) }
         }
+        if (s.surprises) ShowText("Zwischendurch passiert etwas: doppelte Punkte, Blitzfragen, eine Schätzfrage oder die Bombe. Wann, weiß keiner.", 16, color = Soft)
         if (s.bomb) ShowText("Wer die Bombe hat, muss richtig antworten, dann wandert sie weiter. Geht sie hoch, sind ${QuizGame.BOMB} Punkte weg.", 16, color = Soft)
     }
     if (said != null) HostSays(said, 104)
@@ -840,9 +843,10 @@ private fun Announcement(view: QuizView, rounds: Int, said: String?) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
         ShowText(questionOf(view, rounds), 34, Modifier.popIn("n${view.round}"), color = Soft, weight = FontWeight.SemiBold)
         ShowText(view.category, if (LocalTallStage.current) 62 else 104, Modifier.popIn("c${view.round}", 3), color = Gold, weight = FontWeight.Black, align = TextAlign.Center)
-        if (view.double) {
+        val special = if (view.double) "Letzte Frage: Sie zählt doppelt!" else view.special?.text.orEmpty()
+        if (special.isNotEmpty()) {
             ShowText(
-                "Letzte Frage: Sie zählt doppelt!", 34,
+                special, 34,
                 Modifier.popIn("d${view.round}", 8).background(GoldBrush, CircleShape).padding(horizontal = 34.dp, vertical = 14.dp),
                 color = Ink, weight = FontWeight.Bold,
             )
@@ -884,7 +888,7 @@ private fun Question(view: QuizView, rounds: Int, onPause: () -> Unit, onNext: (
                 (view.players.firstOrNull { it.id == view.boom }?.let { "💥 ${it.name}: −${it.lost}" } ?: view.players.firstOrNull { it.id == view.bomb }?.let { "💣 ${it.name}" })?.let {
                     ShowText(it, 19, Modifier.background(Color(0xFF5A1A1A), CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Color(0xFFFFE3E3), weight = FontWeight.Bold)
                 }
-                if (view.double) ShowText("zählt doppelt", 19, Modifier.background(GoldBrush, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
+                if (view.times > 1) ShowText("zählt doppelt", 19, Modifier.background(GoldBrush, CircleShape).padding(horizontal = 16.dp, vertical = 5.dp), color = Ink, weight = FontWeight.Bold)
             }
             Row((if (tall) Modifier.heightIn(min = 190.dp) else Modifier.weight(1f)).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tall) 20.dp else 36.dp)) {
                 val host = said.takeIf { revealed }
@@ -1018,7 +1022,7 @@ private fun NextIn(view: QuizView, rounds: Int, modifier: Modifier) {
 /** The seconds left, in a ring that runs empty and beats at the end. */
 @Composable
 private fun Clock(view: QuizView, revealed: Boolean, size: Int) {
-    var left by remember(view.round) { mutableStateOf(view.settings.seconds * 1000L) }
+    var left by remember(view.round) { mutableStateOf(view.millis) }
     LaunchedEffect(view.round, revealed) {
         while (!revealed) {
             left = view.left(System.currentTimeMillis())
@@ -1027,7 +1031,7 @@ private fun Clock(view: QuizView, revealed: Boolean, size: Int) {
     }
     val hot = left <= 5_000 && !revealed
     val beat = if (hot) 1f + 0.10f * ((left % 1000) / 1000f) else 1f
-    val part = (left / (view.settings.seconds * 1000f)).coerceIn(0f, 1f)
+    val part = (left / view.millis.toFloat()).coerceIn(0f, 1f)
     Box(Modifier.size(size.dp).scale(beat).alpha(if (revealed) 0.25f else 1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(10.dp)) {
             val ring = this.size.minDimension * 0.09f

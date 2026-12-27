@@ -20,9 +20,20 @@ internal data class QuizSettings(
     val estimates: Boolean = false,
     /** A bomb goes round and blows up on somebody. */
     val bomb: Boolean = false,
+    /** Special rounds come by chance, without anyone choosing them. */
+    val surprises: Boolean = false,
     /** Alucard plays along; null: whenever somebody is alone. */
     val bot: Boolean? = false,
 )
+
+/** What can happen in the middle of an ordinary game. */
+internal enum class QuizSpecial(val text: String) {
+    DOUBLE("✨ Sonderrunde: doppelte Punkte!"),
+    FAST("⚡ Blitzfrage: nur halb so viel Zeit!"),
+    /** A number to guess and the bomb say themselves what they are. */
+    ESTIMATE(""),
+    BOMB(""),
+}
 
 internal data class QuizPlayer(
     val id: String,
@@ -62,6 +73,7 @@ internal data class QuizView(
     val endsAt: Long = 0L,
     /** The last question counts twice. */
     val double: Boolean = false,
+    val special: QuizSpecial? = null,
     /** Whose phone sets the game up: whoever came first, or was given it. */
     val leader: String? = null,
     /** Since when everything stands still. */
@@ -83,6 +95,11 @@ internal data class QuizView(
     /** On whom it just blew up. */
     val boom: String? = null,
 ) {
+    /** How long this question may take. */
+    val millis: Long get() = settings.seconds * 1000L / if (special == QuizSpecial.FAST) 2 else 1
+    /** How often the points of this question count. */
+    val times: Int get() = if (double || special == QuizSpecial.DOUBLE) 2 else 1
+
     /** Time left to play, when it goes by time. */
     fun playLeft(now: Long): Long = (playUntil - (pausedAt ?: now)).coerceAtLeast(0)
 
@@ -317,17 +334,30 @@ internal class QuizGame(
         val open = fitting.filter { mark(it) !in used }.shuffled(random)
             .sortedBy { if (wanted.level == 0) 0 else kotlin.math.abs(it.level - wanted.level) }
         deck = varied(open, count).shuffled(random)
-        guesses = if (wanted.estimates) freshEstimates() else emptyList()
+        specials = if (wanted.surprises) surprises(deck.size) else emptyMap()
+        val fresh = if (wanted.estimates || wanted.surprises) freshEstimates().iterator() else emptyList<QuizEstimate>().iterator()
+        guesses = deck.indices.filter { wanted.estimates && (it + 1) % ESTIMATE_EVERY == 0 || specials[it] == QuizSpecial.ESTIMATE }
+            .mapNotNull { index -> if (fresh.hasNext()) index to fresh.next() else null }.toMap()
         fuse = 0
         set(view.copy(players = view.players.map { it.copy(score = 0, lastPoints = 0, right = 0, streak = 0, choice = null, guess = null, lost = 0, away = gone(it.id), out = gone(it.id)) }, playUntil = now() + wanted.minutes * 60_000L, complete = false, bomb = null, boom = null))
         ask(0)
     }
 
-    private var guesses: List<QuizEstimate> = emptyList()
+    /** The numbers to guess, by their place in the round. */
+    private var guesses: Map<Int, QuizEstimate> = emptyMap()
+    private var specials: Map<Int, QuizSpecial> = emptyMap()
 
-    /** The next number to guess for this place in the round, if it is one. */
-    private fun estimateAt(index: Int): QuizEstimate? =
-        if ((index + 1) % ESTIMATE_EVERY == 0) guesses.getOrNull(index / ESTIMATE_EVERY) else null
+    /** Every few questions one of a kind; each kind comes once before one comes again. The first and the last stay as they are. */
+    private fun surprises(count: Int): Map<Int, QuizSpecial> = buildMap {
+        var bag = emptyList<QuizSpecial>()
+        var index = 1 + random.nextInt(2)
+        while (index < count - 1) {
+            if (bag.isEmpty()) bag = QuizSpecial.entries.shuffled(random)
+            put(index, bag.first())
+            bag = bag.drop(1)
+            index += 2 + random.nextInt(3)
+        }
+    }
 
     private fun freshEstimates(): List<QuizEstimate> {
         fun mark(e: QuizEstimate) = Integer.toHexString(e.text.hashCode())
@@ -341,15 +371,16 @@ internal class QuizGame(
 
     private fun ask(index: Int) {
         val last = isLast(index)
-        val number = if (last) null else estimateAt(index)
+        val number = if (last) null else guesses[index]
         val q = deck[index]
         used += if (number != null) Integer.toHexString(number.text.hashCode()) else mark(q)
         onSeen(used.toList())
         val choices = if (number != null) emptyList() else (q.wrong + q.right).shuffled(random)
-        if (view.settings.bomb && view.bomb == null) light()
+        val special = if (last || number != null) null else specials[index]
+        if ((view.settings.bomb || special == QuizSpecial.BOMB) && view.bomb == null) light()
         set(
             view.copy(
-                phase = QuizPhase.READY, double = last, round = index, question = number?.text ?: q.text, category = if (number != null) ESTIMATE_TITLE else q.category,
+                phase = QuizPhase.READY, double = last, special = special, round = index, question = number?.text ?: q.text, category = if (number != null) ESTIMATE_TITLE else q.category,
                 choices = choices, estimate = number, rightChoice = null, remarks = emptyMap(), boom = null,
                 endsAt = now() + READY_MS, players = view.players.map { it.copy(choice = null, guess = null, lastPoints = 0, lost = 0) },
             ),
@@ -401,14 +432,14 @@ internal class QuizGame(
 
     /** The announcement is over: the answers appear and the clock runs. */
     private fun open() {
-        val time = view.settings.seconds * 1000L
+        val time = view.millis
         botAt = now() + 2_500 + random.nextLong(time / 2)
         set(view.copy(phase = QuizPhase.QUESTION, endsAt = now() + time))
     }
 
     /** How much time a player had left. [took]: what the own phone measured, so a slow Wi-Fi costs nobody points; null when it was too late. */
     private fun timeLeft(took: Long?): Long? {
-        val time = view.settings.seconds * 1000L
+        val time = view.millis
         val passed = now() - (view.endsAt - time)
         val used = took?.coerceIn((passed - MAX_DELAY).coerceAtLeast(0), passed) ?: passed
         return (time - used).takeIf { it >= 0 }
@@ -424,8 +455,9 @@ internal class QuizGame(
         "Mehrere Richtige in Folge bringen Bonus, die letzte Frage zählt doppelt.",
     ) + listOfNotNull(
         "Gespielt wird ${view.settings.minutes} Minuten. Die besten zehn kommen auf die Bestenliste.".takeIf { QuizBoard.counts(view.settings) },
-        "Bei Schätzfragen tippst du eine Zahl ein. Wer am nächsten dran ist, bekommt am meisten.".takeIf { view.settings.estimates },
-        "💣 Wer die Bombe hat, muss richtig antworten, dann wandert sie weiter. Geht sie hoch, sind $BOMB Punkte weg.".takeIf { view.settings.bomb },
+        "Bei Schätzfragen tippst du eine Zahl ein. Wer am nächsten dran ist, bekommt am meisten.".takeIf { view.settings.estimates || view.settings.surprises },
+        "💣 Wer die Bombe hat, muss richtig antworten, dann wandert sie weiter. Geht sie hoch, sind $BOMB Punkte weg.".takeIf { view.settings.bomb || view.settings.surprises },
+        "Zwischendurch kommen Sonderrunden: doppelte Punkte, Blitzfragen und mehr. Wann, weiß keiner.".takeIf { view.settings.surprises },
         "Im Team zählt der Schnitt aller Punkte.".takeIf { view.settings.teams },
     )
 
@@ -434,7 +466,7 @@ internal class QuizGame(
     val upNext: String get() {
         val next = deck.getOrNull(view.round + 1).takeIf { !overAfterThis } ?: return "Gleich kommt die Siegerehrung."
         return if (isLast(view.round + 1)) "Als Nächstes: die letzte Frage. Sie zählt doppelt!"
-        else "Als Nächstes: ${if (estimateAt(view.round + 1) != null) ESTIMATE_TITLE else next.category}"
+        else "Als Nächstes: ${if (view.round + 1 in guesses) ESTIMATE_TITLE else if (specials[view.round + 1] != null) "eine Sonderrunde 👀" else next.category}"
     }
 
     private val overAfterThis: Boolean get() = view.double || view.round + 1 >= deck.size
@@ -451,11 +483,11 @@ internal class QuizGame(
         val player = v.players.firstOrNull { it.id == id } ?: return false
         if (player.choice != null) return false
         val correct = v.choices[choice] == deck[v.round].right
-        val left = time / (v.settings.seconds * 1000.0)
+        val left = time / v.millis.toDouble()
         val streak = if (correct) player.streak + 1 else 0
         // From the second right answer in a row on there is something on top.
         val bonus = ((streak - 1).coerceIn(0, 3)) * 100
-        val points = if (correct) (500 + (500 * left).toInt() + bonus) * (if (v.double) 2 else 1) else 0
+        val points = if (correct) (500 + (500 * left).toInt() + bonus) * v.times else 0
         set(
             v.copy(
                 players = v.players.map {

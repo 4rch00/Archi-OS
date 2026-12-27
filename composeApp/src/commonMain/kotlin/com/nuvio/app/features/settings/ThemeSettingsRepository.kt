@@ -44,7 +44,7 @@ object ThemeSettingsRepository {
     private val _navBarStyle = MutableStateFlow(NavBarStyle.ADAPTIVE)
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
-    private val _clockStyle = MutableStateFlow(ClockStyle.SIMPLE)
+    private val _clockStyle = MutableStateFlow(ClockStyle.ALUCARD)
     val clockStyle: StateFlow<ClockStyle> = _clockStyle.asStateFlow()
 
     private val _navBarGlowEnabled = MutableStateFlow(true)
@@ -80,7 +80,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
-        _clockStyle.value = ClockStyle.SIMPLE
+        _clockStyle.value = ClockStyle.ALUCARD
         _desktopTextSize.value = DesktopTextSize.DEFAULT
     }
 

@@ -238,16 +238,23 @@ class LiveTvPreviewTest {
                 status = status, state = state, timestamp = java.time.Instant.ofEpochMilli(now + minutes * 60_000).toString())
         val games = listOf(
             game("1", "Soccer", "4328", "Red Town", "Blue City", "in", "63'", 2, 1), game("2", "Soccer", "4328", "Harbour FC", "Old Mill", "in", "HT", 0, 0),
-            game("3", "Basketball", "nba", "River Hawks", "Night Owls", "in", "Q3 4:12", 71, 68),
+            game("3", "Basketball", "4387", "River Hawks", "Night Owls", "in", "Q3 4:12", 71, 68),
             game("4", "Soccer", "4331", "Green Valley", "Stone Bridge", "pre"), game("5", "Soccer", "4331", "North End", "Lakeside", "pre", minutes = 120),
             game("6", "Soccer", "4331", "West Park", "East Gate", "pre", minutes = 180), game("7", "Ice Hockey", "nhl", "Polar Kings", "Ice Wolves", "pre", minutes = 200),
             game("8", "Soccer", "4328", "Hilltop", "Seaside", "post", null, 3, 0, -200), game("9", "Soccer", "4328", "Kingsway", "Brookfield", "post", null, 1, 1, -200),
         )
         draw("sports-games") {
             com.nuvio.app.features.sports.GamesPane(
-                day = 0, onDay = {}, pick = SportsTab.FOOTBALL.key, onPick = {}, clubs = listOf(PinnedTeam("espn/soccer/esp.1/86", "Green Valley")), onAddClub = {},
-                others = emptyList(), picked = SportsPick.of(games, SportsTab.FOOTBALL.key, null, emptySet(), emptyList()), league = null, onLeague = {}, top = emptyList(), onOrder = {},
+                day = 0, onDay = {}, pick = null, onPick = {}, clubs = listOf(PinnedTeam("espn/soccer/esp.1/86", "Green Valley")), onAddClub = {},
+                others = emptyList(), picked = SportsPick.of(games, null, null, emptySet(), emptyList()), league = null, onLeague = {}, top = emptyList(), onOrder = {},
                 nextDay = null, loading = false, hideScores = false, onOpen = {}, onCategories = {}, onSettings = {},
+            )
+        }
+        draw("sports-rest") {
+            com.nuvio.app.features.sports.GamesPane(
+                day = 0, onDay = {}, pick = SportsTab.FOOTBALL.key, onPick = {}, clubs = listOf(PinnedTeam("espn/soccer/esp.1/86", "Green Valley")), onAddClub = {},
+                others = emptyList(), picked = SportsPick.of(emptyList(), SportsTab.FOOTBALL.key, null, emptySet(), emptyList()), league = null, onLeague = {}, top = emptyList(), onOrder = {},
+                nextDay = java.time.LocalDate.of(2027, 1, 2), loading = false, hideScores = false, onOpen = {}, onCategories = {}, onSettings = {},
             )
         }
     }
