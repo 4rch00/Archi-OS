@@ -408,7 +408,7 @@ private fun GuideRow(
                             .background(
                                 if (live) {
                                     Brush.linearGradient(
-                                        listOf(IptvAccent.copy(alpha = 0.18f), IptvAccent.copy(alpha = 0.05f)),
+                                        listOf(Color(0x33FFFFFF), Color(0x14FFFFFF)),
                                     )
                                 } else {
                                     Brush.linearGradient(listOf(IptvPanel, IptvPanel))
@@ -416,7 +416,7 @@ private fun GuideRow(
                             )
                             .then(
                                 if (live) {
-                                    Modifier.border(1.dp, IptvAccent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                    Modifier.border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(8.dp))
                                 } else {
                                     Modifier
                                 },
@@ -463,7 +463,7 @@ private fun GuideRow(
                                 Box(
                                     Modifier.fillMaxWidth(progress).fillMaxHeight()
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(IptvAccent),
+                                        .background(IptvText),
                                 )
                             }
                         }
@@ -485,11 +485,9 @@ private fun GuideRow(
                     )
                 }
 
-                androidx.compose.material3.HorizontalDivider(
-                    color = IptvBorderSoft,
-                    modifier = Modifier.align(Alignment.BottomStart).width(totalWidth),
-                )
             }
+            // Does not move along with the hours.
+            androidx.compose.material3.HorizontalDivider(Modifier.align(Alignment.BottomStart), color = IptvBorderSoft)
         }
     }
 }
@@ -674,7 +672,7 @@ private fun GuideActionPill(
 ) {
     Row(
         Modifier.clip(RoundedCornerShape(999.dp))
-            .background(if (primary) IptvAccent else IptvRaised)
+            .background(if (primary) IptvText else IptvRaised)
             .border(1.dp, if (primary) Color.Transparent else IptvBorder, RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -684,14 +682,14 @@ private fun GuideActionPill(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (primary) Color.White else tint,
+            tint = if (primary) Color(0xFF101012) else tint,
             modifier = Modifier.size(14.dp),
         )
         Text(
             label,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (primary) Color.White else tint,
+            color = if (primary) Color(0xFF101012) else tint,
         )
     }
 }
