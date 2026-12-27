@@ -185,7 +185,7 @@ fun AddEpgDialog(onDismiss: () -> Unit, onAdd: (name: String, url: String) -> Un
 fun AddPlaylistDialog(
     onDismiss: () -> Unit,
     onM3u: (name: String, url: String) -> Unit,
-    onXtream: (name: String, server: String, username: String, password: String) -> Unit,
+    onXtream: (name: String, server: String, username: String, password: String, vod: Boolean) -> Unit,
     onStalker: (name: String, portal: String, mac: String) -> Unit = { _, _, _ -> },
 ) {
     // 0: M3U link, 1: Xtream login, 2: Stalker portal
@@ -201,6 +201,7 @@ fun AddPlaylistDialog(
     var mac by remember { mutableStateOf("") }
     var m3uHttps by remember { mutableStateOf(false) }
     var xtreamHttps by remember { mutableStateOf(false) }
+    var vod by remember { mutableStateOf(false) }
     val ready = when (mode) {
         1 -> server.isNotBlank()
         2 -> portal.isNotBlank() && com.nuvio.app.livetv.data.StalkerClient.isValidMac(mac)
@@ -275,6 +276,10 @@ fun AddPlaylistDialog(
                         pass, { pass = it }, singleLine = true, label = { Text(stringResource(Res.string.compose_auth_password)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors(),
                         visualTransformation = PasswordVisualTransformation(),
                     )
+                    Row(Modifier.fillMaxWidth().clickable { vod = !vod }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(Res.string.live_vod_also), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = vod, onCheckedChange = { vod = it })
+                    }
                 }
             }
         },
@@ -288,6 +293,7 @@ fun AddPlaylistDialog(
                             PlaylistSource.completePlaylistAddress(server, xtreamHttps),
                             user,
                             pass,
+                            vod,
                         )
                         2 -> onStalker(name, portal, mac)
                         else -> onM3u(name, PlaylistSource.completePlaylistAddress(url, m3uHttps))

@@ -667,7 +667,7 @@ fun LiveTvSettingsContent() {
         AddPlaylistDialog(
             onDismiss = { showAddPlaylist = false },
             onM3u = { name, url -> sources.addM3u(name, url); showAddPlaylist = false; showPlaylists = false },
-            onXtream = { name, server, user, pass -> sources.addXtream(name, server, user, pass); showAddPlaylist = false; showPlaylists = false },
+            onXtream = { name, server, user, pass, vod -> sources.addXtream(name, server, user, pass, vod); showAddPlaylist = false; showPlaylists = false },
             onStalker = { name, portal, mac -> sources.addStalker(name, portal, mac); showAddPlaylist = false; showPlaylists = false },
         )
     }

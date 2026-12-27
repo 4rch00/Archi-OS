@@ -128,6 +128,9 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     val allChannels by vm.channels.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val vodLoaded by vm.onDemand.hasContent.collectAsStateWithLifecycle()
+    // Movies and series only where an access has them and they are wanted.
+    val hasVod = vodLoaded || playlists.any { it.enabled && it.importVod && it.isXtream }
     // Add-on lists are playlists too; one that is switched off doesn't count as a source.
     val hasChannelSources = playlists.any { !it.isAddon || it.enabled }
     val epgs by vm.epgSources.collectAsStateWithLifecycle()
@@ -535,7 +538,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
                             IconTab(Icons.AutoMirrored.Filled.List, stringResource(Res.string.live_tv_ui_guide), showGuide) { showGuide = true; showRecordings = false; showOnDemand = false; showSports = false; showCalendar = false }
                             IconTab(Icons.Default.CalendarMonth, stringResource(Res.string.library_calendar_title), showCalendar) { showCalendar = true; showGuide = false; showRecordings = false; showOnDemand = false; showSports = false }
                             IconTab(Icons.Default.SportsSoccer, stringResource(Res.string.yt_tab_sports), showSports) { showSports = true; showGuide = false; showRecordings = false; showOnDemand = false; showCalendar = false }
-                            IconTab(Icons.Default.PlayCircleOutline, stringResource(Res.string.live_tv_ui_on_demand), showOnDemand) { showOnDemand = true; showGuide = false; showRecordings = false; showSports = false; showCalendar = false }
+                            if (hasVod) IconTab(Icons.Default.PlayCircleOutline, stringResource(Res.string.live_tv_ui_on_demand), showOnDemand) { showOnDemand = true; showGuide = false; showRecordings = false; showSports = false; showCalendar = false }
                             IconTab(
                                 Icons.Default.FiberManualRecord,
                                 if (recordings.any { it.isRecording }) stringResource(Res.string.live_tv_ui_u25cf_recordings) else stringResource(Res.string.live_tv_ui_recordings),
@@ -1076,7 +1079,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
         AddPlaylistDialog(
             onDismiss = { showAdd = false },
             onM3u = { name, url -> vm.addM3u(name, url); showAdd = false; showPlaylists = false },
-            onXtream = { name, server, user, pass -> vm.addXtream(name, server, user, pass); showAdd = false; showPlaylists = false },
+            onXtream = { name, server, user, pass, vod -> vm.addXtream(name, server, user, pass, vod); showAdd = false; showPlaylists = false },
             onStalker = { name, portal, mac -> vm.addStalker(name, portal, mac); showAdd = false; showPlaylists = false },
         )
     }

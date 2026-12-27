@@ -377,8 +377,8 @@ class LiveTvViewModel(context: Context) : ViewModel() {
         viewModelScope.launch { repository.addPlaylist(name, url) }
     }
 
-    fun addXtream(name: String, server: String, username: String, password: String) {
-        viewModelScope.launch { repository.addXtream(name, server, username, password) }
+    fun addXtream(name: String, server: String, username: String, password: String, vod: Boolean) {
+        viewModelScope.launch { repository.addXtream(name, server, username, password, importVod = vod) }
     }
 
     fun addStalker(name: String, portal: String, mac: String) {

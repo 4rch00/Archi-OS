@@ -251,7 +251,7 @@ class LiveTvRepository(
 
     suspend fun addPlaylist(name: String, url: String, userAgent: String = ""): String {
         val id = musicRandomId()
-        prefs.updatePlaylists { it + PlaylistSource(id = id, name = name.ifBlank { "Playlist" }, url = url.trim(), userAgent = userAgent.trim()) }
+        prefs.updatePlaylists { it + PlaylistSource(id = id, name = name.ifBlank { "Playlist" }, url = url.trim(), userAgent = userAgent.trim(), importVod = false) }
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = setOf(id)) }
         return id
     }
@@ -261,7 +261,8 @@ class LiveTvRepository(
         server: String,
         username: String,
         password: String,
-        importVod: Boolean = true,
+        /** Only when asked for: most people want the channels, and without the rest they are there sooner. */
+        importVod: Boolean = false,
         importLive: Boolean = true
     ): String {
         val id = musicRandomId()
