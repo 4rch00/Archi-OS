@@ -311,7 +311,7 @@ internal class SportsMatcher(private val db: EpgStore) {
                                 // Where these American networks aren't on, "Max" or "Fox" is mostly a film channel.
                                 p == null -> if (candidates[n].orEmpty().size < 400 && (english || SportsChannelOrigin.showsSports(ch))) NO_GUIDE_NETWORK_SCORE else 0
                                 // The guide says it's a different game: not this one.
-                                terms[ev.id]?.otherGame(showText!!) == true -> 0
+                                terms[ev.id]?.otherGame(showText!!, p.title) == true -> 0
                                 sporty.any { hasWord(norm(p.title), it) } && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(norm(p.title), it) } ->
                                     if (national) 62 else 52
                                 else -> 0
@@ -328,6 +328,35 @@ internal class SportsMatcher(private val db: EpgStore) {
                         .take(if (national) 8 else 12)
                         .forEach { (ch, score, p) -> add(ev.id, ch.key, score, "$b listed by ESPN", p); byNetwork++ }
                 }
+            }
+        }
+
+        // ---- 3b. Channels named after the competition ("Sky Sport Bundesliga 1"), unless their guide says otherwise.
+        val leagueGames = teamEvents.filter { ev ->
+            ev.id !in noStart && ev.away != null && ev.home != null && ev.state != GameState.POST && ev.startMs > input.now - 5 * HOUR && ev.startMs < input.now + 3 * HOUR
+        }
+        leagueGames.groupBy { it.leagueId to it.startMs / (30 * MINUTE) }.forEach { (group, games) ->
+            val league = SportsCatalog.league(group.first) ?: return@forEach
+            val t = terms[games.first().id] ?: return@forEach
+            val second = league.guideWords.any { norm(it).startsWith(" 2 ") }
+            val list = ArrayList<LiveChannel>()
+            forNamed(tokenIndex, t.leagueWords.mapTo(HashSet()) { it.substringBefore(' ') }, names) { ch, nn ->
+                if (t.leagueInName(nn) && SportsChannelOrigin.showsSports(ch) && !MATCHUP.containsMatchIn(nn) && (second || !hasWord(nn, "2 bundesliga")) &&
+                    (league.women || WOMEN.none { hasWord(nn, it) }) && !OTHER_SPORTS.any { league.sport != it.first && hasWord(nn, it.second) }) list += ch
+            }
+            // Hundreds of them are a provider's numbered event channels: no help.
+            if (list.isEmpty() || list.size > 120) return@forEach
+            val at = games.minOf { it.startMs } + 20 * MINUTE
+            val keys = list.map { it.key }
+            val on: Map<String, EpgProgram> = runCatching { db.range(at - input.shiftMs, at - input.shiftMs + 1, light = true, channels = keys).mapNotNull { (k, l) -> l.firstOrNull()?.let { k to it } }.toMap() }.getOrDefault(emptyMap())
+            val best = list.sortedByDescending { rank(it) }
+            for (ev in games) {
+                val own = terms[ev.id] ?: continue
+                best.asSequence().filter { ch ->
+                    val p = on[ch.key] ?: return@filter true
+                    val title = norm(p.title + " " + (p.episode ?: ""))
+                    !(own.otherGame(title, p.title)) && SportsCatalog.NOT_LIVE_WORDS.none { hasWord(title, it) } && own.namesLeague(title, "")
+                }.take(8).forEach { ch -> add(ev.id, ch.key, COMPETITION_SCORE, league.name, on[ch.key]) }
             }
         }
 
@@ -459,7 +488,9 @@ internal class SportsMatcher(private val db: EpgStore) {
         val abbrA: String?, val abbrB: String?,
         val leagueWords: List<String>,
         val eventWords: List<String>,
-        val sqlWords: List<String>
+        val sqlWords: List<String>,
+        /** Its teams are called like their cities ("Stuttgart", "Freiburg"), which other shows name too. */
+        val cities: Boolean = false
     ) {
         private fun any(text: String, list: List<String>) = list.any { hasWord(text, it) }
 
@@ -471,7 +502,10 @@ internal class SportsMatcher(private val db: EpgStore) {
                 return when {
                     aT && bT -> 100
                     (aT && bW) || (bT && aW) -> 90
-                    (aT || aD) && (bT || bD) -> 82
+                    // "Bundesliga: Köln - Mainz": only the cities, but it is plainly this game.
+                    aW && bW && (any(nt, leagueWords) || any(nt, SPORT_CONTEXT)) -> 88
+                    // "By train from Stuttgart to Freiburg" in a description is no game.
+                    (aT || aD) && (bT || bD) -> if (!cities || any(nt, leagueWords) || any(nd, leagueWords) || any(nt, SPORT_CONTEXT) || any(nd, SPORT_CONTEXT)) 82 else 0
                     (aT || bT) && any(nt, leagueWords) -> 58
                     else -> 0
                 }
@@ -487,12 +521,12 @@ internal class SportsMatcher(private val db: EpgStore) {
         }
 
         /** The show names a game ("Bills at Raiders", "Juventus vs. Lazio") that isn't this one. */
-        fun otherGame(text: String): Boolean {
+        fun otherGame(text: String, title: String = ""): Boolean {
             if (a.isEmpty() || b.isEmpty()) return false
             val us = any(text, a) || any(text, aWeak) || any(text, b) || any(text, bWeak) ||
                 listOfNotNull(abbrA, abbrB).any { it.length >= 2 && hasWord(text, it) }
             if (us) return false
-            return MATCHUP.containsMatchIn(text)
+            return MATCHUP.containsMatchIn(text) || isPairing(title)
         }
 
         /** The show's title or description names the competition itself ("Formula 1", "Grand Prix"). */
@@ -565,7 +599,8 @@ internal class SportsMatcher(private val db: EpgStore) {
             val (a, aw) = SportsCatalog.teamNames(away.team, league)
             val (b, bw) = SportsCatalog.teamNames(home.team, league)
             fun ab(t: TeamInfo) = norm(t.abbr).trim().takeIf { it.length in 2..4 }
-            return Terms(a, aw, b, bw, ab(away.team), ab(home.team), leagueWords, emptyList(), (a + b).distinct())
+            val cities = league.sport == Sport.FOOTBALL || league.sport == Sport.HANDBALL
+            return Terms(a, aw, b, bw, ab(away.team), ab(home.team), leagueWords, emptyList(), (a + b + if (cities) aw + bw else emptyList()).distinct(), cities = cities)
         }
         // A wrestling show: its own name ("RAW #1743" -> "raw", "SmackDown", "NXT"), so a channel
         // called "LIVE EVENT 01 - WWE Monday Night RAW" is found.
@@ -624,7 +659,8 @@ internal class SportsMatcher(private val db: EpgStore) {
         /** Words that make a show on a sports network look like a game (not news or a talk show). */
         private val SPORT_WORDS = listOf(
             "football", "basketball", "hockey", "baseball", "soccer", "game", "live", "ncaa", "college", "sports",
-            "nfl", "nba", "nhl", "mlb", "mls", "playoff", "playoffs", "bowl", "series"
+            "nfl", "nba", "nhl", "mlb", "mls", "playoff", "playoffs", "bowl", "series",
+            "fußball", "fussball", "eishockey", "bundesliga", "konferenz"
         )
 
         private fun isLive(nt: String, nd: String): Boolean =
@@ -632,7 +668,21 @@ internal class SportsMatcher(private val db: EpgStore) {
                 hasWord(nd, "live coverage") || hasWord(nd, "live action") || hasWord(nd, "coverage of")
 
         /** "x at y", "x vs y", "x v y" in a show title (text already through norm). */
-        private val MATCHUP = Regex("""\s(?:at|vs|v|versus)\s""")
+        private val MATCHUP = Regex("""\s(?:at|vs|v|versus|gegen)\s""")
+
+        /** "Fußball Bundesliga: 1. FC Köln - FSV Mainz": German guides put a dash between the teams. */
+        private val DASH_PAIR = Regex("""[:,|]\s*\S.*\S\s+[-–]\s+\S""")
+        private val ALL_GAMES = Regex("konferenz|alle spiele|alle tore|goal ?rush|red ?zone|multi", RegexOption.IGNORE_CASE)
+        private fun isPairing(title: String): Boolean = DASH_PAIR.containsMatchIn(title) && !ALL_GAMES.containsMatchIn(title)
+
+        /** Words that show a listing is about a match (text already through norm; "fu ball" is "Fußball"). */
+        private val SPORT_CONTEXT = listOf("live", "match", "game", "soccer", "football", "fu ball", "fussball", "handball", "spiel", "spieltag", "anpfiff", "kick off", "liga", "league", "pokal", "cup", "champions league", "sport")
+
+        private val WOMEN = listOf("women", "womens", "frauen", "ladies", "femenino", "feminine")
+        private val OTHER_SPORTS = listOf(Sport.HANDBALL to "handball", Sport.BASKETBALL to "basketball", Sport.HOCKEY to "hockey", Sport.HOCKEY to "eishockey", Sport.VOLLEYBALL to "volleyball")
+
+        /** How much a channel named after the competition says: less than anything that names the game. */
+        const val COMPETITION_SCORE = 40
 
         private val LIVE_PREFIX = Regex("""^\s*(?:live\s*[:\-–|]?\s*)""", RegexOption.IGNORE_CASE)
         // Guides mark first showings: "New: AEW Collision", "AEW Collision (New)", "… - NEW". Only
@@ -846,6 +896,8 @@ internal class SportsMatcher(private val db: EpgStore) {
             // Your own picks first; then your groups and region; then how sure and how good.
             return if (bestFirst) list.sortedWith(
                 compareByDescending<ChannelMatch> { if (band(it.score) == 3) 1 else 0 }
+                    // A mere guess never comes before a channel that really names the game.
+                    .thenByDescending { if (it.score > COMPETITION_SCORE) 1 else 0 }
                     .thenByDescending { rank(it.channel) }
                     .thenByDescending { band(it.score) }
                     .thenByDescending { qualityRank(it.quality) }
@@ -853,6 +905,8 @@ internal class SportsMatcher(private val db: EpgStore) {
                     .thenBy { it.channel.name.length }
             ) else list.sortedWith(
                 compareByDescending<ChannelMatch> { if (band(it.score) == 3) 1 else 0 }
+                    // A mere guess never comes before a channel that really names the game.
+                    .thenByDescending { if (it.score > COMPETITION_SCORE) 1 else 0 }
                     .thenByDescending { rank(it.channel) }
                     .thenByDescending { it.score }
                     .thenBy { it.channel.number }
