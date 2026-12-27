@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.background
@@ -75,8 +76,8 @@ internal fun MusicIntegrationsPane() {
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column {
-                Text("Integrations", fontSize = 27.sp, fontWeight = FontWeight.Black)
-                Text("Connect your own music servers", fontSize = 13.sp, color = MusicDim)
+                Text(tr("Integrations"), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                Text(tr("Connect your own music servers"), fontSize = 13.sp, color = MusicDim)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IntegrationPill("WebDAV", source == 0) { source = 0 }
@@ -122,7 +123,7 @@ private fun WebDavSection() {
         loading = true
         MusicWebDavClient.list(config, path.ifBlank { config.url })
             .onSuccess { entries = it; error = null }
-            .onFailure { error = it.message ?: "Could not read this WebDAV folder." }
+            .onFailure { error = it.message ?: tr("Could not read this WebDAV folder.") }
         loading = false
     }
 
@@ -141,7 +142,7 @@ private fun WebDavSection() {
                     path = normalized
                     stack = emptyList()
                 }
-                .onFailure { error = it.message ?: "Could not connect." }
+                .onFailure { error = it.message ?: tr("Could not connect.") }
             busy = false
         }
     }
@@ -150,7 +151,7 @@ private fun WebDavSection() {
         item {
             SectionCard(
                 title = "WebDAV",
-                subtitle = if (config.url.isBlank()) "Browse folders on a WebDAV server." else config.url,
+                subtitle = if (config.url.isBlank()) tr("Browse folders on a WebDAV server.") else config.url,
                 icon = Icons.Filled.Cloud,
             ) {
                 if (editing) {
@@ -159,8 +160,8 @@ private fun WebDavSection() {
                         MusicPrimaryButton(
                             label = when {
                                 busy -> "Connecting…"
-                                config.url.isBlank() -> "Connect WebDAV"
-                                else -> "Save & connect"
+                                config.url.isBlank() -> tr("Connect WebDAV")
+                                else -> tr("Save & connect")
                             },
                             enabled = !busy && url.isNotBlank(),
                             onClick = ::connect,
@@ -174,22 +175,22 @@ private fun WebDavSection() {
                                     editing = false
                                 },
                             ) {
-                                Text("Cancel", color = MusicMuted, fontSize = 13.5.sp)
+                                Text(tr("Cancel"), color = MusicMuted, fontSize = 13.5.sp)
                             }
                         }
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Connected", fontSize = 13.5.sp, color = MusicAccent, fontWeight = FontWeight.Bold)
+                        Text(tr("Connected"), fontSize = 13.5.sp, color = MusicAccent, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { browsing = !browsing }) {
-                            Text(if (browsing) "Hide browser" else "Browse", color = MusicMuted, fontSize = 13.5.sp)
+                            Text(if (browsing) tr("Hide browser") else "Browse", color = MusicMuted, fontSize = 13.5.sp)
                         }
                         TextButton(onClick = { editing = true; browsing = false }) {
-                            Text("Edit", color = MusicMuted, fontSize = 13.5.sp)
+                            Text(tr("Edit"), color = MusicMuted, fontSize = 13.5.sp)
                         }
                         TextButton(onClick = { MusicRemoteStore.clearWebDav(); editing = true; browsing = false }) {
-                            Text("Disconnect", color = Color(0xFFFF8A9B), fontSize = 13.5.sp)
+                            Text(tr("Disconnect"), color = Color(0xFFFF8A9B), fontSize = 13.5.sp)
                         }
                     }
                 }
@@ -210,13 +211,13 @@ private fun WebDavSection() {
                         },
                         modifier = Modifier.size(28.dp),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MusicMuted, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = MusicMuted, modifier = Modifier.size(16.dp))
                     }
                     Text(path.substringAfterLast('/').ifBlank { "WebDAV" }, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.weight(1f))
                     if (loading) CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MusicAccent, strokeWidth = 2.dp)
                     IconButton(onClick = { refresh += 1 }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh", tint = MusicMuted, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Refresh, contentDescription = tr("Refresh"), tint = MusicMuted, modifier = Modifier.size(15.dp))
                     }
                 }
             }
@@ -244,12 +245,12 @@ private fun WebDavSection() {
                     )
                     Text(entry.name, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (!entry.isDirectory && MusicWebDavClient.isAudio(entry.name)) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = MusicAccent, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = MusicAccent, modifier = Modifier.size(16.dp))
                     }
                 }
             }
             if (!loading && entries.isEmpty()) {
-                item { Text("This folder is empty.", color = MusicDim, fontSize = 13.sp) }
+                item { Text(tr("This folder is empty."), color = MusicDim, fontSize = 13.sp) }
             }
         }
     }
@@ -278,11 +279,11 @@ private fun NavidromeSection() {
         if (selectedAlbum != null) {
             MusicNavidromeClient.albumTracks(config, selectedAlbum!!.id)
                 .onSuccess { tracks = it; error = null }
-                .onFailure { error = it.message ?: "Could not load the album." }
+                .onFailure { error = it.message ?: tr("Could not load the album.") }
         } else if (selectedPlaylist != null) {
             MusicNavidromeClient.playlistTracks(config, selectedPlaylist!!.id)
                 .onSuccess { tracks = it; error = null }
-                .onFailure { error = it.message ?: "Could not load the playlist." }
+                .onFailure { error = it.message ?: tr("Could not load the playlist.") }
         } else {
             MusicNavidromeClient.albums(config).onSuccess { albums = it }
             MusicNavidromeClient.playlists(config).onSuccess { playlists = it }
@@ -304,7 +305,7 @@ private fun NavidromeSection() {
                     selectedAlbum = null
                     selectedPlaylist = null
                 }
-                .onFailure { error = it.message ?: "Could not connect." }
+                .onFailure { error = it.message ?: tr("Could not connect.") }
             busy = false
         }
     }
@@ -313,7 +314,7 @@ private fun NavidromeSection() {
         item {
             SectionCard(
                 title = "Navidrome",
-                subtitle = if (config.url.isBlank()) "Connect a Subsonic-compatible server." else config.url,
+                subtitle = if (config.url.isBlank()) tr("Connect a Subsonic-compatible server.") else config.url,
                 icon = Icons.Filled.LibraryMusic,
             ) {
                 if (editing) {
@@ -322,8 +323,8 @@ private fun NavidromeSection() {
                         MusicPrimaryButton(
                             label = when {
                                 busy -> "Connecting…"
-                                config.url.isBlank() -> "Connect Navidrome"
-                                else -> "Save & connect"
+                                config.url.isBlank() -> tr("Connect Navidrome")
+                                else -> tr("Save & connect")
                             },
                             enabled = !busy && url.isNotBlank(),
                             onClick = ::connect,
@@ -337,17 +338,17 @@ private fun NavidromeSection() {
                                     editing = false
                                 },
                             ) {
-                                Text("Cancel", color = MusicMuted, fontSize = 13.5.sp)
+                                Text(tr("Cancel"), color = MusicMuted, fontSize = 13.5.sp)
                             }
                         }
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Connected", fontSize = 13.5.sp, color = MusicAccent, fontWeight = FontWeight.Bold)
+                        Text(tr("Connected"), fontSize = 13.5.sp, color = MusicAccent, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { editing = true }) { Text("Edit", color = MusicMuted, fontSize = 13.5.sp) }
+                        TextButton(onClick = { editing = true }) { Text(tr("Edit"), color = MusicMuted, fontSize = 13.5.sp) }
                         TextButton(onClick = { MusicRemoteStore.clearNavidrome(); editing = true; albums = emptyList(); playlists = emptyList() }) {
-                            Text("Disconnect", color = Color(0xFFFF8A9B), fontSize = 13.5.sp)
+                            Text(tr("Disconnect"), color = Color(0xFFFF8A9B), fontSize = 13.5.sp)
                         }
                     }
                 }
@@ -358,7 +359,7 @@ private fun NavidromeSection() {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { selectedAlbum = null; selectedPlaylist = null; tracks = emptyList() }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MusicMuted, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = MusicMuted, modifier = Modifier.size(16.dp))
                     }
                     Text(
                         selectedAlbum?.name ?: selectedPlaylist?.name ?: "",
@@ -379,7 +380,7 @@ private fun NavidromeSection() {
             }
         } else if (!editing) {
             if (loading) item { CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MusicAccent, strokeWidth = 2.dp) }
-            item { Text("Albums", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            item { Text(tr("Albums"), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             items(albums, key = { it.id }) { album ->
                 val cover = MusicNavidromeClient.coverUrl(config, album.coverArt, 120)
                 Row(
@@ -426,16 +427,16 @@ private fun AddonsSection() {
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            SectionCard("Music addons", "HTTP music addons: manifest.json + search + stream", Icons.Filled.MusicNote) {
+            SectionCard(tr("Music addons"), tr("HTTP music addons: manifest.json + search + stream"), Icons.Filled.MusicNote) {
                 MusicFormField(
-                    label = "Addon URL",
+                    label = tr("Addon URL"),
                     value = url,
                     onValueChange = { url = it },
                     placeholder = "https://example.com/manifest.json",
                     enabled = !adding,
                 )
                 MusicPrimaryButton(
-                    label = if (adding) "Adding…" else "Add addon",
+                    label = if (adding) "Adding…" else tr("Add addon"),
                     enabled = url.isNotBlank() && !adding,
                     onClick = {
                         scope.launch {
@@ -443,7 +444,7 @@ private fun AddonsSection() {
                             error = null
                             MusicAddonRegistry.add(url)
                                 .onSuccess { url = "" }
-                                .onFailure { error = it.message ?: "Could not read that addon." }
+                                .onFailure { error = it.message ?: tr("Could not read that addon.") }
                             adding = false
                         }
                     },
@@ -460,19 +461,19 @@ private fun AddonsSection() {
                             Text(if (config.enabled) "On" else "Off", color = if (config.enabled) MusicAccent else MusicDim, fontSize = 12.sp)
                         }
                         IconButton(onClick = { MusicAddonRegistry.remove(config) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Remove addon", tint = MusicDim, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Filled.Delete, contentDescription = tr("Remove addon"), tint = MusicDim, modifier = Modifier.size(15.dp))
                         }
                     }
                 }
             }
         }
         item {
-            SectionCard("Addon search", "Search the enabled addons directly", Icons.Filled.Search) {
+            SectionCard(tr("Addon search"), tr("Search the enabled addons directly"), Icons.Filled.Search) {
                 MusicFormField(
-                    label = "Search addons",
+                    label = tr("Search addons"),
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "Song or artist",
+                    placeholder = tr("Song or artist"),
                     enabled = !searching,
                 )
                 MusicPrimaryButton(
@@ -489,7 +490,7 @@ private fun AddonsSection() {
                 )
                 if (searching) CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MusicAccent, strokeWidth = 2.dp)
                 if (!searching && query.isNotBlank() && results.isEmpty()) {
-                    Text("No addon results.", fontSize = 12.5.sp, color = MusicDim)
+                    Text(tr("No addon results."), fontSize = 12.5.sp, color = MusicDim)
                 }
             }
         }
@@ -500,7 +501,7 @@ private fun AddonsSection() {
                         error = null
                         MusicAddonRegistry.resolve(track)
                             .onSuccess { MusicPlaybackQueue.play(listOf(it), 0) }
-                            .onFailure { error = it.message ?: "Could not resolve this addon track." }
+                            .onFailure { error = it.message ?: tr("Could not resolve this addon track.") }
                     }
                 }.padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -512,7 +513,7 @@ private fun AddonsSection() {
                     Text("${track.artist} · ${track.configName}", fontSize = 11.5.sp, color = MusicDim, maxLines = 1)
                 }
                 Text(formatRemoteDuration((track.durationSeconds ?: 0) * 1000L), fontSize = 11.sp, color = MusicDim)
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = MusicAccent, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = MusicAccent, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -552,7 +553,7 @@ private fun CredentialsFields(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MusicFormField(
-            label = "Server URL",
+            label = tr("Server URL"),
             value = url,
             onValueChange = onUrl,
             placeholder = "https://example.com/dav/",
@@ -560,14 +561,14 @@ private fun CredentialsFields(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MusicFormField(
-                label = "Username",
+                label = tr("Username"),
                 value = user,
                 onValueChange = onUser,
                 modifier = Modifier.weight(1f),
                 enabled = !busy,
             )
             MusicFormField(
-                label = "Password",
+                label = tr("Password"),
                 value = password,
                 onValueChange = onPassword,
                 modifier = Modifier.weight(1f),
@@ -591,7 +592,7 @@ private fun TrackRow(title: String, artist: String, durationMs: Long, onClick: (
             Text(artist, fontSize = 11.5.sp, color = MusicDim, maxLines = 1)
         }
         Text(formatRemoteDuration(durationMs), fontSize = 11.sp, color = MusicDim)
-        Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = MusicAccent, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = MusicAccent, modifier = Modifier.size(16.dp))
     }
 }
 

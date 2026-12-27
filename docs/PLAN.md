@@ -51,6 +51,8 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Ein Klick zeigt die Sender (TV), halten spielt im Fenster
 - [x] Deutsche Sender auch an der Gruppe erkennen (DE | SPORT, SPORT DE) und zuerst zeigen
 - [x] Unpassende Sender raus: Städtenamen, Filmkanäle, andere Begegnungen
+- [x] Knopf „Auswählen“ am TV: Sportarten, Mannschaften, Ligen, Ansicht an einem Ort; gleiche Kacheln; Spielseite aufgeräumt
+- [x] Deutsche Vereins- und Ländernamen, Begegnungen mit Bindestrich, Wettbewerbs-Sender nur als „Vielleicht“
 - [ ] Mit echten Senderlisten am TV gegenprüfen
 
 ### Filme und Bibliothek
@@ -96,7 +98,7 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 - [x] Quiz: Einstellungen nach Themen, kleiner QR-Code während der Runde, Männerstimme, giftigere Sprüche
 - [x] Quiz: Punkteklau, Wahr-oder-falsch-Rennen, Größer oder kleiner, Glückskisten, Nebelfrage, Finde den Fehler, Zocken oder Kneifen, Nur der Schnellste, „Wer von euch?“
 - [x] Quiz: Finale für alle, kleiner Vorsprung für den Führenden
-- [ ] Quiz: Fragenliste aus Wikidata (einmal pro Woche): nach dem Hochladen den ersten Lauf prüfen
+- [x] Quiz: Fragenliste aus Wikidata läuft (jede Woche, rund 3000 Fakten)
 - [ ] Quiz: Bilderrätsel mit freien Fotos (keine Logos, keine Videos, keine echte Musik)
 - [x] Archi stapelt hoch
 - [x] Knapp am Archi vorbei
@@ -109,7 +111,7 @@ Alles, was abgemacht ist. Erst wenn hier alles abgehakt und geprüft ist, kommt 
 ### Feinschliff
 - [ ] Einstellungen: alles ohne Nutzen raus
 - [x] Live TV, Sport, Kalender und Menü: 1100 Texte auf Deutsch (PC, TV)
-- [ ] Restliche englische Texte (Musik, OneTube)
+- [x] Musik und OneTube auf Deutsch (PC, TV)
 - [ ] Eigene Spiele-Reihe als getrennte App: erst nach 1.0
 
 ### Prüfung vor 1.0

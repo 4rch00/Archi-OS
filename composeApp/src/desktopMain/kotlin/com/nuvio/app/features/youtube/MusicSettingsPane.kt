@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.background
@@ -97,8 +98,8 @@ internal fun MusicSettingsPane(onOpenParty: (() -> Unit)?) {
         ) {
             item {
                 Column {
-                    Text("Music settings", fontSize = 27.sp, fontWeight = FontWeight.Black)
-                    Text("Playback, account and sharing options", fontSize = 13.sp, color = SettingsDim)
+                    Text(tr("Music settings"), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text(tr("Playback, account and sharing options"), fontSize = 13.sp, color = SettingsDim)
                 }
             }
             item { AccountCard(scope) }
@@ -148,28 +149,28 @@ private fun PlaybackCard() {
     val speedLabels = listOf("0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x")
     val speedIndex = speedOptions.indexOfFirst { kotlin.math.abs(it - MusicPlaybackSettings.playbackSpeed) < 0.01f }
         .coerceAtLeast(0)
-    SettingsCard("Playback", "Streaming quality, speed and queue behaviour", Icons.Filled.Tune) {
+    SettingsCard(tr("Playback"), tr("Streaming quality, speed and queue behaviour"), Icons.Filled.Tune) {
         SettingsChoice(
-            title = "Audio quality",
+            title = tr("Audio quality"),
             detail = audio.detail,
             options = MusicAudioQuality.entries.map { it.label },
             selected = MusicAudioQuality.entries.indexOf(audio),
         ) { index -> MusicPlaybackSettings.chooseAudioQuality(MusicAudioQuality.entries[index]) }
         SettingsChoice(
-            title = "Autoplay",
-            detail = "Add related tracks when the queue reaches the end.",
+            title = tr("Autoplay"),
+            detail = tr("Add related tracks when the queue reaches the end."),
             options = listOf("On", "Off"),
             selected = if (MusicPlaybackSettings.autoplay) 0 else 1,
         ) { index -> MusicPlaybackSettings.enableAutoplay(index == 0) }
         SettingsChoice(
-            title = "Playback speed",
-            detail = "Applies to the current and next tracks.",
+            title = tr("Playback speed"),
+            detail = tr("Applies to the current and next tracks."),
             options = speedLabels,
             selected = speedIndex,
         ) { index -> MusicPlaybackSettings.choosePlaybackSpeed(speedOptions[index]) }
         SettingsChoice(
-            title = "Fade in",
-            detail = "Fades each new track in instead of starting abruptly.",
+            title = tr("Fade in"),
+            detail = tr("Fades each new track in instead of starting abruptly."),
             options = listOf("Off", "1s", "2s", "3s", "4s"),
             selected = MusicPlaybackSettings.fadeSeconds,
         ) { index -> MusicPlaybackSettings.chooseFadeSeconds(index) }
@@ -182,16 +183,16 @@ private fun RecommendationsCard() {
     val plays = MusicListeningStore.totalPlays
     val artists = MusicListeningStore.artistCount
     SettingsCard(
-        "Recommendations",
-        "Build Made for you from what you actually listen to",
+        tr("Recommendations"),
+        tr("Build Made for you from what you actually listen to"),
         Icons.Filled.AutoAwesome,
     ) {
         SettingsChoice(
-            title = "Personalized Made for you",
+            title = tr("Personalized Made for you"),
             detail = if (enabled) {
-                "Uses local play counts, likes and recent listens."
+                tr("Uses local play counts, likes and recent listens.")
             } else {
-                "Using YouTube Music's editorial feed instead."
+                tr("Using YouTube Music's editorial feed instead.")
             },
             options = listOf("On", "Off"),
             selected = if (enabled) 0 else 1,
@@ -201,9 +202,9 @@ private fun RecommendationsCard() {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("$plays plays · $artists artists", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("{0} plays · {1} artists", plays, artists), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "A track counts after 30 seconds. History stays on this device.",
+                    tr("A track counts after 30 seconds. History stays on this device."),
                     fontSize = 11.5.sp,
                     color = SettingsDim,
                 )
@@ -215,11 +216,11 @@ private fun RecommendationsCard() {
                 },
                 enabled = plays > 0,
             ) {
-                Text("Clear history", color = SettingsDanger, fontSize = 12.5.sp)
+                Text(tr("Clear history"), color = SettingsDanger, fontSize = 12.5.sp)
             }
         }
         Text(
-            "Recommendations refresh when you return to Home, or with the refresh button.",
+            tr("Recommendations refresh when you return to Home, or with the refresh button."),
             fontSize = 11.sp,
             color = SettingsDim,
         )
@@ -228,16 +229,16 @@ private fun RecommendationsCard() {
 
 @Composable
 private fun SoundSourcesCard() {
-    SettingsCard("Sound & sources", "Audio processing and stream preference", Icons.Filled.Settings) {
+    SettingsCard(tr("Sound & sources"), tr("Audio processing and stream preference"), Icons.Filled.Settings) {
         SettingsChoice(
-            title = "Skip silence",
-            detail = "Trims long silent gaps while a track plays.",
+            title = tr("Skip silence"),
+            detail = tr("Trims long silent gaps while a track plays."),
             options = listOf("On", "Off"),
             selected = if (MusicPlaybackSettings.skipSilence) 0 else 1,
         ) { index -> MusicPlaybackSettings.enableSkipSilence(index == 0) }
         SettingsChoice(
-            title = "Prefer addon sources",
-            detail = "Try an enabled music addon before YouTube for matching tracks.",
+            title = tr("Prefer addon sources"),
+            detail = tr("Try an enabled music addon before YouTube for matching tracks."),
             options = listOf("On", "Off"),
             selected = if (MusicPlaybackSettings.preferAddonSources) 0 else 1,
         ) { index -> MusicPlaybackSettings.enablePreferAddonSources(index == 0) }
@@ -247,14 +248,14 @@ private fun SoundSourcesCard() {
 @Composable
 private fun DownloadQualityCard() {
     val quality = MusicPlaybackSettings.downloadQuality
-    SettingsCard("Downloads", "Quality used for new offline downloads", Icons.Filled.FileDownload) {
+    SettingsCard("Downloads", tr("Quality used for new offline downloads"), Icons.Filled.FileDownload) {
         SettingsChoice(
-            title = "Download quality",
+            title = tr("Download quality"),
             detail = quality.detail,
             options = MusicAudioQuality.entries.map { it.label },
             selected = MusicAudioQuality.entries.indexOf(quality),
         ) { index -> MusicPlaybackSettings.chooseDownloadQuality(MusicAudioQuality.entries[index]) }
-        Text("Changing this does not re-download existing files.", fontSize = 11.sp, color = SettingsDim)
+        Text(tr("Changing this does not re-download existing files."), fontSize = 11.sp, color = SettingsDim)
     }
 }
 
@@ -283,7 +284,7 @@ private fun SettingsChoice(
 private fun EqualizerCard() {
     val preset = MusicEqualizer.preset
     val gains = MusicEqualizer.gains
-    SettingsCard("Equalizer", "Applied to music through the desktop player", Icons.Filled.Equalizer) {
+    SettingsCard("Equalizer", tr("Applied to music through the desktop player"), Icons.Filled.Equalizer) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MusicEqualizerPreset.entries.forEach { option ->
                 SettingsPill(option.label, option == preset) { MusicEqualizer.selectPreset(option) }
@@ -323,13 +324,13 @@ private fun EqualizerCard() {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (preset == MusicEqualizerPreset.OFF) "Equalizer is off." else "${preset.label} curve active.",
+                if (preset == MusicEqualizerPreset.OFF) tr("Equalizer is off.") else tr("{0} curve active.", preset.label),
                 fontSize = 11.5.sp,
                 color = SettingsDim,
             )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = MusicEqualizer::reset) {
-                Text("Reset", color = SettingsMuted, fontSize = 12.sp)
+                Text(tr("Reset"), color = SettingsMuted, fontSize = 12.sp)
             }
         }
     }
@@ -339,7 +340,7 @@ private fun EqualizerCard() {
 private fun ShareLocalCard() {
     val state = MusicShareServer.state
     val tracks = MusicLocalRepository.tracks
-    SettingsCard("Share local music", "Browse and download your local library from another device", Icons.Filled.Share) {
+    SettingsCard(tr("Share local music"), tr("Browse and download your local library from another device"), Icons.Filled.Share) {
         if (state.running && state.url != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 MusicQrCode(state.url, Modifier.size(112.dp))
@@ -350,10 +351,10 @@ private fun ShareLocalCard() {
                         TextButton(onClick = { copyToClipboard(state.url) }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = SettingsMuted, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Copy", color = SettingsMuted, fontSize = 12.sp)
+                            Text(tr("Copy"), color = SettingsMuted, fontSize = 12.sp)
                         }
                         TextButton(onClick = MusicShareServer::stop) {
-                            Text("Stop", color = SettingsDanger, fontSize = 12.sp)
+                            Text(tr("Stop"), color = SettingsDanger, fontSize = 12.sp)
                         }
                     }
                 }
@@ -362,16 +363,16 @@ private fun ShareLocalCard() {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (tracks.isEmpty()) {
-                        "Scan local folders first — this shares the Local tab library."
+                        tr("Scan local folders first — this shares the Local tab library.")
                     } else {
-                        "Open the link on a phone to stream or download your local tracks."
+                        tr("Open the link on a phone to stream or download your local tracks.")
                     },
                     fontSize = 11.5.sp,
                     color = SettingsDim,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = MusicShareServer::start, enabled = tracks.isNotEmpty()) {
-                    Text("Start", color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Text(tr("Start"), color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
             }
         }
@@ -382,15 +383,15 @@ private fun ShareLocalCard() {
 @Composable
 private fun DriveCard() {
     val state = MusicDriveUploader.state
-    SettingsCard("Google Drive backup", "Copy your local music library into your own Drive", Icons.Filled.CloudUpload) {
+    SettingsCard(tr("Google Drive backup"), tr("Copy your local music library into your own Drive"), Icons.Filled.CloudUpload) {
         if (!state.configured) {
-            Text("This build has no Google Drive credentials.", fontSize = 12.sp, color = SettingsDim)
+            Text(tr("This build has no Google Drive credentials."), fontSize = 12.sp, color = SettingsDim)
             return@SettingsCard
         }
         if (!state.signedIn) {
             val prompt = state.signIn
             if (prompt != null) {
-                Text("Open the Google page and enter this code:", fontSize = 12.sp, color = SettingsDim)
+                Text(tr("Open the Google page and enter this code:"), fontSize = 12.sp, color = SettingsDim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         prompt.userCode,
@@ -402,40 +403,40 @@ private fun DriveCard() {
                     TextButton(onClick = { copyToClipboard(prompt.userCode) }) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = SettingsMuted, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Copy", color = SettingsMuted, fontSize = 12.sp)
+                        Text(tr("Copy"), color = SettingsMuted, fontSize = 12.sp)
                     }
                     TextButton(onClick = { openExternal(prompt.verificationUrl) }) {
-                        Text("Open Google page", color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text(tr("Open Google page"), color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(13.dp), color = SettingsAccent, strokeWidth = 2.dp)
-                    Text("Waiting for approval…", fontSize = 11.5.sp, color = SettingsDim)
+                    Text(tr("Waiting for approval…"), fontSize = 11.5.sp, color = SettingsDim)
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Sign in once, then upload the tracks scanned in Local.", fontSize = 11.5.sp, color = SettingsDim, modifier = Modifier.weight(1f))
+                    Text(tr("Sign in once, then upload the tracks scanned in Local."), fontSize = 11.5.sp, color = SettingsDim, modifier = Modifier.weight(1f))
                     TextButton(onClick = MusicDriveUploader::signIn, enabled = !state.busy) {
-                        Text("Connect Google Drive", color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text(tr("Connect Google Drive"), color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Connected to Google Drive", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SettingsAccent)
+                    Text(tr("Connected to Google Drive"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = SettingsAccent)
                     state.folderUrl?.let { url ->
                         TextButton(onClick = { openExternal(url) }, contentPadding = PaddingValues(0.dp)) {
-                            Text("Open Nuvio Music folder", fontSize = 11.5.sp, color = SettingsMuted)
+                            Text(tr("Open Nuvio Music folder"), fontSize = 11.5.sp, color = SettingsMuted)
                         }
                     }
                 }
                 TextButton(onClick = MusicDriveUploader::signOut) {
-                    Text("Sign out", color = SettingsDanger, fontSize = 12.sp)
+                    Text(tr("Sign out"), color = SettingsDanger, fontSize = 12.sp)
                 }
                 TextButton(onClick = MusicDriveUploader::uploadLocalLibrary, enabled = !state.busy) {
                     Text(
-                        if (state.busy) "Uploading…" else "Upload local library",
+                        if (state.busy) "Uploading…" else tr("Upload local library"),
                         color = SettingsAccent,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp,
@@ -451,7 +452,7 @@ private fun DriveCard() {
         }
         state.message?.let { Text(it, fontSize = 12.sp, color = SettingsAccent) }
         state.error?.let { Text(it, fontSize = 12.sp, color = SettingsDanger) }
-        Text("Only uploads your scanned local files; the drive.file scope limits access to files Archi OS creates.", fontSize = 11.sp, color = SettingsDim)
+        Text(tr("Only uploads your scanned local files; the drive.file scope limits access to files Archi OS creates."), fontSize = 11.sp, color = SettingsDim)
     }
 }
 
@@ -466,8 +467,8 @@ private fun AccountCard(scope: kotlinx.coroutines.CoroutineScope) {
     val busy = MusicAccountScope.busy
     val status = MusicAccountScope.status
     SettingsCard(
-        "Music account",
-        "Use a separate YouTube profile for Music, with account liked songs",
+        tr("Music account"),
+        tr("Use a separate YouTube profile for Music, with account liked songs"),
         Icons.Filled.Person,
     ) {
         if (pinned != null) {
@@ -475,15 +476,15 @@ private fun AccountCard(scope: kotlinx.coroutines.CoroutineScope) {
                 AccountAvatar(pinned, 34.dp)
                 Column(Modifier.weight(1f)) {
                     Text(pinned.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text("Pinned to Music", fontSize = 11.5.sp, color = SettingsAccent)
+                    Text(tr("Pinned to Music"), fontSize = 11.5.sp, color = SettingsAccent)
                 }
                 TextButton(onClick = MusicAccountScope::unpin) {
-                    Text("Unpin", color = SettingsMuted, fontSize = 12.sp)
+                    Text(tr("Unpin"), color = SettingsMuted, fontSize = 12.sp)
                 }
             }
         } else {
             Text(
-                "No Music profile pinned. Music uses the same account as the rest of Archi OS.",
+                tr("No Music profile pinned. Music uses the same account as the rest of Archi OS."),
                 fontSize = 12.sp,
                 color = SettingsDim,
             )
@@ -494,7 +495,7 @@ private fun AccountCard(scope: kotlinx.coroutines.CoroutineScope) {
             TextButton(onClick = { scope.launch { MusicAccountScope.refreshAccounts() } }, enabled = !busy) {
                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = SettingsMuted, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Refresh profiles", color = SettingsMuted, fontSize = 12.sp)
+                Text(tr("Refresh profiles"), color = SettingsMuted, fontSize = 12.sp)
             }
         }
         status?.let { Text(it, color = SettingsDanger, fontSize = 12.sp) }
@@ -516,12 +517,12 @@ private fun AccountCard(scope: kotlinx.coroutines.CoroutineScope) {
                 if (MusicAccountScope.pinnedKey == account.key) {
                     Icon(Icons.Filled.Check, contentDescription = null, tint = SettingsAccent, modifier = Modifier.size(15.dp))
                 } else {
-                    Text("Use in Music", fontSize = 11.5.sp, color = SettingsAccent)
+                    Text(tr("Use in Music"), fontSize = 11.5.sp, color = SettingsAccent)
                 }
             }
         }
         Text(
-            "Likes made in Music are written to this profile's YouTube liked videos.",
+            tr("Likes made in Music are written to this profile's YouTube liked videos."),
             fontSize = 11.sp,
             color = SettingsDim,
         )
@@ -554,33 +555,33 @@ private fun LastFmCard(scope: kotlinx.coroutines.CoroutineScope) {
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    SettingsCard("Last.fm scrobbling", "Scrobble Music tracks to your Last.fm profile", Icons.Filled.Link) {
+    SettingsCard(tr("Last.fm scrobbling"), tr("Scrobble Music tracks to your Last.fm profile"), Icons.Filled.Link) {
         if (!config.available) {
-            Text("This build has no Last.fm credentials.", fontSize = 12.sp, color = SettingsDim)
+            Text(tr("This build has no Last.fm credentials."), fontSize = 12.sp, color = SettingsDim)
             return@SettingsCard
         }
         if (config.configured) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Signed in as ${config.username}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Signed in as {0}", config.username), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { MusicScrobbler.setEnabled(!config.enabled) }) {
                     Text(if (config.enabled) "On" else "Off", color = if (config.enabled) SettingsAccent else SettingsDim, fontSize = 12.sp)
                 }
                 TextButton(onClick = { MusicScrobbler.logout(); message = null }) {
-                    Text("Sign out", color = SettingsDanger, fontSize = 12.sp)
+                    Text(tr("Sign out"), color = SettingsDanger, fontSize = 12.sp)
                 }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MusicFormField(
-                    label = "Last.fm username",
+                    label = tr("Last.fm username"),
                     value = username,
                     onValueChange = { username = it },
                     modifier = Modifier.weight(1f),
                     enabled = !busy,
                 )
                 MusicFormField(
-                    label = "Password",
+                    label = tr("Password"),
                     value = password,
                     onValueChange = { password = it },
                     modifier = Modifier.weight(1f),
@@ -589,7 +590,7 @@ private fun LastFmCard(scope: kotlinx.coroutines.CoroutineScope) {
                 )
             }
             MusicPrimaryButton(
-                label = if (busy) "Signing in…" else "Connect Last.fm",
+                label = if (busy) tr("Signing in…") else tr("Connect Last.fm"),
                 enabled = username.isNotBlank() && password.isNotBlank() && !busy,
                 onClick = {
                     scope.launch {
@@ -599,16 +600,16 @@ private fun LastFmCard(scope: kotlinx.coroutines.CoroutineScope) {
                             .onSuccess {
                                 username = ""
                                 password = ""
-                                message = "Connected as $it."
+                                message = tr("Connected as {0}.", it)
                             }
-                            .onFailure { message = it.message ?: "Could not sign in." }
+                            .onFailure { message = it.message ?: tr("Could not sign in.") }
                         busy = false
                     }
                 },
             )
         }
         message?.let { Text(it, fontSize = 12.sp, color = SettingsDim) }
-        Text("Tracks scrobble after half their length or four minutes, whichever comes first.", fontSize = 11.sp, color = SettingsDim)
+        Text(tr("Tracks scrobble after half their length or four minutes, whichever comes first."), fontSize = 11.sp, color = SettingsDim)
     }
 }
 
@@ -619,9 +620,9 @@ private fun SpotifyCard(scope: kotlinx.coroutines.CoroutineScope) {
     var progress by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    SettingsCard("Spotify import", "Copy a public Spotify playlist into a local Music playlist", Icons.Filled.Settings) {
+    SettingsCard(tr("Spotify import"), tr("Copy a public Spotify playlist into a local Music playlist"), Icons.Filled.Settings) {
         MusicFormField(
-            label = "Spotify playlist link",
+            label = tr("Spotify playlist link"),
             value = url,
             onValueChange = { url = it },
             placeholder = "https://open.spotify.com/playlist/…",
@@ -629,21 +630,21 @@ private fun SpotifyCard(scope: kotlinx.coroutines.CoroutineScope) {
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MusicPrimaryButton(
-                label = if (busy) "Importing…" else "Import playlist",
+                label = if (busy) "Importing…" else tr("Import playlist"),
                 enabled = url.isNotBlank() && !busy,
                 onClick = {
                     scope.launch {
                         busy = true
                         error = null
                         message = null
-                        progress = "Reading the playlist…"
+                        progress = tr("Reading the playlist…")
                         MusicSpotifyImport.import(url) { done, total ->
-                            progress = "Matching $done of $total…"
+                            progress = tr("Matching {0} of {1}…", done, total)
                         }
                             .onSuccess {
-                                message = "Imported ${it.imported} of ${it.total} tracks into \"${it.playlistName}\"."
+                                message = tr("Imported {0} of {1} tracks into \"{2}\".", it.imported, it.total, it.playlistName)
                             }
-                            .onFailure { error = it.message ?: "Could not import that playlist." }
+                            .onFailure { error = it.message ?: tr("Could not import that playlist.") }
                         busy = false
                         progress = ""
                     }
@@ -666,30 +667,30 @@ private fun SpotifyCard(scope: kotlinx.coroutines.CoroutineScope) {
 @Composable
 private fun PhoneLinkCard(scope: kotlinx.coroutines.CoroutineScope) {
     val state = MusicPhoneLink.state
-    SettingsCard("Phone link", "Add WebDAV or Navidrome servers from your phone", Icons.Filled.PhoneAndroid) {
+    SettingsCard(tr("Phone link"), tr("Add WebDAV or Navidrome servers from your phone"), Icons.Filled.PhoneAndroid) {
         if (state.running && state.url != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 MusicQrCode(state.url, Modifier.size(112.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(state.url, fontSize = 12.sp, color = SettingsAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Scan with your phone camera, or copy the link.", fontSize = 11.sp, color = SettingsDim)
+                    Text(tr("Scan with your phone camera, or copy the link."), fontSize = 11.sp, color = SettingsDim)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { copyToClipboard(state.url) }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = SettingsMuted, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Copy", color = SettingsMuted, fontSize = 12.sp)
+                            Text(tr("Copy"), color = SettingsMuted, fontSize = 12.sp)
                         }
                         TextButton(onClick = MusicPhoneLink::stop) {
-                            Text("Stop", color = SettingsDanger, fontSize = 12.sp)
+                            Text(tr("Stop"), color = SettingsDanger, fontSize = 12.sp)
                         }
                     }
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Open this page on a phone on the same Wi-Fi network.", fontSize = 11.5.sp, color = SettingsDim, modifier = Modifier.weight(1f))
+                Text(tr("Open this page on a phone on the same Wi-Fi network."), fontSize = 11.5.sp, color = SettingsDim, modifier = Modifier.weight(1f))
                 TextButton(onClick = MusicPhoneLink::start) {
-                    Text("Start", color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Text(tr("Start"), color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
             }
         }
@@ -700,30 +701,30 @@ private fun PhoneLinkCard(scope: kotlinx.coroutines.CoroutineScope) {
 @Composable
 private fun PartyCard(onOpenParty: () -> Unit) {
     val state = MusicParty.state
-    SettingsCard("Party", "Let guests add songs from their phones", Icons.Filled.Groups) {
+    SettingsCard("Party", tr("Let guests add songs from their phones"), Icons.Filled.Groups) {
         if (state.running && state.url != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 MusicQrCode(state.url, Modifier.size(112.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(state.url, fontSize = 12.sp, color = SettingsAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Scan to open the guest queue.", fontSize = 11.sp, color = SettingsDim)
+                    Text(tr("Scan to open the guest queue."), fontSize = 11.sp, color = SettingsDim)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { copyToClipboard(state.url) }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = SettingsMuted, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Copy", color = SettingsMuted, fontSize = 12.sp)
+                            Text(tr("Copy"), color = SettingsMuted, fontSize = 12.sp)
                         }
                         TextButton(onClick = onOpenParty) {
-                            Text("Host view", color = SettingsMuted, fontSize = 12.sp)
+                            Text(tr("Host view"), color = SettingsMuted, fontSize = 12.sp)
                         }
                     }
                 }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Start a party to show the guest link and approve requests.", fontSize = 11.5.sp, color = SettingsDim, modifier = Modifier.weight(1f))
+                Text(tr("Start a party to show the guest link and approve requests."), fontSize = 11.5.sp, color = SettingsDim, modifier = Modifier.weight(1f))
                 TextButton(onClick = MusicParty::start) {
-                    Text("Start party", color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Text(tr("Start party"), color = SettingsAccent, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
             }
         }

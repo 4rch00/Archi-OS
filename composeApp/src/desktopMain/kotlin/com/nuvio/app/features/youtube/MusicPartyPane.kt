@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.background
@@ -71,7 +72,7 @@ internal fun MusicPartyPane() {
                 Column {
                     Text("Party", fontSize = 26.sp, fontWeight = FontWeight.Black)
                     Text(
-                        if (state.running) "Guests can add songs from their phones" else "Turn the queue into a shared session",
+                        if (state.running) tr("Guests can add songs from their phones") else tr("Turn the queue into a shared session"),
                         fontSize = 12.5.sp,
                         color = PartyDim,
                     )
@@ -79,9 +80,9 @@ internal fun MusicPartyPane() {
                 Spacer(Modifier.weight(1f))
                 if (state.running) {
                     PartyPill("Live", PartyAccent)
-                    PartyAction("Stop", PartyDanger) { MusicParty.stop() }
+                    PartyAction(tr("Stop"), PartyDanger) { MusicParty.stop() }
                 } else {
-                    PartyAction("Start party", PartyAccent, filled = true) { MusicParty.start() }
+                    PartyAction(tr("Start party"), PartyAccent, filled = true) { MusicParty.start() }
                 }
             }
         }
@@ -98,8 +99,8 @@ internal fun MusicPartyPane() {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Filled.Groups, contentDescription = null, tint = PartyAccent, modifier = Modifier.size(18.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("Guest link", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text("Scan the code or open the link on the same Wi-Fi.", fontSize = 11.5.sp, color = PartyDim)
+                                    Text(tr("Guest link"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(tr("Scan the code or open the link on the same Wi-Fi."), fontSize = 11.5.sp, color = PartyDim)
                                 }
                             }
                             Text(
@@ -113,7 +114,7 @@ internal fun MusicPartyPane() {
                                 TextButton(onClick = { copyToClipboard(state.url) }) {
                                     Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = PartyMuted, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(5.dp))
-                                    Text("Copy", color = PartyMuted, fontSize = 12.5.sp)
+                                    Text(tr("Copy"), color = PartyMuted, fontSize = 12.5.sp)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Text("${state.additions} added", fontSize = 11.5.sp, color = PartyDim)
@@ -123,12 +124,12 @@ internal fun MusicPartyPane() {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PartyToggle(
                             icon = if (state.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                            label = if (state.locked) "Party locked" else "Party open",
+                            label = if (state.locked) tr("Party locked") else tr("Party open"),
                             active = state.locked,
                         ) { MusicParty.setLocked(!state.locked) }
                         PartyToggle(
                             icon = Icons.Filled.Shield,
-                            label = "Approve requests",
+                            label = tr("Approve requests"),
                             active = state.requireApproval,
                         ) { MusicParty.setRequireApproval(!state.requireApproval) }
                         Spacer(Modifier.weight(1f))
@@ -137,7 +138,7 @@ internal fun MusicPartyPane() {
             }
             if (state.pending.isNotEmpty()) {
                 item {
-                    Text("Waiting for approval", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Waiting for approval"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
                 items(state.pending, key = { it.id }) { request ->
                     Row(
@@ -156,10 +157,10 @@ internal fun MusicPartyPane() {
                             )
                         }
                         IconButton(onClick = { MusicParty.approve(request.id) }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Filled.Check, contentDescription = "Approve", tint = PartyAccent, modifier = Modifier.size(17.dp))
+                            Icon(Icons.Filled.Check, contentDescription = tr("Approve"), tint = PartyAccent, modifier = Modifier.size(17.dp))
                         }
                         IconButton(onClick = { MusicParty.reject(request.id) }, modifier = Modifier.size(30.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = "Reject", tint = PartyDanger, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Close, contentDescription = tr("Reject"), tint = PartyDanger, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -170,30 +171,30 @@ internal fun MusicPartyPane() {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(PartyPanel).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("How it works", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    PartyStep("1", "Start the party", "Archi OS shows a link that works on the same Wi-Fi network.")
-                    PartyStep("2", "Guests open the link", "They search YouTube Music and tap + to add a song.")
-                    PartyStep("3", "Keep control", "Lock the party or approve each request from this screen.")
+                    Text(tr("How it works"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    PartyStep("1", tr("Start the party"), tr("Archi OS shows a link that works on the same Wi-Fi network."))
+                    PartyStep("2", tr("Guests open the link"), tr("They search YouTube Music and tap + to add a song."))
+                    PartyStep("3", tr("Keep control"), tr("Lock the party or approve each request from this screen."))
                 }
             }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (current == null) "Queue" else "Up next · ${queue.size} tracks",
+                    if (current == null) "Queue" else tr("Up next · {0} tracks", queue.size),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.weight(1f))
                 if (queue.isNotEmpty()) {
                     TextButton(onClick = MusicPlaybackQueue::clear) {
-                        Text("Clear queue", color = PartyDim, fontSize = 12.sp)
+                        Text(tr("Clear queue"), color = PartyDim, fontSize = 12.sp)
                     }
                 }
             }
         }
         if (queue.isEmpty()) {
-            item { Text("Nothing queued yet.", fontSize = 12.5.sp, color = PartyDim) }
+            item { Text(tr("Nothing queued yet."), fontSize = 12.5.sp, color = PartyDim) }
         } else {
             itemsIndexed(queue, key = { index, item -> "$index:${item.videoId}" }) { index, item ->
                 val guest = MusicParty.addedBy(item.videoId)
@@ -215,14 +216,14 @@ internal fun MusicPartyPane() {
                     Column(Modifier.weight(1f)) {
                         Text(item.title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            (item.author ?: "Music") + if (guest != null) " · added by $guest" else "",
+                            (item.author ?: "Music") + if (guest != null) tr(" · added by {0}", guest) else "",
                             fontSize = 11.5.sp,
                             color = PartyDim,
                             maxLines = 1,
                         )
                     }
                     IconButton(onClick = { MusicPlaybackQueue.removeAt(index) }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove from queue", tint = PartyDim, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Delete, contentDescription = tr("Remove from queue"), tint = PartyDim, modifier = Modifier.size(15.dp))
                     }
                 }
             }

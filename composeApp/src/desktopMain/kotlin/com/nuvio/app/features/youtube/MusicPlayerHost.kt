@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.features.autosync.AutoSyncMpvEngineController
 import com.nuvio.app.features.player.desktop.NativePlayerController
 import androidx.compose.ui.layout.boundsInWindow
@@ -210,7 +211,7 @@ private fun MusicPillBar(item: YouTubeVideoItem, playing: Boolean, onToggle: () 
                 )
             }
             IconButton(onClick = MusicPlaybackQueue::previous, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.SkipPrevious, contentDescription = tr("Previous track"), tint = Color.White, modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = onToggle, modifier = Modifier.size(36.dp)) {
                 Icon(
@@ -221,11 +222,11 @@ private fun MusicPillBar(item: YouTubeVideoItem, playing: Boolean, onToggle: () 
                 )
             }
             IconButton(onClick = MusicPlaybackQueue::next, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "Next track", tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.SkipNext, contentDescription = tr("Next track"), tint = Color.White, modifier = Modifier.size(20.dp))
             }
             // Closing the pill stops the music and clears the queue, as Stop does on the Now Playing page.
             IconButton(onClick = { MusicPlaybackQueue.clear() }, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "Close music player", tint = MusicDim, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Close, contentDescription = tr("Close music player"), tint = MusicDim, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -312,7 +313,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
             }
             radioBusy = false
             if (tracks.isEmpty()) {
-                error = "Radio isn't available right now. Try again in a moment."
+                error = tr("Radio isn't available right now. Try again in a moment.")
             } else {
                 MusicPlaybackQueue.replaceUpNext(item.videoId, tracks)
             }
@@ -412,7 +413,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                         OneTubeDebugLog.line("music resolve done ${item.videoId} in ${System.currentTimeMillis() - resolveStart}ms")
                         playback = it
                     }
-                    .onFailure { error = it.message ?: "Could not play this track." }
+                    .onFailure { error = it.message ?: tr("Could not play this track.") }
             }
         }
     }
@@ -462,7 +463,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
         lyricsLoading = true
         lyricsError = null
         lyrics = MusicLyricsRepository.lyrics(item).orEmpty()
-        if (lyrics.isEmpty()) lyricsError = "No lyrics found for this track."
+        if (lyrics.isEmpty()) lyricsError = tr("No lyrics found for this track.")
         lyricsLoading = false
     }
     // Timed lyrics follow the album recording: line them up with a longer music video.
@@ -589,8 +590,8 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
     val videoControlsContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Taller touch areas: the labels are small, and taps just above or beside them were missing.
-            TextButton(onClick = { DesktopPlayerFullscreen.toggle() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text("Full screen", color = MusicMuted, fontSize = 12.5.sp) }
-            TextButton(onClick = { exitVideo() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text("Back to music", color = MusicMuted, fontSize = 12.5.sp) }
+            TextButton(onClick = { DesktopPlayerFullscreen.toggle() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text(tr("Full screen"), color = MusicMuted, fontSize = 12.5.sp) }
+            TextButton(onClick = { exitVideo() }, modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp)) { Text(tr("Back to music"), color = MusicMuted, fontSize = 12.5.sp) }
         }
     }
     // Takes the album-art place in Now Playing. The one player window is laid over this frame, so here it
@@ -616,9 +617,9 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (videoPlayback == null) {
-                    Text("Loading video…", color = MusicMuted, fontSize = 12.5.sp)
+                    Text(tr("Loading video…"), color = MusicMuted, fontSize = 12.5.sp)
                 } else if (playerFullscreen) {
-                    Text("Playing full screen", color = MusicMuted, fontSize = 12.5.sp)
+                    Text(tr("Playing full screen"), color = MusicMuted, fontSize = 12.5.sp)
                 }
             }
         }
@@ -748,7 +749,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                             videoPositionMs = startMs
                             showVideo = true
                         } else {
-                            error = "No video is available for this track right now."
+                            error = tr("No video is available for this track right now.")
                         }
                     }
                 },
@@ -798,11 +799,11 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
             containerColor = MusicPanel,
             titleContentColor = Color.White,
             textContentColor = Color.White,
-            title = { Text("Add to playlist") },
+            title = { Text(tr("Add to playlist")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (playlists.isEmpty() && accountChoices.isEmpty() && !accountChoicesLoading) {
-                        Text("No playlists yet.", color = MusicMuted, fontSize = 12.sp)
+                        Text(tr("No playlists yet."), color = MusicMuted, fontSize = 12.sp)
                     }
                     playlists.forEach { playlist ->
                         TextButton(
@@ -819,11 +820,11 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                     }
                     // The signed-in YouTube account's playlists (the same ones the sidebar lists).
                     if (accountChoicesLoading) {
-                        Text("Loading your YouTube playlists…", color = MusicMuted, fontSize = 12.sp)
+                        Text(tr("Loading your YouTube playlists…"), color = MusicMuted, fontSize = 12.sp)
                     }
                     if (accountChoices.isNotEmpty()) {
                         Text(
-                            "YouTube account",
+                            tr("YouTube account"),
                             color = MusicDim,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 8.dp),
@@ -835,7 +836,7 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                                 showPlaylistPicker = false
                                 scope.launch {
                                     runCatching { YouTubeEngine.addToPlaylist(choice.id, item.videoId) }
-                                        .onFailure { error = it.message ?: "Could not add to ${choice.title}." }
+                                        .onFailure { error = it.message ?: tr("Could not add to {0}.", choice.title) }
                                 }
                             },
                             enabled = !choice.containsVideo,
@@ -863,10 +864,10 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                         newPlaylistTracks = listOf(item)
                         showNewPlaylist = true
                     },
-                ) { Text("New playlist", color = MusicAccent) }
+                ) { Text(tr("New playlist"), color = MusicAccent) }
             },
             dismissButton = {
-                TextButton(onClick = { showPlaylistPicker = false }) { Text("Cancel", color = MusicMuted) }
+                TextButton(onClick = { showPlaylistPicker = false }) { Text(tr("Cancel"), color = MusicMuted) }
             },
         )
     }
@@ -874,13 +875,13 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
     if (showNewPlaylist) {
         AlertDialog(
             onDismissRequest = { showNewPlaylist = false },
-            title = { Text("New playlist") },
+            title = { Text(tr("New playlist")) },
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
                     onValueChange = { newPlaylistName = it },
                     singleLine = true,
-                    label = { Text("Name") },
+                    label = { Text(tr("Name")) },
                 )
             },
             confirmButton = {
@@ -895,10 +896,10 @@ internal fun MusicPlayerHost(modifier: Modifier = Modifier) {
                         showNewPlaylist = false
                     },
                     enabled = newPlaylistName.isNotBlank(),
-                ) { Text("Create") }
+                ) { Text(tr("Create")) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewPlaylist = false }) { Text("Cancel") }
+                TextButton(onClick = { showNewPlaylist = false }) { Text(tr("Cancel")) }
             },
         )
     }
@@ -962,13 +963,13 @@ private fun MiniPlayerBar(
                 IconButton(onClick = { MusicPlaybackQueue.setShuffleEnabled(!MusicPlaybackQueue.shuffle) }, modifier = Modifier.size(28.dp)) {
                     Icon(
                         Icons.Filled.Shuffle,
-                        contentDescription = if (MusicPlaybackQueue.shuffle) "Shuffle on" else "Shuffle off",
+                        contentDescription = if (MusicPlaybackQueue.shuffle) tr("Shuffle on") else tr("Shuffle off"),
                         tint = if (MusicPlaybackQueue.shuffle) MusicActive else MusicMuted,
                         modifier = Modifier.size(16.dp),
                     )
                 }
                 IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.SkipPrevious, contentDescription = tr("Previous track"), tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Box(
                     Modifier.size(42.dp).clip(RoundedCornerShape(999.dp)).background(Color.White).clickable(onClick = onToggle),
@@ -982,12 +983,12 @@ private fun MiniPlayerBar(
                     )
                 }
                 IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.SkipNext, contentDescription = "Next track", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.SkipNext, contentDescription = tr("Next track"), tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = MusicPlaybackQueue::cycleRepeat, modifier = Modifier.size(28.dp)) {
                     Icon(
                         if (MusicPlaybackQueue.repeatMode == MusicRepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                        contentDescription = "Repeat",
+                        contentDescription = tr("Repeat"),
                         tint = if (MusicPlaybackQueue.repeatMode != MusicRepeatMode.OFF) MusicActive else MusicMuted,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1036,10 +1037,10 @@ private fun MiniPlayerBar(
                 Icon(Icons.Filled.FileDownload, contentDescription = if (downloaded) "Downloaded" else "Download", tint = if (downloaded) MusicActive else MusicMuted, modifier = Modifier.size(18.dp))
             }
             IconButton(onClick = onExpand, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Open now playing", tint = MusicMuted, modifier = Modifier.size(19.dp))
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Open now playing"), tint = MusicMuted, modifier = Modifier.size(19.dp))
             }
             IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "Stop music", tint = MusicMuted, modifier = Modifier.size(17.dp))
+                Icon(Icons.Filled.Close, contentDescription = tr("Stop music"), tint = MusicMuted, modifier = Modifier.size(17.dp))
             }
         }
     }
@@ -1105,9 +1106,9 @@ private fun NowPlayingScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCollapse) {
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Back to music", tint = MusicMuted)
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Back to music"), tint = MusicMuted)
             }
-            Text("NOW PLAYING", fontSize = 12.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold, color = MusicMuted)
+            Text(tr("NOW PLAYING"), fontSize = 12.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold, color = MusicMuted)
             Spacer(Modifier.weight(1f))
             videoControls?.invoke()
         }
@@ -1171,13 +1172,13 @@ private fun NowPlayingScreen(
                 ) {
                     NowPlayingIcon(
                         icon = Icons.Filled.Shuffle,
-                        description = if (shuffle) "Shuffle on" else "Shuffle off",
+                        description = if (shuffle) tr("Shuffle on") else tr("Shuffle off"),
                         active = shuffle,
                         onClick = onToggleShuffle,
                     )
                     Spacer(Modifier.width(8.dp))
                     IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", tint = Color.White, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Filled.SkipPrevious, contentDescription = tr("Previous track"), tint = Color.White, modifier = Modifier.size(30.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Box(
@@ -1194,15 +1195,15 @@ private fun NowPlayingScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.SkipNext, contentDescription = "Next track", tint = Color.White, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Filled.SkipNext, contentDescription = tr("Next track"), tint = Color.White, modifier = Modifier.size(30.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     NowPlayingIcon(
                         icon = if (repeatMode == MusicRepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                         description = when (repeatMode) {
-                            MusicRepeatMode.OFF -> "Repeat off"
-                            MusicRepeatMode.ALL -> "Repeat queue"
-                            MusicRepeatMode.ONE -> "Repeat one"
+                            MusicRepeatMode.OFF -> tr("Repeat off")
+                            MusicRepeatMode.ALL -> tr("Repeat queue")
+                            MusicRepeatMode.ONE -> tr("Repeat one")
                         },
                         active = repeatMode != MusicRepeatMode.OFF,
                         onClick = onCycleRepeat,
@@ -1218,14 +1219,14 @@ private fun NowPlayingScreen(
                     Spacer(Modifier.width(10.dp))
                     NowPlayingIcon(
                         icon = Icons.Filled.Subtitles,
-                        description = "Lyrics",
+                        description = tr("Lyrics"),
                         active = showLyrics,
                         onClick = onToggleLyrics,
                     )
                     Spacer(Modifier.width(10.dp))
                     NowPlayingIcon(
                         icon = Icons.Filled.Person,
-                        description = "Open artist",
+                        description = tr("Open artist"),
                         active = false,
                         enabled = item.channelId != null,
                         onClick = onOpenArtist,
@@ -1233,7 +1234,7 @@ private fun NowPlayingScreen(
                     Spacer(Modifier.width(10.dp))
                     NowPlayingIcon(
                         icon = Icons.Filled.PlaylistAdd,
-                        description = "Add to playlist",
+                        description = tr("Add to playlist"),
                         active = false,
                         onClick = onAddToPlaylist,
                     )
@@ -1242,9 +1243,9 @@ private fun NowPlayingScreen(
                         NowPlayingIcon(
                             icon = Icons.Filled.Movie,
                             description = when {
-                                videoLoading -> "Loading video…"
-                                videoActive -> "Music video on: turn off"
-                                else -> "Watch video"
+                                videoLoading -> tr("Loading video…")
+                                videoActive -> tr("Music video on: turn off")
+                                else -> tr("Watch video")
                             },
                             active = videoLoading || videoActive,
                             enabled = !videoLoading,
@@ -1253,7 +1254,7 @@ private fun NowPlayingScreen(
                         Spacer(Modifier.width(10.dp))
                         NowPlayingIcon(
                             icon = Icons.Filled.Radio,
-                            description = if (radioBusy) "Starting radio…" else "Start radio",
+                            description = if (radioBusy) tr("Starting radio…") else tr("Start radio"),
                             active = radioBusy,
                             enabled = !radioBusy,
                             onClick = onStartRadio,
@@ -1341,10 +1342,10 @@ private fun NowPlayingScreen(
                     .padding(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Queue", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
+                    Text(tr("Queue"), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = onSaveQueue, enabled = MusicPlaybackQueue.items.isNotEmpty()) {
-                        Text("Save queue", color = MusicMuted, fontSize = 12.5.sp)
+                        Text(tr("Save queue"), color = MusicMuted, fontSize = 12.5.sp)
                     }
                     Text("${MusicPlaybackQueue.items.size} tracks", fontSize = 12.sp, color = MusicDim)
                 }
@@ -1414,7 +1415,7 @@ private fun LikeHeartButton(liked: Boolean, onToggle: () -> Unit) {
     Box(contentAlignment = Alignment.Center) {
         NowPlayingIcon(
             icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            description = if (liked) "Remove from liked songs" else "Like this track",
+            description = if (liked) tr("Remove from liked songs") else tr("Like this track"),
             active = liked,
             tintWhenActive = MusicLikeRed,
             onClick = {
@@ -1518,7 +1519,7 @@ private fun QueuePanel(
                 IconButton(onClick = { MusicLibraryStore.toggleLike(track) }, modifier = Modifier.size(28.dp).likeBurst(liked)) {
                     Icon(
                         if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = if (liked) "Remove from liked songs" else "Like this track",
+                        contentDescription = if (liked) tr("Remove from liked songs") else tr("Like this track"),
                         tint = if (liked) LikeRed else MusicDim,
                         modifier = Modifier.size(17.dp),
                     )
@@ -1528,20 +1529,20 @@ private fun QueuePanel(
                     enabled = index > 0,
                     modifier = Modifier.size(28.dp),
                 ) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up", tint = MusicDim, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Move up"), tint = MusicDim, modifier = Modifier.size(17.dp))
                 }
                 IconButton(
                     onClick = { onMove(index, index + 1) },
                     enabled = index < items.lastIndex,
                     modifier = Modifier.size(28.dp),
                 ) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down", tint = MusicDim, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Move down"), tint = MusicDim, modifier = Modifier.size(17.dp))
                 }
                 IconButton(
                     onClick = { onRemove(index) },
                     modifier = Modifier.size(28.dp),
                 ) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Remove from queue", tint = MusicDim, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Delete, contentDescription = tr("Remove from queue"), tint = MusicDim, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -1555,7 +1556,7 @@ private fun LyricsTimingBar(item: YouTubeVideoItem, timed: Boolean) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             MusicLyricsRepository.source(item.videoId)?.let {
-                Text("Lyrics · $it", fontSize = 11.sp, color = MusicDim)
+                Text(tr("Lyrics · {0}", it), fontSize = 11.sp, color = MusicDim)
             }
             MusicLyricsTiming.notes[item.videoId]?.let {
                 Text(it, fontSize = 11.sp, color = MusicDim)
@@ -1564,17 +1565,17 @@ private fun LyricsTimingBar(item: YouTubeVideoItem, timed: Boolean) {
         if (timed) {
             Text(
                 when {
-                    offset == 0L -> "In time"
-                    offset > 0 -> "Later by ${MusicLyricsTiming.formatSeconds(offset)}"
-                    else -> "Earlier by ${MusicLyricsTiming.formatSeconds(-offset)}"
+                    offset == 0L -> tr("In time")
+                    offset > 0 -> tr("Later by {0}", MusicLyricsTiming.formatSeconds(offset))
+                    else -> tr("Earlier by {0}", MusicLyricsTiming.formatSeconds(-offset))
                 },
                 fontSize = 11.5.sp,
                 color = MusicMuted,
                 modifier = Modifier.padding(end = 6.dp),
             )
-            TimingButton("−0.5s", "Show lyrics earlier") { MusicLyricsTiming.nudge(item.videoId, -500) }
-            TimingButton("+0.5s", "Show lyrics later") { MusicLyricsTiming.nudge(item.videoId, 500) }
-            if (offset != 0L) TimingButton("Reset", "Reset lyrics timing") { MusicLyricsTiming.reset(item.videoId) }
+            TimingButton("−0.5s", tr("Show lyrics earlier")) { MusicLyricsTiming.nudge(item.videoId, -500) }
+            TimingButton("+0.5s", tr("Show lyrics later")) { MusicLyricsTiming.nudge(item.videoId, 500) }
+            if (offset != 0L) TimingButton(tr("Reset"), tr("Reset lyrics timing")) { MusicLyricsTiming.reset(item.videoId) }
         }
     }
 }
@@ -1608,7 +1609,7 @@ private fun LyricsPanel(
             Text(error, color = MusicMuted, fontSize = 13.sp)
         }
         lyrics.isEmpty() -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No lyrics found.", color = MusicMuted, fontSize = 14.sp)
+            Text(tr("No lyrics found."), color = MusicMuted, fontSize = 14.sp)
         }
         else -> {
             val timed = lyrics.any { it.timeMs > 0 }

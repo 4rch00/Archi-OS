@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.layout.offset
@@ -137,16 +138,16 @@ private val MusicMuted: Color get() = SectionPalette.muted
 private val MusicDim: Color get() = SectionPalette.text
 
 private enum class MusicTab(val label: String) {
-    HOME("Home"),
-    EXPLORE("Explore"),
-    DISCOVER("Discover"),
-    LIBRARY("Library"),
-    LOCAL("Local"),
+    HOME(tr("Home")),
+    EXPLORE(tr("Explore")),
+    DISCOVER(tr("Discover")),
+    LIBRARY(tr("Library")),
+    LOCAL(tr("Local")),
     DOWNLOADS("Downloads"),
-    SEARCH("Search"),
+    SEARCH(tr("Search")),
     PARTY("Party"),
-    INTEGRATIONS("Integrations"),
-    SETTINGS("Settings"),
+    INTEGRATIONS(tr("Integrations")),
+    SETTINGS(tr("Settings")),
 }
 
 private data class MusicDetail(
@@ -183,18 +184,18 @@ private data class MusicMix(
 )
 
 private val MusicMoods = listOf(
-    MusicMood("Chill", "chill music playlist", Color(0xFF3A4454)),
-    MusicMood("Focus", "focus study music playlist", Color(0xFF3E4A3E)),
-    MusicMood("Workout", "workout gym music playlist", Color(0xFF4E3A3A)),
+    MusicMood(tr("Chill"), "chill music playlist", Color(0xFF3A4454)),
+    MusicMood(tr("Focus"), "focus study music playlist", Color(0xFF3E4A3E)),
+    MusicMood(tr("Workout"), "workout gym music playlist", Color(0xFF4E3A3A)),
     MusicMood("Party", "party hits music playlist", Color(0xFF4A4232)),
-    MusicMood("Sleep", "sleep relaxing music playlist", Color(0xFF3A3A4E)),
+    MusicMood(tr("Sleep"), "sleep relaxing music playlist", Color(0xFF3A3A4E)),
     MusicMood("Jazz", "jazz music playlist", Color(0xFF4A3A44)),
     MusicMood("Hip-Hop", "hip hop music playlist", Color(0xFF44403A)),
     MusicMood("Rock", "rock music playlist", Color(0xFF4E4242)),
     MusicMood("Pop", "pop hits music playlist", Color(0xFF3A4A4A)),
-    MusicMood("Classical", "classical music playlist", Color(0xFF42403E)),
+    MusicMood(tr("Classical"), "classical music playlist", Color(0xFF42403E)),
     MusicMood("R&B", "r&b soul music playlist", Color(0xFF463A4A)),
-    MusicMood("Electronic", "electronic dance music playlist", Color(0xFF34424E)),
+    MusicMood(tr("Electronic"), "electronic dance music playlist", Color(0xFF34424E)),
 )
 
 private fun initialMusicTab(): MusicTab {
@@ -305,7 +306,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                     saveMusicCache()
                 }
             }
-            .onFailure { if (feeds.isEmpty()) error = it.message ?: "Could not load YouTube Music." }
+            .onFailure { if (feeds.isEmpty()) error = it.message ?: tr("Could not load YouTube Music.") }
         loading = false
     }
 
@@ -444,7 +445,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
             detail = MusicDetail(
                 name,
                 allItems,
-                error = if (allItems.isEmpty()) "Could not load $name." else null,
+                error = if (allItems.isEmpty()) tr("Could not load {0}.", name) else null,
                 sections = sections,
             )
         }
@@ -465,7 +466,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
             if (channel != null) {
                 openArtist(channel.channelId ?: channel.videoId, name)
             } else {
-                detail = MusicDetail(name, emptyList(), error = "Could not find $name.")
+                detail = MusicDetail(name, emptyList(), error = tr("Could not find {0}.", name))
             }
         }
     }
@@ -483,7 +484,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                     saveMusicCache()
                 }
                 .onFailure { e ->
-                    detail = detail?.copy(error = "Could not delete this playlist: ${e.message ?: "YouTube refused the request."}")
+                    detail = detail?.copy(error = "Could not delete this playlist: ${e.message ?: tr("YouTube refused the request.")}")
                 }
         }
     }
@@ -503,7 +504,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                 songs,
                 playlist = true,
                 kindLabel = "Album",
-                error = if (songs.isEmpty()) "Could not load this album." else null,
+                error = if (songs.isEmpty()) tr("Could not load this album.") else null,
             )
         }
     }
@@ -536,7 +537,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                     songs,
                     playlist = true,
                     kindLabel = label,
-                    error = if (songs.isEmpty()) "Could not load this release." else null,
+                    error = if (songs.isEmpty()) tr("Could not load this release.") else null,
                 )
             }
             return
@@ -580,7 +581,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                             }
                             .map(::show)
                             .getOrElse { e ->
-                                MusicDetail(item.title, emptyList(), error = e.message ?: "Could not load playlist.", playlist = true)
+                                MusicDetail(item.title, emptyList(), error = e.message ?: tr("Could not load playlist."), playlist = true)
                             }
                     }
                 }
@@ -600,7 +601,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                     )
                 }
                 .getOrElse { e ->
-                    MusicDetail(mood.label, emptyList(), error = e.message ?: "Could not load ${mood.label}.")
+                    MusicDetail(mood.label, emptyList(), error = e.message ?: tr("Could not load {0}.", mood.label))
                 }
         }
     }
@@ -624,7 +625,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                     MusicMix(
                         id = "liked",
                         name = "Liked Songs",
-                        description = "Made from ${likedItems.size} liked songs",
+                        description = tr("Made from {0} liked songs", likedItems.size),
                         tracks = likedItems,
                     ),
                 )
@@ -636,7 +637,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                         MusicMix(
                             id = "playlist:${playlist.id}",
                             name = playlist.name,
-                            description = "${tracks.size} songs · Playlist mix",
+                            description = tr("{0} songs · Playlist mix", tracks.size),
                             tracks = tracks,
                         ),
                     )
@@ -747,7 +748,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
             detail = MusicDetail(
                 mood.title,
                 items,
-                error = if (items.isEmpty()) "No music in this mood yet." else null,
+                error = if (items.isEmpty()) tr("No music in this mood yet.") else null,
             )
         }
     }
@@ -759,7 +760,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
             ?: recentItems.firstOrNull()
             ?: MusicLibraryStore.recents.firstOrNull()?.toYouTubeItem()
         if (libraryPool.isEmpty() && fallbackSeed == null) {
-            discoveryMessage = "Like songs or add a playlist first so Discover has a seed."
+            discoveryMessage = tr("Like songs or add a playlist first so Discover has a seed.")
             return
         }
         scope.launch {
@@ -791,7 +792,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                 MusicPlaybackQueue.play(queue, 0)
                 MusicPlaybackQueue.expanded = true
             } else {
-                discoveryMessage = "Could not start a station from your library."
+                discoveryMessage = tr("Could not start a station from your library.")
             }
             bitChordLoading = false
         }
@@ -822,7 +823,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                 MusicPlaybackQueue.play(queue, 0)
                 MusicPlaybackQueue.expanded = true
             } else {
-                discoveryMessage = "Could not build a mix from \"${mix.name}\"."
+                discoveryMessage = tr("Could not build a mix from \"{0}\".", mix.name)
             }
             mixLoading = false
         }
@@ -867,7 +868,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                 onOpenLiked = {
                     closeOverlays()
                     tab = MusicTab.LIBRARY
-                    detail = MusicDetail("Liked Songs", emptyList(), playlist = true, liked = true)
+                    detail = MusicDetail(tr("Liked Songs"), emptyList(), playlist = true, liked = true)
                 },
                 onOpenPlaylist = { playlist ->
                     closeOverlays()
@@ -898,11 +899,11 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
                         Icon(Icons.Filled.Search, contentDescription = null, tint = MusicDim, modifier = Modifier.size(17.dp))
-                        Text("Search songs, artists, albums…", fontSize = 13.5.sp, color = MusicDim)
+                        Text(tr("Search songs, artists, albums…"), fontSize = 13.5.sp, color = MusicDim)
                     }
                     Spacer(Modifier.weight(1f))
                     if (currentTrack != null) {
-                        Text("Playing", fontSize = 12.sp, color = MusicAccent, fontWeight = FontWeight.Bold)
+                        Text(tr("Playing"), fontSize = 12.sp, color = MusicAccent, fontWeight = FontWeight.Bold)
                     }
                     // Settings lives here, next to the profile selector (moved from the sidebar).
                     val settingsActive = tab == MusicTab.SETTINGS
@@ -916,7 +917,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                     ) {
                         Icon(
                             Icons.Filled.Settings,
-                            contentDescription = "Music settings",
+                            contentDescription = tr("Music settings"),
                             tint = if (settingsActive) Color.White else MusicMuted,
                             modifier = Modifier.size(19.dp),
                         )
@@ -946,7 +947,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                                         MusicLibraryStore.deletePlaylist(localPlaylist.id)
                                         localPlaylistId = null
                                     },
-                                    deleteWarning = "This removes the playlist from Archi OS. The songs stay in your library.",
+                                    deleteWarning = tr("This removes the playlist from Archi OS. The songs stay in your library."),
                                 )
                                 detail?.playlist == true -> {
                                     val page = detail!!
@@ -972,7 +973,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                                         onDeletePlaylist = page.accountPlaylist
                                             ?.takeIf { canDeleteAccountPlaylist(it) }
                                             ?.let { row -> { deleteAccountPlaylist(row) } },
-                                        deleteWarning = "This deletes the playlist from your YouTube account. It can't be undone.",
+                                        deleteWarning = tr("This deletes the playlist from your YouTube account. It can't be undone."),
                                         onRemoveTrack = if (page.liked) {
                                             { item -> MusicLibraryStore.toggleLike(item) }
                                         } else {
@@ -1053,7 +1054,7 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                                         onOpenLiked = {
                                             closeOverlays()
                                             tab = MusicTab.LIBRARY
-                                            detail = MusicDetail("Liked Songs", emptyList(), playlist = true, liked = true)
+                                            detail = MusicDetail(tr("Liked Songs"), emptyList(), playlist = true, liked = true)
                                         },
                                         onToggleLike = { item -> MusicLibraryStore.toggleLike(item) },
                                         onCreatePlaylist = {
@@ -1099,13 +1100,13 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
     if (showCreatePlaylist) {
         AlertDialog(
             onDismissRequest = { showCreatePlaylist = false },
-            title = { Text("New playlist") },
+            title = { Text(tr("New playlist")) },
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
                     onValueChange = { newPlaylistName = it },
                     singleLine = true,
-                    label = { Text("Name") },
+                    label = { Text(tr("Name")) },
                 )
             },
             confirmButton = {
@@ -1117,10 +1118,10 @@ internal fun MusicDesktopScreen(onBack: () -> Unit) {
                         localPlaylistId = playlist.id
                     },
                     enabled = newPlaylistName.isNotBlank(),
-                ) { Text("Create") }
+                ) { Text(tr("Create")) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreatePlaylist = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreatePlaylist = false }) { Text(tr("Cancel")) }
             },
         )
     }
@@ -1173,7 +1174,7 @@ private fun MusicSidebar(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to Archi OS",
+                    contentDescription = tr("Back to Archi OS"),
                     tint = MusicMuted,
                     modifier = Modifier.size(17.dp),
                 )
@@ -1189,20 +1190,20 @@ private fun MusicSidebar(
             }
         }
         Spacer(Modifier.height(14.dp))
-        MusicSidebarItem("Home", Icons.Filled.Home, tab == MusicTab.HOME) { onTab(MusicTab.HOME) }
-        MusicSidebarItem("Explore", Icons.Filled.Explore, tab == MusicTab.EXPLORE) { onTab(MusicTab.EXPLORE) }
-        MusicSidebarItem("Discover", Icons.Filled.AutoAwesome, tab == MusicTab.DISCOVER) { onTab(MusicTab.DISCOVER) }
-        MusicSidebarItem("Library", Icons.Filled.LibraryMusic, tab == MusicTab.LIBRARY) { onTab(MusicTab.LIBRARY) }
-        MusicSidebarItem("Local", Icons.Filled.Folder, tab == MusicTab.LOCAL) { onTab(MusicTab.LOCAL) }
+        MusicSidebarItem(tr("Home"), Icons.Filled.Home, tab == MusicTab.HOME) { onTab(MusicTab.HOME) }
+        MusicSidebarItem(tr("Explore"), Icons.Filled.Explore, tab == MusicTab.EXPLORE) { onTab(MusicTab.EXPLORE) }
+        MusicSidebarItem(tr("Discover"), Icons.Filled.AutoAwesome, tab == MusicTab.DISCOVER) { onTab(MusicTab.DISCOVER) }
+        MusicSidebarItem(tr("Library"), Icons.Filled.LibraryMusic, tab == MusicTab.LIBRARY) { onTab(MusicTab.LIBRARY) }
+        MusicSidebarItem(tr("Local"), Icons.Filled.Folder, tab == MusicTab.LOCAL) { onTab(MusicTab.LOCAL) }
         MusicSidebarItem("Downloads", Icons.Filled.LibraryMusic, tab == MusicTab.DOWNLOADS, tag = MusicDownloads.entries.size.toString().takeIf { MusicDownloads.entries.isNotEmpty() }) { onTab(MusicTab.DOWNLOADS) }
-        MusicSidebarItem("Search", Icons.Filled.Search, tab == MusicTab.SEARCH) { onTab(MusicTab.SEARCH) }
+        MusicSidebarItem(tr("Search"), Icons.Filled.Search, tab == MusicTab.SEARCH) { onTab(MusicTab.SEARCH) }
         MusicSidebarItem("Party", Icons.Filled.Groups, tab == MusicTab.PARTY) { onTab(MusicTab.PARTY) }
-        MusicSidebarItem("Integrations", Icons.Filled.Extension, tab == MusicTab.INTEGRATIONS) { onTab(MusicTab.INTEGRATIONS) }
+        MusicSidebarItem(tr("Integrations"), Icons.Filled.Extension, tab == MusicTab.INTEGRATIONS) { onTab(MusicTab.INTEGRATIONS) }
         Spacer(Modifier.height(22.dp))
-        Text("YOUR LIBRARY", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp, color = MusicDim, modifier = Modifier.padding(horizontal = 10.dp))
+        Text(tr("YOUR LIBRARY"), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp, color = MusicDim, modifier = Modifier.padding(horizontal = 10.dp))
         Spacer(Modifier.height(7.dp))
-        MusicSidebarItem("Liked Songs", Icons.Filled.Favorite, false, tag = likedCount.toString(), onClick = onOpenLiked)
-        MusicSidebarItem("Recently played", Icons.Filled.PlayArrow, false, tag = recentCount.toString()) { onTab(MusicTab.LIBRARY) }
+        MusicSidebarItem(tr("Liked Songs"), Icons.Filled.Favorite, false, tag = likedCount.toString(), onClick = onOpenLiked)
+        MusicSidebarItem(tr("Recently played"), Icons.Filled.PlayArrow, false, tag = recentCount.toString()) { onTab(MusicTab.LIBRARY) }
         if (playlists.isNotEmpty() || accountPlaylists.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(
@@ -1366,7 +1367,7 @@ private fun MusicProfileButton() {
         ) {
             MusicProfileAvatar(current, 28.dp)
             Text(
-                current?.name ?: "Music profile",
+                current?.name ?: tr("Music profile"),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -1375,14 +1376,14 @@ private fun MusicProfileButton() {
             )
             Icon(
                 Icons.Filled.KeyboardArrowDown,
-                contentDescription = "Switch profile",
+                contentDescription = tr("Switch profile"),
                 tint = MusicDim,
                 modifier = Modifier.size(15.dp),
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Text(
-                "MUSIC PROFILE",
+                tr("MUSIC PROFILE"),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
@@ -1391,7 +1392,7 @@ private fun MusicProfileButton() {
             )
             if (accounts.isEmpty()) {
                 DropdownMenuItem(
-                    text = { Text("No YouTube profiles yet", fontSize = 12.5.sp) },
+                    text = { Text(tr("No YouTube profiles yet"), fontSize = 12.5.sp) },
                     onClick = { scope.launch { MusicAccountScope.refreshAccounts() } },
                 )
             } else {
@@ -1418,7 +1419,7 @@ private fun MusicProfileButton() {
             }
             HorizontalDivider(color = Color(0xFF393942))
             DropdownMenuItem(
-                text = { Text("Refresh profiles", fontSize = 12.5.sp) },
+                text = { Text(tr("Refresh profiles"), fontSize = 12.5.sp) },
                 leadingIcon = {
                     Icon(Icons.Filled.Refresh, contentDescription = null, tint = MusicDim, modifier = Modifier.size(16.dp))
                 },
@@ -1426,7 +1427,7 @@ private fun MusicProfileButton() {
             )
             if (MusicAccountScope.pinnedKey != null) {
                 DropdownMenuItem(
-                    text = { Text("Use Archi OS's current profile", fontSize = 12.5.sp) },
+                    text = { Text(tr("Use Archi OS's current profile"), fontSize = 12.5.sp) },
                     onClick = {
                         MusicAccountScope.unpin()
                         scope.launch { MusicAccountScope.refreshAccounts() }
@@ -1453,7 +1454,7 @@ private fun MusicProfileAvatar(account: YouTubeAccountItem?, size: Dp) {
         } else {
             Icon(
                 Icons.Filled.Person,
-                contentDescription = account?.name ?: "Music profile",
+                contentDescription = account?.name ?: tr("Music profile"),
                 tint = MusicDim,
                 modifier = Modifier.size(size * 0.55f),
             )
@@ -1478,8 +1479,8 @@ private fun MusicIdlePlayerBar(modifier: Modifier = Modifier, onExplore: () -> U
             Text("♪", fontSize = 22.sp, color = MusicDim)
         }
         Column {
-            Text("Nothing playing", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("Choose a song from your library", fontSize = 12.5.sp, color = MusicDim)
+            Text(tr("Nothing playing"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Choose a song from your library"), fontSize = 12.5.sp, color = MusicDim)
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1545,7 +1546,7 @@ private fun MusicQuickPickTile(item: YouTubeVideoItem, modifier: Modifier = Modi
             MusicArtistLinks(item, fontSize = 12.5.sp, color = MusicDim)
         }
         if (hovered) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -1610,7 +1611,7 @@ private fun MusicCuratedMixCard(
                         .background(MusicAccent).clickable(onClick = onPlay),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${mix.name}", tint = Color(0xFF101014), modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play {0}", mix.name), tint = Color(0xFF101014), modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -1649,14 +1650,14 @@ private fun MusicArtistCircleCard(item: YouTubeVideoItem, onClick: () -> Unit) {
             }
         }
         Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Artist", fontSize = 12.sp, color = MusicDim)
+        Text(tr("Artist"), fontSize = 12.sp, color = MusicDim)
     }
 }
 
 private fun musicGreeting(): String = when (java.time.LocalTime.now().hour) {
-    in 5..11 -> "Good morning"
-    in 12..17 -> "Good afternoon"
-    else -> "Good evening"
+    in 5..11 -> tr("Good morning")
+    in 12..17 -> tr("Good afternoon")
+    else -> tr("Good evening")
 }
 
 /**
@@ -1696,17 +1697,17 @@ private fun MusicHomePane(
                 Column(Modifier.weight(1f)) {
                     Text(musicGreeting(), fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
                     Text(
-                        if (personalized) "Shaped by what you play, like and save" else "Turn on personalized picks in Music settings",
+                        if (personalized) tr("Shaped by what you play, like and save") else tr("Turn on personalized picks in Music settings"),
                         fontSize = 12.5.sp,
                         color = MusicDim,
                     )
                 }
-                if (personalized) MusicRefreshButton(curationLoading, "Refresh your picks", onRefresh)
+                if (personalized) MusicRefreshButton(curationLoading, tr("Refresh your picks"), onRefresh)
             }
         }
 
         if (curation.quickPicks.isNotEmpty()) {
-            item(key = "h:quick") { MusicSectionHeader("Quick picks", "New finds mixed with songs you love — fresh every day") }
+            item(key = "h:quick") { MusicSectionHeader(tr("Quick picks"), tr("New finds mixed with songs you love — fresh every day")) }
             item(key = "r:quick") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     curation.quickPicks.take(12).chunked(3).forEachIndexed { rowIndex, rowItems ->
@@ -1724,13 +1725,13 @@ private fun MusicHomePane(
             item(key = "h:building") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MusicAccent, strokeWidth = 2.dp)
-                    Text("Building your picks from what you play and like…", fontSize = 12.5.sp, color = MusicDim)
+                    Text(tr("Building your picks from what you play and like…"), fontSize = 12.5.sp, color = MusicDim)
                 }
             }
         }
 
         if (curation.dailyMixes.isNotEmpty()) {
-            item(key = "h:daily") { MusicSectionHeader("Your daily mixes", "Your favourite artists, blended with music like theirs") }
+            item(key = "h:daily") { MusicSectionHeader(tr("Your daily mixes"), tr("Your favourite artists, blended with music like theirs")) }
             item(key = "r:daily") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     itemsIndexed(curation.dailyMixes, key = { _, mix -> mix.id }) { index, mix ->
@@ -1746,7 +1747,7 @@ private fun MusicHomePane(
         }
 
         if (recentItems.isNotEmpty()) {
-            item(key = "h:recents") { MusicSectionHeader("Jump back in") }
+            item(key = "h:recents") { MusicSectionHeader(tr("Jump back in")) }
             item(key = "r:recents") {
                 MusicCardGrid(recentItems.take(12)) { _, index -> onPlayRecent(index) }
             }
@@ -1763,7 +1764,7 @@ private fun MusicHomePane(
         }
 
         if (curation.onRepeat.isNotEmpty()) {
-            item(key = "h:repeat") { MusicSectionHeader("On repeat", "Songs you've played most this month") }
+            item(key = "h:repeat") { MusicSectionHeader(tr("On repeat"), tr("Songs you've played most this month")) }
             item(key = "r:repeat") {
                 MusicCardGrid(curation.onRepeat) { _, index -> onPlay(curation.onRepeat, index) }
             }
@@ -1777,14 +1778,14 @@ private fun MusicHomePane(
         }
 
         if (curation.forgotten.isNotEmpty()) {
-            item(key = "h:forgotten") { MusicSectionHeader("Forgotten favourites", "Songs you liked but haven't played in a while") }
+            item(key = "h:forgotten") { MusicSectionHeader(tr("Forgotten favourites"), tr("Songs you liked but haven't played in a while")) }
             item(key = "r:forgotten") {
                 MusicCardGrid(curation.forgotten) { _, index -> onPlay(curation.forgotten, index) }
             }
         }
 
         if (playlists.isNotEmpty()) {
-            item(key = "h:playlists") { MusicSectionHeader("Your playlists") }
+            item(key = "h:playlists") { MusicSectionHeader(tr("Your playlists")) }
             item(key = "r:playlists") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     itemsIndexed(playlists, key = { _, playlist -> "home:${playlist.id}" }) { _, playlist ->
@@ -1801,7 +1802,7 @@ private fun MusicHomePane(
         if (shelves.isNotEmpty()) {
             item(key = "h:yt") {
                 Text(
-                    "FROM YOUTUBE MUSIC",
+                    tr("FROM YOUTUBE MUSIC"),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.4.sp,
@@ -1846,13 +1847,13 @@ private fun MusicExplorePane(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Explore", fontSize = 30.sp, fontWeight = FontWeight.Black)
-                    Text("Moods, genres, new releases and charts from everywhere", fontSize = 12.5.sp, color = MusicDim)
+                    Text(tr("Explore"), fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text(tr("Moods, genres, new releases and charts from everywhere"), fontSize = 12.5.sp, color = MusicDim)
                 }
-                MusicRefreshButton(loading, "Refresh Explore", onRefresh)
+                MusicRefreshButton(loading, tr("Refresh Explore"), onRefresh)
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { MusicSectionHeader("Moods & genres") }
+        item(span = { GridItemSpan(maxLineSpan) }) { MusicSectionHeader(tr("Moods & genres")) }
         if (bitChordMoods.isNotEmpty()) {
             bitChordMoods.forEach { section ->
                 if (section.moods.isNotEmpty()) {
@@ -1882,13 +1883,13 @@ private fun MusicExplorePane(
                 }
             }
         }
-        shelves("New releases", releases, "rel")
+        shelves(tr("New releases"), releases, "rel")
         shelves("Charts", charts, "chart")
         if (loading && releases.isEmpty() && charts.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MusicAccent, strokeWidth = 2.dp)
-                    Text("Loading new releases and charts…", fontSize = 12.sp, color = MusicDim)
+                    Text(tr("Loading new releases and charts…"), fontSize = 12.sp, color = MusicDim)
                 }
             }
         }
@@ -1921,14 +1922,14 @@ private fun MusicDiscoverPane(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Discover", fontSize = 30.sp, fontWeight = FontWeight.Black)
-                    Text("Music that's new to you, picked from what you love", fontSize = 12.5.sp, color = MusicDim)
+                    Text(tr("Discover"), fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text(tr("Music that's new to you, picked from what you love"), fontSize = 12.5.sp, color = MusicDim)
                 }
-                MusicRefreshButton(curationLoading, "Refresh discovery", onRefresh)
+                MusicRefreshButton(curationLoading, tr("Refresh discovery"), onRefresh)
             }
         }
         if (!personalized) {
-            item { MusicMessage("Turn on personalized picks in Music settings to get Discover Weekly and Release Radar.") }
+            item { MusicMessage(tr("Turn on personalized picks in Music settings to get Discover Weekly and Release Radar.")) }
         }
         curation.discoverWeekly?.let { weekly ->
             item(key = "dw") {
@@ -1946,16 +1947,16 @@ private fun MusicDiscoverPane(
                 ) {
                     MusicCuratedMixCard(weekly, accent = Color(0xFF6D28D9), width = 150.dp, onPlay = { onPlayMix(weekly) }, onOpen = { onOpenMix(weekly) })
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("DISCOVER WEEKLY", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = Color(0xFFC4B5FD))
-                        Text("Your weekly mixtape of fresh music", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text(tr("DISCOVER WEEKLY"), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = Color(0xFFC4B5FD))
+                        Text(tr("Your weekly mixtape of fresh music"), fontSize = 24.sp, fontWeight = FontWeight.Black)
                         Text(
-                            "${weekly.tracks.size} songs you haven't played, from artists your favourites lead to. New every Monday.",
+                            tr("{0} songs you haven't played, from artists your favourites lead to. New every Monday.", weekly.tracks.size),
                             fontSize = 12.5.sp,
                             color = MusicDim,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MusicPrimaryButton(label = "Play", enabled = true, onClick = { onPlayMix(weekly) })
-                            TextButton(onClick = { onOpenMix(weekly) }) { Text("See all songs", color = MusicMuted) }
+                            MusicPrimaryButton(label = tr("Play"), enabled = true, onClick = { onPlayMix(weekly) })
+                            TextButton(onClick = { onOpenMix(weekly) }) { Text(tr("See all songs"), color = MusicMuted) }
                         }
                     }
                 }
@@ -1965,13 +1966,13 @@ private fun MusicDiscoverPane(
             }
         }
         if (curation.releaseRadar.isNotEmpty()) {
-            item(key = "h:radar") { MusicSectionHeader("Release Radar", "The latest albums and singles from artists you play") }
+            item(key = "h:radar") { MusicSectionHeader(tr("Release Radar"), tr("The latest albums and singles from artists you play")) }
             item(key = "r:radar") {
                 MusicCardGrid(curation.releaseRadar, minCard = 160.dp) { item, index -> onOpen(item, curation.releaseRadar, index) }
             }
         }
         if (curation.fansAlsoLike.isNotEmpty()) {
-            item(key = "h:fans") { MusicSectionHeader("Fans also like", "Artists close to the ones you play, that you haven't played yet") }
+            item(key = "h:fans") { MusicSectionHeader(tr("Fans also like"), tr("Artists close to the ones you play, that you haven't played yet")) }
             item(key = "r:fans") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     itemsIndexed(curation.fansAlsoLike, key = { _, item -> "fans:${item.videoId}" }) { index, item ->
@@ -1984,7 +1985,7 @@ private fun MusicDiscoverPane(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(15.dp), color = MusicAccent, strokeWidth = 2.dp)
-                    Text("Finding new music for you…", fontSize = 12.5.sp, color = MusicDim)
+                    Text(tr("Finding new music for you…"), fontSize = 12.5.sp, color = MusicDim)
                 }
             }
         }
@@ -1998,16 +1999,16 @@ private fun MusicDiscoverPane(
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("DISCOVERY STATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = MusicAccent)
-                Text("An endless station that keeps finding new music", fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Text(tr("DISCOVERY STATION"), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, color = MusicAccent)
+                Text(tr("An endless station that keeps finding new music"), fontSize = 22.sp, fontWeight = FontWeight.Black)
                 Text(
-                    "Starts from a song in your library, then keeps going through YouTube Music radio.",
+                    tr("Starts from a song in your library, then keeps going through YouTube Music radio."),
                     fontSize = 12.5.sp,
                     color = MusicDim,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MusicPrimaryButton(
-                        label = if (stationLoading) "Building station…" else "Start station",
+                        label = if (stationLoading) tr("Building station…") else tr("Start station"),
                         enabled = !stationLoading,
                         onClick = onStartStation,
                     )
@@ -2071,7 +2072,7 @@ private fun MusicHomeHero(item: YouTubeVideoItem, onClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color(0xFF121216), modifier = Modifier.size(16.dp))
-                Text("Play", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF121216))
+                Text(tr("Play"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF121216))
             }
         }
         MusicArtwork(
@@ -2098,7 +2099,7 @@ private fun MusicNowPlayingPanel(
             modifier.background(MusicPanel).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("NOW PLAYING", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
+            Text(tr("NOW PLAYING"), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
             Box(
                 Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF312A33), Color(0xFF29292F)))),
@@ -2106,14 +2107,14 @@ private fun MusicNowPlayingPanel(
             ) {
                 Text("♪", fontSize = 64.sp, color = MusicDim.copy(alpha = 0.5f))
             }
-            Text("Nothing playing", fontSize = 20.sp, fontWeight = FontWeight.Black)
-            Text("Choose a song from your library to start listening.", fontSize = 13.sp, color = MusicMuted)
+            Text(tr("Nothing playing"), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text(tr("Choose a song from your library to start listening."), fontSize = 13.sp, color = MusicMuted)
             TextButton(onClick = onExplore, modifier = Modifier.fillMaxWidth()) {
-                Text("Explore music", color = MusicAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Explore music"), color = MusicAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.weight(1f))
-            Text("UP NEXT", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
-            Text("Your queue is empty.", fontSize = 12.5.sp, color = MusicDim)
+            Text(tr("UP NEXT"), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
+            Text(tr("Your queue is empty."), fontSize = 12.5.sp, color = MusicDim)
         }
         return
     }
@@ -2124,10 +2125,10 @@ private fun MusicNowPlayingPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("NOW PLAYING", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
+            Text(tr("NOW PLAYING"), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onExpand, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Open now playing", tint = MusicMuted, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Open now playing"), tint = MusicMuted, modifier = Modifier.size(16.dp))
             }
         }
         MusicArtwork(item, 260.dp, 14.dp, Modifier.align(Alignment.CenterHorizontally))
@@ -2146,7 +2147,7 @@ private fun MusicNowPlayingPanel(
             Text(formatMusicDuration(duration), fontSize = 12.5.sp, color = MusicDim)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-            Text("UP NEXT", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
+            Text(tr("UP NEXT"), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = MusicDim)
             Spacer(Modifier.weight(1f))
             Text("${queue.size} tracks", fontSize = 12.5.sp, color = MusicDim)
         }
@@ -2178,7 +2179,7 @@ private fun MusicNowPlayingPanel(
             }
         }
         TextButton(onClick = onExpand, modifier = Modifier.fillMaxWidth()) {
-            Text("Open full player", color = MusicAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Open full player"), color = MusicAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -2298,7 +2299,7 @@ private fun MusicLibraryPane(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your Library", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text(tr("Your Library"), fontSize = 24.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
                 Row(
                     Modifier.clip(RoundedCornerShape(999.dp)).background(MusicAccentFill)
@@ -2308,14 +2309,14 @@ private fun MusicLibraryPane(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                    Text("New playlist", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(tr("New playlist"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
         if (liked.isNotEmpty()) {
             item(key = "liked-header") {
                 LibraryListHeader(
-                    title = "Liked songs",
+                    title = tr("Liked songs"),
                     subtitle = "${liked.size} tracks",
                     onPlay = { onPlayLiked(0) },
                     onShowAll = onOpenLiked,
@@ -2336,7 +2337,7 @@ private fun MusicLibraryPane(
             if (liked.size > 6) {
                 item(key = "liked-show-all") {
                     TextButton(onClick = onOpenLiked) {
-                        Text("Show all ${liked.size} tracks", color = MusicAccent, fontSize = 12.sp)
+                        Text(tr("Show all {0} tracks", liked.size), color = MusicAccent, fontSize = 12.sp)
                     }
                 }
             }
@@ -2344,7 +2345,7 @@ private fun MusicLibraryPane(
         if (accountLiked.isNotEmpty()) {
             item(key = "account-liked-header") {
                 LibraryListHeader(
-                    title = "Liked on YouTube",
+                    title = tr("Liked on YouTube"),
                     subtitle = "${accountLiked.size} tracks",
                     onPlay = { onPlayAccountLiked(0) },
                     onShowAll = null,
@@ -2366,7 +2367,7 @@ private fun MusicLibraryPane(
         if (recents.isNotEmpty()) {
             item {
                 LibraryRow(
-                    title = "Recently played",
+                    title = tr("Recently played"),
                     subtitle = "${recents.size} tracks",
                     items = recents,
                     onPlay = onPlayRecents,
@@ -2393,11 +2394,11 @@ private fun LibraryListHeader(
         TextButton(onClick = onPlay) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MusicAccent, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Play all", color = MusicAccent, fontSize = 12.sp)
+            Text(tr("Play all"), color = MusicAccent, fontSize = 12.sp)
         }
         if (onShowAll != null) {
             TextButton(onClick = onShowAll) {
-                Text("Show all", color = MusicDim, fontSize = 12.sp)
+                Text(tr("Show all"), color = MusicDim, fontSize = 12.sp)
             }
         }
     }
@@ -2462,7 +2463,7 @@ private fun LibraryRow(
             TextButton(onClick = { onPlay(0) }, enabled = items.isNotEmpty()) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MusicAccent, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Play all", color = MusicAccent, fontSize = 12.sp)
+                Text(tr("Play all"), color = MusicAccent, fontSize = 12.sp)
             }
         }
         MusicCardGrid(items, minCard = 132.dp) { item, index ->
@@ -2513,7 +2514,7 @@ private fun MusicLocalPane() {
 
     fun addFolder() {
         val chooser = javax.swing.JFileChooser().apply {
-            dialogTitle = "Add a music folder"
+            dialogTitle = tr("Add a music folder")
             fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
             isAcceptAllFileFilterUsed = false
         }
@@ -2525,13 +2526,13 @@ private fun MusicLocalPane() {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column {
-                Text("Local Music", fontSize = 26.sp, fontWeight = FontWeight.Black)
-                Text("${tracks.size} tracks from ${folders.size} folders", fontSize = 12.5.sp, color = MusicDim)
+                Text(tr("Local Music"), fontSize = 26.sp, fontWeight = FontWeight.Black)
+                Text(tr("{0} tracks from {1} folders", tracks.size, folders.size), fontSize = 12.5.sp, color = MusicDim)
             }
             Spacer(Modifier.weight(1f))
             if (allItems.isNotEmpty()) {
                 TextButton(onClick = { MusicPlaybackQueue.play(allItems, 0) }) {
-                    Text("Play all", color = MusicAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("Play all"), color = MusicAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
             TextButton(onClick = { MusicLocalRepository.scan() }, enabled = !scanning && folders.isNotEmpty()) {
@@ -2545,7 +2546,7 @@ private fun MusicLocalPane() {
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                Text("Add folder", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(tr("Add folder"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
 
@@ -2571,7 +2572,7 @@ private fun MusicLocalPane() {
                             modifier = Modifier.width(150.dp),
                         )
                         IconButton(onClick = { MusicLocalRepository.removeFolder(folder) }, modifier = Modifier.size(22.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = "Remove folder", tint = MusicDim, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Filled.Close, contentDescription = tr("Remove folder"), tint = MusicDim, modifier = Modifier.size(13.dp))
                         }
                     }
                 }
@@ -2581,7 +2582,7 @@ private fun MusicLocalPane() {
         if (scanning) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MusicAccent, strokeWidth = 2.dp)
-                Text("Scanning your music folders…", fontSize = 12.sp, color = MusicDim)
+                Text(tr("Scanning your music folders…"), fontSize = 12.sp, color = MusicDim)
             }
         }
         OutlinedTextField(
@@ -2589,13 +2590,13 @@ private fun MusicLocalPane() {
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search local tracks", fontSize = 12.sp) },
+            placeholder = { Text(tr("Search local tracks"), fontSize = 12.sp) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MusicMuted) },
         )
         when {
-            folders.isEmpty() -> MusicMessage("Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported.")
-            tracks.isEmpty() && !scanning -> MusicMessage("No music found yet. Add another folder or rescan.")
-            filtered.isEmpty() -> MusicMessage("No local tracks match “$query”.")
+            folders.isEmpty() -> MusicMessage(tr("Add a folder to scan local music. MP3, FLAC, M4A, WAV, OGG and Opus are supported."))
+            tracks.isEmpty() && !scanning -> MusicMessage(tr("No music found yet. Add another folder or rescan."))
+            filtered.isEmpty() -> MusicMessage(tr("No local tracks match “{0}”.", query))
             else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 itemsIndexed(filtered, key = { _, item -> item.videoId }) { index, item ->
                     Row(
@@ -2620,7 +2621,7 @@ private fun MusicLocalPane() {
                                 Text(" · ${formatMusicDuration(item.durationMs)}", fontSize = 12.sp, color = MusicDim, maxLines = 1)
                             }
                         }
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = MusicMuted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = MusicMuted, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -2665,7 +2666,7 @@ private fun MusicSearchPane(onOpen: (YouTubeVideoItem, List<YouTubeVideoItem>, I
             val found = MusicBitChordRepository.search(q, next)
             if (found == null) {
                 sections = emptyList()
-                error = "YouTube Music is limiting requests right now. Try again in a minute."
+                error = tr("YouTube Music is limiting requests right now. Try again in a minute.")
             } else {
                 sections = found
             }
@@ -2682,7 +2683,7 @@ private fun MusicSearchPane(onOpen: (YouTubeVideoItem, List<YouTubeVideoItem>, I
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                placeholder = { Text("Search songs, artists and albums", fontSize = 12.sp) },
+                placeholder = { Text(tr("Search songs, artists and albums"), fontSize = 12.sp) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = MusicMuted) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { runSearch() }),
@@ -2706,8 +2707,8 @@ private fun MusicSearchPane(onOpen: (YouTubeVideoItem, List<YouTubeVideoItem>, I
         error?.let { Text(it, color = Color(0xFFFF8A9B), fontSize = 12.sp) }
         when {
             loading -> MusicLoading()
-            !searched -> MusicMessage("Search YouTube Music without an account.")
-            sections.isEmpty() -> MusicMessage("No results for “$searchedQuery”.")
+            !searched -> MusicMessage(tr("Search YouTube Music without an account."))
+            sections.isEmpty() -> MusicMessage(tr("No results for “{0}”.", searchedQuery))
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -2794,7 +2795,7 @@ private fun MusicArtistSections(
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MusicMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = MusicMuted, modifier = Modifier.size(18.dp))
                 }
                 Text(detail.title, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -2811,7 +2812,7 @@ private fun MusicArtistSections(
                 if (section.items.size > 5) {
                     item(key = "showall:${section.title}") {
                         TextButton(onClick = { showAllSongs = !showAllSongs }) {
-                            Text(if (showAllSongs) "Show less" else "Show all", color = MusicDim)
+                            Text(if (showAllSongs) tr("Show less") else tr("Show all"), color = MusicDim)
                         }
                     }
                 }
@@ -2916,7 +2917,7 @@ private fun MusicDetailPane(
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 IconButton(onClick = onBack, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MusicMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = MusicMuted, modifier = Modifier.size(18.dp))
                 }
                 Column {
                     Text(detail.title, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2940,7 +2941,7 @@ private fun MusicDetailPane(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text("Play all", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(tr("Play all"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
@@ -2973,7 +2974,7 @@ private fun MusicDetailPane(
                         )
                     }
                     IconButton(onClick = { onAddToQueue(item) }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Filled.PlaylistAdd, contentDescription = "Add to queue", tint = MusicDim, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Filled.PlaylistAdd, contentDescription = tr("Add to queue"), tint = MusicDim, modifier = Modifier.size(17.dp))
                     }
                 } else {
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MusicDim, modifier = Modifier.size(18.dp))
@@ -3026,7 +3027,7 @@ private fun MusicMixCard(
                 } else {
                     Icon(
                         Icons.Filled.PlayArrow,
-                        contentDescription = "Play ${mix.name}",
+                        contentDescription = tr("Play {0}", mix.name),
                         tint = Color.White,
                         modifier = Modifier.size(25.dp),
                     )
@@ -3216,12 +3217,12 @@ private fun formatMusicDuration(ms: Long): String {
 private data class MusicPageTrack(val item: YouTubeVideoItem, val addedAtMs: Long?)
 
 private enum class MusicPlaylistSort(val label: String) {
-    CUSTOM("Playlist order"),
-    TITLE("Title"),
-    ARTIST("Artist"),
+    CUSTOM(tr("Playlist order")),
+    TITLE(tr("Title")),
+    ARTIST(tr("Artist")),
     ALBUM("Album"),
-    ADDED("Date added"),
-    DURATION("Length"),
+    ADDED(tr("Date added")),
+    DURATION(tr("Length")),
 }
 
 private val PageSecondary: Color get() = SectionPalette.muted
@@ -3231,14 +3232,14 @@ private val PageRowStripe = Color(0x08FFFFFF)
 private val PageDateFormat = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US)
 
 private fun pageArtistLine(item: YouTubeVideoItem): String =
-    item.author?.substringBefore(" • ")?.trim()?.takeIf { it.isNotBlank() } ?: "Unknown artist"
+    item.author?.substringBefore(" • ")?.trim()?.takeIf { it.isNotBlank() } ?: tr("Unknown artist")
 
 private fun pageTotalDuration(ms: Long): String {
     val totalMinutes = ms / 60_000L
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
     return when {
-        hours > 0 -> "$hours hr $minutes min"
+        hours > 0 -> tr("{0} hr {1} min", hours, minutes)
         totalMinutes > 0 -> "$minutes min"
         else -> "${(ms / 1000L).coerceAtLeast(0)} sec"
     }
@@ -3312,16 +3313,16 @@ private fun MusicPlaylistPage(
     if (confirmDelete && onDeletePlaylist != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete “$title”?", fontWeight = FontWeight.Bold) },
+            title = { Text(tr("Delete “{0}”?", title), fontWeight = FontWeight.Bold) },
             text = { Text(deleteWarning, color = PageSecondary) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     onDeletePlaylist()
-                }) { Text("Delete", color = Color(0xFFFF8A9B), fontWeight = FontWeight.Bold) }
+                }) { Text(tr("Delete"), color = Color(0xFFFF8A9B), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = Color.White) }
+                TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel"), color = Color.White) }
             },
             containerColor = MusicPanelRaised,
         )
@@ -3424,7 +3425,7 @@ private fun MusicPlaylistPage(
                         IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = tr("Back"),
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -3475,7 +3476,7 @@ private fun MusicPlaylistPage(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (loading && tracks.isEmpty()) {
-                                    PageStatChip("Loading songs…")
+                                    PageStatChip(tr("Loading songs…"))
                                 } else {
                                     val count = tracks.size
                                     PageStatChip("$count${if (incomplete) "+" else ""} ${if (count == 1) "song" else "songs"}")
@@ -3486,18 +3487,18 @@ private fun MusicPlaylistPage(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                PagePill("Play", Icons.Filled.PlayArrow, filled = true, enabled = shownItems.isNotEmpty()) {
+                                PagePill(tr("Play"), Icons.Filled.PlayArrow, filled = true, enabled = shownItems.isNotEmpty()) {
                                     val start = if (MusicPlaybackQueue.shuffle) shownItems.indices.random() else 0
                                     onPlay(shownItems, start)
                                 }
                                 PagePill(
-                                    if (MusicPlaybackQueue.shuffle) "Shuffle on" else "Shuffle",
+                                    if (MusicPlaybackQueue.shuffle) tr("Shuffle on") else "Shuffle",
                                     Icons.Filled.Shuffle,
                                     filled = false,
                                     active = MusicPlaybackQueue.shuffle,
                                 ) { MusicPlaybackQueue.setShuffleEnabled(!MusicPlaybackQueue.shuffle) }
                                 if (onDeletePlaylist != null) {
-                                    PagePill("Delete", Icons.Filled.Delete, filled = false) { confirmDelete = true }
+                                    PagePill(tr("Delete"), Icons.Filled.Delete, filled = false) { confirmDelete = true }
                                 }
                             }
                         }
@@ -3533,7 +3534,7 @@ private fun MusicPlaylistPage(
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null, tint = PageFaint, modifier = Modifier.size(16.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Filter songs, artists, albums", fontSize = 13.sp, color = PageFaint)
+                        if (query.isEmpty()) Text(tr("Filter songs, artists, albums"), fontSize = 13.sp, color = PageFaint)
                         androidx.compose.foundation.text.BasicTextField(
                             value = query,
                             onValueChange = { query = it },
@@ -3546,7 +3547,7 @@ private fun MusicPlaylistPage(
                     if (query.isNotEmpty()) {
                         Icon(
                             Icons.Filled.Close,
-                            contentDescription = "Clear filter",
+                            contentDescription = tr("Clear filter"),
                             tint = PageFaint,
                             modifier = Modifier.size(15.dp).clickable { query = "" },
                         )
@@ -3564,7 +3565,7 @@ private fun MusicPlaylistPage(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, tint = PageSecondary, modifier = Modifier.size(16.dp))
-                        Text("Sort: ${sort.label}", fontSize = 13.sp, color = Color.White)
+                        Text(tr("Sort: {0}", sort.label), fontSize = 13.sp, color = Color.White)
                         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = PageSecondary, modifier = Modifier.size(16.dp))
                     }
                     DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -3614,14 +3615,14 @@ private fun MusicPlaylistPage(
                         descending = false
                     }
                     Spacer(Modifier.width(40.dp))
-                    PageColumnLabel("Title", sort == MusicPlaylistSort.TITLE, descending, Modifier.weight(1.5f)) {
+                    PageColumnLabel(tr("Title"), sort == MusicPlaylistSort.TITLE, descending, Modifier.weight(1.5f)) {
                         choose(MusicPlaylistSort.TITLE)
                     }
                     PageColumnLabel("Album", sort == MusicPlaylistSort.ALBUM, descending, Modifier.weight(1f)) {
                         choose(MusicPlaylistSort.ALBUM)
                     }
                     if (hasDates) {
-                        PageColumnLabel("Added", sort == MusicPlaylistSort.ADDED, descending, Modifier.width(110.dp)) {
+                        PageColumnLabel(tr("Added"), sort == MusicPlaylistSort.ADDED, descending, Modifier.width(110.dp)) {
                             choose(MusicPlaylistSort.ADDED)
                         }
                     }
@@ -3633,7 +3634,7 @@ private fun MusicPlaylistPage(
                     ) {
                         Icon(
                             Icons.Filled.Schedule,
-                            contentDescription = "Length",
+                            contentDescription = tr("Length"),
                             tint = if (sort == MusicPlaylistSort.DURATION) MusicAccent else PageFaint,
                             modifier = Modifier.size(15.dp),
                         )
@@ -3647,8 +3648,8 @@ private fun MusicPlaylistPage(
         val message = when {
             loading && tracks.isEmpty() -> null
             error != null && tracks.isEmpty() -> error
-            tracks.isEmpty() -> if (likedHeader) "Songs you like will appear here." else "This playlist is empty."
-            shown.isEmpty() -> "No songs match “$query”."
+            tracks.isEmpty() -> if (likedHeader) tr("Songs you like will appear here.") else tr("This playlist is empty.")
+            shown.isEmpty() -> tr("No songs match “{0}”.", query)
             else -> null
         }
         if ((loading && tracks.isEmpty()) || message != null) {
@@ -3687,7 +3688,7 @@ private fun MusicPlaylistPage(
                 onOpenArtist = onOpenArtist,
                 onOpenAlbum = onOpenAlbum,
                 trailingIcon = if (onRemoveTrack != null) Icons.Filled.Delete else Icons.Filled.PlaylistAdd,
-                trailingLabel = if (onRemoveTrack != null) "Remove" else "Add to queue",
+                trailingLabel = if (onRemoveTrack != null) "Remove" else tr("Add to queue"),
                 onTrailing = {
                     if (onRemoveTrack != null) onRemoveTrack(track.item) else onAddToQueue(track.item)
                 },
@@ -3794,7 +3795,7 @@ private fun MusicPlaylistRow(
         ) {
             Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterEnd) {
                 if (hovered) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = Color.White, modifier = Modifier.size(18.dp))
                 } else {
                     Text(
                         number.toString(),

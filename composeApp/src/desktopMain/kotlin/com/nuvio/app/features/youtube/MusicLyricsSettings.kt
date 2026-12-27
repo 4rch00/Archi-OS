@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.background
@@ -127,12 +128,12 @@ private val LyricsRow: Color get() = SectionPalette.raised
 internal fun LyricsSourcesCard() {
     val settings = MusicLyricsSettings
     var keyDraft by remember { mutableStateOf("") }
-    SettingsCard("Lyrics", "Where lyrics come from, in the order they're used", Icons.Filled.Subtitles) {
+    SettingsCard(tr("Lyrics"), tr("Where lyrics come from, in the order they're used"), Icons.Filled.Subtitles) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Prefer word-by-word lyrics", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Prefer word-by-word lyrics"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Keep looking down the list for word-timed lyrics when a higher source only has whole lines.",
+                    tr("Keep looking down the list for word-timed lyrics when a higher source only has whole lines."),
                     fontSize = 11.5.sp,
                     color = LyricsDim,
                 )
@@ -144,7 +145,7 @@ internal fun LyricsSourcesCard() {
             )
         }
         Text(
-            "All ticked sources are asked at once; the first in this list that has the song wins.",
+            tr("All ticked sources are asked at once; the first in this list that has the song wins."),
             fontSize = 11.5.sp,
             color = LyricsDim,
         )
@@ -181,17 +182,17 @@ internal fun LyricsSourcesCard() {
                         Text(source.detail, fontSize = 11.sp, color = LyricsDim.copy(alpha = if (on) 0.85f else 0.5f))
                     }
                     IconButton(onClick = { settings.move(source, -1) }, enabled = index > 0, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${source.label} up", tint = LyricsDim, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Move {0} up", source.label), tint = LyricsDim, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = { settings.move(source, 1) }, enabled = index < settings.order.lastIndex, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${source.label} down", tint = LyricsDim, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Move {0} down", source.label), tint = LyricsDim, modifier = Modifier.size(18.dp))
                     }
                 }
             }
         }
         Text(
-            if (settings.hasPaxSenixKey) "PaxSenix API key saved (used by PaxSenix: Spotify and Musixmatch)."
-            else "PaxSenix: Spotify and PaxSenix: Musixmatch need a PaxSenix API key.",
+            if (settings.hasPaxSenixKey) tr("PaxSenix API key saved (used by PaxSenix: Spotify and Musixmatch).")
+            else tr("PaxSenix: Spotify and PaxSenix: Musixmatch need a PaxSenix API key."),
             fontSize = 11.5.sp,
             color = LyricsDim,
         )
@@ -200,17 +201,17 @@ internal fun LyricsSourcesCard() {
                 value = keyDraft,
                 onValueChange = { keyDraft = it },
                 singleLine = true,
-                placeholder = { Text("PaxSenix API key", fontSize = 12.sp) },
+                placeholder = { Text(tr("PaxSenix API key"), fontSize = 12.sp) },
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { settings.setPaxSenixKey(keyDraft); keyDraft = "" }, enabled = keyDraft.isNotBlank()) {
-                Text("Save key", fontSize = 12.5.sp)
+                Text(tr("Save key"), fontSize = 12.5.sp)
             }
             if (settings.hasPaxSenixKey) {
-                TextButton(onClick = { settings.setPaxSenixKey("") }) { Text("Remove", fontSize = 12.5.sp, color = Color(0xFFFF8A9B)) }
+                TextButton(onClick = { settings.setPaxSenixKey("") }) { Text(tr("Remove"), fontSize = 12.5.sp, color = Color(0xFFFF8A9B)) }
             }
         }
-        TextButton(onClick = settings::reset) { Text("Reset to default order", fontSize = 12.5.sp) }
+        TextButton(onClick = settings::reset) { Text(tr("Reset to default order"), fontSize = 12.5.sp) }
     }
 }

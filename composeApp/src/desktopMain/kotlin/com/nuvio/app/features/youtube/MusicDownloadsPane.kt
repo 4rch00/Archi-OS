@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.background
@@ -62,17 +63,17 @@ internal fun MusicDownloadsPane() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column {
                 Text("Downloads", fontSize = 26.sp, fontWeight = FontWeight.Black)
-                Text("${entries.size} saved tracks", fontSize = 12.5.sp, color = MusicDim)
+                Text(tr("{0} saved tracks", entries.size), fontSize = 12.5.sp, color = MusicDim)
             }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { runCatching { Desktop.getDesktop().open(MusicDownloads.folder.toFile()) } }) {
                 Icon(Icons.Filled.Folder, contentDescription = null, tint = MusicMuted, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Open folder", color = MusicMuted, fontSize = 12.5.sp)
+                Text(tr("Open folder"), color = MusicMuted, fontSize = 12.5.sp)
             }
             if (current != null && !MusicDownloads.isDownloaded(current.videoId)) {
                 TextButton(onClick = { MusicDownloads.download(current) }, enabled = activeId == null) {
-                    Text(if (activeId == current.videoId) "Downloading ${(progress * 100).toInt()}%" else "Download current", color = MusicAccent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text(if (activeId == current.videoId) tr("Downloading {0}%", (progress * 100).toInt()) else tr("Download current"), color = MusicAccent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -81,13 +82,13 @@ internal fun MusicDownloadsPane() {
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp)).background(MusicPanelRaised)) {
                     Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(MusicAccentFill))
                 }
-                Text("Downloading… ${(progress * 100).toInt()}%", fontSize = 11.5.sp, color = MusicDim)
+                Text(tr("Downloading… {0}%", (progress * 100).toInt()), fontSize = 11.5.sp, color = MusicDim)
             }
         }
         error?.let { Text(it, color = Color(0xFFFF8A9B), fontSize = 13.sp) }
         when {
             entries.isEmpty() && activeId == null -> Text(
-                "No downloads yet. Play a track and choose Download current.",
+                tr("No downloads yet. Play a track and choose Download current."),
                 color = MusicDim,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 20.dp),
@@ -109,9 +110,9 @@ internal fun MusicDownloadsPane() {
                                 Text(entry.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${entry.author ?: "Music"} · ${formatDownloadDuration(entry.durationMs)}", fontSize = 12.sp, color = MusicDim, maxLines = 1)
                             }
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play", tint = MusicMuted, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.PlayArrow, contentDescription = tr("Play"), tint = MusicMuted, modifier = Modifier.size(18.dp))
                             IconButton(onClick = { MusicDownloads.delete(entry) }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete download", tint = MusicDim, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Filled.Delete, contentDescription = tr("Delete download"), tint = MusicDim, modifier = Modifier.size(15.dp))
                             }
                         }
                     }

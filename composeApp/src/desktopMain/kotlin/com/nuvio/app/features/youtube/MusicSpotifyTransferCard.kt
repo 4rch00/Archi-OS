@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.foundation.background
@@ -76,19 +77,19 @@ internal fun SpotifyTransferCard() {
     )
 
     SettingsCard(
-        "Spotify transfer",
-        "Copy playlists and Liked Songs into Archi OS, with match review",
+        tr("Spotify transfer"),
+        tr("Copy playlists and Liked Songs into Archi OS, with match review"),
         Icons.Filled.Sync,
     ) {
         if (cookie.isBlank()) {
             Text(
-                "Sign in once to read Liked Songs and private playlists. A Spotify window opens and Archi OS saves the session automatically. Public playlists work without signing in.",
+                tr("Sign in once to read Liked Songs and private playlists. A Spotify window opens and Archi OS saves the session automatically. Public playlists work without signing in."),
                 fontSize = 11.5.sp,
                 color = SpotifyDim,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MusicPrimaryButton(
-                    label = if (captureBusy) "Waiting for Spotify…" else "Sign in automatically",
+                    label = if (captureBusy) tr("Waiting for Spotify…") else tr("Sign in automatically"),
                     enabled = SpotifyCookieBrowser.isSupported && !captureBusy,
                     onClick = {
                         scope.launch {
@@ -97,19 +98,19 @@ internal fun SpotifyTransferCard() {
                             SpotifyCookieBrowser.capture()
                                 .onSuccess { MusicSpotifyTransfer.loadAccount() }
                                 .onFailure {
-                                    captureError = it.message ?: "Could not read the Spotify session."
+                                    captureError = it.message ?: tr("Could not read the Spotify session.")
                                 }
                             captureBusy = false
                         }
                     },
                 )
                 TextButton(onClick = { showCookieField = !showCookieField }) {
-                    Text("Paste cookie instead", color = SpotifyDim, fontSize = 11.5.sp)
+                    Text(tr("Paste cookie instead"), color = SpotifyDim, fontSize = 11.5.sp)
                 }
             }
             if (!SpotifyCookieBrowser.isSupported) {
                 Text(
-                    "Automatic sign-in is available on Windows. Paste the sp_dc cookie instead.",
+                    tr("Automatic sign-in is available on Windows. Paste the sp_dc cookie instead."),
                     fontSize = 10.5.sp,
                     color = SpotifyDim,
                 )
@@ -121,7 +122,7 @@ internal fun SpotifyTransferCard() {
                         color = SpotifyAccent,
                         strokeWidth = 2.dp,
                     )
-                    Text("Complete the sign-in in the Spotify window.", fontSize = 11.sp, color = SpotifyDim)
+                    Text(tr("Complete the sign-in in the Spotify window."), fontSize = 11.sp, color = SpotifyDim)
                 }
             }
             captureError?.let { message ->
@@ -129,15 +130,15 @@ internal fun SpotifyTransferCard() {
             }
             if (showCookieField) {
                 MusicFormField(
-                    label = "sp_dc cookie",
+                    label = tr("sp_dc cookie"),
                     value = cookieInput,
                     onValueChange = { cookieInput = it },
-                    placeholder = "Paste the sp_dc value from open.spotify.com",
+                    placeholder = tr("Paste the sp_dc value from open.spotify.com"),
                     password = true,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MusicPrimaryButton(
-                        label = "Save Spotify session",
+                        label = tr("Save Spotify session"),
                         enabled = cookieInput.isNotBlank(),
                         onClick = {
                             MusicSpotifySession.saveCookie(cookieInput)
@@ -147,11 +148,11 @@ internal fun SpotifyTransferCard() {
                         },
                     )
                     TextButton(onClick = { showCookieField = false }) {
-                        Text("Cancel", color = SpotifyDim, fontSize = 11.5.sp)
+                        Text(tr("Cancel"), color = SpotifyDim, fontSize = 11.5.sp)
                     }
                 }
                 Text(
-                    "In a browser signed in to Spotify, open developer tools → Application → Cookies → open.spotify.com and copy sp_dc.",
+                    tr("In a browser signed in to Spotify, open developer tools → Application → Cookies → open.spotify.com and copy sp_dc."),
                     fontSize = 10.5.sp,
                     color = SpotifyDim,
                 )
@@ -160,38 +161,38 @@ internal fun SpotifyTransferCard() {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (accountName.isNullOrBlank()) "Spotify connected" else "Connected as $accountName",
+                        if (accountName.isNullOrBlank()) tr("Spotify connected") else tr("Connected as {0}", accountName),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = SpotifyAccent,
                     )
-                    Text("Liked Songs and private playlists are available.", fontSize = 11.sp, color = SpotifyDim)
+                    Text(tr("Liked Songs and private playlists are available."), fontSize = 11.sp, color = SpotifyDim)
                 }
                 TextButton(onClick = MusicSpotifyTransfer::loadAccount, enabled = !busy) {
-                    Text("Load library", color = SpotifyDim, fontSize = 11.5.sp)
+                    Text(tr("Load library"), color = SpotifyDim, fontSize = 11.5.sp)
                 }
                 TextButton(onClick = MusicSpotifySession::clear) {
-                    Text("Sign out", color = SpotifyDanger, fontSize = 11.5.sp)
+                    Text(tr("Sign out"), color = SpotifyDanger, fontSize = 11.5.sp)
                 }
             }
         }
 
         Spacer(Modifier.height(4.dp))
         MusicFormField(
-            label = "Spotify playlist link",
+            label = tr("Spotify playlist link"),
             value = link,
             onValueChange = { link = it },
             placeholder = "https://open.spotify.com/playlist/…",
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MusicPrimaryButton(
-                label = if (state.phase == SpotifyPhase.LOADING) "Reading…" else "Import playlist",
+                label = if (state.phase == SpotifyPhase.LOADING) "Reading…" else tr("Import playlist"),
                 enabled = link.isNotBlank() && !busy,
                 onClick = { MusicSpotifyTransfer.importPlaylist(link) },
             )
             if (cookie.isNotBlank()) {
                 MusicPrimaryButton(
-                    label = "Liked Songs",
+                    label = tr("Liked Songs"),
                     enabled = !busy,
                     onClick = MusicSpotifyTransfer::importLiked,
                 )
@@ -199,14 +200,14 @@ internal fun SpotifyTransferCard() {
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), color = SpotifyAccent, strokeWidth = 2.dp)
                 TextButton(onClick = MusicSpotifyTransfer::cancel) {
-                    Text("Cancel", color = SpotifyDim, fontSize = 11.5.sp)
+                    Text(tr("Cancel"), color = SpotifyDim, fontSize = 11.5.sp)
                 }
             }
         }
 
         if (state.library.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("Your Spotify library", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Your Spotify library"), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 state.library.take(8).forEach { entry ->
                     Row(
@@ -252,12 +253,12 @@ private fun SpotifyTransferStatus(state: SpotifyTransferState, onReview: () -> U
     Spacer(Modifier.height(6.dp))
     when (state.phase) {
         SpotifyPhase.LOADING -> {
-            Text("Reading Spotify: ${state.loaded}/${state.total}", fontSize = 11.5.sp, color = SpotifyDim)
+            Text(tr("Reading Spotify: {0}/{1}", state.loaded, state.total), fontSize = 11.5.sp, color = SpotifyDim)
             TransferProgress(state.loaded, state.total)
         }
         SpotifyPhase.MATCHING -> {
             Text(
-                "Matching ${state.searched}/${state.total} · ${state.found} found · ${state.unsure} to review · ${state.missing} missing",
+                tr("Matching {0}/{1} · {2} found · {3} to review · {4} missing", state.searched, state.total, state.found, state.unsure, state.missing),
                 fontSize = 11.5.sp,
                 color = SpotifyDim,
             )
@@ -265,50 +266,50 @@ private fun SpotifyTransferStatus(state: SpotifyTransferState, onReview: () -> U
         }
         SpotifyPhase.REVIEW -> {
             Text(
-                if (state.total == 0) "No tracks found." else
-                    "${state.found} matched · ${state.unsure} to review · ${state.missing} missing",
+                if (state.total == 0) tr("No tracks found.") else
+                    tr("{0} matched · {1} to review · {2} missing", state.found, state.unsure, state.missing),
                 fontSize = 12.sp,
                 color = SpotifyDim,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.unsure > 0) {
-                    MusicPrimaryButton("Review ${state.unsure}", onClick = onReview)
+                    MusicPrimaryButton(tr("Review {0}", state.unsure), onClick = onReview)
                     TextButton(onClick = MusicSpotifyTransfer::useBestGuesses) {
-                        Text("Use best guesses", color = SpotifyDim, fontSize = 11.5.sp)
+                        Text(tr("Use best guesses"), color = SpotifyDim, fontSize = 11.5.sp)
                     }
                 }
                 MusicPrimaryButton(
-                    label = "Import ${state.found} matched",
+                    label = tr("Import {0} matched", state.found),
                     enabled = state.found > 0,
                     onClick = MusicSpotifyTransfer::importMatches,
                 )
             }
             if (state.resumed) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Resumed from a previous transfer.", fontSize = 10.5.sp, color = SpotifyDim)
+                    Text(tr("Resumed from a previous transfer."), fontSize = 10.5.sp, color = SpotifyDim)
                     TextButton(onClick = MusicSpotifyTransfer::clear) {
-                        Text("Discard", color = SpotifyDanger, fontSize = 11.sp)
+                        Text(tr("Discard"), color = SpotifyDanger, fontSize = 11.sp)
                     }
                 }
             }
         }
         SpotifyPhase.IMPORTING -> {
-            Text("Importing matched tracks…", fontSize = 11.5.sp, color = SpotifyDim)
+            Text(tr("Importing matched tracks…"), fontSize = 11.5.sp, color = SpotifyDim)
             CircularProgressIndicator(modifier = Modifier.size(15.dp), color = SpotifyAccent, strokeWidth = 2.dp)
         }
         SpotifyPhase.DONE -> {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.Check, contentDescription = null, tint = SpotifyAccent, modifier = Modifier.size(16.dp))
-                Text(state.message ?: "Import finished.", fontSize = 12.sp, color = SpotifyAccent, fontWeight = FontWeight.SemiBold)
+                Text(state.message ?: tr("Import finished."), fontSize = 12.sp, color = SpotifyAccent, fontWeight = FontWeight.SemiBold)
             }
             TextButton(onClick = MusicSpotifyTransfer::clear) {
-                Text("Start another transfer", color = SpotifyDim, fontSize = 11.5.sp)
+                Text(tr("Start another transfer"), color = SpotifyDim, fontSize = 11.5.sp)
             }
         }
         SpotifyPhase.ERROR -> {
-            Text(state.error ?: "The transfer failed.", fontSize = 11.5.sp, color = SpotifyDanger)
+            Text(state.error ?: tr("The transfer failed."), fontSize = 11.5.sp, color = SpotifyDanger)
             TextButton(onClick = MusicSpotifyTransfer::clear) {
-                Text("Dismiss", color = SpotifyDim, fontSize = 11.5.sp)
+                Text(tr("Dismiss"), color = SpotifyDim, fontSize = 11.5.sp)
             }
         }
         SpotifyPhase.IDLE -> {
@@ -343,11 +344,11 @@ private fun SpotifyReviewDialog(onClose: () -> Unit) {
     val current = unsure.getOrNull(position.coerceIn(0, (unsure.size - 1).coerceAtLeast(0)))
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Review Spotify matches", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(tr("Review Spotify matches"), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.widthIn(min = 440.dp, max = 620.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (current == null) {
-                    Text("All doubtful matches are reviewed.", fontSize = 12.sp, color = SpotifyDim)
+                    Text(tr("All doubtful matches are reviewed."), fontSize = 12.sp, color = SpotifyDim)
                 } else {
                     Text(
                         "${current.index + 1} of ${unsure.size}",
@@ -391,7 +392,7 @@ private fun SpotifyReviewDialog(onClose: () -> Unit) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MusicFormField(
-                            label = "Search another version",
+                            label = tr("Search another version"),
                             value = query,
                             onValueChange = { query = it },
                             modifier = Modifier.weight(1f),
@@ -409,7 +410,7 @@ private fun SpotifyReviewDialog(onClose: () -> Unit) {
                         TextButton(
                             onClick = { MusicSpotifyTransfer.useBestGuesses() },
                         ) {
-                            Text("Use best for all", color = SpotifyAccent, fontSize = 11.5.sp)
+                            Text(tr("Use best for all"), color = SpotifyAccent, fontSize = 11.5.sp)
                         }
                         Spacer(Modifier.weight(1f))
                         TextButton(
@@ -418,19 +419,19 @@ private fun SpotifyReviewDialog(onClose: () -> Unit) {
                                 position = position.coerceAtMost((unsure.size - 2).coerceAtLeast(0))
                             },
                         ) {
-                            Text("Skip", color = SpotifyDim, fontSize = 11.5.sp)
+                            Text(tr("Skip"), color = SpotifyDim, fontSize = 11.5.sp)
                         }
                         TextButton(
                             onClick = { position = (position - 1).coerceAtLeast(0) },
                             enabled = position > 0,
                         ) {
-                            Text("Previous", color = SpotifyDim, fontSize = 11.5.sp)
+                            Text(tr("Previous"), color = SpotifyDim, fontSize = 11.5.sp)
                         }
                         TextButton(
                             onClick = { position = (position + 1).coerceAtMost(unsure.lastIndex) },
                             enabled = position < unsure.lastIndex,
                         ) {
-                            Text("Next", color = SpotifyDim, fontSize = 11.5.sp)
+                            Text(tr("Next"), color = SpotifyDim, fontSize = 11.5.sp)
                         }
                     }
                 }
@@ -438,7 +439,7 @@ private fun SpotifyReviewDialog(onClose: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onClose) {
-                Text("Done", color = SpotifyAccent, fontWeight = FontWeight.Bold)
+                Text(tr("Done"), color = SpotifyAccent, fontWeight = FontWeight.Bold)
             }
         },
     )

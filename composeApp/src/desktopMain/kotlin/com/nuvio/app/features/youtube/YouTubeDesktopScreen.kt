@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.core.i18n.tr
 import com.nuvio.app.core.ui.SectionPalette
 
 import androidx.compose.ui.window.rememberWindowState
@@ -173,19 +174,19 @@ private enum class YouTubeTab(
     val grid: Boolean = false,
     val needsSignIn: Boolean = false,
 ) {
-    HOME("Home", needsSignIn = true),
-    SEARCH("Search"),
+    HOME(tr("Home"), needsSignIn = true),
+    SEARCH(tr("Search")),
     LIVE("Live"),
-    NEWS("News"),
+    NEWS(tr("News")),
     GAMING("Gaming"),
-    SPORTS("Sports"),
-    SUBSCRIPTIONS("Subscriptions", grid = true, needsSignIn = true),
-    HISTORY("History", grid = true, needsSignIn = true),
-    NOTIFICATIONS("Notifications", grid = true, needsSignIn = true),
+    SPORTS(tr("Sports")),
+    SUBSCRIPTIONS(tr("Subscriptions"), grid = true, needsSignIn = true),
+    HISTORY(tr("History"), grid = true, needsSignIn = true),
+    NOTIFICATIONS(tr("Notifications"), grid = true, needsSignIn = true),
     PLAYLISTS("Playlists", grid = true, needsSignIn = true),
-    CHANNELS("Channels", grid = true, needsSignIn = true),
+    CHANNELS(tr("Channels"), grid = true, needsSignIn = true),
     SHORTS("Shorts", grid = true),
-    MUSIC("Music"),
+    MUSIC(tr("Music")),
 }
 
 private sealed interface YouTubeOverlay {
@@ -379,7 +380,7 @@ private fun YouTubeApp(
                     accountRevision++
                     loadAccounts()
                 }
-                .onFailure { actionMessage = it.message ?: "Could not switch YouTube profile." }
+                .onFailure { actionMessage = it.message ?: tr("Could not switch YouTube profile.") }
         }
     }
 
@@ -442,13 +443,13 @@ private fun YouTubeApp(
                     onError = {
                         signInCode = null
                         signInDisposable = null
-                        signInError = it.message ?: "Sign-in failed."
+                        signInError = it.message ?: tr("Sign-in failed.")
                     },
                 )
             }.onSuccess {
                 signInDisposable = it
             }.onFailure {
-                signInError = it.message ?: "Sign-in failed."
+                signInError = it.message ?: tr("Sign-in failed.")
             }
         }
     }
@@ -463,7 +464,7 @@ private fun YouTubeApp(
                     comments = if (append) comments + page.comments else page.comments
                     nextCommentsKey = page.nextCommentsKey
                 }
-                .onFailure { commentsError = it.message ?: "Could not load comments." }
+                .onFailure { commentsError = it.message ?: tr("Could not load comments.") }
             commentsLoading = false
         }
     }
@@ -516,12 +517,12 @@ private fun YouTubeApp(
                 )
             }
                 .onSuccess { playback = it }
-                .onFailure { playbackError = it.message ?: "Playback could not be prepared." }
+                .onFailure { playbackError = it.message ?: tr("Playback could not be prepared.") }
             OneTubeDebugLog.line("resolve done in ${System.currentTimeMillis() - resolveStart} ms ok=${playback != null}")
             resolving = false
 
             val loadedDetails = runCatching { YouTubeEngine.details(item.videoId) }
-                .onFailure { detailError = it.message ?: "Could not load video details." }
+                .onFailure { detailError = it.message ?: tr("Could not load video details.") }
                 .getOrNull()
             details = loadedDetails
 
@@ -589,7 +590,7 @@ private fun YouTubeApp(
     fun toggleLike() {
         val current = details ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to like videos."
+            actionMessage = tr("Sign in to like videos.")
             return
         }
         scope.launch {
@@ -599,14 +600,14 @@ private fun YouTubeApp(
                 .onSuccess {
                     details = runCatching { YouTubeEngine.details(current.videoId) }.getOrNull() ?: details
                 }
-                .onFailure { actionMessage = it.message ?: "Could not update like." }
+                .onFailure { actionMessage = it.message ?: tr("Could not update like.") }
         }
     }
 
     fun toggleDislike() {
         val current = details ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to dislike videos."
+            actionMessage = tr("Sign in to dislike videos.")
             return
         }
         scope.launch {
@@ -616,7 +617,7 @@ private fun YouTubeApp(
                 .onSuccess {
                     details = runCatching { YouTubeEngine.details(current.videoId) }.getOrNull() ?: details
                 }
-                .onFailure { actionMessage = it.message ?: "Could not update dislike." }
+                .onFailure { actionMessage = it.message ?: tr("Could not update dislike.") }
         }
     }
 
@@ -624,7 +625,7 @@ private fun YouTubeApp(
         val current = details ?: return
         val channelId = current.channelId ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to subscribe."
+            actionMessage = tr("Sign in to subscribe.")
             return
         }
         scope.launch {
@@ -635,14 +636,14 @@ private fun YouTubeApp(
                     details = details?.copy(isSubscribed = newSubscribed)
                     actionMessage = if (newSubscribed) "Subscribed" else "Unsubscribed"
                 }
-                .onFailure { actionMessage = it.message ?: "Could not update subscription." }
+                .onFailure { actionMessage = it.message ?: tr("Could not update subscription.") }
         }
     }
 
     fun setNotificationState(state: NotificationState) {
         val videoId = selected?.videoId ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to change notifications."
+            actionMessage = tr("Sign in to change notifications.")
             return
         }
         scope.launch {
@@ -650,16 +651,16 @@ private fun YouTubeApp(
             runCatching { YouTubeEngine.setNotificationState(state) }
                 .onSuccess {
                     details = runCatching { YouTubeEngine.details(videoId) }.getOrNull()
-                    actionMessage = "Notification setting updated"
+                    actionMessage = tr("Notification setting updated")
                 }
-                .onFailure { actionMessage = it.message ?: "Could not update notifications." }
+                .onFailure { actionMessage = it.message ?: tr("Could not update notifications.") }
         }
     }
 
     fun toggleChannelSubscribe() {
         val current = overlay as? YouTubeOverlay.Channel ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to subscribe."
+            actionMessage = tr("Sign in to subscribe.")
             return
         }
         scope.launch {
@@ -670,7 +671,7 @@ private fun YouTubeApp(
                     channelSubscribed = newSubscribed
                     actionMessage = if (newSubscribed) "Subscribed" else "Unsubscribed"
                 }
-                .onFailure { actionMessage = it.message ?: "Could not update subscription." }
+                .onFailure { actionMessage = it.message ?: tr("Could not update subscription.") }
         }
     }
 
@@ -679,14 +680,14 @@ private fun YouTubeApp(
             actionMessage = null
             runCatching { YouTubeEngine.hideNotification(item) }
                 .onSuccess { notificationRevision++ }
-                .onFailure { actionMessage = it.message ?: "Could not hide this notification." }
+                .onFailure { actionMessage = it.message ?: tr("Could not hide this notification.") }
         }
     }
 
     fun toggleCommentLike(comment: YouTubeComment) {
         val actionKey = comment.likeActionKey ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to like comments."
+            actionMessage = tr("Sign in to like comments.")
             return
         }
         scope.launch {
@@ -707,14 +708,14 @@ private fun YouTubeApp(
                         }
                     }
                 }
-                .onFailure { actionMessage = it.message ?: "Could not like comment." }
+                .onFailure { actionMessage = it.message ?: tr("Could not like comment.") }
         }
     }
 
     fun toggleCommentDislike(comment: YouTubeComment) {
         val actionKey = comment.dislikeActionKey ?: return
         if (!signedIn) {
-            actionMessage = "Sign in to dislike comments."
+            actionMessage = tr("Sign in to dislike comments.")
             return
         }
         scope.launch {
@@ -731,7 +732,7 @@ private fun YouTubeApp(
                             }
                     }
                 }
-                .onFailure { actionMessage = it.message ?: "Could not dislike comment." }
+                .onFailure { actionMessage = it.message ?: tr("Could not dislike comment.") }
         }
     }
 
@@ -758,7 +759,7 @@ private fun YouTubeApp(
                                 }
                         }
                     }
-                    .onFailure { channelError = it.message ?: "Could not load this channel." }
+                    .onFailure { channelError = it.message ?: tr("Could not load this channel.") }
                 channelLoading = false
             }
 
@@ -863,7 +864,7 @@ private fun YouTubeApp(
             }
             .onFailure {
                 if (tab == YouTubeTab.CHANNELS) OneTubeDebugLog.line("channels tab failed: ${it.javaClass.simpleName}: ${it.message}")
-                feedError = it.message ?: "Could not load this feed."
+                feedError = it.message ?: tr("Could not load this feed.")
             }
         feedLoading = false
     }
@@ -883,7 +884,7 @@ private fun YouTubeApp(
                         IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back to Archi OS",
+                                contentDescription = tr("Back to Archi OS"),
                                 tint = YouTubeTextMuted,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -905,7 +906,7 @@ private fun YouTubeApp(
                                     letterSpacing = (-0.3).sp,
                                 )
                                 Text(
-                                    "NUVIO DESKTOP",
+                                    "4RCHI0S by Archi",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 8.sp,
                                         letterSpacing = 1.4.sp,
@@ -925,7 +926,7 @@ private fun YouTubeApp(
                         singleLine = true,
                         placeholder = {
                             Text(
-                                "Search videos, channels, playlists",
+                                tr("Search videos, channels, playlists"),
                                 color = YouTubeTextDim,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -974,7 +975,7 @@ private fun YouTubeApp(
                             IconButton(onClick = { castMenuOpen = !castMenuOpen }) {
                                 Icon(
                                     Icons.Filled.Cast,
-                                    contentDescription = "Cast",
+                                    contentDescription = tr("Cast"),
                                     tint = YouTubeTextMuted,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -984,7 +985,7 @@ private fun YouTubeApp(
                                 onDismissRequest = { castMenuOpen = false },
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("No cast devices found") },
+                                    text = { Text(tr("No cast devices found")) },
                                     onClick = { castMenuOpen = false },
                                 )
                             }
@@ -997,7 +998,7 @@ private fun YouTubeApp(
                         }) {
                             Icon(
                                 Icons.Filled.Notifications,
-                                contentDescription = "Notifications",
+                                contentDescription = tr("Notifications"),
                                 tint = YouTubeTextMuted,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -1007,7 +1008,7 @@ private fun YouTubeApp(
                             IconButton(onClick = { feedRevision++ }) {
                                 Icon(
                                     Icons.Filled.Refresh,
-                                    contentDescription = "Refresh Shorts",
+                                    contentDescription = tr("Refresh Shorts"),
                                     tint = YouTubeTextMuted,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -1024,7 +1025,7 @@ private fun YouTubeApp(
                         IconButton(onClick = { settingsOpen = true }) {
                             Icon(
                                 Icons.Filled.Settings,
-                                contentDescription = "OneTube settings",
+                                contentDescription = tr("OneTube settings"),
                                 tint = YouTubeTextMuted,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -1035,13 +1036,13 @@ private fun YouTubeApp(
                                     YouTubeAccountAvatar(selectedAccount)
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        selectedAccount?.name ?: accountName ?: "Signed in",
+                                        selectedAccount?.name ?: accountName ?: tr("Signed in"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.LightGray,
                                     )
                                     Icon(
                                         Icons.Filled.ExpandMore,
-                                        contentDescription = "Switch YouTube profile",
+                                        contentDescription = tr("Switch YouTube profile"),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1051,7 +1052,7 @@ private fun YouTubeApp(
                                 ) {
                                     if (accounts.isEmpty()) {
                                         DropdownMenuItem(
-                                            text = { Text("No YouTube profiles found") },
+                                            text = { Text(tr("No YouTube profiles found")) },
                                             onClick = { accountsOpen = false },
                                         )
                                     } else {
@@ -1089,14 +1090,14 @@ private fun YouTubeApp(
                                     }
                                     HorizontalDivider(color = YouTubeBorder)
                                     DropdownMenuItem(
-                                        text = { Text("Use another account") },
+                                        text = { Text(tr("Use another account")) },
                                         onClick = {
                                             accountsOpen = false
                                             startSignIn()
                                         },
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Sign out") },
+                                        text = { Text(tr("Sign out")) },
                                         onClick = {
                                             accountsOpen = false
                                             scope.launch {
@@ -1126,7 +1127,7 @@ private fun YouTubeApp(
                                     horizontal = 16.dp,
                                     vertical = 8.dp,
                                 ),
-                            ) { Text("Sign in") }
+                            ) { Text(tr("Sign in")) }
                         }
                     }
                 }
@@ -1356,7 +1357,7 @@ private fun YouTubeApp(
                                             feed.copy(items = feed.items.filterNot { it.videoId == item.videoId })
                                         }
                                     }
-                                    .onFailure { libraryMessage = it.message ?: "Could not remove this video." }
+                                    .onFailure { libraryMessage = it.message ?: tr("Could not remove this video.") }
                             }
                         },
                     )
@@ -1464,9 +1465,9 @@ private fun YouTubeApp(
                                             runCatching { YouTubeEngine.setHistoryEnabled(!next) }
                                                 .onSuccess {
                                                     historyPaused = next
-                                                    libraryMessage = if (next) "Watch history is paused." else "Watch history is on."
+                                                    libraryMessage = if (next) tr("Watch history is paused.") else tr("Watch history is on.")
                                                 }
-                                                .onFailure { libraryMessage = it.message ?: "Could not change watch history." }
+                                                .onFailure { libraryMessage = it.message ?: tr("Could not change watch history.") }
                                         }
                                     },
                                     onClear = { confirmClearHistory = true },
@@ -1495,13 +1496,13 @@ private fun YouTubeApp(
         val target = overlay as? YouTubeOverlay.Playlist
         AlertDialog(
             onDismissRequest = { renameDraft = null },
-            title = { Text("Rename playlist") },
+            title = { Text(tr("Rename playlist")) },
             text = {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { renameDraft = it },
                     singleLine = true,
-                    label = { Text("Name") },
+                    label = { Text(tr("Name")) },
                 )
             },
             confirmButton = {
@@ -1520,13 +1521,13 @@ private fun YouTubeApp(
                                 }
                                 .onFailure {
                                     renameDraft = null
-                                    libraryMessage = it.message ?: "Could not rename this playlist."
+                                    libraryMessage = it.message ?: tr("Could not rename this playlist.")
                                 }
                         }
                     },
-                ) { Text("Save") }
+                ) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { renameDraft = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { renameDraft = null }) { Text(tr("Cancel")) } },
         )
     }
 
@@ -1534,9 +1535,9 @@ private fun YouTubeApp(
         val target = overlay as? YouTubeOverlay.Playlist
         AlertDialog(
             onDismissRequest = { confirmDeletePlaylist = false },
-            title = { Text("Delete playlist?") },
+            title = { Text(tr("Delete playlist?")) },
             text = {
-                Text("\"${target?.title.orEmpty()}\" will be deleted from your YouTube account. This cannot be undone.")
+                Text(tr("\"{0}\" will be deleted from your YouTube account. This cannot be undone.", target?.title.orEmpty()))
             },
             confirmButton = {
                 TextButton(
@@ -1551,20 +1552,20 @@ private fun YouTubeApp(
                                     playlistFeed = null
                                     libraryRevision++
                                 }
-                                .onFailure { libraryMessage = it.message ?: "Could not delete this playlist." }
+                                .onFailure { libraryMessage = it.message ?: tr("Could not delete this playlist.") }
                         }
                     },
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                ) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDeletePlaylist = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDeletePlaylist = false }) { Text(tr("Cancel")) } },
         )
     }
 
     if (confirmClearHistory) {
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
-            title = { Text("Clear watch history?") },
-            text = { Text("Everything you've watched will be removed from your YouTube account history. This cannot be undone.") },
+            title = { Text(tr("Clear watch history?")) },
+            text = { Text(tr("Everything you've watched will be removed from your YouTube account history. This cannot be undone.")) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1573,14 +1574,14 @@ private fun YouTubeApp(
                             runCatching { YouTubeEngine.clearHistory() }
                                 .onSuccess {
                                     feeds = emptyList()
-                                    libraryMessage = "Watch history cleared."
+                                    libraryMessage = tr("Watch history cleared.")
                                 }
-                                .onFailure { libraryMessage = it.message ?: "Could not clear watch history." }
+                                .onFailure { libraryMessage = it.message ?: tr("Could not clear watch history.") }
                         }
                     },
-                ) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                ) { Text(tr("Clear"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text(tr("Cancel")) } },
         )
     }
 
@@ -1591,10 +1592,10 @@ private fun YouTubeApp(
                 signInDisposable = null
                 signInCode = null
             },
-            title = { Text("Sign in to YouTube") },
+            title = { Text(tr("Sign in to YouTube")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Open the activation page on your phone or computer, then enter this code:")
+                    Text(tr("Open the activation page on your phone or computer, then enter this code:"))
                     Text(
                         code,
                         style = MaterialTheme.typography.headlineMedium,
@@ -1607,13 +1608,13 @@ private fun YouTubeApp(
                                 uriHandler.openUri("https://www.google.com/device?user_code=${code.filterNot { it.isWhitespace() }}")
                             },
                         ) {
-                            Text("Open sign-in page")
+                            Text(tr("Open sign-in page"))
                         }
                         TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
-                            Text("Copy code")
+                            Text(tr("Copy code"))
                         }
                     }
-                    Text("This window updates automatically when you approve the sign-in.")
+                    Text(tr("This window updates automatically when you approve the sign-in."))
                 }
             },
             confirmButton = {
@@ -1623,7 +1624,7 @@ private fun YouTubeApp(
                         signInDisposable = null
                         signInCode = null
                     },
-                ) { Text("Cancel") }
+                ) { Text(tr("Cancel")) }
             },
         )
     }
@@ -1644,7 +1645,7 @@ internal fun MusicMiniPlayer(
         error = null
         runCatching { YouTubeEngine.resolvePlayback(item, music = true) }
             .onSuccess { playback = it }
-            .onFailure { error = it.message ?: "Could not play this track." }
+            .onFailure { error = it.message ?: tr("Could not play this track.") }
     }
 
     Row(
@@ -1703,7 +1704,7 @@ internal fun MusicMiniPlayer(
                 Text(if (snapshot.isPlaying) "Pause" else "Play")
             }
         }
-        TextButton(onClick = onClose) { Text("Close") }
+        TextButton(onClick = onClose) { Text(tr("Close")) }
     }
 }
 
@@ -1715,18 +1716,18 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels",
+            tr("Sign in to unlock Home, Subscriptions, History, Notifications, Playlists and Channels"),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Use the TV activation code flow. No Google Cloud project or API key is needed.",
+            tr("Use the TV activation code flow. No Google Cloud project or API key is needed."),
             color = Color.LightGray,
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onSignIn) { Text("Sign in") }
+        Button(onClick = onSignIn) { Text(tr("Sign in")) }
     }
 }
 
@@ -1762,7 +1763,7 @@ private fun SearchPane(
             error = null
             runCatching { YouTubeEngine.search(q, options) }
                 .onSuccess { results = it }
-                .onFailure { error = it.message ?: "Search failed." }
+                .onFailure { error = it.message ?: tr("Search failed.") }
             loading = false
         }
     }
@@ -1784,7 +1785,7 @@ private fun SearchPane(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("Search YouTube") },
+                label = { Text(tr("Search YouTube")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { runSearch() }),
@@ -1797,19 +1798,19 @@ private fun SearchPane(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SearchFilterChip("Type: ${searchTypeOptions[typeIndex].first}", typeIndex > 0) {
+            SearchFilterChip(tr("Type: {0}", searchTypeOptions[typeIndex].first), typeIndex > 0) {
                 typeIndex = (typeIndex + 1) % searchTypeOptions.size
                 runSearch()
             }
-            SearchFilterChip("Sort: ${searchSortOptions[sortIndex].first}", sortIndex > 0) {
+            SearchFilterChip(tr("Sort: {0}", searchSortOptions[sortIndex].first), sortIndex > 0) {
                 sortIndex = (sortIndex + 1) % searchSortOptions.size
                 runSearch()
             }
-            SearchFilterChip("Date: ${searchDateOptions[dateIndex].first}", dateIndex > 0) {
+            SearchFilterChip(tr("Date: {0}", searchDateOptions[dateIndex].first), dateIndex > 0) {
                 dateIndex = (dateIndex + 1) % searchDateOptions.size
                 runSearch()
             }
-            SearchFilterChip("Length: ${searchDurationOptions[durationIndex].first}", durationIndex > 0) {
+            SearchFilterChip(tr("Length: {0}", searchDurationOptions[durationIndex].first), durationIndex > 0) {
                 durationIndex = (durationIndex + 1) % searchDurationOptions.size
                 runSearch()
             }
@@ -1820,7 +1821,7 @@ private fun SearchPane(
                     dateIndex = 0
                     durationIndex = 0
                     runSearch()
-                }) { Text("Reset") }
+                }) { Text(tr("Reset")) }
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -1832,7 +1833,7 @@ private fun SearchPane(
         }
 
         Text(
-            if (results.isEmpty()) "Search for something to get started." else "${results.size} results",
+            if (results.isEmpty()) tr("Search for something to get started.") else "${results.size} results",
             style = MaterialTheme.typography.labelMedium,
             color = Color.LightGray,
         )
@@ -1871,7 +1872,7 @@ private fun FeedPane(
             }
 
             feeds.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Nothing here yet.", color = Color.LightGray)
+                Text(tr("Nothing here yet."), color = Color.LightGray)
             }
 
             else -> LazyColumn(
@@ -1923,7 +1924,7 @@ private fun NotificationPane(
             }
 
             feeds.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("No notifications yet.", color = Color.LightGray)
+                Text(tr("No notifications yet."), color = Color.LightGray)
             }
 
             else -> LazyColumn(
@@ -1940,7 +1941,7 @@ private fun NotificationPane(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 VideoRow(item = item, onClick = { onOpen(item) })
                                 TextButton(onClick = { onHide(item) }) {
-                                    Text("Hide notification", style = MaterialTheme.typography.labelSmall)
+                                    Text(tr("Hide notification"), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -2054,7 +2055,7 @@ private fun HomeFeedPane(
             }
 
             items.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Nothing here yet.", color = Color.LightGray)
+                Text(tr("Nothing here yet."), color = Color.LightGray)
             }
 
             else -> LazyVerticalGrid(
@@ -2077,7 +2078,7 @@ private fun HomeFeedPane(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Recommended",
+                            tr("Recommended"),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.3).sp,
@@ -2142,7 +2143,7 @@ private fun HomeHeroRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "FEATURED � NUVIO DESKTOP",
+                    tr("FEATURED"),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
                     color = Color(0xFFFF8FA3),
                     fontWeight = FontWeight.SemiBold,
@@ -2183,11 +2184,11 @@ private fun HomeHeroRow(
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Watch now", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Watch now"), fontWeight = FontWeight.SemiBold)
                     }
                     if (hero.percentWatched > 0) {
                         Text(
-                            "${hero.percentWatched}% watched",
+                            tr("{0}% watched", hero.percentWatched),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFC8C8D2),
                         )
@@ -2228,7 +2229,7 @@ private fun HomeHeroRow(
                 .padding(16.dp),
         ) {
             Text(
-                "Trending now",
+                tr("Trending now"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -2278,7 +2279,7 @@ private fun HomeHeroRow(
             }
             Spacer(Modifier.weight(1f))
             Text(
-                "Picked from your subscriptions",
+                tr("Picked from your subscriptions"),
                 style = MaterialTheme.typography.labelSmall,
                 color = YouTubeTextDim,
             )
@@ -2407,7 +2408,7 @@ private fun CategoryFeedPane(
             }
 
             items.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Nothing here yet.", color = Color.LightGray)
+                Text(tr("Nothing here yet."), color = Color.LightGray)
             }
 
             else -> LazyVerticalGrid(
@@ -2476,7 +2477,7 @@ private fun ShortsFeedPane(
             }
 
             items.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("No Shorts yet.", color = Color.LightGray)
+                Text(tr("No Shorts yet."), color = Color.LightGray)
             }
 
             else -> LazyVerticalGrid(
@@ -2592,7 +2593,7 @@ private fun MusicFeedPane(
             }
 
             items.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Nothing here yet.", color = Color.LightGray)
+                Text(tr("Nothing here yet."), color = Color.LightGray)
             }
 
             else -> LazyVerticalGrid(
@@ -2605,7 +2606,7 @@ private fun MusicFeedPane(
                 item(span = { GridItemSpan(maxLineSpan) }, key = "music-header") {
                     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Music",
+                            tr("Music"),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.3).sp,
@@ -2699,7 +2700,7 @@ private fun FeedGridPane(
             }
 
             items.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Nothing here yet.", color = Color.LightGray)
+                Text(tr("Nothing here yet."), color = Color.LightGray)
             }
 
             else -> LazyVerticalGrid(
@@ -2765,7 +2766,7 @@ private fun ChannelPane(
                     sortedFeed = it
                     selectedSortTitle = option.title
                 }
-                .onFailure { searchError = it.message ?: "Could not sort this channel." }
+                .onFailure { searchError = it.message ?: tr("Could not sort this channel.") }
             sortLoading = false
         }
     }
@@ -2778,7 +2779,7 @@ private fun ChannelPane(
             searchError = null
             runCatching { YouTubeEngine.channelSearch(overlay.channelId, query) }
                 .onSuccess { searchFeed = it }
-                .onFailure { searchError = it.message ?: "Channel search failed." }
+                .onFailure { searchError = it.message ?: tr("Channel search failed.") }
             searchLoading = false
         }
     }
@@ -2789,7 +2790,7 @@ private fun ChannelPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(onClick = onBack) { Text("Back") }
+            TextButton(onClick = onBack) { Text(tr("Back")) }
             Column(Modifier.weight(1f)) {
                 Text(
                     overlay.title,
@@ -2822,19 +2823,19 @@ private fun ChannelPane(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("Search this channel") },
+                label = { Text(tr("Search this channel")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { runChannelSearch() }),
             )
             Button(onClick = ::runChannelSearch, enabled = searchQuery.isNotBlank() && !searchLoading) {
-                Text(if (searchLoading) "Searching�" else "Search")
+                Text(if (searchLoading) "Searching…" else "Search")
             }
             if (searchFeed != null) {
                 TextButton(onClick = {
                     searchFeed = null
                     searchError = null
-                }) { Text("Clear") }
+                }) { Text(tr("Clear")) }
             }
         }
         searchError?.let {
@@ -2851,7 +2852,7 @@ private fun ChannelPane(
                         sortedFeed = null
                         selectedSortTitle = null
                     },
-                    label = { Text("Default") },
+                    label = { Text(tr("Default")) },
                 )
                 sortOptions.forEach { option ->
                     FilterChip(
@@ -2874,7 +2875,7 @@ private fun ChannelPane(
             }
 
             displayedFeeds.isEmpty() -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("This channel has no public videos.", color = Color.LightGray)
+                Text(tr("This channel has no public videos."), color = Color.LightGray)
             }
 
             else -> LazyColumn(
@@ -2886,7 +2887,7 @@ private fun ChannelPane(
                     item(key = "channel-search") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Search results",
+                                tr("Search results"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -2963,7 +2964,7 @@ private fun PlaylistPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TextButton(onClick = onBack) { Text("Back") }
+            TextButton(onClick = onBack) { Text(tr("Back")) }
             Text(
                 feed?.title?.takeIf { it.isNotBlank() } ?: overlay.title,
                 style = MaterialTheme.typography.headlineSmall,
@@ -2973,14 +2974,14 @@ private fun PlaylistPane(
                 modifier = Modifier.weight(1f),
             )
             if (canEdit) {
-                TextButton(onClick = onRename) { Text("Rename") }
-                TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onRename) { Text(tr("Rename")) }
+                TextButton(onClick = onDelete) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
             }
             Button(
                 onClick = { onPlayQueue(queue) },
                 enabled = queue.isNotEmpty(),
             ) {
-                Text("Play all")
+                Text(tr("Play all"))
             }
         }
         when {
@@ -2996,7 +2997,7 @@ private fun PlaylistPane(
                 Modifier.fillMaxSize().padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("This playlist has no videos.", color = Color.LightGray)
+                Text(tr("This playlist has no videos."), color = Color.LightGray)
             }
 
             else -> LazyVerticalGrid(
@@ -3013,7 +3014,7 @@ private fun PlaylistPane(
                     Column {
                         HomeVideoCard(item = shown, onClick = { onOpen(item, queue) })
                         if (canEdit && item.kind == YouTubeItemKind.VIDEO) {
-                            TextButton(onClick = { onRemoveItem(item) }) { Text("Remove") }
+                            TextButton(onClick = { onRemoveItem(item) }) { Text(tr("Remove")) }
                         }
                     }
                 }
@@ -3044,7 +3045,7 @@ private fun YouTubeMultiview(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Multiview", color = Color.LightGray, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text("Close multiview") }
+            TextButton(onClick = onClose) { Text(tr("Close multiview")) }
         }
         listOf(0, 2).forEach { first ->
             Row(
@@ -3062,7 +3063,7 @@ private fun YouTubeMultiview(
                             pickingFor = index
                         },
                         chooseLabel = "Search",
-                        emptyLabel = "Search videos",
+                        emptyLabel = tr("Search videos"),
                         showPause = true,
                     )
                 }
@@ -3123,7 +3124,7 @@ private fun YouTubeTileSearch(
                     results = found.filter { it.kind == YouTubeItemKind.VIDEO && !it.isLive }
                     searched = true
                 }
-                .onFailure { error = it.message ?: "Search failed." }
+                .onFailure { error = it.message ?: tr("Search failed.") }
             loading = false
         }
     }
@@ -3139,13 +3140,13 @@ private fun YouTubeTileSearch(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    label = { Text("Search YouTube") },
+                    label = { Text(tr("Search YouTube")) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { runSearch() }) { Text("Search") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = { runSearch() }) { Text(tr("Search")) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
             when {
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -3155,7 +3156,7 @@ private fun YouTubeTileSearch(
                 error != null -> Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
 
                 results.isEmpty() -> Text(
-                    if (searched) "No videos found." else "Type a search to find a video.",
+                    if (searched) tr("No videos found.") else tr("Type a search to find a video."),
                     color = Color.LightGray,
                 )
 
@@ -3226,9 +3227,9 @@ private fun ChannelSortRow(selected: YouTubeChannelOrder, onSelect: (YouTubeChan
     ) {
         listOf(
             YouTubeChannelOrder.DEFAULT to "Default",
-            YouTubeChannelOrder.NEW_CONTENT to "New content",
+            YouTubeChannelOrder.NEW_CONTENT to tr("New content"),
             YouTubeChannelOrder.NAME to "Name",
-            YouTubeChannelOrder.LAST_VIEWED to "Last viewed",
+            YouTubeChannelOrder.LAST_VIEWED to tr("Last viewed"),
         ).forEach { (order, label) ->
             FilterChip(
                 selected = selected == order,
@@ -3255,9 +3256,9 @@ private fun HistoryToolbar(
         FilterChip(
             selected = paused,
             onClick = onTogglePause,
-            label = { Text(if (paused) "Resume watch history" else "Pause watch history") },
+            label = { Text(if (paused) tr("Resume watch history") else tr("Pause watch history")) },
         )
-        TextButton(onClick = onClear) { Text("Clear watch history", color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = onClear) { Text(tr("Clear watch history"), color = MaterialTheme.colorScheme.error) }
         message?.let {
             Text(
                 it,
@@ -3450,7 +3451,7 @@ private fun VideoDetailPane(
         saveChoices = null
         runCatching { YouTubeEngine.playlistChoices(selected.videoId) }
             .onSuccess { saveChoices = it }
-            .onFailure { saveChoicesError = it.message ?: "Could not load your playlists." }
+            .onFailure { saveChoicesError = it.message ?: tr("Could not load your playlists.") }
     }
     val saveScope = rememberCoroutineScope()
     fun togglePlaylistMembership(choice: YouTubePlaylistChoice) {
@@ -3467,7 +3468,7 @@ private fun VideoDetailPane(
                         if (it.id == choice.id) it.copy(containsVideo = !choice.containsVideo) else it
                     }
                 }
-                .onFailure { saveChoicesError = it.message ?: "Could not update this playlist." }
+                .onFailure { saveChoicesError = it.message ?: tr("Could not update this playlist.") }
         }
     }
     val clipboard = LocalClipboardManager.current
@@ -3595,7 +3596,7 @@ private fun VideoDetailPane(
                     qualityPlayback = it
                     selectedQualityHeight = height
                 }
-                .onFailure { qualityError = it.message ?: "Could not change quality." }
+                .onFailure { qualityError = it.message ?: tr("Could not change quality.") }
             qualityLoading = false
         }
     }
@@ -3621,7 +3622,7 @@ private fun VideoDetailPane(
         add(
             PlayerControlSubtitleLanguageItem(
                 key = "__off__",
-                label = "Off",
+                label = tr("Off"),
                 count = 0,
                 isSelected = selectedSubtitle == null,
             ),
@@ -3710,18 +3711,18 @@ private fun VideoDetailPane(
         subtitleLanguageItems = subtitleLanguages,
         subtitleOptionItems = subtitleOptions,
         nextEpisodeVisible = queueNext != null,
-        nextEpisodeHeaderLabel = if (queueNext != null) "Next in playlist" else "Next video",
+        nextEpisodeHeaderLabel = if (queueNext != null) tr("Next in playlist") else tr("Next video"),
         nextEpisodeTitle = nextVideo?.title.orEmpty(),
         nextEpisodeThumbnail = nextVideo?.thumbnailUrl.orEmpty(),
         nextEpisodeActionLabel = "Play",
         nextEpisodePlayable = nextVideo != null,
         qualityOptions = if (isLive || qualityHeights.isEmpty()) emptyList() else listOf("Auto") + qualityHeights.map { "${it}p" },
         qualityLabel = qualityLabel,
-        pipLabel = "Picture in picture",
-        pipPlaceholderTitle = "Playing in picture in picture",
-        pipRestoreLabel = "Back to the player",
+        pipLabel = tr("Picture in picture"),
+        pipPlaceholderTitle = tr("Playing in picture in picture"),
+        pipRestoreLabel = tr("Back to the player"),
         pipWindowTitle = DeArrowDesktop.title(selected),
-        streamInfoLabel = "Stream info",
+        streamInfoLabel = tr("Stream info"),
         streamInfoSections = youTubeStreamInfo(activePlayback, selected.videoId, qualityLabel),
         chapters = videoChapters.map { PlayerControlChapter(startMs = it.startMs, title = it.title) },
         subtitleStyle = playerSettings.subtitleStyle,
@@ -3923,7 +3924,7 @@ private fun VideoDetailPane(
                                             }
                                             playerController?.seekTo(segment.endMs)
                                             if (YouTubeSettingsStore.sponsorNotice) {
-                                                sponsorNotice = "Skipped ${sponsorCategoryLabel(segment.category)}"
+                                                sponsorNotice = tr("Skipped {0}", sponsorCategoryLabel(segment.category))
                                             }
                                         }
                                     } else if (sponsorPrompt != null) {
@@ -3973,7 +3974,7 @@ private fun VideoDetailPane(
         ) {
             if (!playerFullscreen) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    TextButton(onClick = onBack) { Text(tr("Back")) }
                     Text(
                         "OneTube",
                         style = MaterialTheme.typography.bodySmall,
@@ -4041,7 +4042,7 @@ private fun VideoDetailPane(
                         .clickable(enabled = queuePrevious != null, onClick = onQueuePrevious),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous short", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = tr("Previous short"), tint = Color.White)
                 }
                 Box(
                     Modifier.align(Alignment.Center).offset(x = playerHeight * 9f / 16f / 2 + 37.dp)
@@ -4050,7 +4051,7 @@ private fun VideoDetailPane(
                         .clickable(enabled = queueNext != null, onClick = onQueueNext),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next short", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = tr("Next short"), tint = Color.White)
                 }
             }
             sponsorPrompt?.let { segment ->
@@ -4067,11 +4068,11 @@ private fun VideoDetailPane(
                         playerController?.seekTo(segment.endMs)
                         sponsorDeclined += segment.startMs
                         sponsorPrompt = null
-                    }) { Text("Skip") }
+                    }) { Text(tr("Skip")) }
                     TextButton(onClick = {
                         sponsorDeclined += segment.startMs
                         sponsorPrompt = null
-                    }) { Text("Watch", color = YouTubeTextMuted) }
+                    }) { Text(tr("Watch"), color = YouTubeTextMuted) }
                 }
             }
             sponsorNotice?.let { notice ->
@@ -4135,7 +4136,7 @@ private fun VideoDetailPane(
                 Box(Modifier.width(1.dp).height(22.dp).background(YouTubeBorder))
                 ActionPill(
                     icon = Icons.Filled.ThumbDown,
-                    label = "Dislike",
+                    label = tr("Dislike"),
                     active = signedIn && details?.likeStatus == 2,
                     background = Color.Transparent,
                     onClick = onDislike,
@@ -4144,14 +4145,14 @@ private fun VideoDetailPane(
             if (signedIn) {
                 ActionPill(
                     icon = Icons.Filled.Add,
-                    label = "Save",
+                    label = tr("Save"),
                     background = Color.Transparent,
                     onClick = { saveMenuOpen = true },
                 )
                 if (saveMenuOpen) {
                     AlertDialog(
                         onDismissRequest = { saveMenuOpen = false },
-                        title = { Text("Save to playlist") },
+                        title = { Text(tr("Save to playlist")) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 saveChoicesError?.let {
@@ -4181,7 +4182,7 @@ private fun VideoDetailPane(
                                     value = newPlaylistName,
                                     onValueChange = { newPlaylistName = it },
                                     singleLine = true,
-                                    label = { Text("New playlist name") },
+                                    label = { Text(tr("New playlist name")) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 TextButton(
@@ -4196,19 +4197,19 @@ private fun VideoDetailPane(
                                                         YouTubeEngine.playlistChoices(selected.videoId)
                                                     }.getOrNull() ?: saveChoices
                                                 }
-                                                .onFailure { saveChoicesError = it.message ?: "Could not create this playlist." }
+                                                .onFailure { saveChoicesError = it.message ?: tr("Could not create this playlist.") }
                                         }
                                     },
-                                ) { Text("Create and add") }
+                                ) { Text(tr("Create and add")) }
                             }
                         },
-                        confirmButton = { TextButton(onClick = { saveMenuOpen = false }) { Text("Done") } },
+                        confirmButton = { TextButton(onClick = { saveMenuOpen = false }) { Text(tr("Done")) } },
                     )
                 }
             }
             ActionPill(
                 icon = Icons.Filled.Share,
-                label = "Share",
+                label = tr("Share"),
                 onClick = {
                     clipboard.setText(AnnotatedString("https://youtu.be/${selected.videoId}"))
                 },
@@ -4225,7 +4226,7 @@ private fun VideoDetailPane(
                 onClick = {
                     onSkipSponsorsChange(!skipSponsors)
                 },
-                label = { Text("Skip sponsors") },
+                label = { Text(tr("Skip sponsors")) },
             )
             FilterChip(
                 selected = DeArrowDesktop.enabled,
@@ -4295,7 +4296,7 @@ private fun VideoDetailPane(
                     }
                 }
                 Text(
-                    subscriberText.ifBlank { "YouTube channel" },
+                    subscriberText.ifBlank { tr("YouTube channel") },
                     style = MaterialTheme.typography.bodySmall,
                     color = YouTubeTextDim,
                 )
@@ -4319,7 +4320,7 @@ private fun VideoDetailPane(
                     IconButton(onClick = { notificationsMenuOpen = true }) {
                         Icon(
                             Icons.Filled.Notifications,
-                            contentDescription = "Notification settings",
+                            contentDescription = tr("Notification settings"),
                             tint = YouTubeTextMuted,
                             modifier = Modifier.size(20.dp),
                         )
@@ -4405,7 +4406,7 @@ private fun VideoDetailPane(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (descriptionExpanded) "Show less" else "\u2026more",
+                    if (descriptionExpanded) tr("Show less") else "\u2026more",
                     style = MaterialTheme.typography.labelSmall,
                     color = YouTubeTextMuted,
                     fontWeight = FontWeight.SemiBold,
@@ -4415,7 +4416,7 @@ private fun VideoDetailPane(
 
         if (chatMessages.isNotEmpty() && liveChatEnabled) {
             HorizontalDivider(color = YouTubeBorder)
-            Text("Live chat", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Live chat"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             chatMessages.takeLast(40).forEach { message ->
                 val author = message.authorName.orEmpty()
                 val alpha = YouTubeSettingsStore.liveChatOpacityPercent / 100f
@@ -4447,19 +4448,19 @@ private fun VideoDetailPane(
                 FilterChip(
                     selected = !commentsNewest,
                     onClick = { onCommentSortChange(false) },
-                    label = { Text("Top") },
+                    label = { Text(tr("Top")) },
                 )
                 FilterChip(
                     selected = commentsNewest,
                     onClick = { onCommentSortChange(true) },
-                    label = { Text("Newest") },
+                    label = { Text(tr("Newest")) },
                 )
             }
         }
         commentsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         if (comments.isEmpty() && !commentsLoading && commentsError == null) {
-            Text("No comments yet.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            Text(tr("No comments yet."), color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
 
         comments.forEach { comment ->
@@ -4491,7 +4492,7 @@ private fun VideoDetailPane(
                     }
                     if (comment.dislikeActionKey != null) {
                         TextButton(onClick = { onToggleCommentDislike(comment) }) {
-                            Text("Dislike", style = MaterialTheme.typography.labelSmall)
+                            Text(tr("Dislike"), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     comment.likeCount?.let {
@@ -4503,9 +4504,9 @@ private fun VideoDetailPane(
                         if (replies.isEmpty()) {
                             TextButton(onClick = { loadReplies(comment) }, enabled = !loadingReplies) {
                                 Text(
-                                    if (loadingReplies) "Loading replies�" else {
+                                    if (loadingReplies) tr("Loading replies…") else {
                                         val count = comment.replyCount?.takeIf { it.isNotBlank() }
-                                        if (count != null) "View $count replies" else "View replies"
+                                        if (count != null) tr("View {0} replies", count) else tr("View replies")
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                 )
@@ -4517,7 +4518,7 @@ private fun VideoDetailPane(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
-                                        listOfNotNull(reply.author, reply.publishedDate).joinToString(" � "),
+                                        listOfNotNull(reply.author, reply.publishedDate).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.LightGray,
                                     )
@@ -4536,7 +4537,7 @@ private fun VideoDetailPane(
                                     }
                                     if (reply.dislikeActionKey != null) {
                                         TextButton(onClick = { onToggleCommentDislike(reply) }) {
-                                            Text("Dislike", style = MaterialTheme.typography.labelSmall)
+                                            Text(tr("Dislike"), style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                 }
@@ -4549,7 +4550,7 @@ private fun VideoDetailPane(
 
         if (nextCommentsKey != null) {
             TextButton(onClick = onLoadMoreComments, enabled = !commentsLoading) {
-                Text("Load more comments")
+                Text(tr("Load more comments"))
             }
         }
             }
@@ -4632,12 +4633,12 @@ private fun WatchSidebar(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Autoplay next",
+                    tr("Autoplay next"),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (autoplay) "On \u00B7 suggestions from the engine" else "Off",
+                    if (autoplay) tr("On · suggestions from the engine") else "Off",
                     style = MaterialTheme.typography.labelSmall,
                     color = YouTubeTextDim,
                 )
@@ -4653,14 +4654,14 @@ private fun WatchSidebar(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                "Up next",
+                tr("Up next"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
             if (suggestions.isEmpty()) {
                 Text(
-                    "Suggestions will appear here.",
+                    tr("Suggestions will appear here."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.LightGray,
                 )
@@ -4723,7 +4724,7 @@ private fun WatchSidebar(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Queue",
+                    tr("Queue"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -4781,7 +4782,7 @@ private fun WatchSidebar(
                 }
             } else {
                 Text(
-                    "Queue is empty.",
+                    tr("Queue is empty."),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.LightGray,
                 )
@@ -4815,19 +4816,19 @@ private val searchSortOptions = listOf(
 )
 
 private val searchDateOptions = listOf(
-    "Any time" to 0,
-    "Last hour" to SearchOptions.UPLOAD_DATE_LAST_HOUR,
+    tr("Any time") to 0,
+    tr("Last hour") to SearchOptions.UPLOAD_DATE_LAST_HOUR,
     "Today" to SearchOptions.UPLOAD_DATE_TODAY,
-    "This week" to SearchOptions.UPLOAD_DATE_THIS_WEEK,
-    "This month" to SearchOptions.UPLOAD_DATE_THIS_MONTH,
-    "This year" to SearchOptions.UPLOAD_DATE_THIS_YEAR,
+    tr("This week") to SearchOptions.UPLOAD_DATE_THIS_WEEK,
+    tr("This month") to SearchOptions.UPLOAD_DATE_THIS_MONTH,
+    tr("This year") to SearchOptions.UPLOAD_DATE_THIS_YEAR,
 )
 
 private val searchDurationOptions = listOf(
     "Any" to 0,
-    "Under 4 min" to SearchOptions.DURATION_UNDER_4,
-    "4-20 min" to SearchOptions.DURATION_BETWEEN_4_20,
-    "Over 20 min" to SearchOptions.DURATION_OVER_20,
+    tr("Under 4 min") to SearchOptions.DURATION_UNDER_4,
+    tr("4-20 min") to SearchOptions.DURATION_BETWEEN_4_20,
+    tr("Over 20 min") to SearchOptions.DURATION_OVER_20,
 )
 
 /**
@@ -4854,9 +4855,9 @@ private fun youTubeStreamInfo(playback: YouTubePlayback?, videoId: String, quali
         val mime = q["mime"].orEmpty()
         val items = buildList {
             if (mime.isNotBlank()) add(PlayerControlInfoItem("Format", mime))
-            q["clen"]?.toLongOrNull()?.takeIf { it > 0 }?.let { add(PlayerControlInfoItem("Size", "%.1f MB".format(it / 1_048_576.0))) }
+            q["clen"]?.toLongOrNull()?.takeIf { it > 0 }?.let { add(PlayerControlInfoItem(tr("Size"), "%.1f MB".format(it / 1_048_576.0))) }
             q["itag"]?.let { add(PlayerControlInfoItem("itag", it)) }
-            if (url.contains(".m3u8") || url.contains("/manifest/")) add(PlayerControlInfoItem("Type", "HLS (live)"))
+            if (url.contains(".m3u8") || url.contains("/manifest/")) add(PlayerControlInfoItem(tr("Type"), "HLS (live)"))
         }
         return PlayerControlInfoSection(title = title, items = items)
     }
@@ -4864,9 +4865,9 @@ private fun youTubeStreamInfo(playback: YouTubePlayback?, videoId: String, quali
         PlayerControlInfoSection(
             title = "YouTube",
             items = listOf(
-                PlayerControlInfoItem("Video ID", videoId),
-                PlayerControlInfoItem("Quality", quality),
-                PlayerControlInfoItem("Available", playback.availableVideoHeights.distinct().sortedDescending().joinToString(", ") { "${it}p" }.ifBlank { "-" }),
+                PlayerControlInfoItem(tr("Video ID"), videoId),
+                PlayerControlInfoItem(tr("Quality"), quality),
+                PlayerControlInfoItem(tr("Available"), playback.availableVideoHeights.distinct().sortedDescending().joinToString(", ") { "${it}p" }.ifBlank { "-" }),
             ),
         ),
         describe("Video", playback.videoUrl),
@@ -4923,17 +4924,17 @@ private fun YouTubeSettingsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "OneTube settings",
+                            tr("OneTube settings"),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "Playback, enhancements and account",
+                            tr("Playback, enhancements and account"),
                             style = MaterialTheme.typography.labelSmall,
                             color = YouTubeTextDim,
                         )
                     }
-                    TextButton(onClick = onDismiss) { Text("Done") }
+                    TextButton(onClick = onDismiss) { Text(tr("Done")) }
                 }
                 HorizontalDivider(color = YouTubeBorder)
                 YouTubeSettingsBody(
@@ -5051,40 +5052,40 @@ private fun YouTubeSettingsBody(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        SettingsSectionLabel("Playback")
+                        SettingsSectionLabel(tr("Playback"))
                         SettingsToggle(
-                            title = "Autoplay next video",
-                            description = "Continue with the next item when playback ends.",
+                            title = tr("Autoplay next video"),
+                            description = tr("Continue with the next item when playback ends."),
                             checked = autoplay,
                             onCheckedChange = onAutoplayChange,
                         )
                         SettingsToggle(
-                            title = "Resume where you left off",
-                            description = "Start from your saved position.",
+                            title = tr("Resume where you left off"),
+                            description = tr("Start from your saved position."),
                             checked = resumePlayback,
                             onCheckedChange = onResumePlaybackChange,
                         )
                         SettingsChoiceRow(
-                            title = "Preferred quality",
+                            title = tr("Preferred quality"),
                             options = youtubeQualityOptions,
                             selected = preferredQuality,
                             onSelect = onPreferredQualityChange,
                         )
                         SettingsChoiceRow(
-                            title = "Audio language",
+                            title = tr("Audio language"),
                             options = youtubeAudioOptions,
                             selected = audioLanguage,
                             onSelect = onAudioLanguageChange,
                         )
                         SettingsToggle(
-                            title = "Automatically select subtitles",
-                            description = "Start videos with subtitles in your language when they have them.",
+                            title = tr("Automatically select subtitles"),
+                            description = tr("Start videos with subtitles in your language when they have them."),
                             checked = YouTubeSettingsStore.autoSubtitles,
                             onCheckedChange = { YouTubeSettingsStore.autoSubtitles = it },
                         )
                         if (YouTubeSettingsStore.autoSubtitles) {
                             SettingsChoiceRow(
-                                title = "Subtitle language",
+                                title = tr("Subtitle language"),
                                 options = oneTubeSubtitleLanguages.map { it.second },
                                 selected = oneTubeSubtitleLanguages.firstOrNull { it.first == YouTubeSettingsStore.subtitleLanguage }?.second ?: "English",
                                 onSelect = { label ->
@@ -5093,7 +5094,7 @@ private fun YouTubeSettingsBody(
                             )
                         }
                         SettingsChoiceRow(
-                            title = "Translate captions",
+                            title = tr("Translate captions"),
                             options = listOf("Off") + oneTubeSubtitleLanguages.map { it.second },
                             selected = oneTubeSubtitleLanguages.firstOrNull { it.first == YouTubeSettingsStore.translateCaptions }?.second ?: "Off",
                             onSelect = { label ->
@@ -5102,17 +5103,17 @@ private fun YouTubeSettingsBody(
                             },
                         )
                         Text(
-                            "Only tracks YouTube marks as translatable can be translated.",
+                            tr("Only tracks YouTube marks as translatable can be translated."),
                             style = MaterialTheme.typography.bodySmall,
                             color = YouTubeTextMuted,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
 
                         // Caption size and weight are the player's own subtitle style, so they apply to every video.
-                        SettingsSectionLabel("Captions")
+                        SettingsSectionLabel(tr("Captions"))
                         val captionStyle = com.nuvio.app.features.player.PlayerSettingsRepository.uiState.collectAsState().value.subtitleStyle
                         SettingsChoiceRow(
-                            title = "Caption size",
+                            title = tr("Caption size"),
                             options = listOf("Small", "Medium", "Large"),
                             selected = when {
                                 captionStyle.fontSizeSp <= 16 -> "Small"
@@ -5129,46 +5130,46 @@ private fun YouTubeSettingsBody(
                             },
                         )
                         SettingsToggle(
-                            title = "Bold captions",
-                            description = "Heavier text for captions in every player.",
+                            title = tr("Bold captions"),
+                            description = tr("Heavier text for captions in every player."),
                             checked = captionStyle.bold,
                             onCheckedChange = {
                                 com.nuvio.app.features.player.PlayerSettingsRepository.setSubtitleStyle(captionStyle.copy(bold = it))
                             },
                         )
 
-                        SettingsSectionLabel("Layout")
+                        SettingsSectionLabel(tr("Layout"))
                         SettingsToggle(
-                            title = "Continue Watching on Home",
-                            description = "Show unfinished videos from your YouTube history on Home.",
+                            title = tr("Continue Watching on Home"),
+                            description = tr("Show unfinished videos from your YouTube history on Home."),
                             checked = YouTubeSettingsStore.showHomeContinueWatching,
                             onCheckedChange = { enabled ->
                                 com.nuvio.app.features.home.HomeYouTubeContinueWatchingSource.setEnabled(enabled)
                             },
                         )
                         SettingsChoiceRow(
-                            title = "Posters per row",
+                            title = tr("Posters per row"),
                             options = listOf("Auto", "3", "4", "5", "6"),
                             selected = YouTubeSettingsStore.postersPerRow.takeIf { it > 0 }?.toString() ?: "Auto",
                             onSelect = { YouTubeSettingsStore.postersPerRow = it.toIntOrNull() ?: 0 },
                         )
                         SettingsToggle(
-                            title = "Clock",
-                            description = "Show the time in the OneTube header.",
+                            title = tr("Clock"),
+                            description = tr("Show the time in the OneTube header."),
                             checked = YouTubeSettingsStore.headerClock,
                             onCheckedChange = { YouTubeSettingsStore.headerClock = it },
                         )
 
-                        SettingsSectionLabel("Tabs")
+                        SettingsSectionLabel(tr("Tabs"))
                         OneTubeTabsEditor()
                         SettingsToggle(
-                            title = "Open on the last tab used",
-                            description = "Off: OneTube always opens on the first tab.",
+                            title = tr("Open on the last tab used"),
+                            description = tr("Off: OneTube always opens on the first tab."),
                             checked = YouTubeSettingsStore.openOnLastTab,
                             onCheckedChange = { YouTubeSettingsStore.openOnLastTab = it },
                         )
                         Text(
-                            "Archi OS accent colour and density are controlled in the main Settings section.",
+                            tr("Archi OS accent colour and density are controlled in the main Settings section."),
                             style = MaterialTheme.typography.labelSmall,
                             color = YouTubeTextDim,
                         )
@@ -5177,24 +5178,24 @@ private fun YouTubeSettingsBody(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        SettingsSectionLabel("Enhancements")
+                        SettingsSectionLabel(tr("Enhancements"))
                         SettingsToggle(
                             title = "SponsorBlock",
-                            description = "Skip parts of videos viewers have marked, like sponsor reads.",
+                            description = tr("Skip parts of videos viewers have marked, like sponsor reads."),
                             checked = skipSponsors,
                             onCheckedChange = onSkipSponsorsChange,
                         )
                         if (skipSponsors) {
                             SettingsToggle(
-                                title = "Ask before skipping",
-                                description = "Show a Skip button when a marked part starts instead of skipping it.",
+                                title = tr("Ask before skipping"),
+                                description = tr("Show a Skip button when a marked part starts instead of skipping it."),
                                 checked = YouTubeSettingsStore.sponsorAsk,
                                 onCheckedChange = { YouTubeSettingsStore.sponsorAsk = it },
                             )
                             if (!YouTubeSettingsStore.sponsorAsk) {
                                 SettingsToggle(
-                                    title = "Show a notice when skipping",
-                                    description = "A short message such as \"Skipped sponsor\".",
+                                    title = tr("Show a notice when skipping"),
+                                    description = tr("A short message such as \"Skipped sponsor\"."),
                                     checked = YouTubeSettingsStore.sponsorNotice,
                                     onCheckedChange = { YouTubeSettingsStore.sponsorNotice = it },
                                 )
@@ -5202,39 +5203,39 @@ private fun YouTubeSettingsBody(
                         }
                         SettingsToggle(
                             title = "DeArrow",
-                            description = "Community-written titles and thumbnails in place of clickbait.",
+                            description = tr("Community-written titles and thumbnails in place of clickbait."),
                             checked = dearrow,
                             onCheckedChange = onDeArrowChange,
                         )
                         if (dearrow) {
                             SettingsToggle(
-                                title = "Better titles",
-                                description = "Plain titles where the community has written one.",
+                                title = tr("Better titles"),
+                                description = tr("Plain titles where the community has written one."),
                                 checked = DeArrowDesktop.titles,
                                 onCheckedChange = { DeArrowDesktop.titles = it },
                             )
                             SettingsToggle(
-                                title = "Better thumbnails",
-                                description = "Thumbnails picked from the video itself.",
+                                title = tr("Better thumbnails"),
+                                description = tr("Thumbnails picked from the video itself."),
                                 checked = DeArrowDesktop.thumbnails,
                                 onCheckedChange = { DeArrowDesktop.thumbnails = it },
                             )
                         }
                         SettingsToggle(
-                            title = "Storyboard previews",
-                            description = "Show thumbnail previews on the player seek bar.",
+                            title = tr("Storyboard previews"),
+                            description = tr("Show thumbnail previews on the player seek bar."),
                             checked = storyboardPreviews,
                             onCheckedChange = onStoryboardPreviewsChange,
                         )
                         SettingsToggle(
-                            title = "Live chat",
-                            description = "Load the chat panel for live streams.",
+                            title = tr("Live chat"),
+                            description = tr("Load the chat panel for live streams."),
                             checked = liveChat,
                             onCheckedChange = onLiveChatChange,
                         )
                         if (liveChat) {
                             SettingsChoiceRow(
-                                title = "Chat text size",
+                                title = tr("Chat text size"),
                                 options = listOf("Small", "Medium", "Large"),
                                 selected = when (YouTubeSettingsStore.liveChatFontSp) {
                                     11 -> "Small"
@@ -5250,7 +5251,7 @@ private fun YouTubeSettingsBody(
                                 },
                             )
                             SettingsChoiceRow(
-                                title = "Chat opacity",
+                                title = tr("Chat opacity"),
                                 options = listOf("50%", "75%", "100%"),
                                 selected = "${YouTubeSettingsStore.liveChatOpacityPercent}%",
                                 onSelect = { YouTubeSettingsStore.liveChatOpacityPercent = it.removeSuffix("%").toIntOrNull() ?: 100 },
@@ -5259,42 +5260,42 @@ private fun YouTubeSettingsBody(
 
                         SettingsSectionLabel("Feeds")
                         Text(
-                            "Leave things out of the OneTube page. History always shows everything you've watched.",
+                            tr("Leave things out of the OneTube page. History always shows everything you've watched."),
                             style = MaterialTheme.typography.labelSmall,
                             color = YouTubeTextDim,
                         )
                         SettingsToggle(
-                            title = "Hide Shorts",
-                            description = "Short vertical videos (the Shorts tab still shows them).",
+                            title = tr("Hide Shorts"),
+                            description = tr("Short vertical videos (the Shorts tab still shows them)."),
                             checked = YouTubeSettingsStore.hideShorts,
                             onCheckedChange = { YouTubeSettingsStore.hideShorts = it },
                         )
                         SettingsToggle(
-                            title = "Hide watched videos",
-                            description = "Videos you've mostly watched.",
+                            title = tr("Hide watched videos"),
+                            description = tr("Videos you've mostly watched."),
                             checked = YouTubeSettingsStore.hideWatched,
                             onCheckedChange = { YouTubeSettingsStore.hideWatched = it },
                         )
                         SettingsToggle(
-                            title = "Hide upcoming videos",
-                            description = "Premieres and streams that haven't started yet.",
+                            title = tr("Hide upcoming videos"),
+                            description = tr("Premieres and streams that haven't started yet."),
                             checked = YouTubeSettingsStore.hideUpcoming,
                             onCheckedChange = { YouTubeSettingsStore.hideUpcoming = it },
                         )
                         OneTubeHiddenListEditor(
-                            title = "Hidden words",
-                            hint = "Add a word or phrase",
+                            title = tr("Hidden words"),
+                            hint = tr("Add a word or phrase"),
                             values = YouTubeSettingsStore.hiddenWords,
                             onChange = { YouTubeSettingsStore.hiddenWords = it },
                         )
                         OneTubeHiddenListEditor(
-                            title = "Hidden channels",
-                            hint = "Add a channel name",
+                            title = tr("Hidden channels"),
+                            hint = tr("Add a channel name"),
                             values = YouTubeSettingsStore.hiddenChannels,
                             onChange = { YouTubeSettingsStore.hiddenChannels = it },
                         )
 
-                        if (showAccount) SettingsSectionLabel("Account")
+                        if (showAccount) SettingsSectionLabel(tr("Account"))
                         if (showAccount) Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -5302,33 +5303,33 @@ private fun YouTubeSettingsBody(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    if (signedIn) accountName?.takeIf { it.isNotBlank() } ?: "Signed in" else "Not signed in",
+                                    if (signedIn) accountName?.takeIf { it.isNotBlank() } ?: tr("Signed in") else tr("Not signed in"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(
-                                    if (signedIn) "YouTube account" else "Sign in to unlock Home and subscriptions.",
+                                    if (signedIn) tr("YouTube account") else tr("Sign in to unlock Home and subscriptions."),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = YouTubeTextDim,
                                 )
                             }
                             TextButton(onClick = if (signedIn) onSwitchAccount else onSignIn) {
-                                Text(if (signedIn) "Switch account" else "Sign in")
+                                Text(if (signedIn) tr("Switch account") else tr("Sign in"))
                             }
                         }
 
-                        SettingsSectionLabel("Reset")
+                        SettingsSectionLabel(tr("Reset"))
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "Reset YouTube playback settings",
+                                tr("Reset YouTube playback settings"),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = YouTubeTextMuted,
                             )
-                            TextButton(onClick = onReset) { Text("Reset") }
+                            TextButton(onClick = onReset) { Text(tr("Reset")) }
                         }
                     }
                 }
@@ -5430,11 +5431,11 @@ private fun sponsorCategoryLabel(category: String?): String = when (category) {
     SponsorSegment.CATEGORY_SELF_PROMO -> "self-promotion"
     SponsorSegment.CATEGORY_INTRO -> "intro"
     SponsorSegment.CATEGORY_OUTRO -> "outro"
-    SponsorSegment.CATEGORY_INTERACTION -> "subscribe reminder"
+    SponsorSegment.CATEGORY_INTERACTION -> tr("subscribe reminder")
     SponsorSegment.CATEGORY_PREVIEW_RECAP -> "recap"
-    SponsorSegment.CATEGORY_MUSIC_OFF_TOPIC -> "non-music part"
+    SponsorSegment.CATEGORY_MUSIC_OFF_TOPIC -> tr("non-music part")
     SponsorSegment.CATEGORY_FILLER -> "filler"
-    else -> "marked part"
+    else -> tr("marked part")
 }
 
 /** The time in the OneTube header (Settings → Clock). */
@@ -5502,7 +5503,7 @@ private fun OneTubeTabsEditor() {
                     },
                     enabled = index > 0,
                     modifier = Modifier.size(30.dp),
-                ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move ${entry.label} up", modifier = Modifier.size(18.dp)) }
+                ) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Move {0} up", entry.label), modifier = Modifier.size(18.dp)) }
                 IconButton(
                     onClick = {
                         val list = order.map { it.name }.toMutableList()
@@ -5511,7 +5512,7 @@ private fun OneTubeTabsEditor() {
                     },
                     enabled = index < order.lastIndex,
                     modifier = Modifier.size(30.dp),
-                ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move ${entry.label} down", modifier = Modifier.size(18.dp)) }
+                ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Move {0} down", entry.label), modifier = Modifier.size(18.dp)) }
             }
         }
     }
@@ -5548,7 +5549,7 @@ private fun OneTubeHiddenListEditor(
                     draft = ""
                 },
                 enabled = draft.isNotBlank(),
-            ) { Text("Add") }
+            ) { Text(tr("Add")) }
         }
         if (values.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -5557,7 +5558,7 @@ private fun OneTubeHiddenListEditor(
                         selected = false,
                         onClick = { onChange(values - value) },
                         label = { Text(value) },
-                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Stop hiding $value", modifier = Modifier.size(14.dp)) },
+                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = tr("Stop hiding {0}", value), modifier = Modifier.size(14.dp)) },
                     )
                 }
             }

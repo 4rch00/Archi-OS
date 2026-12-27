@@ -28,12 +28,16 @@ The big screen shows the game, everybody's phone is the controller. On phones al
 - **Ein Wort zu viel:** everyone knows the secret word but one.
 
 ### Sports
+- **A new "Choose" button on the TV,** first in the row, holds everything in one place: sports, your teams, leagues on or off, results and tables. No more long way along the buttons.
+- **Every game has the same tile,** and the game page is tidier: "Watch now" and one button for the rest.
+- **German guides are understood now:** "1. FC Köln - Mainz 05", "AC Mailand" or "Österreich" find their game. Channels named only after a competition stand under "Maybe" at the very end.
+- **The first channels appear at once,** while the guide is still being read.
 - **One press on a game shows its channels** on the TV; holding it plays the game in the window. It can be turned round in the Sports settings.
 - **German channels are recognised by their group,** too ("DE | SPORT", "SPORT DE", "AT ..."), and come first when your device speaks German.
 - **Channels that have nothing to do with the game stay out:** a city in a film title or a film channel named like an American network no longer counts, and a channel whose guide names another game is left out.
 
 ### TV and Live TV
-- **Live TV, Sports, Calendar and the menu speak German** when your device does; before, many texts were only in English.
+- **Live TV, Sports, Calendar, Music, OneTube and the menu speak German** when your device does; before, many texts were only in English.
 - **When a channel does not play, the screen says why:** no internet, the account is in use elsewhere, the channel is gone, or the provider has a problem.
 - **One field for every Live TV source on the TV, too:** paste a link, and M3U, Xtream or Stalker is recognised.
 - **The clock on the start page has a dark ground,** so it can be read on bright pictures, and the menu has an entry that switches to the next clock.
