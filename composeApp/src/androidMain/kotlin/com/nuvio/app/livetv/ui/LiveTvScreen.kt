@@ -141,6 +141,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     var group by remember { mutableStateOf(ChannelGroup.ALL) }
     var restoredGroup by remember { mutableStateOf(false) }
     var actionChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    var sosFor by remember { mutableStateOf<LiveChannel?>(null) }
     var actionGroup by remember { mutableStateOf<LiveGroup?>(null) }
     var showHidden by remember { mutableStateOf(false) }
     var pickGroupFor by remember { mutableStateOf<LiveChannel?>(null) }
@@ -896,9 +897,11 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             } else null,
             onGuide = { guideFor = c },
             onLogo = { logoFor = c },
+            onSos = { sosFor = c },
             onDismiss = { actionChannel = null },
         )
     }
+    sosFor?.let { c -> LiveTvSosDialog(c, onPick = { other -> sosFor = null; tapChannel(other) }, onDismiss = { sosFor = null }) }
     logoFor?.let { c ->
         ChangeLogoDialog(
             channel = c,

@@ -1,6 +1,8 @@
 package com.nuvio.app.livetv.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -92,6 +94,7 @@ internal fun ChannelActionsDialog(
     onShape: (PictureShape) -> Unit,
     onRemind: (() -> Unit)?,
     onRecord: (() -> Unit)? = null,
+    onSos: () -> Unit = {},
     onMove: (() -> Unit)? = null,
     onAddToGroup: (() -> Unit)? = null,
     onCopyToGroup: (() -> Unit)? = null,
@@ -127,7 +130,8 @@ internal fun ChannelActionsDialog(
         onDismissRequest = onDismiss,
         title = { Text(channel.name, maxLines = 1) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ActionRow(stringResource(Res.string.sos_plan)) { onSos(); onDismiss() }
                 ActionRow(if (favorite) stringResource(Res.string.live_tv_ui_remove_from_favorites) else stringResource(Res.string.live_tv_ui_add_to_favorites)) { onFavorite(); onDismiss() }
                 if (onRecord != null) ActionRow(stringResource(Res.string.live_tv_ui_record_u2026)) { onRecord(); onDismiss() }
                 if (onMove != null) {

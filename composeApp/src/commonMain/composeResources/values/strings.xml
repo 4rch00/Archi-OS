@@ -4489,4 +4489,8 @@
     <string name="sports_next_match_day">Nothing that day. The next match day: %1$s</string>
     <string name="sports_yesterday">Yesterday</string>
     <string name="sports_tomorrow">Tomorrow</string>
+    <string name="sos_plan">SOS plan</string>
+    <string name="sos_title">SOS plan: %1$s</string>
+    <string name="sos_hint">The same station from another source, or a channel with the same programme. Your favorites stay as they are.</string>
+    <string name="sos_none">No other source has this right now.</string>
 </resources>

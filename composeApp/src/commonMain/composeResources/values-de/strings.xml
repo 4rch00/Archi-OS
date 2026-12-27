@@ -6839,4 +6839,8 @@
     <string name="sports_next_match_day">An diesem Tag keine Spiele. Nächster Spieltag: %1$s</string>
     <string name="sports_yesterday">Gestern</string>
     <string name="sports_tomorrow">Morgen</string>
+    <string name="sos_plan">SOS-Plan</string>
+    <string name="sos_title">SOS-Plan: %1$s</string>
+    <string name="sos_hint">Derselbe Sender aus einer anderen Quelle oder ein Sender mit derselben Sendung. Deine Favoriten bleiben, wie sie sind.</string>
+    <string name="sos_none">Gerade hat das keine andere Quelle.</string>
 </resources>

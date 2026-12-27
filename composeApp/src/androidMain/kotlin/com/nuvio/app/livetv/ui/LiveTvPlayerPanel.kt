@@ -62,9 +62,11 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
     var recentOnly by remember { mutableStateOf(false) }
+    var sosOnly by remember { mutableStateOf(false) }
+    val sos = rememberSosPlan(remember(all, currentKey) { all.firstOrNull { it.key == currentKey } }).orEmpty()
     val settings by live.prefs.settings.collectAsStateWithLifecycle(initialValue = com.nuvio.app.livetv.model.LiveTvSettings())
     val now = System.currentTimeMillis()
-    val channels = remember(all, user, query, favoritesOnly, recentOnly) {
+    val channels = if (sosOnly) sos else remember(all, user, query, favoritesOnly, recentOnly) {
         // A quick switcher: what you watched lately comes first, and adult-named channels are left out.
         val visible = all.filter {
             it.sourceId !in user.hiddenPlaylists &&
@@ -108,16 +110,23 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
                 Column(Modifier.fillMaxSize().then(if (wide) Modifier.statusBarsPadding() else Modifier).navigationBarsPadding()) {
                     Row(Modifier.padding(16.dp, 14.dp, 16.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.live_tv_section_channels), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (sos.isNotEmpty()) {
+                            Text(
+                                stringResource(Res.string.sos_plan), style = MaterialTheme.typography.labelLarge,
+                                color = if (sosOnly) Color(0xFF101012) else Color.White,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (sosOnly) Color(0xFFF3F3F5) else Color(0x22FFFFFF)).clickable { sosOnly = !sosOnly }.padding(8.dp),
+                            )
+                        }
                         Text(
                             if (recentOnly) stringResource(Res.string.live_tv_ui_u25cf_recent) else stringResource(Res.string.live_tv_ui_u25cb_recent),
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { recentOnly = !recentOnly; favoritesOnly = false }.padding(8.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { recentOnly = !recentOnly; favoritesOnly = false; sosOnly = false }.padding(8.dp),
                         )
                         if (user.favorites.isNotEmpty()) {
                             Text(
                                 if (favoritesOnly) stringResource(Res.string.live_tv_ui_favorites) else stringResource(Res.string.live_tv_ui_favorites_2),
                                 style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { favoritesOnly = !favoritesOnly; recentOnly = false }.padding(8.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { favoritesOnly = !favoritesOnly; recentOnly = false; sosOnly = false }.padding(8.dp),
                             )
                         }
                     }
@@ -137,7 +146,7 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
                                         if (!playing) {
                                             com.nuvio.app.livetv.player.LiveTvPauseBuffer.dropIfOtherChannel(c.key)
                                             com.nuvio.app.livetv.player.LiveTvReconnect.arm(c.url, c.key)
-                                            rememberLiveTvZapList(channels)
+                                            if (!sosOnly) rememberLiveTvZapList(channels)
                                             LiveTvHost.openChannel?.invoke(liveTvRequest(c, programs[c.key], now))
                                             scope.launch { live.prefs.recordWatched(c.key) }
                                         }
