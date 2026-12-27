@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
@@ -73,6 +74,7 @@ internal fun StreamListIconRow(
     modifier: Modifier = Modifier
 ) {
     var sheet by remember { mutableStateOf<ListSheet?>(null) }
+    var ordering by remember { mutableStateOf(false) }
     // The badge counts Instant only and each filter group in use.
     val activeFilters = (if (instantOnly) 1 else 0) + listFilters.activeCount
 
@@ -100,7 +102,13 @@ internal fun StreamListIconRow(
             badge = activeFilters.takeIf { it > 0 }?.toString(),
             onClick = { sheet = ListSheet.FILTERS }
         )
+        IconControl(
+            icon = Icons.Filled.FormatListNumbered,
+            description = stringResource(R.string.source_order_title),
+            onClick = { ordering = true }
+        )
     }
+    if (ordering) com.nuvio.tv.ui.screens.addon.SourceOrderDialog(onDismiss = { ordering = false })
 
     when (sheet) {
         ListSheet.SORT -> SortSheet(

@@ -73,9 +73,13 @@ class SourceOrderViewModel @Inject constructor(
     }.distinctBy { it.name }
 }
 
+/** What the user calls a source; follows a new name at once. */
+@Composable
+internal fun sourceLabel(own: String): String = SourceOrder.choice.collectAsStateWithLifecycle().value.nameOf(own)
+
 /** Opens the list in which add-ons, plugins and media servers are put in order and renamed. */
 @Composable
-internal fun SourceOrderRow(viewModel: SourceOrderViewModel = hiltViewModel()) {
+internal fun SourceOrderRow() {
     var open by remember { mutableStateOf(false) }
     SettingsActionRow(
         title = stringResource(R.string.source_order_title),
@@ -83,11 +87,11 @@ internal fun SourceOrderRow(viewModel: SourceOrderViewModel = hiltViewModel()) {
         onClick = { open = true },
         leadingIcon = Icons.Default.SwapVert
     )
-    if (open) SourceOrderDialog(viewModel, onDismiss = { open = false })
+    if (open) SourceOrderDialog(onDismiss = { open = false })
 }
 
 @Composable
-private fun SourceOrderDialog(viewModel: SourceOrderViewModel, onDismiss: () -> Unit) {
+internal fun SourceOrderDialog(onDismiss: () -> Unit, viewModel: SourceOrderViewModel = hiltViewModel()) {
     val choice by SourceOrder.choice.collectAsStateWithLifecycle()
     var sources by remember { mutableStateOf<List<SourceEntry>?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }

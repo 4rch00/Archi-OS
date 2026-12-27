@@ -144,6 +144,8 @@ class StreamScreenViewModel @Inject constructor(
     @Volatile private var listSort = com.nuvio.tv.data.local.StreamListSort.SOURCE_ORDER
     /** The add-on names in the order the user set them. Source order and Play best follow it. */
     @Volatile private var addonOrderNames: List<String> = emptyList()
+    /** The add-ons' own order, before the user's choice. */
+    @Volatile private var ownSourceOrder: List<String> = emptyList()
     @Volatile private var listInstantOnly = false
     /** Settings > Quality rules > "Skip sorting on All": the All view stays in add-on order. */
     @Volatile private var listPlayBestEnabled = true
@@ -490,6 +492,23 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     init {
+        // The order was changed on this page: chips and links follow without a new search.
+        viewModelScope.launch {
+            com.nuvio.tv.core.streams.SourceOrder.choice.collect { choice ->
+                val ranking = choice.ranking(ownSourceOrder)
+                if (ownSourceOrder.isEmpty() || ranking == addonOrderNames) return@collect
+                flushPendingStreamUi()
+                addonOrderNames = ranking
+                val place = ranking.withIndex().associate { it.value to it.index }
+                updateUiStateIfChanged { state ->
+                    state.copy(
+                        availableAddons = state.availableAddons.sortedBy { place[it] ?: Int.MAX_VALUE },
+                        sourceChips = state.sourceChips.sortedBy { place[it.name] ?: Int.MAX_VALUE }
+                    )
+                }
+                rebuildViewAsync()
+            }
+        }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             // Links kept by earlier versions still hold their indexer's API key: take it out.
             runCatching {
@@ -816,6 +835,7 @@ class StreamScreenViewModel @Inject constructor(
             autoPlayInstalledAddonNames = installedAddonOrder.toSet()
             // Includes built-in Usenet at its configured add-on position: the list body groups by
             // this same order, and unknown names rank last.
+            ownSourceOrder = sourceOrder
             addonOrderNames = com.nuvio.tv.core.streams.SourceOrder.current().ranking(sourceOrder)
             val directDebridSourceNames = emptyList<String>()
             val directDebridAvailable = false

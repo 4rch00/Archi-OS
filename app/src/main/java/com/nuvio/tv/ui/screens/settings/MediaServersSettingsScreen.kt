@@ -104,6 +104,7 @@ internal fun MediaServersSettingsContent(
                         )
                     }
                     item(key = "seerr") { com.nuvio.tv.ui.seerr.SeerrSettingsRow() }
+                    item(key = "source_order") { com.nuvio.tv.ui.screens.addon.SourceOrderRow() }
                 }
                 SettingsVerticalScrollIndicators(state = listState)
             }

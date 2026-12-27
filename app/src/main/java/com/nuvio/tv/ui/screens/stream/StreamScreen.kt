@@ -1831,7 +1831,7 @@ private fun StreamCard(
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
 
                     Text(
-                        text = com.nuvio.tv.core.streams.SourceOrder.current().nameOf(stream.addonName),
+                        text = com.nuvio.tv.ui.screens.addon.sourceLabel(stream.addonName),
                         style = MaterialTheme.typography.labelSmall.copy(
                             textDirection = stream.addonName.contentTextDirection()
                         ),
