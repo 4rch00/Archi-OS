@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_my_sources">MEINE QUELLEN</string>
+    <string name="browser_add_detail">Link oder Zugangsdaten einfügen, fertig</string>
+    <string name="browser_from_addons">AUS ADD-ONS</string>
+    <string name="browser_choose">Auswählen</string>
+    <string name="browser_lists">%1$d Listen</string>
+    <string name="browser_groups">%1$d Gruppen</string>
+    <string name="browser_loading_short">Wird geladen …</string>
+    <string name="browser_none_on">Keine eingeschaltet.</string>
+    <string name="browser_manage">Quellen verwalten</string>
+    <string name="browser_found">%1$d für „%2$s“</string>
+    <string name="browser_edit_favorites">Favoriten bearbeiten</string>
+    <string name="browser_nothing_found">Nichts gefunden. Probier ein kürzeres Wort.</string>
+    <string name="browser_loading">Wird geladen. Die Sender erscheinen hier nach und nach.</string>
+    <string name="browser_no_favorites">Noch keine Favoriten. Klick auf den Stern neben einem Sender oder oben auf den Stift.</string>
+    <string name="browser_done">Fertig</string>
+    <string name="browser_edit_groups">Gruppen umbenennen oder verschieben</string>
+    <string name="browser_all_of_source">Alles aus dieser Quelle</string>
+    <string name="browser_rename_group">Gruppe umbenennen</string>
+    <string name="browser_drag">Zum Verschieben ziehen</string>
+    <string name="browser_rename_hint">Der neue Name steht dann in dieser Liste. Leer lassen, um wieder „%1$s“ zu nehmen.</string>
+    <string name="browser_star">Zu den Favoriten</string>
+    <string name="browser_unstar">Aus den Favoriten nehmen</string>
+    <string name="browser_back">Zurück</string>
+    <string name="browser_update">%1$s aktualisieren</string>
+</resources>

@@ -102,7 +102,7 @@ internal fun IptvLiveTab(
     playbackError: String?,
     onClearSearch: () -> Unit,
     onSettings: (IptvSettings) -> Unit,
-    onAddSource: (String) -> Unit,
+    onAddSource: () -> Unit,
     onAddonChannels: () -> Unit,
     onRefreshSources: (Set<String>) -> Unit = {},
     /** The add-ons with their lists. */

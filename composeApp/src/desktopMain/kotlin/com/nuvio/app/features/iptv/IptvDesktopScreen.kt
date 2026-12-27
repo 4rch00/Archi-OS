@@ -54,7 +54,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,7 +88,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -114,7 +112,6 @@ import java.nio.file.Path
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import javax.swing.JFileChooser
 private val channelTileColors = listOf(
 Color(0xFFE53935),
@@ -200,7 +197,6 @@ var showSources by remember {
 var editingSource by remember {
     mutableStateOf<IptvSource?>(null) }
 /** What a new source is, when it was chosen before the dialog opened. */
-var newSourceKind by remember { mutableStateOf("m3u") }
 /** The last channel starts by itself once per visit. */
 var autoPlayed by remember { mutableStateOf(false) }
 var playing by remember {
@@ -1004,8 +1000,7 @@ Box(Modifier.weight(1f).fillMaxWidth()) {
                 onEditFavorites = { showFavoritesEditor = true },
                 onRenameGroup = ::renameGroup,
                 onMoveGroup = ::moveGroup,
-                onAddSource = { kind ->
-                    newSourceKind = kind
+                onAddSource = {
                     editingSource = null
                     showAddSource = true
                 },
@@ -1277,8 +1272,7 @@ else -> {
             settings = it
             IptvSettingsStore.save(it)
         },
-        onAddSource = { kind ->
-            newSourceKind = kind
+        onAddSource = {
             editingSource = null
             showAddSource = true
         },
@@ -1522,7 +1516,6 @@ guidePickerFor?.let {
 }
 if (showAddSource) {
     AddSourceDialog(
-    newKind = newSourceKind,
     existing = editingSource,
     onDismiss = {
         showAddSource = false
@@ -1633,7 +1626,6 @@ onToggle = { lists, on ->
 onAdd = {
     showSources = false
     editingSource = null
-    newSourceKind = "m3u"
     showAddSource = true
 },
 onAddonChannels = {
@@ -1846,7 +1838,7 @@ private fun HeaderTab(label: String, active: Boolean, onClick: () -> Unit) {
         )
     }}/* ------------------------------------------------------------------ pieces */
 @Composable
-private fun IptvChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun IptvChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
     Modifier.clip(RoundedCornerShape(999.dp))
     .background(if (selected) Color.White else IptvPanel)
@@ -2907,190 +2899,7 @@ private fun AddonChannelsDialog(
     )
 }
 
-@Composable
-private fun AddSourceDialog(
-onDismiss: () -> Unit,
-onAdd: (IptvSource) -> Unit,
-existing: IptvSource? = null,
-newKind: String = "m3u",) {
-    var kind by remember(existing?.id) {
-        mutableStateOf(existing?.kind ?: newKind) }
-    var name by remember(existing?.id) {
-        mutableStateOf(existing?.name.orEmpty()) }
-    var url by remember(existing?.id) {
-        mutableStateOf(existing?.url.orEmpty()) }
-    var epgUrl by remember(existing?.id) {
-        mutableStateOf(existing?.epgUrl.orEmpty()) }
-    var username by remember(existing?.id) {
-        mutableStateOf(existing?.username.orEmpty()) }
-    var password by remember(existing?.id) {
-        mutableStateOf(existing?.password.orEmpty()) }
-    // Pasted URLs often carry a leading space or no scheme at all (copied out of a chat
-    // message, say); accept those instead of leaving Add greyed out with no explanation.
-    val cleanedUrl = url.trim().let { trimmed ->
-        when {
-            trimmed.startsWith("https://", ignoreCase = true) ||
-                trimmed.startsWith("http://", ignoreCase = true) ||
-                trimmed.startsWith("file://", ignoreCase = true) -> trimmed
-            trimmed.contains('/') && trimmed.contains('.') && trimmed.none { it.isWhitespace() } ->
-                "https://$trimmed"
-            else -> trimmed
-        }
-    }
-    val valid = cleanedUrl.startsWith("https://", ignoreCase = true) ||
-        cleanedUrl.startsWith("http://", ignoreCase = true) ||
-        (kind == "m3u" && cleanedUrl.startsWith("file://", ignoreCase = true))
-    AlertDialog(
-    onDismissRequest = onDismiss,
-    title = {
-        Text(if (existing != null) "Edit IPTV source" else "Add IPTV source") },
-    text = {
-        Column(
-        Modifier.width(470.dp).height(400.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IptvChip("M3U playlist", kind == "m3u") {
-                    kind = "m3u" }
-                IptvChip("Xtream Codes", kind == "xtream") {
-                    kind = "xtream" }
-                IptvChip("Stalker portal", kind == "stalker") {
-                    kind = "stalker" }
-            }
-        OutlinedTextField(
-        name,
-        {
-            name = it },
-        label = {
-            Text("Name") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-        url,
-        {
-            url = it },
-        label = {
-            Text(when (kind) { "xtream" -> "Server URL"; "stalker" -> "Portal URL"; else -> "Playlist URL" }) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        isError = url.isNotBlank() && !valid,
-        supportingText = {
-            if (url.isNotBlank() && !valid) {
-                Text(if (kind == "m3u") "Enter a URL starting with https:// — or choose a file below." else "Enter an address starting with http:// or https://")
-            }
-        },
-        )
-        if (kind == "m3u") {
-            Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                onClick = {
-                    val chooser = JFileChooser().apply {
-                        dialogTitle = "Choose an M3U playlist"
-                        fileSelectionMode = JFileChooser.FILES_ONLY
-                        fileFilter = object : javax.swing.filechooser.FileFilter() {
-                            override fun accept(f: java.io.File) =
-                            f.isDirectory || f.name.endsWith(".m3u", true) ||
-                            f.name.endsWith(".m3u8", true)
-                            override fun getDescription() = "M3U playlists (*.m3u, *.m3u8)"
-                        }
-                }
-            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                chooser.selectedFile?.let {
-                    file ->
-                    url = file.toURI().toString()
-                    if (name.isBlank()) name = file.nameWithoutExtension
-                }
-        }
-},
-) {
-    Text("Choose file…", fontSize = 12.sp) }
-Text(
-"or paste a link above",
-fontSize = 11.sp,
-color = MaterialTheme.colorScheme.onSurfaceVariant,
-)
-}
-}
-if (kind == "stalker") {
-    OutlinedTextField(
-    username,
-    { username = it },
-    label = { Text("MAC address") },
-    placeholder = { Text("00:1A:79:00:00:00") },
-    singleLine = true,
-    isError = username.isNotBlank() && IptvStalker.cleanMac(username) == null,
-    supportingText = { Text("The one your provider registered for you.") },
-    modifier = Modifier.fillMaxWidth(),
-    )
-}
-if (kind == "xtream") {
-    OutlinedTextField(
-    username,
-    {
-        username = it },
-    label = {
-        Text("Username") },
-    singleLine = true,
-    modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedTextField(
-    password,
-    {
-        password = it },
-    label = {
-        Text("Password") },
-    singleLine = true,
-    visualTransformation = PasswordVisualTransformation(),
-    modifier = Modifier.fillMaxWidth(),
-    )
-}
-OutlinedTextField(
-epgUrl,
-{
-    epgUrl = it },
-label = {
-    Text("XMLTV guide URL (optional)") },
-singleLine = true,
-modifier = Modifier.fillMaxWidth(),
-)
-Text(
-"Sources are saved privately on this computer. Add only streams you can access.",
-style = MaterialTheme.typography.bodySmall,
-)
-}
-},
-confirmButton = {
-    Button(
-    onClick = {
-        onAdd(
-        IptvSource(
-        existing?.id ?: UUID.randomUUID().toString(),
-        name.trim().ifBlank {
-            "Playlist" },
-        cleanedUrl,
-        epgUrl.trim(),
-        kind,
-        if (kind == "stalker") IptvStalker.cleanMac(username).orEmpty() else username.trim(),
-        if (kind == "xtream") password else "",
-        ),
-        )
-    },
-enabled = valid && when (kind) {
-    "xtream" -> username.isNotBlank() && password.isNotBlank()
-    "stalker" -> IptvStalker.cleanMac(username) != null
-    else -> true
-},
-) {
-    Text(if (existing != null) "Save" else "Add") }
-},
-dismissButton = {
-    TextButton(onClick = onDismiss) {
-        Text("Cancel") } },
-)}/* ------------------------------------------------------------------ helpers */
+/* ------------------------------------------------------------------ helpers */
 internal fun qualityOf(name: String): String? {
     val match = QualityPattern.find(name) ?: return null
     return match.value.uppercase(Locale.US)}

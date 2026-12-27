@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_my_sources">MY SOURCES</string>
+    <string name="browser_add_detail">Paste a link or your login, done</string>
+    <string name="browser_from_addons">FROM ADD-ONS</string>
+    <string name="browser_choose">Choose</string>
+    <string name="browser_lists">%1$d lists</string>
+    <string name="browser_groups">%1$d groups</string>
+    <string name="browser_loading_short">Loading…</string>
+    <string name="browser_none_on">None switched on.</string>
+    <string name="browser_manage">Manage sources</string>
+    <string name="browser_found">%1$d for “%2$s”</string>
+    <string name="browser_edit_favorites">Edit favourites</string>
+    <string name="browser_nothing_found">Nothing found. Try a shorter word.</string>
+    <string name="browser_loading">Loading. The channels appear here as they arrive.</string>
+    <string name="browser_no_favorites">No favourites here yet. Click the star next to a channel, or the pencil above.</string>
+    <string name="browser_done">Done</string>
+    <string name="browser_edit_groups">Rename or move groups</string>
+    <string name="browser_all_of_source">All of this source</string>
+    <string name="browser_rename_group">Rename group</string>
+    <string name="browser_drag">Drag to move</string>
+    <string name="browser_rename_hint">The new name shows in this list. Clear it to go back to “%1$s”.</string>
+    <string name="browser_star">Add to favourites</string>
+    <string name="browser_unstar">Remove from favourites</string>
+    <string name="browser_back">Back</string>
+    <string name="browser_update">Update %1$s</string>
+</resources>

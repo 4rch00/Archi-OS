@@ -1,23 +1,27 @@
-A channel hangs in the 85th minute? Hold OK, pick another source, go on watching. This version is about Live TV that reacts the way you expect, sports without the noise, and games you can play anywhere.
+Quieter, tidier, and everyone keeps their own place. This version cleans up the pages that looked crowded, and brings Alucard where he belongs.
+
+### Jellyfin and Emby
+- **One account, several people:** every profile now remembers on its own what it has watched and where it stopped, even if you all share one Jellyfin login. Nothing from the others turns up in your list.
+- If the account is yours alone, switch on "Share watch progress" in the server's settings and your place is kept in step with your other Jellyfin apps.
+- Films and episodes on your server stand among the sources of every matching title, as before.
 
 ### Live TV
-- **SOS plan:** the same station from another source, or a channel with the same programme on. On the TV hold OK, on Windows use the button below the picture, on the phone hold the channel. Your favorites and their order stay as they are.
-- **You land on the channel:** on the TV the highlight is on the channel itself, up and down goes from channel to channel, and OK plays it. Right leads into the guide.
-- **Move and hide:** hold OK, choose Move and shift the channel up and down right in the list. Mark several and move, star or hide them together. Groups work the same way.
-- HD channels no longer show the programme of their UHD edition when they have one of their own.
+- **New guide on Windows:** what is on now stands on the left, a running programme fills up as it goes on and says how many minutes are left, and each channel is one calm row.
+- **Movies and series only if you want them:** when you add a provider that has them, you are asked once.
+- **Sound and subtitles on the TV** are a slim bar now, like in movies and series.
 
 ### Sports
-- **Only what matters:** Bundesliga, Premier League, La Liga, Serie A and Ligue 1, the European cups, NFL and NBA, each with its own button. Everything else is off until you switch it on.
-- **Your order:** hold a league and pull it to the front, and its games come first.
-- **Your clubs:** up to four clubs get their own button with all their games. Every profile has its own.
-- **Conferences** on match days are found in your guide and listed with their channels.
+- **Always today**, sorted by sport and league, running games first. If nothing is on, you see when the next match day is.
 
 ### Games
-- **Die Arch-i-Karte:** a mean little card game for up to eight people. Your cards are on your phone, and Alucard has an opinion on everything.
-- **Alone? Alucard takes you on,** in the quiz and at the card table.
-- **No TV needed:** the phone app can run a game by itself. Show the code, and everyone plays on their own phone.
-- **Fair for everyone:** a question appears on all phones at the same moment, and your own phone measures your time, so slow Wi-Fi costs no points.
-- **Player profiles:** name, face and wins come back on their own, on every device of the account.
+- **Special rounds come by surprise** in every quiz: double points, lightning questions, a number to guess or the bomb. You can switch them off, or play a whole game with the bomb.
+- New logos for all games.
+
+### Look
+- **Six clocks to choose from**, on Windows and now on the TV too (Settings, Appearance).
+- The page where you choose your profile is black and grey like everything else.
+- Settings are smaller and clearer, and hundreds of German texts read the way people talk.
+- **Alucard** greets you in the installer and when you sign in, sits beside the clock on the TV, and sleeps where there is nothing to see.
 
 The games are in German for now.
 

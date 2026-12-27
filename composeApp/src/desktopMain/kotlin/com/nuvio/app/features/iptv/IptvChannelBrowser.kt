@@ -65,6 +65,8 @@ import androidx.compose.ui.zIndex
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioDesktopVerticalScrollbar
 import kotlin.math.roundToInt
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /** Where the left column is: the start page, one source's groups, or a channel list. */
 internal sealed interface BrowserPlace {
@@ -151,7 +153,7 @@ internal fun IptvChannelBrowser(
     onEditFavorites: () -> Unit,
     onRenameGroup: (String, String?) -> Unit,
     onMoveGroup: (String, String) -> Unit,
-    onAddSource: (String) -> Unit,
+    onAddSource: () -> Unit,
     onAddonChannels: () -> Unit,
     onRefreshSources: (Set<String>) -> Unit,
     folders: List<SourceFolder>,
@@ -174,17 +176,17 @@ internal fun IptvChannelBrowser(
                 val favoritesShown = !searching && selectedGroup == "Favorites"
                 BrowserHeader(
                     title = when {
-                        searching -> "Search results"
+                        searching -> stringResource(Res.string.live_search_results)
                         selectedGroup == "All" && source != null -> source.name
                         selectedGroup == "Recent" || selectedGroup == "Favorites" -> groupLabel(selectedGroup)
-                        selectedGroup == "All" -> "All channels"
+                        selectedGroup == "All" -> stringResource(Res.string.live_all_channels)
                         else -> settings.groupNames[selectedGroup] ?: selectedGroup
                     },
                     subtitle = when {
-                        searching -> "${shown.size} for \"${search.trim()}\""
+                        searching -> stringResource(Res.string.browser_found, shown.size, search.trim())
                         else -> listOfNotNull(
                             source?.name?.takeIf { selectedGroup != "All" },
-                            "${shown.size} channel${if (shown.size == 1) "" else "s"}",
+                            stringResource(Res.string.live_channel_count, shown.size),
                         ).joinToString(" · ")
                     },
                     onBack = {
@@ -199,7 +201,7 @@ internal fun IptvChannelBrowser(
                     },
                 ) {
                     if (favoritesShown) {
-                        SmallIcon(Icons.Filled.Edit, "Edit favorites", onEditFavorites)
+                        SmallIcon(Icons.Filled.Edit, stringResource(Res.string.browser_edit_favorites), onEditFavorites)
                     }
                 }
                 ChannelList(
@@ -211,10 +213,10 @@ internal fun IptvChannelBrowser(
                     now = now,
                     settings = settings,
                     emptyText = when {
-                        searching -> "Nothing found. Try a shorter word."
-                        loading -> "Loading. The channels appear here as they arrive."
-                        favoritesShown -> "No favorites here yet. Click the star next to a channel, or the pencil above."
-                        else -> "No channels here."
+                        searching -> stringResource(Res.string.browser_nothing_found)
+                        loading -> stringResource(Res.string.browser_loading)
+                        favoritesShown -> stringResource(Res.string.browser_no_favorites)
+                        else -> stringResource(Res.string.live_guide_empty)
                     },
                     onPlay = onPlay,
                     onToggleFavorite = onToggleFavorite,
@@ -231,14 +233,14 @@ internal fun IptvChannelBrowser(
                 LaunchedEffect(source == null, loading) { if (source == null && !loading) onPlace(BrowserPlace.Start) }
                 var editing by remember(place.sourceId) { mutableStateOf(false) }
                 BrowserHeader(
-                    title = source?.name ?: "Loading",
-                    subtitle = "${groups.size} groups",
+                    title = source?.name ?: stringResource(Res.string.browser_loading_short),
+                    subtitle = stringResource(Res.string.browser_groups, groups.size),
                     onBack = { onPlace(BrowserPlace.above(place.sourceId, items, folders)) },
                 ) {
                     if (editing) {
-                        TextButton(onClick = { editing = false }) { Text("Done", fontSize = 12.sp, color = IptvText) }
+                        TextButton(onClick = { editing = false }) { Text(stringResource(Res.string.browser_done), fontSize = 12.sp, color = IptvText) }
                     } else {
-                        SmallIcon(Icons.Filled.Edit, "Rename or move groups") { editing = true }
+                        SmallIcon(Icons.Filled.Edit, stringResource(Res.string.browser_edit_groups)) { editing = true }
                     }
                 }
                 GroupList(
@@ -260,8 +262,8 @@ internal fun IptvChannelBrowser(
                 val lists = folder?.lists.orEmpty().filter { it.sourceId in counts }
                 LaunchedEffect(lists.isEmpty(), loading) { if (lists.isEmpty() && !loading) onPlace(BrowserPlace.Start) }
                 BrowserHeader(
-                    title = folder?.name ?: "Loading",
-                    subtitle = "${lists.size} lists",
+                    title = folder?.name ?: stringResource(Res.string.browser_loading_short),
+                    subtitle = stringResource(Res.string.browser_lists, lists.size),
                     onBack = { onPlace(BrowserPlace.Start) },
                 ) {}
                 ScrollList(Modifier.weight(1f)) { state ->
@@ -318,7 +320,7 @@ private fun StartList(
     onBuiltIn: (String) -> Unit,
     onSource: (String) -> Unit,
     onEditFavorites: () -> Unit,
-    onAddSource: (String) -> Unit,
+    onAddSource: () -> Unit,
     onAddonChannels: () -> Unit,
     onRefreshSources: (Set<String>) -> Unit,
     folders: List<SourceFolder>,
@@ -329,7 +331,6 @@ private fun StartList(
     val sources = items.filterIsInstance<PlaylistRailItem.Playlist>()
     val own = sources.filter { sourceKinds[it.sourceId] != "addon" }
     val addons = sources.filter { sourceKinds[it.sourceId] == "addon" }
-    var choosing by remember { mutableStateOf(false) }
     ScrollList(modifier) { state ->
         LazyColumn(
             state = state,
@@ -344,39 +345,35 @@ private fun StartList(
                         else -> Icons.Filled.GridView
                     },
                     iconTint = if (item.group == "Favorites") IptvStar else IptvMuted,
-                    label = if (item.group == "All") "All channels" else groupLabel(item.group),
+                    label = if (item.group == "All") stringResource(Res.string.live_all_channels) else groupLabel(item.group),
                     count = item.count.takeIf { showCounts && it > 0 },
                     onClick = { onBuiltIn(item.group) },
                 ) {
-                    if (item.group == "Favorites") SmallIcon(Icons.Filled.Edit, "Edit favorites", onEditFavorites)
+                    if (item.group == "Favorites") SmallIcon(Icons.Filled.Edit, stringResource(Res.string.browser_edit_favorites), onEditFavorites)
                 }
             }
             item(key = "own") {
-                SectionHeader("MY SOURCES") { if (own.isNotEmpty()) HeaderButton(if (choosing) "Close" else "+ Add") { choosing = !choosing } }
+                SectionHeader(stringResource(Res.string.browser_my_sources)) { if (own.isNotEmpty()) HeaderButton("+ " + stringResource(Res.string.add_source_add), onAddSource) }
             }
-            if (choosing || (own.isEmpty() && !loading)) {
+            if (own.isEmpty() && !loading) {
                 item(key = "add") {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AddSourceRow("M3U playlist", "A link or a file from this computer") { choosing = false; onAddSource("m3u") }
-                        AddSourceRow("Xtream Codes", "Server, user name and password") { choosing = false; onAddSource("xtream") }
-                        AddSourceRow("Stalker portal", "Portal address and MAC address") { choosing = false; onAddSource("stalker") }
-                    }
+                    AddSourceRow(stringResource(Res.string.add_source_title), stringResource(Res.string.browser_add_detail), onAddSource)
                 }
             }
             items(own, key = { it.key }) { source ->
                 StepRow(
                     label = source.name,
                     detail = when (sourceKinds[source.sourceId]) {
-                        "xtream" -> "Xtream Codes"
-                        "stalker" -> "Stalker portal"
-                        else -> "M3U playlist"
-                    },
+                        "xtream" -> Res.string.add_source_kind_xtream
+                        "stalker" -> Res.string.add_source_kind_stalker
+                        else -> Res.string.add_source_kind_m3u
+                    }.let { stringResource(it) },
                     count = source.count.takeIf { showCounts },
                     onClick = { onSource(source.sourceId) },
                 ) { SourceRefreshButton(setOf(source.sourceId), source.name) { onRefreshSources(setOf(source.sourceId)) } }
             }
             item(key = "addons") {
-                SectionHeader("FROM ADD-ONS") { HeaderButton("Choose", onAddonChannels) }
+                SectionHeader(stringResource(Res.string.browser_from_addons)) { HeaderButton(stringResource(Res.string.browser_choose), onAddonChannels) }
             }
             // Every add-on once; its lists are one step further.
             items(folders.filter { f -> f.lists.any { list -> addons.any { it.sourceId == list.sourceId } } }, key = { "folder:${it.key}" }) { folder ->
@@ -384,7 +381,7 @@ private fun StartList(
                 val ids = own.mapTo(HashSet()) { it.sourceId }
                 StepRow(
                     label = folder.name,
-                    detail = if (own.size == 1) folder.lists.firstOrNull { it.sourceId == own.first().sourceId }?.label else "${own.size} lists",
+                    detail = if (own.size == 1) folder.lists.firstOrNull { it.sourceId == own.first().sourceId }?.label else stringResource(Res.string.browser_lists, own.size),
                     count = own.sumOf { it.count }.takeIf { showCounts },
                     onClick = { if (own.size == 1) onSource(own.first().sourceId) else onFolder(folder.key) },
                 ) { SourceRefreshButton(ids, folder.name) { onRefreshSources(ids) } }
@@ -392,14 +389,14 @@ private fun StartList(
             if (addons.isEmpty()) {
                 item(key = "no-addons") {
                     Text(
-                        if (loading) "Loading…" else "None switched on.",
+                        stringResource(if (loading) Res.string.browser_loading_short else Res.string.browser_none_on),
                         fontSize = 12.sp, color = IptvDim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }
             item(key = "manage") {
                 TextButton(onClick = onManageSources, modifier = Modifier.padding(top = 8.dp)) {
-                    Text("Manage sources", fontSize = 12.sp, color = IptvMuted)
+                    Text(stringResource(Res.string.browser_manage), fontSize = 12.sp, color = IptvMuted)
                 }
             }
         }
@@ -527,7 +524,7 @@ private fun GroupList(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 10.dp),
         ) {
             if (!editing) item(key = "all") {
-                StepRow(label = "All of this source", count = total.takeIf { settings.showGroupCounts }, onClick = { onOpen("All") })
+                StepRow(label = stringResource(Res.string.browser_all_of_source), count = total.takeIf { settings.showGroupCounts }, onClick = { onOpen("All") })
             }
             items(shown, key = { it.key }) { item ->
                 val dragging = dragKey == item.key
@@ -543,7 +540,7 @@ private fun GroupList(
                         .graphicsLayer { translationY = if (dragging) dragOffset - (if (moving) (to - from) * stepPx else 0f) else 0f },
                 ) {
                     if (editing) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Rename", tint = IptvMuted, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.browser_rename_group), tint = IptvMuted, modifier = Modifier.size(15.dp))
                         Box(
                             Modifier.size(34.dp).pointerInput(item.key) {
                                 detectVerticalDragGestures(
@@ -555,7 +552,7 @@ private fun GroupList(
                             },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Filled.DragHandle, contentDescription = "Drag to move", tint = IptvMuted, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.DragHandle, contentDescription = stringResource(Res.string.browser_drag), tint = IptvMuted, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -567,11 +564,11 @@ private fun GroupList(
         var text by remember(original) { mutableStateOf(groupNames[original] ?: original) }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename group") },
+            title = { Text(stringResource(Res.string.browser_rename_group)) },
             text = {
                 Column {
                     Text(
-                        "The new name shows in this list. Clear it to go back to \"$original\".",
+                        stringResource(Res.string.browser_rename_hint, original),
                         fontSize = 12.sp,
                         color = IptvMuted,
                     )
@@ -588,10 +585,10 @@ private fun GroupList(
                     val name = text.trim()
                     onRenameGroup(original, name.takeIf { it.isNotBlank() && it != original })
                     renaming = null
-                }) { Text("Save") }
+                }) { Text(stringResource(Res.string.action_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { renaming = null }) { Text("Cancel") }
+                TextButton(onClick = { renaming = null }) { Text(stringResource(Res.string.action_cancel)) }
             },
         )
     }
@@ -709,7 +706,7 @@ private fun ChannelListRow(
             ) {
                 Icon(
                     if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
+                    contentDescription = stringResource(if (favorite) Res.string.browser_unstar else Res.string.browser_star),
                     tint = if (favorite) IptvStar else IptvMuted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -769,7 +766,7 @@ private fun BrowserHeader(title: String, subtitle: String, onBack: () -> Unit, a
         Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SmallIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+        SmallIcon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.browser_back), onBack)
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = IptvText, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -787,7 +784,7 @@ internal fun SourceRefreshButton(ids: Set<String>, name: String, onClick: () -> 
             androidx.compose.material3.CircularProgressIndicator(Modifier.size(15.dp), color = IptvMuted, strokeWidth = 2.dp)
         }
     } else {
-        SmallIcon(Icons.Filled.Refresh, "Update $name", onClick)
+        SmallIcon(Icons.Filled.Refresh, stringResource(Res.string.browser_update, name), onClick)
     }
 }
 
