@@ -428,6 +428,10 @@ class LiveTvPreferences @Inject constructor(
         Keys.groupOrder, Keys.customGroups, Keys.channelOrder, Keys.channelCopies, Keys.reminders,
         Keys.vodGroupOrder, Keys.vodSorts, Keys.vodPlaylist, Keys.vodTidy, Keys.sportsMine, Keys.homeRows
     )
+    private val personOnlyKeys = setOf(
+        Keys.favorites, Keys.favoriteStubs, Keys.recent, Keys.recentGroups, Keys.lastChannel, Keys.previousChannel, Keys.lastGroup,
+        Keys.reminders, Keys.sportsMine
+    )
     private val personalSetKeys: List<Preferences.Key<Set<String>>> = listOf(
         Keys.hiddenChannels, Keys.hiddenGroups, Keys.hiddenPlaylists, Keys.groupTagFilters,
         Keys.ownOrderLists, Keys.vodHiddenCategories, Keys.vodHiddenHome, Keys.vodTidyHidden
@@ -508,15 +512,16 @@ class LiveTvPreferences @Inject constructor(
     }
 
     /**
-     * The first time a profile uses Live TV, it starts with a copy of the first profile's
-     * favorites, hidden groups and so on; from then on each profile changes only its own.
+     * The first time a profile uses Live TV, it starts with the first profile's order and hidden
+     * groups; from then on each profile changes only its own. Favorites, history, reminders and
+     * clubs belong to one person: they start empty.
      */
     private suspend fun seedProfile(id: Int) {
         if (id <= 1) return
         store.edit { p ->
             if (p[seededKey(id)] == true) return@edit
             if (groupsOf(p).groupOf(id) != null) return@edit
-            personalStringKeys.forEach { k -> if (p[my(k, id)] == null) p[k]?.let { p[my(k, id)] = it } }
+            (personalStringKeys - personOnlyKeys).forEach { k -> if (p[my(k, id)] == null) p[k]?.let { p[my(k, id)] = it } }
             personalSetKeys.forEach { k -> if (p[my(k, id)] == null) p[k]?.let { p[my(k, id)] = it } }
             p[seededKey(id)] = true
         }
