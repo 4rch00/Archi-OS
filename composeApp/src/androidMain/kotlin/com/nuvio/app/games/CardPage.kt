@@ -51,9 +51,9 @@ function draw(s){
  who.textContent=s.avatar+' '+s.name;pts.textContent=s.phase==='LOBBY'?'':s.wins+' von '+s.target+' Siegen';
  const mine=s.phase==='PLAY'&&s.turn&&!s.paused;endAt=performance.now()+s.left;total=s.total;hot=mine;bar.style.visibility=mine?'visible':'hidden';
  if(mine&&!mineBefore&&navigator.vibrate)navigator.vibrate([60,60,60]);mineBefore=mine;if(!mine)asking=null;if(asking!=null)return;
- const {left:l,moves,...rest}=s,key=JSON.stringify(rest);if(key===shown)return;shown=key;
+ const {left:l,moves,v,...rest}=s,key=JSON.stringify(rest);if(key===shown)return;shown=key;
  if(s.paused){const names=s.missing.join(', ');if(s.goesOn)show(el('div',s.goesOn,'big gold pop'),el('h1','Gleich geht es weiter'));else show(el('div','⏸️','big pop'),el('h1','Pause'),
-  el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Am großen Bildschirm wurde angehalten.'),
+  el('p',names?'Wir warten auf '+names+'. Sobald alle zurück sind, geht es weiter.':s.mine?'Du hast angehalten.':s.pausedBy?s.pausedBy+' hat angehalten.':'Das Spiel wurde angehalten.'),
   s.leader||s.mine?btn(names?'Ohne '+names+' weitermachen':'Weiter',()=>act('resume'),'main'):'',s.leader?stop():'',quit())}
  else if(s.phase==='LOBBY'&&s.leader)lead(s);
  else if(s.phase==='LOBBY')show(el('div',s.avatar,'big pop'),el('h1','Du bist dabei, '+s.name+'!'),el('p',s.title,'gold'),s.record?el('p',s.record,'tip'):'',el('p','Gleich geht es los. Spielleiter ist '+s.leadName+'.'),rules(s),btn('Name und Gesicht ändern',()=>{editing=true;join()},'link'),btn('Mein Spielerpass',passport,'link'));

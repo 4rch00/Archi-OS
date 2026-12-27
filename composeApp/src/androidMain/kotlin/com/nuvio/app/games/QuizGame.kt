@@ -20,6 +20,8 @@ internal data class QuizSettings(
     val estimates: Boolean = false,
     /** A bomb goes round and blows up on somebody. */
     val bomb: Boolean = false,
+    /** Alucard plays along; null: whenever somebody is alone. */
+    val bot: Boolean? = false,
 )
 
 internal data class QuizPlayer(
@@ -42,6 +44,8 @@ internal data class QuizPlayer(
     val lost: Int = 0,
     /** Gone, and the others play on without waiting. */
     val out: Boolean = false,
+    /** Played by the app itself. */
+    val bot: Boolean = false,
 )
 
 /** What everyone sees at one moment. */
@@ -118,6 +122,8 @@ internal class QuizGame(
     seen: List<String> = emptyList(),
     private val onSeen: (List<String>) -> Unit = {},
     private val estimates: List<QuizEstimate> = QuizEstimates.all,
+    /** How long an answer given in time may still be on its way when the clock has run out. */
+    private val grace: Long = 0,
     private val onChange: (QuizView) -> Unit = {},
 ) {
     var view = QuizView()
@@ -127,17 +133,50 @@ internal class QuizGame(
 
     private var chosenLeader: String? = null
 
-    private fun set(next: QuizView) {
+    private fun set(wanted: QuizView) {
+        val next = if (wanted.phase == QuizPhase.LOBBY) wanted.withBot() else wanted
         // The leader's phone is gone: the next one takes over until it is back.
-        val leader = next.players.firstOrNull { it.id == chosenLeader && !it.away } ?: next.players.firstOrNull { !it.away } ?: next.players.firstOrNull()
+        val people = next.players.filter { !it.bot }
+        val leader = people.firstOrNull { it.id == chosenLeader && !it.away } ?: people.firstOrNull { !it.away } ?: people.firstOrNull()
         view = next.copy(leader = leader?.id)
         if (next.players.none { it.id == chosenLeader }) chosenLeader = leader?.id
         onChange(view)
     }
 
+    /** Alucard takes his place or leaves it, as the settings say. */
+    private fun QuizView.withBot(): QuizView {
+        val people = players.filter { !it.bot }
+        val wanted = people.isNotEmpty() && (settings.bot ?: (people.size == 1))
+        if (wanted == players.any { it.bot }) return this
+        if (!wanted) return copy(players = people)
+        val team = if (people.count { it.team == 0 } <= people.count { it.team == 1 }) 0 else 1
+        return copy(players = people + BOT.copy(team = team))
+    }
+
+    private var botAt = 0L
+
+    /** He thinks for a while and knows a lot, but not everything. */
+    private fun botMove() {
+        val bot = view.players.firstOrNull { it.bot && it.choice == null && !it.out } ?: return
+        // Nobody waits for him.
+        if (view.players.all { it.bot || it.choice != null || it.out }) botAt = minOf(botAt, now() + 600)
+        if (now() < botAt || now() > view.endsAt) return
+        val number = view.estimate
+        if (number != null) {
+            val off = (random.nextDouble() + random.nextDouble() - 1) * 0.6
+            // A year is guessed in years, everything else in parts of the number.
+            val guess = if (number.unit.isEmpty()) number.number + (off * 60).toLong() else (number.number * (1 + off)).toLong()
+            guess(bot.id, view.round, guess.coerceIn(0, MAX_GUESS))
+        } else {
+            val right = view.choices.indexOf(deck[view.round].right)
+            val knows = random.nextDouble() < when (deck[view.round].level) { 1 -> 0.8; 2 -> 0.6; else -> 0.42 }
+            answer(bot.id, view.round, if (knows) right else (right + 1 + random.nextInt(3)) % 4)
+        }
+    }
+
     @Synchronized
     fun lead(id: String) {
-        if (view.players.none { it.id == id }) return
+        if (view.players.none { it.id == id && !it.bot }) return
         chosenLeader = id
         set(view)
     }
@@ -165,6 +204,7 @@ internal class QuizGame(
     /** From where it stood: everyone has exactly the time that was left. */
     private fun goOn() {
         val since = view.pausedAt ?: return
+        botAt += now() - since
         set(view.copy(pausedAt = null, goesOnAt = null, endsAt = view.endsAt + (now() - since), playUntil = view.playUntil + (now() - since)))
         if (view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
     }
@@ -195,7 +235,7 @@ internal class QuizGame(
             seen(id)
             return id
         }
-        val left = view.players.firstOrNull { it.name.equals(clean, ignoreCase = true) && gone(it.id) }
+        val left = view.players.firstOrNull { it.name.equals(clean, ignoreCase = true) && gone(it.id) && !it.bot }
         if (left != null) {
             lastSeen -= left.id
             if (chosenLeader == left.id) chosenLeader = id
@@ -203,7 +243,7 @@ internal class QuizGame(
             seen(id, key)
             return id
         }
-        if (view.players.size >= MAX_PLAYERS) return null
+        if (view.players.count { !it.bot } >= MAX_PLAYERS) return null
         val team = if (view.players.count { it.team == 0 } <= view.players.count { it.team == 1 }) 0 else 1
         val free = AVATARS.filter { a -> view.players.none { it.avatar == a } }
         set(view.copy(players = view.players + QuizPlayer(id, unique(view.players), team, avatar = avatar.takeIf { it in free } ?: free.firstOrNull() ?: AVATARS[0])))
@@ -234,6 +274,8 @@ internal class QuizGame(
         if (!view.playing) return remove(id).also { removed -= id }
         lastSeen[id] = now() - AWAY_MS - 1
         set(view.copy(players = view.players.map { if (it.id == id) it.copy(away = true, out = true) else it }))
+        // Alucard does not play on alone.
+        if (view.players.none { !it.bot && !it.out }) return finish()
         if (!view.paused && view.phase == QuizPhase.QUESTION && everyoneAnswered()) reveal()
     }
 
@@ -245,6 +287,7 @@ internal class QuizGame(
 
     @Synchronized
     fun remove(id: String) {
+        if (id == BOT.id) return change(view.settings.copy(bot = false))
         removed += id
         lastSeen -= id
         set(view.copy(players = view.players.filterNot { it.id == id }))
@@ -261,6 +304,7 @@ internal class QuizGame(
     @Synchronized
     fun start() {
         if (view.players.isEmpty() || (view.phase != QuizPhase.LOBBY && view.phase != QuizPhase.END)) return
+        view = view.withBot()
         val wanted = view.settings
         val inCategory = questions.filter { wanted.categories.isEmpty() || it.category in wanted.categories }
         val exact = inCategory.filter { wanted.level == 0 || it.level == wanted.level }
@@ -356,11 +400,26 @@ internal class QuizGame(
     private fun mark(q: QuizQuestion) = Integer.toHexString(q.text.hashCode())
 
     /** The announcement is over: the answers appear and the clock runs. */
-    private fun open() = set(view.copy(phase = QuizPhase.QUESTION, endsAt = now() + view.settings.seconds * 1000L))
+    private fun open() {
+        val time = view.settings.seconds * 1000L
+        botAt = now() + 2_500 + random.nextLong(time / 2)
+        set(view.copy(phase = QuizPhase.QUESTION, endsAt = now() + time))
+    }
+
+    /** How much time a player had left. [took]: what the own phone measured, so a slow Wi-Fi costs nobody points; null when it was too late. */
+    private fun timeLeft(took: Long?): Long? {
+        val time = view.settings.seconds * 1000L
+        val passed = now() - (view.endsAt - time)
+        val used = took?.coerceIn((passed - MAX_DELAY).coerceAtLeast(0), passed) ?: passed
+        return (time - used).takeIf { it >= 0 }
+    }
+
+    /** Everything is on the phones, there is no big screen. */
+    var handheld = false
 
     /** The game in a few sentences, for the phones while everyone waits. */
     val rules: List<String> get() = listOf(
-        "Die Frage steht auf dem großen Bildschirm, am Handy tippst du die Antwort an.",
+        if (handheld) "Frage und Antworten stehen auf jedem Handy. Tipp die richtige an." else "Die Frage steht auf dem großen Bildschirm, am Handy tippst du die Antwort an.",
         "Du hast ${view.settings.seconds} Sekunden. Je schneller du richtig liegst, desto mehr Punkte.",
         "Mehrere Richtige in Folge bringen Bonus, die letzte Frage zählt doppelt.",
     ) + listOfNotNull(
@@ -385,13 +444,14 @@ internal class QuizGame(
 
     /** The first answer counts. */
     @Synchronized
-    fun answer(id: String, round: Int, choice: Int): Boolean {
+    fun answer(id: String, round: Int, choice: Int, took: Long? = null): Boolean {
         val v = view
-        if (v.paused || v.phase != QuizPhase.QUESTION || v.round != round || choice !in v.choices.indices || now() > v.endsAt) return false
+        if (v.paused || v.phase != QuizPhase.QUESTION || v.round != round || choice !in v.choices.indices) return false
+        val time = timeLeft(took) ?: return false
         val player = v.players.firstOrNull { it.id == id } ?: return false
         if (player.choice != null) return false
         val correct = v.choices[choice] == deck[v.round].right
-        val left = (v.endsAt - now()).coerceAtLeast(0) / (v.settings.seconds * 1000.0)
+        val left = time / (v.settings.seconds * 1000.0)
         val streak = if (correct) player.streak + 1 else 0
         // From the second right answer in a row on there is something on top.
         val bonus = ((streak - 1).coerceIn(0, 3)) * 100
@@ -409,9 +469,9 @@ internal class QuizGame(
 
     /** A guess counts like an answer; how good it was shows when everyone's is in. */
     @Synchronized
-    fun guess(id: String, round: Int, number: Long): Boolean {
+    fun guess(id: String, round: Int, number: Long, took: Long? = null): Boolean {
         val v = view
-        if (v.estimate == null || v.paused || v.phase != QuizPhase.QUESTION || v.round != round || number !in 0..MAX_GUESS || now() > v.endsAt) return false
+        if (v.estimate == null || v.paused || v.phase != QuizPhase.QUESTION || v.round != round || number !in 0..MAX_GUESS || timeLeft(took) == null) return false
         val player = v.players.firstOrNull { it.id == id } ?: return false
         if (player.guess != null) return false
         set(v.copy(players = v.players.map { if (it.id == id) it.copy(guess = number, choice = GUESSED) else it }))
@@ -470,6 +530,10 @@ internal class QuizGame(
             }
             return
         }
+        if (view.phase == QuizPhase.QUESTION) {
+            botMove()
+            if (view.phase != QuizPhase.QUESTION || now() < view.endsAt + grace) return
+        }
         if (now() < view.endsAt) return
         when (view.phase) {
             QuizPhase.READY -> open()
@@ -507,6 +571,9 @@ internal class QuizGame(
     }
 
     companion object {
+        val BOT = QuizPlayer("alucard", "Alucard", 0, avatar = "🧛", bot = true)
+        /** More than this no phone is given back for its way through the network. */
+        private const val MAX_DELAY = 1_500L
         const val MAX_PLAYERS = 16
         const val MAX_NAME = 14
         const val REVEAL_MS = 7_000L

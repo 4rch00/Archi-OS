@@ -194,3 +194,43 @@ private object AccountPlayers : SharedPlayers {
     override suspend fun load(): String? = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.loadShared(KEY)
     override suspend fun save(text: String): Boolean = com.nuvio.app.features.home.HomeCatalogSettingsSyncService.saveShared(KEY, text)
 }
+
+internal const val CanGoHandheld = true
+
+/** The game's own page, inside the app. Nothing but this phone's own game can open in it. */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+internal fun HandheldPage(address: String, modifier: Modifier) {
+    val context = LocalContext.current
+    // No power saving on the Wi-Fi while everyone plays through this phone.
+    androidx.compose.runtime.DisposableEffect(context) {
+        val lock = runCatching {
+            val wifi = context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+            @Suppress("DEPRECATION")
+            val mode = if (android.os.Build.VERSION.SDK_INT >= 29) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY else android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            wifi.createWifiLock(mode, "archi-games").apply { setReferenceCounted(false); acquire() }
+        }.getOrNull()
+        onDispose { runCatching { lock?.release() } }
+    }
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = modifier,
+        factory = {
+            android.webkit.WebView(it).apply {
+                setBackgroundColor(0xFF0B0A08.toInt())
+                overScrollMode = android.view.View.OVER_SCROLL_NEVER
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                // The text size of the phone would push the cards off the screen.
+                settings.textZoom = 100
+                webViewClient = object : android.webkit.WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean = request.url.host != "127.0.0.1"
+                }
+                loadUrl(address)
+            }
+        },
+        onRelease = { it.destroy() },
+    )
+}
