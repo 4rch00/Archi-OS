@@ -223,22 +223,24 @@ internal fun GamesHome(onQuiz: () -> Unit, onCards: () -> Unit, onParty: (PartyK
                 GameTile(
                     "Tausende Fragen aus ${QuizQuestions.categories.size} Kategorien, jede Woche neue dazu. Wer schnell und richtig antwortet, sammelt mehr Punkte. Bis ${QuizGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
                     start = true, onClick = onQuiz,
-                ) { Logo(GameLogo.QUIZ, 480) }
+                ) { Logo(GameLogo.QUIZ, TILE_LOGO) }
                 GameTile(
                     "Mau-Mau, nur gemeiner. Deine Karten siehst nur du am Handy, und Alucard hat zu allem eine Meinung. Bis ${CardGame.MAX_PLAYERS} Leute, oder allein gegen Alucard.",
                     onClick = onCards,
-                ) { Logo(GameLogo.CARDS, 480) }
-                PartyKinds.all.forEach { kind -> GameTile(kind.text, onClick = { onParty(kind) }) { Logo(kind.logo, 480) } }
+                ) { Logo(GameLogo.CARDS, TILE_LOGO) }
+                PartyKinds.all.forEach { kind -> GameTile(kind.text, onClick = { onParty(kind) }) { Logo(kind.logo, TILE_LOGO) } }
             }
         }
     }
 }
 
+private const val TILE_LOGO = 400
+
 @Composable
 private fun GameTile(text: String, start: Boolean = false, onClick: () -> Unit, title: @Composable () -> Unit) {
     Column(
-        Modifier.width(if (LocalTallStage.current) 576.dp else 620.dp).press(RoundedCornerShape(28.dp), start = start, onClick = onClick).background(Panel)
-            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(28.dp),
+        Modifier.width(if (LocalTallStage.current) 576.dp else 477.dp).press(RoundedCornerShape(28.dp), start = start, onClick = onClick).background(Panel)
+            .border(2.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         title()

@@ -284,7 +284,7 @@ internal class PartyTown(table: PartyTable) : PartyRules(table), PartyGame.Retur
     }
 
     private fun sheet(solved: Boolean): List<Block> = fields.indices.flatMap { f ->
-        listOf(Block.Line(shown(fields[f]), Tone.GOLD), Block.People(answers.keys.map { id ->
+        listOf(Block.Line(shown(fields[f]), Tone.GOLD), Block.People(t.players.filter { it in answers }.map { id ->
             val text = answers.getValue(id)[f]
             Person(t.name(id), text.ifEmpty { "–" } + if (solved && valid(id, f) && found(id, f)?.state == WordState.SURE) " ✓" else "", out = if (solved) !valid(id, f) else !fits(text, f))
         }))
