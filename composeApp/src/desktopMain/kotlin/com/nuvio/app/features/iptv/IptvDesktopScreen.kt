@@ -1,6 +1,7 @@
 package com.nuvio.app.features.iptv
 import androidx.compose.material.icons.filled.History
-import nuvio.composeapp.generated.resources.nuvio_one_logo
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -440,8 +441,9 @@ settings.cleanGroupNames,
     it.group !in hidden }
 .toList()
 }
-val visibleMovies = remember(guide.movies, settings.hideAdultGroups) {
-    if (!settings.hideAdultGroups) guide.movies
+val visibleMovies = remember(guide.movies, settings.hideAdultGroups, settings.vodShown) {
+    if (settings.vodShown != true) emptyList()
+    else if (!settings.hideAdultGroups) guide.movies
     else guide.movies.filter {
         !isAdultGroup(it.group) }
 }
@@ -905,6 +907,7 @@ Surface(Modifier.fillMaxSize().graphiteBackdrop(), color = Color.Transparent, co
         if (!(playerFullscreen && playing != null)) {
             LiveTvHeader(
                 activeTab = activeTab,
+                vod = settings.vodShown == true,
                 search = search,
                 clockText = timeFormat(now),
                 dayText = dayLabel(now),
@@ -1427,6 +1430,14 @@ else -> {
 }
 // The video windows sit above Compose, so they hide while a dialog is open over them.
 CoverNativeVideo(covering = showSettings || showAddSource || showSources || showRecordingSettings || showAddonChannels || showFavoritesEditor)
+// Asked once, and only when there is an access that has movies and series.
+if (settings.vodShown == null && !showAddSource && (sources.any { it.enabled && it.kind.equals("xtream", true) } || guide.movies.isNotEmpty())) {
+    AskForVod { shown ->
+        settings = settings.copy(vodShown = shown)
+        IptvSettingsStore.save(settings)
+        if (shown) refresh()
+    }
+}
 if (showSettings) {
     val orderGroups = remember(visibleChannels) {
         visibleChannels.map {
@@ -1441,8 +1452,13 @@ settings = settings,
 groups = orderGroups,
 channelsByGroup = orderChannels,
 onChange = {
+    val vodChanged = it.vodShown != settings.vodShown
     settings = it
     IptvSettingsStore.save(it)
+    if (vodChanged) {
+        if (activeTab == "movies" || activeTab == "series") goTab("live")
+        refresh()
+    }
 },
 onDismiss = {
     showSettings = false },
@@ -1611,10 +1627,22 @@ onAddonChannels = {
     showAddonChannels = true
 },
 )
-}}/* ------------------------------------------------------------------ header */
+}}/** Closing the question without an answer means channels only; the settings can change it. */
+@Composable
+private fun AskForVod(onAnswer: (Boolean) -> Unit) = AlertDialog(
+    onDismissRequest = { onAnswer(false) },
+    title = { Text(stringResource(Res.string.live_vod_ask_title)) },
+    text = { Text(stringResource(Res.string.live_vod_ask_text), fontSize = 14.sp, color = IptvMuted) },
+    confirmButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(Res.string.live_vod_only_channels), color = IptvText) } },
+    dismissButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(Res.string.live_vod_show), color = IptvMuted) } },
+)
+
+/* ------------------------------------------------------------------ header */
 @Composable
 private fun LiveTvHeader(
 activeTab: String,
+/** Movies and series of the IPTV access are wanted. */
+vod: Boolean,
 search: String,
 clockText: String,
 dayText: String,
@@ -1622,12 +1650,12 @@ onTab: (String) -> Unit,
 onSearch: (String) -> Unit,
 onEditFavorites: () -> Unit,
 onSettings: () -> Unit,) {
-    val tabs = listOf(
-    "live" to "Live TV",
-    "guide" to "Guide",
-    "movies" to "Movies",
-    "series" to "Series",
-    "recordings" to "Recordings",
+    val tabs = listOfNotNull(
+        "live" to "Live TV",
+        "guide" to stringResource(Res.string.live_tab_guide),
+        ("movies" to stringResource(Res.string.live_tab_movies)).takeIf { vod },
+        ("series" to stringResource(Res.string.live_tab_series)).takeIf { vod },
+        "recordings" to stringResource(Res.string.live_tab_recordings),
     )
     BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0x33000000))) {
         val headerWidth = maxWidth
@@ -1650,7 +1678,7 @@ onSettings: () -> Unit,) {
                         Spacer(Modifier.weight(1f))
                         HeaderSearch(
                         value = search,
-                        placeholder = "Search channels, programs",
+                        placeholder = stringResource(Res.string.live_search_hint),
                         width = (headerWidth * 0.28f).coerceIn(160.dp, 250.dp),
                         onValueChange = onSearch,
                         )
@@ -1709,7 +1737,7 @@ verticalAlignment = Alignment.CenterVertically,
 ) {
     HeaderSearch(
     value = search,
-    placeholder = "Search channels, programs",
+    placeholder = stringResource(Res.string.live_search_hint),
     width = 272.dp,
     onValueChange = onSearch,
     )

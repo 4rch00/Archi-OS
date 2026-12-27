@@ -646,6 +646,9 @@ internal object IptvLoader {
      * did not return, so the same film does not appear twice.
      */
     private fun xtreamVod(source: IptvSource, fromPlaylist: List<VodItem>): List<VodItem> {
+        val shown = IptvSettingsStore.load().vodShown
+        // Not wanted: nothing is asked for and nothing is kept, so the channels are there sooner.
+        if (shown == false || shown == null && source.kind.equals("xtream", true)) return emptyList()
         // Only Xtream logins have a JSON API; a plain M3U link still needs its episodes grouped.
         if (!source.kind.equals("xtream", true)) return IptvVodSplit.split(fromPlaylist)
         val formats = runCatching { xtreamOutputFormats(source) }.getOrDefault(emptyList())

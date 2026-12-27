@@ -90,6 +90,8 @@ internal data class IptvSettings(
     // On Demand (movies and series). The TV's vod_default_sort and vod_merge_duplicates. Desktop only.
     /** How a movie or series page is sorted unless the user picks: DEFAULT, NAME_AZ, NAME_ZA or SHUFFLE. */
     val vodDefaultSort: String = "DEFAULT",
+    /** Movies and series of the IPTV access: only when wanted. Null = not asked yet, so not shown. */
+    val vodShown: Boolean? = null,
     /** Shows each movie or series once, even when several playlists have it. */
     val vodMergeDuplicates: Boolean = true,
     /** VOD groups hidden in Manage VOD Groups (TV category ids, "movie:<playlist>:<category>"). */
@@ -181,6 +183,7 @@ internal object IptvSettingsStore {
             catchupEnabled = o.bool("catchup_enabled") ?: defaults.catchupEnabled,
             catchupHistoryHours = o.int("catchup_history_hours") ?: defaults.catchupHistoryHours,
             vodDefaultSort = o.str("vod_default_sort") ?: defaults.vodDefaultSort,
+            vodShown = o.bool("vod_shown"),
             vodMergeDuplicates = o.bool("vod_merge_duplicates") ?: defaults.vodMergeDuplicates,
             vodHiddenCategories = o.stringList("vod_hidden_categories"),
             vodGroupOrder = o.stringList("vod_group_order"),
@@ -256,6 +259,7 @@ internal object IptvSettingsStore {
                 put("catchup_enabled", JsonPrimitive(settings.catchupEnabled))
                 put("catchup_history_hours", JsonPrimitive(settings.catchupHistoryHours))
                 put("vod_default_sort", JsonPrimitive(settings.vodDefaultSort))
+                settings.vodShown?.let { put("vod_shown", JsonPrimitive(it)) }
                 put("vod_merge_duplicates", JsonPrimitive(settings.vodMergeDuplicates))
                 put("vod_hidden_categories", buildJsonArray { settings.vodHiddenCategories.forEach { add(JsonPrimitive(it)) } })
                 put("vod_group_order", buildJsonArray { settings.vodGroupOrder.forEach { add(JsonPrimitive(it)) } })

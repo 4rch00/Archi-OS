@@ -42,6 +42,7 @@ class IptvDesktopScreenTest {
     fun moviesTabShowsPlaylistMovies() {
         val dir = Files.createTempDirectory("nuvio-iptv-vod-ui-test-")
         System.setProperty("nuvio.iptv.storageDir", dir.toString())
+        IptvSettingsStore.save(IptvSettingsStore.load().copy(vodShown = true))
         try {
             IptvSession.invalidate()
             val playlist = dir.resolve("mixed.m3u")

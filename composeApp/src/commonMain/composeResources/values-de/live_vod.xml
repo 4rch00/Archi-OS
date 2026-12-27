@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_vod_ask_title">Auch Filme und Serien zeigen?</string>
+    <string name="live_vod_ask_text">Dein IPTV-Zugang hat neben den Sendern auch Filme und Serien. Ohne sie lädt Live TV schneller. Ändern kannst du das jederzeit in den Live-TV-Einstellungen unter „On Demand“.</string>
+    <string name="live_vod_show">Filme und Serien zeigen</string>
+    <string name="live_vod_show_text">Aus deinem IPTV-Zugang, als eigene Seiten im Live TV</string>
+    <string name="live_vod_only_channels">Nur Sender</string>
+    <string name="live_tab_guide">Programm</string>
+    <string name="live_tab_movies">Filme</string>
+    <string name="live_tab_series">Serien</string>
+    <string name="live_tab_recordings">Aufnahmen</string>
+    <string name="live_search_hint">Sender oder Sendung suchen</string>
+</resources>

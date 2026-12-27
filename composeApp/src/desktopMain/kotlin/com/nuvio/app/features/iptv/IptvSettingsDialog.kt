@@ -1,5 +1,9 @@
 ﻿package com.nuvio.app.features.iptv
 
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.live_vod_show
+import nuvio.composeapp.generated.resources.live_vod_show_text
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -849,6 +853,13 @@ private fun GroupOrderDialog(
 
 @Composable
 private fun OnDemandTab(settings: IptvSettings, onChange: (IptvSettings) -> Unit) {
+    ToggleRow(
+        stringResource(Res.string.live_vod_show),
+        stringResource(Res.string.live_vod_show_text),
+        settings.vodShown == true,
+    ) { onChange(settings.copy(vodShown = it)) }
+    // Nothing to sort or group while they are off.
+    if (settings.vodShown != true) return
     SectionTitle("Browsing")
     ChoiceRow(
         title = "Default sort order",
