@@ -147,7 +147,7 @@ internal fun TabletPageHeader(
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.headlineSmall,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -197,7 +197,7 @@ internal fun SettingsSidebarItem(
         Spacer(modifier = Modifier.width(tokens.spacing.listGap))
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = contentColor,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         )
@@ -244,8 +244,8 @@ internal fun SettingsNavigationRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val iconSize = if (isTablet) 42.dp else 36.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val iconSize = if (isTablet) 32.dp else 34.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
 
     Row(
@@ -279,7 +279,7 @@ internal fun SettingsNavigationRow(
                             androidx.compose.foundation.Image(
                                 painter = iconPainter,
                                 contentDescription = null,
-                                modifier = Modifier.size(if (isTablet) 28.dp else 24.dp),
+                                modifier = Modifier.size(if (isTablet) 20.dp else 22.dp),
                                 contentScale = ContentScale.Fit,
                             )
                         } else if (icon != null) {
@@ -291,12 +291,12 @@ internal fun SettingsNavigationRow(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
             }
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.Medium,
                 )
@@ -304,7 +304,7 @@ internal fun SettingsNavigationRow(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = description,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = tokens.colors.textMuted,
                         modifier = Modifier.alpha(0.92f),
                     )
@@ -326,7 +326,7 @@ internal fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 9.dp else 11.dp
 
     Row(
         modifier = Modifier
@@ -346,14 +346,14 @@ internal fun SettingsSwitchRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.Medium,
             )
             if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textMuted,
                 )
             }
@@ -388,20 +388,20 @@ internal fun SettingsChipRow(
             .fillMaxWidth()
             .padding(
                 horizontal = if (isTablet) 20.dp else 16.dp,
-                vertical = if (isTablet) 16.dp else 14.dp,
+                vertical = if (isTablet) 9.dp else 11.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.Medium,
             )
             Text(
                 text = description,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
             )
         }
@@ -457,7 +457,7 @@ internal fun HomescreenCatalogRow(
             ) {
                 Text(
                     text = item.displayTitle,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -469,7 +469,7 @@ internal fun HomescreenCatalogRow(
                     } else {
                         item.addonName
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textMuted,
                 )
                 Text(

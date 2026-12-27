@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,6 +92,11 @@ internal enum class SettingsPage(
     Layout(
         titleRes = Res.string.compose_settings_page_layout,
         category = SettingsCategory.Look,
+        parentPage = Root,
+    ),
+    BestSettings(
+        titleRes = Res.string.best_settings_title,
+        category = SettingsCategory.You,
         parentPage = Root,
     ),
     About(
@@ -296,6 +302,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.HoverPreview -> Icons.Default.Style
         SettingsPage.About -> Icons.Default.Info
         SettingsPage.Streams -> Icons.AutoMirrored.Filled.ViewList
+        SettingsPage.BestSettings -> Icons.Rounded.AutoAwesome
         SettingsPage.Advanced -> Icons.Default.Build
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.ContinueWatching -> Icons.Default.History
