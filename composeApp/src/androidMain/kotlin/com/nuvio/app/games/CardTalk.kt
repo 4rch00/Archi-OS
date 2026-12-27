@@ -31,9 +31,9 @@ internal class CardTalk(private val random: Random) {
             CardMoment.TWO to listOf("{b}, greif zu, es ist genug für alle da.", "Zwei für {b}. Man gönnt sich ja sonst nichts.", "{b} sammelt. Schönes Hobby."),
             CardMoment.WISH to listOf("{a} wünscht sich was. Ist denn schon Weihnachten?", "Wünschen darf man sich alles, {a}.", "{a} hat einen Plan. Oder einfach nichts anderes."),
             CardMoment.ARCHI to listOf(
-                "{b}, du hast die Archi-Karte gezogen. {n} Stück, bitte sehr!",
+                "{b}, du hast die Arch-i-Karte gezogen. {n} Stück, bitte sehr!",
                 "Autsch! {b}, das war Absicht. Von {a}. Merk dir das.",
-                "Die Archi-Karte! Freundschaft mit {a}: beendet.",
+                "Die Arch-i-Karte! Freundschaft mit {a}: beendet.",
                 "{n} Karten für {b}. Ich habe schon Särge gesehen, die leichter waren.",
             ),
             CardMoment.BITE to listOf(
@@ -54,7 +54,7 @@ internal class CardTalk(private val random: Random) {
                 "{a} gewinnt die Runde. {b}, du fängst wenigstens die nächste an.",
             ),
             CardMoment.WINNER to listOf(
-                "{a} gewinnt! {b} hat heute wirklich die Archi-Karte gezogen.",
+                "{a} gewinnt! {b} hat heute wirklich die Arch-i-Karte gezogen.",
                 "Verneigt euch vor {a}! Und {b}: Kopf hoch, sonst sieht man den Hals so.",
                 "Sieg für {a}. Ich gehe jetzt wieder in den Sarg. {b} kann mitkommen.",
             ),
